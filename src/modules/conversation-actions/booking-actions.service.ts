@@ -6,7 +6,7 @@ import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
 import { attribution } from '../../common/domain/attribution.js';
 import { AppointmentWriter } from '../scheduling/appointment.writer.js';
-import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
+import { AppointmentsService } from '../appointments/appointments.service.js';
 import { TurnCancellation } from '../bot/turn-cancellation.js';
 import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -37,7 +37,7 @@ export class BookingActionsService {
     private readonly cancellation: TurnCancellation,
     private readonly writer: AppointmentWriter,
     private readonly active: ActiveAppointmentService,
-    private readonly bookings: BotAppointmentsService,
+    private readonly appointments: AppointmentsService,
     private readonly settings: SettingsService,
   ) {}
 
@@ -174,9 +174,8 @@ export class BookingActionsService {
         'לא נמצא תור פעיל לביטול.',
       );
 
-    await this.bookings.cancel(appointment, {
-      actor: 'staff',
-      reason: 'staff_confirmed_cancel_request',
+    await this.appointments.cancel(appointment.id, {
+      ...attribution('staff', 'staff_confirmed_cancel_request'),
       cancelledBy: 'customer',
       conversationHandled: true,
     });

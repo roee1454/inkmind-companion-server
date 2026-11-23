@@ -1,4 +1,4 @@
-import { BotAppointmentsService } from '../src/modules/bot/bot-appointments.service.js';
+import { BotHoldService } from '../src/modules/bot/bot-hold.service.js';
 import {
   INQUIRY_TITLE,
   InquiryProjectService,
@@ -31,13 +31,13 @@ describe('Bot bookings inside projects (e2e)', () => {
   let t: TestApp;
   let owner: SessionBody;
   let inquiry: InquiryProjectService;
-  let bookings: BotAppointmentsService;
+  let holds: BotHoldService;
   const bot = () => botTools(t);
 
   beforeAll(async () => {
     t = await createTestApp();
     inquiry = t.app.get(InquiryProjectService);
-    bookings = t.app.get(BotAppointmentsService);
+    holds = t.app.get(BotHoldService);
   });
   beforeEach(async () => {
     await resetDatabase(t);
@@ -316,7 +316,7 @@ describe('Bot bookings inside projects (e2e)', () => {
       const customer = await makeCustomer(t);
       const conv = await makeConversation(t, customer.id);
       const hold = (days: number) =>
-        bookings.createPendingHold({
+        holds.createPendingHold({
           customerId: customer.id,
           staffId: owner.staff.id,
           date: ymd(inDays(days)),
@@ -381,7 +381,7 @@ describe('Bot bookings inside projects (e2e)', () => {
         customerId: customer.id,
       });
       expect((await reload(conv.id)).activeProjectId).toBe(projectId);
-      const hold = await bookings.createPendingHold({
+      const hold = await holds.createPendingHold({
         customerId: customer.id,
         staffId: owner.staff.id,
         date: ymd(inDays(42)),

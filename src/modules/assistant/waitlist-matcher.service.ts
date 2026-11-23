@@ -7,7 +7,7 @@ import {
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import type { Appointment } from '../../generated/prisma/client.js';
 import { EventsService } from '../../infra/events/events.service.js';
-import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
+import { AvailabilityService } from '../scheduling/availability.service.js';
 import { AssistantActionStore } from './assistant-action-store.service.js';
 import type { McpActionDiff } from './assistant.types.js';
 
@@ -30,7 +30,7 @@ export type FreedSlot = Pick<
 export class WaitlistMatcherService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly bookings: BotAppointmentsService,
+    private readonly availability: AvailabilityService,
     private readonly actions: AssistantActionStore,
     private readonly events: EventsService,
   ) {}
@@ -80,7 +80,7 @@ export class WaitlistMatcherService implements OnModuleInit {
     const candidate = await this.candidate({ ...freed, staffId });
     if (!candidate) return;
 
-    const availability = await this.bookings.checkAvailability({
+    const availability = await this.availability.checkAvailability({
       staffId,
       date: toYmd(freed.startTime),
       timeSlot: timeOfDay(freed.startTime),

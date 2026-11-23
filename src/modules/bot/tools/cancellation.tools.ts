@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Prisma } from '../../../generated/prisma/client.js';
 import { timeOfDay } from '../../../common/time/date-utils.js';
 import { stateAfterCancellation } from '../../conversation-state/after-cancellation.rules.js';
+import { attribution } from '../../../common/domain/attribution.js';
 import { conversationLink } from '../../notifications/notifications.rules.js';
 import {
   BOT_DEPOSIT_FOLLOW_UP_INSTRUCTION,
@@ -20,7 +21,7 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
     botTool,
     services,
   } = ctx;
-  const { bookings } = services;
+  const { active: activeAppointments, appointments } = services;
 
   /**
    * Moves the conversation only if it was about the cancelled appointment: a customer booking another
@@ -30,7 +31,7 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
     cancelled: 'pending' | 'confirmed',
     reason: string,
   ): Promise<void> {
-    const otherUpcoming = (await bookings.activeAppointments(customerId))
+    const otherUpcoming = (await activeAppointments.allForBot(customerId))
       .length;
     const next = stateAfterCancellation({
       state: ctx.conversationState,
@@ -45,7 +46,7 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
   }
 
   const summaryOf = (
-    appointments: Awaited<ReturnType<typeof bookings.activeAppointments>>,
+    appointments: Awaited<ReturnType<typeof activeAppointments.allForBot>>,
   ) =>
     appointments
       .map((a, idx) => {
@@ -69,7 +70,7 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
           .describe('המועד המועדף החדש של הלקוח ופרטים נוספים'),
       }),
       async ({ appointmentId, details }) => {
-        const active = await bookings.activeAppointments(customerId);
+        const active = await activeAppointments.allForBot(customerId);
         if (active.length === 0) {
           return {
             status: 'error',
@@ -109,7 +110,7 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
         details: z.string().optional().describe('מה הלקוח אמר לגבי הביטול'),
       }),
       async ({ appointmentId, details }) => {
-        const active = await bookings.activeAppointments(customerId);
+        const active = await activeAppointments.allForBot(customerId);
         if (active.length === 0) {
           return {
             status: 'error',
@@ -140,7 +141,10 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
 
         // Case 1: a pending hold is released at once, without the cutoff lockout (Bug 12).
         if (appointment.status === 'pending') {
-          await bookings.cancel(appointment);
+          await appointments.cancel(
+            appointment.id,
+            attribution('customer', 'customer_request'),
+          );
           await notifyStaff(
             'החזקה זמנית שוחררה לבקשת הלקוח',
             `הלקוח ביטל החזקה זמנית שטרם אושרה סופית.${details ? ` פירוט: ${details}` : ''}`,
@@ -171,7 +175,10 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
 
         // Tier 1: enough notice, the customer may cancel on their own.
         if (hoursUntil >= cutoffHours) {
-          await bookings.cancel(appointment);
+          await appointments.cancel(
+            appointment.id,
+            attribution('customer', 'customer_request'),
+          );
           await notifyStaff(
             'תור בוטל עצמאית על ידי הלקוח',
             `הלקוח ביטל תור מאושר (${dateLabel}) מעל ${cutoffHours} שעות מראש. ${depositSummary}.${details ? ` פירוט: ${details}` : ''}`,

@@ -7,6 +7,7 @@ import {
   formatStudioTime,
 } from '../../common/time/studio-time.js';
 import type { Prisma } from '../../generated/prisma/client.js';
+import type { CancelledBy } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -19,7 +20,10 @@ import {
   canChangeAppointmentStatus,
   STATUS_LABELS,
 } from '../scheduling/appointment.rules.js';
-import { attribution } from '../../common/domain/attribution.js';
+import {
+  attribution,
+  type Attribution,
+} from '../../common/domain/attribution.js';
 import {
   AppointmentWriter,
   type AppointmentChanges,
@@ -164,6 +168,28 @@ export class AppointmentsService {
       link: '/calendar',
     });
     return this.get(id);
+  }
+
+  /** Cancels an appointment for whoever asked (the customer, the bot, the lifecycle, staff confirming a request); the writer releases what waited on it. */
+  async cancel(
+    appointmentId: string,
+    by: Attribution & {
+      cancelledBy?: CancelledBy;
+      conversationHandled?: boolean;
+    },
+  ): Promise<void> {
+    await this.writer.transaction((tx) =>
+      this.writer.update(
+        tx,
+        appointmentId,
+        { status: 'cancelled' },
+        attribution(by.actor, by.reason),
+        {
+          cancelledBy: by.cancelledBy,
+          conversationHandled: by.conversationHandled,
+        },
+      ),
+    );
   }
 
   private changesOf(dto: UpdateAppointmentDto): AppointmentChanges {

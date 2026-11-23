@@ -23,7 +23,7 @@ export function buildBookingCreationTools(ctx: ToolFactoryContext) {
     botTool,
     services,
   } = ctx;
-  const { prisma, bookings, writer } = services;
+  const { prisma, holds, active, writer } = services;
 
   return {
     collect_tattoo_info: botTool(
@@ -150,7 +150,7 @@ export function buildBookingCreationTools(ctx: ToolFactoryContext) {
             message: `לא ניתן לשריין משבצת בשלב הנוכחי של השיחה (${ctx.conversationState}). אל תאשר ללקוח שהתור נשמר; אם הלקוח רוצה לקבוע תור חדש, קרא ל-start_booking.`,
           };
         }
-        const result = await bookings.createPendingHold({
+        const result = await holds.createPendingHold({
           customerId,
           staffId,
           date,
@@ -272,7 +272,7 @@ export function buildBookingCreationTools(ctx: ToolFactoryContext) {
       'נועל את התור סופית (status confirmed) לאחר שהלקוח אישר בפירוש את כל פרטי ההזמנה (תאריך, שעה, מחיר, מקדמה) בהודעת האישור האחרונה. אין לקרוא לכלי זה אם הלקוח מבקש לשנות משהו — במקרה כזה השתמשו ב-call_staff.',
       z.object({}),
       async () => {
-        const appointment = await bookings.activeAppointment(customerId);
+        const appointment = await active.forBot(customerId);
         if (!appointment || appointment.status !== 'pending') {
           return {
             status: 'error',

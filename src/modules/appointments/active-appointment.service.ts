@@ -41,6 +41,25 @@ export class ActiveAppointmentService {
     return found ? (await this.withDeposit([found]))[0] : null;
   }
 
+  /** All of the customer's pending or confirmed appointments that have not ended long ago, earliest first. */
+  async allForBot(
+    customerId: string,
+    now: Date = new Date(),
+  ): Promise<ActiveAppointment[]> {
+    const rows = await this.prisma.appointment.findMany({
+      where: {
+        customerId,
+        status: { in: ACTIVE_APPOINTMENT_STATUSES },
+        startTime: {
+          gte: new Date(now.getTime() - ACTIVE_APPOINTMENT_GRACE_MS),
+        },
+      },
+      orderBy: { startTime: 'asc' },
+      include: { staff: true },
+    });
+    return this.withDeposit(rows);
+  }
+
   /** Marks which appointments have a verified deposit in the payments ledger. */
   async withDeposit<T extends { id: string }>(
     rows: T[],

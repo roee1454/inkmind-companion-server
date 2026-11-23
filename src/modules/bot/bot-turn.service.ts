@@ -33,7 +33,8 @@ import { BotTurnRunner } from '../conversation-turns/bot-turn-runner.js';
 import { MessagesService } from '../conversations/messages.service.js';
 import { isHealthDeclarationValid } from '../health-declaration/validity.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
-import { BotAppointmentsService } from './bot-appointments.service.js';
+import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
+import { pastCustomerInfo } from './past-customer-info.js';
 import { classifyBotTurnError } from './escalation.js';
 import { Escalator } from './escalator.service.js';
 import { ModelProvider } from './model-provider.service.js';
@@ -66,7 +67,7 @@ export class BotTurnService extends BotTurnRunner {
     private readonly prisma: PrismaService,
     private readonly studioConfig: StudioAgentConfigService,
     private readonly gateway: WhatsAppGateway,
-    private readonly bookings: BotAppointmentsService,
+    private readonly activeAppointments: ActiveAppointmentService,
     private readonly projectContext: ProjectPromptContextLoader,
     private readonly tools: BotToolsFactory,
     private readonly models: ModelProvider,
@@ -122,8 +123,8 @@ export class BotTurnService extends BotTurnRunner {
             take: HISTORY_MESSAGE_LIMIT,
           })
           .then((rows) => rows.reverse()),
-        this.bookings.activeAppointments(customerId),
-        this.bookings.pastCustomerInfo(customerId),
+        this.activeAppointments.allForBot(customerId),
+        pastCustomerInfo(this.prisma, customerId),
       ]);
       const tLoaded = Date.now();
 

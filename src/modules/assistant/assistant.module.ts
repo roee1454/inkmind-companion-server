@@ -5,6 +5,7 @@ import { ConversationActionsModule } from '../conversation-actions/conversation-
 import { CustomersModule } from '../customers/customers.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { ProjectsModule } from '../projects/projects.module.js';
+import { SchedulingModule } from '../scheduling/scheduling.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { TimeBlocksModule } from '../time-blocks/time-blocks.module.js';
 import { WhatsAppCoreModule } from '../whatsapp/whatsapp-core.module.js';
@@ -36,6 +37,7 @@ import { WaitlistMatcherService } from './waitlist-matcher.service.js';
     CustomersModule,
     PaymentsModule,
     ProjectsModule,
+    SchedulingModule,
     SettingsModule,
     TimeBlocksModule,
     WhatsAppCoreModule,

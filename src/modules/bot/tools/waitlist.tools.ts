@@ -8,7 +8,7 @@ const startOfDay = (ymd: string) => new Date(`${ymd}T00:00:00`);
 
 export function buildWaitlistTools(ctx: ToolFactoryContext) {
   const { customerId, transitionState, botTool, services } = ctx;
-  const { prisma, bookings } = services;
+  const { prisma, active } = services;
 
   return {
     flag_earlier_preference: botTool(
@@ -29,8 +29,8 @@ export function buildWaitlistTools(ctx: ToolFactoryContext) {
       async ({ appointmentId, notBefore }) => {
         // Only a confirmed appointment can be brought forward; a hold is not booked yet.
         const appointment = appointmentId
-          ? await bookings.activeAppointment(customerId, appointmentId)
-          : ((await bookings.activeAppointments(customerId)).find(
+          ? await active.forBot(customerId, appointmentId)
+          : ((await active.allForBot(customerId)).find(
               (a) => a.status === 'confirmed',
             ) ?? null);
         if (!appointment || appointment.status !== 'confirmed') {
@@ -89,8 +89,8 @@ export function buildWaitlistTools(ctx: ToolFactoryContext) {
           .describe('הערות נוספות (סגנון, ימים מועדפים בשבוע וכו)'),
       }),
       async ({ staffId, preferredDate, notes }) => {
-        const activeAppointment = await bookings
-          .activeAppointment(customerId)
+        const activeAppointment = await active
+          .forBot(customerId)
           .catch(() => null);
         try {
           await prisma.waitlistEntry.create({

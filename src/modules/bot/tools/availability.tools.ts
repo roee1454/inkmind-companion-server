@@ -3,7 +3,7 @@ import type { ToolFactoryContext } from './tool-context.js';
 
 export function buildAvailabilityTools(ctx: ToolFactoryContext) {
   const { conversationState, transitionState, botTool, services } = ctx;
-  const { bookings } = services;
+  const { availability } = services;
 
   const availableSlotsToolDefinition = {
     description:
@@ -67,7 +67,7 @@ export function buildAvailabilityTools(ctx: ToolFactoryContext) {
           },
         }).catch(() => null);
       }
-      const result = await bookings.availableSlots({
+      const result = await availability.availableSlots({
         staffId,
         fromDate,
         days,
@@ -162,7 +162,7 @@ ${daysFormatted}
             },
           }).catch(() => null);
         }
-        const result = await bookings.checkAvailability({
+        const result = await availability.checkAvailability({
           staffId,
           date,
           timeSlot,

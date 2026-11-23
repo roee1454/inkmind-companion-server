@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { SettingsModule } from '../settings/settings.module.js';
 import { AppointmentsModule } from '../appointments/appointments.module.js';
-import { BotModule } from '../bot/bot.module.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
 import { ConversationStateModule } from '../conversation-state/conversation-state.module.js';
 import { ProjectsModule } from '../projects/projects.module.js';
@@ -18,7 +17,6 @@ import { LifecycleWorker } from './lifecycle.worker.js';
 @Module({
   imports: [
     AppointmentsModule,
-    BotModule,
     ConversationsModule,
     ConversationStateModule,
     ProjectsModule,

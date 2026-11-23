@@ -1,4 +1,4 @@
-import { BotAppointmentsService } from '../src/modules/bot/bot-appointments.service.js';
+import { AvailabilityService } from '../src/modules/scheduling/availability.service.js';
 import { makeAppointment, makeCustomer } from './helpers/factories.js';
 import { ymd } from './helpers/assistant.js';
 import {
@@ -19,14 +19,14 @@ const nextWeekday = (dayOfWeek: number): Date => {
 };
 const at = (day: Date, hhmm: string) => new Date(`${ymd(day)}T${hhmm}:00`);
 
-describe('Bot availability (bot-appointments.test.ts, e2e)', () => {
+describe('Availability (bot-appointments.test.ts, e2e)', () => {
   let t: TestApp;
   let owner: SessionBody;
-  let bookings: BotAppointmentsService;
+  let availability: AvailabilityService;
 
   beforeAll(async () => {
     t = await createTestApp();
-    bookings = t.app.get(BotAppointmentsService);
+    availability = t.app.get(AvailabilityService);
   });
   beforeEach(async () => {
     await resetDatabase(t);
@@ -50,7 +50,7 @@ describe('Bot availability (bot-appointments.test.ts, e2e)', () => {
       durationMinutes,
     });
   const slots = (day: Date, durationHours: number) =>
-    bookings.availableSlots({
+    availability.availableSlots({
       staffId: owner.staff.id,
       fromDate: ymd(day),
       days: 1,
@@ -133,7 +133,7 @@ describe('Bot availability (bot-appointments.test.ts, e2e)', () => {
       const monday = nextWeekday(1);
       await works(1);
       await book(monday, '13:00');
-      const result = await bookings.checkAvailability({
+      const result = await availability.checkAvailability({
         staffId: owner.staff.id,
         date: ymd(monday),
         timeSlot: '12:00',
@@ -151,7 +151,7 @@ describe('Bot availability (bot-appointments.test.ts, e2e)', () => {
       const monday = nextWeekday(1);
       await works(1);
       await book(monday, '13:00');
-      const result = await bookings.checkAvailability({
+      const result = await availability.checkAvailability({
         staffId: owner.staff.id,
         date: ymd(monday),
         timeSlot: '12:00',

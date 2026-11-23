@@ -6,7 +6,7 @@ import type {
 } from '../../../generated/prisma/enums.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
 import { AppointmentsService } from '../../appointments/appointments.service.js';
-import { BotAppointmentsService } from '../../bot/bot-appointments.service.js';
+import { AvailabilityService } from '../../scheduling/availability.service.js';
 import { PaymentsService } from '../../payments/payments.service.js';
 import { TimeBlocksService } from '../../time-blocks/time-blocks.service.js';
 
@@ -31,7 +31,7 @@ export const instant = (date: string, timeSlot: string): string => {
 export class CalendarCommitsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly bookings: BotAppointmentsService,
+    private readonly availability: AvailabilityService,
     private readonly appointments: AppointmentsService,
     private readonly payments: PaymentsService,
     private readonly blocks: TimeBlocksService,
@@ -210,20 +210,18 @@ export class CalendarCommitsService {
     allowException: boolean | undefined,
     suffix: string,
   ) {
-    const availability = await this.bookings.checkAvailability({
+    const slot = await this.availability.checkAvailability({
       staffId: staffId ?? '',
       date,
       timeSlot,
       durationHours,
     });
     if (
-      !availability.available &&
-      !(allowException && EXCEPTION_BYPASSABLE_REASONS.has(availability.reason))
+      !slot.available &&
+      !(allowException && EXCEPTION_BYPASSABLE_REASONS.has(slot.reason))
     )
-      throw new Error(
-        `המשבצת המבוקשת אינה זמינה (${availability.reason}) — ${suffix}`,
-      );
-    return availability;
+      throw new Error(`המשבצת המבוקשת אינה זמינה (${slot.reason}) — ${suffix}`);
+    return slot;
   }
 
   assertNotSessionCompletion(

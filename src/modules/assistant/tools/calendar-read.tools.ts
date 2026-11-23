@@ -8,7 +8,7 @@ import {
   weekdayName,
 } from '../../../common/time/date-utils.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
-import { BotAppointmentsService } from '../../bot/bot-appointments.service.js';
+import { AvailabilityService } from '../../scheduling/availability.service.js';
 import { parseWorkHours } from '../../staff/staff.rules.js';
 import { readTool, type AssistantToolSet } from '../assistant-tool.js';
 import { APPOINTMENT_STATUS_LABELS, KIND_LABELS } from '../assistant-labels.js';
@@ -21,7 +21,7 @@ export class CalendarReadAssistantTools implements AssistantToolSet {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly bookings: BotAppointmentsService,
+    private readonly availability: AvailabilityService,
   ) {}
 
   build() {
@@ -98,7 +98,7 @@ export class CalendarReadAssistantTools implements AssistantToolSet {
         }),
         async ({ staffId, fromDate, days }) => {
           const [schedule, staff] = await Promise.all([
-            this.bookings.artistSchedule({ staffId, fromDate, days }),
+            this.availability.artistSchedule({ staffId, fromDate, days }),
             this.prisma.staff.findUnique({
               where: { id: staffId },
               select: { workHours: true },

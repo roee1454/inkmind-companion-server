@@ -12,7 +12,10 @@ import { MessagesService } from '../../conversations/messages.service.js';
 import { conversationLink } from '../../notifications/notifications.rules.js';
 import { NotificationsService } from '../../notifications/notifications.service.js';
 import { ProjectPolicyService } from '../../settings/project-policy/project-policy.service.js';
-import { BotAppointmentsService } from '../bot-appointments.service.js';
+import { ActiveAppointmentService } from '../../appointments/active-appointment.service.js';
+import { AppointmentsService } from '../../appointments/appointments.service.js';
+import { AvailabilityService } from '../../scheduling/availability.service.js';
+import { BotHoldService } from '../bot-hold.service.js';
 import { InquiryProjectService } from '../inquiry-project.service.js';
 import { buildArtistTools } from './artist.tools.js';
 import { buildAvailabilityTools } from './availability.tools.js';
@@ -44,7 +47,10 @@ export class BotToolsFactory {
   constructor(
     private readonly prisma: PrismaService,
     private readonly machine: ConversationStateService,
-    private readonly bookings: BotAppointmentsService,
+    private readonly availability: AvailabilityService,
+    private readonly holds: BotHoldService,
+    private readonly appointments: AppointmentsService,
+    private readonly active: ActiveAppointmentService,
     private readonly inquiry: InquiryProjectService,
     private readonly projectPolicy: ProjectPolicyService,
     private readonly notifications: NotificationsService,
@@ -130,7 +136,10 @@ export class BotToolsFactory {
     const factoryCtx: ToolFactoryContext = {
       services: {
         prisma: this.prisma,
-        bookings: this.bookings,
+        availability: this.availability,
+        holds: this.holds,
+        appointments: this.appointments,
+        active: this.active,
         inquiry: this.inquiry,
         projectPolicy: this.projectPolicy,
         notifications: this.notifications,

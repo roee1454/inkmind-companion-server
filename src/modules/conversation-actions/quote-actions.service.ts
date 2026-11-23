@@ -11,7 +11,7 @@ import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { attribution } from '../../common/domain/attribution.js';
 import { AppointmentWriter } from '../scheduling/appointment.writer.js';
 import { buildPriceQuoteMessages } from '../payments/price-quote-message.js';
-import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
+import { AvailabilityService } from '../scheduling/availability.service.js';
 import { TurnCancellation } from '../bot/turn-cancellation.js';
 import {
   canTransition,
@@ -46,7 +46,7 @@ export class QuoteActionsService {
     private readonly machine: ConversationStateService,
     private readonly cancellation: TurnCancellation,
     private readonly writer: AppointmentWriter,
-    private readonly bookings: BotAppointmentsService,
+    private readonly availability: AvailabilityService,
     private readonly settings: SettingsService,
     private readonly projectPolicy: ProjectPolicyService,
     private readonly projects: ProjectsService,
@@ -86,7 +86,7 @@ export class QuoteActionsService {
 
     let start = appointment.startTime;
     if (dto.date && dto.timeSlot) {
-      const availability = await this.bookings.checkAvailability({
+      const slot = await this.availability.checkAvailability({
         staffId: appointment.staffId ?? '',
         date: dto.date,
         timeSlot: dto.timeSlot,
@@ -94,11 +94,11 @@ export class QuoteActionsService {
       });
       const isSameSlot =
         `${toYmd(start)}|${timeOfDay(start)}` === `${dto.date}|${dto.timeSlot}`;
-      if (!availability.available && !isSameSlot) {
+      if (!slot.available && !isSameSlot) {
         throw domainError(
           409,
           'quote_slot_unavailable',
-          `${BLOCK_REASONS[availability.reason] ?? 'המשבצת החדשה אינה זמינה.'} לשינוי בכל זאת, ערוך את התור דרך היומן.`,
+          `${BLOCK_REASONS[slot.reason] ?? 'המשבצת החדשה אינה זמינה.'} לשינוי בכל זאת, ערוך את התור דרך היומן.`,
         );
       }
       const [y = 2026, m = 1, d = 1] = dto.date.split('-').map(Number);

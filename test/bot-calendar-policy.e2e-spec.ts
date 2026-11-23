@@ -1,4 +1,6 @@
-import { BotAppointmentsService } from '../src/modules/bot/bot-appointments.service.js';
+import { ActiveAppointmentService } from '../src/modules/appointments/active-appointment.service.js';
+import { BotHoldService } from '../src/modules/bot/bot-hold.service.js';
+import { AvailabilityService } from '../src/modules/scheduling/availability.service.js';
 import { BotTurnService } from '../src/modules/bot/bot-turn.service.js';
 import { StudioAgentConfigService } from '../src/modules/bot/studio-agent-config.service.js';
 import { SettingsService } from '../src/modules/settings/settings.service.js';
@@ -26,12 +28,16 @@ describe('Bot calendar policy (e2e)', () => {
   let t: TestApp;
   let owner: SessionBody;
   let bot: BotTurnService;
-  let bookings: BotAppointmentsService;
+  let holds: BotHoldService;
+  let availability: AvailabilityService;
+  let active: ActiveAppointmentService;
 
   beforeAll(async () => {
     t = await createTestApp();
     bot = t.app.get(BotTurnService);
-    bookings = t.app.get(BotAppointmentsService);
+    holds = t.app.get(BotHoldService);
+    availability = t.app.get(AvailabilityService);
+    active = t.app.get(ActiveAppointmentService);
   });
   beforeEach(async () => {
     await resetDatabase(t);
@@ -118,7 +124,7 @@ describe('Bot calendar policy (e2e)', () => {
       const customer = await makeCustomer(t, { name: 'דנה' });
       const first = inDays(7);
       const second = inDays(8);
-      const one = await bookings.createPendingHold({
+      const one = await holds.createPendingHold({
         customerId: customer.id,
         staffId: owner.staff.id,
         date: ymd(first),
@@ -126,7 +132,7 @@ describe('Bot calendar policy (e2e)', () => {
         durationHours: 2,
         tattooDescription: 'א',
       });
-      const two = await bookings.createPendingHold({
+      const two = await holds.createPendingHold({
         customerId: customer.id,
         staffId: owner.staff.id,
         date: ymd(second),
@@ -176,12 +182,11 @@ describe('Bot calendar policy (e2e)', () => {
         finalPrice: 500,
         startTime: inDays(-20),
       });
-      expect(
-        (await bookings.activeAppointments(customer.id)).map((a) => a.id),
-      ).toEqual([sooner.id, later.id]);
-      expect(
-        (await bookings.activeAppointment(customer.id, later.id))?.id,
-      ).toBe(later.id);
+      expect((await active.allForBot(customer.id)).map((a) => a.id)).toEqual([
+        sooner.id,
+        later.id,
+      ]);
+      expect((await active.forBot(customer.id, later.id))?.id).toBe(later.id);
     });
 
     it('request_cancel asks which appointment when the customer has several and none was named', async () => {
@@ -334,7 +339,7 @@ describe('Bot calendar policy (e2e)', () => {
         },
       });
       const check = (timeSlot: string) =>
-        bookings.checkAvailability({
+        availability.checkAvailability({
           staffId: owner.staff.id,
           date: ymd(sunday),
           timeSlot,

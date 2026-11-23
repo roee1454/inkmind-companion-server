@@ -10,13 +10,19 @@ import type { AppointmentWriter } from '../../scheduling/appointment.writer.js';
 import type { MessagesService } from '../../conversations/messages.service.js';
 import type { NotificationsService } from '../../notifications/notifications.service.js';
 import type { ProjectPolicyService } from '../../settings/project-policy/project-policy.service.js';
-import type { BotAppointmentsService } from '../bot-appointments.service.js';
+import type { ActiveAppointmentService } from '../../appointments/active-appointment.service.js';
+import type { AppointmentsService } from '../../appointments/appointments.service.js';
+import type { AvailabilityService } from '../../scheduling/availability.service.js';
+import type { BotHoldService } from '../bot-hold.service.js';
 import type { InquiryProjectService } from '../inquiry-project.service.js';
 
 /** The Nest services a bot tool may use. Injected once; every turn builds its tools over them. */
 export interface BotToolServices {
   prisma: PrismaService;
-  bookings: BotAppointmentsService;
+  availability: AvailabilityService;
+  holds: BotHoldService;
+  appointments: AppointmentsService;
+  active: ActiveAppointmentService;
   inquiry: InquiryProjectService;
   projectPolicy: ProjectPolicyService;
   notifications: NotificationsService;

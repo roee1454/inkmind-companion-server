@@ -1,4 +1,4 @@
-import { BotAppointmentsService } from '../src/modules/bot/bot-appointments.service.js';
+import { AvailabilityService } from '../src/modules/scheduling/availability.service.js';
 import { OutboxService } from '../src/modules/outbox/outbox.service.js';
 import { signOAuthState } from '../src/modules/google-calendar/google-oauth-state.js';
 import { GoogleOutboxHandler } from '../src/modules/google-calendar/google-outbox.handler.js';
@@ -387,7 +387,7 @@ describe('Google Calendar (e2e)', () => {
 
   describe('the artist’s own Google events block the slot (bug 24)', () => {
     const check = (timeSlot: string) =>
-      t.app.get(BotAppointmentsService).checkAvailability({
+      t.app.get(AvailabilityService).checkAvailability({
         staffId: artist.staff.id,
         date: ymd(inDays(5)),
         timeSlot,

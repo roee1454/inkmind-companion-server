@@ -14,7 +14,18 @@ const check = process.argv.includes('--check');
 const app = await NestFactory.create(AppModule, { logger: false });
 configureApp(app);
 // No app.init(): building the document needs routes, not a database connection.
-const next = JSON.stringify(buildOpenApiDocument(app), null, 2) + '\n';
+const document = buildOpenApiDocument(app);
+// Sorted so the file does not move when the order Nest registers modules in changes.
+const sorted = <T>(record: Record<string, T> | undefined) =>
+  Object.fromEntries(
+    Object.entries(record ?? {}).sort(([a], [b]) =>
+      a < b ? -1 : a > b ? 1 : 0,
+    ),
+  );
+document.paths = sorted(document.paths);
+if (document.components?.schemas)
+  document.components.schemas = sorted(document.components.schemas);
+const next = JSON.stringify(document, null, 2) + '\n';
 
 if (check) {
   const current = readFileSync(target, 'utf8');

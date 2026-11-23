@@ -8,7 +8,7 @@ import {
 } from '../../../common/time/date-utils.js';
 import { WaitlistStatus } from '../../../generated/prisma/enums.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
-import { BotAppointmentsService } from '../../bot/bot-appointments.service.js';
+import { ActiveAppointmentService } from '../../appointments/active-appointment.service.js';
 import {
   AssistantMessageSender,
   NO_PHONE,
@@ -43,7 +43,7 @@ export class WaitlistAssistantTools implements AssistantToolSet {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly bookings: BotAppointmentsService,
+    private readonly activeAppointments: ActiveAppointmentService,
     private readonly sender: AssistantMessageSender,
     private readonly matcher: WaitlistMatcherService,
   ) {}
@@ -70,7 +70,7 @@ export class WaitlistAssistantTools implements AssistantToolSet {
           const customer = await this.prisma.customer.findUniqueOrThrow({
             where: { id: customerId },
           });
-          const active = await this.bookings.activeAppointment(customerId);
+          const active = await this.activeAppointments.forBot(customerId);
           if (!active)
             throw new Error(
               'ללקוח/ה הזה/ו אין תור פעיל כרגע — אי אפשר להוסיף לרשימת המתנה למועד מוקדם יותר.',
@@ -165,7 +165,7 @@ export class WaitlistAssistantTools implements AssistantToolSet {
         preferredStaffId?: string;
         notBefore?: string;
       };
-      const active = await this.bookings.activeAppointment(customerId);
+      const active = await this.activeAppointments.forBot(customerId);
       if (!active) throw new Error('ללקוח/ה הזה/ו אין תור פעיל כרגע.');
       await this.prisma.waitlistEntry.create({
         data: {

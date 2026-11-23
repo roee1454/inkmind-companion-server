@@ -1,5 +1,5 @@
 import { BotTurnService } from '../src/modules/bot/bot-turn.service.js';
-import { BotAppointmentsService } from '../src/modules/bot/bot-appointments.service.js';
+import { BotHoldService } from '../src/modules/bot/bot-hold.service.js';
 import { SettingsService } from '../src/modules/settings/settings.service.js';
 import type { ConversationState } from '../src/generated/prisma/enums.js';
 import {
@@ -256,7 +256,7 @@ describe('Bot tool safety (e2e)', () => {
 
   describe('multi-appointment and media scoping', () => {
     it('a hold keeps only the inspiration images sent in the current booking session, inside the active project', async () => {
-      const bookings = t.app.get(BotAppointmentsService);
+      const holds = t.app.get(BotHoldService);
       const customer = await makeCustomer(t, { name: 'דן' });
       const project = await makeProject(t, customer.id, { title: 'ייעוץ' });
       const sessionStart = new Date(Date.now() - 2 * 3_600_000);
@@ -281,7 +281,7 @@ describe('Bot tool safety (e2e)', () => {
       const day = inDays(6);
       const date = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
 
-      const result = await bookings.createPendingHold({
+      const result = await holds.createPendingHold({
         customerId: customer.id,
         staffId: owner.staff.id,
         date,

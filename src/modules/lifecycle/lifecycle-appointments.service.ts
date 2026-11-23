@@ -7,7 +7,7 @@ import type {
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { AppointmentWriter } from '../scheduling/appointment.writer.js';
 import { attribution } from '../../common/domain/attribution.js';
-import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
+import { AppointmentsService } from '../appointments/appointments.service.js';
 import { ConversationAdvanceService } from '../conversation-state/conversation-advance.service.js';
 import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
 import { ProjectPolicyService } from '../settings/project-policy/project-policy.service.js';
@@ -52,7 +52,7 @@ export class LifecycleAppointmentsService {
     private readonly prisma: PrismaService,
     private readonly queue: LifecycleQueue,
     private readonly writer: AppointmentWriter,
-    private readonly bookings: BotAppointmentsService,
+    private readonly appointments: AppointmentsService,
     private readonly advance: ConversationAdvanceService,
     private readonly machine: ConversationStateService,
     private readonly policy: ProjectPolicyService,
@@ -325,9 +325,8 @@ export class LifecycleAppointmentsService {
         options,
         { kind: 'cancel_stale_pending', appointmentId: apt.id },
         () =>
-          this.bookings.cancel(apt, {
-            actor: 'system',
-            reason: 'hold_expired_48h',
+          this.appointments.cancel(apt.id, {
+            ...attribution('system', 'hold_expired_48h'),
             cancelledBy: 'system',
           }),
       );

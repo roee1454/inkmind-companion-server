@@ -1,6 +1,7 @@
 import { EventsService } from '../src/infra/events/events.service.js';
 import type { DomainEvent } from '../src/infra/events/domain-event.js';
-import { BotAppointmentsService } from '../src/modules/bot/bot-appointments.service.js';
+import { attribution } from '../src/common/domain/attribution.js';
+import { AppointmentsService } from '../src/modules/appointments/appointments.service.js';
 import { signOAuthState } from '../src/modules/google-calendar/google-oauth-state.js';
 import { LifecycleService } from '../src/modules/lifecycle/lifecycle.service.js';
 import { OutboxService } from '../src/modules/outbox/outbox.service.js';
@@ -216,7 +217,9 @@ describe('Appointment changes reach every subscriber (e2e)', () => {
         .get(EventsService)
         .stream.subscribe((event) => heard.push(event));
 
-      await t.app.get(BotAppointmentsService).cancel(appointment);
+      await t.app
+        .get(AppointmentsService)
+        .cancel(appointment.id, attribution('bot', 'request_cancel'));
       subscription.unsubscribe();
 
       expect(heard).toEqual(
