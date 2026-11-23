@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AuthUser } from '../../common/auth/auth-user.js';
-import type { CustomerRepository } from '../customers/customer.repository.js';
+import type { CustomerRepository } from './customer.repository.js';
 import { LeadsService } from './leads.service.js';
 
 const ownerActor: AuthUser = {

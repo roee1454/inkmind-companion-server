@@ -8,16 +8,24 @@ import { CustomerOverviewService } from './customer-overview.service.js';
 import { CustomerRepository } from './customer.repository.js';
 import { CustomersController } from './customers.controller.js';
 import { CustomersService } from './customers.service.js';
+import { LeadsController } from './leads.controller.js';
+import { LeadsService } from './leads.service.js';
 
 @Module({
   imports: [SettingsModule, ProjectsModule, PaymentsModule, ConversationsModule],
-  controllers: [CustomersController],
+  controllers: [CustomersController, LeadsController],
   providers: [
     CustomerRepository,
     CustomersService,
     CustomerLifecycleService,
     CustomerOverviewService,
+    LeadsService,
   ],
-  exports: [CustomersService, CustomerLifecycleService, CustomerRepository],
+  exports: [
+    CustomersService,
+    CustomerLifecycleService,
+    CustomerRepository,
+    LeadsService,
+  ],
 })
 export class CustomersModule {}

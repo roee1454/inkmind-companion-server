@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { isAdminRole, type AuthUser } from '../../common/auth/auth-user.js';
-import { CustomerRepository } from '../customers/customer.repository.js';
+import { CustomerRepository } from './customer.repository.js';
 import type { LeadDto } from './leads.dto.js';
 
 /** The leads board: every customer with the state of their conversation. A customer has at most one conversation. */

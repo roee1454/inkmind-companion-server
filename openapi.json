@@ -3518,6 +3518,46 @@
         ]
       }
     },
+    "/v1/leads": {
+      "get": {
+        "operationId": "LeadsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Last updated first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LeadDto_Output"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The whole board at once (not paged: it is drawn as columns)",
+        "tags": [
+          "leads"
+        ]
+      }
+    },
     "/v1/projects/pipeline": {
       "get": {
         "operationId": "ProjectsController_board",
@@ -7551,46 +7591,6 @@
         ]
       }
     },
-    "/v1/leads": {
-      "get": {
-        "operationId": "LeadsController_list",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Last updated first",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/LeadDto_Output"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "The whole board at once (not paged: it is drawn as columns)",
-        "tags": [
-          "leads"
-        ]
-      }
-    },
     "/v1/lifecycle/tick": {
       "post": {
         "description": "With dryRun=true nothing is sent or written and the plan is returned: what the tick would do at `now`.",
@@ -10161,6 +10161,72 @@
             "nullable": true
           }
         }
+      },
+      "LeadDto_Output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "conversationId": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "WANTS_TO_BOOK",
+              "COLLECTING_INFO",
+              "WAITLIST",
+              "AWAIT_PRICE_OFFER",
+              "AWAIT_HEALTH_NOTICE",
+              "AWAIT_PAYMENT",
+              "AWAIT_FINAL_CONFIRMATION",
+              "AWAITING_APPOINTMENT",
+              "PROJECT_IN_PROGRESS",
+              "AWAIT_NPS_SCORE",
+              "COMPLETED"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "nullable": true
+          },
+          "assignedStaffId": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "conversationId",
+          "name",
+          "phone",
+          "stage",
+          "source",
+          "assignedStaffId",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
       },
       "PipelineDto_Output": {
         "type": "object",
@@ -13744,72 +13810,6 @@
           "startTime",
           "endTime"
         ]
-      },
-      "LeadDto_Output": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "conversationId": {
-            "type": "string",
-            "nullable": true
-          },
-          "name": {
-            "type": "string",
-            "nullable": true
-          },
-          "phone": {
-            "type": "string"
-          },
-          "stage": {
-            "type": "string",
-            "enum": [
-              "NEW",
-              "WANTS_TO_BOOK",
-              "COLLECTING_INFO",
-              "WAITLIST",
-              "AWAIT_PRICE_OFFER",
-              "AWAIT_HEALTH_NOTICE",
-              "AWAIT_PAYMENT",
-              "AWAIT_FINAL_CONFIRMATION",
-              "AWAITING_APPOINTMENT",
-              "PROJECT_IN_PROGRESS",
-              "AWAIT_NPS_SCORE",
-              "COMPLETED"
-            ]
-          },
-          "source": {
-            "type": "string",
-            "nullable": true
-          },
-          "assignedStaffId": {
-            "type": "string",
-            "nullable": true
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-          }
-        },
-        "required": [
-          "id",
-          "conversationId",
-          "name",
-          "phone",
-          "stage",
-          "source",
-          "assignedStaffId",
-          "createdAt",
-          "updatedAt"
-        ],
-        "additionalProperties": false
       },
       "TickResultDto_Output": {
         "type": "object",
