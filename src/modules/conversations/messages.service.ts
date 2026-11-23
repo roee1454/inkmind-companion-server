@@ -25,6 +25,7 @@ export type RecordMessageInput = Pick<
       | 'errorDetail'
       | 'mediaCategory'
       | 'appointmentId'
+      | 'seen'
     >
   >;
 

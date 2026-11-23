@@ -5,7 +5,11 @@
  */
 export abstract class BotTurnRunner {
   /** Reads the conversation as it is now, lets the model answer, and sends the reply. */
-  abstract run(conversationId: string, customerId: string): Promise<void>;
+  abstract run(
+    conversationId: string,
+    customerId: string,
+    options?: { force?: boolean },
+  ): Promise<void>;
   /** Stops a turn already under way (a newer inbound message makes its context stale). */
   abstract abort(conversationId: string): void;
 }

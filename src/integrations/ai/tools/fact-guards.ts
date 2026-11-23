@@ -17,13 +17,19 @@ export interface ConversationFacts {
   upcoming: UpcomingAppointmentFact[];
 }
 
-/** An appointments row (reads status, deposit_amount and deposit_paid). */
-type AppointmentFields = Readonly<Record<string, unknown>>;
+/**
+ * What the guards read of an appointment. `depositPaid` is derived by the loader from the payments ledger
+ * (a verified deposit exists): the old `deposit_paid` column is gone.
+ */
+export interface AppointmentFields {
+  readonly status: string;
+  readonly depositAmount?: number | null;
+  readonly depositPaid?: boolean;
+}
 
 export function isDepositSettled(appointment: AppointmentFields): boolean {
   return (
-    (Number(appointment.deposit_amount) || 0) <= 0 ||
-    Boolean(appointment.deposit_paid)
+    (appointment.depositAmount ?? 0) <= 0 || Boolean(appointment.depositPaid)
   );
 }
 

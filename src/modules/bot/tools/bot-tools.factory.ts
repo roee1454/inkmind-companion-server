@@ -1,0 +1,176 @@
+import { Injectable } from '@nestjs/common';
+import { tool } from 'ai';
+import type { z } from 'zod';
+
+import type { ConversationState } from '../../../generated/prisma/enums.js';
+import type { WhatsAppClient } from '../../../integrations/whatsapp/whatsapp.client.js';
+import type { StudioAgentRuntimeConfig } from '../../../integrations/ai/studio-agent-config.js';
+import { PrismaService } from '../../../infra/prisma/prisma.service.js';
+import { AppointmentWriter } from '../../appointments/appointment.writer.js';
+import { ConversationStateService } from '../../conversation-state/conversation-state.service.js';
+import { MessagesService } from '../../conversations/messages.service.js';
+import { conversationLink } from '../../notifications/notifications.rules.js';
+import { NotificationsService } from '../../notifications/notifications.service.js';
+import { ProjectPolicyService } from '../../settings/project-policy/project-policy.service.js';
+import { BotAppointmentsService } from '../bot-appointments.service.js';
+import { InquiryProjectService } from '../inquiry-project.service.js';
+import { buildArtistTools } from './artist.tools.js';
+import { buildAvailabilityTools } from './availability.tools.js';
+import { buildBaseTools } from './base.tools.js';
+import { buildCancellationTools } from './cancellation.tools.js';
+import { buildBookingCreationTools } from './creation.tools.js';
+import { buildDateTools } from './date.tools.js';
+import { buildHealthDeclarationTools } from './health-declaration.tools.js';
+import { buildSupportTools } from './support.tools.js';
+import { buildWaitlistTools } from './waitlist.tools.js';
+import type { ConversationFields, ToolFactoryContext } from './tool-context.js';
+
+/** The per-turn state the tools share. Mutable during a turn: see `ToolFactoryContext` for the re-gating contract. */
+export interface BotToolsContext {
+  conversationId: string;
+  customerId: string;
+  runtimeConfig?: StudioAgentRuntimeConfig;
+  conversationState: ConversationState;
+  conversationStatus?: string;
+  staffCallReason?: string | null;
+  waClient?: WhatsAppClient;
+  customerPhone?: string;
+  didSendMessage?: boolean;
+}
+
+/** Builds the bot's tool set for one turn over the injected services. */
+@Injectable()
+export class BotToolsFactory {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly machine: ConversationStateService,
+    private readonly bookings: BotAppointmentsService,
+    private readonly inquiry: InquiryProjectService,
+    private readonly projectPolicy: ProjectPolicyService,
+    private readonly notifications: NotificationsService,
+    private readonly messages: MessagesService,
+    private readonly writer: AppointmentWriter,
+  ) {}
+
+  build(ctx: BotToolsContext) {
+    // Status and escalation changes are mirrored into the shared ctx so `prepareStep` re-gates the tool
+    // set mid-turn (FLOW-8). Conversation *state* never goes through here: that is `transitionState`'s job.
+    const mirror = (fields: ConversationFields) => {
+      if (typeof fields.status === 'string')
+        ctx.conversationStatus = fields.status;
+      if ('staffCallReason' in fields)
+        ctx.staffCallReason =
+          (fields.staffCallReason as string | null | undefined) || null;
+    };
+    const updateConversation = async (fields: ConversationFields) => {
+      if ('state' in fields)
+        throw new Error(
+          'updateConversation must not change `state` — use transitionState',
+        );
+      mirror(fields);
+      await this.prisma.conversation.update({
+        where: { id: ctx.conversationId },
+        data: fields,
+      });
+    };
+    const transitionState: ToolFactoryContext['transitionState'] = async (
+      to,
+      opts,
+      tx,
+    ) => {
+      const result = await this.machine.transition(
+        ctx.conversationId,
+        to,
+        { actor: 'bot', reason: opts.reason, extra: opts.extra },
+        tx,
+      );
+      ctx.conversationState = to;
+      if (opts.extra) mirror(opts.extra);
+      return result;
+    };
+    const notifyStaff: ToolFactoryContext['notifyStaff'] = async (
+      title,
+      message,
+      type = 'warning',
+      link,
+    ) => {
+      await this.notifications
+        .create({
+          title,
+          message,
+          type,
+          link: link || conversationLink(ctx.conversationId),
+        })
+        .catch(() => null);
+    };
+    // Wraps the AI SDK's tool() so an exception becomes a message the model can act on.
+    const botTool = <T extends z.ZodTypeAny>(
+      description: string,
+      inputSchema: T,
+      execute: (input: z.infer<T>) => Promise<unknown>,
+    ) =>
+      tool({
+        description,
+        inputSchema,
+        execute: async (input) => {
+          try {
+            return await execute(input as z.infer<T>);
+          } catch (error) {
+            console.error('[AI Tool Error]', error);
+            return {
+              status: 'error',
+              message:
+                'התרחשה תקלה טכנית בגישה לבסיס הנתונים. אנא קרא ל-call_staff עם הסיבה unhandled_query.',
+            };
+          }
+        },
+      });
+
+    // Getters and setters keep the live fields shared between the turn and every tool.
+    const factoryCtx: ToolFactoryContext = {
+      services: {
+        prisma: this.prisma,
+        bookings: this.bookings,
+        inquiry: this.inquiry,
+        projectPolicy: this.projectPolicy,
+        notifications: this.notifications,
+        messages: this.messages,
+        writer: this.writer,
+      },
+      conversationId: ctx.conversationId,
+      customerId: ctx.customerId,
+      runtimeConfig: ctx.runtimeConfig,
+      conversationState: ctx.conversationState,
+      waClient: ctx.waClient,
+      customerPhone: ctx.customerPhone,
+      updateConversation,
+      transitionState,
+      notifyStaff,
+      botTool,
+      get didSendMessage() {
+        return ctx.didSendMessage;
+      },
+      set didSendMessage(v) {
+        ctx.didSendMessage = v;
+      },
+      get conversationStatus() {
+        return ctx.conversationStatus;
+      },
+      get staffCallReason() {
+        return ctx.staffCallReason;
+      },
+    };
+
+    return {
+      ...buildBaseTools(factoryCtx),
+      ...buildArtistTools(factoryCtx),
+      ...buildAvailabilityTools(factoryCtx),
+      ...buildBookingCreationTools(factoryCtx),
+      ...buildCancellationTools(factoryCtx),
+      ...buildWaitlistTools(factoryCtx),
+      ...buildSupportTools(factoryCtx),
+      ...buildDateTools(factoryCtx),
+      ...buildHealthDeclarationTools(factoryCtx),
+    };
+  }
+}

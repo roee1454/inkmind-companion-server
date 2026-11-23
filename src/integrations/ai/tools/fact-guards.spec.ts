@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyFactGuards,
+  type AppointmentFields,
   isHoldReadyToConfirm,
   toConversationFacts,
 } from './fact-guards.js';
@@ -13,7 +14,7 @@ const GUARDED = [
 ];
 const all = [...GUARDED, 'answer_faq', 'call_staff', 'send_message'];
 
-const allowed = (appointments: Array<Record<string, unknown>>) =>
+const allowed = (appointments: AppointmentFields[]) =>
   applyFactGuards(all, toConversationFacts(appointments));
 
 describe('applyFactGuards', () => {
@@ -23,9 +24,7 @@ describe('applyFactGuards', () => {
 
   it('offers cancelling and rescheduling for a hold, but not bringing it forward or confirming it before the deposit', () => {
     expect(
-      allowed([
-        { status: 'pending', deposit_amount: 300, deposit_paid: false },
-      ]),
+      allowed([{ status: 'pending', depositAmount: 300, depositPaid: false }]),
     ).toEqual([
       'request_cancel',
       'request_reschedule',
@@ -37,16 +36,16 @@ describe('applyFactGuards', () => {
 
   it('offers confirming a hold once its deposit is settled, or when none is due', () => {
     expect(
-      allowed([{ status: 'pending', deposit_amount: 300, deposit_paid: true }]),
+      allowed([{ status: 'pending', depositAmount: 300, depositPaid: true }]),
     ).toContain('confirm_booking_final');
     expect(
-      allowed([{ status: 'pending', deposit_amount: 0, deposit_paid: false }]),
+      allowed([{ status: 'pending', depositAmount: 0, depositPaid: false }]),
     ).toContain('confirm_booking_final');
   });
 
   it('offers bringing forward only a confirmed appointment', () => {
     const tools = allowed([
-      { status: 'confirmed', deposit_amount: 300, deposit_paid: true },
+      { status: 'confirmed', depositAmount: 300, depositPaid: true },
     ]);
     expect(tools).toContain('flag_earlier_preference');
     expect(tools).not.toContain('confirm_booking_final');
@@ -71,19 +70,19 @@ describe('isHoldReadyToConfirm', () => {
     expect(
       isHoldReadyToConfirm({
         status: 'pending',
-        deposit_amount: 300,
-        deposit_paid: true,
+        depositAmount: 300,
+        depositPaid: true,
       }),
     ).toBe(true);
     expect(
       isHoldReadyToConfirm({
         status: 'pending',
-        deposit_amount: 300,
-        deposit_paid: false,
+        depositAmount: 300,
+        depositPaid: false,
       }),
     ).toBe(false);
     expect(
-      isHoldReadyToConfirm({ status: 'confirmed', deposit_amount: 0 }),
+      isHoldReadyToConfirm({ status: 'confirmed', depositAmount: 0 }),
     ).toBe(false);
   });
 });

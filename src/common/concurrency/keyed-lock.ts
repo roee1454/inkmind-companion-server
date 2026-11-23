@@ -65,3 +65,10 @@ export const closeOutLock = new KeyedLock();
 
 /** Serializes customer and conversation creation per phone number, so two webhooks for a new number do not race. */
 export const phoneLock = new KeyedLock();
+
+/**
+ * Serializes the check-availability-then-create-hold sequence per staff member, so two concurrent bookings
+ * for the same artist and slot cannot both pass the overlap check. In-process, like the old server: correct
+ * for one server process (the deployment today).
+ */
+export const bookingLock = new KeyedLock();

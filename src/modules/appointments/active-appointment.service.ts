@@ -5,7 +5,11 @@ import { PrismaService } from '../../infra/prisma/prisma.service.js';
 /** A booking that started less than this long ago still counts as "the customer's current appointment". */
 export const ACTIVE_APPOINTMENT_GRACE_MS = 3 * 60 * 60 * 1000;
 
-export type ActiveAppointment = Appointment & { staff: Staff | null };
+export type ActiveAppointment = Appointment & {
+  staff: Staff | null;
+  /** A verified deposit is in the ledger (the old `deposit_paid` flag, derived). */
+  depositPaid: boolean;
+};
 
 /** Which appointment the bot is talking about with a customer. Ported from `getActiveAppointmentForBot`. */
 @Injectable()
@@ -23,7 +27,7 @@ export class ActiveAppointmentService {
   ): Promise<ActiveAppointment | null> {
     const threshold = new Date(now.getTime() - ACTIVE_APPOINTMENT_GRACE_MS);
     const specific = appointmentId?.trim();
-    return this.prisma.appointment.findFirst({
+    const found = await this.prisma.appointment.findFirst({
       where: {
         customerId,
         status: { in: ['pending', 'confirmed'] },
@@ -33,5 +37,23 @@ export class ActiveAppointmentService {
       orderBy: { startTime: 'asc' },
       include: { staff: true },
     });
+    return found ? (await this.withDeposit([found]))[0] : null;
+  }
+
+  /** Marks which appointments have a verified deposit in the payments ledger. */
+  async withDeposit<T extends { id: string }>(
+    rows: T[],
+  ): Promise<(T & { depositPaid: boolean })[]> {
+    if (rows.length === 0) return [];
+    const paid = await this.prisma.payment.findMany({
+      where: {
+        appointmentId: { in: rows.map((r) => r.id) },
+        kind: 'deposit',
+        status: 'verified',
+      },
+      select: { appointmentId: true },
+    });
+    const ids = new Set(paid.map((p) => p.appointmentId));
+    return rows.map((r) => ({ ...r, depositPaid: ids.has(r.id) }));
   }
 }

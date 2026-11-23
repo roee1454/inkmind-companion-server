@@ -154,7 +154,7 @@ features/settings/server/staff.ts	addStaffSchema	done	createStaffSchema
 features/settings/server/staff.ts	updateStaffSchema	done	updateStaffSchema
 features/settings/server/staff.ts	inviteStaffMember	dropped	alias of addStaffMember
 features/settings/server/staff.ts	getWorkingHoursForStaff	merged	StaffService.get().workHours
-features/settings/server/staff.ts	suggestArtistsForBot	pending:P4	StaffService method for the bot tools
+features/settings/server/staff.ts	suggestArtistsForBot	done	artist.tools.ts suggestArtists (active staff, work hours in Hebrew day names)
 features/settings/server/whatsapp-error-log.ts	logWhatsAppError	done	WhatsAppErrorLog.log
 features/settings/server/ai.ts	toggleAiSchema	merged	updateAiSettingsSchema
 features/settings/server/ai.ts	saveAiConfigSchema	merged	updateAiSettingsSchema

@@ -31,7 +31,7 @@ tests/features/calendar/server/multi-appointment-scoping.test.ts	pending:P4	bot 
 tests/features/calendar/server/sketch-consultation.test.ts	pending:P4	bot consultation flow
 tests/features/calendar/staff-schedule.test.ts	companion	schedule rows are UI
 tests/features/calendar/utils/follow-up.test.ts	pending:P4	follow-up messages of the bot and lifecycle
-tests/features/calendar/utils/price-quote-message.test.ts	pending:P4	price quote wording, ported with the quote
+tests/features/calendar/utils/price-quote-message.test.ts	ported	appointments/price-quote-message.spec.ts
 tests/features/conversations/conversations-redesign.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
 tests/features/conversations/server/cluster6-state-machine-sync.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
 tests/features/conversations/server/cluster7-whatsapp-media.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
@@ -54,7 +54,7 @@ tests/features/database/utils/delete-messages.test.ts	companion	wording of the d
 tests/features/database/utils/integrity-codes.test.ts	dropped	integrity violations are stable problem+json codes now (project_customer_mismatch, completion_requires_final_price, ...), no message parsing
 tests/features/database/utils/relation-graph.test.ts	ported	relation-graph.rules.spec.ts, on foreign keys instead of PocketBase relation fields
 tests/features/health-declaration/server/health-declaration.test.ts	pending:P5	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/health-declaration/utils/health-alerts.test.ts	pending:P5	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/health-declaration/utils/health-alerts.test.ts	ported	health-declaration/health-alerts.spec.ts
 tests/features/invite/inviteUiStore.test.ts	companion	invite wizard UI store
 tests/features/lifecycle/server/lifecycle-service.test.ts	pending:P5	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
 tests/features/lifecycle/utils/lifecycle-messages.test.ts	pending:P5	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
@@ -123,23 +123,23 @@ tests/integration/setup/hooks/zz_test_failpoints.pb.js	dropped	failpoints replac
 tests/integration/setup/pocketbase-process.ts	dropped	PocketBase test process; replaced by test/global-setup.ts
 tests/integration/setup/pocketbase.global-setup.ts	dropped	PocketBase test process; replaced by test/global-setup.ts
 tests/integration/zz-reset-data.test.ts	dropped	resetData is replaced by seed and CLI scripts
-tests/integrations/ai/agent-history.test.ts	pending:P4	bot, WhatsApp and AI engine
-tests/integrations/ai/bot-scenarios.test.ts	pending:P4	bot, WhatsApp and AI engine
-tests/integrations/ai/engine/deterministic-templates.test.ts	pending:P4	bot, WhatsApp and AI engine
-tests/integrations/ai/model/defaults.test.ts	pending:P4	bot, WhatsApp and AI engine
-tests/integrations/ai/model/generation-params.test.ts	pending:P4	bot, WhatsApp and AI engine
-tests/integrations/ai/prompts.test.ts	pending:P4	bot, WhatsApp and AI engine
-tests/integrations/ai/prompts/project-context.test.ts	pending:P4	bot, WhatsApp and AI engine
-tests/integrations/ai/tools/booking-scope.test.ts	pending:P4	bot, WhatsApp and AI engine
+tests/integrations/ai/agent-history.test.ts	ported	integrations/ai/engine/history.spec.ts and modules/bot/turn-cancellation.spec.ts
+tests/integrations/ai/bot-scenarios.test.ts	ported	integrations/ai/bot-scenarios.spec.ts
+tests/integrations/ai/engine/deterministic-templates.test.ts	ported	integrations/ai/engine/deterministic-templates.spec.ts
+tests/integrations/ai/model/defaults.test.ts	ported	integrations/ai/model/defaults.spec.ts
+tests/integrations/ai/model/generation-params.test.ts	ported	integrations/ai/model/generation-params.spec.ts
+tests/integrations/ai/prompts.test.ts	ported	integrations/ai/prompts/prompts.spec.ts
+tests/integrations/ai/prompts/project-context.test.ts	ported	integrations/ai/prompts/project-context.spec.ts
+tests/integrations/ai/tools/booking-scope.test.ts	ported	integrations/ai/tools/booking-scope.spec.ts
 tests/integrations/ai/tools/cluster3-security.test.ts	pending:P4	bot, WhatsApp and AI engine
-tests/integrations/ai/tools/datetime.server.test.ts	pending:P4	bot, WhatsApp and AI engine
-tests/integrations/ai/tools/fact-guards.test.ts	pending:P4	bot, WhatsApp and AI engine
+tests/integrations/ai/tools/datetime.server.test.ts	ported	integrations/ai/tools/datetime/date-resolution-engine.spec.ts
+tests/integrations/ai/tools/fact-guards.test.ts	ported	integrations/ai/tools/fact-guards.spec.ts (deposit fields now derived from the ledger)
 tests/integrations/audio/server/groq-whisper.test.ts	ported	integrations/audio/groq-whisper.spec.ts
 tests/integrations/google-calendar/server/google-sync.test.ts	pending:P5	Google Calendar and background jobs
 tests/integrations/whatsapp-cloud-api/whatsapp-cloud-api.test.ts	ported	integrations/whatsapp/whatsapp.spec.ts
 tests/lib/async-lock.test.ts	ported	common/concurrency/keyed-lock.spec.ts
-tests/lib/cancellation-policy.test.ts	pending:P4	customer cancellation policy text, with the bot and price quote
-tests/lib/clock-jump.test.ts	pending:P5	shared pure library; copy with its test
+tests/lib/cancellation-policy.test.ts	ported	settings/policy/cancellation-policy.rules.spec.ts
+tests/lib/clock-jump.test.ts	ported	common/time/clock-jump.spec.ts
 tests/lib/debounce-scheduler.test.ts	ported	common/concurrency/debounce-scheduler.spec.ts
 tests/lib/phone.test.ts	ported	src/common/phone/phone.spec.ts (same cases)
 tests/lib/pocketbase-error.test.ts	dropped	PocketBase error formatting
@@ -148,9 +148,9 @@ tests/lib/query-keys.test.ts	companion	client query keys
 tests/lib/sanitization.test.ts	ported	src/common/text/sanitization.spec.ts (same cases)
 tests/lib/server-urls.test.ts	ported	app-links.service.spec.ts; the request-header and localhost fallbacks were dropped on purpose (APP_URL is required)
 tests/lib/stale-reference.test.ts	dropped	the TanStack error-code convention; a missing record is a 404 with a stable code
-tests/lib/time-intervals.test.ts	pending:P4	availability math, with the bot
-tests/lib/timezone.test.ts	pending:P4	availability math, with the bot
-tests/lib/working-hours.test.ts	pending:P4	availability math, with the bot
+tests/lib/time-intervals.test.ts	ported	common/time/time-intervals.spec.ts
+tests/lib/timezone.test.ts	ported	common/time/timezone.spec.ts
+tests/lib/working-hours.test.ts	ported	common/time/working-hours.spec.ts
 tests/routes/api/internal.appointment-sync.test.ts	dropped	internal.appointment-sync and internal.appointment-freed are superseded by direct service calls (docs/migration-plan.md §9)
 tests/routes/api/internal.lifecycle-tick.test.ts	pending:P5	Google Calendar and background jobs
 tests/routes/api/staff-google-calendar-connect.test.ts	pending:P5	Google Calendar and background jobs
