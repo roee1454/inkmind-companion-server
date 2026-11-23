@@ -357,6 +357,7 @@ describe('Assistant projects, messaging and approval routing (e2e)', () => {
       expect(writes.sort()).toEqual([
         'add_customer_note',
         'add_to_waitlist',
+        'block_artist_time',
         'cancel_appointment',
         'close_session',
         'create_appointment',

@@ -30,6 +30,7 @@ import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 import { SettingsModule } from './modules/settings/settings.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { StaffModule } from './modules/staff/staff.module.js';
+import { TimeBlocksModule } from './modules/time-blocks/time-blocks.module.js';
 import { WellKnownModule } from './modules/well-known/well-known.module.js';
 
 @Module({
@@ -62,6 +63,7 @@ import { WellKnownModule } from './modules/well-known/well-known.module.js';
     ConversationActionsModule,
     DevicesModule,
     EventsApiModule,
+    TimeBlocksModule,
     WellKnownModule,
   ],
   providers: [

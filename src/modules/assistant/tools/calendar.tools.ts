@@ -41,6 +41,7 @@ export class CalendarAssistantTools implements AssistantToolSet {
     'create_appointment',
     'mark_appointment_status',
     'close_session',
+    'block_artist_time',
   ]);
 
   constructor(
@@ -205,6 +206,42 @@ export class CalendarAssistantTools implements AssistantToolSet {
                   APPOINTMENT_STATUS_LABELS[appointment.status] ||
                   appointment.status,
                 after: APPOINTMENT_STATUS_LABELS[status] || status,
+              },
+            ],
+          } satisfies McpActionDiff;
+        },
+      ),
+
+      block_artist_time: writeTool(
+        ctx,
+        'block_artist_time',
+        'חוסם זמן ספציפי ביומן של איש/אשת צוות (למשל עבור מילואים, סידורים, ישיבות או חופשה). שעות בחסימה לא יוצעו ללקוחות. תורים שכבר קיימים בטווח לא יזוזו. לעולם לא חוסם מיד — רק מציג הצעה לאישור.',
+        z.object({
+          staffId: z.string().describe('מזהה איש/אשת הצוות'),
+          date: ymd.describe('תאריך החסימה YYYY-MM-DD'),
+          timeSlot: hhmm.describe('שעת תחילת החסימה HH:MM'),
+          durationHours: z
+            .number()
+            .min(0.5)
+            .max(24 * 14)
+            .default(2)
+            .describe('משך החסימה בשעות (חופשה של כמה ימים: 24 לכל יום)'),
+          reason: z
+            .string()
+            .default('חסימת זמן סטודיו')
+            .describe('סיבת החסימה (למשל: מילואים, סידורים, ישיבה)'),
+        }),
+        async ({ staffId, date, timeSlot, durationHours, reason }) => {
+          const staff = await this.prisma.staff.findUniqueOrThrow({
+            where: { id: staffId },
+          });
+          return {
+            summary: `חסימת זמן — ${staff.name || 'אמן/ית'}`,
+            rows: [
+              {
+                label: staff.name || 'אמן/ית',
+                before: '—',
+                after: `${date} ${timeSlot} (${durationHours} שעות) · ${reason}`,
               },
             ],
           } satisfies McpActionDiff;

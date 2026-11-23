@@ -60,7 +60,7 @@ tests/features/lifecycle/server/lifecycle-service.test.ts	pending:P5	port with t
 tests/features/lifecycle/utils/lifecycle-messages.test.ts	pending:P5	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
 tests/features/lifecycle/utils/lifecycle-rules.test.ts	pending:P5	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
 tests/features/mcp-assistant/server/approval.test.ts	ported	test/assistant-writes.e2e-spec.ts (routing) and test/assistant.e2e-spec.ts (approve, cancel, undo, edit, locking)
-tests/features/mcp-assistant/server/cluster8.test.ts	ported	Bug 48 in history.spec.ts, bug 49 in assistant-writes, bug 51 dropped with block_artist_time (plan 12.8); bugs 53/55/18 are updateAppointment/cancel flows, pending:P5 for the matcher call
+tests/features/mcp-assistant/server/cluster8.test.ts	ported	Bug 48 in history.spec.ts, bug 49 in assistant-writes, bug 51 in time-blocks.e2e-spec.ts (no made-up customer); bugs 53/55/18 are updateAppointment/cancel flows, pending:P5 for the matcher call
 tests/features/mcp-assistant/server/prompts.test.ts	ported	src/modules/assistant/assistant-prompts.spec.ts
 tests/features/mcp-assistant/server/tool-registration.test.ts	ported	the UI label half belongs to the Companion; the server half is "every write tool has a commit handler" in assistant-writes.e2e-spec.ts
 tests/features/mcp-assistant/server/tool-servers/analytics.server.test.ts	ported	test/assistant-tools.e2e-spec.ts

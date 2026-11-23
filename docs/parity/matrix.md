@@ -182,7 +182,7 @@ Status: **done** ported (target given), **merged** folded into another endpoint 
 | `mcp-assistant/server/tool-servers/shared.ts` mcpReadTool | done | assistant-tool.ts readTool |
 | `mcp-assistant/server/tool-servers/shared.ts` mcpWriteTool | done | assistant-tool.ts writeTool |
 | `mcp-assistant/server/tool-servers/analytics.server.ts` buildAnalyticsTools | done | AnalyticsAssistantTools; deposit revenue from the ledger |
-| `mcp-assistant/server/tool-servers/calendar.server.ts` buildCalendarTools | done | CalendarAssistantTools + CalendarReadAssistantTools; block_artist_time is not ported (see plan 12.8) |
+| `mcp-assistant/server/tool-servers/calendar.server.ts` buildCalendarTools | done | CalendarAssistantTools + CalendarReadAssistantTools; block_artist_time through the time_blocks table |
 | `mcp-assistant/server/tool-servers/calendar.server.ts` commitCalendarAction | done | CalendarCommitsService.commit through AppointmentsService and PaymentsService.closeSession |
 | `mcp-assistant/server/tool-servers/calendar.server.ts` CALENDAR_WRITE_TOOLS | done | CalendarAssistantTools.writeTools |
 | `mcp-assistant/server/tool-servers/customers.server.ts` buildCustomerTools | done | CustomersAssistantTools |

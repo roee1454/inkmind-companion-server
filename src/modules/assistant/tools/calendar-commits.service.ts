@@ -6,6 +6,7 @@ import { kindOf } from '../../appointments/appointment.mapper.js';
 import { AppointmentsService } from '../../appointments/appointments.service.js';
 import { BotAppointmentsService } from '../../bot/bot-appointments.service.js';
 import { PaymentsService } from '../../payments/payments.service.js';
+import { TimeBlocksService } from '../../time-blocks/time-blocks.service.js';
 
 /** Outside the artist's hours or on a closed day: the owner may knowingly book it as an exception. */
 const EXCEPTION_BYPASSABLE_REASONS = new Set([
@@ -31,6 +32,7 @@ export class CalendarCommitsService {
     private readonly bookings: BotAppointmentsService,
     private readonly appointments: AppointmentsService,
     private readonly payments: PaymentsService,
+    private readonly blocks: TimeBlocksService,
   ) {}
 
   async commit(
@@ -165,6 +167,33 @@ export class CalendarCommitsService {
         actor,
       );
       return `הסשן נסגר בהצלחה. יתרת הפרויקט לתשלום: ₪${finance.balance.due}.`;
+    }
+
+    if (toolName === 'block_artist_time') {
+      const { staffId, date, timeSlot, durationHours, reason } = args as {
+        staffId: string;
+        date: string;
+        timeSlot: string;
+        durationHours: number;
+        reason?: string;
+      };
+      const startTime = instant(date, timeSlot);
+      const block = await this.blocks.create(
+        {
+          staffId,
+          startTime,
+          endTime: new Date(
+            new Date(startTime).getTime() + durationHours * 3_600_000,
+          ).toISOString(),
+          reason: reason || 'חסימת זמן סטודיו',
+        },
+        actor,
+      );
+      const clash =
+        block.conflictingAppointments > 0
+          ? ` שימו לב: יש ${block.conflictingAppointments} תורים קיימים בטווח, והם לא הוזזו.`
+          : '';
+      return `נחסם זמן בהצלחה ביומן עבור ${date} בשעה ${timeSlot}.${clash}`;
     }
 
     throw new Error(`Unknown calendar action: ${toolName}`);

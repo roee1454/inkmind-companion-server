@@ -145,15 +145,82 @@ export class BotAppointmentsService {
     return (await this.prisma.staff.count({ where: { id: staffId } })) > 0;
   }
 
-  private dayAppointments(staffId: string, from: Date, to: Date) {
-    return this.prisma.appointment.findMany({
-      where: {
-        staffId,
-        status: { in: [...ACTIVE] },
-        startTime: { gte: from, lte: to },
-      },
-      orderBy: { startTime: 'asc' },
+  private blocksIn(staffId: string, from: Date, to: Date) {
+    return this.prisma.timeBlock.findMany({
+      where: { staffId, startTime: { lte: to }, endTime: { gt: from } },
     });
+  }
+
+  /** Time blocks cut into one segment per day, for the range queries that work day by day. */
+  private async blockSegments(staffId: string, from: Date, to: Date) {
+    const segments: Array<{ date: string; start: number; end: number }> = [];
+    for (const b of await this.blocksIn(staffId, from, to)) {
+      const first = b.startTime > from ? b.startTime : from;
+      const last = b.endTime < to ? b.endTime : to;
+      for (
+        let day = new Date(
+          first.getFullYear(),
+          first.getMonth(),
+          first.getDate(),
+        );
+        day <= last;
+        day = addDays(day, 1)
+      ) {
+        const dayStart = day.getTime();
+        const dayEnd = dayStart + 24 * 60 * 60_000;
+        const start = Math.max(first.getTime(), dayStart);
+        const end = Math.min(last.getTime(), dayEnd);
+        if (end <= start) continue;
+        segments.push({
+          date: toYmd(day),
+          start: Math.round((start - dayStart) / 60_000),
+          end: Math.round((end - dayStart) / 60_000),
+        });
+      }
+    }
+    return segments;
+  }
+
+  /**
+   * What fills the artist's day: active appointments and time blocks. A block comes back shaped like
+   * an appointment, clipped to the window (a block may span days), so every availability rule below
+   * treats it the same way: it is simply busy.
+   */
+  private async dayAppointments(
+    staffId: string,
+    from: Date,
+    to: Date,
+    withBlocks = true,
+  ) {
+    const [appointments, blocks] = await Promise.all([
+      this.prisma.appointment.findMany({
+        where: {
+          staffId,
+          status: { in: [...ACTIVE] },
+          startTime: { gte: from, lte: to },
+        },
+        orderBy: { startTime: 'asc' },
+      }),
+      withBlocks ? this.blocksIn(staffId, from, to) : [],
+    ]);
+    const asAppointments = blocks.map((b) => {
+      const start = b.startTime > from ? b.startTime : from;
+      const end = b.endTime < to ? b.endTime : to;
+      return {
+        id: `block:${b.id}`,
+        staffId,
+        status: 'confirmed',
+        startTime: start,
+        durationMinutes: Math.max(
+          1,
+          Math.round((end.getTime() - start.getTime()) / 60_000),
+        ),
+        googleEventId: null,
+      } as unknown as Appointment;
+    });
+    return [...appointments, ...asAppointments].sort(
+      (a, b) => a.startTime.getTime() - b.startTime.getTime(),
+    );
   }
 
   private async overlapsExisting(
@@ -307,12 +374,11 @@ export class BotAppointmentsService {
     const startDate = fromYmd(input.fromDate);
     const endDate = addDays(startDate, input.days);
     endDate.setHours(23, 59, 59, 999);
-    const records = await this.dayAppointments(
-      input.staffId,
-      startDate,
-      endDate,
-    );
-    return records.map(toScheduleEntry);
+    const [records, segments] = await Promise.all([
+      this.dayAppointments(input.staffId, startDate, endDate, false),
+      this.blockSegments(input.staffId, startDate, endDate),
+    ]);
+    return [...records.map(toScheduleEntry), ...segments.map(blockEntry)];
   }
 
   async availableSlots(input: {
@@ -357,7 +423,10 @@ export class BotAppointmentsService {
     const startDate = fromYmd(fromDate);
     const endDate = addDays(startDate, days);
     endDate.setHours(23, 59, 59, 999);
-    const records = await this.dayAppointments(staffId, startDate, endDate);
+    const [records, segments] = await Promise.all([
+      this.dayAppointments(staffId, startDate, endDate, false),
+      this.blockSegments(staffId, startDate, endDate),
+    ]);
 
     // One batch fetch of the artist's personal Google events for the whole range.
     const knownGoogleEventIds = new Set(
@@ -367,7 +436,10 @@ export class BotAppointmentsService {
       .events(staffId, startDate.toISOString(), endDate.toISOString())
       .catch(() => []);
 
-    const bookedAppointments: ScheduleEntry[] = records.map(toScheduleEntry);
+    const bookedAppointments: ScheduleEntry[] = [
+      ...records.map(toScheduleEntry),
+      ...segments.map(blockEntry),
+    ];
 
     const availableDays: AvailableDaySlots[] = [];
     const todayStr = toYmd(new Date());
@@ -402,6 +474,12 @@ export class BotAppointmentsService {
           const startMins = start.getHours() * 60 + start.getMinutes();
           return { start: startMins, end: startMins + dur };
         });
+
+      busyIntervals.push(
+        ...segments
+          .filter((seg) => seg.date === dateStr)
+          .map((seg) => ({ start: seg.start, end: seg.end })),
+      );
 
       // Bug 24: Merge personal Google Calendar events for this day
       const googleBusy = this.google.filterForDay(
@@ -745,6 +823,19 @@ export class BotAppointmentsService {
     // P5: the cancellation is pushed to the artist's Google Calendar here, and the freed slot is
     // offered to the waiting customers (waitlist matcher).
   }
+}
+
+function blockEntry(seg: {
+  date: string;
+  start: number;
+  end: number;
+}): ScheduleEntry {
+  return {
+    date: seg.date,
+    timeSlot: minutesToTime(seg.start),
+    durationHours: (seg.end - seg.start) / 60,
+    status: 'blocked',
+  };
 }
 
 function toScheduleEntry(item: Appointment): ScheduleEntry {

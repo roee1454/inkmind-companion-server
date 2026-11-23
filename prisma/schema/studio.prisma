@@ -100,3 +100,22 @@ model Faq {
 
   @@map("faq")
 }
+
+/// Time an artist is not available (reserve duty, vacation, a meeting): blocks the slot like an
+/// appointment does, without needing a customer. May span days; availability clips it to each day.
+model TimeBlock {
+  id          String   @id @default(cuid(2))
+  staffId     String
+  startTime   DateTime @db.Timestamptz
+  endTime     DateTime @db.Timestamptz
+  reason      String?
+  createdById String?
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  updatedAt   DateTime @updatedAt @db.Timestamptz
+
+  staff     Staff  @relation("StaffTimeBlocks", fields: [staffId], references: [id], onDelete: Cascade)
+  createdBy Staff? @relation("TimeBlockCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([staffId, startTime])
+  @@map("time_blocks")
+}
