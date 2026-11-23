@@ -65,6 +65,44 @@ Each wave is independent of the later ones; inside a wave the steps go in order.
 25. **Google removal through the outbox** (one retrying path); `upsert` no longer treats any patch error as "event deleted" and creates duplicates; failures never clear `googleEventId`.
 26. **Analytics** derives the funnel from `projects.stage` and the shared lifecycle rules, not from conversation state; legacy source folding is deleted.
 
+### Wave 6: structure (after waves 3-5, so files move once)
+
+Goal: a layout that is cheap to change and to extend (a new channel, a new AI helper, a new context). The move is mechanical: files and imports only, no behavior change; each step ends with `tsc`, `oxlint`, unit and e2e green and one commit.
+
+Target layout (bounded contexts with ports and adapters):
+
+```
+src/
+  common/            pure types and rules, no Nest (domain, ai, crypto)
+  infra/             prisma (+Tx), events, outbox, queue, storage
+  contexts/
+    crm/             customers, health-declaration, leads, projects, payments
+    calendar/        scheduling, appointments, time-blocks, closures, lifecycle
+    conversation/    read, state, messaging, inbound, turns, actions, bot (engine, tools, prompts)
+    assistant/       staff assistant
+    insights/        analytics
+    platform/        auth, staff, settings, onboarding, faq, notifications, devices, database, health, well-known
+  adapters/          whatsapp (client, gateway, config, webhook controller, signature), google-calendar,
+                     llm (Anthropic through the Vercel AI SDK), transcription (Groq), push, hebcal, mail
+```
+
+Rules, enforced in CI (not only written down):
+
+1. `common` imports nothing.
+2. `contexts` never import `adapters`. A context defines the port it needs (`CustomerSender`, `GoogleBusyPort`, `LanguageModel`, `PushSender`, a transcription port); the adapter implements it.
+3. A context imports another context only through that context's `index.ts`.
+4. Still true from wave 2: no two modules import each other, and `scheduling` imports nothing of `payments` or `projects`.
+
+Decisions: the bot is part of `conversation` (it is the engine of a turn); `faq`, `notifications` and `devices` sit in `platform`; `whatsapp-webhook` splits in two (controller and signature are the adapter, the decisions about an inbound message are `conversation/inbound`); `closures` belong to `calendar` (they affect availability). Only the call to the model is an adapter; prompts, tools and turn logic stay in the context. The AI SDK already hides the provider, so the `llm` adapter is thin (it picks the model and returns the SDK's `LanguageModel`), and `ScriptedModels` stays as the test double.
+
+Steps:
+
+29. **Enforce the rules first.** Extend `scripts/dep-graph.mjs` (or add dependency-cruiser) to check rules 1-4 plus no import of another context's internals, run it in CI. Before the move it lists the violations the move has to resolve; each one is decided: move the code, define a port, or turn the call into an event.
+30. **Ports for what contexts need from outside** (`CustomerSender`, `PushSender`, `LanguageModel`, transcription), next to the code that uses them; today's concrete classes become the first adapters in place.
+31. **Move `adapters/`**: WhatsApp (core and the webhook controller), Google Calendar, llm, transcription, push, hebcal, mail. Split `whatsapp-webhook` as above.
+32. **Move the contexts one at a time**: platform, crm, calendar, conversation (with the bot), assistant, insights. After each: `tsc`, `oxlint`, unit, e2e, `openapi:check`, `node scripts/code-map.mjs`. Add an `index.ts` per context and switch outside imports to it.
+33. **Same internal shape in every module**: `api/` (controller, dto), `service/`, `rules/` (pure logic), `index.ts`; `docs/architecture.md` describes the layout, the rules and "where does X go" so a new feature, or an agent, knows the place.
+
 ### Last: tests and comments
 
 27. Tests: remove the ~24 that repeat the implementation (debounce constant, notification literals, Hebrew `toContain` on prompts and templates, keeping the prompt lint tests), fix the 9 that cannot fail, rewrite the Prisma-stubbing `push.service.spec`, drop the 9 duplicated unit-vs-e2e pairs, replace fixed `setTimeout` waits, and add the missing coverage (bot abort before a customer delete, refund/void in the finance view, two inbound messages in the window produce one turn, concurrent lifecycle ticks, every route needs a token, outbox backoff).
