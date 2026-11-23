@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { domainError } from '../../common/errors/domain-error.js';
+import type { ConversationState } from '../../generated/prisma/enums.js';
 import { Prisma, type Customer } from '../../generated/prisma/client.js';
 import { isUniqueViolation } from '../../infra/prisma/prisma-errors.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
@@ -14,6 +15,20 @@ export const phoneTakenError = () =>
 export interface KeysetCursor {
   updatedAt: Date;
   id: string;
+}
+
+export interface CustomerLeadRecord {
+  id: string;
+  name: string | null;
+  phone: string;
+  source: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  conversation: {
+    id: string;
+    state: ConversationState;
+    assignedStaffId: string | null;
+  } | null;
 }
 
 @Injectable()
@@ -86,6 +101,26 @@ export class CustomerRepository {
     return this.prisma.customer
       .update({ where: { id }, data })
       .catch(this.rethrowUniqueConflict);
+  }
+
+  /**
+   * Fetches every customer along with their conversation state for the leads board.
+   */
+  async findLeads(): Promise<CustomerLeadRecord[]> {
+    return this.prisma.customer.findMany({
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        source: true,
+        createdAt: true,
+        updatedAt: true,
+        conversation: {
+          select: { id: true, state: true, assignedStaffId: true },
+        },
+      },
+    });
   }
 
   private rethrowUniqueConflict(error: unknown): never {
