@@ -15,7 +15,7 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
   const {
     conversationId,
     customerId,
-    updateConversation,
+    escalate,
     transitionState,
     notifyStaff,
     botTool,
@@ -84,11 +84,7 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
             message: `ללקוח יש מספר תורים עתידיים פעילים:\n${summaryOf(active)}\n\nשאל/י את הלקוח לאיזה מהתורים הכוונה כדי שנוכל להעביר את הבקשה המדויקת לצוות.`,
           };
         }
-        await updateConversation({
-          status: 'escalated',
-          isStaffCalled: true,
-          staffCallReason: 'reschedule_request',
-        });
+        await escalate('reschedule_request');
         await notifyStaff('בקשת שינוי מועד', details);
         return {
           status: 'success',
@@ -196,11 +192,7 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
         }
 
         // Tier 2: short notice, a person decides.
-        await updateConversation({
-          status: 'escalated',
-          isStaffCalled: true,
-          staffCallReason: 'cancel_request',
-        });
+        await escalate('cancel_request');
         await notifyStaff(
           `בקשת ביטול תור [דחוף: התראה קצרה - פחות מ-${cutoffHours} שעות!]`,
           `לקוח מבקש לבטל תור מאושר בהתראה קצרה (${dateLabel}). ${depositSummary}.${details ? ` פירוט: ${details}` : ''}`,

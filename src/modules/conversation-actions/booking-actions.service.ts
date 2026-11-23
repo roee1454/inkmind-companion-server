@@ -1,3 +1,4 @@
+import { handBackToBot } from '../conversation-state/conversation-handoff.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { domainError } from '../../common/errors/domain-error.js';
 import { Prisma } from '../../generated/prisma/client.js';
@@ -76,11 +77,7 @@ export class BookingActionsService {
     await this.machine.transition(conversation.id, 'AWAITING_APPOINTMENT', {
       actor: 'staff',
       reason: 'deposit_received_confirmed',
-      extra: {
-        status: 'bot_active',
-        isStaffCalled: false,
-        staffCallReason: null,
-      },
+      extra: handBackToBot(),
     });
   }
 
@@ -96,11 +93,7 @@ export class BookingActionsService {
     );
     await this.prisma.conversation.update({
       where: { id: conversationId },
-      data: {
-        status: 'bot_active',
-        isStaffCalled: false,
-        staffCallReason: null,
-      },
+      data: handBackToBot(),
     });
   }
 
@@ -139,11 +132,7 @@ export class BookingActionsService {
     await this.machine.transition(conversation.id, 'AWAITING_APPOINTMENT', {
       actor: 'staff',
       reason: 'manualFinalBookingConfirm',
-      extra: {
-        status: 'bot_active',
-        isStaffCalled: false,
-        staffCallReason: null,
-      },
+      extra: handBackToBot(),
     });
   }
 
@@ -174,9 +163,7 @@ export class BookingActionsService {
       actor: 'staff',
       reason: 'staffConfirmCancellation',
       extra: {
-        status: 'bot_active',
-        isStaffCalled: false,
-        staffCallReason: null,
+        ...handBackToBot(),
         tattooInfo: Prisma.DbNull,
         bookingSessionStartedAt: new Date(),
       },

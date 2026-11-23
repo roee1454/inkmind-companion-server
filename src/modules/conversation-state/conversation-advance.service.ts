@@ -1,3 +1,4 @@
+import { closeAfterNoShow, handBackToBot } from './conversation-handoff.js';
 import { Injectable, Logger } from '@nestjs/common';
 import type {
   Appointment,
@@ -139,11 +140,7 @@ export class ConversationAdvanceService {
       extra:
         advance.to === 'WANTS_TO_BOOK'
           ? // A consultation hands the conversation back to the bot to book the tattoo.
-            {
-              status: 'bot_active',
-              isStaffCalled: false,
-              staffCallReason: null,
-            }
+            handBackToBot()
           : advance.to === 'PROJECT_IN_PROGRESS'
             ? { activeProjectId: advance.projectId ?? null }
             : undefined,
@@ -167,11 +164,7 @@ export class ConversationAdvanceService {
         await this.machine.transition(conversation.id, 'COMPLETED', {
           actor: 'staff',
           reason: 'appointment_no_show',
-          extra: {
-            status: 'closed',
-            isStaffCalled: false,
-            staffCallReason: 'no_show',
-          },
+          extra: closeAfterNoShow(),
         });
         return;
       }

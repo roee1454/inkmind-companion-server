@@ -29,7 +29,7 @@ export interface BotToolServices {
   writer: AppointmentWriter;
 }
 
-/** Conversation columns a tool may change. `state` is deliberately absent: only `transitionState` moves it (FLOW-5). */
+/** Conversation columns a tool may change. `state` is deliberately absent: only `transitionState` moves it. */
 export type ConversationFields = Omit<
   Prisma.ConversationUncheckedUpdateInput,
   'state'
@@ -45,16 +45,19 @@ export interface ToolFactoryContext {
    * after a state-changing tool (FLOW-8). Factories that destructure this capture the turn-START value.
    */
   conversationState: ConversationState;
-  /** Live status ('bot_active' | 'escalated' | ...), synced by `updateConversation` for the same re-gating. */
-  conversationStatus?: string;
-  staffCallReason?: string | null;
+  /** Why the bot called staff during this turn, or null: the tool set narrows to handoff helpers once it did. */
+  escalatedReason: string | null;
   didSendMessage?: boolean;
 
-  updateConversation: (fields: ConversationFields) => Promise<void>;
-  /** The only sanctioned way for a tool to change conversation `state`: validates, then syncs the live fields above. */
+  /** Hands the conversation to staff with a reason (and any other columns that go with it). */
+  escalate: (reason: string, extra?: ConversationFields) => Promise<void>;
+  /**
+   * The only sanctioned way for a tool to change conversation `state`: validates, then syncs the live
+   * fields above. `escalateAs` hands the conversation to staff in the same write.
+   */
   transitionState: (
     to: ConversationState,
-    opts: { reason: string; extra?: ConversationFields },
+    opts: { reason: string; extra?: ConversationFields; escalateAs?: string },
     tx?: Tx,
   ) => Promise<{ from: ConversationState }>;
   notifyStaff: (

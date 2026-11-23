@@ -72,7 +72,7 @@ model Conversation {
   status                  ConversationStatus @default(bot_active)
   state                   ConversationState  @default(NEW)
   tattooInfo              Json?
-  isStaffCalled           Boolean            @default(false)
+  /// Why staff were called; set while `status` is `escalated` (and `no_show` on a conversation closed after a no-show).
   staffCallReason         String?
   lastMessageAt           DateTime?          @db.Timestamptz
   whatsappWindowExpiresAt DateTime?          @db.Timestamptz

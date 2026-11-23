@@ -290,7 +290,6 @@ describe('Bot calendar policy (e2e)', () => {
       );
       expect(conversation).toMatchObject({
         status: 'escalated',
-        isStaffCalled: true,
         staffCallReason: 'cancel_request',
       });
     });

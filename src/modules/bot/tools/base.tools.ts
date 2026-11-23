@@ -28,7 +28,7 @@ export function buildBaseTools(ctx: ToolFactoryContext) {
     customerId,
     conversationState,
     transitionState,
-    updateConversation,
+    escalate,
     notifyStaff,
     botTool,
     services,
@@ -79,12 +79,7 @@ export function buildBaseTools(ctx: ToolFactoryContext) {
       new Date(),
     );
     if (terms === 'ask_staff') {
-      await updateConversation({
-        status: 'escalated',
-        isStaffCalled: true,
-        staffCallReason: 'touch_up_request',
-        activeProjectId: project.id,
-      });
+      await escalate('touch_up_request', { activeProjectId: project.id });
       await notifyStaff(
         "בקשת טאץ'-אפ",
         `הלקוח מבקש טאץ'-אפ ל"${String(project.title)}". מדיניות הטאץ'-אפ של הסטודיו עוד לא הוגדרה, ולכן הבקשה עברה אליכם.`,

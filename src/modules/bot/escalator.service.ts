@@ -1,3 +1,4 @@
+import { escalate } from '../conversation-state/conversation-handoff.js';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { conversationLink } from '../notifications/notifications.rules.js';
@@ -26,11 +27,7 @@ export class Escalator {
     await this.prisma.conversation
       .update({
         where: { id: conversationId },
-        data: {
-          status: 'escalated',
-          isStaffCalled: true,
-          staffCallReason: reason,
-        },
+        data: escalate(reason),
       })
       .catch(() => null);
     await this.notifications

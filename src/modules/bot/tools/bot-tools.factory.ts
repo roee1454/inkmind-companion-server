@@ -5,6 +5,7 @@ import type { z } from 'zod';
 import type { ConversationState } from '../../../generated/prisma/enums.js';
 import type { StudioAgentRuntimeConfig } from '../ai/studio-agent-config.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
+import { escalate as escalation } from '../../conversation-state/conversation-handoff.js';
 import { AppointmentWriter } from '../../scheduling/appointment.writer.js';
 import { ConversationStateService } from '../../conversation-state/conversation-state.service.js';
 import { CustomerMessaging } from '../../customer-messaging/customer-messaging.service.js';
@@ -25,7 +26,7 @@ import { buildDateTools } from './date.tools.js';
 import { buildHealthDeclarationTools } from './health-declaration.tools.js';
 import { buildSupportTools } from './support.tools.js';
 import { buildWaitlistTools } from './waitlist.tools.js';
-import type { ConversationFields, ToolFactoryContext } from './tool-context.js';
+import type { ToolFactoryContext } from './tool-context.js';
 
 /** The per-turn state the tools share. Mutable during a turn: see `ToolFactoryContext` for the re-gating contract. */
 export interface BotToolsContext {
@@ -33,8 +34,7 @@ export interface BotToolsContext {
   customerId: string;
   runtimeConfig?: StudioAgentRuntimeConfig;
   conversationState: ConversationState;
-  conversationStatus?: string;
-  staffCallReason?: string | null;
+  escalatedReason?: string | null;
   didSendMessage?: boolean;
 }
 
@@ -56,25 +56,13 @@ export class BotToolsFactory {
   ) {}
 
   build(ctx: BotToolsContext) {
-    // Status and escalation changes are mirrored into the shared ctx so `prepareStep` re-gates the tool
-    // set mid-turn (FLOW-8). Conversation *state* never goes through here: that is `transitionState`'s job.
-    const mirror = (fields: ConversationFields) => {
-      if (typeof fields.status === 'string')
-        ctx.conversationStatus = fields.status;
-      if ('staffCallReason' in fields)
-        ctx.staffCallReason =
-          (fields.staffCallReason as string | null | undefined) || null;
-    };
-    const updateConversation = async (fields: ConversationFields) => {
-      if ('state' in fields)
-        throw new Error(
-          'updateConversation must not change `state` — use transitionState',
-        );
-      mirror(fields);
+    // An escalation is mirrored into the shared ctx so `prepareStep` narrows the tool set mid-turn.
+    const escalate: ToolFactoryContext['escalate'] = async (reason, extra) => {
       await this.prisma.conversation.update({
         where: { id: ctx.conversationId },
-        data: fields,
+        data: { ...extra, ...escalation(reason) },
       });
+      ctx.escalatedReason = reason;
     };
     const transitionState: ToolFactoryContext['transitionState'] = async (
       to,
@@ -84,11 +72,18 @@ export class BotToolsFactory {
       const result = await this.machine.transition(
         ctx.conversationId,
         to,
-        { actor: 'bot', reason: opts.reason, extra: opts.extra },
+        {
+          actor: 'bot',
+          reason: opts.reason,
+          extra: {
+            ...opts.extra,
+            ...(opts.escalateAs ? escalation(opts.escalateAs) : {}),
+          },
+        },
         tx,
       );
       ctx.conversationState = to;
-      if (opts.extra) mirror(opts.extra);
+      if (opts.escalateAs) ctx.escalatedReason = opts.escalateAs;
       return result;
     };
     const notifyStaff: ToolFactoryContext['notifyStaff'] = async (
@@ -147,7 +142,7 @@ export class BotToolsFactory {
       customerId: ctx.customerId,
       runtimeConfig: ctx.runtimeConfig,
       conversationState: ctx.conversationState,
-      updateConversation,
+      escalate,
       transitionState,
       notifyStaff,
       botTool,
@@ -157,11 +152,8 @@ export class BotToolsFactory {
       set didSendMessage(v) {
         ctx.didSendMessage = v;
       },
-      get conversationStatus() {
-        return ctx.conversationStatus;
-      },
-      get staffCallReason() {
-        return ctx.staffCallReason;
+      get escalatedReason() {
+        return ctx.escalatedReason ?? null;
       },
     };
 

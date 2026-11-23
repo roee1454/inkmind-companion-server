@@ -1,3 +1,4 @@
+import { handoffFor } from '../conversation-state/conversation-handoff.js';
 import {
   HEALTH_RECEIVED_HEADLINE,
   locationLine,
@@ -265,7 +266,7 @@ export class HealthDeclarationWebhookService {
       await this.machine.transition(conversation.id, 'AWAIT_PAYMENT', {
         actor: 'system',
         reason: 'google_form_health_declaration_submitted',
-        extra: { status: 'staff_handling' },
+        extra: handoffFor('AWAIT_PAYMENT'),
       });
     }
     return {

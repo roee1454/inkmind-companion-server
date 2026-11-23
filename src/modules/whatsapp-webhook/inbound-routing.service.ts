@@ -1,3 +1,4 @@
+import { handBackToBot } from '../conversation-state/conversation-handoff.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma, type Conversation } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
@@ -52,13 +53,12 @@ export class InboundRoutingService {
     now: Date,
   ): Promise<void> {
     const status = routing.reactivateBot
-      ? ({ status: 'bot_active' } as const)
+      ? { status: handBackToBot().status }
       : {};
     if (routing.transition) {
       const { to, reason, clearProject, resetBooking } = routing.transition;
       const extra: Omit<Prisma.ConversationUncheckedUpdateInput, 'state'> = {
         ...status,
-        isStaffCalled: false,
         staffCallReason: null,
         ...(resetBooking
           ? { tattooInfo: Prisma.DbNull, bookingSessionStartedAt: now }
@@ -73,7 +73,6 @@ export class InboundRoutingService {
         });
         Object.assign(conversation, {
           ...status,
-          isStaffCalled: false,
           staffCallReason: null,
           ...(resetBooking
             ? { tattooInfo: null, bookingSessionStartedAt: now }

@@ -1,3 +1,4 @@
+import { handoffFor } from '../conversation-state/conversation-handoff.js';
 import { hasDeposit } from '../../common/domain/deposit.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { domainError } from '../../common/errors/domain-error.js';
@@ -119,11 +120,7 @@ export class HealthDeclarationActionsService {
     await this.machine.transition(conversation.id, target, {
       actor: 'staff',
       reason,
-      extra: {
-        status: target === 'AWAIT_PAYMENT' ? 'staff_handling' : 'bot_active',
-        isStaffCalled: false,
-        staffCallReason: null,
-      },
+      extra: handoffFor(target),
     });
   }
 

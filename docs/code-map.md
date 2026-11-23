@@ -8,10 +8,10 @@ Generated from the tree. Modules under `src/modules`, with non-test files, lines
 | `appointments` | 6 | 636 | 0 |The calendar (/appointments): consultations, sessions and touch-ups. Owns table appointments; AppointmentWriter (scheduling) is the only code that cre |
 | `assistant` | 26 | 3376 | 1 |The staff assistant: a chat per staff member in which the model reads studio data and **proposes** changes. Nothing is written until the person approv |
 | `auth` | 6 | 721 | 2 |Sign-in, sessions, invites and password reset. Also registers the app-wide default-deny guards. |
-| `bot` | 44 | 5111 | 8 | |
+| `bot` | 44 | 5070 | 8 | |
 | `closures` | 5 | 379 | 1 |Days the studio is closed (/closures). Any member reads; admins write. |
-| `conversation-actions` | 14 | 2008 | 3 | |
-| `conversation-state` | 10 | 1103 | 4 | |
+| `conversation-actions` | 14 | 1987 | 3 | |
+| `conversation-state` | 11 | 1137 | 5 | |
 | `conversation-turns` | 4 | 205 | 0 | |
 | `conversations` | 9 | 620 | 3 |The inbox and the thread (/conversations), and the single writer of messages. Owns tables conversations and messages. |
 | `customer-messaging` | 2 | 233 | 0 | |
@@ -22,7 +22,7 @@ Generated from the tree. Modules under `src/modules`, with non-test files, lines
 | `faq` | 4 | 123 | 0 |The studio's frequently asked questions (/faq). Any member lists (newest first); admins create, replace (PUT) and delete. Owns table faq. The bot answ |
 | `google-calendar` | 10 | 970 | 2 |Each artist can connect their own Google calendar. Owns table google_credentials (tokens encrypted with ENCRYPTION_KEY). |
 | `health` | 4 | 58 | 1 |GET /v1/health (public): liveness plus a SELECT 1 database check. Answers 200 with database: "down" instead of failing, so a load balancer can disting |
-| `health-declaration` | 4 | 741 | 1 |- **Validity** (how long a declaration holds: -1 never expires, 0 every appointment) is customers/health-declaration-validity.ts. - **Webhook** (POST  |
+| `health-declaration` | 4 | 742 | 1 |- **Validity** (how long a declaration holds: -1 never expires, 0 every appointment) is customers/health-declaration-validity.ts. - **Webhook** (POST  |
 | `leads` | 4 | 92 | 0 |The leads board (GET /leads): every customer with the dialogue state of their conversation (NEW when there is none), source and assignee. Read only; i |
 | `lifecycle` | 12 | 1786 | 2 | |
 | `notifications` | 5 | 366 | 1 |In-app notifications for the whole team (/notifications). Owns table notifications. As before, a notification is read for everyone, not per person. |

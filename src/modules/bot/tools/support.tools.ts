@@ -7,7 +7,7 @@ import type { ToolFactoryContext } from './tool-context.js';
 export function buildSupportTools(ctx: ToolFactoryContext) {
   const {
     conversationId,
-    updateConversation,
+    escalate,
     transitionState,
     notifyStaff,
     botTool,
@@ -131,11 +131,7 @@ export function buildSupportTools(ctx: ToolFactoryContext) {
         }
         await transitionState('COMPLETED', {
           reason: 'record_nps_score:detractor',
-          extra: {
-            status: 'escalated',
-            isStaffCalled: true,
-            staffCallReason: 'complaint',
-          },
+          escalateAs: 'complaint',
         });
         await notifyStaff(
           'ציון NPS נמוך',
@@ -157,11 +153,7 @@ export function buildSupportTools(ctx: ToolFactoryContext) {
         details: z.string().min(1).describe('הסבר קצר לצוות על הסיבה וההקשר'),
       }),
       async ({ reason, details }) => {
-        await updateConversation({
-          status: 'escalated',
-          isStaffCalled: true,
-          staffCallReason: reason,
-        });
+        await escalate(reason);
         await notifyStaff('הבוט ביקש עזרה מהצוות', details);
         const { sent } = await sendDeterministicMessage(
           ctx,

@@ -1,3 +1,7 @@
+import {
+  handBackToBot,
+  staffTakesOver,
+} from '../conversation-state/conversation-handoff.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { AuthUser } from '../../common/auth/auth-user.js';
@@ -64,7 +68,7 @@ export class ConversationActionsService {
     );
     await this.prisma.conversation.update({
       where: { id: conversationId },
-      data: { status: 'staff_handling' },
+      data: staffTakesOver(),
     });
     return this.conversations.toMessageDto(message);
   }
@@ -75,7 +79,7 @@ export class ConversationActionsService {
     await this.prisma.conversation
       .update({
         where: { id: conversationId },
-        data: { status: 'staff_handling' },
+        data: staffTakesOver(),
       })
       .catch(() => {
         throw domainError(404, 'conversation_not_found', 'השיחה לא נמצאה.');
@@ -111,11 +115,7 @@ export class ConversationActionsService {
     }
     await this.prisma.conversation.update({
       where: { id: conversationId },
-      data: {
-        status: 'bot_active',
-        isStaffCalled: false,
-        staffCallReason: null,
-      },
+      data: handBackToBot(),
     });
     if (dto.triggerTurn) {
       void this.bot
@@ -139,9 +139,7 @@ export class ConversationActionsService {
           activeProjectId: null,
           tattooInfo: Prisma.DbNull,
           bookingSessionStartedAt: new Date(),
-          isStaffCalled: false,
-          staffCallReason: null,
-          status: 'bot_active',
+          ...handBackToBot(),
         },
       }),
     );

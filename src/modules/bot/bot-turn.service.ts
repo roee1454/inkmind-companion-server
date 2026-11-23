@@ -48,12 +48,6 @@ const HISTORY_MESSAGE_LIMIT = 35;
 const MAX_TOOL_STEPS = 5;
 
 /**
- * Conversation statuses the bot still turns for. `escalated` keeps a restricted tool set elsewhere (see
- * `getAllowedToolNames`); `staff_handling` and `closed` mean a human took over, so the bot stays silent.
- */
-const BOT_TURN_STATUSES = new Set(['bot_active']);
-
-/**
  * One bot turn: loads the conversation, builds the prompt, lets the model call tools, and sends the
  * reply. Ported from `run-bot-turn.server.ts` (`runBotTurnInner`).
  */
@@ -120,7 +114,7 @@ export class BotTurnService {
       const tLoaded = Date.now();
 
       if (!settings.aiEngine.enabled) return;
-      if (!BOT_TURN_STATUSES.has(conversation.status)) return;
+      if (conversation.status !== 'bot_active') return;
 
       // Context hygiene: with a booking session start, isolate the history to this session.
       let effective = messageRows;
@@ -146,7 +140,6 @@ export class BotTurnService {
         return;
       }
 
-      const staffCallReason = conversation.staffCallReason || null;
       const state = toConversationState(conversation.state);
 
       const mappedActive = activeAppointments.map((a) => ({
@@ -222,8 +215,7 @@ export class BotTurnService {
         customerId,
         runtimeConfig: settings,
         conversationState: state,
-        conversationStatus: conversation.status,
-        staffCallReason,
+        escalatedReason: null,
       };
       const allTools = this.tools.build(toolsCtx);
       const facts = toConversationFacts(activeAppointments);
@@ -252,8 +244,8 @@ export class BotTurnService {
         prepareStep: () => {
           const allowedNow = getAllowedToolNames(
             toolsCtx.conversationState,
-            toolsCtx.conversationStatus === 'escalated',
-            toolsCtx.staffCallReason ?? staffCallReason,
+            Boolean(toolsCtx.escalatedReason),
+            toolsCtx.escalatedReason,
             Boolean(activeStaffInstruction),
           );
           return {
@@ -301,20 +293,15 @@ export class BotTurnService {
       const fresh = await this.prisma.conversation.findUnique({
         where: { id: conversationId },
       });
-      const isBotEscalated =
-        toolsCtx.conversationStatus === 'escalated' &&
-        Boolean(toolsCtx.staffCallReason);
-      const validStatus =
+      // Staying the bot's conversation also covers one the bot itself called staff into during this turn.
+      const stillTheBots =
         fresh &&
-        (BOT_TURN_STATUSES.has(fresh.status) ||
-          (isBotEscalated && fresh.status === 'escalated'));
-      const externalStaffIntervention =
-        Boolean(fresh?.isStaffCalled) && !isBotEscalated;
+        (fresh.status === 'bot_active' ||
+          (toolsCtx.escalatedReason && fresh.status === 'escalated'));
       if (
         !fresh ||
-        !validStatus ||
-        toConversationState(fresh.state) !== toolsCtx.conversationState ||
-        externalStaffIntervention
+        !stillTheBots ||
+        toConversationState(fresh.state) !== toolsCtx.conversationState
       ) {
         this.logger.log(
           `conv=${conversationId} aborted before sendText: conversation status/state changed (${fresh?.status}/${fresh?.state})`,

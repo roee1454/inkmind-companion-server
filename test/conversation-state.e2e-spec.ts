@@ -102,15 +102,15 @@ describe('Conversation state machine (e2e)', () => {
     await machine.transition(conversation.id, 'AWAIT_PAYMENT', {
       actor: 'staff',
       reason: 'requote',
-      extra: { isStaffCalled: true },
+      extra: { staffCallReason: 'complaint' },
     });
     expect(
       (
         await t.prisma.conversation.findUniqueOrThrow({
           where: { id: conversation.id },
         })
-      ).isStaffCalled,
-    ).toBe(true);
+      ).staffCallReason,
+    ).toBe('complaint');
     expect(await rows(conversation.id)).toHaveLength(0);
   });
 

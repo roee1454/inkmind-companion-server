@@ -217,7 +217,6 @@ describe('Bot tool safety (e2e)', () => {
       );
       expect(conversation).toMatchObject({
         status: 'bot_active',
-        isStaffCalled: false,
       });
       expect(
         await t.prisma.notification.count({
@@ -243,7 +242,6 @@ describe('Bot tool safety (e2e)', () => {
       );
       expect(conversation).toMatchObject({
         status: 'escalated',
-        isStaffCalled: true,
         staffCallReason: 'reschedule_request',
       });
       expect(

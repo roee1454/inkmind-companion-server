@@ -1,3 +1,4 @@
+import { staffTakesOver } from '../conversation-state/conversation-handoff.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { phoneLock } from '../../common/concurrency/keyed-lock.js';
 import { normalizePhoneNumber } from '../../common/phone/phone.js';
@@ -162,10 +163,10 @@ export class InboundMessageService {
       await this.prisma.conversation
         .update({
           where: { id: conversation.id },
-          data: { status: 'staff_handling' },
+          data: staffTakesOver(),
         })
         .catch(() => null);
-      conversation.status = 'staff_handling';
+      conversation.status = staffTakesOver().status;
     }
 
     // Only a bot-driven conversation gets a turn, so the bot never answers after a staff handoff.

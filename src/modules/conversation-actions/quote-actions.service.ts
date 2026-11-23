@@ -1,3 +1,7 @@
+import {
+  handBackToBot,
+  handoffFor,
+} from '../conversation-state/conversation-handoff.js';
 import { HEALTH_FORM_MISSING_FOR_STAFF } from '../settings/studio-copy.js';
 import { Injectable } from '@nestjs/common';
 import { domainError } from '../../common/errors/domain-error.js';
@@ -248,10 +252,7 @@ export class QuoteActionsService {
         actor: 'staff',
         reason: target.reason,
         extra: {
-          status:
-            target.state === 'AWAIT_PAYMENT' ? 'staff_handling' : 'bot_active',
-          isStaffCalled: false,
-          staffCallReason: null,
+          ...handoffFor(target.state),
           // The bot's next steps (payment, the next hold) belong to the quoted appointment's project.
           ...(appointment.projectId
             ? { activeProjectId: appointment.projectId }
@@ -286,11 +287,7 @@ export class QuoteActionsService {
       await this.machine.transition(conversation.id, 'AWAITING_APPOINTMENT', {
         actor: 'staff',
         reason: 'confirmSlot_staff_final_lock',
-        extra: {
-          status: 'bot_active',
-          isStaffCalled: false,
-          staffCallReason: null,
-        },
+        extra: handBackToBot(),
       });
     }
   }

@@ -146,7 +146,6 @@ describe('Staff conversation actions (e2e)', () => {
     it('stores a stamped instruction nobody sees on WhatsApp, and clears the staff call', async () => {
       const { conversation } = await open({
         status: 'escalated',
-        isStaffCalled: true,
         staffCallReason: 'complaint',
       });
       await post(`/conversations/${conversation.id}/resume-bot`, {
@@ -155,7 +154,6 @@ describe('Staff conversation actions (e2e)', () => {
       }).expect(200);
       expect(await reload(conversation.id)).toMatchObject({
         status: 'bot_active',
-        isStaffCalled: false,
         staffCallReason: null,
       });
       const note = await t.prisma.message.findFirstOrThrow();
@@ -255,7 +253,6 @@ describe('Staff conversation actions (e2e)', () => {
       expect(await reload(conversation.id)).toMatchObject({
         state: 'AWAITING_APPOINTMENT',
         status: 'bot_active',
-        isStaffCalled: false,
       });
       expect(
         await t.prisma.message.findFirstOrThrow({
@@ -406,7 +403,6 @@ describe('Staff conversation actions (e2e)', () => {
       const { customer, conversation } = await open({
         state: 'AWAITING_APPOINTMENT',
         status: 'escalated',
-        isStaffCalled: true,
         staffCallReason: 'cancel_request',
       });
       const appointment = await makeAppointment(t, customer.id, {
@@ -426,7 +422,6 @@ describe('Staff conversation actions (e2e)', () => {
       expect(await reload(conversation.id)).toMatchObject({
         state: 'COLLECTING_INFO',
         status: 'bot_active',
-        isStaffCalled: false,
       });
       expect(t.whatsapp.sentText.map((m) => m.body)).toEqual([
         'התור בוטל במערכת לבקשתך.',

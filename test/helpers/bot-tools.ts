@@ -21,8 +21,6 @@ export function botTools(t: TestApp) {
         customerId,
         runtimeConfig: await config.get(),
         conversationState: conversation.state,
-        conversationStatus: conversation.status,
-        staffCallReason: conversation.staffCallReason,
       });
       const tool = tools[toolName as keyof typeof tools] as
         | {

@@ -1,3 +1,4 @@
+import { handoffFor } from '../../conversation-state/conversation-handoff.js';
 import { z } from 'zod';
 import { sanitizePromptText } from '../../../common/text/sanitization.js';
 import { DETERMINISTIC_TEMPLATES } from '../ai/engine/deterministic-templates.js';
@@ -202,7 +203,7 @@ export function buildBookingCreationTools(ctx: ToolFactoryContext) {
         await transitionState('AWAIT_PRICE_OFFER', {
           reason: 'collect_tattoo_info',
           extra: {
-            status: 'staff_handling',
+            ...handoffFor('AWAIT_PRICE_OFFER'),
             tattooInfo: {
               appointmentType: finalType,
               designDescription: cleanDesignDescription,

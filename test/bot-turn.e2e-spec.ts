@@ -161,7 +161,6 @@ describe('Bot turn (e2e, scripted model)', () => {
     await bot.run(conversation.id, customer.id);
     expect(await reload(conversation.id)).toMatchObject({
       status: 'escalated',
-      isStaffCalled: true,
       staffCallReason: 'unhandled_query',
     });
     expect(t.whatsapp.sentText).toHaveLength(1);
@@ -312,7 +311,6 @@ describe('Bot turn (e2e, scripted model)', () => {
     await bot.run(conversation.id, customer.id);
     expect(await reload(conversation.id)).toMatchObject({
       status: 'escalated',
-      isStaffCalled: true,
       staffCallReason: 'unhandled_query',
     });
     expect(

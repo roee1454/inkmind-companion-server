@@ -151,7 +151,6 @@ describe('The conversation follows the calendar (e2e)', () => {
           state: 'AWAITING_APPOINTMENT',
           activeProjectId: consultation.projectId,
           status: 'staff_handling',
-          isStaffCalled: true,
           staffCallReason: 'consultation_alert',
         },
       });
@@ -160,7 +159,6 @@ describe('The conversation follows the calendar (e2e)', () => {
         state: 'WANTS_TO_BOOK',
         activeProjectId: consultation.projectId,
         status: 'bot_active',
-        isStaffCalled: false,
         staffCallReason: null,
       });
     });
