@@ -21,7 +21,7 @@ The new side is `src/infra/config/env.schema.ts` (validated at boot). A variable
 | `GROQ_API_KEY` | P4 | voice-note transcription | |
 | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_BUSINESS_ACCOUNT_ID`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | P4 | WhatsApp client and webhook | Meta calls one webhook URL, so the switch happens at cutover (P6) |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | P5 | Google Calendar | Old code also accepted `GOOGLE_CLIENT_ID/SECRET` aliases: dropped, one name only |
-| `GOOGLE_OAUTH_REDIRECT_URI` | P5 | Google Calendar | **Different value**: the new callback route. Register it in Google Cloud Console next to the old one |
+| `GOOGLE_OAUTH_REDIRECT_URI` | P5 | Google Calendar | **Different value**: `https://<api>/v1/google-calendar/oauth/callback`. Register it in Google Cloud Console next to the old one (done in code, **still to do in the console**) |
 | `HEALTH_DECLARATION_WEBHOOK_SECRET` | P5 | health-declaration webhook | |
 | `HEALTH_DECLARATION_URL` | P5 | fallback form link | Empty in the old `.env`; the policy setting is the normal source. Keep optional |
 

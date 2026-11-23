@@ -10,6 +10,7 @@ import type { MessagesService } from '../../conversations/messages.service.js';
 import type { NotificationsService } from '../../notifications/notifications.service.js';
 import type { ProjectPolicyService } from '../../settings/project-policy/project-policy.service.js';
 import type { BotAppointmentsService } from '../bot-appointments.service.js';
+import type { GoogleSyncService } from '../../google-calendar/google-sync.service.js';
 import type { InquiryProjectService } from '../inquiry-project.service.js';
 
 /** The Nest services a bot tool may use. Injected once; every turn builds its tools over them. */
@@ -21,6 +22,7 @@ export interface BotToolServices {
   notifications: NotificationsService;
   messages: MessagesService;
   writer: AppointmentWriter;
+  googleSync: GoogleSyncService;
 }
 
 /** Conversation columns a tool may change. `state` is deliberately absent: only `transitionState` moves it (FLOW-5). */

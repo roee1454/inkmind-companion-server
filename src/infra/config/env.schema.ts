@@ -59,6 +59,15 @@ export const envSchema = z.object({
   /** Voice-note transcription (Groq Whisper). Without it voice notes keep an empty body. */
   GROQ_API_KEY: z.string().optional(),
 
+  /** Shared secret of the Google Form webhook (health declarations). Required in production. */
+  HEALTH_DECLARATION_WEBHOOK_SECRET: z.string().optional(),
+
+  /** Google Calendar (per-artist OAuth). Without them the connect endpoint answers 503 and nothing syncs. */
+  GOOGLE_OAUTH_CLIENT_ID: z.string().optional(),
+  GOOGLE_OAUTH_CLIENT_SECRET: z.string().optional(),
+  /** The API's own callback, `https://<api>/v1/google-calendar/oauth/callback`, registered in Google Cloud Console. */
+  GOOGLE_OAUTH_REDIRECT_URI: z.url().optional(),
+
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().positive().default(587),
   SMTP_USERNAME: z.string().optional(),

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { isAdminRole, type AuthUser } from '../../common/auth/auth-user.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { EventsService } from '../../infra/events/events.service.js';
+import { OutboxService } from '../outbox/outbox.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { AppointmentWriter } from '../appointments/appointment.writer.js';
 import type {
@@ -46,6 +47,7 @@ export class DatabaseService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly outbox: OutboxService,
     private readonly relations: RelationSchemaService,
     private readonly writer: AppointmentWriter,
     private readonly events: EventsService,
@@ -122,7 +124,8 @@ export class DatabaseService {
       throw error;
     }
     // P4 (bot): a bot turn still generating for this conversation or customer is aborted before the delete.
-    // P5 (Google Calendar): the outbox rows queued above are drained here.
+    // The outbox rows queued above (Google events to remove) are drained now; the runner retries what fails.
+    await this.outbox.drain().catch(() => null);
     this.events.emit({ type: 'customer.updated', customerId: target.id });
     return { status: 'deleted', label: found.label };
   }

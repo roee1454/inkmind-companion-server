@@ -24,6 +24,7 @@ import { EventsApiModule } from './modules/events/events.module.js';
 import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { LifecycleModule } from './modules/lifecycle/lifecycle.module.js';
+import { HealthDeclarationModule } from './modules/health-declaration/health-declaration.module.js';
 import { LeadsModule } from './modules/leads/leads.module.js';
 import { ClosuresModule } from './modules/closures/closures.module.js';
 import { FaqModule } from './modules/faq/faq.module.js';
@@ -55,6 +56,7 @@ import { WellKnownModule } from './modules/well-known/well-known.module.js';
     CustomersModule,
     AnalyticsModule,
     AssistantModule,
+    HealthDeclarationModule,
     LeadsModule,
     LifecycleModule,
     ProjectsModule,

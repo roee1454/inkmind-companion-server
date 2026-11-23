@@ -17,6 +17,7 @@ export default defineConfig({
       WHATSAPP_WEBHOOK_VERIFY_TOKEN: 'verify-test',
       WHATSAPP_APP_SECRET: 'app-secret-test',
       WHATSAPP_BUSINESS_ACCOUNT_ID: 'WABA_TEST',
+      HEALTH_DECLARATION_WEBHOOK_SECRET: 'health-secret-test',
       ANTHROPIC_API_KEY: '',
       GROQ_API_KEY: '',
     },

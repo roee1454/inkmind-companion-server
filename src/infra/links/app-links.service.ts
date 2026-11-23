@@ -21,4 +21,14 @@ export class AppLinksService {
   passwordReset(token: string): string {
     return `${this.base}/reset-password?token=${encodeURIComponent(token)}`;
   }
+
+  /** Where the browser lands after the Google consent screen: the app's calendar settings, with the outcome. */
+  googleCalendarResult(
+    result: { ok: true } | { ok: false; error: string },
+  ): string {
+    const query = result.ok
+      ? 'status=connected'
+      : `status=error&error=${encodeURIComponent(result.error)}`;
+    return `${this.base}/settings/google-calendar?${query}`;
+  }
 }

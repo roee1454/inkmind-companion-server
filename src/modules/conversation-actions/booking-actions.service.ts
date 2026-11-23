@@ -9,6 +9,7 @@ import { AppointmentWriter } from '../appointments/appointment.writer.js';
 import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
 import { TurnCancellation } from '../bot/turn-cancellation.js';
 import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
+import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
 import { CustomerMessenger } from './customer-messenger.js';
 import {
@@ -37,6 +38,7 @@ export class BookingActionsService {
     private readonly writer: AppointmentWriter,
     private readonly active: ActiveAppointmentService,
     private readonly bookings: BotAppointmentsService,
+    private readonly googleSync: GoogleSyncService,
   ) {}
 
   /**
@@ -66,7 +68,7 @@ export class BookingActionsService {
         { depositPaid: true },
       ),
     );
-    // P5: the confirmed appointment is pushed to the artist's Google Calendar here.
+    await this.googleSync.push(appointment.id);
 
     const body = depositConfirmedMessage(factsOf(appointment));
     const message = await this.messenger.sendText(conversation, body, {
@@ -129,7 +131,7 @@ export class BookingActionsService {
         attribution('staff', 'manual_final_booking_confirm'),
       ),
     );
-    // P5: pushed to the artist's Google Calendar here.
+    await this.googleSync.push(appointment.id);
     if (this.gateway.isConfigured()) {
       await this.messenger
         .sendText(conversation, MANUAL_CONFIRM_MESSAGE, {

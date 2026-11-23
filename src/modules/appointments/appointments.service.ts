@@ -12,6 +12,7 @@ import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { ConversationAdvanceService } from '../conversation-state/conversation-advance.service.js';
+import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
 import { FreedSlotRelay } from '../scheduling/freed-slot.relay.js';
 import { ConversationReconciler } from '../conversation-state/conversation-reconciler.service.js';
 import {
@@ -55,6 +56,7 @@ export class AppointmentsService {
     private readonly advance: ConversationAdvanceService,
     private readonly reconciler: ConversationReconciler,
     private readonly freedSlots: FreedSlotRelay,
+    private readonly googleSync: GoogleSyncService,
   ) {}
 
   async list(query: AppointmentsQueryDto): Promise<AppointmentDto[]> {
@@ -121,7 +123,7 @@ export class AppointmentsService {
         { depositPaid: dto.depositPaid },
       ),
     );
-    // P5 (Google Calendar): the appointment is pushed to the artist's calendar here.
+    await this.googleSync.push(created.id);
     await this.reconciler.reconcileCustomer(created.customerId);
     const { timezone } = await this.settings.get();
     await this.notifications.create({
@@ -188,7 +190,7 @@ export class AppointmentsService {
     await this.reconciler.reconcileCustomer(before.customerId);
     if (after.customerId !== before.customerId)
       await this.reconciler.reconcileCustomer(after.customerId);
-    // P5 (Google Calendar): the change is pushed to the artist's calendar here.
+    await this.googleSync.push(id);
     await this.notifications.create({
       title: 'עדכון תור',
       message:

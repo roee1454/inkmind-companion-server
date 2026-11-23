@@ -399,7 +399,8 @@ describe('Database: deleting records (e2e)', () => {
       expect(await outboxFor(synced.id)).toMatchObject([
         {
           kind: 'gcal_delete_event',
-          status: 'pending',
+          // Drained right after the delete; this artist never connected Google, so there was nothing to clean up.
+          status: 'done',
           payload: {
             appointmentId: synced.id,
             staffId: artist.staff.id,
@@ -488,7 +489,9 @@ describe('Database: deleting records (e2e)', () => {
           staffId: artist.staff.id,
           googleEventId: 'gcal-event-direct',
         },
-        attempts: 0,
+        // Drained right after the delete: no Google connection, nothing to clean up.
+        status: 'done',
+        attempts: 1,
       });
     });
 

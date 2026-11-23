@@ -308,7 +308,7 @@ export function buildBookingCreationTools(ctx: ToolFactoryContext) {
             tx,
           );
         });
-        // P5: the confirmed appointment is pushed to the artist's Google Calendar here.
+        await services.googleSync.push(appointment.id);
 
         const startDate = appointment.startTime;
         const text = DETERMINISTIC_TEMPLATES.bookingConfirmed({

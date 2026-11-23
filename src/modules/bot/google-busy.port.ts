@@ -2,8 +2,8 @@ import type { TimeInterval } from '../../common/time/time-intervals.js';
 
 /**
  * What the bot needs from the artist's personal Google Calendar when it checks a slot: busy intervals of a
- * day, and the events of a range. An abstract class, so P5 plugs the real Google integration in; until
- * then `NoGoogleBusy` answers "nothing is busy" (no artist has connected a calendar to the new server).
+ * day, and the events of a range. An abstract class, so the Google Calendar module provides the real thing
+ * (`GoogleBusyService`) without the bot depending on it.
  */
 export abstract class GoogleBusyPort {
   abstract busyIntervals(
@@ -21,17 +21,4 @@ export abstract class GoogleBusyPort {
     dateYmd: string,
     knownEventIds: Set<string>,
   ): TimeInterval[];
-}
-
-/** INTERIM (replaced by the Google Calendar integration in P5): no personal events block any slot. */
-export class NoGoogleBusy extends GoogleBusyPort {
-  async busyIntervals(): Promise<TimeInterval[]> {
-    return [];
-  }
-  async events(): Promise<unknown[]> {
-    return [];
-  }
-  filterForDay(): TimeInterval[] {
-    return [];
-  }
 }

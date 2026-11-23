@@ -22,6 +22,7 @@ import { ProjectsService } from '../projects/projects.service.js';
 import { customerCancellationPolicyText } from '../settings/policy/cancellation-policy.rules.js';
 import { ProjectPolicyService } from '../settings/project-policy/project-policy.service.js';
 import { SettingsService } from '../settings/settings.service.js';
+import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
 import type { SendPriceQuoteDto } from './appointment-actions.dto.js';
 import { CustomerMessenger } from './customer-messenger.js';
@@ -46,6 +47,7 @@ export class QuoteActionsService {
     private readonly cancellation: TurnCancellation,
     private readonly writer: AppointmentWriter,
     private readonly bookings: BotAppointmentsService,
+    private readonly googleSync: GoogleSyncService,
     private readonly settings: SettingsService,
     private readonly projectPolicy: ProjectPolicyService,
     private readonly projects: ProjectsService,
@@ -262,7 +264,7 @@ export class QuoteActionsService {
             attribution('staff', 'free_sketch_quote_confirmed'),
           ),
         );
-        // P5: the confirmed appointment is pushed to the artist's Google Calendar here.
+        await this.googleSync.push(appointmentId);
       }
       await this.machine.transition(conversation.id, target.state, {
         actor: 'staff',
@@ -302,7 +304,7 @@ export class QuoteActionsService {
         attribution('staff', 'confirm_slot'),
       ),
     );
-    // P5: pushed to the artist's Google Calendar here.
+    await this.googleSync.push(appointmentId);
     if (conversation) {
       await this.machine.transition(conversation.id, 'AWAITING_APPOINTMENT', {
         actor: 'staff',

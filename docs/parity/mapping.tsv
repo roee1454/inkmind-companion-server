@@ -7,13 +7,13 @@ features/auth/server/auth.ts	login	done	POST /auth/login
 features/auth/server/auth.ts	logout	done	POST /auth/logout
 features/auth/server/auth.ts	requestStaffPasswordReset	done	POST /auth/password-reset/request
 features/auth/server/auth.ts	confirmStaffPasswordReset	done	POST /auth/password-reset/confirm (no passwordConfirm field: the app checks the match)
-features/calendar/server/appointments.ts	getGoogleCalendarConnections	pending:P5	google-calendar module
-features/calendar/server/appointments.ts	disconnectStaffGoogleCalendar	pending:P5	google-calendar module
+features/calendar/server/appointments.ts	getGoogleCalendarConnections	done	GET /google-calendar/connections
+features/calendar/server/appointments.ts	disconnectStaffGoogleCalendar	done	DELETE /staff/:staffId/google-calendar (an artist their own, admins anyone's)
 features/calendar/server/appointments.ts	getAppointments	done	GET /appointments (ISO startTime instead of date + timeSlot; optional from/to/staffId/customerId/projectId)
 features/calendar/server/appointments.ts	createAppointment	done	POST /appointments; Google sync and conversation reconcile are P5 and P4 (comments in AppointmentsService)
 features/calendar/server/appointments.ts	updateAppointment	done	PATCH /appointments/:id; waitlist matcher and Google push are P5, the conversation advance is P4
 features/calendar/server/appointments.ts	deleteAppointment	merged	POST /database/delete (collection appointments), the one integrity-aware delete
-features/calendar/server/appointments.ts	retrySyncAppointmentToGoogle	pending:P5	google-calendar module
+features/calendar/server/appointments.ts	retrySyncAppointmentToGoogle	done	POST /appointments/:id/google-sync
 features/calendar/server/appointments.ts	sendPriceQuoteToCustomer	done	POST /appointments/:id/price-quote (QuoteActionsService)
 features/calendar/server/appointments.ts	confirmSlot	done	POST /appointments/:id/confirm-slot
 features/conversations/server/bot-reset.ts	resetBotConversation	done	POST /conversations/:id/reset-bot (admin)
@@ -133,15 +133,15 @@ features/settings/server/staff.ts	deleteArtistProfile	dropped	it blanked both fi
 features/settings/server/whatsapp-error-log.ts	getWhatsAppErrorLog	done	GET /whatsapp/error-log (admin)
 features/settings/server/whatsapp.ts	getWhatsAppSettingsForm	done	GET /whatsapp/settings (admin)
 features/settings/server/whatsapp.ts	testWhatsAppConnection	done	POST /whatsapp/test-connection (admin)
-routes/api/google-calendar.oauth.callback.ts	route	pending:P5	google-calendar OAuth callback
-routes/api/health-declaration.webhook.ts	route	pending:P5	health-declaration webhook
+routes/api/google-calendar.oauth.callback.ts	route	done	GET /google-calendar/oauth/callback: redirects to the app's calendar settings with the outcome instead of a popup page
+routes/api/health-declaration.webhook.ts	route	done	GET|POST /webhooks/health-declaration (secret required in production)
 routes/api/internal.appointment-freed.ts	route	dropped	PocketBase hook callback; called in-process now (verify no caller before P3)
 routes/api/internal.appointment-sync.ts	route	dropped	PocketBase hook callback; called in-process now (verify no caller before P3)
 routes/api/internal.lifecycle-tick.ts	route	done	BullMQ repeatable job (every 15 min) in modules/lifecycle; POST /lifecycle/tick for admins, with dryRun and a simulated now
 routes/api/ping.ts	route	merged	GET /health
 routes/api/settings.backups.$key.download.ts	route	dropped	Dokploy handles backups
 routes/api/settings.backups.upload.ts	route	dropped	Dokploy handles backups
-routes/api/staff.$staffId.google-calendar.connect.ts	route	pending:P5	google-calendar OAuth connect
+routes/api/staff.$staffId.google-calendar.connect.ts	route	done	POST /staff/:staffId/google-calendar/connect returns the consent URL (a browser redirect cannot carry a bearer token); the OAuth state is signed
 routes/api/whatsapp-webhook.ts	route	done	GET/POST /webhooks/whatsapp (WhatsAppWebhookController); not in OpenAPI
 features/settings/server/helpers.server.ts	requireAuth	done	JwtAuthGuard (global)
 features/settings/server/helpers.server.ts	requireAdmin	done	@AdminOnly() / RolesGuard
@@ -199,12 +199,12 @@ lib/phone.ts	formatPhoneForDisplay	done	common/phone/phone.ts (copied unchanged,
 lib/phone.ts	phoneMatchesQuery	done	common/phone/phone.ts (copied unchanged, with its tests)
 lib/sanitization.ts	sanitizeClientName	done	common/text/sanitization.ts (copied unchanged, with its tests)
 lib/sanitization.ts	sanitizePromptText	done	common/text/sanitization.ts (copied unchanged, with its tests)
-features/calendar/server/appointments.server.ts	getGoogleCalendarConnectionsHandler	pending:P5	Google Calendar connections list, with the Google integration
-features/calendar/server/appointments.server.ts	handleDisconnectStaffGoogleCalendar	pending:P5	with the Google integration
+features/calendar/server/appointments.server.ts	getGoogleCalendarConnectionsHandler	merged	GoogleCredentialsService.list + GET /google-calendar/connections
+features/calendar/server/appointments.server.ts	handleDisconnectStaffGoogleCalendar	merged	GoogleCalendarController.disconnect
 features/calendar/server/appointments.server.ts	getAppointmentsHandler	merged	same as getAppointments
 features/calendar/server/appointments.server.ts	createAppointmentHandler	merged	same as createAppointment (rules in AppointmentWriter)
 features/calendar/server/appointments.server.ts	handleUpdateAppointment	merged	same as updateAppointment (rules in AppointmentWriter)
-features/calendar/server/appointments.server.ts	retrySyncAppointmentToGoogleHandler	pending:P5	with the Google integration
+features/calendar/server/appointments.server.ts	retrySyncAppointmentToGoogleHandler	merged	GoogleCalendarController.retry
 features/calendar/server/appointments.server.ts	sendPriceQuoteToCustomerHandler	merged	same as sendPriceQuoteToCustomer
 features/calendar/server/appointments.server.ts	confirmSlotHandler	merged	same as confirmSlot
 features/projects/server/project-milestones.server.ts	canManageProject	done	project-access.ts
@@ -232,10 +232,10 @@ features/database/server/delete-entity.server.ts	canDelete	done	DatabaseService.
 features/database/server/delete-entity.server.ts	handleGetDeleteImpact	merged	same as getDeleteImpact
 features/database/server/delete-entity.server.ts	handleDeleteEntity	merged	same as deleteEntity
 features/database/server/integrity-audit.server.ts	auditIntegrity	pending:P6	Postgres port of db:audit, run by the migration script
-features/database/server/integration-outbox.server.ts	OUTBOX_MAX_ATTEMPTS	pending:P5	outbox drain with the Google integration
-features/database/server/integration-outbox.server.ts	nextAttemptDelayMs	pending:P5	outbox drain with the Google integration
-features/database/server/integration-outbox.server.ts	drainIntegrationOutbox	pending:P5	outbox drain with the Google integration
-features/database/server/integration-outbox.server.ts	startIntegrationOutboxRunner	pending:P5	BullMQ repeatable job
+features/database/server/integration-outbox.server.ts	OUTBOX_MAX_ATTEMPTS	done	OutboxService (drain, backoff 1 min to 1 h, 8 attempts) + OutboxRunner every minute + a drain right after a delete
+features/database/server/integration-outbox.server.ts	nextAttemptDelayMs	done	OutboxService (drain, backoff 1 min to 1 h, 8 attempts) + OutboxRunner every minute + a drain right after a delete
+features/database/server/integration-outbox.server.ts	drainIntegrationOutbox	done	OutboxService (drain, backoff 1 min to 1 h, 8 attempts) + OutboxRunner every minute + a drain right after a delete
+features/database/server/integration-outbox.server.ts	startIntegrationOutboxRunner	done	OutboxService (drain, backoff 1 min to 1 h, 8 attempts) + OutboxRunner every minute + a drain right after a delete
 features/database/server/reset-data.server.ts	resetData	dropped	seed and CLI scripts replace it (docs/migration-plan.md §9)
 features/analytics/server/analytics-core.server.ts	getStartDateForRange	done	analytics-range.ts
 features/analytics/server/analytics-core.server.ts	getEndDateForRange	done	analytics-range.ts

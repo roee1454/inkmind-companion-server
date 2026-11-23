@@ -23,6 +23,7 @@ import {
   type StatusActor,
 } from '../appointments/appointment.rules.js';
 import { AppointmentWriter } from '../appointments/appointment.writer.js';
+import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
 import { FreedSlotRelay } from '../scheduling/freed-slot.relay.js';
 import { ClosuresService } from '../closures/closures.service.js';
 import { GoogleBusyPort } from './google-busy.port.js';
@@ -141,6 +142,7 @@ export class BotAppointmentsService {
     private readonly active: ActiveAppointmentService,
     private readonly inquiry: InquiryProjectService,
     private readonly freedSlots: FreedSlotRelay,
+    private readonly googleSync: GoogleSyncService,
   ) {}
 
   private async staffExists(staffId: string): Promise<boolean> {
@@ -825,14 +827,15 @@ export class BotAppointmentsService {
       );
       await releaseWaitlistEntries(tx, appointment.id);
     });
-    // P5: the cancellation is pushed to the artist's Google Calendar here.
-    if (before && before.status !== 'cancelled')
+    if (before && before.status !== 'cancelled') {
+      await this.googleSync.push(before.id);
       await this.freedSlots.freed({
         id: before.id,
         staffId: before.staffId,
         startTime: before.startTime,
         durationMinutes: before.durationMinutes || 120,
       });
+    }
   }
 }
 
