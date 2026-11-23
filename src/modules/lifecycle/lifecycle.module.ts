@@ -3,9 +3,8 @@ import { SettingsModule } from '../../domain/settings/settings.module.js';
 import { AppointmentsModule } from '../appointments/appointments.module.js';
 import { BotModule } from '../bot/bot.module.js';
 import { ConversationsModule } from '../../domain/conversations/conversations.module.js';
-import { ProjectsModule } from '../projects/projects.module.js';
-import { SchedulingCoreModule } from '../scheduling/scheduling-core.module.js';
-import { WhatsAppCoreModule } from '../whatsapp/whatsapp-core.module.js';
+import { ProjectsModule } from '../../domain/projects/projects.module.js';
+import { WhatsAppModule } from '../../domain/whatsapp/whatsapp.module.js';
 import { LifecycleAppointmentsService } from './lifecycle-appointments.service.js';
 import { LifecycleMessageDispatcher } from './lifecycle-message.dispatcher.js';
 import { LifecycleQueue } from './lifecycle-message.queue.js';
@@ -20,9 +19,8 @@ import { LifecycleWorker } from './lifecycle.worker.js';
     BotModule,
     ConversationsModule,
     ProjectsModule,
-    SchedulingCoreModule,
     SettingsModule,
-    WhatsAppCoreModule,
+    WhatsAppModule,
   ],
   controllers: [LifecycleController],
   providers: [

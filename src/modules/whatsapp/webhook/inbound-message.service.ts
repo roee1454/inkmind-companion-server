@@ -24,10 +24,10 @@ import {
   messageMediaPath,
 } from '../../../domain/conversations/messages.service.js';
 import { hasStaffActionButtons } from '../../../domain/conversations/staff-attention.rules.js';
-import { detectCustomerSource } from '../../customers/attribution.rules.js';
+import { detectCustomerSource } from '../../../domain/customers/attribution.rules.js';
 import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
-import { WhatsAppGateway } from '../whatsapp.gateway.js';
+import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.service.js';
 import { InboundRoutingService } from './inbound-routing.service.js';
 import {
   determineMediaCategory,

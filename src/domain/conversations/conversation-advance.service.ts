@@ -4,7 +4,7 @@ import type {
   Conversation,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { kindOf } from '../../modules/appointments/appointment.mapper.js';
+import { kindOf } from './appointment-kind.rules.js';
 import { ConversationStateService } from './conversation-state.service.js';
 import type { StateActor } from './conversation-state.rules.js';
 

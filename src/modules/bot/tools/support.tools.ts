@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DETERMINISTIC_TEMPLATES } from '../../../integrations/ai/engine/deterministic-templates.js';
+import { DETERMINISTIC_TEMPLATES } from '../../../domain/whatsapp/customer-text.rules.js';
 import { CALL_STAFF_REASONS } from '../../../integrations/ai/prompts/index.js';
 import { sendDeterministicMessage } from './deterministic-send.js';
 import type { ToolFactoryContext } from './tool-context.js';
@@ -13,7 +13,7 @@ export function buildSupportTools(ctx: ToolFactoryContext) {
     botTool,
     services,
   } = ctx;
-  const { prisma } = services;
+  const { prisma, projects } = services;
 
   return {
     answer_faq: botTool(
@@ -93,10 +93,7 @@ export function buildSupportTools(ctx: ToolFactoryContext) {
             })
           : null;
         if (project && !project.npsScore) {
-          await prisma.project.update({
-            where: { id: project.id },
-            data: { npsScore: roundedScore },
-          });
+          await projects.recordNps(project.id, roundedScore);
         } else if (!project) {
           await notifyStaff(
             'התקבל ציון משוב בלי פרויקט',

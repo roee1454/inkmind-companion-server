@@ -41,3 +41,8 @@ Imports that break the order once files sit where this spec places them. Each on
 ## Behavior changes
 
 BC-004, BC-005
+
+## Done, and what differs from the plan above
+
+- `closeSession` and `POST /appointments/:id/close-session` moved to `modules/appointments` (`close-session.service.ts`, `close-session.controller.ts`, tag `payments`, operation id pinned). It now calls `DepositLedgerService.recordSessionPayments` for the `Payment` rows and `ProjectsService.applySessionClosed` for the project, so payments and projects keep their writes. `PaymentsService` is down to `finance` (two dependencies).
+- `scheduling-core.module.ts` is deleted a step early: once projects and payments stopped importing the appointment writer, nothing needed it. `ProjectStageService` is provided by `ProjectsModule`, `DepositLedgerService` by `PaymentsModule`, `AppointmentWriter` by `AppointmentsModule`. `freed-slot.relay.ts` stays until BC-003.

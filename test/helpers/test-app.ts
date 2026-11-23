@@ -13,7 +13,7 @@ import {
   type PushPayload,
   type WebPushTarget,
 } from '../../src/integrations/web-push/web-push.client.js';
-import { WhatsAppGateway } from '../../src/modules/whatsapp/whatsapp.gateway.js';
+import { WhatsAppGateway } from '../../src/domain/whatsapp/whatsapp.gateway.service.js';
 import { ConversationTurnQueue } from '../../src/modules/conversation-turns/conversation-turn.queue.js';
 import { ModelProvider } from '../../src/integrations/anthropic/model-provider.client.js';
 import { FakeTurnQueue, FakeWhatsAppGateway } from './fake-whatsapp.js';

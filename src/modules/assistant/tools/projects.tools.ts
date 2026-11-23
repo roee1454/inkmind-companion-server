@@ -5,10 +5,10 @@ import { toYmd } from '../../../platform/common/time/date-utils.js';
 import { minutesToTimeString } from '../../../platform/common/time/time-intervals.js';
 import { LostReason, ProjectStage } from '../../../generated/prisma/enums.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
-import { PipelineService } from '../../projects/pipeline.service.js';
-import { PROJECT_STAGE_LABELS } from '../../projects/project-labels.js';
-import { ProjectReadService } from '../../projects/project-read.service.js';
-import { ProjectsService } from '../../projects/projects.service.js';
+import { PipelineService } from '../../../domain/projects/pipeline.service.js';
+import { PROJECT_STAGE_LABELS } from '../../../domain/projects/project-labels.rules.js';
+import { ProjectReadService } from '../../../domain/projects/project-read.service.js';
+import { ProjectsService } from '../../../domain/projects/projects.service.js';
 import {
   readTool,
   writeTool,

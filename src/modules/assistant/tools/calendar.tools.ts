@@ -5,7 +5,7 @@ import { toYmd } from '../../../platform/common/time/date-utils.js';
 import { minutesToTimeString } from '../../../platform/common/time/time-intervals.js';
 import { PaymentMethod } from '../../../generated/prisma/enums.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
-import { kindOf } from '../../appointments/appointment.mapper.js';
+import { kindOf } from '../../../domain/conversations/appointment-kind.rules.js';
 import {
   writeTool,
   type AssistantToolContext,
@@ -30,7 +30,7 @@ const dateTimeLabel = (d: Date) =>
 
 /**
  * The calendar's write tools. Everything goes through the same services the Companion uses
- * (`AppointmentsService`, `PaymentsService.closeSession`), as the approving staff member, so the
+ * (`AppointmentsService`, `CloseSessionService.closeSession`), as the approving staff member, so the
  * assistant can never do what a person with that role could not.
  */
 @Injectable()

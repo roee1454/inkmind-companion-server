@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ProjectsService } from '../../domain/projects/projects.service.js';
 import { WaitlistService } from '../../domain/waitlist/waitlist.service.js';
 import {
   isAdminRole,
@@ -26,10 +27,10 @@ import {
   type ProjectContext,
 } from './appointment.mapper.js';
 import {
-  attribution,
   canChangeAppointmentStatus,
   STATUS_LABELS,
 } from './appointment.rules.js';
+import { attribution } from '../../platform/history/attribution.js';
 import {
   AppointmentWriter,
   type AppointmentChanges,
@@ -62,7 +63,64 @@ export class AppointmentsService {
     private readonly freedSlots: FreedSlotRelay,
     private readonly googleSync: GoogleSyncService,
     private readonly waitlist: WaitlistService,
+    private readonly projects: ProjectsService,
   ) {}
+
+  /**
+   * Files an appointment under another project of the same customer, or a new one: both fixing a
+   * misfiled appointment and attaching one to the project whose panel is open. Both projects'
+   * stages are re-derived.
+   */
+  async moveToProject(
+    appointmentId: string,
+    target: string | 'new',
+    actor: AuthUser,
+  ): Promise<{ projectId: string }> {
+    const appointment = await this.prisma.appointment.findUnique({
+      where: { id: appointmentId },
+    });
+    if (!appointment)
+      throw domainError(
+        404,
+        'appointment_not_found',
+        'התור כבר לא קיים. רעננו את הדף.',
+      );
+    // An appointment with no project yet (created before projects existed) has nothing to guard.
+    if (appointment.projectId)
+      await this.projects.loadManaged(appointment.projectId, actor);
+    if (target !== 'new') {
+      const project = await this.projects.loadManaged(target, actor);
+      if (project.customerId !== appointment.customerId)
+        throw domainError(
+          400,
+          'project_customer_mismatch',
+          'אפשר להעביר תור רק לפרויקט של אותו לקוח.',
+        );
+    }
+
+    const projectId = await this.prisma.$transaction(async (tx) => {
+      const destination =
+        target === 'new'
+          ? await this.projects.create(tx, {
+              customerId: appointment.customerId,
+              title: (appointment.tattooDescription || 'פרויקט חדש').slice(
+                0,
+                200,
+              ),
+              primaryStaffId: appointment.staffId,
+            })
+          : target;
+      await this.writer.update(
+        tx,
+        appointmentId,
+        { projectId: destination },
+        attribution('staff', 'moved_to_project'),
+      );
+      return destination;
+    });
+    this.events.emit({ type: 'appointment.updated', appointmentId });
+    return { projectId };
+  }
 
   async list(query: AppointmentsQueryDto): Promise<AppointmentDto[]> {
     const rows = await this.prisma.appointment.findMany({

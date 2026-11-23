@@ -36,3 +36,5 @@ BC-004
 ## Done, and what differs from the plan above
 
 - `views` exists since step 3 with only `project-chip.controller.ts` (calls `ProjectReadService` directly until `projects` moves). The leads, analytics and customer-overview views join it in step 5.
+
+- Step 4 added `customer-overview.controller.ts`, `.service`, `.dto`, `.rules` (moved from `customers`). Leads and analytics join in step 5.

@@ -17,22 +17,22 @@ import type {
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
-import { attribution } from '../appointments/appointment.rules.js';
+import { attribution } from '../../platform/history/attribution.js';
 import { AppointmentWriter } from '../appointments/appointment.writer.js';
 import { TurnRegistry } from '../../domain/conversations/turn-registry.service.js';
-import { CustomerMessenger } from '../conversation-actions/customer-messenger.js';
+import { CustomerMessenger } from '../../domain/whatsapp/customer-messenger.service.js';
 import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
 import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
 import {
   extractSourceFromSurveyAnswer,
   isSurveySourceQuestion,
-} from '../customers/attribution.rules.js';
-import type { CustomerSource } from '../customers/customer-source.js';
+} from '../../domain/customers/attribution.rules.js';
+import type { CustomerSource } from '../../domain/customers/customer-source.rules.js';
 import { conversationLink } from '../../domain/notifications/notifications.rules.js';
 import { NotificationsService } from '../../domain/notifications/notifications.service.js';
 import { customerCancellationPolicyText } from '../../domain/settings/policy/cancellation-policy.rules.js';
 import { SettingsService } from '../../domain/settings/settings.service.js';
-import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
+import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
 import type { NormalizedHealthPayload } from './health-submission.js';
 
 export interface HealthDeclarationResult {

@@ -2,7 +2,7 @@ import { BotAppointmentsService } from '../src/modules/bot/bot-appointments.serv
 import {
   INQUIRY_TITLE,
   InquiryProjectService,
-} from '../src/modules/bot/inquiry-project.service.js';
+} from '../src/domain/projects/inquiry-project.service.js';
 import { ProjectPromptContextLoader } from '../src/modules/bot/project-prompt-context.service.js';
 import { SettingsService } from '../src/domain/settings/settings.service.js';
 import type { ConversationState } from '../src/generated/prisma/enums.js';

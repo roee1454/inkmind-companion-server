@@ -2,10 +2,10 @@ import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
 import type { PaymentMethod } from '../../../generated/prisma/enums.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
-import { kindOf } from '../../appointments/appointment.mapper.js';
+import { kindOf } from '../../../domain/conversations/appointment-kind.rules.js';
 import { AppointmentsService } from '../../appointments/appointments.service.js';
 import { BotAppointmentsService } from '../../bot/bot-appointments.service.js';
-import { PaymentsService } from '../../payments/payments.service.js';
+import { CloseSessionService } from '../../appointments/close-session.service.js';
 import { TimeBlocksService } from '../../../domain/time-blocks/time-blocks.service.js';
 
 /** Outside the artist's hours or on a closed day: the owner may knowingly book it as an exception. */
@@ -31,7 +31,7 @@ export class CalendarCommitsService {
     private readonly prisma: PrismaService,
     private readonly bookings: BotAppointmentsService,
     private readonly appointments: AppointmentsService,
-    private readonly payments: PaymentsService,
+    private readonly closing: CloseSessionService,
     private readonly blocks: TimeBlocksService,
   ) {}
 
@@ -156,7 +156,7 @@ export class CalendarCommitsService {
         payments?: Array<{ method: PaymentMethod; amount: number }>;
         completesProject?: boolean;
       };
-      const finance = await this.payments.closeSession(
+      const finance = await this.closing.closeSession(
         appointmentId,
         {
           finalPrice: finalPrice ?? null,

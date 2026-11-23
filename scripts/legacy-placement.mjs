@@ -7,20 +7,13 @@ const strip = (file) => file.replace(/\.spec\.ts$/, '.ts');
 
 // Single files that go somewhere other than their folder says.
 const FILES = {
-  'src/modules/appointments/project-position.rules.ts': 'domain/projects',
   'src/modules/bot/bot-appointments.service.ts': 'domain/appointments',
   'src/modules/bot/google-busy.port.ts': 'domain/appointments',
-  'src/modules/bot/inquiry-project.service.ts': 'domain/projects',
-  'src/modules/conversation-actions/customer-messenger.ts': 'domain/whatsapp',
-  'src/modules/health-declaration/validity.ts': 'domain/customers',
-  'src/modules/payments/balance.rules.ts': 'domain/projects',
   'src/modules/whatsapp/whatsapp-webhook.module.ts': 'flows/whatsapp-webhook',
-  'src/integrations/ai/engine/deterministic-templates.ts': 'domain/whatsapp',
 };
 
 // First match wins.
 const PREFIXES = [
-  ['src/modules/customers/customer-overview.', 'domain/views'],
   ['src/modules/google-calendar/google-busy.', 'domain/appointments'],
   ['src/modules/google-calendar/', 'flows/google-sync'],
   ['src/modules/whatsapp/webhook/', 'flows/whatsapp-webhook'],
@@ -33,14 +26,10 @@ const PREFIXES = [
   ['src/modules/bot/', 'flows/bot'],
   ['src/modules/conversation-turns/', 'flows/bot'],
   ['src/modules/conversation-actions/', 'flows/staff-actions'],
-  ['src/modules/customers/', 'domain/customers'],
   ['src/modules/database/', 'flows/data-deletion'],
   ['src/modules/health-declaration/', 'flows/health-declaration'],
   ['src/modules/lifecycle/', 'flows/lifecycle'],
   ['src/modules/onboarding/', 'flows/onboarding'],
-  ['src/modules/payments/', 'domain/payments'],
-  ['src/modules/projects/', 'domain/projects'],
-  ['src/modules/whatsapp/', 'domain/whatsapp'],
 ];
 
 /** `domain/<m>`, `flows/<m>`, `platform/<part>`, `integrations/<m>` or `bootstrap`. */

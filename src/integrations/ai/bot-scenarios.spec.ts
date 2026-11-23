@@ -13,7 +13,7 @@ import {
 import { toProjectPromptContext } from './prompts/project-context.js';
 import type { ProjectContextSource } from './prompts/project-context.js';
 import { formatCancellationSummaryHebrew } from './studio-agent-config.js';
-import type { LedgerAppointment } from '../../modules/payments/balance.rules.js';
+import type { LedgerAppointment } from '../../domain/projects/balance.rules.js';
 
 /**
  * The B4 bot scenarios (docs/projects-payments/track-b-infrastructure.md, B4.5), checked at the

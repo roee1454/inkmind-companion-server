@@ -4,73 +4,28 @@ import type {
   Payment,
   Staff,
 } from '../../generated/prisma/client.js';
-import type { AppointmentKind } from '../../generated/prisma/enums.js';
 import {
   computeProjectBalance,
   type LedgerAppointment,
   type LedgerPayment,
   type ProjectBalance,
-} from '../payments/balance.rules.js';
+} from '../../domain/projects/balance.rules.js';
 import {
   computeProjectPositions,
   type ProjectPosition,
-} from './project-position.rules.js';
+} from '../../domain/projects/project-position.rules.js';
+import { kindOf } from '../../domain/conversations/appointment-kind.rules.js';
+import {
+  toLedgerAppointment,
+  toLedgerPayment,
+  type SiblingAppointment,
+} from '../../domain/projects/project-ledger.mapper.js';
 import type { AppointmentDto } from './appointments.dto.js';
 
 export type AppointmentRow = Appointment & {
   customer: Customer;
   staff: Pick<Staff, 'name'> | null;
 };
-
-export type SiblingAppointment = Pick<
-  Appointment,
-  | 'id'
-  | 'projectId'
-  | 'kind'
-  | 'type'
-  | 'status'
-  | 'startTime'
-  | 'finalPrice'
-  | 'chargeWaived'
->;
-
-/** Rows saved before `kind` existed may lack it; derive it from the legacy `type`. */
-export const kindOf = (
-  a: Pick<Appointment, 'kind' | 'type'>,
-): AppointmentKind =>
-  a.kind ?? (a.type === 'sketch' ? 'consultation' : 'session');
-
-export const toLedgerAppointment = (
-  a: SiblingAppointment,
-): LedgerAppointment => ({
-  id: a.id,
-  kind: kindOf(a),
-  status: a.status,
-  startTime: a.startTime.toISOString(),
-  finalPrice: a.finalPrice && a.finalPrice > 0 ? a.finalPrice : null,
-  chargeWaived: a.chargeWaived,
-});
-
-export const toLedgerPayment = (
-  p: Pick<
-    Payment,
-    | 'id'
-    | 'appointmentId'
-    | 'kind'
-    | 'method'
-    | 'amount'
-    | 'status'
-    | 'receivedAt'
-  >,
-): LedgerPayment => ({
-  id: p.id,
-  appointmentId: p.appointmentId,
-  kind: p.kind,
-  method: p.method,
-  amount: p.amount,
-  status: p.status,
-  receivedAt: p.receivedAt?.toISOString() ?? null,
-});
 
 export interface ProjectContext {
   positions: Map<string, ProjectPosition>;

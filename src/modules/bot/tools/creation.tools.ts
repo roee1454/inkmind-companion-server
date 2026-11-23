@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { sanitizePromptText } from '../../../platform/common/text/sanitization.js';
-import { DETERMINISTIC_TEMPLATES } from '../../../integrations/ai/engine/deterministic-templates.js';
+import { DETERMINISTIC_TEMPLATES } from '../../../domain/whatsapp/customer-text.rules.js';
 import {
   followUpStaffNote,
   type BookingScope,
@@ -8,7 +8,7 @@ import {
 } from '../../../integrations/ai/tools/booking-scope.js';
 import { isHoldReadyToConfirm } from '../../../integrations/ai/tools/fact-guards.js';
 import { toYmd } from '../../../platform/common/time/date-utils.js';
-import { attribution } from '../../appointments/appointment.rules.js';
+import { attribution } from '../../../platform/history/attribution.js';
 import { canTransition } from '../../../domain/conversations/conversation-state.rules.js';
 import { conversationLink } from '../../../domain/notifications/notifications.rules.js';
 import { sendDeterministicMessage } from './deterministic-send.js';

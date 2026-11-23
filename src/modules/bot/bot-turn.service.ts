@@ -28,13 +28,13 @@ import {
   applyFactGuards,
   toConversationFacts,
 } from '../../integrations/ai/tools/fact-guards.js';
-import { kindOf } from '../appointments/appointment.mapper.js';
+import { kindOf } from '../../domain/conversations/appointment-kind.rules.js';
 import { conversationLock } from '../../platform/common/concurrency/keyed-lock.js';
 import { toConversationState } from '../../domain/conversations/conversation-state.rules.js';
 import { BotTurnRunner } from '../conversation-turns/bot-turn-runner.js';
 import { MessagesService } from '../../domain/conversations/messages.service.js';
-import { isHealthDeclarationValid } from '../health-declaration/validity.js';
-import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
+import { isHealthDeclarationValid } from '../../domain/customers/health-declaration.rules.js';
+import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
 import { BotAppointmentsService } from './bot-appointments.service.js';
 import { classifyBotTurnError } from './escalation.js';
 import { Escalator } from './escalator.service.js';

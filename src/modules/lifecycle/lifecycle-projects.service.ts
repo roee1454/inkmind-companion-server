@@ -1,14 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { Prisma } from '../../generated/prisma/client.js';
 import type { ConversationState } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { kindOf } from '../appointments/appointment.mapper.js';
+import { kindOf } from '../../domain/conversations/appointment-kind.rules.js';
 import {
   canTransition,
   toConversationState,
 } from '../../domain/conversations/conversation-state.rules.js';
 import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
 import { NotificationsService } from '../../domain/notifications/notifications.service.js';
-import { ProjectStageService } from '../projects/project-stage.service.js';
+import { ProjectsService } from '../../domain/projects/projects.service.js';
 import type { ProjectPolicy } from '../../domain/settings/project-policy/project-policy.rules.js';
 import { ProjectPolicyService } from '../../domain/settings/project-policy/project-policy.service.js';
 import { SettingsService } from '../../domain/settings/settings.service.js';
@@ -63,7 +64,7 @@ export class LifecycleProjectsService {
     private readonly prisma: PrismaService,
     private readonly queue: LifecycleQueue,
     private readonly machine: ConversationStateService,
-    private readonly stage: ProjectStageService,
+    private readonly projects: ProjectsService,
     private readonly policy: ProjectPolicyService,
     private readonly settings: SettingsService,
     private readonly notifications: NotificationsService,
@@ -105,16 +106,14 @@ export class LifecycleProjectsService {
       where: { id: projectId },
       select: { lifecycleSent: true },
     });
-    await this.prisma.project.update({
-      where: { id: projectId },
-      data: {
-        lifecycleSent: withTriggerSent(
-          project.lifecycleSent,
-          trigger,
-          now.toISOString(),
-        ) as never,
-      },
-    });
+    await this.projects.recordLifecycleSent(
+      projectId,
+      withTriggerSent(
+        project.lifecycleSent,
+        trigger,
+        now.toISOString(),
+      ) as Prisma.InputJsonValue,
+    );
   }
 
   /** After the 1–10 question went out: the conversation waits for the answer, about this project. */
@@ -303,19 +302,8 @@ export class LifecycleProjectsService {
           reason: 'no_response',
         },
         () =>
-          this.prisma
-            .$transaction(async (tx) => {
-              await tx.project.update({
-                where: { id: project.id },
-                data: { lostAt: now, lostReason: 'no_response' },
-              });
-              await this.stage.refresh(
-                tx,
-                [project.id],
-                { actor: 'system', reason: 'no_response_timeout' },
-                now,
-              );
-            })
+          this.projects
+            .markLostForNoResponse(project.id, now)
             .catch((e: unknown) =>
               this.logger.error(
                 `marking project ${project.id} lost failed: ${String(e)}`,

@@ -7,7 +7,7 @@ import {
   toYmd,
 } from '../../platform/common/time/date-utils.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { attribution } from '../appointments/appointment.rules.js';
+import { attribution } from '../../platform/history/attribution.js';
 import { AppointmentWriter } from '../appointments/appointment.writer.js';
 import { buildPriceQuoteMessages } from '../appointments/price-quote-message.js';
 import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
@@ -17,15 +17,15 @@ import {
   toConversationState,
 } from '../../domain/conversations/conversation-state.rules.js';
 import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
-import { isHealthDeclarationValid } from '../health-declaration/validity.js';
-import { ProjectsService } from '../projects/projects.service.js';
+import { isHealthDeclarationValid } from '../../domain/customers/health-declaration.rules.js';
+import { ProjectsService } from '../../domain/projects/projects.service.js';
 import { customerCancellationPolicyText } from '../../domain/settings/policy/cancellation-policy.rules.js';
 import { ProjectPolicyService } from '../../domain/settings/project-policy/project-policy.service.js';
 import { SettingsService } from '../../domain/settings/settings.service.js';
 import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
-import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
+import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
 import type { SendPriceQuoteDto } from './appointment-actions.dto.js';
-import { CustomerMessenger } from './customer-messenger.js';
+import { CustomerMessenger } from '../../domain/whatsapp/customer-messenger.service.js';
 import { quoteTargetState } from './price-quote.rules.js';
 
 const BLOCK_REASONS: Record<string, string> = {

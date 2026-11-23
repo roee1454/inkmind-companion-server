@@ -11,7 +11,7 @@ import type { Env } from '../../platform/config/env.schema.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { SpeechToText } from '../../integrations/audio/groq-whisper.service.js';
 import { ObjectStorage } from '../../platform/storage/object-storage.js';
-import { WhatsAppErrorLog } from '../whatsapp/whatsapp-error-log.service.js';
+import { WhatsAppErrorLog } from '../../domain/whatsapp/whatsapp-error-log.service.js';
 import { BotTurnRunner } from './bot-turn-runner.js';
 import {
   CONVERSATION_TURN_QUEUE_NAME,

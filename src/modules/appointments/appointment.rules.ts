@@ -4,29 +4,13 @@ import type {
   AppointmentType,
   CancelledBy,
 } from '../../generated/prisma/enums.js';
+import type { StatusActor } from '../../platform/history/attribution.js';
 
 /**
  * Pure rules for appointments: who may move a status where, what a status change stamps, and how
  * `kind` and the legacy `type` stay in sync. Ported from `pb_hooks/lib/appointment-lifecycle.js`,
  * `pb_hooks/lib/projects.js`, `pb_hooks/lib/payments.js` and `calendar/utils/appointment-transitions.ts`.
  */
-
-/** Who changed an appointment's status, as recorded in `state_transitions`. */
-export type StatusActor = 'customer' | 'staff' | 'bot' | 'system';
-
-export interface Attribution {
-  actor: StatusActor;
-  /** Free-text reason, at most 200 characters. */
-  reason: string;
-}
-
-export const attribution = (
-  actor: StatusActor,
-  reason: string,
-): Attribution => ({
-  actor,
-  reason: reason.slice(0, 200),
-});
 
 const CANCELLED_BY_ACTOR: Record<StatusActor, CancelledBy> = {
   customer: 'customer',

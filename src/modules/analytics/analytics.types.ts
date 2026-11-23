@@ -1,4 +1,4 @@
-import type { CustomerSource } from '../customers/customer-source.js';
+import type { CustomerSource } from '../../domain/customers/customer-source.rules.js';
 import type { AnalyticsTimeRange } from './analytics-range.js';
 
 export interface SourceBreakdownItem {

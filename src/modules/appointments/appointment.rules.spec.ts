@@ -1,10 +1,10 @@
 import {
-  attribution,
   canChangeAppointmentStatus,
   completionNeedsPrice,
   statusStamps,
   syncKindAndType,
 } from './appointment.rules.js';
+import { attribution } from '../../platform/history/attribution.js';
 
 describe('attribution', () => {
   it('carries the actor and trims long reasons', () => {

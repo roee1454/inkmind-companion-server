@@ -9,10 +9,11 @@ import type { AppointmentWriter } from '../../appointments/appointment.writer.js
 import type { MessagesService } from '../../../domain/conversations/messages.service.js';
 import type { NotificationsService } from '../../../domain/notifications/notifications.service.js';
 import type { ProjectPolicyService } from '../../../domain/settings/project-policy/project-policy.service.js';
+import type { ProjectsService } from '../../../domain/projects/projects.service.js';
 import type { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import type { BotAppointmentsService } from '../bot-appointments.service.js';
 import type { GoogleSyncService } from '../../google-calendar/google-sync.service.js';
-import type { InquiryProjectService } from '../inquiry-project.service.js';
+import type { InquiryProjectService } from '../../../domain/projects/inquiry-project.service.js';
 
 /** The Nest services a bot tool may use. Injected once; every turn builds its tools over them. */
 export interface BotToolServices {
@@ -25,6 +26,7 @@ export interface BotToolServices {
   writer: AppointmentWriter;
   googleSync: GoogleSyncService;
   waitlist: WaitlistService;
+  projects: ProjectsService;
 }
 
 /** Conversation columns a tool may change. `state` is deliberately absent: only `transitionState` moves it (FLOW-5). */

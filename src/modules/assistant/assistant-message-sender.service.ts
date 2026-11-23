@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../platform/common/auth/auth-user.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { recordTransition } from '../../platform/history/history.js';
-import { CustomerMessenger } from '../conversation-actions/customer-messenger.js';
-import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
+import { CustomerMessenger } from '../../domain/whatsapp/customer-messenger.service.js';
+import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
 
 export const NO_PHONE = 'ללקוח/ה הזה/ו אין מספר טלפון שמור.';
 const WINDOW_MESSAGE =

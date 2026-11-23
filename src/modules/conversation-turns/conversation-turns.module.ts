@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConversationsModule } from '../../domain/conversations/conversations.module.js';
 import { SpeechToText } from '../../integrations/audio/groq-whisper.service.js';
 import { BotModule } from '../bot/bot.module.js';
-import { WhatsAppCoreModule } from '../whatsapp/whatsapp-core.module.js';
+import { WhatsAppModule } from '../../domain/whatsapp/whatsapp.module.js';
 import { ConversationTurnQueue } from './conversation-turn.queue.js';
 import { ConversationTurnWorker } from './conversation-turn.worker.js';
 
@@ -11,7 +11,7 @@ import { ConversationTurnWorker } from './conversation-turn.worker.js';
  * the one that knows the AI engine); this module only needs the abstract class.
  */
 @Module({
-  imports: [ConversationsModule, WhatsAppCoreModule, BotModule],
+  imports: [ConversationsModule, WhatsAppModule, BotModule],
   providers: [SpeechToText, ConversationTurnQueue, ConversationTurnWorker],
   exports: [ConversationTurnQueue],
 })

@@ -1,4 +1,4 @@
-import { ProjectsService } from '../src/modules/projects/projects.service.js';
+import { ProjectsService } from '../src/domain/projects/projects.service.js';
 import {
   makeAppointment,
   makeCustomer,

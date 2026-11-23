@@ -15,8 +15,8 @@ import type { Request } from 'express';
 import { Logger } from '@nestjs/common';
 import { Public } from '../../../platform/common/auth/public.decorator.js';
 import { parseWebhookPayload } from '../../../integrations/whatsapp/webhook-parser.js';
-import { WhatsAppConfig } from '../whatsapp-config.service.js';
-import { WhatsAppErrorLog } from '../whatsapp-error-log.service.js';
+import { WhatsAppConfig } from '../../../domain/whatsapp/whatsapp-config.service.js';
+import { WhatsAppErrorLog } from '../../../domain/whatsapp/whatsapp-error-log.service.js';
 import { InboundMessageService } from './inbound-message.service.js';
 import { isValidSignature } from './webhook-signature.js';
 

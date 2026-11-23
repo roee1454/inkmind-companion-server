@@ -3,19 +3,19 @@ import { domainError } from '../../platform/common/errors/domain-error.js';
 import type { Appointment, Prisma } from '../../generated/prisma/client.js';
 import type { CancelledBy } from '../../generated/prisma/enums.js';
 import { WaitlistService } from '../../domain/waitlist/waitlist.service.js';
-import { DepositLedgerService } from '../payments/deposit-ledger.service.js';
+import { DepositLedgerService } from '../../domain/payments/deposit-ledger.service.js';
 import type { Tx } from '../../platform/prisma/prisma.service.js';
 import { recordTransition } from '../../platform/history/history.js';
-import { ProjectStageService } from '../projects/project-stage.service.js';
-import { ensureProject } from './appointment-project.js';
+import { ProjectStageService } from '../../domain/projects/project-stage.service.js';
+import { ProjectsService } from '../../domain/projects/projects.service.js';
 import { enqueueGoogleEventDeletion } from './appointment-cleanup.js';
 import {
   completionNeedsPrice,
   isReschedule,
   statusStamps,
   syncKindAndType,
-  type Attribution,
 } from './appointment.rules.js';
+import { type Attribution } from '../../platform/history/attribution.js';
 
 export type NewAppointment = Omit<
   Prisma.AppointmentUncheckedCreateInput,
@@ -53,6 +53,7 @@ const needsPrice = () =>
 export class AppointmentWriter {
   constructor(
     private readonly stage: ProjectStageService,
+    private readonly projects: ProjectsService,
     private readonly ledger: DepositLedgerService,
     private readonly waitlist: WaitlistService,
   ) {}
@@ -79,7 +80,7 @@ export class AppointmentWriter {
     )
       throw needsPrice();
 
-    const projectId = await ensureProject(
+    const projectId = await this.projects.ensureForAppointment(
       tx,
       {
         customerId: input.customerId,
@@ -145,7 +146,7 @@ export class AppointmentWriter {
     )
       throw needsPrice();
 
-    const projectId = await ensureProject(
+    const projectId = await this.projects.ensureForAppointment(
       tx,
       {
         customerId: merged.customerId,

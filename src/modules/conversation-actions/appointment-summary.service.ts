@@ -6,10 +6,10 @@ import { Prisma } from '../../generated/prisma/client.js';
 import type { Appointment } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
-import { isHealthDeclarationValid } from '../health-declaration/validity.js';
+import { isHealthDeclarationValid } from '../../domain/customers/health-declaration.rules.js';
 import { SettingsService } from '../../domain/settings/settings.service.js';
 import type { AppointmentSummaryResultDto } from './conversation-actions.dto.js';
-import { CustomerMessenger } from './customer-messenger.js';
+import { CustomerMessenger } from '../../domain/whatsapp/customer-messenger.service.js';
 
 /** The appointment behind the thread's one-click actions, and tagging a message's file. */
 @Injectable()

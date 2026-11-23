@@ -12,13 +12,13 @@ import { BotTurnService } from '../bot/bot-turn.service.js';
 import { TurnRegistry } from '../../domain/conversations/turn-registry.service.js';
 import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
 import { ConversationsService } from '../../domain/conversations/conversations.service.js';
-import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
+import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
 import type {
   ConnectionStatusDto,
   ResumeBotDto,
   SendMessageDto,
 } from './conversation-actions.dto.js';
-import { CustomerMessenger } from './customer-messenger.js';
+import { CustomerMessenger } from '../../domain/whatsapp/customer-messenger.service.js';
 
 /** Staff takeover, messages and bot hand-back for a conversation. */
 @Injectable()

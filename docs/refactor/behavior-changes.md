@@ -132,7 +132,7 @@ The bus extends `platform/events`; no new dependency. Listeners are awaited (not
 
 **Why.** `payments` and `projects` can no longer be called by `appointments` and also call it; `customers` and `conversations` stop importing higher modules.
 
-**Touches.** Nothing in the contract if the tag is kept. The operation id is derived from the controller class name (`ConversationsController_project`), so a moved handler pins its old id with `@ApiOperation({ operationId })`. Done for the project chip and for the two Google calendar routes that moved to `staff`. If you would rather the tag follows the new owner, `openapi.json` changes (operation grouping) and the Kotlin client will regroup those calls.
+**Touches.** Nothing in the contract if the tag is kept. The operation id is derived from the controller class name (`ConversationsController_project`), so a moved handler pins its old id with `@ApiOperation({ operationId })`. Done for the project chip, the two Google calendar routes that moved to `staff`, the customer overview, `close-session`, and the two routes that move an appointment between projects (`attach`, `split`; the second table row below also moves `PUT /projects/:id/appointments/:appointmentId`, which the table did not list). If you would rather the tag follows the new owner, `openapi.json` changes (operation grouping) and the Kotlin client will regroup those calls.
 
 **Status:** approved (2026-11-24).
 

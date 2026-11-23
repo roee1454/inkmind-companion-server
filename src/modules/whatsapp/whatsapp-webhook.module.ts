@@ -6,21 +6,20 @@ import { SettingsModule } from '../../domain/settings/settings.module.js';
 import { InboundMessageService } from './webhook/inbound-message.service.js';
 import { InboundRoutingService } from './webhook/inbound-routing.service.js';
 import { WhatsAppWebhookController } from './webhook/whatsapp-webhook.controller.js';
-import { WhatsAppDiagnosticsController } from './whatsapp-diagnostics.controller.js';
-import { WhatsAppCoreModule } from './whatsapp-core.module.js';
+import { WhatsAppModule } from '../../domain/whatsapp/whatsapp.module.js';
 import { BotModule } from '../bot/bot.module.js';
 
-/** The WhatsApp surface: Meta's webhook and the admin diagnostics. */
+/** The WhatsApp surface: Meta's webhook. */
 @Module({
   imports: [
-    WhatsAppCoreModule,
+    WhatsAppModule,
     ConversationTurnsModule,
     ConversationsModule,
     SettingsModule,
     AppointmentsModule,
     BotModule,
   ],
-  controllers: [WhatsAppWebhookController, WhatsAppDiagnosticsController],
+  controllers: [WhatsAppWebhookController],
   providers: [InboundMessageService, InboundRoutingService],
 })
 export class WhatsAppWebhookModule {}

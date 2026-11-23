@@ -14,7 +14,7 @@ import { conversationLink } from '../../../domain/notifications/notifications.ru
 import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
 import { ProjectPolicyService } from '../../../domain/settings/project-policy/project-policy.service.js';
 import { BotAppointmentsService } from '../bot-appointments.service.js';
-import { InquiryProjectService } from '../inquiry-project.service.js';
+import { InquiryProjectService } from '../../../domain/projects/inquiry-project.service.js';
 import { buildArtistTools } from './artist.tools.js';
 import { buildAvailabilityTools } from './availability.tools.js';
 import { buildBaseTools } from './base.tools.js';
@@ -23,6 +23,7 @@ import { buildBookingCreationTools } from './creation.tools.js';
 import { buildDateTools } from './date.tools.js';
 import { buildHealthDeclarationTools } from './health-declaration.tools.js';
 import { buildSupportTools } from './support.tools.js';
+import { ProjectsService } from '../../../domain/projects/projects.service.js';
 import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { buildWaitlistTools } from './waitlist.tools.js';
 import type { ConversationFields, ToolFactoryContext } from './tool-context.js';
@@ -54,6 +55,7 @@ export class BotToolsFactory {
     private readonly writer: AppointmentWriter,
     private readonly googleSync: GoogleSyncService,
     private readonly waitlist: WaitlistService,
+    private readonly projects: ProjectsService,
   ) {}
 
   build(ctx: BotToolsContext) {
@@ -142,6 +144,7 @@ export class BotToolsFactory {
         writer: this.writer,
         googleSync: this.googleSync,
         waitlist: this.waitlist,
+        projects: this.projects,
       },
       conversationId: ctx.conversationId,
       customerId: ctx.customerId,

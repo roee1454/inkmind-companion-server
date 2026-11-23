@@ -4,8 +4,8 @@ import { ZodResponse } from 'nestjs-zod';
 import type { AuthUser } from '../../platform/common/auth/auth-user.js';
 import { CurrentUser } from '../../platform/common/auth/current-user.decorator.js';
 import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
-import { ProjectReadService } from '../../modules/projects/project-read.service.js';
-import { ActiveProjectResultDto } from '../../modules/projects/projects.dto.js';
+import { ProjectReadService } from '../projects/project-read.service.js';
+import { ActiveProjectResultDto } from '../projects/projects.dto.js';
 
 @ApiTags('conversations')
 @ApiBearerAuth()

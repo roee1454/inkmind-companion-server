@@ -13,7 +13,7 @@ import {
   type TemplateComponent,
 } from '../../integrations/whatsapp/whatsapp.client.js';
 import { ConversationsService } from '../../domain/conversations/conversations.service.js';
-import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
+import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
 import type {
   SendTemplateDto,
   StartWithTemplateDto,
@@ -23,7 +23,7 @@ import type {
 import {
   CustomerMessenger,
   type ConversationWithCustomer,
-} from './customer-messenger.js';
+} from '../../domain/whatsapp/customer-messenger.service.js';
 import {
   KNOWN_TEMPLATE_METADATA,
   parseTemplateParameters,

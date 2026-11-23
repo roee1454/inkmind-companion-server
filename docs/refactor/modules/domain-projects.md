@@ -49,3 +49,11 @@ Imports that break the order once files sit where this spec places them. Each on
 ## Behavior changes
 
 BC-004, BC-005
+
+## Done, and what differs from the plan above
+
+- Pure code moved down: `project-position.rules`, `balance.rules`, the two DTO schemas, and `project-ledger.mapper.ts` (`toLedgerAppointment`, `toLedgerPayment`, `SiblingAppointment`, out of the appointment mapper). `attribution` did not come here: it is `platform/history/attribution.ts`, because it names who did a change (the `actor` of a history row) and projects, payments and every flow use it.
+- `kindOf` is in `domain/conversations/appointment-kind.rules.ts`, the lowest module that reads it (conversations, projects, payments and the flows all do). It is a temporary home: BC-001 deletes `Appointment.type` and with it this file.
+- The projects module owns every project write (`InquiryProjectService` creates the inquiry project itself; the rest are `ProjectsService`): `create`, `ensureForAppointment` (was `appointment-project.ts`, deleted), `applySessionClosed` (the project half of closing a session), `markLostForNoResponse`, `recordLifecycleSent`, `recordNps`. `InquiryProjectService` moved in and sets the conversation's active project through `ConversationsService.setActiveProject`. `loadManaged` is public so the appointment side can guard a move.
+- `moveAppointment` became `AppointmentsService.moveToProject`; both routes that used it (`PUT /projects/:id/appointments/:appointmentId` and `POST /projects/from-appointment/:appointmentId`) are served by `project-appointments.controller.ts` in the appointments module with their tag and operation ids unchanged (BC-004).
+- `ProjectStageService` is provided by `ProjectsModule`; `scheduling-core.module.ts` is deleted (see the payments page).

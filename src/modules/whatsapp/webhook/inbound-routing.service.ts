@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { AppointmentKind } from '../../../generated/prisma/enums.js';
 import { Prisma, type Conversation } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { ConversationFactsLoader } from '../../../domain/conversations/conversation-facts.loader.js';
@@ -107,12 +106,4 @@ export class InboundRoutingService {
       Object.assign(conversation, status);
     }
   }
-}
-
-function kindOf(row: {
-  kind: AppointmentKind | null;
-  type: string;
-}): AppointmentKind {
-  if (row.kind) return row.kind;
-  return row.type === 'sketch' ? 'consultation' : 'session';
 }

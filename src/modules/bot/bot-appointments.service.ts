@@ -22,13 +22,13 @@ import { WaitlistService } from '../../domain/waitlist/waitlist.service.js';
 import {
   attribution,
   type StatusActor,
-} from '../appointments/appointment.rules.js';
+} from '../../platform/history/attribution.js';
 import { AppointmentWriter } from '../appointments/appointment.writer.js';
 import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
 import { FreedSlotRelay } from '../scheduling/freed-slot.relay.js';
 import { ClosuresService } from '../../domain/closures/closures.service.js';
 import { GoogleBusyPort } from './google-busy.port.js';
-import { InquiryProjectService } from './inquiry-project.service.js';
+import { InquiryProjectService } from '../../domain/projects/inquiry-project.service.js';
 import type { CancelledBy } from '../../generated/prisma/enums.js';
 
 /** A booking that is pending or confirmed. */

@@ -4,12 +4,12 @@ import { AnthropicModule } from '../../integrations/anthropic/anthropic.module.j
 import { AppointmentsModule } from '../appointments/appointments.module.js';
 import { BotModule } from '../bot/bot.module.js';
 import { ConversationActionsModule } from '../conversation-actions/conversation-actions.module.js';
-import { CustomersModule } from '../customers/customers.module.js';
-import { PaymentsModule } from '../payments/payments.module.js';
-import { ProjectsModule } from '../projects/projects.module.js';
+import { CustomersModule } from '../../domain/customers/customers.module.js';
+import { PaymentsModule } from '../../domain/payments/payments.module.js';
+import { ProjectsModule } from '../../domain/projects/projects.module.js';
 import { SettingsModule } from '../../domain/settings/settings.module.js';
 import { TimeBlocksModule } from '../../domain/time-blocks/time-blocks.module.js';
-import { WhatsAppCoreModule } from '../whatsapp/whatsapp-core.module.js';
+import { WhatsAppModule } from '../../domain/whatsapp/whatsapp.module.js';
 import { AssistantActionStore } from './assistant-action-store.service.js';
 import { AssistantActionsService } from './assistant-actions.service.js';
 import { AssistantAgentService } from './assistant-agent.service.js';
@@ -42,7 +42,7 @@ import { WaitlistMatcherService } from './waitlist-matcher.service.js';
     ProjectsModule,
     SettingsModule,
     TimeBlocksModule,
-    WhatsAppCoreModule,
+    WhatsAppModule,
   ],
   controllers: [AssistantController],
   providers: [

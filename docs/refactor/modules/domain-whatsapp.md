@@ -32,3 +32,9 @@ No import breaks the order once the moves below are done.
 ## Behavior changes
 
 None.
+
+## Done, and what differs from the plan above
+
+- Moved: `whatsapp.module.ts` (was `whatsapp-core.module.ts`, class `WhatsAppModule`), `whatsapp.gateway.service.ts`, `customer-messenger.service.ts` (now provided here, no longer by staff actions), `customer-text.rules.ts` (was `deterministic-templates.ts`, with its spec). The diagnostics controller moved with the module; the webhook module no longer lists it.
+- The webhook folder and `whatsapp-webhook.module.ts` stay in `modules/whatsapp` until `flows/whatsapp-webhook` is moved.
+- The templates were not split: the whole `deterministic-templates` file moved. Only `STUDIO_LOCATION_TEXT` is shared (by staff actions); `DETERMINISTIC_TEMPLATES` is used only by the bot tools, so it moves to `flows/bot` when the bot does.

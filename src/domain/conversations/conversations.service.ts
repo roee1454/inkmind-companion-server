@@ -26,6 +26,17 @@ export class ConversationsService {
     private readonly events: EventsService,
   ) {}
 
+  /** The project the bot is booking for. */
+  async setActiveProject(
+    conversationId: string,
+    projectId: string,
+  ): Promise<void> {
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: { activeProjectId: projectId },
+    });
+  }
+
   /** The inbox, newest message first; conversations that never had a message come last. */
   async list(): Promise<ConversationDto[]> {
     const [rows, unseen] = await Promise.all([

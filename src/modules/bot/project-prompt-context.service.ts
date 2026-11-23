@@ -4,7 +4,7 @@ import {
   toProjectPromptContext,
   type ProjectPromptContext,
 } from '../../integrations/ai/prompts/project-context.js';
-import { PaymentsService } from '../payments/payments.service.js';
+import { PaymentsService } from '../../domain/payments/payments.service.js';
 import { ProjectPolicyService } from '../../domain/settings/project-policy/project-policy.service.js';
 
 /**

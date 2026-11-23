@@ -1,5 +1,5 @@
-import { SOURCE_LABELS } from '../customers/customer-source.js';
-import type { CustomerSource } from '../customers/customer-source.js';
+import { SOURCE_LABELS } from '../../domain/customers/customer-source.rules.js';
+import type { CustomerSource } from '../../domain/customers/customer-source.rules.js';
 import type {
   ArtistStat,
   ConversionFunnelStage,

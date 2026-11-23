@@ -2,9 +2,9 @@ import type {
   LedgerAppointment,
   LedgerPayment,
   ProjectBalance,
-} from '../../../modules/payments/balance.rules.js';
+} from '../../../domain/projects/balance.rules.js';
 import type { ProjectStage } from '../../../generated/prisma/enums.js';
-import { PROJECT_STAGE_LABELS } from '../../../modules/projects/project-labels.js';
+import { PROJECT_STAGE_LABELS } from '../../../domain/projects/project-labels.rules.js';
 import { healingGapLabel } from '../../../modules/appointments/price-quote-message.js';
 import type {
   DepositApplication,
@@ -19,7 +19,7 @@ import {
   depositCreditLine,
   LEDGER_NUMBERS_ONLY_RULE,
   NO_FINAL_PRICE_RULE,
-} from '../../../modules/payments/customer-finance-wording.js';
+} from '../../../domain/payments/customer-finance-wording.rules.js';
 
 /**
  * What the bot knows about the project it's talking about: where the work stands, how much of it
