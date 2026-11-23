@@ -354,6 +354,21 @@ Built and tested (232 unit, 195 e2e; lint, typecheck, build, `openapi:check`, pa
 
 Verify by hand when the Companion exists: the whole calendar, project panel and close-session flow against a migrated snapshot, and a real delete of a customer with Google-synced appointments once P5 drains the outbox.
 
+### 12.7 P4 progress (started 2026-11-23, in sub-steps; a step is done when its old tests are ported and green)
+
+Done:
+- **P4a state machine:** `modules/conversation-state` (`TRANSITIONS` copied as is, `ConversationStateService.transition` in one transaction with row lock, REJECTED rows and staff notification outside the failing transaction, staff overrides marked `meta.override`), inbound routing, state drift and after-cancellation rules with their old tests. **Removes:** `state-machine.ts`, the PocketBase hook `conversation-state`, `audit_log` (merged into `state_transitions`).
+- **P4b WhatsApp:** `integrations/whatsapp` (client, parser, types: copied), `modules/whatsapp` (env credentials, gateway, error log, admin diagnostics `GET /whatsapp/settings|error-log`, `POST /whatsapp/test-connection`), the Meta webhook `GET/POST /v1/webhooks/whatsapp` (handshake, signature on the raw body, ingest with per-phone lock, dedup on the WhatsApp id, statuses only move forward, media stored in object storage, receipt / health declaration / reference images linked to the active appointment), BullMQ turn queue with debounce and worker (Redis), Groq transcription, `GET /messages/:id/media` stable link. Test env uses fixed fake credentials (`vitest.config.e2e.ts`).
+- **P4c-1 pure bot logic:** prompts, history, Hebrew date resolution, fact guards, booking scope, time/timezone/working-hours/cancellation/clock libs, price-quote message and finance wording, with the old tests (498 unit tests green).
+
+Intentional differences (P4):
+- Media links on appointments (`paymentReceiptUrl`, `referenceImages`, `healthDeclarationUrl`) hold `/v1/messages/{id}/media`, a stable authenticated redirect, instead of a PocketBase file URL.
+- The webhook URL gains the `/v1` prefix: Meta must be pointed at the new URL at cutover (P6).
+- `TZ=Asia/Jerusalem` stays: copied date logic computes in the process zone (old FLOW-1). Cleanup after the migration: pass the studio zone explicitly.
+- Interim: `BotTurnService` (modules/bot) escalates every turn to staff until the AI engine below is ported.
+
+Open in P4 (in this order): AI engine (`runBotTurnInner`, studio runtime config, escalation, project context) and the bot tools (base, artist, booking: availability / creation / cancellation / waitlist, support, health declaration, datetime) with `bot-appointments` (availability, holds, cancellation; Google busy intervals plug in from P5), staff conversation actions (`sendMessage`, templates, take over / resume bot, deposit and health-declaration actions, quote and `confirmSlot`), MCP assistant, analytics, `getActiveAppointmentSummary`, `setMessageMediaCategory`.
+
 ## 13. Work outside the code (user actions)
 
 | Where                      | Action                                                                                                                                                                                                                                                                                                                                                                           |
