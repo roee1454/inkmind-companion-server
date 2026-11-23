@@ -12,6 +12,7 @@ import { ProjectsModule } from './modules/projects/projects.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { StorageModule } from './infra/storage/storage.module.js';
 import { EventsModule } from './infra/events/events.module.js';
+import { ConversationStateModule } from './modules/conversation-state/conversation-state.module.js';
 import { ConversationsModule } from './modules/conversations/conversations.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
 import { DatabaseModule } from './modules/database/database.module.js';
@@ -49,6 +50,7 @@ import { WellKnownModule } from './modules/well-known/well-known.module.js';
     AppointmentsModule,
     PaymentsModule,
     DatabaseModule,
+    ConversationStateModule,
     ConversationsModule,
     DevicesModule,
     EventsApiModule,
