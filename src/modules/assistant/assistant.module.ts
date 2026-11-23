@@ -6,7 +6,7 @@ import { CustomersModule } from '../customers/customers.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { ProjectsModule } from '../projects/projects.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
-import { TimeBlocksModule } from '../time-blocks/time-blocks.module.js';
+import { ClosuresModule } from '../closures/closures.module.js';
 import { WhatsAppCoreModule } from '../whatsapp/whatsapp-core.module.js';
 import { AssistantActionStore } from './assistant-action-store.service.js';
 import { AssistantActionsService } from './assistant-actions.service.js';
@@ -37,7 +37,7 @@ import { WaitlistMatcherService } from './waitlist-matcher.service.js';
     PaymentsModule,
     ProjectsModule,
     SettingsModule,
-    TimeBlocksModule,
+    ClosuresModule,
     WhatsAppCoreModule,
   ],
   controllers: [AssistantController],

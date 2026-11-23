@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { isAdminRole, type AuthUser } from '../../common/auth/auth-user.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { EventsService } from '../../infra/events/events.service.js';
-import { OutboxService } from '../outbox/outbox.service.js';
+import { OutboxService } from '../../infra/outbox/outbox.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { AppointmentWriter } from '../appointments/appointment.writer.js';
 import type {

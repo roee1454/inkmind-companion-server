@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { OutboxModule } from '../outbox/outbox.module.js';
+import { OutboxModule } from '../../infra/outbox/outbox.module.js';
 import { GoogleBusyService } from './google-busy.service.js';
 import { GoogleCalendarApi } from './google-calendar.api.js';
 import { GoogleCalendarController } from './google-calendar.controller.js';

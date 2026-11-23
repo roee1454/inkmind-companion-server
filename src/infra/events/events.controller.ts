@@ -7,7 +7,7 @@ import {
 } from '@nestjs/swagger';
 import { interval, map, merge, Observable } from 'rxjs';
 import { ApiProblems } from '../../common/http/api-problems.decorator.js';
-import { EventsService } from '../../infra/events/events.service.js';
+import { EventsService } from './events.service.js';
 
 const HEARTBEAT_MS = 25_000;
 

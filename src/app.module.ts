@@ -21,7 +21,6 @@ import { ConversationsModule } from './modules/conversations/conversations.modul
 import { CustomersModule } from './modules/customers/customers.module.js';
 import { DatabaseModule } from './modules/database/database.module.js';
 import { DevicesModule } from './modules/devices/devices.module.js';
-import { EventsApiModule } from './modules/events/events.module.js';
 import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { LifecycleModule } from './modules/lifecycle/lifecycle.module.js';
@@ -30,10 +29,8 @@ import { ClosuresModule } from './modules/closures/closures.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 import { SettingsModule } from './modules/settings/settings.module.js';
-import { HealthModule } from './modules/health/health.module.js';
 import { StaffModule } from './modules/staff/staff.module.js';
-import { TimeBlocksModule } from './modules/time-blocks/time-blocks.module.js';
-import { WellKnownModule } from './modules/well-known/well-known.module.js';
+import { SystemModule } from './modules/system/system.module.js';
 
 @Module({
   imports: [
@@ -46,7 +43,7 @@ import { WellKnownModule } from './modules/well-known/well-known.module.js';
     EventsModule,
     NotificationsModule,
     AuthModule,
-    HealthModule,
+    SystemModule,
     StaffModule,
     SettingsModule,
     OnboardingModule,
@@ -66,9 +63,6 @@ import { WellKnownModule } from './modules/well-known/well-known.module.js';
     WhatsAppWebhookModule,
     ConversationActionsModule,
     DevicesModule,
-    EventsApiModule,
-    TimeBlocksModule,
-    WellKnownModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },

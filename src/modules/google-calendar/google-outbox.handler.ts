@@ -1,6 +1,9 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { z } from 'zod';
-import { OutboxService, type OutboxOutcome } from '../outbox/outbox.service.js';
+import {
+  OutboxService,
+  type OutboxOutcome,
+} from '../../infra/outbox/outbox.service.js';
 import { GoogleCalendarApi } from './google-calendar.api.js';
 import { GoogleCredentialsService } from './google-credentials.service.js';
 
