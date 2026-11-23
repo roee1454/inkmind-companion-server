@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { BotTurnScheduler } from '../conversation-turns/bot-turn.scheduler.js';
+import { BotTurnScheduler } from './bot-turn.scheduler.js';
 
 /**
  * One AbortController per conversation. When a new inbound message arrives mid-turn the webhook aborts

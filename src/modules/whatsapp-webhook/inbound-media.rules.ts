@@ -1,4 +1,4 @@
-import type { ConversationState } from '../../../generated/prisma/enums.js';
+import type { ConversationState } from '../../generated/prisma/enums.js';
 
 /**
  * Rank used to ignore out-of-order status webhooks (a `read` may arrive before its `delivered`).

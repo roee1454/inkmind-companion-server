@@ -9,3 +9,4 @@ Customers (`/customers`): contact details, VIP flag, source, and the health decl
 - **Editing is partial** (`PATCH`); empty text clears a field. Changes emit `customer.updated`.
 - **Overview:** `GET /customers/:id/overview` is the customer card: the customer's projects (the same rows the leads board shows, with the same artist-visibility rule, so an artist never sees what a colleague's piece cost), their payments newest first with the piece each paid for, and totals (paid, due, credit, receipts awaiting verification). `customer-overview.rules.ts` is copied from the old app.
 - **Deleting** a customer goes through `POST /database/delete` (impact preview and blockers in the `database` module).
+- **Health declaration validity** (`health-declaration-validity.ts`): how long a signed declaration holds (`-1` never expires, `0` every appointment); the bot, the quote and the appointment summary ask it, the webhook only records declarations.

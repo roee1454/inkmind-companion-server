@@ -29,9 +29,8 @@ import {
 } from './ai/tools/fact-guards.js';
 import { conversationLock } from '../../common/concurrency/keyed-lock.js';
 import { toConversationState } from '../conversation-state/conversation-state.rules.js';
-import { BotTurnRunner } from '../conversation-turns/bot-turn-runner.js';
 import { MessagesService } from '../conversations/messages.service.js';
-import { isHealthDeclarationValid } from '../health-declaration/validity.js';
+import { isHealthDeclarationValid } from '../customers/health-declaration-validity.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
 import { pastCustomerInfo } from './past-customer-info.js';
@@ -60,7 +59,7 @@ const BOT_TURN_STATUSES = new Set(['bot_active']);
  * reply. Ported from `run-bot-turn.server.ts` (`runBotTurnInner`).
  */
 @Injectable()
-export class BotTurnService extends BotTurnRunner {
+export class BotTurnService {
   private readonly logger = new Logger(BotTurnService.name);
 
   constructor(
@@ -74,13 +73,7 @@ export class BotTurnService extends BotTurnRunner {
     private readonly escalator: Escalator,
     private readonly cancellation: TurnCancellation,
     private readonly messages: MessagesService,
-  ) {
-    super();
-  }
-
-  abort(conversationId: string): void {
-    this.cancellation.abort(conversationId);
-  }
+  ) {}
 
   /** Locks per conversation, so a manual run never overlaps a queued one. */
   runLocked(

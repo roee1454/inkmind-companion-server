@@ -5,6 +5,10 @@ import { ApiProblems } from '../../common/http/api-problems.decorator.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { ObjectStorage } from '../../infra/storage/object-storage.js';
 
+/** Where a stored media file is served (a stable, authenticated link; the file itself sits in private storage). */
+export const messageMediaPath = (messageId: string) =>
+  `/v1/messages/${messageId}/media`;
+
 /**
  * A stable address for a message's file. Receipts, health declarations and reference images on an
  * appointment point here instead of at a time-limited link, which would expire.

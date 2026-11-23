@@ -1,30 +1,28 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { phoneLock } from '../../../common/concurrency/keyed-lock.js';
-import { normalizePhoneNumber } from '../../../common/phone/phone.js';
-import { sanitizeClientName } from '../../../common/text/sanitization.js';
-import type {
-  Conversation,
-  Customer,
-} from '../../../generated/prisma/client.js';
-import { isUniqueViolation } from '../../../infra/prisma/prisma-errors.js';
-import { PrismaService } from '../../../infra/prisma/prisma.service.js';
-import { ObjectStorage } from '../../../infra/storage/object-storage.js';
+import { phoneLock } from '../../common/concurrency/keyed-lock.js';
+import { normalizePhoneNumber } from '../../common/phone/phone.js';
+import { sanitizeClientName } from '../../common/text/sanitization.js';
+import type { Conversation, Customer } from '../../generated/prisma/client.js';
+import { isUniqueViolation } from '../../infra/prisma/prisma-errors.js';
+import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { ObjectStorage } from '../../infra/storage/object-storage.js';
 import type {
   InboundMedia,
   ParsedInboundMessage,
   WhatsAppInboundEvent,
-} from '../../../integrations/whatsapp/whatsapp.types.js';
-import { ActiveAppointmentService } from '../../appointments/active-appointment.service.js';
-import { INBOUND_MESSAGE_DEBOUNCE_MS } from '../../conversation-turns/turn-timing.js';
-import { BotTurnRunner } from '../../conversation-turns/bot-turn-runner.js';
-import { BotTurnScheduler } from '../../conversation-turns/bot-turn.scheduler.js';
-import { ConversationTurnQueue } from '../../conversation-turns/conversation-turn.queue.js';
-import { MessagesService } from '../../conversations/messages.service.js';
-import { hasStaffActionButtons } from '../../conversations/staff-attention.rules.js';
-import { detectCustomerSource } from '../../customers/attribution.rules.js';
-import { NotificationsService } from '../../notifications/notifications.service.js';
-import { SettingsService } from '../../settings/settings.service.js';
-import { WhatsAppGateway } from '../whatsapp.gateway.js';
+} from '../../integrations/whatsapp/whatsapp.types.js';
+import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
+import { INBOUND_MESSAGE_DEBOUNCE_MS } from '../conversation-turns/turn-timing.js';
+import { TurnCancellation } from '../bot/turn-cancellation.js';
+import { messageMediaPath } from '../conversations/message-media.controller.js';
+import { BotTurnScheduler } from '../bot/bot-turn.scheduler.js';
+import { ConversationTurnQueue } from '../conversation-turns/conversation-turn.queue.js';
+import { MessagesService } from '../conversations/messages.service.js';
+import { hasStaffActionButtons } from '../conversations/staff-attention.rules.js';
+import { detectCustomerSource } from '../customers/attribution.rules.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { SettingsService } from '../settings/settings.service.js';
+import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
 import { InboundRoutingService } from './inbound-routing.service.js';
 import {
   determineMediaCategory,
@@ -39,10 +37,6 @@ const WINDOW_MS = 24 * 60 * 60 * 1000;
 
 type InboundMessageEvent = Extract<WhatsAppInboundEvent, { kind: 'message' }>;
 type StatusEvent = Extract<WhatsAppInboundEvent, { kind: 'status' }>;
-
-/** Where a stored media file is served (a stable, authenticated link; the file itself sits in private storage). */
-export const messageMediaPath = (messageId: string) =>
-  `/v1/messages/${messageId}/media`;
 
 /**
  * Turns Meta's webhook events into stored messages and, when the bot should answer, a scheduled turn.
@@ -63,7 +57,7 @@ export class InboundMessageService {
     private readonly storage: ObjectStorage,
     private readonly scheduler: BotTurnScheduler,
     private readonly queue: ConversationTurnQueue,
-    private readonly runner: BotTurnRunner,
+    private readonly cancellation: TurnCancellation,
   ) {}
 
   async process(event: WhatsAppInboundEvent): Promise<void> {
@@ -182,7 +176,7 @@ export class InboundMessageService {
 
     // Only a bot-driven conversation gets a turn, so the bot never answers after a staff handoff.
     if (conversation.status === 'bot_active' && !needsStaff) {
-      this.runner.abort(conversation.id);
+      this.cancellation.abort(conversation.id);
       await this.scheduleTurn(conversation, customer, event.wamid);
     }
   }

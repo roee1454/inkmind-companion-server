@@ -8,7 +8,7 @@ import { slotToRange } from '../scheduling/availability.rules.js';
 import type { SlotRejection } from '../scheduling/availability.types.js';
 import { AvailabilityService } from '../scheduling/availability.service.js';
 import { AppointmentWriter } from '../scheduling/appointment.writer.js';
-import { messageMediaPath } from '../whatsapp/webhook/inbound-message.service.js';
+import { messageMediaPath } from '../conversations/message-media.controller.js';
 import { InquiryProjectService } from './inquiry-project.service.js';
 
 export interface CreatePendingHoldInput {

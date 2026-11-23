@@ -12,7 +12,7 @@ import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { SpeechToText } from '../../integrations/audio/groq-whisper.service.js';
 import { ObjectStorage } from '../../infra/storage/object-storage.js';
 import { WhatsAppErrorLog } from '../whatsapp/whatsapp-error-log.service.js';
-import { BotTurnRunner } from './bot-turn-runner.js';
+import { BotTurnService } from '../bot/bot-turn.service.js';
 import {
   CONVERSATION_TURN_QUEUE_NAME,
   ConversationTurnQueue,
@@ -34,7 +34,7 @@ export class ConversationTurnWorker
     private readonly config: ConfigService<Env, true>,
     private readonly queue: ConversationTurnQueue,
     private readonly prisma: PrismaService,
-    private readonly runner: BotTurnRunner,
+    private readonly runner: BotTurnService,
     private readonly speech: SpeechToText,
     private readonly storage: ObjectStorage,
     private readonly errors: WhatsAppErrorLog,

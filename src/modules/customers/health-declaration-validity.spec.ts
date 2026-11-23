@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isHealthDeclarationValid } from './validity.js';
+import { isHealthDeclarationValid } from './health-declaration-validity.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const now = new Date('2026-09-18T12:00:00.000Z');

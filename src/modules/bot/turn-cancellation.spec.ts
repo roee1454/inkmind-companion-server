@@ -1,5 +1,5 @@
 import { DebounceScheduler } from '../../common/concurrency/debounce-scheduler.js';
-import { BotTurnScheduler } from '../conversation-turns/bot-turn.scheduler.js';
+import { BotTurnScheduler } from './bot-turn.scheduler.js';
 import { TurnCancellation } from './turn-cancellation.js';
 
 const botTurnScheduler: DebounceScheduler = new BotTurnScheduler();

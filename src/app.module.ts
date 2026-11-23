@@ -15,7 +15,7 @@ import { EventsModule } from './infra/events/events.module.js';
 import { ConversationActionsModule } from './modules/conversation-actions/conversation-actions.module.js';
 import { GoogleCalendarModule } from './modules/google-calendar/google-calendar.module.js';
 import { ConversationStateModule } from './modules/conversation-state/conversation-state.module.js';
-import { WhatsAppWebhookModule } from './modules/whatsapp/whatsapp-webhook.module.js';
+import { WhatsAppWebhookModule } from './modules/whatsapp-webhook/whatsapp-webhook.module.js';
 import { ConversationsModule } from './modules/conversations/conversations.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
 import { DatabaseModule } from './modules/database/database.module.js';

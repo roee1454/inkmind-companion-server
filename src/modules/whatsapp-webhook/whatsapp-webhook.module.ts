@@ -4,14 +4,13 @@ import { ConversationStateModule } from '../conversation-state/conversation-stat
 import { ConversationTurnsModule } from '../conversation-turns/conversation-turns.module.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
-import { InboundMessageService } from './webhook/inbound-message.service.js';
-import { InboundRoutingService } from './webhook/inbound-routing.service.js';
-import { WhatsAppWebhookController } from './webhook/whatsapp-webhook.controller.js';
-import { WhatsAppDiagnosticsController } from './whatsapp-diagnostics.controller.js';
-import { WhatsAppCoreModule } from './whatsapp-core.module.js';
+import { InboundMessageService } from './inbound-message.service.js';
+import { InboundRoutingService } from './inbound-routing.service.js';
+import { WhatsAppWebhookController } from './whatsapp-webhook.controller.js';
+import { WhatsAppCoreModule } from '../whatsapp/whatsapp-core.module.js';
 import { BotModule } from '../bot/bot.module.js';
 
-/** The WhatsApp surface: Meta's webhook and the admin diagnostics. */
+/** Meta's webhook: inbound messages and statuses become stored messages and scheduled bot turns. */
 @Module({
   imports: [
     WhatsAppCoreModule,
@@ -22,7 +21,7 @@ import { BotModule } from '../bot/bot.module.js';
     AppointmentsModule,
     BotModule,
   ],
-  controllers: [WhatsAppWebhookController, WhatsAppDiagnosticsController],
+  controllers: [WhatsAppWebhookController],
   providers: [InboundMessageService, InboundRoutingService],
 })
 export class WhatsAppWebhookModule {}
