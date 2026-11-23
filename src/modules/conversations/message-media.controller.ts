@@ -1,9 +1,9 @@
 import { Controller, Get, Param, Redirect } from '@nestjs/common';
 import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { domainError } from '../../common/errors/domain-error.js';
-import { ApiProblems } from '../../common/http/api-problems.decorator.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
-import { ObjectStorage } from '../../infra/storage/object-storage.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
+import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
+import { ObjectStorage } from '../../platform/storage/object-storage.js';
 
 /**
  * A stable address for a message's file. Receipts, health declarations and reference images on an

@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { domainError } from '../../common/errors/domain-error.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
 import type { Message } from '../../generated/prisma/client.js';
-import { EventsService } from '../../infra/events/events.service.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
-import { ObjectStorage } from '../../infra/storage/object-storage.js';
+import { EventsService } from '../../platform/events/events.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
+import { ObjectStorage } from '../../platform/storage/object-storage.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import type {
   ConversationDto,

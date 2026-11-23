@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { PrismaService } from '../../../infra/prisma/prisma.service.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { readTool, type AssistantToolSet } from '../assistant-tool.js';
 
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);

@@ -1,9 +1,9 @@
 import { Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
-import { AdminOnly } from '../../common/auth/roles.decorator.js';
-import { domainError } from '../../common/errors/domain-error.js';
-import { ApiProblems } from '../../common/http/api-problems.decorator.js';
+import { AdminOnly } from '../../platform/common/auth/roles.decorator.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
+import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
 import { WhatsAppApiError } from '../../integrations/whatsapp/whatsapp.client.js';
 import { WhatsAppConfig } from './whatsapp-config.service.js';
 import {

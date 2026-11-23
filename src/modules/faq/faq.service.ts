@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { domainError } from '../../common/errors/domain-error.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import type { FaqDto, FaqInputDto } from './faq.dto.js';
 
 const toDto = (row: {

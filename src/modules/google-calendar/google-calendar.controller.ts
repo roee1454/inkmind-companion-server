@@ -16,22 +16,28 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
-import { isAdminRole, type AuthUser } from '../../common/auth/auth-user.js';
-import { CurrentUser } from '../../common/auth/current-user.decorator.js';
-import { Public } from '../../common/auth/public.decorator.js';
-import { domainError } from '../../common/errors/domain-error.js';
-import { ApiProblems } from '../../common/http/api-problems.decorator.js';
-import type { Env } from '../../infra/config/env.schema.js';
-import { AppLinksService } from '../../infra/links/app-links.service.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import {
+  isAdminRole,
+  type AuthUser,
+} from '../../platform/common/auth/auth-user.js';
+import { CurrentUser } from '../../platform/common/auth/current-user.decorator.js';
+import { Public } from '../../platform/common/auth/public.decorator.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
+import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
+import type { Env } from '../../platform/config/env.schema.js';
+import { AppLinksService } from '../../platform/links/app-links.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import {
   ConnectResultDto,
   GoogleConnectionDto,
   GoogleSyncResultDto,
 } from './google-calendar.dto.js';
-import { GoogleCalendarApi } from './google-calendar.api.js';
+import { GoogleCalendarApi } from '../../integrations/google-calendar/google-calendar.api.js';
 import { GoogleCredentialsService } from './google-credentials.service.js';
-import { signOAuthState, verifyOAuthState } from './google-oauth-state.js';
+import {
+  signOAuthState,
+  verifyOAuthState,
+} from '../../integrations/google-calendar/google-oauth-state.js';
 import { GoogleSyncService } from './google-sync.service.js';
 
 @ApiTags('google-calendar')

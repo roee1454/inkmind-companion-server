@@ -1,4 +1,4 @@
-import { ObjectStorage } from '../../src/infra/storage/object-storage.js';
+import { ObjectStorage } from '../../src/platform/storage/object-storage.js';
 
 /** Object storage held in a Map, so e2e tests need no S3 service. */
 export class InMemoryObjectStorage extends ObjectStorage {

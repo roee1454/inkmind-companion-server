@@ -3,19 +3,19 @@ import { HttpException } from '@nestjs/common';
 import {
   extractPhoneCandidates,
   toCanonicalE164Phone,
-} from '../../common/phone/phone.js';
+} from '../../platform/common/phone/phone.js';
 import {
   formatDurationHebrew,
   HEBREW_DAYS_LONG,
-} from '../../common/time/date-utils.js';
-import { minutesToTimeString } from '../../common/time/time-intervals.js';
+} from '../../platform/common/time/date-utils.js';
+import { minutesToTimeString } from '../../platform/common/time/time-intervals.js';
 import type {
   Appointment,
   Conversation,
   Customer,
   Prisma,
 } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
 import { attribution } from '../appointments/appointment.rules.js';
 import { AppointmentWriter } from '../appointments/appointment.writer.js';

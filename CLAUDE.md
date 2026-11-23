@@ -34,9 +34,8 @@ NestJS 12 (ESM, `nodenext`, relative imports end in `.js`) · PostgreSQL 17 · P
 prisma/schema/            database schema, one file per domain (see map below); snake_case tables, camelCase columns
 prisma/migrations/        generated SQL + hand-written invariants migration
 openapi.json              generated contract, committed
-src/common/               guards, filters (problem+json), decorators shared by all modules
-src/infra/                config (Zod env), prisma, later redis, storage, mail
-src/integrations/         third-party clients (whatsapp, google-calendar, ai, groq, hebcal, push), from P4/P5
+src/platform/            prisma (and the `Tx` type), config (Zod env), storage, mail, links, events (SSE bus), outbox, history (the only writer of state transitions), health, well-known, and `common/` (auth guards, problem+json filter, errors, time, crypto, phone, text, pagination)
+src/integrations/        vendor clients: whatsapp, anthropic, google-calendar, hebcal, audio (Groq), web-push; `ai/` is bot logic still to be dissolved into flows/bot
 src/modules/<domain>/     controller, service, dto (Zod), events, *.spec.ts, README.md (legacy, to be deleted)
 test/                     e2e tests (*.e2e-spec.ts)
 docs/refactor/, docs/adr/ the primary documentation (see above); other files in docs/ are legacy
@@ -44,7 +43,7 @@ docs/refactor/, docs/adr/ the primary documentation (see above); other files in 
 This is today's layout. The target layout (`platform/`, `integrations/`, `domain/`, `flows/`) is in `docs/refactor/README.md`. Before adding a module or a file, apply the "where does new code go" test in `docs/refactor/rulebook.md`.
 
 ### Modules built so far (today's layout)
-`health`, `auth` (sessions, invite, reset, default-deny guards), `staff` (incl. avatars), `settings` (studio, AI, policy, project policy), `onboarding`, `faq`, `closures` (with Hebcal), `customers`, `leads`, `conversations` (inbox, thread, the single message writer), `notifications`, `devices` (push), `events` (SSE), `well-known` (universal/app link files), `appointments`, `projects`, `payments`, `database` (integrity-aware delete) and `scheduling` (the shared write rules of the three). Infrastructure: `infra/storage` (S3). Their READMEs describe today's behavior and are scheduled for deletion; the page for each module in `docs/refactor/modules/` is the one to read before changing it.
+`auth` (sessions, invite, reset, default-deny guards), `staff` (incl. avatars), `settings` (studio, AI, policy, project policy), `onboarding`, `faq`, `closures` (with Hebcal), `customers`, `leads`, `conversations` (inbox, thread, the single message writer), `notifications`, `devices` (push), `appointments`, `projects`, `payments`, `database` (integrity-aware delete) and `scheduling` (the shared write rules of the three). Their READMEs describe today's behavior and are scheduled for deletion; the page for each module in `docs/refactor/modules/` is the one to read before changing it.
 
 ### Schema map (`prisma/schema/`)
 Prisma merges every `*.prisma` file in the folder; models and enums reference each other across files. Enums live next to the model that owns them. A new model goes in the file of its domain (or a new file named after the module).
@@ -67,9 +66,9 @@ Prisma merges every `*.prisma` file in the folder; models and enums reference ea
 ## Rules
 - **Zod at every boundary.** DTOs are `createZodDto(schema)`; the same schema validates input, types the code and produces OpenAPI. No `class-validator`. Zero `any`.
 - **Entry points are thin** (controllers, AI tools, webhooks, workers, jobs): validate, call domain services, format the output. No Prisma, no business rules (rulebook 10). Files: 300 lines warns, 500 fails; split by responsibility (rulebook 14).
-- **Errors** are `application/problem+json` with a stable machine `code` (see `src/common/filters/problem-details.filter.ts`). Throw `domainError(status, code, hebrewMessage)` from `src/common/errors`; do not hand-build error bodies.
+- **Errors** are `application/problem+json` with a stable machine `code` (see `src/platform/common/filters/problem-details.filter.ts`). Throw `domainError(status, code, hebrewMessage)` from `src/platform/common/errors`; do not hand-build error bodies.
 - **Every route is protected** by the global `JwtAuthGuard` unless marked `@Public()`. Use `@AdminOnly()` / `@Roles()` for role limits and `@CurrentUser()` for the caller. Add `@ApiBearerAuth()` on protected controllers and `@ApiProblems(...)` for the error responses a route can return, so the generated client knows them.
-- **Env access only through `ConfigService<Env, true>`**; add new variables to `src/infra/config/env.schema.ts` and `.env.example` together.
+- **Env access only through `ConfigService<Env, true>`**; add new variables to `src/platform/config/env.schema.ts` and `.env.example` together.
 - **Timestamps are UTC** `timestamptz`; the studio timezone lives in `Settings.timezone`. Money is whole currency units (`Int`).
 - **JSON columns** are read and written only through a Zod schema.
 - **No fallbacks for settings.** A value that always exists is `NOT NULL` with a schema default; do not write `row.x ?? hardcoded`. Settings are never overwritten at startup.

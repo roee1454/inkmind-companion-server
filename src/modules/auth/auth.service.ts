@@ -1,10 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { domainError } from '../../common/errors/domain-error.js';
-import { generateToken, hashToken } from '../../common/crypto/token.util.js';
-import { isAdminRole, type AuthUser } from '../../common/auth/auth-user.js';
-import { AppLinksService } from '../../infra/links/app-links.service.js';
-import { MailService } from '../../infra/mail/mail.service.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
+import {
+  generateToken,
+  hashToken,
+} from '../../platform/common/crypto/token.util.js';
+import {
+  isAdminRole,
+  type AuthUser,
+} from '../../platform/common/auth/auth-user.js';
+import { AppLinksService } from '../../platform/links/app-links.service.js';
+import { MailService } from '../../platform/mail/mail.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import type {
   BootstrapDto,
   InviteAcceptDto,
@@ -13,7 +19,7 @@ import type {
   SessionDto,
   SessionStaffDto,
 } from './auth.dto.js';
-import { PasswordService } from './password.service.js';
+import { PasswordService } from '../../platform/common/crypto/password.service.js';
 import { TokenService } from './token.service.js';
 
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;

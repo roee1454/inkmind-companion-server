@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { domainError } from '../../common/errors/domain-error.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
 import {
   HEBREW_DAYS_LONG,
   formatDurationHebrew,
   minutesToTime,
   toYmd,
-} from '../../common/time/date-utils.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+} from '../../platform/common/time/date-utils.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { attribution } from '../appointments/appointment.rules.js';
 import { AppointmentWriter } from '../appointments/appointment.writer.js';
 import { buildPriceQuoteMessages } from '../appointments/price-quote-message.js';

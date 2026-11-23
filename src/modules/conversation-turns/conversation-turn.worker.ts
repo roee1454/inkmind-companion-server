@@ -6,11 +6,11 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Worker, type Job } from 'bullmq';
-import { conversationLock } from '../../common/concurrency/keyed-lock.js';
-import type { Env } from '../../infra/config/env.schema.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { conversationLock } from '../../platform/common/concurrency/keyed-lock.js';
+import type { Env } from '../../platform/config/env.schema.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { SpeechToText } from '../../integrations/audio/groq-whisper.service.js';
-import { ObjectStorage } from '../../infra/storage/object-storage.js';
+import { ObjectStorage } from '../../platform/storage/object-storage.js';
 import { WhatsAppErrorLog } from '../whatsapp/whatsapp-error-log.service.js';
 import { BotTurnRunner } from './bot-turn-runner.js';
 import {

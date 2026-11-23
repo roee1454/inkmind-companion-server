@@ -18,7 +18,7 @@ import { GoogleBusyPort } from './google-busy.port.js';
 import { GoogleBusyService } from '../google-calendar/google-busy.service.js';
 import { GoogleCalendarModule } from '../google-calendar/google-calendar.module.js';
 import { InquiryProjectService } from './inquiry-project.service.js';
-import { ModelProvider } from './model-provider.service.js';
+import { AnthropicModule } from '../../integrations/anthropic/anthropic.module.js';
 import { ProjectPromptContextLoader } from './project-prompt-context.service.js';
 import { StudioAgentConfigService } from './studio-agent-config.service.js';
 import { BotToolsFactory } from './tools/bot-tools.factory.js';
@@ -30,6 +30,7 @@ import { TurnCancellation } from './turn-cancellation.js';
  */
 @Module({
   imports: [
+    AnthropicModule,
     AppointmentsModule,
     GoogleCalendarModule,
     ClosuresModule,
@@ -45,7 +46,6 @@ import { TurnCancellation } from './turn-cancellation.js';
   providers: [
     AgentStatusService,
     TurnCancellation,
-    ModelProvider,
     StudioAgentConfigService,
     ProjectPromptContextLoader,
     InquiryProjectService,
@@ -61,7 +61,6 @@ import { TurnCancellation } from './turn-cancellation.js';
     BotTurnService,
     BotAppointmentsService,
     TurnCancellation,
-    ModelProvider,
   ],
 })
 export class BotModule {}

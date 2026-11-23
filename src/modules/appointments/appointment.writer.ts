@@ -1,12 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { domainError } from '../../common/errors/domain-error.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
 import type { Appointment, Prisma } from '../../generated/prisma/client.js';
 import type { CancelledBy } from '../../generated/prisma/enums.js';
 import { DepositLedgerService } from '../payments/deposit-ledger.service.js';
-import {
-  ProjectStageService,
-  type Tx,
-} from '../projects/project-stage.service.js';
+import type { Tx } from '../../platform/prisma/prisma.service.js';
+import { recordTransition } from '../../platform/history/history.js';
+import { ProjectStageService } from '../projects/project-stage.service.js';
 import { ensureProject } from './appointment-project.js';
 import {
   enqueueGoogleEventDeletion,
@@ -220,15 +219,13 @@ export class AppointmentWriter {
     to: Appointment['status'],
     attribution: Attribution,
   ) {
-    return tx.stateTransition.create({
-      data: {
-        entity: 'appointments',
-        entityId: appointmentId,
-        from,
-        to,
-        actor: attribution.actor,
-        reason: attribution.reason || null,
-      },
+    return recordTransition(tx, {
+      entity: 'appointments',
+      entityId: appointmentId,
+      from,
+      to,
+      actor: attribution.actor,
+      reason: attribution.reason || null,
     });
   }
 
@@ -242,20 +239,18 @@ export class AppointmentWriter {
     after: Appointment,
     attribution: Attribution,
   ) {
-    return tx.stateTransition.create({
-      data: {
-        entity: 'appointments',
-        entityId: after.id,
-        from: before.status,
-        to: after.status,
-        actor: attribution.actor,
-        reason: attribution.reason
-          ? `rescheduled:${attribution.reason}`
-          : 'rescheduled',
-        meta: {
-          from_start: before.startTime.toISOString(),
-          to_start: after.startTime.toISOString(),
-        },
+    return recordTransition(tx, {
+      entity: 'appointments',
+      entityId: after.id,
+      from: before.status,
+      to: after.status,
+      actor: attribution.actor,
+      reason: attribution.reason
+        ? `rescheduled:${attribution.reason}`
+        : 'rescheduled',
+      meta: {
+        from_start: before.startTime.toISOString(),
+        to_start: after.startTime.toISOString(),
       },
     });
   }

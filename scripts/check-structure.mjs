@@ -312,11 +312,11 @@ function report() {
   return failed;
 }
 
-// docs/refactor/README.md measured the order-breaking imports before these three pure files move down.
+// docs/refactor/README.md measured the order-breaking imports before these pure files move down. The "Today" column
+// falls as areas move; a number below the spec's is progress.
 const BEFORE_THE_MOVES = {
   'src/modules/payments/balance.rules.ts': 'domain/payments',
   'src/modules/appointments/project-position.rules.ts': 'domain/appointments',
-  'src/modules/auth/password.service.ts': 'domain/auth',
 };
 // Write calls per owner in the table of BC-005. The figures are the ones in docs/refactor/README.md.
 const SPEC_WRITES = {

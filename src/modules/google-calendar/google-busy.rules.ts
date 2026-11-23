@@ -1,5 +1,5 @@
-import type { TimeInterval } from '../../common/time/time-intervals.js';
-import type { GoogleEvent } from './google-calendar.api.js';
+import type { TimeInterval } from '../../platform/common/time/time-intervals.js';
+import type { GoogleEvent } from '../../integrations/google-calendar/google-calendar.api.js';
 
 /**
  * Google events of one date (YYYY-MM-DD) as busy intervals, in minutes from midnight. Free

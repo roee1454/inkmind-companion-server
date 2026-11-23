@@ -1,10 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { isAdminRole, type AuthUser } from '../../common/auth/auth-user.js';
-import { domainError } from '../../common/errors/domain-error.js';
+import {
+  isAdminRole,
+  type AuthUser,
+} from '../../platform/common/auth/auth-user.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
 import { ConversationAdvanceService } from '../conversation-state/conversation-advance.service.js';
 import { ConversationReconciler } from '../conversation-state/conversation-reconciler.service.js';
-import { EventsService } from '../../infra/events/events.service.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { EventsService } from '../../platform/events/events.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import {
   kindOf,
   toLedgerAppointment,

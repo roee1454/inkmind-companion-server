@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import type { AuthUser } from '../../common/auth/auth-user.js';
-import { domainError } from '../../common/errors/domain-error.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import type { AuthUser } from '../../platform/common/auth/auth-user.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import type {
   DeviceDto,
   RegisterDeviceDto,
@@ -9,7 +9,7 @@ import type {
   VapidKeyDto,
 } from './devices.dto.js';
 import { PushService } from './push.service.js';
-import { WebPushSender } from './web-push.sender.js';
+import { WebPushClient } from '../../integrations/web-push/web-push.client.js';
 
 /** A staff member's devices that receive push notifications. */
 @Injectable()
@@ -17,7 +17,7 @@ export class DevicesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly push: PushService,
-    private readonly webPush: WebPushSender,
+    private readonly webPush: WebPushClient,
   ) {}
 
   vapidKey(): VapidKeyDto {

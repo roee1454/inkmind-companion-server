@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import type { AuthUser } from '../../common/auth/auth-user.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import type { AuthUser } from '../../platform/common/auth/auth-user.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
+import { recordTransition } from '../../platform/history/history.js';
 import { CustomerMessenger } from '../conversation-actions/customer-messenger.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
 
@@ -58,15 +59,13 @@ export class AssistantMessageSender {
           lastMessageAt: new Date(),
         },
       });
-      await tx.stateTransition.create({
-        data: {
-          entity: 'conversations',
-          entityId: created.id,
-          from: null,
-          to: 'COLLECTING_INFO',
-          actor: 'staff',
-          reason: 'mcp_started_conversation',
-        },
+      await recordTransition(tx, {
+        entity: 'conversations',
+        entityId: created.id,
+        from: null,
+        to: 'COLLECTING_INFO',
+        actor: 'staff',
+        reason: 'mcp_started_conversation',
       });
       return created;
     });

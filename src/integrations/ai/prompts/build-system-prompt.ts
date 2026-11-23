@@ -1,4 +1,4 @@
-import { sanitizePromptText } from '../../../common/text/sanitization.js';
+import { sanitizePromptText } from '../../../platform/common/text/sanitization.js';
 import type { AppointmentKind } from '../../../generated/prisma/enums.js';
 import { buildProjectContextBlock } from './project-context.js';
 import type {

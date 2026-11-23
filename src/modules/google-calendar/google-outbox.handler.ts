@@ -1,7 +1,10 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { z } from 'zod';
-import { OutboxService, type OutboxOutcome } from '../outbox/outbox.service.js';
-import { GoogleCalendarApi } from './google-calendar.api.js';
+import {
+  OutboxService,
+  type OutboxOutcome,
+} from '../../platform/outbox/outbox.service.js';
+import { GoogleCalendarApi } from '../../integrations/google-calendar/google-calendar.api.js';
 import { GoogleCredentialsService } from './google-credentials.service.js';
 
 const payloadSchema = z.object({

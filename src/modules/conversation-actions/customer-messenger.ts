@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { domainError } from '../../common/errors/domain-error.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
 import type {
   Conversation,
   Customer,
   Message,
 } from '../../generated/prisma/client.js';
 import type { MessageType, SenderType } from '../../generated/prisma/enums.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import {
   ERROR_REENGAGEMENT_REQUIRED,
   WhatsAppApiError,

@@ -1,6 +1,6 @@
 import { BotAppointmentsService } from '../src/modules/bot/bot-appointments.service.js';
-import { OutboxService } from '../src/modules/outbox/outbox.service.js';
-import { signOAuthState } from '../src/modules/google-calendar/google-oauth-state.js';
+import { OutboxService } from '../src/platform/outbox/outbox.service.js';
+import { signOAuthState } from '../src/integrations/google-calendar/google-oauth-state.js';
 import { GoogleOutboxHandler } from '../src/modules/google-calendar/google-outbox.handler.js';
 import {
   makeAppointment,

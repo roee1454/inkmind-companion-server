@@ -1,10 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { randomUUID } from 'node:crypto';
-import { generateToken, hashToken } from '../../common/crypto/token.util.js';
-import { domainError } from '../../common/errors/domain-error.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
-import type { AccessTokenPayload } from '../../common/auth/jwt-auth.guard.js';
+import {
+  generateToken,
+  hashToken,
+} from '../../platform/common/crypto/token.util.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
+import type { AccessTokenPayload } from '../../platform/common/auth/jwt-auth.guard.js';
 
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;

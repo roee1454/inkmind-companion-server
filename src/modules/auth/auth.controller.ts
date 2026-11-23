@@ -7,10 +7,10 @@ import {
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ZodResponse } from 'nestjs-zod';
-import { ApiProblems } from '../../common/http/api-problems.decorator.js';
-import type { AuthUser } from '../../common/auth/auth-user.js';
-import { CurrentUser } from '../../common/auth/current-user.decorator.js';
-import { Public } from '../../common/auth/public.decorator.js';
+import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
+import type { AuthUser } from '../../platform/common/auth/auth-user.js';
+import { CurrentUser } from '../../platform/common/auth/current-user.decorator.js';
+import { Public } from '../../platform/common/auth/public.decorator.js';
 import {
   BootstrapDto,
   BootstrapStatusDto,

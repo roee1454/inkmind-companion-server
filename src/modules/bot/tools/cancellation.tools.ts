@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Prisma } from '../../../generated/prisma/client.js';
-import { minutesToTime } from '../../../common/time/date-utils.js';
+import { minutesToTime } from '../../../platform/common/time/date-utils.js';
 import { stateAfterCancellation } from '../../conversation-state/after-cancellation.rules.js';
 import { conversationLink } from '../../notifications/notifications.rules.js';
 import {

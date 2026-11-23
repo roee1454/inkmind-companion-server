@@ -2,8 +2,8 @@ import { Controller, HttpCode, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { createZodDto, ZodResponse } from 'nestjs-zod';
-import { AdminOnly } from '../../common/auth/roles.decorator.js';
-import { ApiProblems } from '../../common/http/api-problems.decorator.js';
+import { AdminOnly } from '../../platform/common/auth/roles.decorator.js';
+import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
 import { LifecycleService } from './lifecycle.service.js';
 
 const tickQuerySchema = z.object({

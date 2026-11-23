@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import type { AuthUser } from '../../../common/auth/auth-user.js';
-import { toYmd } from '../../../common/time/date-utils.js';
-import { minutesToTimeString } from '../../../common/time/time-intervals.js';
+import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
+import { toYmd } from '../../../platform/common/time/date-utils.js';
+import { minutesToTimeString } from '../../../platform/common/time/time-intervals.js';
 import { WaitlistStatus } from '../../../generated/prisma/enums.js';
-import { PrismaService } from '../../../infra/prisma/prisma.service.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { BotAppointmentsService } from '../../bot/bot-appointments.service.js';
 import {
   AssistantMessageSender,

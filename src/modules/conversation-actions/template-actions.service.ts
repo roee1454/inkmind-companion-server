@@ -1,12 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { AuthUser } from '../../common/auth/auth-user.js';
-import { domainError } from '../../common/errors/domain-error.js';
+import type { AuthUser } from '../../platform/common/auth/auth-user.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
 import {
   toCanonicalE164Phone,
   formatPhoneForDisplay,
-} from '../../common/phone/phone.js';
+} from '../../platform/common/phone/phone.js';
 import type { Message } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
+import { recordTransition } from '../../platform/history/history.js';
 import {
   WhatsAppApiError,
   type TemplateComponent,
@@ -157,15 +158,13 @@ export class TemplateActionsService {
             lastMessageAt: now,
           },
         });
-        await tx.stateTransition.create({
-          data: {
-            entity: 'conversations',
-            entityId: created.id,
-            from: null,
-            to: 'COLLECTING_INFO',
-            actor: 'staff',
-            reason: 'template_started_conversation',
-          },
+        await recordTransition(tx, {
+          entity: 'conversations',
+          entityId: created.id,
+          from: null,
+          to: 'COLLECTING_INFO',
+          actor: 'staff',
+          reason: 'template_started_conversation',
         });
         return created;
       });

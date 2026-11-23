@@ -1,8 +1,8 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
-import { AdminOnly } from '../../common/auth/roles.decorator.js';
-import { ApiProblems } from '../../common/http/api-problems.decorator.js';
+import { AdminOnly } from '../../platform/common/auth/roles.decorator.js';
+import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
 import {
   ActiveAgentPoliciesDto,
   TestAiConnectionDto,

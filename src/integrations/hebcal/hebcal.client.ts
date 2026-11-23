@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { domainError } from '../../common/errors/domain-error.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
 import { parseHebcalResponse, type HebcalHoliday } from './hebcal.parse.js';
 
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;

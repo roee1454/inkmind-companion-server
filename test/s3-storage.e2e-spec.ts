@@ -1,6 +1,6 @@
 import { ConfigService } from '@nestjs/config';
-import { validateEnv, type Env } from '../src/infra/config/env.schema.js';
-import { S3ObjectStorage } from '../src/infra/storage/s3-object-storage.js';
+import { validateEnv, type Env } from '../src/platform/config/env.schema.js';
+import { S3ObjectStorage } from '../src/platform/storage/s3-object-storage.js';
 
 /**
  * The real S3 client against RustFS. Runs when `RUN_S3_TESTS=1` (CI starts the S3 service for it; locally

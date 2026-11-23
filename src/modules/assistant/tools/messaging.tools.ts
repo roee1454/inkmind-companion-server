@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import type { AuthUser } from '../../../common/auth/auth-user.js';
-import { PrismaService } from '../../../infra/prisma/prisma.service.js';
+import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import {
   AssistantMessageSender,
   NO_PHONE,

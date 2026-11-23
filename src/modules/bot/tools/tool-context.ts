@@ -4,7 +4,7 @@ import type { Prisma } from '../../../generated/prisma/client.js';
 import type { ConversationState } from '../../../generated/prisma/enums.js';
 import type { WhatsAppClient } from '../../../integrations/whatsapp/whatsapp.client.js';
 import type { StudioAgentRuntimeConfig } from '../../../integrations/ai/studio-agent-config.js';
-import type { PrismaService } from '../../../infra/prisma/prisma.service.js';
+import type { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import type { AppointmentWriter } from '../../appointments/appointment.writer.js';
 import type { MessagesService } from '../../conversations/messages.service.js';
 import type { NotificationsService } from '../../notifications/notifications.service.js';

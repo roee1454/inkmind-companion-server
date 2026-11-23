@@ -11,8 +11,8 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
-import { AdminOnly } from '../../../common/auth/roles.decorator.js';
-import { ApiProblems } from '../../../common/http/api-problems.decorator.js';
+import { AdminOnly } from '../../../platform/common/auth/roles.decorator.js';
+import { ApiProblems } from '../../../platform/common/http/api-problems.decorator.js';
 import { StudioSettingsDto, UpdateStudioSettingsDto } from './studio.dto.js';
 import { StudioSettingsService } from './studio-settings.service.js';
 

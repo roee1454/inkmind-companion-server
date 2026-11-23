@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { ObjectStorage } from '../../../infra/storage/object-storage.js';
-import { validateImageUpload } from '../../../infra/storage/image-upload.js';
+import { ObjectStorage } from '../../../platform/storage/object-storage.js';
+import { validateImageUpload } from '../../../platform/storage/image-upload.js';
 import type { Settings } from '../../../generated/prisma/client.js';
 import { SettingsService } from '../settings.service.js';
 import type {

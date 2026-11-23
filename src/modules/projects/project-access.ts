@@ -1,4 +1,7 @@
-import { isAdminRole, type AuthUser } from '../../common/auth/auth-user.js';
+import {
+  isAdminRole,
+  type AuthUser,
+} from '../../platform/common/auth/auth-user.js';
 import type { Project } from '../../generated/prisma/client.js';
 
 /** Owners and admins manage every project; an artist manages their own and unassigned ones. */

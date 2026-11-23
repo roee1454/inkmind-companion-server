@@ -1,5 +1,5 @@
 import type { AddressInfo } from 'node:net';
-import { EventsService } from '../src/infra/events/events.service.js';
+import { EventsService } from '../src/platform/events/events.service.js';
 import {
   bearer,
   bootstrapOwner,

@@ -1,7 +1,7 @@
 import { Body, Controller, HttpCode, Param, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
-import { ApiProblems } from '../../common/http/api-problems.decorator.js';
+import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
 import { SendPriceQuoteDto } from './appointment-actions.dto.js';
 import { OkDto } from './conversation-actions.dto.js';
 import { QuoteActionsService } from './quote-actions.service.js';

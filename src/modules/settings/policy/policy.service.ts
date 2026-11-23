@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { domainError } from '../../../common/errors/domain-error.js';
+import { domainError } from '../../../platform/common/errors/domain-error.js';
 import type { Settings } from '../../../generated/prisma/client.js';
 import { SettingsService } from '../settings.service.js';
 import type {

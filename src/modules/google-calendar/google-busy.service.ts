@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { TimeInterval } from '../../common/time/time-intervals.js';
+import type { TimeInterval } from '../../platform/common/time/time-intervals.js';
 import { GoogleBusyPort } from '../bot/google-busy.port.js';
-import { GoogleCalendarApi, type GoogleEvent } from './google-calendar.api.js';
+import {
+  GoogleCalendarApi,
+  type GoogleEvent,
+} from '../../integrations/google-calendar/google-calendar.api.js';
 import { busyIntervalsForDay } from './google-busy.rules.js';
 import { GoogleCredentialsService } from './google-credentials.service.js';
 

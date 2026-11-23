@@ -1,5 +1,5 @@
-import { EventsService } from '../src/infra/events/events.service.js';
-import type { DomainEvent } from '../src/infra/events/domain-event.js';
+import { EventsService } from '../src/platform/events/events.service.js';
+import type { DomainEvent } from '../src/platform/events/domain-event.js';
 import {
   makeAppointment,
   makeConversation,

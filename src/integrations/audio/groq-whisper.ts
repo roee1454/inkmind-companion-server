@@ -58,12 +58,12 @@ export async function transcribeAudioWithGroq(
   }
 
   formData.append('model', DEFAULT_MODEL);
-  // Bug 32: If language is not specified, omit language so Whisper auto-detects English, Russian, etc.
+  // No language: Whisper detects it.
   if (options.language) {
     formData.append('language', options.language);
   }
   formData.append('response_format', 'json');
-  // Bug 52: Contextual prompt with accurate studio terms without fictitious names
+  // The prompt carries the studio's real terms so they are transcribed right.
   formData.append('prompt', prompt);
 
   try {

@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { isAdminRole, type AuthUser } from '../../common/auth/auth-user.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import {
+  isAdminRole,
+  type AuthUser,
+} from '../../platform/common/auth/auth-user.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import type { AnalyticsTimeRange } from './analytics-range.js';
 import { buildStudioAnalytics } from './analytics.rules.js';
 import type { AnalyticsSummary } from './analytics.types.js';

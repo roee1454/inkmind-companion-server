@@ -1,4 +1,4 @@
-import { phoneMatchesQuery } from '../../common/phone/phone.js';
+import { phoneMatchesQuery } from '../../platform/common/phone/phone.js';
 
 /** Pure customer list rules. No Nest or Prisma imports. */
 

@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { AuthUser } from '../../common/auth/auth-user.js';
-import { domainError } from '../../common/errors/domain-error.js';
+import type { AuthUser } from '../../platform/common/auth/auth-user.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
 import type { Project } from '../../generated/prisma/client.js';
-import { EventsService } from '../../infra/events/events.service.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { EventsService } from '../../platform/events/events.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { attribution } from '../appointments/appointment.rules.js';
 import { AppointmentWriter } from '../appointments/appointment.writer.js';
 import { canManageProject } from './project-access.js';

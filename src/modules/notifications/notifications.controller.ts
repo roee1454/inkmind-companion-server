@@ -15,7 +15,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
-import { ApiProblems } from '../../common/http/api-problems.decorator.js';
+import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
 import {
   AffectedDto,
   NotificationListDto,

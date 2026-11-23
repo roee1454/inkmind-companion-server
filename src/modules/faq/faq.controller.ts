@@ -10,8 +10,8 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
-import { AdminOnly } from '../../common/auth/roles.decorator.js';
-import { ApiProblems } from '../../common/http/api-problems.decorator.js';
+import { AdminOnly } from '../../platform/common/auth/roles.decorator.js';
+import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
 import { FaqDto, FaqInputDto } from './faq.dto.js';
 import { FaqService } from './faq.service.js';
 

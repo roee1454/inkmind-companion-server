@@ -1,10 +1,10 @@
 import { Body, Controller, Get, Headers, HttpCode, Post } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Public } from '../../common/auth/public.decorator.js';
-import { domainError } from '../../common/errors/domain-error.js';
-import { ApiProblems } from '../../common/http/api-problems.decorator.js';
-import type { Env } from '../../infra/config/env.schema.js';
+import { Public } from '../../platform/common/auth/public.decorator.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
+import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
+import type { Env } from '../../platform/config/env.schema.js';
 import {
   HealthDeclarationWebhookService,
   type HealthDeclarationResult,

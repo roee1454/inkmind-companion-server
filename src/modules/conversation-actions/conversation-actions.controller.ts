@@ -9,10 +9,10 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
-import type { AuthUser } from '../../common/auth/auth-user.js';
-import { CurrentUser } from '../../common/auth/current-user.decorator.js';
-import { AdminOnly } from '../../common/auth/roles.decorator.js';
-import { ApiProblems } from '../../common/http/api-problems.decorator.js';
+import type { AuthUser } from '../../platform/common/auth/auth-user.js';
+import { CurrentUser } from '../../platform/common/auth/current-user.decorator.js';
+import { AdminOnly } from '../../platform/common/auth/roles.decorator.js';
+import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
 import { MessageDto } from '../conversations/conversations.dto.js';
 import { AppointmentSummaryService } from './appointment-summary.service.js';
 import { BookingActionsService } from './booking-actions.service.js';

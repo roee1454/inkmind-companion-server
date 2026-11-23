@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { generateText, stepCountIs } from 'ai';
-import { toYmd, minutesToTime } from '../../common/time/date-utils.js';
+import { toYmd, minutesToTime } from '../../platform/common/time/date-utils.js';
 import type { Message } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import {
   applyAnthropicCaching,
   buildHistory,
@@ -16,8 +16,8 @@ import { cleanBotPunctuation } from '../../integrations/ai/engine/text-cleanup.j
 import {
   SYSTEM_AI_MAX_TOKENS,
   SYSTEM_AI_MODEL,
-} from '../../integrations/ai/model/defaults.js';
-import { buildGenerationParams } from '../../integrations/ai/model/generation-params.js';
+} from '../../integrations/anthropic/defaults.js';
+import { buildGenerationParams } from '../../integrations/anthropic/generation-params.js';
 import {
   buildDynamicSystemPrompt,
   buildStaticSystemPrompt,
@@ -29,7 +29,7 @@ import {
   toConversationFacts,
 } from '../../integrations/ai/tools/fact-guards.js';
 import { kindOf } from '../appointments/appointment.mapper.js';
-import { conversationLock } from '../../common/concurrency/keyed-lock.js';
+import { conversationLock } from '../../platform/common/concurrency/keyed-lock.js';
 import { toConversationState } from '../conversation-state/conversation-state.rules.js';
 import { BotTurnRunner } from '../conversation-turns/bot-turn-runner.js';
 import { MessagesService } from '../conversations/messages.service.js';
@@ -38,7 +38,7 @@ import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
 import { BotAppointmentsService } from './bot-appointments.service.js';
 import { classifyBotTurnError } from './escalation.js';
 import { Escalator } from './escalator.service.js';
-import { ModelProvider } from './model-provider.service.js';
+import { ModelProvider } from '../../integrations/anthropic/model-provider.client.js';
 import { ProjectPromptContextLoader } from './project-prompt-context.service.js';
 import { StudioAgentConfigService } from './studio-agent-config.service.js';
 import {

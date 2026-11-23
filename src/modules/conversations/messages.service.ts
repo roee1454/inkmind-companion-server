@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { Message, Prisma } from '../../generated/prisma/client.js';
-import { EventsService } from '../../infra/events/events.service.js';
-import { isUniqueViolation } from '../../infra/prisma/prisma-errors.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { EventsService } from '../../platform/events/events.service.js';
+import { isUniqueViolation } from '../../platform/prisma/prisma-errors.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { previewOf } from './conversation-preview.rules.js';
 
 export type RecordMessageInput = Pick<

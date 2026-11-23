@@ -1,21 +1,21 @@
 import { Injectable } from '@nestjs/common';
-import { bookingLock } from '../../common/concurrency/keyed-lock.js';
+import { bookingLock } from '../../platform/common/concurrency/keyed-lock.js';
 import {
   addDays,
   fromYmd,
   minutesToTime,
   toYmd,
-} from '../../common/time/date-utils.js';
+} from '../../platform/common/time/date-utils.js';
 import {
   calculateFreeIntervals,
   checkSlotAvailability,
   findFittingSlots,
   timeStringToMinutes,
   type TimeInterval,
-} from '../../common/time/time-intervals.js';
+} from '../../platform/common/time/time-intervals.js';
 import { parseWorkHours } from '../staff/staff.rules.js';
 import type { Appointment } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
 import { releaseWaitlistEntries } from '../appointments/appointment-cleanup.js';
 import {

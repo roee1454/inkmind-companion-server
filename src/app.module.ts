@@ -1,18 +1,19 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { ZodValidationPipe } from 'nestjs-zod';
-import { ProblemDetailsFilter } from './common/filters/problem-details.filter.js';
-import { AppConfigModule } from './infra/config/app-config.module.js';
-import { PrismaModule } from './infra/prisma/prisma.module.js';
-import { AppMailModule } from './infra/mail/app-mail.module.js';
-import { LinksModule } from './infra/links/links.module.js';
+import { ProblemDetailsFilter } from './platform/common/filters/problem-details.filter.js';
+import { AppConfigModule } from './platform/config/app-config.module.js';
+import { PrismaModule } from './platform/prisma/prisma.module.js';
+import { AppMailModule } from './platform/mail/app-mail.module.js';
+import { LinksModule } from './platform/links/links.module.js';
 import { FreedSlotModule } from './modules/scheduling/freed-slot.relay.js';
 import { AppointmentsModule } from './modules/appointments/appointments.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
 import { ProjectsModule } from './modules/projects/projects.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
-import { StorageModule } from './infra/storage/storage.module.js';
-import { EventsModule } from './infra/events/events.module.js';
+import { StorageModule } from './platform/storage/storage.module.js';
+import { EventsModule } from './platform/events/events.module.js';
+import { EventsApiModule } from './platform/events/events-api.module.js';
 import { ConversationActionsModule } from './modules/conversation-actions/conversation-actions.module.js';
 import { ConversationStateModule } from './modules/conversation-state/conversation-state.module.js';
 import { WhatsAppWebhookModule } from './modules/whatsapp/whatsapp-webhook.module.js';
@@ -20,7 +21,6 @@ import { ConversationsModule } from './modules/conversations/conversations.modul
 import { CustomersModule } from './modules/customers/customers.module.js';
 import { DatabaseModule } from './modules/database/database.module.js';
 import { DevicesModule } from './modules/devices/devices.module.js';
-import { EventsApiModule } from './modules/events/events.module.js';
 import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { LifecycleModule } from './modules/lifecycle/lifecycle.module.js';
@@ -31,10 +31,10 @@ import { FaqModule } from './modules/faq/faq.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 import { SettingsModule } from './modules/settings/settings.module.js';
-import { HealthModule } from './modules/health/health.module.js';
+import { HealthModule } from './platform/health/health.module.js';
 import { StaffModule } from './modules/staff/staff.module.js';
 import { TimeBlocksModule } from './modules/time-blocks/time-blocks.module.js';
-import { WellKnownModule } from './modules/well-known/well-known.module.js';
+import { WellKnownModule } from './platform/well-known/well-known.module.js';
 
 @Module({
   imports: [

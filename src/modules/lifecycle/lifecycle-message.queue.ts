@@ -2,7 +2,7 @@ import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
-import type { Env } from '../../infra/config/env.schema.js';
+import type { Env } from '../../platform/config/env.schema.js';
 import type { TemplateComponent } from '../../integrations/whatsapp/whatsapp.client.js';
 import type { LifecycleTrigger, ProjectLifecycleTrigger } from './triggers.js';
 

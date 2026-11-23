@@ -4,28 +4,28 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
-import { PrismaService } from '../../src/infra/prisma/prisma.service.js';
-import { ObjectStorage } from '../../src/infra/storage/object-storage.js';
+import { PrismaService } from '../../src/platform/prisma/prisma.service.js';
+import { ObjectStorage } from '../../src/platform/storage/object-storage.js';
 import { HebcalClient } from '../../src/integrations/hebcal/hebcal.client.js';
 import {
-  WebPushSender,
+  WebPushClient,
   SubscriptionGone,
   type PushPayload,
   type WebPushTarget,
-} from '../../src/modules/devices/web-push.sender.js';
+} from '../../src/integrations/web-push/web-push.client.js';
 import { WhatsAppGateway } from '../../src/modules/whatsapp/whatsapp.gateway.js';
 import { ConversationTurnQueue } from '../../src/modules/conversation-turns/conversation-turn.queue.js';
-import { ModelProvider } from '../../src/modules/bot/model-provider.service.js';
+import { ModelProvider } from '../../src/integrations/anthropic/model-provider.client.js';
 import { FakeTurnQueue, FakeWhatsAppGateway } from './fake-whatsapp.js';
 import { FakeLifecycleQueue } from './fake-lifecycle-queue.js';
 import { FakeGoogleCalendarApi } from './fake-google.js';
-import { GoogleCalendarApi } from '../../src/modules/google-calendar/google-calendar.api.js';
+import { GoogleCalendarApi } from '../../src/integrations/google-calendar/google-calendar.api.js';
 import { LifecycleQueue } from '../../src/modules/lifecycle/lifecycle-message.queue.js';
 import { ScriptedModels } from './scripted-model.js';
 import { InMemoryObjectStorage } from './in-memory-object-storage.js';
 
 /** Web Push without the network: records what would be sent and can simulate failures. */
-export class FakeWebPushSender {
+export class FakeWebPushClient {
   publicKey: string | null = 'test-vapid-public-key';
   configured = true;
   sent: { target: WebPushTarget; payload: PushPayload }[] = [];
@@ -51,7 +51,7 @@ export interface TestApp {
   /** Every mail the server "sent" since the last `resetDatabase`. */
   mail: InMemoryMailTransport;
   storage: InMemoryObjectStorage;
-  webPush: FakeWebPushSender;
+  webPush: FakeWebPushClient;
   whatsapp: FakeWhatsAppGateway;
   turnQueue: FakeTurnQueue;
   lifecycleQueue: FakeLifecycleQueue;
@@ -65,7 +65,7 @@ export interface TestApp {
 export async function createTestApp(): Promise<TestApp> {
   const mail = new InMemoryMailTransport();
   const storage = new InMemoryObjectStorage();
-  const webPush = new FakeWebPushSender();
+  const webPush = new FakeWebPushClient();
   const whatsapp = new FakeWhatsAppGateway();
   const turnQueue = new FakeTurnQueue();
   const lifecycleQueue = new FakeLifecycleQueue();
@@ -77,7 +77,7 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(mail)
     .overrideProvider(ObjectStorage)
     .useValue(storage)
-    .overrideProvider(WebPushSender)
+    .overrideProvider(WebPushClient)
     .useValue(webPush)
     .overrideProvider(WhatsAppGateway)
     .useValue(whatsapp)

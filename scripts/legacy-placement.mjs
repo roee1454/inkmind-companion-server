@@ -8,18 +8,11 @@ const strip = (file) => file.replace(/\.spec\.ts$/, '.ts');
 // Single files that go somewhere other than their folder says.
 const FILES = {
   'src/modules/appointments/project-position.rules.ts': 'domain/projects',
-  'src/modules/auth/password.service.ts': 'platform/crypto',
   'src/modules/bot/bot-appointments.service.ts': 'domain/appointments',
   'src/modules/bot/google-busy.port.ts': 'domain/appointments',
   'src/modules/bot/inquiry-project.service.ts': 'domain/projects',
-  'src/modules/bot/model-provider.service.ts': 'integrations/anthropic',
   'src/modules/bot/turn-cancellation.ts': 'domain/conversations',
   'src/modules/conversation-actions/customer-messenger.ts': 'domain/whatsapp',
-  'src/modules/devices/web-push.sender.ts': 'integrations/web-push',
-  'src/modules/google-calendar/google-calendar.api.ts':
-    'integrations/google-calendar',
-  'src/modules/google-calendar/google-oauth-state.ts':
-    'integrations/google-calendar',
   'src/modules/google-calendar/google-calendar.controller.ts': 'domain/staff',
   'src/modules/google-calendar/google-calendar.dto.ts': 'domain/staff',
   'src/modules/google-calendar/google-credentials.service.ts': 'domain/staff',
@@ -36,7 +29,6 @@ const PREFIXES = [
   ['src/modules/google-calendar/google-busy.', 'domain/appointments'],
   ['src/modules/google-calendar/', 'flows/google-sync'],
   ['src/modules/whatsapp/webhook/', 'flows/whatsapp-webhook'],
-  ['src/integrations/ai/model/', 'integrations/anthropic'],
   ['src/integrations/ai/', 'flows/bot'],
   ['src/modules/analytics/', 'domain/views'],
   ['src/modules/leads/', 'domain/views'],
@@ -64,10 +56,6 @@ const PREFIXES = [
   ['src/modules/staff/', 'domain/staff'],
   ['src/modules/time-blocks/', 'domain/time-blocks'],
   ['src/modules/whatsapp/', 'domain/whatsapp'],
-  ['src/modules/events/', 'platform/events'],
-  ['src/modules/health/', 'platform/health'],
-  ['src/modules/outbox/', 'platform/outbox'],
-  ['src/modules/well-known/', 'platform/well-known'],
 ];
 
 /** `domain/<m>`, `flows/<m>`, `platform/<part>`, `integrations/<m>` or `bootstrap`. */
@@ -76,7 +64,6 @@ export function placementOf(file) {
   if (FILES[f]) return FILES[f];
   for (const [prefix, key] of PREFIXES) if (f.startsWith(prefix)) return key;
   const [, a, b] = f.split('/');
-  if (a === 'infra' || a === 'common') return `platform/${b}`;
   if (
     a === 'integrations' ||
     a === 'platform' ||

@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import type { AuthUser } from '../../../common/auth/auth-user.js';
-import { toYmd } from '../../../common/time/date-utils.js';
-import { minutesToTimeString } from '../../../common/time/time-intervals.js';
+import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
+import { toYmd } from '../../../platform/common/time/date-utils.js';
+import { minutesToTimeString } from '../../../platform/common/time/time-intervals.js';
 import { LostReason, ProjectStage } from '../../../generated/prisma/enums.js';
-import { PrismaService } from '../../../infra/prisma/prisma.service.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { PipelineService } from '../../projects/pipeline.service.js';
 import { PROJECT_STAGE_LABELS } from '../../projects/project-labels.js';
 import { ProjectReadService } from '../../projects/project-read.service.js';

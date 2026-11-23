@@ -6,9 +6,9 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Worker, type Job } from 'bullmq';
-import { conversationLock } from '../../common/concurrency/keyed-lock.js';
-import type { Env } from '../../infra/config/env.schema.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { conversationLock } from '../../platform/common/concurrency/keyed-lock.js';
+import type { Env } from '../../platform/config/env.schema.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { withTriggerSent } from './triggers.js';
 import { LifecycleMessageDispatcher } from './lifecycle-message.dispatcher.js';
 import {

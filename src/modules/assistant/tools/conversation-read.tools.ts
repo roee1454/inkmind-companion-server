@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { ConversationState } from '../../../generated/prisma/enums.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
-import { PrismaService } from '../../../infra/prisma/prisma.service.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import {
   attentionLabel,
   conversationStateLabel,

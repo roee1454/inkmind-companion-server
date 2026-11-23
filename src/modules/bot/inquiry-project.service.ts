@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 
 /** Title until the customer describes the piece; replaced by the first hold's description. */
 export const INQUIRY_TITLE = 'פנייה חדשה';

@@ -10,7 +10,10 @@ import type {
   DepositApplication,
   TouchUpRule,
 } from '../../../modules/settings/project-policy/project-policy.rules.js';
-import { minutesToTime, toYmd } from '../../../common/time/date-utils.js';
+import {
+  minutesToTime,
+  toYmd,
+} from '../../../platform/common/time/date-utils.js';
 import {
   balanceLine,
   depositCreditLine,

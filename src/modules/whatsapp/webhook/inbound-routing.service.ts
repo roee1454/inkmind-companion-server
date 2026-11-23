@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { AppointmentKind } from '../../../generated/prisma/enums.js';
 import { Prisma, type Conversation } from '../../../generated/prisma/client.js';
-import { PrismaService } from '../../../infra/prisma/prisma.service.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { ConversationFactsLoader } from '../../conversation-state/conversation-facts.loader.js';
 import { ConversationStateService } from '../../conversation-state/conversation-state.service.js';
 import { toConversationState } from '../../conversation-state/conversation-state.rules.js';

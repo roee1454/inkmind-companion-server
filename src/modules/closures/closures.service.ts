@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { domainError } from '../../common/errors/domain-error.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
 import type { StudioClosure } from '../../generated/prisma/client.js';
 import { HebcalClient } from '../../integrations/hebcal/hebcal.client.js';
 import type { HebcalHoliday } from '../../integrations/hebcal/hebcal.parse.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import type {
   ClosureDto,
   CreateClosureDto,

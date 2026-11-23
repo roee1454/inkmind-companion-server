@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AnthropicModule } from '../../integrations/anthropic/anthropic.module.js';
 import { AppointmentsModule } from '../appointments/appointments.module.js';
 import { BotModule } from '../bot/bot.module.js';
 import { ConversationActionsModule } from '../conversation-actions/conversation-actions.module.js';
@@ -30,6 +31,7 @@ import { WaitlistMatcherService } from './waitlist-matcher.service.js';
 
 @Module({
   imports: [
+    AnthropicModule,
     AppointmentsModule,
     BotModule,
     ConversationActionsModule,

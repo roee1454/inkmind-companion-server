@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { toYmd } from '../../../common/time/date-utils.js';
+import { toYmd } from '../../../platform/common/time/date-utils.js';
 import {
   minutesToTimeString,
   timeStringToMinutes,
-} from '../../../common/time/time-intervals.js';
-import { PrismaService } from '../../../infra/prisma/prisma.service.js';
+} from '../../../platform/common/time/time-intervals.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { BotAppointmentsService } from '../../bot/bot-appointments.service.js';
 import { parseWorkHours } from '../../staff/staff.rules.js';
 import { readTool, type AssistantToolSet } from '../assistant-tool.js';

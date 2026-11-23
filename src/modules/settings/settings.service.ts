@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma, Settings } from '../../generated/prisma/client.js';
-import { isUniqueViolation } from '../../infra/prisma/prisma-errors.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { isUniqueViolation } from '../../platform/prisma/prisma-errors.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { SETTINGS_DEFAULTS } from './settings.defaults.js';
 
 /**

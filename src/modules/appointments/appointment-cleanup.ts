@@ -1,5 +1,6 @@
 import type { Appointment } from '../../generated/prisma/client.js';
-import type { Tx } from '../projects/project-stage.service.js';
+import { enqueueOutbox } from '../../platform/outbox/outbox.service.js';
+import type { Tx } from '../../platform/prisma/prisma.service.js';
 
 /**
  * What must happen to the rows that point at an appointment before it goes away (ported from
@@ -52,17 +53,14 @@ export async function enqueueGoogleEventDeletion(
   now: Date = new Date(),
 ): Promise<void> {
   if (!appointment.googleEventId || !appointment.staffId) return;
-  await tx.outboxEvent.create({
-    data: {
-      kind: 'gcal_delete_event',
-      payload: {
-        appointmentId: appointment.id,
-        staffId: appointment.staffId,
-        googleEventId: appointment.googleEventId,
-      },
-      status: 'pending',
-      attempts: 0,
-      availableAt: now,
+  await enqueueOutbox(
+    tx,
+    'gcal_delete_event',
+    {
+      appointmentId: appointment.id,
+      staffId: appointment.staffId,
+      googleEventId: appointment.googleEventId,
     },
-  });
+    now,
+  );
 }

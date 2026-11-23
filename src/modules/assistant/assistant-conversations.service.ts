@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import type { AuthUser } from '../../common/auth/auth-user.js';
-import { domainError } from '../../common/errors/domain-error.js';
+import type { AuthUser } from '../../platform/common/auth/auth-user.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
 import type { McpConversation } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { toActionDto } from './assistant-action-store.service.js';
 import { AssistantAgentService } from './assistant-agent.service.js';
 import {

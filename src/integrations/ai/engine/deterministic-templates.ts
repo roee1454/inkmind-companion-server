@@ -1,4 +1,4 @@
-import { fromYmd } from '../../../common/time/date-utils.js';
+import { fromYmd } from '../../../platform/common/time/date-utils.js';
 
 const HEBREW_DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 

@@ -40,6 +40,7 @@ Imports that break the order once files sit where this spec places them. Each on
 |---|---|
 | `bot-appointments.service` leaves for `appointments`; `inquiry-project.service` for `projects`; `ModelProvider` for `integrations/anthropic` | preserving |
 | `google-busy.port.ts` and `BotTurnRunner` deleted: the webhook no longer calls the bot; it emits an event and the bot listens | BC-003 |
+| `platform/common/concurrency/debounce-scheduler.spec.ts` imports the bot's `INBOUND_MESSAGE_DEBOUNCE_MS`; when the turn files move it must use a constant of its own, or `platform-is-the-bottom` fails | preserving |
 | `TurnStateModule` deleted: the scheduler is the bot's own; cancellation is shared through `conversations` | preserving |
 | The 5 `*.tools.ts` files and the turn worker that use Prisma call domain services instead (the assistant has 10 more, see its page) | BC-005 |
 | Studio knowledge leaves `integrations/ai` (state prompts, fact guards, address text, settings config) and lands here | preserving |

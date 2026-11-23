@@ -3,12 +3,12 @@ import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard.js';
-import { RolesGuard } from '../../common/auth/roles.guard.js';
-import type { Env } from '../../infra/config/env.schema.js';
+import { JwtAuthGuard } from '../../platform/common/auth/jwt-auth.guard.js';
+import { RolesGuard } from '../../platform/common/auth/roles.guard.js';
+import type { Env } from '../../platform/config/env.schema.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
-import { PasswordService } from './password.service.js';
+import { PasswordService } from '../../platform/common/crypto/password.service.js';
 import { TokenService, ACCESS_TOKEN_TTL_SECONDS } from './token.service.js';
 
 /**

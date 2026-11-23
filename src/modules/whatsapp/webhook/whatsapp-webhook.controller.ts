@@ -13,7 +13,7 @@ import { ApiExcludeController } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { Logger } from '@nestjs/common';
-import { Public } from '../../../common/auth/public.decorator.js';
+import { Public } from '../../../platform/common/auth/public.decorator.js';
 import { parseWebhookPayload } from '../../../integrations/whatsapp/webhook-parser.js';
 import { WhatsAppConfig } from '../whatsapp-config.service.js';
 import { WhatsAppErrorLog } from '../whatsapp-error-log.service.js';

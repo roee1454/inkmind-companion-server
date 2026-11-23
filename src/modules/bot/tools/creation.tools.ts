@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { sanitizePromptText } from '../../../common/text/sanitization.js';
+import { sanitizePromptText } from '../../../platform/common/text/sanitization.js';
 import { DETERMINISTIC_TEMPLATES } from '../../../integrations/ai/engine/deterministic-templates.js';
 import {
   followUpStaffNote,
@@ -7,7 +7,7 @@ import {
   type TouchUpTerms,
 } from '../../../integrations/ai/tools/booking-scope.js';
 import { isHoldReadyToConfirm } from '../../../integrations/ai/tools/fact-guards.js';
-import { toYmd } from '../../../common/time/date-utils.js';
+import { toYmd } from '../../../platform/common/time/date-utils.js';
 import { attribution } from '../../appointments/appointment.rules.js';
 import { canTransition } from '../../conversation-state/conversation-state.rules.js';
 import { conversationLink } from '../../notifications/notifications.rules.js';

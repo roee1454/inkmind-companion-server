@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { Customer } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
+import { recordTransition } from '../../platform/history/history.js';
 import {
   ERROR_PROXIMITY_TEST_RECIPIENT,
   ERROR_REENGAGEMENT_REQUIRED,
@@ -148,15 +149,13 @@ export class LifecycleMessageDispatcher {
               lastMessageAt: now,
             },
           });
-          await tx.stateTransition.create({
-            data: {
-              entity: 'conversations',
-              entityId: created.id,
-              from: null,
-              to: 'AWAITING_APPOINTMENT',
-              actor: 'system',
-              reason: 'lifecycle_message_to_booked_customer',
-            },
+          await recordTransition(tx, {
+            entity: 'conversations',
+            entityId: created.id,
+            from: null,
+            to: 'AWAITING_APPOINTMENT',
+            actor: 'system',
+            reason: 'lifecycle_message_to_booked_customer',
           });
           return created;
         });

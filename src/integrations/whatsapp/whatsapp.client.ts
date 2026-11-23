@@ -7,7 +7,7 @@ import type {
   MetaMessageTemplate,
   WhatsAppCredentials,
 } from './whatsapp.types.js';
-import { normalizePhoneForWhatsApp } from '../../common/phone/phone.js';
+import { normalizePhoneForWhatsApp } from '../../platform/common/phone/phone.js';
 
 const GRAPH_BASE = 'https://graph.facebook.com/v21.0';
 

@@ -2,7 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module.js';
 import { configureApp } from './app.setup.js';
-import type { Env } from './infra/config/env.schema.js';
+import type { Env } from './platform/config/env.schema.js';
 import { setupOpenApi } from './openapi/setup-openapi.js';
 
 async function bootstrap() {

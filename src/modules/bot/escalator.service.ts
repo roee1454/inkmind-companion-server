@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { conversationLink } from '../notifications/notifications.rules.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 

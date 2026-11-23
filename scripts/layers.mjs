@@ -19,11 +19,13 @@ export const DOMAIN_TIERS = {
   views: 7,
 };
 
-// Everything outside platform/, domain/ and flows/ is code that has not been moved yet. The checks
+// Everything outside platform/, domain/, flows/ and integrations/ (and integrations/ai, which is dissolved into
+// them) is code that has not been moved yet. The checks
 // report it as a warning; once a file is in the new layout the same rules fail the build. A
 // refactor commit that moves a whole area (for example src/integrations) adds it to the group
 // below. The last one deletes this list, scripts/legacy-placement.mjs and the legacy severities.
-export const LEGACY_PATH = '^src/(?!(?:platform|domain|flows)/)';
+export const LEGACY_PATH =
+  '^src/(?!(?:platform|domain|flows|integrations)/)|^src/integrations/ai/';
 
 const legacy = new RegExp(LEGACY_PATH);
 export const isLegacy = (file) => legacy.test(file);

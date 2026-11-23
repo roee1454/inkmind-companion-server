@@ -1,7 +1,10 @@
 import { vi } from 'vitest';
-import type { PrismaService } from '../../infra/prisma/prisma.service.js';
+import type { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { PushService } from './push.service.js';
-import { SubscriptionGone, type WebPushSender } from './web-push.sender.js';
+import {
+  SubscriptionGone,
+  type WebPushClient,
+} from '../../integrations/web-push/web-push.client.js';
 
 const device = (fields: Record<string, unknown>) => ({
   id: 'd1',
@@ -28,7 +31,7 @@ function setup(
     isConfigured: () => true,
     send: vi.fn().mockResolvedValue(undefined),
     ...sender,
-  } as unknown as WebPushSender;
+  } as unknown as WebPushClient;
   return {
     service: new PushService(prisma, webPush),
     findMany,
@@ -117,7 +120,7 @@ describe('PushService.broadcast', () => {
         findMany: vi.fn().mockRejectedValue(new Error('db down')),
       },
     } as unknown as PrismaService;
-    const service = new PushService(prisma, {} as WebPushSender);
+    const service = new PushService(prisma, {} as WebPushClient);
     expect(await service.broadcast({ title: 't', body: 'b' })).toEqual({
       sent: 0,
       failed: 0,

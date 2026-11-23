@@ -1,5 +1,5 @@
-import { EventsService } from '../src/infra/events/events.service.js';
-import type { DomainEvent } from '../src/infra/events/domain-event.js';
+import { EventsService } from '../src/platform/events/events.service.js';
+import type { DomainEvent } from '../src/platform/events/domain-event.js';
 import { MessagesService } from '../src/modules/conversations/messages.service.js';
 import { NotificationsService } from '../src/modules/notifications/notifications.service.js';
 import {

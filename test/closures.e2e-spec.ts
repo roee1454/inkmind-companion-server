@@ -1,4 +1,4 @@
-import { domainError } from '../src/common/errors/domain-error.js';
+import { domainError } from '../src/platform/common/errors/domain-error.js';
 import { ClosuresService } from '../src/modules/closures/closures.service.js';
 import {
   addMember,

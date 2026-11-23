@@ -2,7 +2,7 @@ import { rankItem } from '@tanstack/match-sorter-utils';
 import { tool } from 'ai';
 import type { Tool } from 'ai';
 import type { z } from 'zod';
-import type { AuthUser } from '../../common/auth/auth-user.js';
+import type { AuthUser } from '../../platform/common/auth/auth-user.js';
 import type { McpActionDiff } from './assistant.types.js';
 
 /**

@@ -3,7 +3,7 @@ import type {
   Appointment,
   Conversation,
 } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { kindOf } from '../appointments/appointment.mapper.js';
 import { ConversationStateService } from './conversation-state.service.js';
 import type { StateActor } from './conversation-state.rules.js';

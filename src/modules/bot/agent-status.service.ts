@@ -1,17 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { generateText } from 'ai';
-import { domainError } from '../../common/errors/domain-error.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
 import {
   SYSTEM_AI_MAX_TOKENS,
   SYSTEM_AI_MODEL,
-} from '../../integrations/ai/model/defaults.js';
-import { buildGenerationParams } from '../../integrations/ai/model/generation-params.js';
+} from '../../integrations/anthropic/defaults.js';
+import { buildGenerationParams } from '../../integrations/anthropic/generation-params.js';
 import type {
   ActiveAgentPoliciesDto,
   TestAiConnectionDto,
   TestAiConnectionResultDto,
 } from './agent-status.dto.js';
-import { ModelProvider } from './model-provider.service.js';
+import { ModelProvider } from '../../integrations/anthropic/model-provider.client.js';
 import { StudioAgentConfigService } from './studio-agent-config.service.js';
 
 /** What the settings screen shows about the bot: the policies it follows now, and whether the model answers. */

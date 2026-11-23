@@ -1,13 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { SecretBox } from '../../common/crypto/secret-box.js';
-import type { Env } from '../../infra/config/env.schema.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { SecretBox } from '../../platform/common/crypto/secret-box.js';
+import type { Env } from '../../platform/config/env.schema.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import {
   GOOGLE_SCOPES,
   GoogleCalendarApi,
   type GoogleTokens,
-} from './google-calendar.api.js';
+} from '../../integrations/google-calendar/google-calendar.api.js';
 
 export class NotConnectedError extends Error {
   constructor() {

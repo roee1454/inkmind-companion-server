@@ -1,8 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { domainError } from '../../common/errors/domain-error.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { ConversationState } from '../../generated/prisma/enums.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
+import { recordTransition } from '../../platform/history/history.js';
 import { conversationLink } from '../notifications/notifications.rules.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import {
@@ -125,16 +126,14 @@ export class ConversationStateService {
           `Staff override ${from} → ${to} (${options.reason}) conversation=${conversationId}`,
         );
       }
-      await tx.stateTransition.create({
-        data: {
-          entity: 'conversations',
-          entityId: conversationId,
-          from,
-          to,
-          actor: options.actor,
-          reason: options.reason.slice(0, 200),
-          ...(override ? { meta: { override: true } } : {}),
-        },
+      await recordTransition(tx, {
+        entity: 'conversations',
+        entityId: conversationId,
+        from,
+        to,
+        actor: options.actor,
+        reason: options.reason.slice(0, 200),
+        ...(override ? { meta: { override: true } } : {}),
       });
       this.logger.log(
         `${from} → ${to} (${options.actor}: ${options.reason}) conversation=${conversationId}`,
@@ -153,19 +152,15 @@ export class ConversationStateService {
     this.logger.error(
       `REJECTED ${from} → ${to} (${options.actor}: ${options.reason}) conversation=${conversationId}`,
     );
-    await this.prisma.stateTransition
-      .create({
-        data: {
-          entity: 'conversations',
-          entityId: conversationId,
-          from,
-          to,
-          outcome: 'REJECTED',
-          actor: options.actor,
-          reason: options.reason.slice(0, 200),
-        },
-      })
-      .catch(() => null);
+    await recordTransition(this.prisma, {
+      entity: 'conversations',
+      entityId: conversationId,
+      from,
+      to,
+      outcome: 'REJECTED',
+      actor: options.actor,
+      reason: options.reason.slice(0, 200),
+    }).catch(() => null);
     await this.notifications
       .create({
         title: 'נחסם מעבר מצב שיחה לא חוקי',

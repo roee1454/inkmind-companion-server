@@ -1,16 +1,22 @@
 import { Injectable } from '@nestjs/common';
-import { generateToken, hashToken } from '../../common/crypto/token.util.js';
-import { isAdminRole, type AuthUser } from '../../common/auth/auth-user.js';
-import { domainError } from '../../common/errors/domain-error.js';
-import { AppLinksService } from '../../infra/links/app-links.service.js';
-import { EventsService } from '../../infra/events/events.service.js';
-import { MailService } from '../../infra/mail/mail.service.js';
-import { validateImageUpload } from '../../infra/storage/image-upload.js';
-import { ObjectStorage } from '../../infra/storage/object-storage.js';
-import { isUniqueViolation } from '../../infra/prisma/prisma-errors.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import {
+  generateToken,
+  hashToken,
+} from '../../platform/common/crypto/token.util.js';
+import {
+  isAdminRole,
+  type AuthUser,
+} from '../../platform/common/auth/auth-user.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
+import { AppLinksService } from '../../platform/links/app-links.service.js';
+import { EventsService } from '../../platform/events/events.service.js';
+import { MailService } from '../../platform/mail/mail.service.js';
+import { validateImageUpload } from '../../platform/storage/image-upload.js';
+import { ObjectStorage } from '../../platform/storage/object-storage.js';
+import { isUniqueViolation } from '../../platform/prisma/prisma-errors.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
-import { PasswordService } from '../auth/password.service.js';
+import { PasswordService } from '../../platform/common/crypto/password.service.js';
 import { TokenService } from '../auth/token.service.js';
 import type {
   CreateStaffDto,

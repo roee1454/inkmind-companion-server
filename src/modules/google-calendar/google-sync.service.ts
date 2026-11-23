@@ -5,12 +5,12 @@ import type {
   Payment,
   Staff,
 } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import {
   GoogleCalendarApi,
   type CalendarEventInput,
-} from './google-calendar.api.js';
+} from '../../integrations/google-calendar/google-calendar.api.js';
 import {
   GoogleCredentialsService,
   NotConnectedError,

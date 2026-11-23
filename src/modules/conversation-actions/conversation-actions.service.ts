@@ -1,11 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import type { AuthUser } from '../../common/auth/auth-user.js';
-import { domainError } from '../../common/errors/domain-error.js';
+import type { AuthUser } from '../../platform/common/auth/auth-user.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { MessageType } from '../../generated/prisma/enums.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
-import { ObjectStorage } from '../../infra/storage/object-storage.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
+import { ObjectStorage } from '../../platform/storage/object-storage.js';
 import { stampStaffInstruction } from '../../integrations/ai/engine/staff-instruction.js';
 import { WhatsAppApiError } from '../../integrations/whatsapp/whatsapp.client.js';
 import { BotTurnService } from '../bot/bot-turn.service.js';
@@ -187,7 +187,7 @@ export class ConversationActionsService {
   async resetBot(conversationId: string): Promise<void> {
     this.cancellation.cancelPending(conversationId);
     const { conversationLock } =
-      await import('../../common/concurrency/keyed-lock.js');
+      await import('../../platform/common/concurrency/keyed-lock.js');
     await conversationLock.runExclusive(conversationId, () =>
       this.machine.transition(conversationId, 'NEW', {
         actor: 'staff',

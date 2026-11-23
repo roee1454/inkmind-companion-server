@@ -1,11 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { isAdminRole, type AuthUser } from '../../common/auth/auth-user.js';
-import { domainError } from '../../common/errors/domain-error.js';
-import { toCanonicalE164Phone } from '../../common/phone/phone.js';
+import {
+  isAdminRole,
+  type AuthUser,
+} from '../../platform/common/auth/auth-user.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
+import { toCanonicalE164Phone } from '../../platform/common/phone/phone.js';
 import { Prisma, type Customer } from '../../generated/prisma/client.js';
-import { EventsService } from '../../infra/events/events.service.js';
-import { isUniqueViolation } from '../../infra/prisma/prisma-errors.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { EventsService } from '../../platform/events/events.service.js';
+import { isUniqueViolation } from '../../platform/prisma/prisma-errors.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { CustomerLifecycleService } from './customer-lifecycle.service.js';
 import type {
   CustomerDto,
@@ -14,7 +17,10 @@ import type {
   CustomersQueryDto,
   UpdateCustomerDto,
 } from './customers.dto.js';
-import { decodeCursor, encodeCursor } from '../../common/pagination/cursor.js';
+import {
+  decodeCursor,
+  encodeCursor,
+} from '../../platform/common/pagination/cursor.js';
 import { matchesCustomerSearch, sortByName } from './customers.rules.js';
 import type { CustomerLifecycle } from './customer-lifecycle.rules.js';
 

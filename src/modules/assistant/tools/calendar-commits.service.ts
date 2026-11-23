@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import type { AuthUser } from '../../../common/auth/auth-user.js';
+import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
 import type { PaymentMethod } from '../../../generated/prisma/enums.js';
-import { PrismaService } from '../../../infra/prisma/prisma.service.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { kindOf } from '../../appointments/appointment.mapper.js';
 import { AppointmentsService } from '../../appointments/appointments.service.js';
 import { BotAppointmentsService } from '../../bot/bot-appointments.service.js';

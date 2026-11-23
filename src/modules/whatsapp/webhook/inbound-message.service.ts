@@ -1,14 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { phoneLock } from '../../../common/concurrency/keyed-lock.js';
-import { normalizePhoneNumber } from '../../../common/phone/phone.js';
-import { sanitizeClientName } from '../../../common/text/sanitization.js';
+import { phoneLock } from '../../../platform/common/concurrency/keyed-lock.js';
+import { normalizePhoneNumber } from '../../../platform/common/phone/phone.js';
+import { sanitizeClientName } from '../../../platform/common/text/sanitization.js';
 import type {
   Conversation,
   Customer,
 } from '../../../generated/prisma/client.js';
-import { isUniqueViolation } from '../../../infra/prisma/prisma-errors.js';
-import { PrismaService } from '../../../infra/prisma/prisma.service.js';
-import { ObjectStorage } from '../../../infra/storage/object-storage.js';
+import { isUniqueViolation } from '../../../platform/prisma/prisma-errors.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { ObjectStorage } from '../../../platform/storage/object-storage.js';
 import type {
   InboundMedia,
   ParsedInboundMessage,

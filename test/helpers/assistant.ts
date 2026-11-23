@@ -1,4 +1,4 @@
-import type { AuthUser } from '../../src/common/auth/auth-user.js';
+import type { AuthUser } from '../../src/platform/common/auth/auth-user.js';
 import { AssistantActionsService } from '../../src/modules/assistant/assistant-actions.service.js';
 import type { AssistantProposal } from '../../src/modules/assistant/assistant-tool.js';
 import { AssistantToolRegistry } from '../../src/modules/assistant/assistant-tool.registry.js';

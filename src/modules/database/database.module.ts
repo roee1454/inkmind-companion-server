@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { OutboxModule } from '../outbox/outbox.module.js';
+import { OutboxModule } from '../../platform/outbox/outbox.module.js';
 import { SchedulingCoreModule } from '../scheduling/scheduling-core.module.js';
 import { DatabaseController } from './database.controller.js';
 import { DatabaseService } from './database.service.js';

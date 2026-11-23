@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { domainError } from '../../common/errors/domain-error.js';
-import type { Prisma } from '../../generated/prisma/client.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
+import type { Tx } from '../../platform/prisma/prisma.service.js';
+import { recordTransition } from '../../platform/history/history.js';
 import { deriveProjectStage } from './project-stage.rules.js';
-
-export type Tx = Prisma.TransactionClient;
 
 /** Who moved the funnel and why, as logged in `state_transitions`. `actor` is null for no one in particular. */
 export interface StageAttribution {
@@ -70,15 +69,13 @@ export class ProjectStageService {
       where: { id: projectId },
       data: { stage: next, stageChangedAt: now },
     });
-    await tx.stateTransition.create({
-      data: {
-        entity: 'projects',
-        entityId: projectId,
-        from: project.stage,
-        to: next,
-        actor: attribution.actor,
-        reason: attribution.reason || null,
-      },
+    await recordTransition(tx, {
+      entity: 'projects',
+      entityId: projectId,
+      from: project.stage,
+      to: next,
+      actor: attribution.actor,
+      reason: attribution.reason || null,
     });
   }
 }

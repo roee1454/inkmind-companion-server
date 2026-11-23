@@ -1,4 +1,4 @@
-import type { TimeInterval } from '../../common/time/time-intervals.js';
+import type { TimeInterval } from '../../platform/common/time/time-intervals.js';
 
 /**
  * What the bot needs from the artist's personal Google Calendar when it checks a slot: busy intervals of a

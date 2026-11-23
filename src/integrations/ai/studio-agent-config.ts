@@ -1,6 +1,9 @@
 import type { Settings } from '../../generated/prisma/client.js';
 import { DEPOSIT_NOTICE_HOURS } from '../../modules/settings/policy/cancellation-policy.rules.js';
-import { SYSTEM_AI_MAX_TOKENS, SYSTEM_AI_MODEL } from './model/defaults.js';
+import {
+  SYSTEM_AI_MAX_TOKENS,
+  SYSTEM_AI_MODEL,
+} from '../anthropic/defaults.js';
 
 /** What the bot needs to know about the studio, resolved from the settings row. Ported from `studio-config.server.ts`. */
 export interface StudioAgentRuntimeConfig {

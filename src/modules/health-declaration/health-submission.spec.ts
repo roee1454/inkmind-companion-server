@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   extractPhoneCandidates,
   toCanonicalE164Phone,
-} from '../../common/phone/phone.js';
+} from '../../platform/common/phone/phone.js';
 import {
   healthDeclarationInputSchema,
   isValidHealthWebhookSecret,

@@ -20,10 +20,10 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
-import { ApiProblems } from '../../common/http/api-problems.decorator.js';
-import type { AuthUser } from '../../common/auth/auth-user.js';
-import { CurrentUser } from '../../common/auth/current-user.decorator.js';
-import { AdminOnly } from '../../common/auth/roles.decorator.js';
+import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
+import type { AuthUser } from '../../platform/common/auth/auth-user.js';
+import { CurrentUser } from '../../platform/common/auth/current-user.decorator.js';
+import { AdminOnly } from '../../platform/common/auth/roles.decorator.js';
 import {
   CreateStaffDto,
   CreateStaffResultDto,

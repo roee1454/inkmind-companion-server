@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Appointment, Staff } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 
 /** A booking that started less than this long ago still counts as "the customer's current appointment". */
 export const ACTIVE_APPOINTMENT_GRACE_MS = 3 * 60 * 60 * 1000;

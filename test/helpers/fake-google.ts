@@ -2,7 +2,7 @@ import type {
   CalendarEventInput,
   GoogleEvent,
   GoogleTokens,
-} from '../../src/modules/google-calendar/google-calendar.api.js';
+} from '../../src/integrations/google-calendar/google-calendar.api.js';
 
 /** Google without the network: events live in memory, and any call can be made to fail. */
 export class FakeGoogleCalendarApi {

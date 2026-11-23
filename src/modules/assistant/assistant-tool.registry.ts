@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Tool } from 'ai';
-import type { AuthUser } from '../../common/auth/auth-user.js';
+import type { AuthUser } from '../../platform/common/auth/auth-user.js';
 import type {
   AssistantToolContext,
   AssistantToolSet,

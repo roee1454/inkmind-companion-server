@@ -1,14 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import { isAdminRole, type AuthUser } from '../../common/auth/auth-user.js';
-import { domainError } from '../../common/errors/domain-error.js';
-import { toCanonicalE164Phone } from '../../common/phone/phone.js';
+import {
+  isAdminRole,
+  type AuthUser,
+} from '../../platform/common/auth/auth-user.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
+import { toCanonicalE164Phone } from '../../platform/common/phone/phone.js';
 import {
   formatStudioDate,
   formatStudioTime,
-} from '../../common/time/studio-time.js';
+} from '../../platform/common/time/studio-time.js';
 import type { Prisma } from '../../generated/prisma/client.js';
-import { EventsService } from '../../infra/events/events.service.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { EventsService } from '../../platform/events/events.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { ConversationAdvanceService } from '../conversation-state/conversation-advance.service.js';

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { Env } from '../../infra/config/env.schema.js';
+import type { Env } from '../../platform/config/env.schema.js';
 import { transcribeAudioWithGroq } from './groq-whisper.js';
 
 /** Speech-to-text for voice notes. Without `GROQ_API_KEY` it answers an empty transcript. */

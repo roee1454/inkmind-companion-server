@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { domainError } from '../../common/errors/domain-error.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
 import {
   createWhatsAppClient,
   type WhatsAppClient,

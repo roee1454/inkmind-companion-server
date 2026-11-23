@@ -1,18 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { generateText, stepCountIs } from 'ai';
 import type { ModelMessage } from 'ai';
-import type { AuthUser } from '../../common/auth/auth-user.js';
-import { KeyedLock } from '../../common/concurrency/keyed-lock.js';
-import { domainError } from '../../common/errors/domain-error.js';
+import type { AuthUser } from '../../platform/common/auth/auth-user.js';
+import { KeyedLock } from '../../platform/common/concurrency/keyed-lock.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
 import type { Prisma } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { coalesceHistory } from '../../integrations/ai/engine/history.js';
 import {
   SYSTEM_AI_MAX_TOKENS,
   SYSTEM_AI_MODEL,
-} from '../../integrations/ai/model/defaults.js';
-import { buildGenerationParams } from '../../integrations/ai/model/generation-params.js';
-import { ModelProvider } from '../bot/model-provider.service.js';
+} from '../../integrations/anthropic/defaults.js';
+import { buildGenerationParams } from '../../integrations/anthropic/generation-params.js';
+import { ModelProvider } from '../../integrations/anthropic/model-provider.client.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { AssistantActionStore } from './assistant-action-store.service.js';
 import { toMessageDto } from './assistant-mappers.js';

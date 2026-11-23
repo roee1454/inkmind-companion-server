@@ -1,13 +1,16 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { decodeCursor, encodeCursor } from '../../common/pagination/cursor.js';
-import { domainError } from '../../common/errors/domain-error.js';
+import {
+  decodeCursor,
+  encodeCursor,
+} from '../../platform/common/pagination/cursor.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
 import type { Notification, Prisma } from '../../generated/prisma/client.js';
 import type {
   NotificationKind,
   NotificationType,
 } from '../../generated/prisma/enums.js';
-import { EventsService } from '../../infra/events/events.service.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { EventsService } from '../../platform/events/events.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { PushService } from '../devices/push.service.js';
 import type {
   NotificationDto,

@@ -1,10 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import {
   SubscriptionGone,
-  WebPushSender,
+  WebPushClient,
   type PushPayload,
-} from './web-push.sender.js';
+} from '../../integrations/web-push/web-push.client.js';
 
 export interface PushResult {
   sent: number;
@@ -25,7 +25,7 @@ export class PushService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly webPush: WebPushSender,
+    private readonly webPush: WebPushClient,
   ) {}
 
   async broadcast(payload: PushPayload, staffId?: string): Promise<PushResult> {

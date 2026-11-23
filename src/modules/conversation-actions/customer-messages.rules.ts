@@ -2,7 +2,7 @@ import {
   HEBREW_DAYS_LONG,
   formatDurationHebrew,
   minutesToTime,
-} from '../../common/time/date-utils.js';
+} from '../../platform/common/time/date-utils.js';
 import { STUDIO_LOCATION_TEXT } from '../../integrations/ai/engine/deterministic-templates.js';
 
 /**

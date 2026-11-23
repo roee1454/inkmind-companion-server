@@ -1,4 +1,4 @@
-import type { PrismaService } from '../../infra/prisma/prisma.service.js';
+import type { PrismaService } from '../../platform/prisma/prisma.service.js';
 import type { DeleteTarget } from './delete-blockers.js';
 
 export interface FoundTarget {

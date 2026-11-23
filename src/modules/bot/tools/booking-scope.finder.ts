@@ -1,5 +1,5 @@
 import type { Project } from '../../../generated/prisma/client.js';
-import type { PrismaService } from '../../../infra/prisma/prisma.service.js';
+import type { PrismaService } from '../../../platform/prisma/prisma.service.js';
 
 /**
  * The existing project a next session or a touch-up joins, found from the facts (never from what the model

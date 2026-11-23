@@ -13,7 +13,7 @@ import {
   extractCleanStaffInstruction,
   STAFF_INSTRUCTION_SECRET_MARKER,
 } from './staff-instruction.js';
-import { formatDurationHebrew } from '../../../common/time/date-utils.js';
+import { formatDurationHebrew } from '../../../platform/common/time/date-utils.js';
 import type { ModelMessage } from 'ai';
 
 describe('normalizeMessageOrder (Race condition & timestamp inversion guard)', () => {

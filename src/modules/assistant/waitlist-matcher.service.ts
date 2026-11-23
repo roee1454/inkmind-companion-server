@@ -1,7 +1,7 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { toYmd } from '../../common/time/date-utils.js';
-import { minutesToTimeString } from '../../common/time/time-intervals.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { toYmd } from '../../platform/common/time/date-utils.js';
+import { minutesToTimeString } from '../../platform/common/time/time-intervals.js';
+import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { FreedSlotRelay } from '../scheduling/freed-slot.relay.js';
 import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
 import { AssistantActionStore } from './assistant-action-store.service.js';

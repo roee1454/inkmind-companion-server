@@ -14,7 +14,7 @@ import type {
   WhatsAppInboundEvent,
 } from './whatsapp.types.js';
 
-export { normalizePhoneNumber } from '../../common/phone/phone.js';
+export { normalizePhoneNumber } from '../../platform/common/phone/phone.js';
 
 /** Walks the (possibly batched) webhook envelope and yields one normalized event per
  *  `messages[]` / `statuses[]` entry across every entry/change. */
