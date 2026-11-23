@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import { AppointmentsModule } from '../appointments/appointments.module.js';
 import { ClosuresModule } from '../closures/closures.module.js';
 import { ConversationStateModule } from '../conversation-state/conversation-state.module.js';
@@ -7,10 +7,12 @@ import { BotTurnRunner } from './turns/bot-turn-runner.js';
 import { BotTurnScheduler } from './turns/bot-turn.scheduler.js';
 import { ConversationTurnQueue } from './turns/conversation-turn.queue.js';
 import { ConversationTurnWorker } from './turns/conversation-turn.worker.js';
+import { BotTurnInboundService } from './turns/bot-turn-inbound.service.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { WhatsAppCoreModule } from '../whatsapp/whatsapp-core.module.js';
+import { INBOUND_MESSAGE_HANDLER } from '../whatsapp/webhook/inbound-message-handler.js';
 import { AgentStatusController } from './agent-status.controller.js';
 import { AgentStatusService } from './agent-status.service.js';
 import { BotAppointmentsService } from './bot-appointments.service.js';
@@ -27,6 +29,7 @@ import { TurnCancellation } from './turn-cancellation.js';
 /**
  * The customer-facing WhatsApp bot: AI turn, prompts, tools, and the turn queue/scheduler/worker.
  */
+@Global()
 @Module({
   imports: [
     AppointmentsModule,
@@ -55,6 +58,8 @@ import { TurnCancellation } from './turn-cancellation.js';
     BotTurnScheduler,
     ConversationTurnQueue,
     ConversationTurnWorker,
+    BotTurnInboundService,
+    { provide: INBOUND_MESSAGE_HANDLER, useExisting: BotTurnInboundService },
   ],
   exports: [
     BotTurnRunner,
@@ -64,6 +69,8 @@ import { TurnCancellation } from './turn-cancellation.js';
     BotAppointmentsService,
     TurnCancellation,
     ModelProvider,
+    BotTurnInboundService,
+    INBOUND_MESSAGE_HANDLER,
   ],
 })
 export class BotModule {}

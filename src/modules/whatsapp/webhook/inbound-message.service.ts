@@ -1,4 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import {
+  INBOUND_MESSAGE_HANDLER,
+  type InboundMessageHandler,
+} from './inbound-message-handler.js';
 import { phoneLock } from '../../../common/concurrency/keyed-lock.js';
 import { normalizePhoneNumber } from '../../../common/phone/phone.js';
 import { sanitizeClientName } from '../../../common/text/sanitization.js';
@@ -15,10 +19,7 @@ import type {
   WhatsAppInboundEvent,
 } from '../../../integrations/whatsapp/whatsapp.types.js';
 import { ActiveAppointmentService } from '../../appointments/active-appointment.service.js';
-import { INBOUND_MESSAGE_DEBOUNCE_MS } from '../../bot/turns/turn-timing.js';
-import { BotTurnRunner } from '../../bot/turns/bot-turn-runner.js';
-import { BotTurnScheduler } from '../../bot/turns/bot-turn.scheduler.js';
-import { ConversationTurnQueue } from '../../bot/turns/conversation-turn.queue.js';
+import { EventsService } from '../../../infra/events/events.service.js';
 import {
   messageMediaPath,
   MessagesService,
@@ -62,9 +63,10 @@ export class InboundMessageService {
     private readonly notifications: NotificationsService,
     private readonly gateway: WhatsAppGateway,
     private readonly storage: ObjectStorage,
-    private readonly scheduler: BotTurnScheduler,
-    private readonly queue: ConversationTurnQueue,
-    private readonly runner: BotTurnRunner,
+    private readonly events: EventsService,
+    @Optional()
+    @Inject(INBOUND_MESSAGE_HANDLER)
+    private readonly handler?: InboundMessageHandler,
   ) {}
 
   async process(event: WhatsAppInboundEvent): Promise<void> {
@@ -183,52 +185,20 @@ export class InboundMessageService {
 
     // Only a bot-driven conversation gets a turn, so the bot never answers after a staff handoff.
     if (conversation.status === 'bot_active' && !needsStaff) {
-      this.runner.abort(conversation.id);
-      await this.scheduleTurn(conversation, customer, event.wamid);
-    }
-  }
-
-  /**
-   * Waits for the customer to finish writing: every new message restarts the timer. While waiting, the
-   * app shows "waiting for more messages" (`botTurnPhase = cooldown`).
-   */
-  private async scheduleTurn(
-    conversation: Conversation,
-    customer: Customer,
-    wamid: string,
-  ): Promise<void> {
-    const runTurn = async () => {
-      try {
-        // The one moment the customer sees "typing": the bot is genuinely about to answer.
-        if (this.gateway.isConfigured()) {
-          await this.gateway
-            .client()
-            .sendTypingIndicator(wamid)
-            .catch((error) =>
-              this.logger.warn(`typing indicator failed: ${String(error)}`),
-            );
-        }
-        await this.setPhase(conversation.id, 'typing');
-        await this.queue.enqueueTurn({
+      if (this.handler) {
+        await this.handler.handleInbound({
           conversationId: conversation.id,
           customerId: customer.id,
+          wamid: event.wamid,
         });
-      } catch (error) {
-        this.logger.error('failed to enqueue conversation turn', error);
+      } else {
+        this.events.emitInbound({
+          conversationId: conversation.id,
+          customerId: customer.id,
+          wamid: event.wamid,
+        });
       }
-    };
-    this.scheduler.schedule(
-      conversation.id,
-      INBOUND_MESSAGE_DEBOUNCE_MS,
-      () => void runTurn(),
-    );
-    await this.setPhase(conversation.id, 'cooldown');
-  }
-
-  private setPhase(id: string, botTurnPhase: 'cooldown' | 'typing') {
-    return this.prisma.conversation
-      .update({ where: { id }, data: { botTurnPhase } })
-      .catch(() => null);
+    }
   }
 
   private async applyStatusUpdate(event: StatusEvent): Promise<void> {
