@@ -1,0 +1,21 @@
+// Inkmind schema, split by domain: one file per Nest module area in this folder.
+// Prisma merges every *.prisma file here; enums and models may reference each other across files.
+// See docs/migration-plan.md §4 for the PocketBase mapping.
+//
+// Conventions
+// - Tables are snake_case (@@map), columns are camelCase, ids are strings. Rows migrated from
+//   PocketBase keep their 15-char ids; new rows get cuid2.
+// - Json columns are validated by a Zod schema at the service boundary, never read raw.
+// - Single tenant: no studio table, `Settings` is a singleton.
+// - Dialogue state, appointment status and project stage are changed only through their owning
+//   service (see CLAUDE.md "Invariants"), which also writes StateTransition rows.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}

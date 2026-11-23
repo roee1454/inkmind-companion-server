@@ -1,0 +1,102 @@
+// Studio-wide configuration: the Settings singleton, closures and FAQ.
+
+enum BotScheduleMode {
+  always_on
+  custom_hours
+}
+
+enum TouchUpPolicy {
+  free_within_days
+  charged
+}
+
+enum DepositApplication {
+  first_session
+  last_session
+}
+
+enum DepositPerSession {
+  required
+  not_required
+}
+
+enum PostProjectFeedback {
+  review_links
+  nps_then_review
+}
+
+enum ClosureSource {
+  manual
+  hebcal
+}
+
+/// Singleton: `singleton` is always true and unique, so a second row is impossible.
+model Settings {
+  id        String  @id @default(cuid(2))
+  singleton Boolean @unique @default(true)
+
+  studioName          String
+  timezone            String
+  currency            String
+  onboardingCompleted Boolean @default(false)
+  setupChecklist      Json?
+  logoKey             String?
+
+  /// Off until the studio turns the bot on (WhatsApp must be configured first).
+  aiEnabled            Boolean         @default(false)
+  aiModel              String?
+  aiTemperature        Float           @default(0.4)
+  aiMaxTokens          Int?
+  aiSystemInstructions String?
+  botScheduleMode      BotScheduleMode @default(always_on)
+  botActiveHours       Json?
+
+  paymentInstructions     String?
+  depositRequired         Boolean             @default(false)
+  depositAmount           Int?
+  depositApplication      DepositApplication?
+  depositPerSession       DepositPerSession?
+  /// 0 means free cancellation at any time.
+  cancellationCutoffHours Int                 @default(48)
+
+  healthDeclarationFormUrl        String?
+  healthDeclarationValidityMonths Int     @default(6)
+
+  touchUpPolicy             TouchUpPolicy?
+  touchUpFreeDays           Int?
+  healingPeriodDays         Int?
+  consultationFollowupDays  Int?
+  consultationLostAfterDays Int?
+  inquiryLostAfterDays      Int?
+  dormantAfterMonths        Int?
+  postProjectFeedback       PostProjectFeedback?
+  googleReviewLink          String?
+  easyReviewLink            String?
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@map("settings")
+}
+
+model StudioClosure {
+  id          String        @id @default(cuid(2))
+  date        DateTime      @db.Date
+  reason      String?
+  isRecurring Boolean       @default(false)
+  source      ClosureSource @default(manual)
+  createdAt   DateTime      @default(now()) @db.Timestamptz
+
+  @@index([date])
+  @@map("studio_closures")
+}
+
+model Faq {
+  id        String   @id @default(cuid(2))
+  question  String
+  answer    String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@map("faq")
+}

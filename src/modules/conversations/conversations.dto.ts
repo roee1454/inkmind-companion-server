@@ -1,0 +1,76 @@
+import { createZodDto } from 'nestjs-zod';
+import { z } from 'zod';
+import {
+  BotTurnPhase,
+  ConversationState,
+  ConversationStatus,
+  MediaCategory,
+  MessageDirection,
+  MessageStatus,
+  MessageType,
+  SenderType,
+} from '../../generated/prisma/enums.js';
+
+export const conversationSchema = z.object({
+  id: z.string(),
+  customerId: z.string(),
+  customerName: z.string(),
+  customerPhone: z.string(),
+  customerSource: z.string().nullable(),
+  status: z.enum(ConversationStatus),
+  /** The booking funnel state; drives the pricing and deposit cards in the thread. */
+  state: z.enum(ConversationState),
+  staffCallReason: z.string().nullable(),
+  lastMessageAt: z.iso.datetime().nullable(),
+  /** The inbox line: the last message sent to or from the customer. */
+  lastMessagePreview: z.string(),
+  lastMessageSender: z.enum(SenderType).nullable(),
+  /** When WhatsApp's 24-hour free-reply window closes. */
+  windowExpiresAt: z.iso.datetime().nullable(),
+  unreadCount: z.number().int(),
+  /** null = idle, `cooldown` = the 10 s inbound debounce is open, `typing` = the bot's turn is running. */
+  botTurnPhase: z.enum(BotTurnPhase).nullable(),
+});
+
+export const messageSchema = z.object({
+  id: z.string(),
+  direction: z.enum(MessageDirection),
+  senderType: z.enum(SenderType),
+  type: z.enum(MessageType),
+  body: z.string(),
+  /** A time-limited link to the attached file; null when there is none. */
+  mediaUrl: z.string().nullable(),
+  status: z.enum(MessageStatus).nullable(),
+  timestamp: z.iso.datetime(),
+  replyToWamid: z.string().nullable(),
+  errorDetail: z.string().nullable(),
+  seen: z.boolean(),
+  mediaCategory: z.enum(MediaCategory).nullable(),
+  whatsappMessageId: z.string(),
+  appointmentId: z.string().nullable(),
+});
+
+export const messagesPageSchema = z.object({
+  /** Oldest first. */
+  messages: z.array(messageSchema),
+  /** True when older messages exist: pass the id of the first message as `before`. */
+  hasMore: z.boolean(),
+});
+
+export const messagesQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(1000).default(50),
+  /** A message id: only messages older than it. */
+  before: z.string().optional(),
+});
+
+export const seenResultSchema = z.object({
+  readNotifications: z.number().int(),
+});
+export const unseenCountSchema = z.object({ count: z.number().int() });
+
+export class ConversationDto extends createZodDto(conversationSchema) {}
+export class MessageDto extends createZodDto(messageSchema) {}
+export class MessagesPageDto extends createZodDto(messagesPageSchema) {}
+export class MessagesQueryDto extends createZodDto(messagesQuerySchema) {}
+export class SeenResultDto extends createZodDto(seenResultSchema) {}
+export class UnseenCountDto extends createZodDto(unseenCountSchema) {}

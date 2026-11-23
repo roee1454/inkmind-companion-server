@@ -1,0 +1,28 @@
+// In-app notifications shown to staff.
+
+enum NotificationType {
+  info
+  warning
+  error
+  success
+}
+
+enum NotificationKind {
+  system
+  whatsapp_message
+}
+
+model Notification {
+  id        String           @id @default(cuid(2))
+  title     String
+  message   String
+  type      NotificationType
+  kind      NotificationKind @default(system)
+  read      Boolean          @default(false)
+  link      String?
+  createdAt DateTime         @default(now()) @db.Timestamptz
+  updatedAt DateTime         @updatedAt @db.Timestamptz
+
+  @@index([read, createdAt])
+  @@map("notifications")
+}

@@ -1,0 +1,27 @@
+// Customers: contact details and the health declaration kept on the customer.
+
+model Customer {
+  id                       String    @id @default(cuid(2))
+  name                     String?
+  phone                    String    @unique
+  whatsappChatId           String?
+  email                    String?
+  source                   String?
+  isVip                    Boolean   @default(false)
+  notes                    String?
+  healthDeclarationSigned  Boolean   @default(false)
+  healthDeclarationDate    DateTime? @db.Timestamptz
+  healthDeclarationUrl     String?
+  healthDeclarationAnswers Json?
+  allergies                String?
+  medicalNotes             String?
+  createdAt                DateTime  @default(now()) @db.Timestamptz
+  updatedAt                DateTime  @updatedAt @db.Timestamptz
+
+  conversation Conversation?
+  appointments Appointment[]
+  projects     Project[]
+  waitlist     WaitlistEntry[]
+
+  @@map("customers")
+}

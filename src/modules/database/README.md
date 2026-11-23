@@ -1,0 +1,10 @@
+# database
+
+Integrity-aware deletes (`/database`). Owns no table (it writes `deletion_log`).
+
+- **`GET /database/delete-impact?collection=&id=`** says what deleting a customer, appointment, conversation or staff member would take with it, and what blocks it. The impact is derived from the real foreign keys (`pg_constraint`, `RelationSchemaService`): `ON DELETE CASCADE` rows are deleted, `SET NULL` rows are unassigned, `RESTRICT` rows block (`relation-graph.rules.ts` walks the graph, cycle-safe and depth-limited, and builds one counting query per table, so a row reachable by two paths is counted once). It can never drift from what Postgres does.
+- **`POST /database/delete`** (customers, appointments, conversations) answers 200 with a typed `status`: `deleted`, `not_found`, `forbidden`, or `blocked` with the `blocker` (`active_appointments` with the appointments, `restricted_relation` with the table and count, and in the preview also `last_owner` and `self_delete`). Staff members are deleted through `DELETE /staff/:id` (admin only), which keeps its own last-owner rule; the preview covers them.
+- **Who may delete:** owners and admins anything; other staff only their own or unassigned appointments.
+- **One transaction** for the delete, the rules of the appointments being removed (`AppointmentWriter.prepareDelete`: waitlist release and Google outbox rows, also for a customer's cascade) and the `deletion_log` row with the impact. The rule "no upcoming pending or confirmed appointment" runs again inside the transaction, so an appointment booked after the pre-check still stops the delete; a database `RESTRICT` that slips through also answers `blocked`.
+- **Not here yet:** stopping a running bot turn before deleting a conversation or customer (P4), draining the outbox rows queued here (P5).
+- **Removes:** `delete-entity.server.ts`, `relation-schema.server.ts` and `relation-graph.ts` (PocketBase schema reader), `integrity-codes.ts` (message parsing; the codes are stable problem+json codes now), `reset-data.server.ts` (seed and CLI scripts).

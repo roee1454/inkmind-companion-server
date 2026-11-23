@@ -1,0 +1,37 @@
+import { Injectable } from '@nestjs/common';
+import type { Prisma, Settings } from '../../generated/prisma/client.js';
+import { isUniqueViolation } from '../../infra/prisma/prisma-errors.js';
+import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { SETTINGS_DEFAULTS } from './settings.defaults.js';
+
+/**
+ * The studio's single `Settings` row. It is created on first read, so callers never handle "no
+ * settings yet" and never fall back to hard-coded values. The sub-areas (studio, AI, policy,
+ * project policy) are separate services that read and write through this one.
+ */
+@Injectable()
+export class SettingsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async get(): Promise<Settings> {
+    const existing = await this.prisma.settings.findUnique({
+      where: { singleton: true },
+    });
+    if (existing) return existing;
+    try {
+      return await this.prisma.settings.create({ data: SETTINGS_DEFAULTS });
+    } catch (error) {
+      // Two first reads at once: the loser finds the winner's row.
+      if (isUniqueViolation(error))
+        return this.prisma.settings.findUniqueOrThrow({
+          where: { singleton: true },
+        });
+      throw error;
+    }
+  }
+
+  async update(data: Prisma.SettingsUpdateInput): Promise<Settings> {
+    await this.get();
+    return this.prisma.settings.update({ where: { singleton: true }, data });
+  }
+}

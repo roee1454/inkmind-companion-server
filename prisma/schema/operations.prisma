@@ -1,0 +1,59 @@
+// Operational tables: transactional outbox, deletion log and WhatsApp error log.
+
+enum OutboxKind {
+  gcal_delete_event
+}
+
+enum OutboxStatus {
+  pending
+  done
+  failed
+}
+
+enum WhatsappErrorSource {
+  webhook_signature
+  webhook_processing
+  test_connection
+}
+
+/// Transactional outbox: written in the same transaction as the change that needs an external call.
+model OutboxEvent {
+  id          String       @id @default(cuid(2))
+  kind        OutboxKind
+  payload     Json
+  status      OutboxStatus @default(pending)
+  attempts    Int          @default(0)
+  lastError   String?
+  availableAt DateTime     @db.Timestamptz
+  processedAt DateTime?    @db.Timestamptz
+  createdAt   DateTime     @default(now()) @db.Timestamptz
+  updatedAt   DateTime     @updatedAt @db.Timestamptz
+
+  @@index([status, availableAt])
+  @@map("outbox_events")
+}
+
+model DeletionLog {
+  id               String   @id @default(cuid(2))
+  targetCollection String
+  targetId         String
+  label            String?
+  actorId          String?
+  impact           Json?
+  createdAt        DateTime @default(now()) @db.Timestamptz
+
+  actor Staff? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([targetCollection, targetId])
+  @@map("deletion_log")
+}
+
+model WhatsappErrorLog {
+  id        String              @id @default(cuid(2))
+  source    WhatsappErrorSource
+  message   String
+  createdAt DateTime            @default(now()) @db.Timestamptz
+
+  @@index([createdAt])
+  @@map("whatsapp_error_log")
+}

@@ -1,0 +1,124 @@
+// WhatsApp conversations and messages, including the bot's dialogue state.
+
+enum ConversationState {
+  NEW
+  WANTS_TO_BOOK
+  COLLECTING_INFO
+  WAITLIST
+  AWAIT_PRICE_OFFER
+  AWAIT_HEALTH_NOTICE
+  AWAIT_PAYMENT
+  AWAIT_FINAL_CONFIRMATION
+  AWAITING_APPOINTMENT
+  PROJECT_IN_PROGRESS
+  AWAIT_NPS_SCORE
+  COMPLETED
+}
+
+enum ConversationStatus {
+  bot_active
+  escalated
+  staff_handling
+  closed
+}
+
+enum BotTurnPhase {
+  cooldown
+  typing
+}
+
+enum SenderType {
+  customer
+  ai_bot
+  staff
+}
+
+enum MessageDirection {
+  inbound
+  outbound
+}
+
+enum MessageType {
+  text
+  image
+  audio
+  document
+  template
+  interactive
+  video
+  location
+  sticker
+  contacts
+  reaction
+}
+
+enum MessageStatus {
+  sent
+  delivered
+  read
+  failed
+}
+
+enum MediaCategory {
+  inspiration
+  verification
+}
+
+model Conversation {
+  id                      String             @id @default(cuid(2))
+  /// One conversation per customer (unique, as in PocketBase).
+  customerId              String             @unique
+  assignedStaffId         String?
+  status                  ConversationStatus @default(bot_active)
+  state                   ConversationState  @default(NEW)
+  tattooInfo              Json?
+  isStaffCalled           Boolean            @default(false)
+  staffCallReason         String?
+  lastMessageAt           DateTime?          @db.Timestamptz
+  whatsappWindowExpiresAt DateTime?          @db.Timestamptz
+  lastProcessedMessageId  String?
+  bookingSessionStartedAt DateTime?          @db.Timestamptz
+  botTurnPhase            BotTurnPhase?
+  activeProjectId         String?
+  lastMessagePreview      String?
+  lastMessageSender       SenderType?
+  createdAt               DateTime           @default(now()) @db.Timestamptz
+  updatedAt               DateTime           @updatedAt @db.Timestamptz
+
+  customer      Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  assignedStaff Staff?    @relation(fields: [assignedStaffId], references: [id], onDelete: SetNull)
+  activeProject Project?  @relation("ActiveProject", fields: [activeProjectId], references: [id], onDelete: SetNull)
+  messages      Message[]
+
+  @@index([state])
+  @@index([lastMessageAt])
+  @@map("conversations")
+}
+
+model Message {
+  id                String           @id @default(cuid(2))
+  conversationId    String
+  whatsappMessageId String           @unique
+  direction         MessageDirection
+  senderType        SenderType
+  senderStaffId     String?
+  type              MessageType
+  body              String?
+  mediaKey          String?
+  status            MessageStatus?
+  timestamp         DateTime         @db.Timestamptz
+  replyToWamid      String?
+  errorDetail       String?
+  seen              Boolean          @default(false)
+  mediaCategory     MediaCategory?
+  appointmentId     String?
+  createdAt         DateTime         @default(now()) @db.Timestamptz
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderStaff  Staff?       @relation(fields: [senderStaffId], references: [id], onDelete: SetNull)
+  appointment  Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId, timestamp])
+  @@index([seen])
+  @@map("messages")
+}

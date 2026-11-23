@@ -1,0 +1,10 @@
+# conversations
+
+The inbox and the thread (`/conversations`), and the single writer of messages. Owns tables `conversations` and `messages`.
+
+- **Inbox:** `GET /conversations`, newest message first (conversations that never had a message last), with the customer's name, phone and source, the inbox line, the state, and the unread count. `botTurnPhase` is `null` when idle (the old API used an empty string).
+- **Thread:** `GET /conversations/:id/messages?limit=&before=` returns the newest messages oldest first and `hasMore`; `before` is the id of the oldest message on screen and pages back, stable even when messages share a timestamp. A file attached to a message is a time-limited `mediaUrl`.
+- **Seen:** `POST /conversations/:id/seen` marks the customer's messages seen and reads that conversation's message notifications (not others'). `GET /conversations/unseen-count` is the badge.
+- **`MessagesService.record()` is the only way a message is written** (webhook, bot, staff, assistant, templates, from P4). In one transaction it stores the message, refreshes the inbox line (`conversation-preview.rules.ts`, ported from the PocketBase hook: skips staff instructions to the bot and reactions, collapses whitespace, cuts at 140 characters) and moves `lastMessageAt` forward only. A WhatsApp message id that already exists is not stored twice (`created: false`), because the webhook delivers retries. It emits `message.created` and `conversation.updated`. The 24-hour window expiry stays with the webhook (P4).
+- **Not here yet:** sending messages, templates, taking over or resuming the bot, deposit and health-declaration actions (P4: they need the WhatsApp client and the state machine); the active-appointment summary and the media-category tagging (P4: they are built on the bot's active-appointment lookup).
+- **Project chip:** `GET /conversations/:id/project` returns `{ active }`, the customer's active piece as the leads board shows it (the open project with the soonest upcoming appointment, else the one whose stage moved last), or `null`.

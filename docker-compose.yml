@@ -1,0 +1,46 @@
+# Local development services. Production runs Postgres and Redis on Dokploy (see docs/migration-plan.md §13).
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: inkmind
+      POSTGRES_PASSWORD: inkmind
+      POSTGRES_DB: inkmind
+      TZ: UTC
+    ports:
+      - '5442:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U inkmind -d inkmind']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '6392:6379'
+    volumes:
+      - redis-data:/data
+
+  # S3-compatible object storage: RustFS, the same server production runs on Dokploy
+  # (docs/runbooks/dokploy-storage.md).
+  s3:
+    image: rustfs/rustfs:latest
+    environment:
+      RUSTFS_ACCESS_KEY: inkmind
+      RUSTFS_SECRET_KEY: inkmind-dev-secret
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ':9000'
+      RUSTFS_CONSOLE_ENABLE: 'true'
+    ports:
+      - '9002:9000'
+      - '9003:9001'
+    volumes:
+      - s3-data:/data
+
+volumes:
+  postgres-data:
+  redis-data:
+  s3-data:

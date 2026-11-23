@@ -1,0 +1,266 @@
+import { Injectable } from '@nestjs/common';
+import { isAdminRole, type AuthUser } from '../../common/auth/auth-user.js';
+import { domainError } from '../../common/errors/domain-error.js';
+import { toCanonicalE164Phone } from '../../common/phone/phone.js';
+import {
+  formatStudioDate,
+  formatStudioTime,
+} from '../../common/time/studio-time.js';
+import type { Prisma } from '../../generated/prisma/client.js';
+import { EventsService } from '../../infra/events/events.service.js';
+import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { SettingsService } from '../settings/settings.service.js';
+import {
+  buildProjectContext,
+  toAppointmentDto,
+  type AppointmentRow,
+  type ProjectContext,
+} from './appointment.mapper.js';
+import {
+  attribution,
+  canChangeAppointmentStatus,
+  STATUS_LABELS,
+} from './appointment.rules.js';
+import {
+  AppointmentWriter,
+  type AppointmentChanges,
+} from './appointment.writer.js';
+import type {
+  AppointmentDto,
+  AppointmentsQueryDto,
+  CreateAppointmentDto,
+  UpdateAppointmentDto,
+} from './appointments.dto.js';
+
+const INCLUDE = {
+  customer: true,
+  staff: { select: { name: true } },
+} satisfies Prisma.AppointmentInclude;
+
+const notFound = () =>
+  domainError(404, 'appointment_not_found', 'התור לא נמצא.');
+
+@Injectable()
+export class AppointmentsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly writer: AppointmentWriter,
+    private readonly events: EventsService,
+    private readonly notifications: NotificationsService,
+    private readonly settings: SettingsService,
+  ) {}
+
+  async list(query: AppointmentsQueryDto): Promise<AppointmentDto[]> {
+    const rows = await this.prisma.appointment.findMany({
+      where: {
+        startTime: {
+          gte: query.from ? new Date(query.from) : undefined,
+          lt: query.to ? new Date(query.to) : undefined,
+        },
+        staffId: query.staffId,
+        customerId: query.customerId,
+        projectId: query.projectId,
+      },
+      include: INCLUDE,
+      orderBy: { startTime: 'desc' },
+    });
+    const context = await this.contextFor(rows);
+    return rows.map((row) => toAppointmentDto(row, context));
+  }
+
+  async get(id: string): Promise<AppointmentDto> {
+    const row = await this.prisma.appointment.findUnique({
+      where: { id },
+      include: INCLUDE,
+    });
+    if (!row) throw notFound();
+    return toAppointmentDto(row, await this.contextFor([row]));
+  }
+
+  async create(dto: CreateAppointmentDto): Promise<AppointmentDto> {
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: dto.customerId },
+    });
+    if (!customer)
+      throw domainError(404, 'customer_not_found', 'הלקוח לא נמצא.');
+    await this.assertStaffExists(dto.staffId);
+    const startTime = new Date(dto.startTime);
+    const created = await this.prisma.$transaction((tx) =>
+      this.writer.create(
+        tx,
+        {
+          customerId: dto.customerId,
+          projectId: dto.projectId ?? null,
+          staffId: dto.staffId ?? null,
+          startTime,
+          durationMinutes: dto.durationMinutes,
+          type: dto.type,
+          kind: dto.kind,
+          status: dto.status,
+          tattooDescription: dto.tattooDescription || null,
+          priceMin: dto.priceMin ?? null,
+          priceMax: dto.priceMax ?? null,
+          depositAmount: dto.depositAmount ?? null,
+          slotConfirmed: dto.status === 'confirmed',
+          notes: dto.notes || null,
+          isException: dto.allowException,
+          customerNameOverride: dto.leadName || null,
+          customerPhoneOverride: dto.leadPhone
+            ? toCanonicalE164Phone(dto.leadPhone)
+            : null,
+          source: 'staff_manual',
+        },
+        attribution('staff', 'staff_created'),
+        { depositPaid: dto.depositPaid },
+      ),
+    );
+    // P5 (Google Calendar): the appointment is pushed to the artist's calendar here.
+    // P4 (state machine): the customer's conversation is reconciled with the calendar here.
+    const { timezone } = await this.settings.get();
+    await this.notifications.create({
+      title: 'נקבע תור חדש',
+      message: `נקבע תור עבור ${customer.name || dto.leadName || 'לקוח'} לתאריך ${formatStudioDate(startTime, timezone)} בשעה ${formatStudioTime(startTime, timezone)}`,
+      type: 'success',
+      link: '/calendar',
+    });
+    this.changed(created.id, created.customerId);
+    return this.get(created.id);
+  }
+
+  async update(
+    id: string,
+    dto: UpdateAppointmentDto,
+    actor: AuthUser,
+  ): Promise<AppointmentDto> {
+    const current = await this.prisma.appointment.findUnique({ where: { id } });
+    if (!current) throw notFound();
+    if (
+      !isAdminRole(actor.role) &&
+      current.staffId &&
+      current.staffId !== actor.id
+    )
+      throw domainError(403, 'forbidden', 'אין הרשאה לעדכן תור של מקעקע אחר.');
+    if (dto.status && !canChangeAppointmentStatus(current.status, dto.status))
+      throw domainError(
+        409,
+        'status_change_not_allowed',
+        `לא ניתן לשנות תור מ"${STATUS_LABELS[current.status]}" ל"${STATUS_LABELS[dto.status]}". תור שהתקיים לא מבוטל (זה החזר כספי), ותור שבוטל לא מסומן כמתקיים — אפשר להחזיר אותו לסטטוס ממתין או מאושר.`,
+      );
+
+    await this.assertStaffExists(dto.staffId);
+    const { before, after } = await this.prisma.$transaction((tx) =>
+      this.writer.update(
+        tx,
+        id,
+        this.changesOf(dto),
+        attribution('staff', 'staff_edit'),
+        { depositPaid: dto.depositPaid },
+      ),
+    );
+
+    if (after.status === 'cancelled' && before.status !== 'cancelled') {
+      // The customer's own "move me earlier" request is moot once the booking is cancelled.
+      await this.prisma.waitlistEntry.updateMany({
+        where: { currentAppointmentId: id, status: 'watching' },
+        data: { status: 'cancelled' },
+      });
+      // P5 (waitlist matcher): the freed slot is offered to waiting customers here.
+    }
+    // P5 (Google Calendar): the change is pushed to the artist's calendar here.
+    // P4 (state machine): a no_show or completed consultation moves the waiting conversation, and
+    // the conversation is reconciled with the calendar, here.
+    await this.notifications.create({
+      title: 'עדכון תור',
+      message:
+        dto.status && dto.status !== before.status
+          ? `הסטטוס של ${await this.nameOf(after.customerId)} שונה ל"${STATUS_LABELS[dto.status]}".`
+          : `התור של ${await this.nameOf(after.customerId)} עודכן.`,
+      type: dto.status === 'cancelled' ? 'warning' : 'info',
+      link: '/calendar',
+    });
+    this.changed(id, after.customerId);
+    return this.get(id);
+  }
+
+  private changesOf(dto: UpdateAppointmentDto): AppointmentChanges {
+    return {
+      customerId: dto.customerId,
+      staffId: dto.staffId,
+      startTime: dto.startTime ? new Date(dto.startTime) : undefined,
+      durationMinutes: dto.durationMinutes,
+      type: dto.type,
+      kind: dto.kind,
+      status: dto.status,
+      // A manual confirmation closes the slot.
+      slotConfirmed: dto.status === 'confirmed' ? true : undefined,
+      tattooDescription: dto.tattooDescription,
+      priceMin: dto.priceMin,
+      priceMax: dto.priceMax,
+      depositAmount: dto.depositAmount,
+      notes: dto.notes,
+      isException: dto.allowException,
+      customerNameOverride: dto.leadName,
+      customerPhoneOverride:
+        dto.leadPhone === undefined
+          ? undefined
+          : dto.leadPhone
+            ? toCanonicalE164Phone(dto.leadPhone)
+            : null,
+      healthDeclarationSigned: dto.healthDeclarationSigned,
+      healthDeclarationDate:
+        dto.healthDeclarationDate === undefined
+          ? undefined
+          : dto.healthDeclarationDate
+            ? new Date(dto.healthDeclarationDate)
+            : null,
+      healthDeclarationUrl: dto.healthDeclarationFileUrl,
+    };
+  }
+
+  private async assertStaffExists(staffId: string | null | undefined) {
+    if (!staffId) return;
+    const found = await this.prisma.staff.count({ where: { id: staffId } });
+    if (found === 0)
+      throw domainError(404, 'staff_not_found', 'איש הצוות לא נמצא.');
+  }
+
+  private async nameOf(customerId: string): Promise<string> {
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: customerId },
+      select: { name: true },
+    });
+    return customer?.name || 'לקוח';
+  }
+
+  private async contextFor(rows: AppointmentRow[]): Promise<ProjectContext> {
+    const projectIds = [
+      ...new Set(rows.flatMap((r) => (r.projectId ? [r.projectId] : []))),
+    ];
+    if (projectIds.length === 0) return buildProjectContext([], []);
+    const [siblings, payments] = await Promise.all([
+      this.prisma.appointment.findMany({
+        where: { projectId: { in: projectIds } },
+        select: {
+          id: true,
+          projectId: true,
+          kind: true,
+          type: true,
+          status: true,
+          startTime: true,
+          finalPrice: true,
+          chargeWaived: true,
+        },
+      }),
+      this.prisma.payment.findMany({
+        where: { projectId: { in: projectIds } },
+      }),
+    ]);
+    return buildProjectContext(siblings, payments);
+  }
+
+  private changed(appointmentId: string, customerId: string): void {
+    this.events.emit({ type: 'appointment.updated', appointmentId });
+    this.events.emit({ type: 'customer.updated', customerId });
+  }
+}

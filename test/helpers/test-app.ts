@@ -1,0 +1,173 @@
+import type { INestApplication } from '@nestjs/common';
+import { InMemoryMailTransport, MailTransport } from '@nestjs/mail';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { AppModule } from '../../src/app.module.js';
+import { configureApp } from '../../src/app.setup.js';
+import { PrismaService } from '../../src/infra/prisma/prisma.service.js';
+import { ObjectStorage } from '../../src/infra/storage/object-storage.js';
+import { HebcalClient } from '../../src/integrations/hebcal/hebcal.client.js';
+import {
+  WebPushSender,
+  SubscriptionGone,
+  type PushPayload,
+  type WebPushTarget,
+} from '../../src/modules/devices/web-push.sender.js';
+import { InMemoryObjectStorage } from './in-memory-object-storage.js';
+
+/** Web Push without the network: records what would be sent and can simulate failures. */
+export class FakeWebPushSender {
+  publicKey: string | null = 'test-vapid-public-key';
+  configured = true;
+  sent: { target: WebPushTarget; payload: PushPayload }[] = [];
+  /** Endpoints that answer as if the subscription had expired (HTTP 410). */
+  gone = new Set<string>();
+  isConfigured = () => this.configured;
+  async send(target: WebPushTarget, payload: PushPayload): Promise<void> {
+    if (this.gone.has(target.endpoint)) throw new SubscriptionGone();
+    this.sent.push({ target, payload });
+  }
+  reset(): void {
+    this.publicKey = 'test-vapid-public-key';
+    this.configured = true;
+    this.sent = [];
+    this.gone.clear();
+  }
+}
+
+export interface TestApp {
+  app: INestApplication;
+  http: () => ReturnType<typeof request>;
+  prisma: PrismaService;
+  /** Every mail the server "sent" since the last `resetDatabase`. */
+  mail: InMemoryMailTransport;
+  storage: InMemoryObjectStorage;
+  webPush: FakeWebPushSender;
+  /** Replace `fetchHolidays` per test to control what the holiday picker sees. */
+  hebcal: { fetchHolidays: HebcalClient['fetchHolidays'] };
+  close: () => Promise<void>;
+}
+
+export async function createTestApp(): Promise<TestApp> {
+  const mail = new InMemoryMailTransport();
+  const storage = new InMemoryObjectStorage();
+  const webPush = new FakeWebPushSender();
+  const hebcal: TestApp['hebcal'] = { fetchHolidays: async () => [] };
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(MailTransport)
+    .useValue(mail)
+    .overrideProvider(ObjectStorage)
+    .useValue(storage)
+    .overrideProvider(WebPushSender)
+    .useValue(webPush)
+    .overrideProvider(HebcalClient)
+    .useValue({
+      fetchHolidays: (...args: Parameters<HebcalClient['fetchHolidays']>) =>
+        hebcal.fetchHolidays(...args),
+    })
+    .compile();
+  const app = moduleRef.createNestApplication();
+  configureApp(app);
+  await app.init();
+  return {
+    app,
+    http: () => request(app.getHttpServer()),
+    prisma: app.get(PrismaService),
+    mail,
+    storage,
+    webPush,
+    hebcal,
+    close: () => app.close(),
+  };
+}
+
+/** Empties every application table. Called before each test so tests never see each other's rows. */
+export async function resetDatabase(t: TestApp): Promise<void> {
+  const tables = await t.prisma.$queryRaw<
+    { tablename: string }[]
+  >`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
+  const list = tables.map((x) => `"${x.tablename}"`).join(', ');
+  await t.prisma.$executeRawUnsafe(`TRUNCATE ${list} RESTART IDENTITY CASCADE`);
+  t.mail.clear();
+  t.storage.objects.clear();
+  t.webPush.reset();
+  t.hebcal.fetchHolidays = async () => [];
+}
+
+export interface SessionBody {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+  staff: {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+    isAdmin: boolean;
+  };
+}
+
+export const OWNER = {
+  name: 'Dana Owner',
+  email: 'owner@studio.test',
+  phone: '0501234567',
+  password: 'correct-horse-battery',
+};
+
+/** Creates the first owner through the real endpoint and returns the session. */
+export async function bootstrapOwner(t: TestApp): Promise<SessionBody> {
+  const res = await t.http().post('/v1/auth/bootstrap').send(OWNER).expect(201);
+  return res.body as SessionBody;
+}
+
+export const bearer = (session: { accessToken: string }) => ({
+  Authorization: `Bearer ${session.accessToken}`,
+});
+
+/** Signs in a member by email and password. */
+export async function loginAs(
+  t: TestApp,
+  email: string,
+  password: string,
+): Promise<SessionBody> {
+  const res = await t
+    .http()
+    .post('/v1/auth/login')
+    .send({ email, password })
+    .expect(200);
+  return res.body as SessionBody;
+}
+
+/** Creates a member as `admin`, accepts the invite, and returns their session. */
+export async function addMember(
+  t: TestApp,
+  admin: SessionBody,
+  member: {
+    name: string;
+    email: string;
+    role?: 'owner' | 'admin' | 'staff';
+    password?: string;
+  },
+): Promise<SessionBody> {
+  const created = await t
+    .http()
+    .post('/v1/staff')
+    .set(bearer(admin))
+    .send({
+      name: member.name,
+      email: member.email,
+      role: member.role ?? 'staff',
+    })
+    .expect(201);
+  const token = new URL(created.body.inviteUrl).searchParams.get('token');
+  const accepted = await t
+    .http()
+    .post('/v1/auth/invite/accept')
+    .send({
+      token,
+      password: member.password ?? 'member-password-1',
+      phone: '0509999999',
+    })
+    .expect(201);
+  return accepted.body as SessionBody;
+}

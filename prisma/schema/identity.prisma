@@ -1,0 +1,118 @@
+// Staff accounts, sessions (refresh tokens), password reset, Google Calendar credentials and push device tokens.
+
+enum StaffRole {
+  owner
+  admin
+  staff
+}
+
+enum PushPlatform {
+  web_push
+  apns
+  fcm
+}
+
+model Staff {
+  id                   String    @id @default(cuid(2))
+  email                String    @unique
+  emailVerified        Boolean   @default(false)
+  passwordHash         String
+  role                 StaffRole
+  name                 String
+  phone                String?
+  avatarKey            String?
+  active               Boolean   @default(true)
+  portfolioUrl         String?
+  bio                  String?
+  workHours            Json?
+  inviteTokenHash      String?   @unique
+  inviteTokenExpiresAt DateTime? @db.Timestamptz
+  inviteAcceptedAt     DateTime? @db.Timestamptz
+  createdAt            DateTime  @default(now()) @db.Timestamptz
+  updatedAt            DateTime  @updatedAt @db.Timestamptz
+
+  refreshTokens         RefreshToken[]
+  passwordResetTokens   PasswordResetToken[]
+  googleCredential      GoogleCredential?
+  deviceTokens          DeviceToken[]
+  assignedConversations Conversation[]
+  appointments          Appointment[]
+  primaryProjects       Project[]
+  sentMessages          Message[]
+  verifiedPayments      Payment[]
+  preferredWaitlist     WaitlistEntry[]
+  mcpConversations      McpConversation[]
+  deletionLogs          DeletionLog[]
+
+  @@map("staff")
+}
+
+/// Refresh tokens rotate on every use. A reused (already rotated) token revokes its whole family.
+model RefreshToken {
+  id        String    @id @default(cuid(2))
+  staffId   String
+  familyId  String
+  tokenHash String    @unique
+  expiresAt DateTime  @db.Timestamptz
+  revokedAt DateTime? @db.Timestamptz
+  userAgent String?
+  createdAt DateTime  @default(now()) @db.Timestamptz
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([staffId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid(2))
+  staffId   String
+  tokenHash String    @unique
+  expiresAt DateTime  @db.Timestamptz
+  usedAt    DateTime? @db.Timestamptz
+  createdAt DateTime  @default(now()) @db.Timestamptz
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([staffId])
+  @@map("password_reset_tokens")
+}
+
+/// Google Calendar OAuth credentials, one per staff member. Tokens are encrypted at rest
+/// (AES-GCM, key from ENCRYPTION_KEY) by the service; the columns hold ciphertext.
+model GoogleCredential {
+  id                   String    @id @default(cuid(2))
+  staffId              String    @unique
+  googleCalendarId     String?
+  accessToken          String?
+  refreshToken         String?
+  tokenExpiresAt       DateTime? @db.Timestamptz
+  scope                String?
+  googleAccountEmail   String?
+  googleAccountPicture String?
+  connectedAt          DateTime  @default(now()) @db.Timestamptz
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@map("google_credentials")
+}
+
+model DeviceToken {
+  id        String       @id @default(cuid(2))
+  staffId   String
+  platform  PushPlatform
+  /// Web Push endpoint URL, APNs device token or FCM registration token.
+  token     String       @unique
+  /// Web Push only.
+  p256dh    String?
+  authKey   String?
+  userAgent String?
+  createdAt DateTime     @default(now()) @db.Timestamptz
+  updatedAt DateTime     @updatedAt @db.Timestamptz
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([staffId])
+  @@map("device_tokens")
+}

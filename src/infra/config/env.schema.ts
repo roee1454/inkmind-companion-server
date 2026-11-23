@@ -1,0 +1,68 @@
+import { z } from 'zod';
+
+/** Every environment variable the server reads. Validated once at boot; a bad value stops startup. */
+export const envSchema = z.object({
+  NODE_ENV: z
+    .enum(['development', 'test', 'production'])
+    .default('development'),
+  PORT: z.coerce.number().int().positive().default(3000),
+  TZ: z.string().default('UTC'),
+  APP_URL: z.url(),
+
+  DATABASE_URL: z.string().min(1),
+  REDIS_URL: z.string().min(1),
+
+  JWT_SECRET: z.string().min(32),
+  ENCRYPTION_KEY: z
+    .string()
+    .refine(
+      (v) => Buffer.from(v, 'base64').length === 32,
+      'must be 32 bytes, base64-encoded',
+    ),
+
+  S3_ENDPOINT: z.url(),
+  S3_REGION: z.string().min(1),
+  S3_BUCKET: z.string().min(1),
+  S3_ACCESS_KEY: z.string().min(1),
+  S3_SECRET_KEY: z.string().min(1),
+  /** Where clients download from, when that differs from `S3_ENDPOINT` (e.g. the API reaches storage on a private
+   *  network name while apps use the public HTTPS domain). Signed links are made for this address. */
+  S3_PUBLIC_ENDPOINT: z.url().optional(),
+  /** Self-hosted S3 services (RustFS, MinIO) need path-style addressing; managed ones accept either. */
+  S3_FORCE_PATH_STYLE: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+
+  // Optional: universal links (iOS) and app links (Android) files. A route answers 404 until set.
+  APPLE_TEAM_ID: z.string().optional(),
+  IOS_BUNDLE_ID: z.string().optional(),
+  ANDROID_PACKAGE: z.string().optional(),
+  /** Comma-separated SHA-256 fingerprints of the Android signing certificates. */
+  ANDROID_CERT_SHA256: z.string().optional(),
+
+  /** Web Push (VAPID). Without the key pair, web push is skipped silently. Generate with `npx web-push generate-vapid-keys`. */
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().default('mailto:admin@inkmind.io'),
+
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USERNAME: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  SMTP_FROM_ADDRESS: z.string().optional(),
+  SMTP_FROM_NAME: z.string().default('Inkmind CRM'),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+export function validateEnv(raw: Record<string, unknown>): Env {
+  const parsed = envSchema.safeParse(raw);
+  if (!parsed.success) {
+    const issues = parsed.error.issues
+      .map((i) => `  ${i.path.join('.')}: ${i.message}`)
+      .join('\n');
+    throw new Error(`Invalid environment:\n${issues}`);
+  }
+  return parsed.data;
+}

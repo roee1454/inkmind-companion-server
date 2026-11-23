@@ -1,0 +1,149 @@
+import { Injectable } from '@nestjs/common';
+import { domainError } from '../../common/errors/domain-error.js';
+import type { Message } from '../../generated/prisma/client.js';
+import { EventsService } from '../../infra/events/events.service.js';
+import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { ObjectStorage } from '../../infra/storage/object-storage.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import type {
+  ConversationDto,
+  MessageDto,
+  MessagesPageDto,
+  MessagesQueryDto,
+  SeenResultDto,
+} from './conversations.dto.js';
+
+const notFound = () =>
+  domainError(404, 'conversation_not_found', 'השיחה לא נמצאה.');
+
+/** The inbox and the thread. Staff actions that talk to WhatsApp or move the bot arrive with the bot (P4). */
+@Injectable()
+export class ConversationsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: ObjectStorage,
+    private readonly notifications: NotificationsService,
+    private readonly events: EventsService,
+  ) {}
+
+  /** The inbox, newest message first; conversations that never had a message come last. */
+  async list(): Promise<ConversationDto[]> {
+    const [rows, unseen] = await Promise.all([
+      this.prisma.conversation.findMany({
+        orderBy: [
+          { lastMessageAt: { sort: 'desc', nulls: 'last' } },
+          { id: 'desc' },
+        ],
+        include: {
+          customer: { select: { name: true, phone: true, source: true } },
+        },
+      }),
+      this.prisma.message.groupBy({
+        by: ['conversationId'],
+        where: { seen: false, direction: 'inbound' },
+        _count: { _all: true },
+      }),
+    ]);
+    const unreadBy = new Map(
+      unseen.map((u) => [u.conversationId, u._count._all]),
+    );
+    return rows.map((c) => ({
+      id: c.id,
+      customerId: c.customerId,
+      customerName: c.customer.name ?? '',
+      customerPhone: c.customer.phone,
+      customerSource: c.customer.source,
+      status: c.status,
+      state: c.state,
+      staffCallReason: c.staffCallReason,
+      lastMessageAt: c.lastMessageAt?.toISOString() ?? null,
+      lastMessagePreview: c.lastMessagePreview ?? '',
+      lastMessageSender: c.lastMessageSender,
+      windowExpiresAt: c.whatsappWindowExpiresAt?.toISOString() ?? null,
+      unreadCount: unreadBy.get(c.id) ?? 0,
+      botTurnPhase: c.botTurnPhase,
+    }));
+  }
+
+  /** The newest `limit` messages, oldest first; `before` pages further back. */
+  async messages(
+    conversationId: string,
+    query: MessagesQueryDto,
+  ): Promise<MessagesPageDto> {
+    if (
+      !(await this.prisma.conversation.count({ where: { id: conversationId } }))
+    )
+      throw notFound();
+    let older = {};
+    if (query.before) {
+      const anchor = await this.prisma.message.findFirst({
+        where: { id: query.before, conversationId },
+        select: { id: true, timestamp: true },
+      });
+      if (!anchor)
+        throw domainError(
+          400,
+          'invalid_cursor',
+          'ההודעה שממנה נטען המשך אינה קיימת בשיחה.',
+        );
+      older = {
+        OR: [
+          { timestamp: { lt: anchor.timestamp } },
+          { timestamp: anchor.timestamp, id: { lt: anchor.id } },
+        ],
+      };
+    }
+    const rows = await this.prisma.message.findMany({
+      where: { conversationId, ...older },
+      orderBy: [{ timestamp: 'desc' }, { id: 'desc' }],
+      take: query.limit + 1,
+    });
+    const page = rows.slice(0, query.limit).reverse();
+    return {
+      messages: await Promise.all(page.map((m) => this.toMessageDto(m))),
+      hasMore: rows.length > query.limit,
+    };
+  }
+
+  /** Marks the customer's messages seen and reads the conversation's message notifications. */
+  async markSeen(conversationId: string): Promise<SeenResultDto> {
+    if (
+      !(await this.prisma.conversation.count({ where: { id: conversationId } }))
+    )
+      throw notFound();
+    const { count } = await this.prisma.message.updateMany({
+      where: { conversationId, seen: false, direction: 'inbound' },
+      data: { seen: true },
+    });
+    const readNotifications =
+      await this.notifications.markConversationMessagesRead(conversationId);
+    if (count > 0)
+      this.events.emit({ type: 'conversation.updated', conversationId });
+    return { readNotifications };
+  }
+
+  unseenCount(): Promise<number> {
+    return this.prisma.message.count({
+      where: { seen: false, direction: 'inbound' },
+    });
+  }
+
+  private async toMessageDto(m: Message): Promise<MessageDto> {
+    return {
+      id: m.id,
+      direction: m.direction,
+      senderType: m.senderType,
+      type: m.type,
+      body: m.body ?? '',
+      mediaUrl: m.mediaKey ? await this.storage.signedUrl(m.mediaKey) : null,
+      status: m.status,
+      timestamp: m.timestamp.toISOString(),
+      replyToWamid: m.replyToWamid,
+      errorDetail: m.errorDetail,
+      seen: m.seen,
+      mediaCategory: m.mediaCategory,
+      whatsappMessageId: m.whatsappMessageId,
+      appointmentId: m.appointmentId,
+    };
+  }
+}

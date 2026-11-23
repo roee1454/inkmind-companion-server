@@ -1,0 +1,124 @@
+import { SETTINGS_DEFAULTS } from '../src/modules/settings/settings.defaults.js';
+import {
+  createTestApp,
+  resetDatabase,
+  type TestApp,
+} from './helpers/test-app.js';
+
+/**
+ * The rules the database enforces by itself, tried with direct writes that bypass every service.
+ * (A CHECK accepts NULL, so each constraint is tested with the NULL case too.)
+ */
+describe('Database invariants (e2e)', () => {
+  let t: TestApp;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+  });
+  beforeEach(() => resetDatabase(t));
+  afterAll(() => t.close());
+
+  const customer = () =>
+    t.prisma.customer.create({ data: { phone: '0501234567' } });
+
+  it('a completed session or touch-up needs a final price or an explicit waiver', async () => {
+    const c = await customer();
+    const base = { customerId: c.id, startTime: new Date() };
+    for (const kind of ['session', 'touch_up'] as const) {
+      await expect(
+        t.prisma.appointment.create({
+          data: { ...base, kind, status: 'completed' },
+        }),
+      ).rejects.toThrow();
+      await expect(
+        t.prisma.appointment.create({
+          data: {
+            ...base,
+            kind,
+            status: 'completed',
+            finalPrice: null,
+            chargeWaived: false,
+          },
+        }),
+      ).rejects.toThrow();
+    }
+    await t.prisma.appointment.create({
+      data: { ...base, kind: 'session', status: 'completed', finalPrice: 800 },
+    });
+    await t.prisma.appointment.create({
+      data: {
+        ...base,
+        kind: 'touch_up',
+        status: 'completed',
+        chargeWaived: true,
+      },
+    });
+    await t.prisma.appointment.create({
+      data: { ...base, kind: 'session', status: 'pending' },
+    });
+  });
+
+  it('a consultation completes without a price', async () => {
+    const c = await customer();
+    await t.prisma.appointment.create({
+      data: {
+        customerId: c.id,
+        startTime: new Date(),
+        kind: 'consultation',
+        status: 'completed',
+      },
+    });
+  });
+
+  it('a project quote range is ordered', async () => {
+    const c = await customer();
+    await expect(
+      t.prisma.project.create({
+        data: { customerId: c.id, quoteMin: 900, quoteMax: 500 },
+      }),
+    ).rejects.toThrow();
+    await t.prisma.project.create({
+      data: { customerId: c.id, quoteMin: 500, quoteMax: 900 },
+    });
+    await t.prisma.project.create({
+      data: { customerId: c.id, quoteMin: 500 },
+    });
+  });
+
+  it('a required deposit has an amount above zero, also when the amount is missing', async () => {
+    const row = await t.prisma.settings.create({ data: SETTINGS_DEFAULTS });
+    const set = (data: object) =>
+      t.prisma.settings.update({ where: { id: row.id }, data });
+    await expect(set({ depositRequired: true })).rejects.toThrow();
+    await expect(
+      set({ depositRequired: true, depositAmount: 0 }),
+    ).rejects.toThrow();
+    await set({ depositRequired: true, depositAmount: 200 });
+  });
+
+  it('there is only ever one settings row', async () => {
+    await t.prisma.settings.create({ data: SETTINGS_DEFAULTS });
+    await expect(
+      t.prisma.settings.create({ data: SETTINGS_DEFAULTS }),
+    ).rejects.toThrow();
+  });
+
+  it('a customer with payment history cannot be deleted (payments are never cascaded away)', async () => {
+    const c = await customer();
+    const project = await t.prisma.project.create({
+      data: { customerId: c.id },
+    });
+    await t.prisma.payment.create({
+      data: {
+        projectId: project.id,
+        kind: 'deposit',
+        method: 'bit',
+        amount: 200,
+        status: 'verified',
+      },
+    });
+    await expect(
+      t.prisma.customer.delete({ where: { id: c.id } }),
+    ).rejects.toThrow();
+  });
+});

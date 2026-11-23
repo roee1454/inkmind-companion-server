@@ -1,0 +1,35 @@
+// Append-only log of state changes across conversations, appointments, projects and payments.
+
+enum StateEntity {
+  appointments
+  projects
+  conversations
+  payments
+}
+
+enum TransitionOutcome {
+  APPLIED
+  REJECTED
+}
+
+/// Append-only log of every state change (conversations, appointments, projects, payments) and of
+/// rejected conversation moves. Polymorphic on purpose: no FK, so rows outlive the entity.
+model StateTransition {
+  id        String            @id @default(cuid(2))
+  entity    StateEntity
+  entityId  String
+  from      String?
+  to        String
+  outcome   TransitionOutcome @default(APPLIED)
+  /// Machine event that caused the change (e.g. `deposit_verified`); null for rows without one.
+  /// See docs/state-machines.md. `reason` stays as a free-text note.
+  event     String?
+  actor     String?
+  reason    String?
+  meta      Json?
+  createdAt DateTime          @default(now()) @db.Timestamptz
+
+  @@index([entity, entityId, createdAt])
+  @@index([createdAt])
+  @@map("state_transitions")
+}

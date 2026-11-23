@@ -1,0 +1,127 @@
+// Appointments (consultations, sessions, touch-ups) and the waitlist for freed slots.
+
+enum AppointmentStatus {
+  pending
+  confirmed
+  cancelled
+  completed
+  no_show
+}
+
+enum AppointmentType {
+  tattoo
+  sketch
+}
+
+enum AppointmentKind {
+  consultation
+  session
+  touch_up
+}
+
+enum AppointmentSource {
+  ai_bot
+  staff_manual
+}
+
+enum GoogleSyncStatus {
+  synced
+  pending
+  push_failed
+}
+
+enum CancelledBy {
+  customer
+  studio
+  system
+}
+
+model Appointment {
+  id                       String             @id @default(cuid(2))
+  customerId               String
+  staffId                  String?
+  projectId                String?
+  startTime                DateTime           @db.Timestamptz
+  durationMinutes          Int?
+  status                   AppointmentStatus  @default(pending)
+  type                     AppointmentType    @default(tattoo)
+  kind                     AppointmentKind?
+  source                   AppointmentSource?
+  slotConfirmed            Boolean            @default(false)
+  isException              Boolean            @default(false)
+  customerNameOverride     String?
+  customerPhoneOverride    String?
+  tattooDescription        String?
+  notes                    String?
+  referenceImages          Json?
+  priceMin                 Int?
+  priceMax                 Int?
+  finalPrice               Int?
+  chargeWaived             Boolean            @default(false)
+  depositAmount            Int?
+  paymentReceiptUrl        String?
+  googleEventId            String?
+  googleSyncStatus         GoogleSyncStatus?
+  reminder24hSentAt        DateTime?          @db.Timestamptz
+  npsSentAt                DateTime?          @db.Timestamptz
+  npsScore                 Int?
+  lifecycleSent            Json?
+  healthDeclarationSigned  Boolean            @default(false)
+  healthDeclarationDate    DateTime?          @db.Timestamptz
+  healthDeclarationUrl     String?
+  healthDeclarationAnswers Json?
+  statusChangedAt          DateTime?          @db.Timestamptz
+  confirmedAt              DateTime?          @db.Timestamptz
+  completedAt              DateTime?          @db.Timestamptz
+  cancelledAt              DateTime?          @db.Timestamptz
+  cancelledBy              CancelledBy?
+  createdAt                DateTime           @default(now()) @db.Timestamptz
+  updatedAt                DateTime           @updatedAt @db.Timestamptz
+
+  customer        Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  staff           Staff?          @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  project         Project?        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  messages        Message[]
+  payments        Payment[]
+  waitlistCurrent WaitlistEntry[] @relation("WaitlistCurrent")
+  waitlistOffered WaitlistEntry[] @relation("WaitlistOffered")
+
+  @@index([startTime])
+  @@index([customerId])
+  @@index([projectId])
+  @@index([staffId, startTime])
+  @@index([status, startTime])
+  @@map("appointments")
+}
+
+enum WaitlistStatus {
+  watching
+  offered
+  customer_accepted
+  customer_declined
+  booked
+  cancelled
+  expired
+}
+
+model WaitlistEntry {
+  id                   String            @id @default(cuid(2))
+  customerId           String
+  currentAppointmentId String?
+  preferredStaffId     String?
+  notBefore            DateTime?         @db.Timestamptz
+  status               WaitlistStatus    @default(watching)
+  offeredAppointmentId String?
+  source               AppointmentSource
+  notes                String?
+  createdAt            DateTime          @default(now()) @db.Timestamptz
+  updatedAt            DateTime          @updatedAt @db.Timestamptz
+
+  customer           Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  currentAppointment Appointment? @relation("WaitlistCurrent", fields: [currentAppointmentId], references: [id], onDelete: SetNull)
+  offeredAppointment Appointment? @relation("WaitlistOffered", fields: [offeredAppointmentId], references: [id], onDelete: SetNull)
+  preferredStaff     Staff?       @relation(fields: [preferredStaffId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@map("waitlist_entries")
+}

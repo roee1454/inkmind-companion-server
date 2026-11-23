@@ -1,0 +1,14 @@
+import { Module } from '@nestjs/common';
+import { NotificationsModule } from '../notifications/notifications.module.js';
+import { SchedulingCoreModule } from '../scheduling/scheduling-core.module.js';
+import { SettingsModule } from '../settings/settings.module.js';
+import { AppointmentsController } from './appointments.controller.js';
+import { AppointmentsService } from './appointments.service.js';
+
+@Module({
+  imports: [SchedulingCoreModule, NotificationsModule, SettingsModule],
+  controllers: [AppointmentsController],
+  providers: [AppointmentsService],
+  exports: [AppointmentsService],
+})
+export class AppointmentsModule {}

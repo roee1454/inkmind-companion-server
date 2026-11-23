@@ -1,0 +1,166 @@
+old_test	status	note
+tests/components/avatar.test.tsx	companion	UI component or hook test
+tests/components/design-system.test.tsx	companion	UI component or hook test
+tests/components/empty-state.test.tsx	companion	UI component or hook test
+tests/components/field.test.tsx	companion	UI component or hook test
+tests/components/icon-registry.test.tsx	companion	UI component or hook test
+tests/components/icon.test.tsx	companion	UI component or hook test
+tests/components/pagination.test.tsx	companion	UI component or hook test
+tests/components/search-input.test.tsx	companion	UI component or hook test
+tests/components/toast.test.tsx	companion	UI component or hook test
+tests/components/typography.test.tsx	companion	UI component or hook test
+tests/config/studio-config.test.ts	ported	defaults asserted in settings e2e; schema and artistColor belong to the old config/UI
+tests/features/analytics/server/analytics.test.ts	pending:P4	analytics reads the conversation funnel and tattoo_info; ported with the state machine
+tests/features/analytics/utils/attribution.test.ts	pending:P4	with analytics
+tests/features/analytics/utils/styles.test.ts	pending:P4	with analytics
+tests/features/calendar/appointment-card.test.tsx	companion	UI test
+tests/features/calendar/appointment-status.test.ts	companion	status labels and badge classes are UI
+tests/features/calendar/appointment-transitions.test.ts	ported	appointment.rules.spec.ts (attribution, canChangeAppointmentStatus)
+tests/features/calendar/appointment-validation.test.ts	companion	calendar form step validation is UI
+tests/features/calendar/appointment-visual.test.ts	companion	card visuals are UI
+tests/features/calendar/calendar-view.test.ts	companion	calendar grid is UI
+tests/features/calendar/date-utils.test.ts	companion	calendar grid date helpers are UI; the API carries ISO instants
+tests/features/calendar/overlap-layout.test.ts	companion	column layout of overlapping cards is UI
+tests/features/calendar/price-quote.test.ts	pending:P4	quoteTargetState belongs to the price quote and state machine
+tests/features/calendar/project-position.test.ts	ported	project-position.rules.spec.ts; appointmentKindLabel is a UI label (companion)
+tests/features/calendar/server/bot-appointments.test.ts	pending:P4	bot holds and availability
+tests/features/calendar/server/calendar-disconnect.test.ts	pending:P5	Google Calendar disconnect
+tests/features/calendar/server/calendar-rbac.test.ts	ported	"lets an artist edit only their own or unassigned appointments" in test/appointments.e2e-spec.ts and the delete permissions in test/database.e2e-spec.ts
+tests/features/calendar/server/cluster5-calendar-policy.test.ts	pending:P4	bot calendar policy
+tests/features/calendar/server/multi-appointment-scoping.test.ts	pending:P4	bot appointment scoping
+tests/features/calendar/server/sketch-consultation.test.ts	pending:P4	bot consultation flow
+tests/features/calendar/staff-schedule.test.ts	companion	schedule rows are UI
+tests/features/calendar/utils/follow-up.test.ts	pending:P4	follow-up messages of the bot and lifecycle
+tests/features/calendar/utils/price-quote-message.test.ts	pending:P4	price quote wording, ported with the quote
+tests/features/conversations/conversations-redesign.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/conversations/server/cluster6-state-machine-sync.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/conversations/server/cluster7-whatsapp-media.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/conversations/server/health-declaration-actions.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/conversations/server/realtime-and-notifications.test.ts	dropped	tested the PocketBase session pipeline and browser client; replaced by test/events.e2e-spec.ts and the auth tests
+tests/features/conversations/server/resume-bot.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/conversations/server/returning-customer-flow.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/conversations/server/state-machine.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/conversations/server/webhook-notifications.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/conversations/thread-action.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/conversations/utils/after-cancellation.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/conversations/utils/format.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/conversations/utils/inbound-routing.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/conversations/utils/state-drift.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/customers/customer-list.test.ts	ported	search and name sort in customers.rules.spec.ts and test/customers.e2e-spec.ts; summarizeCustomerProjects and lifecycleCounts are client-side aggregation (companion)
+tests/features/customers/customer-overview.test.ts	ported	customer-overview.rules.spec.ts and test/customer-overview.e2e-spec.ts
+tests/features/customers/lifecycle.test.ts	ported	customer-lifecycle.rules.spec.ts (same cases) and the lifecycle cases in test/customers.e2e-spec.ts
+tests/features/dashboard/home.test.ts	companion	UI logic
+tests/features/database/utils/delete-messages.test.ts	companion	wording of the delete dialog is UI
+tests/features/database/utils/integrity-codes.test.ts	dropped	integrity violations are stable problem+json codes now (project_customer_mismatch, completion_requires_final_price, ...), no message parsing
+tests/features/database/utils/relation-graph.test.ts	ported	relation-graph.rules.spec.ts, on foreign keys instead of PocketBase relation fields
+tests/features/health-declaration/server/health-declaration.test.ts	pending:P5	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/health-declaration/utils/health-alerts.test.ts	pending:P5	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/invite/inviteUiStore.test.ts	companion	invite wizard UI store
+tests/features/lifecycle/server/lifecycle-service.test.ts	pending:P5	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/lifecycle/utils/lifecycle-messages.test.ts	pending:P5	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/lifecycle/utils/lifecycle-rules.test.ts	pending:P5	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/mcp-assistant/server/approval.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/mcp-assistant/server/cluster8.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/mcp-assistant/server/prompts.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/mcp-assistant/server/tool-registration.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/mcp-assistant/server/tool-servers/analytics.server.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/mcp-assistant/server/tool-servers/calendar.server.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/mcp-assistant/server/tool-servers/customers.server.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/mcp-assistant/server/tool-servers/messaging.server.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/mcp-assistant/server/tool-servers/payments.server.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/mcp-assistant/server/tool-servers/projects.server.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/mcp-assistant/server/tool-servers/staff.server.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/mcp-assistant/server/tool-servers/waitlist.server.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/mcp-assistant/server/waitlist-matcher.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/notifications/notification-helpers.test.ts	companion	date grouping, time formatting and tone classes are UI; the link and unread rules are covered by test/notifications.e2e-spec.ts
+tests/features/notifications/web-push-utils.test.ts	companion	browser-side subscription helpers (urlBase64ToUint8Array, iOS detection)
+tests/features/notifications/web-push.server.test.ts	ported	web-push.sender.spec.ts, push.service.spec.ts and test/devices.e2e-spec.ts
+tests/features/onboarding/onboarding-steps.test.ts	companion	wizard steps (server gaps use the same step numbers 1 to 4)
+tests/features/onboarding/onboarding-validations.test.ts	ported	deposit rules in policy.dto.spec.ts and settings e2e; navigation and invite store are UI (companion)
+tests/features/onboarding/onboardingUiStore.test.ts	companion	onboarding UI store
+tests/features/onboarding/team-step.test.ts	ported	schemas in staff.dto.spec.ts; step navigation is UI (companion)
+tests/features/payments/balance.test.ts	ported	balance.rules.spec.ts (computeProjectBalance); balanceAfterClosing and needsCloseOut are close-dialog previews (companion)
+tests/features/payments/closing.test.ts	companion	suggestedCollection and defaultIsLastSession are close-dialog suggestions computed on the client from GET /projects/:id/finance
+tests/features/projects/active-project.test.ts	ported	active-project.rules.spec.ts
+tests/features/projects/board.test.ts	companion	board columns and card facts are UI
+tests/features/projects/booking.test.ts	companion	booking form defaults are UI
+tests/features/projects/panel.test.ts	companion	panel summary is UI
+tests/features/projects/pipeline.test.ts	ported	pipeline.rules.spec.ts (buildPipeline); daysInStage and quote/slot formatting are UI (companion)
+tests/features/projects/project-draft.test.ts	companion	form draft state is UI
+tests/features/projects/project-facts.test.ts	companion	panel facts are UI
+tests/features/projects/project-stage-rule.test.ts	ported	project-stage.rules.spec.ts (the rule is TypeScript now, not a PocketBase hook file)
+tests/features/projects/utils/project-choice.test.ts	companion	default project choice in the booking form is UI
+tests/features/settings/ai/ai-tab.test.ts	ported	policy and AI schemas in policy.dto.spec.ts and ai-settings.dto.spec.ts; sub-tab navigation is UI (companion)
+tests/features/settings/closures/closure-sorting.test.ts	companion	client-side grouping and sorting of closures
+tests/features/settings/navigation.test.ts	companion	navigation
+tests/features/settings/system/system-tab.test.ts	dropped	backups are handled by Dokploy
+tests/features/settings/team/team-tab.test.ts	ported	schemas in staff.dto.spec.ts and auth.dto.spec.ts; invite URL in app-links.service.spec.ts; summarizeWorkingHours is UI (companion)
+tests/hooks/useDebounce.test.ts	companion	UI component or hook test
+tests/hooks/useDragToDismiss.test.ts	companion	UI component or hook test
+tests/integration/after-appointment.test.ts	pending:P4	PocketBase integration test; port against Postgres
+tests/integration/appointment-lifecycle.test.ts	ported	"status changes" and "rescheduling" in test/appointments.e2e-spec.ts
+tests/integration/booking-scope.test.ts	pending:P4	PocketBase integration test; port against Postgres
+tests/integration/conversation-preview.test.ts	ported	conversation-preview.rules.spec.ts and the recording tests in test/conversations.e2e-spec.ts
+tests/integration/conversation-state.test.ts	pending:P4	PocketBase integration test; port against Postgres
+tests/integration/data-integrity.test.ts	ported	test/database.e2e-spec.ts (customer, appointment, conversation deletes, outbox, waitlist, rollback); staff and last owner in test/staff.e2e-spec.ts
+tests/integration/delete-entity.test.ts	ported	preview and delete in test/database.e2e-spec.ts; the outbox drain (backoff, retries) is P5
+tests/integration/inbound-routing.test.ts	pending:P4	PocketBase integration test; port against Postgres
+tests/integration/lifecycle.test.ts	pending:P5	PocketBase integration test; port against Postgres
+tests/integration/payments.test.ts	ported	test/payments.e2e-spec.ts and the deposit ledger case in test/appointments.e2e-spec.ts
+tests/integration/project-booking.test.ts	pending:P4	bot holds into inquiry projects
+tests/integration/project-lifecycle.test.ts	pending:P5	PocketBase integration test; port against Postgres
+tests/integration/project-milestones.test.ts	ported	"milestones" in test/projects.e2e-spec.ts
+tests/integration/project-nps.test.ts	pending:P5	PocketBase integration test; port against Postgres
+tests/integration/project-panel.test.ts	ported	"panel" and "lists" in test/projects.e2e-spec.ts
+tests/integration/project-policy.test.ts	ported	test/settings.e2e-spec.ts (round trip, defaults, invalid option)
+tests/integration/project-prompt-context.test.ts	pending:P4	PocketBase integration test; port against Postgres
+tests/integration/project-stage.test.ts	ported	"stage" in test/projects.e2e-spec.ts and the re-derive on delete in test/database.e2e-spec.ts
+tests/integration/projects-backfill.test.ts	pending:P6	PocketBase integration test; port against Postgres
+tests/integration/projects.test.ts	ported	"booking" in test/appointments.e2e-spec.ts, "changing the customer" and the project delete cascade in test/database.e2e-spec.ts
+tests/integration/reconciler.test.ts	pending:P4	PocketBase integration test; port against Postgres
+tests/integration/setup/env.setup.ts	dropped	PocketBase test process; replaced by test/global-setup.ts
+tests/integration/setup/hooks/zz_test_failpoints.pb.js	dropped	failpoints replaced by temporary CHECK constraints in the rollback tests
+tests/integration/setup/pocketbase-process.ts	dropped	PocketBase test process; replaced by test/global-setup.ts
+tests/integration/setup/pocketbase.global-setup.ts	dropped	PocketBase test process; replaced by test/global-setup.ts
+tests/integration/zz-reset-data.test.ts	dropped	resetData is replaced by seed and CLI scripts
+tests/integrations/ai/agent-history.test.ts	pending:P4	bot, WhatsApp and AI engine
+tests/integrations/ai/bot-scenarios.test.ts	pending:P4	bot, WhatsApp and AI engine
+tests/integrations/ai/engine/deterministic-templates.test.ts	pending:P4	bot, WhatsApp and AI engine
+tests/integrations/ai/model/defaults.test.ts	pending:P4	bot, WhatsApp and AI engine
+tests/integrations/ai/model/generation-params.test.ts	pending:P4	bot, WhatsApp and AI engine
+tests/integrations/ai/prompts.test.ts	pending:P4	bot, WhatsApp and AI engine
+tests/integrations/ai/prompts/project-context.test.ts	pending:P4	bot, WhatsApp and AI engine
+tests/integrations/ai/tools/booking-scope.test.ts	pending:P4	bot, WhatsApp and AI engine
+tests/integrations/ai/tools/cluster3-security.test.ts	pending:P4	bot, WhatsApp and AI engine
+tests/integrations/ai/tools/datetime.server.test.ts	pending:P4	bot, WhatsApp and AI engine
+tests/integrations/ai/tools/fact-guards.test.ts	pending:P4	bot, WhatsApp and AI engine
+tests/integrations/audio/server/groq-whisper.test.ts	pending:P4	bot, WhatsApp and AI engine
+tests/integrations/google-calendar/server/google-sync.test.ts	pending:P5	Google Calendar and background jobs
+tests/integrations/whatsapp-cloud-api/whatsapp-cloud-api.test.ts	pending:P4	bot, WhatsApp and AI engine
+tests/lib/async-lock.test.ts	pending:P4	shared pure library; copy with its test
+tests/lib/cancellation-policy.test.ts	pending:P4	customer cancellation policy text, with the bot and price quote
+tests/lib/clock-jump.test.ts	pending:P5	shared pure library; copy with its test
+tests/lib/debounce-scheduler.test.ts	pending:P4	shared pure library; copy with its test
+tests/lib/phone.test.ts	ported	src/common/phone/phone.spec.ts (same cases)
+tests/lib/pocketbase-error.test.ts	dropped	PocketBase error formatting
+tests/lib/project-policy.test.ts	ported	resolveProjectPolicy cases in project-policy.rules.spec.ts; read/toSettingsRecord tests dropped (PocketBase empty-value encoding)
+tests/lib/query-keys.test.ts	companion	client query keys
+tests/lib/sanitization.test.ts	ported	src/common/text/sanitization.spec.ts (same cases)
+tests/lib/server-urls.test.ts	ported	app-links.service.spec.ts; the request-header and localhost fallbacks were dropped on purpose (APP_URL is required)
+tests/lib/stale-reference.test.ts	dropped	the TanStack error-code convention; a missing record is a 404 with a stable code
+tests/lib/time-intervals.test.ts	pending:P4	availability math, with the bot
+tests/lib/timezone.test.ts	pending:P4	availability math, with the bot
+tests/lib/working-hours.test.ts	pending:P4	availability math, with the bot
+tests/routes/api/internal.appointment-sync.test.ts	dropped	internal.appointment-sync and internal.appointment-freed are superseded by direct service calls (docs/migration-plan.md §9)
+tests/routes/api/internal.lifecycle-tick.test.ts	pending:P5	Google Calendar and background jobs
+tests/routes/api/staff-google-calendar-connect.test.ts	pending:P5	Google Calendar and background jobs
+tests/routes/api/whatsapp-webhook.test.ts	pending:P4	bot, WhatsApp and AI engine
+tests/scripts/ds/fixtures/icons/basic.input.txt	dropped	old design-system codemod for the TanStack UI, not part of the server
+tests/scripts/ds/fixtures/icons/basic.output.txt	dropped	old design-system codemod for the TanStack UI, not part of the server
+tests/scripts/ds/fixtures/icons/partial.input.txt	dropped	old design-system codemod for the TanStack UI, not part of the server
+tests/scripts/ds/fixtures/icons/partial.output.txt	dropped	old design-system codemod for the TanStack UI, not part of the server
+tests/scripts/ds/fixtures/icons/references.input.txt	dropped	old design-system codemod for the TanStack UI, not part of the server
+tests/scripts/ds/fixtures/icons/references.output.txt	dropped	old design-system codemod for the TanStack UI, not part of the server
+tests/scripts/ds/fixtures/icons/sizes-and-tones.input.txt	dropped	old design-system codemod for the TanStack UI, not part of the server
+tests/scripts/ds/fixtures/icons/sizes-and-tones.output.txt	dropped	old design-system codemod for the TanStack UI, not part of the server
+tests/scripts/ds/icons-codemod.test.ts	dropped	old design-system codemod for the TanStack UI, not part of the server

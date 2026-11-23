@@ -1,0 +1,12 @@
+/**
+ * Where uploaded files live. The app depends on this, not on S3, so tests use an in-memory
+ * implementation and the real one can be swapped without touching modules.
+ */
+export abstract class ObjectStorage {
+  abstract put(key: string, body: Buffer, contentType: string): Promise<void>;
+  abstract delete(key: string): Promise<void>;
+  /** A time-limited GET link. The object stays private; the link is the only way to read it. */
+  abstract signedUrl(key: string, ttlSeconds?: number): Promise<string>;
+}
+
+export const DEFAULT_SIGNED_URL_TTL_SECONDS = 60 * 60;

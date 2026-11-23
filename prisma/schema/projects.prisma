@@ -1,0 +1,55 @@
+// Projects: one piece of work for a customer, spanning consultation, quote and sessions. `stage` is derived.
+
+enum ProjectStage {
+  inquiry
+  consultation_scheduled
+  consultation_done
+  quoted
+  booked
+  in_progress
+  completed
+  lost
+}
+
+enum LostReason {
+  price
+  no_response
+  chose_other_studio
+  customer_cancelled
+  no_show
+  other
+}
+
+model Project {
+  id                String       @id @default(cuid(2))
+  customerId        String
+  title             String?
+  description       String?
+  primaryStaffId    String?
+  /// Derived by ProjectStageService, never written directly.
+  stage             ProjectStage @default(inquiry)
+  stageChangedAt    DateTime?    @db.Timestamptz
+  lostReason        LostReason?
+  lostNote          String?
+  lostAt            DateTime?    @db.Timestamptz
+  completedAt       DateTime?    @db.Timestamptz
+  quoteMin          Int?
+  quoteMax          Int?
+  quoteSentAt       DateTime?    @db.Timestamptz
+  estimatedSessions Int?
+  npsScore          Int?
+  lifecycleSent     Json?
+  createdAt         DateTime     @default(now()) @db.Timestamptz
+  updatedAt         DateTime     @updatedAt @db.Timestamptz
+
+  customer     Customer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  primaryStaff Staff?         @relation(fields: [primaryStaffId], references: [id], onDelete: SetNull)
+  appointments Appointment[]
+  payments     Payment[]
+  activeIn     Conversation[] @relation("ActiveProject")
+
+  @@index([customerId])
+  @@index([stage])
+  @@index([customerId, stage])
+  @@map("projects")
+}

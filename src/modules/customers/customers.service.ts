@@ -1,0 +1,212 @@
+import { Injectable } from '@nestjs/common';
+import { isAdminRole, type AuthUser } from '../../common/auth/auth-user.js';
+import { domainError } from '../../common/errors/domain-error.js';
+import { toCanonicalE164Phone } from '../../common/phone/phone.js';
+import { Prisma, type Customer } from '../../generated/prisma/client.js';
+import { EventsService } from '../../infra/events/events.service.js';
+import { isUniqueViolation } from '../../infra/prisma/prisma-errors.js';
+import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { CustomerLifecycleService } from './customer-lifecycle.service.js';
+import type {
+  CustomerDto,
+  CustomerListDto,
+  CreateCustomerDto,
+  CustomersQueryDto,
+  UpdateCustomerDto,
+} from './customers.dto.js';
+import { decodeCursor, encodeCursor } from '../../common/pagination/cursor.js';
+import { matchesCustomerSearch, sortByName } from './customers.rules.js';
+import type { CustomerLifecycle } from './customer-lifecycle.rules.js';
+
+type CustomerFields = Partial<
+  Omit<Prisma.CustomerUncheckedCreateInput, 'id' | 'createdAt' | 'updatedAt'>
+>;
+
+const phoneTaken = () =>
+  domainError(
+    409,
+    'phone_taken',
+    'מספר טלפון כבר קיים במערכת (חייב להיות ייחודי).',
+  );
+const notFound = () => domainError(404, 'customer_not_found', 'הלקוח לא נמצא.');
+const blank = (value: string | null | undefined): string | null =>
+  value?.trim() || null;
+
+@Injectable()
+export class CustomersService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly lifecycle: CustomerLifecycleService,
+    private readonly events: EventsService,
+  ) {}
+
+  /**
+   * Admins see every customer; an artist sees the customers they talk to or have an appointment with.
+   * Plain `recent` listing pages by keyset; searching or sorting by name works on the whole visible set
+   * (a studio's customer list is small) and pages by offset, so phone search keeps the old app's rules.
+   */
+  async list(
+    query: CustomersQueryDto,
+    actor: AuthUser,
+  ): Promise<CustomerListDto> {
+    const where: Prisma.CustomerWhereInput = {
+      AND: [
+        this.visibleTo(actor),
+        query.updatedSince
+          ? { updatedAt: { gt: new Date(query.updatedSince) } }
+          : {},
+      ],
+    };
+
+    if (!query.q && query.sort === 'recent') {
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      if (query.cursor && !after)
+        throw domainError(400, 'invalid_cursor', 'מצביע העמוד אינו תקין.');
+      const rows = await this.prisma.customer.findMany({
+        where: after
+          ? {
+              AND: [
+                where,
+                {
+                  OR: [
+                    { updatedAt: { lt: after.updatedAt } },
+                    { updatedAt: after.updatedAt, id: { lt: after.id } },
+                  ],
+                },
+              ],
+            }
+          : where,
+        orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+        take: query.limit + 1,
+      });
+      const page = rows.slice(0, query.limit);
+      const last = page.at(-1);
+      return {
+        items: await this.toDtos(page),
+        nextCursor:
+          rows.length > query.limit && last
+            ? encodeCursor(last.updatedAt, last.id)
+            : null,
+      };
+    }
+
+    const all = await this.prisma.customer.findMany({
+      where,
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+    });
+    const matching = all.filter((c) => matchesCustomerSearch(c, query.q ?? ''));
+    const ordered = query.sort === 'name' ? sortByName(matching) : matching;
+    const offset = query.cursor ? Number.parseInt(query.cursor, 10) : 0;
+    if (!Number.isInteger(offset) || offset < 0)
+      throw domainError(400, 'invalid_cursor', 'מצביע העמוד אינו תקין.');
+    const page = ordered.slice(offset, offset + query.limit);
+    return {
+      items: await this.toDtos(page),
+      nextCursor:
+        offset + query.limit < ordered.length
+          ? String(offset + query.limit)
+          : null,
+    };
+  }
+
+  async get(id: string, actor: AuthUser): Promise<CustomerDto> {
+    const row = await this.prisma.customer.findFirst({
+      where: { AND: [{ id }, this.visibleTo(actor)] },
+    });
+    if (!row) throw notFound();
+    return (await this.toDtos([row]))[0]!;
+  }
+
+  async create(dto: CreateCustomerDto): Promise<CustomerDto> {
+    const row = await this.prisma.customer
+      .create({
+        data: { ...this.toData(dto), phone: toCanonicalE164Phone(dto.phone) },
+      })
+      .catch(rethrowPhoneTaken);
+    this.events.emit({ type: 'customer.updated', customerId: row.id });
+    return (await this.toDtos([row]))[0]!;
+  }
+
+  async update(
+    id: string,
+    dto: UpdateCustomerDto,
+    actor: AuthUser,
+  ): Promise<CustomerDto> {
+    await this.get(id, actor);
+    const row = await this.prisma.customer
+      .update({ where: { id }, data: this.toData(dto) })
+      .catch(rethrowPhoneTaken);
+    this.events.emit({ type: 'customer.updated', customerId: id });
+    return (await this.toDtos([row]))[0]!;
+  }
+
+  private visibleTo(actor: AuthUser): Prisma.CustomerWhereInput {
+    return isAdminRole(actor.role)
+      ? {}
+      : {
+          OR: [
+            { conversation: { assignedStaffId: actor.id } },
+            { appointments: { some: { staffId: actor.id } } },
+          ],
+        };
+  }
+
+  /** Empty text becomes null; fields left out stay as they are. Used for both create and update. */
+  private toData(dto: CreateCustomerDto | UpdateCustomerDto): CustomerFields {
+    return {
+      phone:
+        dto.phone === undefined ? undefined : toCanonicalE164Phone(dto.phone),
+      name: dto.name === undefined ? undefined : blank(dto.name),
+      email: dto.email === undefined ? undefined : blank(dto.email),
+      source: dto.source === undefined ? undefined : blank(dto.source),
+      isVip: dto.isVip,
+      healthDeclarationSigned: dto.healthDeclarationSigned,
+      healthDeclarationDate:
+        dto.healthDeclarationDate === undefined
+          ? undefined
+          : dto.healthDeclarationDate
+            ? new Date(dto.healthDeclarationDate)
+            : null,
+      healthDeclarationUrl:
+        dto.healthDeclarationUrl === undefined
+          ? undefined
+          : blank(dto.healthDeclarationUrl),
+      allergies: dto.allergies === undefined ? undefined : blank(dto.allergies),
+      medicalNotes:
+        dto.medicalNotes === undefined ? undefined : blank(dto.medicalNotes),
+      healthDeclarationAnswers:
+        dto.healthDeclarationAnswers === null
+          ? Prisma.DbNull
+          : dto.healthDeclarationAnswers,
+    };
+  }
+
+  private async toDtos(rows: Customer[]): Promise<CustomerDto[]> {
+    const lifecycles: Map<string, CustomerLifecycle> =
+      await this.lifecycle.loadFor(rows.map((r) => r.id));
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      phone: row.phone,
+      email: row.email,
+      source: row.source,
+      isVip: row.isVip,
+      chatId: row.whatsappChatId,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+      lifecycle: lifecycles.get(row.id) ?? 'lead',
+      healthDeclarationSigned: row.healthDeclarationSigned,
+      healthDeclarationDate: row.healthDeclarationDate?.toISOString() ?? null,
+      healthDeclarationUrl: row.healthDeclarationUrl,
+      allergies: row.allergies,
+      medicalNotes: row.medicalNotes,
+      healthDeclarationAnswers:
+        (row.healthDeclarationAnswers as CustomerDto['healthDeclarationAnswers']) ??
+        null,
+    }));
+  }
+}
+
+const rethrowPhoneTaken = (error: unknown): never => {
+  throw isUniqueViolation(error) ? phoneTaken() : error;
+};

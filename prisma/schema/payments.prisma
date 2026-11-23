@@ -1,0 +1,51 @@
+// The payments ledger: deposits, payments and refunds per project.
+
+enum PaymentKind {
+  deposit
+  payment
+  refund
+}
+
+enum PaymentMethod {
+  bit
+  paybox
+  cash
+  credit_card
+  bank_transfer
+  other
+}
+
+enum PaymentStatus {
+  pending_verification
+  verified
+  rejected
+  voided
+}
+
+/// The payments ledger. Rows are never deleted, only voided; a project with payments cannot be
+/// deleted (onDelete: Restrict), which blocks deleting its customer.
+model Payment {
+  id            String        @id @default(cuid(2))
+  projectId     String
+  appointmentId String?
+  kind          PaymentKind
+  method        PaymentMethod
+  /// Whole currency units (the studio's `settings.currency`).
+  amount        Int
+  status        PaymentStatus
+  receivedAt    DateTime?     @db.Timestamptz
+  verifiedById  String?
+  verifiedAt    DateTime?     @db.Timestamptz
+  receiptUrl    String?
+  note          String?
+  createdAt     DateTime      @default(now()) @db.Timestamptz
+  updatedAt     DateTime      @updatedAt @db.Timestamptz
+
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  appointment Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  verifiedBy  Staff?       @relation(fields: [verifiedById], references: [id], onDelete: SetNull)
+
+  @@index([projectId])
+  @@index([appointmentId])
+  @@map("payments")
+}
