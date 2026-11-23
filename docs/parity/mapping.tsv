@@ -14,31 +14,31 @@ features/calendar/server/appointments.ts	createAppointment	done	POST /appointmen
 features/calendar/server/appointments.ts	updateAppointment	done	PATCH /appointments/:id; waitlist matcher and Google push are P5, the conversation advance is P4
 features/calendar/server/appointments.ts	deleteAppointment	merged	POST /database/delete (collection appointments), the one integrity-aware delete
 features/calendar/server/appointments.ts	retrySyncAppointmentToGoogle	pending:P5	google-calendar module
-features/calendar/server/appointments.ts	sendPriceQuoteToCustomer	pending:P4	sends through WhatsApp and moves the conversation; the project side is ProjectsService.recordQuote (done)
-features/calendar/server/appointments.ts	confirmSlot	pending:P4	the status flip is PATCH /appointments/:id; the conversation transition belongs to the state machine
-features/conversations/server/bot-reset.ts	resetBotConversation	pending:P4	conversations bot actions
+features/calendar/server/appointments.ts	sendPriceQuoteToCustomer	done	POST /appointments/:id/price-quote (QuoteActionsService)
+features/calendar/server/appointments.ts	confirmSlot	done	POST /appointments/:id/confirm-slot
+features/conversations/server/bot-reset.ts	resetBotConversation	done	POST /conversations/:id/reset-bot (admin)
 features/conversations/server/debug.ts	resetConversations	dropped	dev-only reset; becomes a seed/CLI command
-features/conversations/server/messages.ts	getWhatsAppConnectionStatus	pending:P4	whatsapp module
+features/conversations/server/messages.ts	getWhatsAppConnectionStatus	done	GET /whatsapp/connection-status
 features/conversations/server/messages.ts	listConversations	done	GET /conversations (adds customerId; botTurnPhase is null when idle)
 features/conversations/server/messages.ts	listMessages	done	GET /conversations/:id/messages (before cursor instead of a growing limit; same hasMore)
-features/conversations/server/messages.ts	sendMessage	pending:P4	needs the WhatsApp client
-features/conversations/server/messages.ts	getActiveAppointmentSummary	pending:P4	built on getActiveAppointmentForBot (bot-appointments), ported with the bot
-features/conversations/server/messages.ts	takeOverConversation	pending:P4	conversations bot actions
-features/conversations/server/messages.ts	cancelBotTurnForConversation	pending:P4	conversations bot actions
-features/conversations/server/messages.ts	resumeBotWithInstruction	pending:P4	conversations bot actions
-features/conversations/server/messages.ts	resumeBotForConversation	pending:P4	conversations bot actions
-features/conversations/server/messages.ts	confirmDepositReceived	pending:P4	state machine + payments + messaging
-features/conversations/server/messages.ts	staffConfirmHealthDeclaration	pending:P4	state machine + messaging
-features/conversations/server/messages.ts	resendHealthDeclarationLink	pending:P4	messaging
-features/conversations/server/messages.ts	manualFinalBookingConfirm	pending:P4	state machine
-features/conversations/server/messages.ts	rejectDepositReceipt	pending:P4	payments + messaging
+features/conversations/server/messages.ts	sendMessage	done	POST /conversations/:id/messages
+features/conversations/server/messages.ts	getActiveAppointmentSummary	done	GET /conversations/:id/active-appointment
+features/conversations/server/messages.ts	takeOverConversation	done	POST /conversations/:id/take-over
+features/conversations/server/messages.ts	cancelBotTurnForConversation	done	POST /conversations/:id/cancel-bot-turn
+features/conversations/server/messages.ts	resumeBotWithInstruction	done	POST /conversations/:id/resume-bot
+features/conversations/server/messages.ts	resumeBotForConversation	merged	POST /conversations/:id/resume-bot with no instruction
+features/conversations/server/messages.ts	confirmDepositReceived	done	POST /conversations/:id/deposit/confirm
+features/conversations/server/messages.ts	staffConfirmHealthDeclaration	done	POST /conversations/:id/health-declaration/confirm
+features/conversations/server/messages.ts	resendHealthDeclarationLink	done	POST /conversations/:id/health-declaration/resend
+features/conversations/server/messages.ts	manualFinalBookingConfirm	done	POST /conversations/:id/booking/confirm
+features/conversations/server/messages.ts	rejectDepositReceipt	done	POST /conversations/:id/receipt/reject
 features/conversations/server/messages.ts	markConversationAsSeen	done	POST /conversations/:id/seen (also reads that conversation's message notifications)
 features/conversations/server/messages.ts	getUnseenMessagesCount	done	GET /conversations/unseen-count
-features/conversations/server/messages.ts	setMessageMediaCategory	pending:P4	writes the appointment receipt and reference images through the bot media flow
-features/conversations/server/messages.ts	staffConfirmCancellation	pending:P4	state machine + appointments + messaging
-features/conversations/server/messages.ts	listApprovedTemplates	pending:P4	whatsapp module
-features/conversations/server/messages.ts	sendConversationTemplate	pending:P4	whatsapp module
-features/conversations/server/messages.ts	startConversationWithTemplate	pending:P4	whatsapp module
+features/conversations/server/messages.ts	setMessageMediaCategory	done	PATCH /conversations/messages/:messageId/media-category
+features/conversations/server/messages.ts	staffConfirmCancellation	done	POST /conversations/:id/cancellation/confirm
+features/conversations/server/messages.ts	listApprovedTemplates	done	GET /whatsapp/templates
+features/conversations/server/messages.ts	sendConversationTemplate	done	POST /conversations/:id/template
+features/conversations/server/messages.ts	startConversationWithTemplate	done	POST /conversations/start-with-template
 features/customers/server/customer-overview.ts	getCustomerOverview	done	GET /customers/:id/overview
 features/customers/server/customers.ts	getCustomers	done	GET /customers (keyset-paged; q, sort, updatedSince; same visibility rule: artists see their own)
 features/customers/server/customers.ts	createCustomer	done	POST /customers (phone stored as E.164; 409 phone_taken)
@@ -94,7 +94,7 @@ features/projects/server/projects.ts	updateProjectDetails	done	PATCH /projects/:
 features/projects/server/projects.ts	moveAppointmentToProject	done	PUT /projects/:id/appointments/:appointmentId and POST /projects/from-appointment/:appointmentId (target "new")
 features/projects/server/projects.ts	listOpenProjects	done	GET /projects/open?customerId=
 features/projects/server/projects.ts	getConversationProject	done	GET /conversations/:id/project
-features/settings/server/ai.ts	getActiveAgentPolicies	pending:P4	needs the AI studio runtime config
+features/settings/server/ai.ts	getActiveAgentPolicies	pending:P4	with the settings AI tab
 features/settings/server/ai.ts	getAiSettings	done	GET /settings/ai (model name added in P4)
 features/settings/server/ai.ts	toggleAiEnabled	merged	PATCH /settings/ai {aiEnabled}; same notification copy
 features/settings/server/ai.ts	saveAiConfig	merged	PATCH /settings/ai {temperature, maxTokens}
@@ -186,11 +186,11 @@ features/notifications/server/web-push.ts	configureVapid	done	WebPushSender.isCo
 features/notifications/server/web-push.ts	savePushSubscription	done	DevicesService.register (upsert by token; takes the device over for the caller)
 features/notifications/server/web-push.ts	deletePushSubscription	done	DevicesService.unregister
 features/notifications/server/web-push.ts	broadcastWebPushToStaff	done	PushService.broadcast (prunes 404/410 subscriptions; APNs and FCM skipped until the native apps exist)
-features/conversations/server/messages.ts	parseTemplateParameters	pending:P4	WhatsApp templates
-features/conversations/server/messages.server.ts	handleGetActiveAppointmentSummary	pending:P4	with getActiveAppointmentSummary
-features/conversations/server/messages.server.ts	handleResumeBotWithInstruction	pending:P4	bot actions
-features/conversations/server/messages.server.ts	handleStaffConfirmHealthDeclaration	pending:P4	bot actions
-features/conversations/server/messages.server.ts	handleResendHealthDeclarationLink	pending:P4	bot actions
+features/conversations/server/messages.ts	parseTemplateParameters	done	templates.rules.ts
+features/conversations/server/messages.server.ts	handleGetActiveAppointmentSummary	merged	AppointmentSummaryService
+features/conversations/server/messages.server.ts	handleResumeBotWithInstruction	merged	ConversationActionsService.resumeBot
+features/conversations/server/messages.server.ts	handleStaffConfirmHealthDeclaration	merged	HealthDeclarationActionsService
+features/conversations/server/messages.server.ts	handleResendHealthDeclarationLink	merged	HealthDeclarationActionsService
 lib/phone.ts	toCanonicalE164Phone	done	common/phone/phone.ts (copied unchanged, with its tests)
 lib/phone.ts	normalizePhoneForWhatsApp	done	common/phone/phone.ts (copied unchanged, with its tests)
 lib/phone.ts	normalizePhoneNumber	done	common/phone/phone.ts (copied unchanged, with its tests)
@@ -220,9 +220,9 @@ features/projects/server/pipeline.server.ts	toPipelineInputAppointment	merged	Pi
 features/projects/server/pipeline.server.ts	toStaffNames	merged	PipelineService.load
 features/projects/server/pipeline.server.ts	loadPipeline	done	PipelineService.load
 features/projects/server/customer-projects.server.ts	handleListOpenProjects	merged	same as listOpenProjects
-features/projects/server/inquiry-project.server.ts	INQUIRY_TITLE	pending:P4	bot: the project exists from "I want to book"
-features/projects/server/inquiry-project.server.ts	ensureInquiryProject	pending:P4	bot: the project exists from "I want to book"
-features/projects/server/inquiry-project.server.ts	titleInquiryProject	pending:P4	bot: the project exists from "I want to book"
+features/projects/server/inquiry-project.server.ts	INQUIRY_TITLE	done	inquiry-project.service.ts
+features/projects/server/inquiry-project.server.ts	ensureInquiryProject	done	InquiryProjectService.ensure
+features/projects/server/inquiry-project.server.ts	titleInquiryProject	done	InquiryProjectService.title
 features/payments/server/close-session.server.ts	handleCloseSession	merged	same as closeSession
 features/payments/server/project-finance.server.ts	toLedgerAppointment	done	appointment.mapper.ts
 features/payments/server/project-finance.server.ts	toLedgerPayment	done	appointment.mapper.ts

@@ -367,7 +367,9 @@ Intentional differences (P4):
 - The webhook URL gains the `/v1` prefix: Meta must be pointed at the new URL at cutover (P6).
 - `TZ=Asia/Jerusalem` stays: copied date logic computes in the process zone (old FLOW-1). Cleanup after the migration: pass the studio zone explicitly.
 
-Open in P4 (in this order): staff conversation actions (`sendMessage`, templates, take over / resume bot, deposit and health-declaration actions, quote and `confirmSlot`), MCP assistant, analytics, `getActiveAppointmentSummary`, `setMessageMediaCategory`.
+- **P4d staff conversation actions (done 2026-11-23):** `modules/conversation-actions` (five services of at most 250 lines: messages and takeover, booking actions, health declaration, summary and media tagging, templates; plus `QuoteActionsService` for the price quote and `confirmSlot`). 34 e2e tests. Intentional differences: the deposit is recorded through the payments ledger (`depositPaid` option of `AppointmentWriter.update`, no flag column); the quote and every staff send map WhatsApp failures to `whatsapp_window_closed` (409) or `whatsapp_send_failed` (502); a deposit confirmation on a closed window changes nothing (the old code confirmed the appointment first); the day name in the health-confirmation text no longer reads "יום יום ג׳".
+
+Open in P4: the MCP assistant (agent, approvals, tool servers, conversations), analytics (`GET /analytics/studio`), `getActiveAgentPolicies`, and the old bot calendar tests (bot-appointments, cluster3 security, cluster5 calendar policy, sketch consultation, multi-appointment scoping) to port against `BotAppointmentsService` and the bot tools.
 
 ## 13. Work outside the code (user actions)
 

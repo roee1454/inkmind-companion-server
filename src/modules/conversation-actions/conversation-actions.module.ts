@@ -6,6 +6,9 @@ import { ConversationsModule } from '../conversations/conversations.module.js';
 import { SchedulingCoreModule } from '../scheduling/scheduling-core.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { WhatsAppCoreModule } from '../whatsapp/whatsapp-core.module.js';
+import { AppointmentActionsController } from './appointment-actions.controller.js';
+import { QuoteActionsService } from './quote-actions.service.js';
+import { ProjectsModule } from '../projects/projects.module.js';
 import { AppointmentSummaryService } from './appointment-summary.service.js';
 import { BookingActionsService } from './booking-actions.service.js';
 import {
@@ -23,11 +26,16 @@ import { TemplateActionsService } from './template-actions.service.js';
     BotModule,
     ConversationStateModule,
     ConversationsModule,
+    ProjectsModule,
     SchedulingCoreModule,
     SettingsModule,
     WhatsAppCoreModule,
   ],
-  controllers: [ConversationActionsController, WhatsAppStaffController],
+  controllers: [
+    ConversationActionsController,
+    WhatsAppStaffController,
+    AppointmentActionsController,
+  ],
   providers: [
     CustomerMessenger,
     ConversationActionsService,
@@ -35,6 +43,7 @@ import { TemplateActionsService } from './template-actions.service.js';
     HealthDeclarationActionsService,
     AppointmentSummaryService,
     TemplateActionsService,
+    QuoteActionsService,
   ],
 })
 export class ConversationActionsModule {}
