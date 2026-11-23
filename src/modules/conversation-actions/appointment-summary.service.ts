@@ -29,6 +29,11 @@ export class AppointmentSummaryService {
     const settings = await this.settings.get();
     const appointment = await this.active.forBot(conversation.customerId);
     const customer = conversation.customer;
+    const healthValid =
+      isHealthDeclarationValid(
+        customer.healthDeclarationDate?.toISOString() ?? null,
+        settings.healthDeclarationValidityMonths,
+      ) && customer.healthDeclarationSigned;
 
     if (!appointment) {
       if (conversation.state === 'WANTS_TO_BOOK') {
@@ -43,21 +48,15 @@ export class AppointmentSummaryService {
         });
         if (sketch) {
           const [withDeposit] = await this.active.withDeposit([sketch]);
-          return { summary: this.summaryOf(withDeposit, null, null, true) };
+          return {
+            summary: this.summaryOf(withDeposit, customer, healthValid, true),
+          };
         }
       }
       return { summary: null };
     }
     return {
-      summary: this.summaryOf(
-        appointment,
-        customer,
-        isHealthDeclarationValid(
-          customer.healthDeclarationDate?.toISOString() ?? null,
-          settings.healthDeclarationValidityMonths,
-        ) && customer.healthDeclarationSigned,
-        false,
-      ),
+      summary: this.summaryOf(appointment, customer, healthValid, false),
     };
   }
 
@@ -69,15 +68,10 @@ export class AppointmentSummaryService {
       healthDeclarationAnswers: Prisma.JsonValue;
       medicalNotes: string | null;
       allergies: string | null;
-    } | null,
-    customerHealthValid: boolean | null,
+    },
+    healthValid: boolean,
     pastSketch: boolean,
   ) {
-    const answers = (a.healthDeclarationAnswers ??
-      customer?.healthDeclarationAnswers ??
-      null) as Record<string, unknown> | null;
-    const date =
-      a.healthDeclarationDate ?? customer?.healthDeclarationDate ?? null;
     return {
       id: a.id,
       status: pastSketch ? 'completed' : a.status || 'pending',
@@ -92,15 +86,16 @@ export class AppointmentSummaryService {
       depositAmount: a.depositAmount,
       depositPaid: a.depositPaid,
       slotConfirmed: pastSketch ? true : a.slotConfirmed,
-      healthDeclarationSigned: Boolean(
-        a.healthDeclarationSigned || customerHealthValid,
-      ),
-      healthDeclarationDate: date?.toISOString() ?? null,
-      healthDeclarationFileUrl:
-        a.healthDeclarationUrl ?? customer?.healthDeclarationUrl ?? null,
-      medicalNotes: customer?.medicalNotes ?? null,
-      healthDeclarationAnswers: answers,
-      allergies: customer?.allergies ?? null,
+      healthDeclarationSigned: healthValid,
+      healthDeclarationDate:
+        customer.healthDeclarationDate?.toISOString() ?? null,
+      healthDeclarationFileUrl: customer.healthDeclarationUrl,
+      medicalNotes: customer.medicalNotes,
+      healthDeclarationAnswers: customer.healthDeclarationAnswers as Record<
+        string,
+        unknown
+      > | null,
+      allergies: customer.allergies,
       paymentReceiptUrl: a.paymentReceiptUrl,
       referenceImages: Array.isArray(a.referenceImages)
         ? (a.referenceImages as string[])

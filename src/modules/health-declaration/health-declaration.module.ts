@@ -6,6 +6,7 @@ import { ConversationStateModule } from '../conversation-state/conversation-stat
 import { SchedulingModule } from '../scheduling/scheduling.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { WhatsAppCoreModule } from '../whatsapp/whatsapp-core.module.js';
+import { HealthDeclarationCompletion } from './health-declaration-completion.service.js';
 import { HealthDeclarationWebhookController } from './health-declaration-webhook.controller.js';
 import { HealthDeclarationWebhookService } from './health-declaration-webhook.service.js';
 
@@ -20,6 +21,7 @@ import { HealthDeclarationWebhookService } from './health-declaration-webhook.se
     WhatsAppCoreModule,
   ],
   controllers: [HealthDeclarationWebhookController],
-  providers: [HealthDeclarationWebhookService],
+  providers: [HealthDeclarationCompletion, HealthDeclarationWebhookService],
+  exports: [HealthDeclarationCompletion],
 })
 export class HealthDeclarationModule {}

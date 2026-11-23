@@ -1,9 +1,8 @@
+import type { AppointmentFacts } from '../scheduling/appointment-facts.js';
 import {
   CANCELLATION_CONFIRMED_MESSAGE,
   depositConfirmedMessage,
-  healthConfirmedMessages,
   healthLinkReminderMessage,
-  type AppointmentFacts,
 } from './customer-messages.rules.js';
 
 // Wednesday 2026-07-22 14:00 (local).
@@ -43,44 +42,6 @@ describe('depositConfirmedMessage', () => {
     );
     expect(sketch).toContain('מקדמה ששולמה: ₪200 (תקוזז מעלות הקעקוע)');
     expect(sketch).not.toContain('מחיר:');
-  });
-});
-
-describe('healthConfirmedMessages', () => {
-  it('sends the booking summary and then how to pay, with the studio policy', () => {
-    const [summary, payment] = healthConfirmedMessages({
-      appointment: tattoo,
-      depositAmount: 200,
-      paymentInstructions: 'ביט 050-0000000',
-      cancellationPolicyText: 'מדיניות ביטולים',
-    });
-    expect(summary).toContain('הצהרת הבריאות אושרה בהצלחה');
-    expect(summary).toContain('🗓 מועד: יום ד׳, 22.7 בשעה 14:00 אצל דור');
-    expect(summary).toContain('💰 מחיר משוער: ₪800–1200.');
-    expect(payment).toContain('מקדמה בסך ₪200');
-    expect(payment).toContain('ביט 050-0000000');
-    expect(payment).toContain('מדיניות ביטולים');
-  });
-
-  it('leaves the price out for a sketch and the payment details out when there are none', () => {
-    const [summary, payment] = healthConfirmedMessages({
-      appointment: { ...tattoo, kind: 'consultation' },
-      depositAmount: 100,
-      paymentInstructions: null,
-      cancellationPolicyText: 'x',
-    });
-    expect(summary).not.toContain('מחיר משוער');
-    expect(payment).not.toContain('📲');
-  });
-
-  it('still works without an appointment', () => {
-    const [summary] = healthConfirmedMessages({
-      appointment: null,
-      depositAmount: 100,
-      paymentInstructions: null,
-      cancellationPolicyText: 'x',
-    });
-    expect(summary).not.toContain('🗓');
   });
 });
 

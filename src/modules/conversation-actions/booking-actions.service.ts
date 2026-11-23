@@ -2,10 +2,10 @@ import { handBackToBot } from '../conversation-state/conversation-handoff.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { domainError } from '../../common/errors/domain-error.js';
 import { Prisma } from '../../generated/prisma/client.js';
-import type { Appointment } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
 import { attribution } from '../../common/domain/attribution.js';
+import { appointmentFacts } from '../scheduling/appointment-facts.js';
 import { AppointmentWriter } from '../scheduling/appointment.writer.js';
 import { AppointmentsService } from '../appointments/appointments.service.js';
 import { BotTurnControl } from '../bot/bot-turn-control.js';
@@ -18,7 +18,6 @@ import {
   manualConfirmMessage,
   RECEIPT_UNREADABLE_MESSAGE,
   depositConfirmedMessage,
-  type AppointmentFacts,
 } from './customer-messages.rules.js';
 
 /** Staff actions on the booking funnel: deposit, receipt, manual confirmation, cancellation. */
@@ -66,7 +65,7 @@ export class BookingActionsService {
     );
 
     const body = depositConfirmedMessage(
-      factsOf(appointment),
+      appointmentFacts(appointment),
       (await this.settings.get()).locationText,
     );
     await this.messaging.send(
@@ -181,19 +180,4 @@ export class BookingActionsService {
         ),
       );
   }
-}
-
-function factsOf(
-  a: Appointment & { staff: { name: string } | null },
-): AppointmentFacts {
-  return {
-    startTime: a.startTime,
-    staffName: a.staff?.name ?? null,
-    kind: a.kind,
-    durationMinutes: a.durationMinutes,
-    depositAmount: a.depositAmount,
-    priceMin: a.priceMin,
-    priceMax: a.priceMax,
-    tattooDescription: a.tattooDescription,
-  };
 }

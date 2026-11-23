@@ -10,6 +10,7 @@ import { SettingsModule } from '../settings/settings.module.js';
 import { WhatsAppCoreModule } from '../whatsapp/whatsapp-core.module.js';
 import { AppointmentActionsController } from './appointment-actions.controller.js';
 import { QuoteActionsService } from './quote-actions.service.js';
+import { HealthDeclarationModule } from '../health-declaration/health-declaration.module.js';
 import { ProjectsModule } from '../projects/projects.module.js';
 import { AppointmentSummaryService } from './appointment-summary.service.js';
 import { BookingActionsService } from './booking-actions.service.js';
@@ -28,6 +29,7 @@ import { TemplateActionsService } from './template-actions.service.js';
     ConversationStateModule,
     ConversationsModule,
     ConversationTurnsModule,
+    HealthDeclarationModule,
     CustomerMessagingModule,
     ProjectsModule,
     SchedulingModule,

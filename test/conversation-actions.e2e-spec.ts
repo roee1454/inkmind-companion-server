@@ -354,9 +354,9 @@ describe('Staff conversation actions (e2e)', () => {
       ).expect(200);
       expect(t.whatsapp.sentText).toHaveLength(2);
       expect(t.whatsapp.sentText[0].body).toContain(
-        'הצהרת הבריאות אושרה בהצלחה',
+        'הצהרת הבריאות נקלטה בהצלחה',
       );
-      expect(t.whatsapp.sentText[1].body).toContain('מקדמה בסך ₪200');
+      expect(t.whatsapp.sentText[1].body).toContain('מקדמה על סך ₪200');
       expect(t.whatsapp.sentText[1].body).toContain('ביט 050');
       expect(await reload(conversation.id)).toMatchObject({
         state: 'AWAIT_PAYMENT',
@@ -391,11 +391,61 @@ describe('Staff conversation actions (e2e)', () => {
         ).status,
       ).toBe('confirmed');
       expect(t.whatsapp.sentText).toHaveLength(1);
-      expect(t.whatsapp.sentText[0].body).toContain('פגישת הסקיצה מאושרת');
+      expect(t.whatsapp.sentText[0].body).toContain(
+        'פגישת הייעוץ מאושרת ביומן',
+      );
       expect(await reload(conversation.id)).toMatchObject({
         state: 'AWAITING_APPOINTMENT',
         status: 'bot_active',
       });
+    });
+
+    it('a 45-minute tattoo with no deposit is not a free sketch: only a consultation is', async () => {
+      const { customer, conversation } = await open({
+        state: 'AWAIT_HEALTH_NOTICE',
+      });
+      const tattoo = await makeAppointment(t, customer.id, {
+        staffId: owner.staff.id,
+        status: 'pending',
+        kind: 'session',
+        startTime: inDays(4),
+        durationMinutes: 45,
+        tattooDescription: 'ייעוץ וקעקוע קטן',
+      });
+      await post(
+        `/conversations/${conversation.id}/health-declaration/confirm`,
+      ).expect(200);
+      expect(
+        (
+          await t.prisma.appointment.findUniqueOrThrow({
+            where: { id: tattoo.id },
+          })
+        ).status,
+      ).toBe('pending');
+      expect(t.whatsapp.sentText).toHaveLength(2);
+      expect((await reload(conversation.id)).state).toBe('AWAIT_PAYMENT');
+    });
+
+    it('alerts staff instead of failing quietly when the 24-hour window is closed', async () => {
+      const { customer, conversation } = await open({
+        state: 'AWAIT_HEALTH_NOTICE',
+        whatsappWindowExpiresAt: new Date(Date.now() - 1000),
+      });
+      await makeAppointment(t, customer.id, {
+        staffId: owner.staff.id,
+        status: 'pending',
+        startTime: inDays(4),
+      });
+      await post(
+        `/conversations/${conversation.id}/health-declaration/confirm`,
+      ).expect(200);
+      expect(t.whatsapp.sentText).toEqual([]);
+      expect(
+        await t.prisma.notification.count({
+          where: { title: 'הצהרת בריאות נקלטה (חלון 24 שעות סגור)' },
+        }),
+      ).toBe(1);
+      expect((await reload(conversation.id)).state).toBe('AWAIT_PAYMENT');
     });
 
     it('resends the link, and says when none is configured', async () => {

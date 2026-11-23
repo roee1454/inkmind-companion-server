@@ -6,10 +6,10 @@ import { HEALTH_FORM_MISSING_FOR_STAFF } from '../settings/studio-copy.js';
 import { Injectable } from '@nestjs/common';
 import { domainError } from '../../common/errors/domain-error.js';
 import {
-  HEBREW_DAYS_LONG,
   formatDurationHebrew,
   timeOfDay,
   toYmd,
+  weekdayDateTimeLabel,
 } from '../../common/time/date-utils.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { attribution } from '../../common/domain/attribution.js';
@@ -190,7 +190,7 @@ export class QuoteActionsService {
     const quoteMessages = buildPriceQuoteMessages({
       isSketch,
       needsHealthDeclaration,
-      when: `${HEBREW_DAYS_LONG[start.getDay()]}, ${start.getDate()}.${start.getMonth() + 1} בשעה ${timeOfDay(start)}`,
+      when: weekdayDateTimeLabel(start),
       staffName: appointment.staff?.name || '',
       durationLabel: formatDurationHebrew(durationMinutes),
       priceMin: dto.priceMinIls,

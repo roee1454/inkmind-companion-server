@@ -57,10 +57,6 @@ model Appointment {
   googleEventId            String?
   googleSyncStatus         GoogleSyncStatus?
   lifecycleSent            Json?
-  healthDeclarationSigned  Boolean            @default(false)
-  healthDeclarationDate    DateTime?          @db.Timestamptz
-  healthDeclarationUrl     String?
-  healthDeclarationAnswers Json?
   statusChangedAt          DateTime?          @db.Timestamptz
   confirmedAt              DateTime?          @db.Timestamptz
   completedAt              DateTime?          @db.Timestamptz

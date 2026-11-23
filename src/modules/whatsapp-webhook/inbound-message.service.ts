@@ -281,10 +281,6 @@ export class InboundMessageService {
         });
       } else if (conversation.state === 'AWAIT_HEALTH_NOTICE') {
         const now = new Date();
-        await this.prisma.appointment.update({
-          where: { id: appointment.id },
-          data: { healthDeclarationUrl: url },
-        });
         await this.prisma.customer.update({
           where: { id: customerId },
           data: {

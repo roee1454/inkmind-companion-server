@@ -1,44 +1,25 @@
-import { handoffFor } from '../conversation-state/conversation-handoff.js';
-import {
-  HEALTH_RECEIVED_HEADLINE,
-  locationLine,
-} from '../settings/studio-copy.js';
-import { hasDeposit } from '../../common/domain/deposit.js';
-import { Injectable, Logger } from '@nestjs/common';
-import { HttpException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   extractPhoneCandidates,
   toCanonicalE164Phone,
 } from '../../common/phone/phone.js';
-import {
-  HEBREW_DAYS_LONG,
-  formatDurationHebrew,
-  timeOfDay,
-} from '../../common/time/date-utils.js';
 import type {
   Appointment,
-  Conversation,
   Customer,
   Prisma,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
-import { attribution } from '../../common/domain/attribution.js';
-import { AppointmentWriter } from '../scheduling/appointment.writer.js';
-import { BotTurnControl } from '../bot/bot-turn-control.js';
-import { CustomerMessaging } from '../customer-messaging/customer-messaging.service.js';
-import { windowOpen } from '../conversations/whatsapp-window.rules.js';
-import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
 import {
   extractSourceFromSurveyAnswer,
   isSurveySourceQuestion,
 } from '../customers/attribution.rules.js';
 import type { CustomerSource } from '../customers/customer-source.js';
-import { conversationLink } from '../notifications/notifications.rules.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
-import { customerCancellationPolicyText } from '../settings/policy/cancellation-policy.rules.js';
-import { SettingsService } from '../settings/settings.service.js';
-import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
+import {
+  HealthDeclarationCompletion,
+  type MessageDelivery,
+} from './health-declaration-completion.service.js';
 import type { NormalizedHealthPayload } from './health-submission.js';
 
 export interface HealthDeclarationResult {
@@ -46,13 +27,10 @@ export interface HealthDeclarationResult {
   appointmentId: string | null;
   conversationId: string | null;
   stateTransitioned: boolean;
-  messageDelivery: {
-    channel: 'whatsapp' | 'none';
-    type: 'free_text' | 'window_closed_alert' | 'whatsapp_unconfigured';
-    success: boolean;
-    error?: string;
-  };
+  messageDelivery: MessageDelivery;
 }
+
+type AppointmentWithStaff = Appointment & { staff?: { name: string } | null };
 
 /**
  * A submitted Google Form: the customer is found or created and their medical notes updated; when the
@@ -62,17 +40,10 @@ export interface HealthDeclarationResult {
  */
 @Injectable()
 export class HealthDeclarationWebhookService {
-  private readonly logger = new Logger(HealthDeclarationWebhookService.name);
-
   constructor(
     private readonly prisma: PrismaService,
-    private readonly gateway: WhatsAppGateway,
-    private readonly messaging: CustomerMessaging,
-    private readonly machine: ConversationStateService,
-    private readonly turns: BotTurnControl,
-    private readonly writer: AppointmentWriter,
+    private readonly completion: HealthDeclarationCompletion,
     private readonly active: ActiveAppointmentService,
-    private readonly settings: SettingsService,
     private readonly notifications: NotificationsService,
   ) {}
 
@@ -164,46 +135,24 @@ export class HealthDeclarationWebhookService {
     const customer = await this.upsertCustomer(payload);
 
     // The active booking, else the latest appointment that is not cancelled.
-    let appointment:
-      (Appointment & { staff?: { name: string } | null }) | null =
-      await this.active.forBot(customer.id).catch(() => null);
-    appointment ??= await this.prisma.appointment.findFirst({
-      where: { customerId: customer.id, status: { not: 'cancelled' } },
-      orderBy: { startTime: 'desc' },
-      include: { staff: true },
-    });
-    if (appointment)
-      appointment = await this.prisma.appointment.update({
-        where: { id: appointment.id },
-        data: {
-          healthDeclarationSigned: true,
-          healthDeclarationDate: new Date(payload.submittedAt),
-          healthDeclarationUrl: payload.formUrl || null,
-          healthDeclarationAnswers: payload.rawAnswers as Prisma.InputJsonValue,
-        },
+    const appointment: AppointmentWithStaff | null =
+      (await this.active.forBot(customer.id)) ??
+      (await this.prisma.appointment.findFirst({
+        where: { customerId: customer.id, status: { not: 'cancelled' } },
+        orderBy: { startTime: 'desc' },
         include: { staff: true },
-      });
-
+      }));
     const conversation = await this.prisma.conversation.findUnique({
       where: { customerId: customer.id },
     });
-    let stateTransitioned = false;
-    let delivery: HealthDeclarationResult['messageDelivery'] = {
-      channel: 'none',
-      type: 'whatsapp_unconfigured',
-      success: false,
-    };
 
     if (conversation?.state === 'AWAIT_HEALTH_NOTICE' && appointment) {
-      const result = await this.advance(
+      const done = await this.completion.complete({
         conversation,
-        customer,
         appointment,
-        payload,
-      );
-      stateTransitioned = true;
-      delivery = result.delivery;
-      appointment = result.appointment;
+        source: 'form',
+        customerName: payload.name,
+      });
       await this.notifications
         .create({
           title: 'הצהרת בריאות מולאה',
@@ -212,185 +161,33 @@ export class HealthDeclarationWebhookService {
           link: '/calendar',
         })
         .catch(() => null);
-    } else {
-      // ZERO messages to the customer: the conversation is not waiting for this.
-      await this.notifications
-        .create({
-          title: 'הצהרת בריאות נקלטה (ללא שינוי סטטוס)',
-          message: `הצהרת בריאות מולאה על ידי ${payload.name}, אך השיחה אינה ממתינה להצהרה (${conversation?.state || 'ללא שיחה'}). לא נשלחה הודעה ללקוח.`,
-          type: 'info',
-          link: appointment ? '/calendar' : '/customers',
-        })
-        .catch(() => null);
+      return {
+        customerId: customer.id,
+        appointmentId: done.appointment?.id ?? appointment.id,
+        conversationId: conversation.id,
+        stateTransitioned: true,
+        messageDelivery: done.delivery,
+      };
     }
-
+    // ZERO messages to the customer: the conversation is not waiting for this.
+    await this.notifications
+      .create({
+        title: 'הצהרת בריאות נקלטה (ללא שינוי סטטוס)',
+        message: `הצהרת בריאות מולאה על ידי ${payload.name}, אך השיחה אינה ממתינה להצהרה (${conversation?.state || 'ללא שיחה'}). לא נשלחה הודעה ללקוח.`,
+        type: 'info',
+        link: appointment ? '/calendar' : '/customers',
+      })
+      .catch(() => null);
     return {
       customerId: customer.id,
       appointmentId: appointment?.id ?? null,
       conversationId: conversation?.id ?? null,
-      stateTransitioned,
-      messageDelivery: delivery,
-    };
-  }
-
-  private async advance(
-    conversation: Conversation,
-    customer: Customer,
-    appointment: Appointment & { staff?: { name: string } | null },
-    payload: NormalizedHealthPayload,
-  ) {
-    const isFreeSketch =
-      appointment.kind === 'consultation' && !hasDeposit(appointment);
-    let current = appointment;
-    if (isFreeSketch) {
-      await this.writer.transaction((tx) =>
-        this.writer.update(
-          tx,
-          appointment.id,
-          { status: 'confirmed', slotConfirmed: true },
-          attribution('system', 'health_declaration_free_sketch'),
-        ),
-      );
-      current = {
-        ...(await this.prisma.appointment.findUniqueOrThrow({
-          where: { id: appointment.id },
-        })),
-        staff: appointment.staff,
-      };
-      await this.machine.transition(conversation.id, 'AWAITING_APPOINTMENT', {
-        actor: 'system',
-        reason:
-          'google_form_health_declaration_submitted_free_sketch_confirmed',
-      });
-    } else {
-      await this.machine.transition(conversation.id, 'AWAIT_PAYMENT', {
-        actor: 'system',
-        reason: 'google_form_health_declaration_submitted',
-        extra: handoffFor('AWAIT_PAYMENT'),
-      });
-    }
-    return {
-      delivery: await this.tell(
-        conversation,
-        customer,
-        current,
-        isFreeSketch,
-        payload,
-      ),
-      appointment: current,
-    };
-  }
-
-  private async tell(
-    conversation: Conversation,
-    customer: Customer,
-    appointment: Appointment & { staff?: { name: string } | null },
-    isFreeSketch: boolean,
-    payload: NormalizedHealthPayload,
-  ): Promise<HealthDeclarationResult['messageDelivery']> {
-    if (!this.gateway.isConfigured())
-      return { channel: 'none', type: 'whatsapp_unconfigured', success: false };
-    this.turns.cancel(conversation.id);
-    const windowAlert = async (): Promise<
-      HealthDeclarationResult['messageDelivery']
-    > => {
-      await this.notifications
-        .create({
-          title: 'הצהרת בריאות נקלטה (חלון 24 שעות סגור)',
-          message: `הצהרת בריאות מולאה על ידי ${payload.name}, אך חלון 24 השעות סגור. באפשרותך לפנות בוואטסאפ ווב.`,
-          type: 'warning',
-          link: conversationLink(conversation.id),
-        })
-        .catch(() => null);
-      return {
-        channel: 'whatsapp',
-        type: 'window_closed_alert',
-        success: true,
-      };
-    };
-    if (!windowOpen(conversation)) return windowAlert();
-
-    const messages = await this.messagesFor(appointment, isFreeSketch);
-    try {
-      for (const body of messages)
-        await this.messaging.send(
-          { conversationId: conversation.id },
-          { type: 'text', body },
-          { senderType: 'ai_bot' },
-        );
-      return { channel: 'whatsapp', type: 'free_text', success: true };
-    } catch (error) {
-      this.logger.error(
-        `delivering the health declaration messages to ${customer.phone} failed: ${String(error)}`,
-      );
-      const code =
-        error instanceof HttpException
-          ? (error.getResponse() as { code?: string }).code
-          : undefined;
-      if (code === 'whatsapp_window_closed') return windowAlert();
-      return {
-        channel: 'whatsapp',
-        type: 'free_text',
+      stateTransitioned: false,
+      messageDelivery: {
+        channel: 'none',
+        type: 'whatsapp_unconfigured',
         success: false,
-        error: error instanceof Error ? error.message : String(error),
-      };
-    }
-  }
-
-  private async messagesFor(
-    appointment: Appointment & { staff?: { name: string } | null },
-    isFreeSketch: boolean,
-  ): Promise<string[]> {
-    const settings = await this.settings.get();
-    const start = appointment.startTime;
-    const whenLine = `🗓 מועד: ${HEBREW_DAYS_LONG[start.getDay()]}, ${start.getDate()}.${start.getMonth() + 1} בשעה ${timeOfDay(start)}${appointment.staff ? ` אצל ${appointment.staff.name}` : ''}`;
-    if (isFreeSketch)
-      return [
-        [
-          HEALTH_RECEIVED_HEADLINE,
-          '',
-          'פגישת הייעוץ מאושרת ביומן:',
-          whenLine,
-          '⏱ משך משוער: עד שעה',
-          locationLine(settings.locationText),
-          '',
-          'נשלח לך תזכורת מסודרת לפני המפגש. מחכים לראותך! ✨',
-        ].join('\n'),
-      ];
-    const depositAmount =
-      appointment.depositAmount ?? settings.depositAmount ?? 100;
-    const durationLabel =
-      appointment.kind === 'consultation'
-        ? 'עד שעה'
-        : formatDurationHebrew(appointment.durationMinutes);
-    const { priceMin, priceMax } = appointment;
-    const priceRange =
-      priceMin && priceMax
-        ? priceMin === priceMax
-          ? `₪${priceMin}`
-          : `₪${priceMin}–${priceMax}`
-        : '';
-    return [
-      [
-        HEALTH_RECEIVED_HEADLINE,
-        '',
-        'הנה סיכום פרטי התור לשריון:',
-        whenLine,
-        `⏱ משך משוער: ${durationLabel}.`,
-        priceRange ? `💰 מחיר משוער: ${priceRange}.` : '',
-      ]
-        .filter(Boolean)
-        .join('\n'),
-      [
-        `לשריון סופי של התור יש להעביר מקדמה על סך ₪${depositAmount}:`,
-        settings.paymentInstructions
-          ? `\n📲 לתשלום (ביט / PayBox / העברה):\n${settings.paymentInstructions}`
-          : '',
-        `\n📌 ${customerCancellationPolicyText(settings.cancellationCutoffHours ?? 48)}`,
-        '\nרק שולחים כאן צילום מסך של האסמכתה ונועלים את התור רשמית! 🙌',
-      ]
-        .filter(Boolean)
-        .join('\n'),
-    ];
+      },
+    };
   }
 }

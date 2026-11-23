@@ -49,18 +49,12 @@ export function toAppointmentDto(
       ? a.referenceImages.filter((x): x is string => typeof x === 'string')
       : [],
     paymentReceiptUrl: a.paymentReceiptUrl,
-    healthDeclarationSigned:
-      a.healthDeclarationSigned || customer.healthDeclarationSigned,
+    healthDeclarationSigned: customer.healthDeclarationSigned,
     healthDeclarationDate:
-      (
-        a.healthDeclarationDate ?? customer.healthDeclarationDate
-      )?.toISOString() ?? null,
-    healthDeclarationFileUrl:
-      a.healthDeclarationUrl ?? customer.healthDeclarationUrl,
+      customer.healthDeclarationDate?.toISOString() ?? null,
+    healthDeclarationFileUrl: customer.healthDeclarationUrl,
     medicalNotes: customer.medicalNotes,
-    healthDeclarationAnswers: asRecord(
-      a.healthDeclarationAnswers ?? customer.healthDeclarationAnswers,
-    ),
+    healthDeclarationAnswers: asRecord(customer.healthDeclarationAnswers),
     allergies: customer.allergies,
     googleSyncStatus: a.googleSyncStatus,
     googleEventId: a.googleEventId,

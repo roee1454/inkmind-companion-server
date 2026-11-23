@@ -73,6 +73,11 @@ export function dateTimeLabel(date: Date): string {
   return `${toYmd(date)} ${timeOfDay(date)}`;
 }
 
+/** 'יום ד׳, 22.7 בשעה 14:00': when something is, for a message to a customer. */
+export function weekdayDateTimeLabel(date: Date): string {
+  return `${HEBREW_DAYS_LONG[date.getDay()]}, ${date.getDate()}.${date.getMonth() + 1} בשעה ${timeOfDay(date)}`;
+}
+
 /** Formats duration in minutes into natural Hebrew for customers and appointments.
  *  - 30 -> 'כ-30 דקות'
  *  - 45 -> 'כ-45 דקות'

@@ -1,25 +1,14 @@
-import { handoffFor } from '../conversation-state/conversation-handoff.js';
-import { hasDeposit } from '../../common/domain/deposit.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { domainError } from '../../common/errors/domain-error.js';
-import type { Appointment } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
-import { attribution } from '../../common/domain/attribution.js';
-import { AppointmentWriter } from '../scheduling/appointment.writer.js';
 import { BotTurnControl } from '../bot/bot-turn-control.js';
-import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
 import { ConversationsService } from '../conversations/conversations.service.js';
 import { CustomerMessaging } from '../customer-messaging/customer-messaging.service.js';
-import { customerCancellationPolicyText } from '../settings/policy/cancellation-policy.rules.js';
+import { HealthDeclarationCompletion } from '../health-declaration/health-declaration-completion.service.js';
 import { HEALTH_FORM_MISSING_FOR_STAFF } from '../settings/studio-copy.js';
 import { SettingsService } from '../settings/settings.service.js';
-import {
-  freeSketchConfirmedMessage,
-  healthConfirmedMessages,
-  healthLinkReminderMessage,
-  type AppointmentFacts,
-} from './customer-messages.rules.js';
+import { healthLinkReminderMessage } from './customer-messages.rules.js';
 
 /** Staff actions on the health declaration step. */
 @Injectable()
@@ -30,97 +19,28 @@ export class HealthDeclarationActionsService {
     private readonly prisma: PrismaService,
     private readonly messaging: CustomerMessaging,
     private readonly conversations: ConversationsService,
-    private readonly machine: ConversationStateService,
+    private readonly completion: HealthDeclarationCompletion,
     private readonly turns: BotTurnControl,
-    private readonly writer: AppointmentWriter,
     private readonly active: ActiveAppointmentService,
     private readonly settings: SettingsService,
   ) {}
 
   /** Staff confirmed the customer's health declaration: a free sketch is booked, anything else goes on to the deposit. */
   async confirmHealthDeclaration(conversationId: string): Promise<void> {
-    this.turns.cancel(conversationId);
     const conversation = await this.conversations.withCustomer(conversationId);
-    const now = new Date();
-
     await this.prisma.customer.update({
       where: { id: conversation.customerId },
-      data: { healthDeclarationSigned: true, healthDeclarationDate: now },
+      data: {
+        healthDeclarationSigned: true,
+        healthDeclarationDate: new Date(),
+      },
     });
-    const appointment = await this.active
-      .forBot(conversation.customerId)
-      .catch(() => null);
-    if (appointment) {
-      await this.prisma.appointment
-        .update({
-          where: { id: appointment.id },
-          data: { healthDeclarationSigned: true, healthDeclarationDate: now },
-        })
-        .catch(() => null);
-    }
-
-    const isSketch =
-      appointment?.kind === 'consultation' ||
-      /סקיצה|ייעוץ/i.test(appointment?.tattooDescription ?? '') ||
-      appointment?.durationMinutes === 45;
-    const isFreeSketch = isSketch && !hasDeposit(appointment ?? {});
-    const settings = await this.settings.get();
-
-    const messages: string[] = [];
-    let target: 'AWAIT_PAYMENT' | 'AWAITING_APPOINTMENT';
-    let reason: string;
-    if (isFreeSketch) {
-      messages.push(freeSketchConfirmedMessage(settings.locationText));
-      target = 'AWAITING_APPOINTMENT';
-      reason = 'staffConfirmHealthDeclaration_free_sketch';
-      if (appointment) {
-        await this.writer
-          .transaction((tx) =>
-            this.writer.update(
-              tx,
-              appointment.id,
-              { status: 'confirmed', slotConfirmed: true },
-              attribution(
-                'staff',
-                'staff_confirmed_health_declaration_free_sketch',
-              ),
-              { conversationHandled: true },
-            ),
-          )
-          .catch(() => null);
-      }
-    } else {
-      messages.push(
-        ...healthConfirmedMessages({
-          appointment: appointment ? factsOf(appointment) : null,
-          depositAmount:
-            appointment?.depositAmount ?? settings.depositAmount ?? 100,
-          paymentInstructions: settings.paymentInstructions,
-          cancellationPolicyText: customerCancellationPolicyText(
-            settings.cancellationCutoffHours ?? 48,
-          ),
-        }),
-      );
-      target = 'AWAIT_PAYMENT';
-      reason = 'staffConfirmHealthDeclaration_await_payment';
-    }
-
-    try {
-      for (const body of messages)
-        await this.messaging.send(
-          { conversationId },
-          { type: 'text', body },
-          { senderType: 'ai_bot' },
-        );
-    } catch (error) {
-      this.logger.warn(
-        `failed to send the health declaration messages: ${String(error)}`,
-      );
-    }
-    await this.machine.transition(conversation.id, target, {
-      actor: 'staff',
-      reason,
-      extra: handoffFor(target),
+    const appointment = await this.active.forBot(conversation.customerId);
+    await this.completion.complete({
+      conversation,
+      appointment,
+      source: 'staff',
+      customerName: conversation.customer.name ?? '',
     });
   }
 
@@ -149,19 +69,4 @@ export class HealthDeclarationActionsService {
         ),
       );
   }
-}
-
-function factsOf(
-  a: Appointment & { staff: { name: string } | null },
-): AppointmentFacts {
-  return {
-    startTime: a.startTime,
-    staffName: a.staff?.name ?? null,
-    kind: a.kind,
-    durationMinutes: a.durationMinutes,
-    depositAmount: a.depositAmount,
-    priceMin: a.priceMin,
-    priceMax: a.priceMax,
-    tattooDescription: a.tattooDescription,
-  };
 }

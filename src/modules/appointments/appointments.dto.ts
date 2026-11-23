@@ -112,9 +112,6 @@ export const updateAppointmentSchema = z.object({
   allowException: z.boolean().optional(),
   leadName: z.string().max(200).optional(),
   leadPhone: z.string().max(40).optional(),
-  healthDeclarationSigned: z.boolean().optional(),
-  healthDeclarationDate: instant.nullish(),
-  healthDeclarationFileUrl: z.string().max(2000).nullish(),
 });
 
 export class AppointmentDto extends createZodDto(appointmentSchema) {}

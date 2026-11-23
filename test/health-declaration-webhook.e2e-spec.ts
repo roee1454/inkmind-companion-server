@@ -130,7 +130,7 @@ describe('Health declaration webhook (e2e)', () => {
     expect(saved.medicalNotes).toContain('סוכרת, אסתמה');
     expect(
       await t.prisma.appointment.findUniqueOrThrow({ where: { id: appt.id } }),
-    ).toMatchObject({ healthDeclarationSigned: true, status: 'pending' });
+    ).toMatchObject({ status: 'pending' });
     expect(await reload(conv.id)).toMatchObject({
       state: 'AWAIT_PAYMENT',
       status: 'staff_handling',

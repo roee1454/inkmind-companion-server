@@ -215,14 +215,6 @@ export class AppointmentsService {
           : dto.leadPhone
             ? toCanonicalE164Phone(dto.leadPhone)
             : null,
-      healthDeclarationSigned: dto.healthDeclarationSigned,
-      healthDeclarationDate:
-        dto.healthDeclarationDate === undefined
-          ? undefined
-          : dto.healthDeclarationDate
-            ? new Date(dto.healthDeclarationDate)
-            : null,
-      healthDeclarationUrl: dto.healthDeclarationFileUrl,
     };
   }
 
