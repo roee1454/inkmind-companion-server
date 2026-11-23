@@ -20,7 +20,6 @@ function buildMcpTemporalReference(): string {
   const nextWeekEnd = new Date(nextWeekStart);
   nextWeekEnd.setDate(nextWeekStart.getDate() + 6);
 
-
   return `
 
 [הקשר זמן — שימוש חובה, אל תחשבו תאריכים או ימי שבוע בעצמכם]

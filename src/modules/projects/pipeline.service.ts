@@ -3,7 +3,6 @@ import type { AuthUser } from '../../common/auth/auth-user.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import {
-  kindOf,
   toLedgerAppointment,
   toLedgerPayment,
 } from '../appointments/appointment.mapper.js';
@@ -83,7 +82,7 @@ export class PipelineService {
         a.projectId
           ? [
               {
-                ...toLedgerAppointment({ ...a, kind: kindOf(a) }),
+                ...toLedgerAppointment({ ...a, kind: a.kind }),
                 project: a.projectId,
                 staff: a.staffId,
               },

@@ -8,11 +8,6 @@ enum AppointmentStatus {
   no_show
 }
 
-enum AppointmentType {
-  tattoo
-  sketch
-}
-
 enum AppointmentKind {
   consultation
   session
@@ -44,8 +39,7 @@ model Appointment {
   startTime                DateTime           @db.Timestamptz
   durationMinutes          Int                @default(120)
   status                   AppointmentStatus  @default(pending)
-  type                     AppointmentType    @default(tattoo)
-  kind                     AppointmentKind?
+  kind                     AppointmentKind    @default(session)
   source                   AppointmentSource?
   slotConfirmed            Boolean            @default(false)
   isException              Boolean            @default(false)

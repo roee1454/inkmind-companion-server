@@ -107,7 +107,7 @@ export class QuoteActionsService {
       start = new Date(y, m - 1, d, hh, mm);
     }
 
-    const isSketch = appointment.type === 'sketch';
+    const isSketch = appointment.kind === 'consultation';
     const durationMinutes = dto.durationMinutes ?? appointment.durationMinutes;
 
     if (
@@ -169,7 +169,6 @@ export class QuoteActionsService {
         tx,
         appointmentId,
         {
-          ...(isSketch ? { type: 'sketch' } : {}),
           priceMin: isSketch ? null : dto.priceMinIls,
           priceMax: isSketch ? null : dto.priceMaxIls,
           depositAmount: dto.depositAmount,

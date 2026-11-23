@@ -15,7 +15,6 @@ export function buildTemporalReference(): string {
   const nextWeekEnd = new Date(nextWeekStart);
   nextWeekEnd.setDate(nextWeekStart.getDate() + 6);
 
-
   return `
 <temporal_reference>
 [הקשר זמן — שימוש חובה, אל תחשב תאריכים בעצמך]

@@ -4,7 +4,6 @@ import type { ConversationState } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { AppointmentWriter } from '../appointments/appointment.writer.js';
 import { attribution } from '../appointments/appointment.rules.js';
-import { kindOf } from '../appointments/appointment.mapper.js';
 import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
 import { ConversationAdvanceService } from '../conversation-state/conversation-advance.service.js';
 import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
@@ -96,7 +95,7 @@ export class LifecycleAppointmentsService {
     const rows = await this.reminderCandidates(now, 60, 84, 'reminder_3d');
     for (const apt of rows) {
       const artistName = apt.staff?.name || 'הסטודיו';
-      const typeLabel = apt.type === 'sketch' ? 'לפגישת סקיצה' : 'לקעקוע';
+      const typeLabel = apt.kind === 'consultation' ? 'לפגישת סקיצה' : 'לקעקוע';
       const when = whenOf(apt.startTime, timezone);
       const name = apt.customer.name || '';
       await this.dispatch(options, {
@@ -142,7 +141,7 @@ export class LifecycleAppointmentsService {
     const rows = await this.reminderCandidates(now, 18, 30, 'reminder_1d');
     for (const apt of rows) {
       const artistName = apt.staff?.name || 'הסטודיו';
-      const typeLabel = apt.type === 'sketch' ? 'לפגישת סקיצה' : 'לקעקוע';
+      const typeLabel = apt.kind === 'consultation' ? 'לפגישת סקיצה' : 'לקעקוע';
       const { timeStr } = whenOf(apt.startTime, timezone);
       await this.dispatch(options, {
         customerId: apt.customerId,
@@ -285,7 +284,7 @@ export class LifecycleAppointmentsService {
     });
     let count = 0;
     for (const apt of rows) {
-      const consultation = kindOf(apt) === 'consultation';
+      const consultation = apt.kind === 'consultation';
       if (consultation) {
         await effect(
           options,

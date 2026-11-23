@@ -76,7 +76,7 @@ export function buildStudioAnalytics(input: AnalyticsInput): AnalyticsSummary {
     if (!customerIds.has(appt.customerId)) continue;
     periodAppointments++;
     if (appt.status === 'cancelled') cancelled++;
-    if (appt.type === 'sketch') sketches++;
+    if (appt.kind === 'consultation') sketches++;
     else tattoos++;
     const list = apptsByCustomer.get(appt.customerId) ?? [];
     list.push(appt);

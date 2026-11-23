@@ -5,7 +5,6 @@ import {
   AppointmentKind,
   AppointmentSource,
   AppointmentStatus,
-  AppointmentType,
   GoogleSyncStatus,
 } from '../../generated/prisma/enums.js';
 
@@ -42,7 +41,6 @@ export const appointmentSchema = z.object({
   /** WhatsApp chat id of the customer, for opening the conversation. */
   chatId: z.string().nullable(),
   staffId: z.string().nullable(),
-  type: z.enum(AppointmentType),
   /** UTC instant; show it in the studio's timezone. */
   startTime: z.iso.datetime(),
   durationMinutes: z.number().int(),
@@ -99,7 +97,6 @@ export const createAppointmentSchema = z.object({
     .min(5)
     .max(1440)
     .default(DEFAULT_APPOINTMENT_MINUTES),
-  type: z.enum(AppointmentType).optional(),
   kind: z.enum(AppointmentKind).optional(),
   tattooDescription: z.string().max(2000).optional(),
   priceMin: money.nullish(),
@@ -120,7 +117,6 @@ export const updateAppointmentSchema = z.object({
   staffId: z.string().min(1).nullish(),
   startTime: instant.optional(),
   durationMinutes: z.number().int().min(5).max(1440).optional(),
-  type: z.enum(AppointmentType).optional(),
   kind: z.enum(AppointmentKind).optional(),
   tattooDescription: z.string().max(2000).optional(),
   priceMin: money.nullish(),

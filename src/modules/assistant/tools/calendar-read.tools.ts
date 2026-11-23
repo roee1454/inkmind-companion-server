@@ -1,6 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { minutesToTime, timeOfDay, timeToMinutes, toYmd, weekdayName } from '../../../common/time/date-utils.js';
+import {
+  minutesToTime,
+  timeOfDay,
+  timeToMinutes,
+  toYmd,
+  weekdayName,
+} from '../../../common/time/date-utils.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
 import { BotAppointmentsService } from '../../bot/bot-appointments.service.js';
 import { parseWorkHours } from '../../staff/staff.rules.js';

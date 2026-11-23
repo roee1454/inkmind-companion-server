@@ -228,7 +228,7 @@ describe('Google Calendar (e2e)', () => {
       const unpaid = await booked();
       const pending = await booked({ status: 'pending', depositAmount: 0 });
       const noStaff = await booked({ staffId: null, depositAmount: 0 });
-      const free = await booked({ depositAmount: 0, type: 'sketch' });
+      const free = await booked({ depositAmount: 0, kind: 'consultation' });
       for (const x of [unpaid, pending, noStaff, free]) await push(x.id);
       expect((await reload(unpaid.id)).googleEventId).toBeNull();
       expect((await reload(pending.id)).googleEventId).toBeNull();

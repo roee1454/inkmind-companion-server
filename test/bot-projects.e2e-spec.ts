@@ -281,7 +281,6 @@ describe('Bot bookings inside projects (e2e)', () => {
           customerId: customer.id,
           staffId: owner.staff.id,
           startTime: inDays(30).toISOString(),
-          type: 'tattoo',
           allowException: true,
         })
         .expect(201);
@@ -354,6 +353,7 @@ describe('Bot bookings inside projects (e2e)', () => {
       await makeAppointment(t, customer.id, {
         projectId: project.id,
         status: 'completed',
+        finalPrice: 500,
         startTime: hoursFromNow(-30),
       });
       const conv = await conversationIn(
@@ -387,7 +387,7 @@ describe('Bot bookings inside projects (e2e)', () => {
         date: ymd(inDays(42)),
         timeSlot: '10:00',
         durationHours: 0.5,
-        type: 'sketch',
+        kind: 'consultation',
         tattooDescription: 'פגישת סקיצה: נמר על היד',
         allowException: true,
       });

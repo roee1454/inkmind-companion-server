@@ -288,7 +288,6 @@ describe('Bot tool safety (e2e)', () => {
         timeSlot: '14:00',
         durationHours: 2,
         tattooDescription: 'New Dragon Tattoo',
-        type: 'tattoo',
         allowException: true,
       });
       expect(result.status).toBe('created');

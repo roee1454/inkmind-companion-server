@@ -156,8 +156,12 @@ export function buildBookingCreationTools(ctx: ToolFactoryContext) {
           date,
           timeSlot,
           durationHours: effectiveDuration,
-          type: finalType,
-          ...(bookingScope === 'touch_up' ? { kind: 'touch_up' as const } : {}),
+          kind:
+            bookingScope === 'touch_up'
+              ? 'touch_up'
+              : finalType === 'sketch'
+                ? 'consultation'
+                : 'session',
           allowException,
           tattooDescription:
             finalType === 'sketch'

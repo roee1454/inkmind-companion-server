@@ -6,7 +6,6 @@ import { ConversationReconciler } from '../conversation-state/conversation-recon
 import { EventsService } from '../../infra/events/events.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import {
-  kindOf,
   toLedgerAppointment,
   toLedgerPayment,
 } from '../appointments/appointment.mapper.js';
@@ -93,7 +92,7 @@ export class PaymentsService {
           'forbidden',
           'אין הרשאה לסגור סשן של מקעקע אחר.',
         );
-      if (kindOf(appointment) === 'consultation')
+      if (appointment.kind === 'consultation')
         throw domainError(
           400,
           'consultation_not_closable',

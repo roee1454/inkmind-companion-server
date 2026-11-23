@@ -207,7 +207,7 @@ function factsOf(
   return {
     startTime: a.startTime,
     staffName: a.staff?.name ?? null,
-    type: a.type,
+    kind: a.kind,
     durationMinutes: a.durationMinutes,
     depositAmount: a.depositAmount,
     priceMin: a.priceMin,

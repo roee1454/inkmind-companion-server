@@ -35,7 +35,7 @@ export class AppointmentSummaryService {
         const sketch = await this.prisma.appointment.findFirst({
           where: {
             customerId: customer.id,
-            type: 'sketch',
+            kind: 'consultation',
             status: 'completed',
           },
           orderBy: { updatedAt: 'desc' },
@@ -73,7 +73,6 @@ export class AppointmentSummaryService {
     customerHealthValid: boolean | null,
     pastSketch: boolean,
   ) {
-    const isSketch = a.type === 'sketch';
     const answers = (a.healthDeclarationAnswers ??
       customer?.healthDeclarationAnswers ??
       null) as Record<string, unknown> | null;
@@ -82,7 +81,7 @@ export class AppointmentSummaryService {
     return {
       id: a.id,
       status: pastSketch ? 'completed' : a.status || 'pending',
-      type: isSketch ? ('sketch' as const) : ('tattoo' as const),
+      kind: a.kind,
       tattooDescription: a.tattooDescription || '',
       staffName: a.staff?.name || null,
       date: toYmd(a.startTime),

@@ -3,7 +3,6 @@ import {
   canChangeAppointmentStatus,
   completionNeedsPrice,
   statusStamps,
-  syncKindAndType,
 } from './appointment.rules.js';
 
 describe('attribution', () => {
@@ -59,45 +58,6 @@ describe('completionNeedsPrice', () => {
     expect(
       completionNeedsPrice({ ...base, kind: 'session', to: 'confirmed' }),
     ).toBe(false);
-  });
-});
-
-describe('syncKindAndType', () => {
-  it('derives kind from the legacy type on a new appointment', () => {
-    expect(syncKindAndType({ kind: null, type: 'tattoo' }, null)).toEqual({
-      kind: 'session',
-      type: 'tattoo',
-    });
-    expect(syncKindAndType({ kind: null, type: 'sketch' }, null)).toEqual({
-      kind: 'consultation',
-      type: 'sketch',
-    });
-  });
-
-  it('keeps kind and type in sync in both directions', () => {
-    const original = { kind: 'session', type: 'tattoo' } as const;
-    expect(
-      syncKindAndType({ kind: 'session', type: 'sketch' }, original),
-    ).toEqual({ kind: 'consultation', type: 'sketch' });
-    expect(
-      syncKindAndType({ kind: 'touch_up', type: 'tattoo' }, original),
-    ).toEqual({ kind: 'touch_up', type: 'tattoo' });
-    expect(
-      syncKindAndType({ kind: 'consultation', type: 'tattoo' }, original),
-    ).toEqual({ kind: 'consultation', type: 'sketch' });
-  });
-
-  it('does not demote a touch-up when the legacy type is saved again', () => {
-    const original = { kind: 'touch_up', type: 'tattoo' } as const;
-    expect(
-      syncKindAndType({ kind: 'touch_up', type: 'tattoo' }, original),
-    ).toEqual({ kind: 'touch_up', type: 'tattoo' });
-    expect(
-      syncKindAndType(
-        { kind: 'touch_up', type: 'sketch' },
-        { kind: 'touch_up', type: 'tattoo' },
-      ).kind,
-    ).toBe('consultation');
   });
 });
 

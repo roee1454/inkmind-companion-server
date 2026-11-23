@@ -59,7 +59,6 @@ describe('Appointments (e2e)', () => {
       expect(appointment).toMatchObject({
         projectId: projects[0].id,
         kind: 'session',
-        type: 'tattoo',
         status: 'pending',
         source: 'staff_manual',
         durationMinutes: 120,
@@ -79,7 +78,7 @@ describe('Appointments (e2e)', () => {
       const consultation = await book({
         customerId: customer.id,
         startTime: hoursFromNow(-48),
-        type: 'sketch',
+        kind: 'consultation',
         status: 'completed',
       });
       const session = await book({
@@ -151,7 +150,7 @@ describe('Appointments (e2e)', () => {
         customerId: customer.id,
         startTime: hoursFromNow(-100),
         status: 'completed',
-        type: 'sketch',
+        kind: 'consultation',
       });
     });
 
@@ -257,7 +256,7 @@ describe('Appointments (e2e)', () => {
       const consultation = await book({
         customerId: customer.id,
         startTime: hoursFromNow(-3),
-        type: 'sketch',
+        kind: 'consultation',
         status: 'confirmed',
       });
       await patch(consultation.id, { status: 'completed' }).expect(200);
@@ -418,7 +417,7 @@ describe('Appointments (e2e)', () => {
       const consultation = await book({
         customerId: customer.id,
         startTime: '2026-09-01T10:00:00Z',
-        type: 'sketch',
+        kind: 'consultation',
         status: 'completed',
       });
       await book({

@@ -27,7 +27,6 @@ import {
   applyFactGuards,
   toConversationFacts,
 } from '../../integrations/ai/tools/fact-guards.js';
-import { kindOf } from '../appointments/appointment.mapper.js';
 import { conversationLock } from '../../common/concurrency/keyed-lock.js';
 import { toConversationState } from '../conversation-state/conversation-state.rules.js';
 import { BotTurnRunner } from '../conversation-turns/bot-turn-runner.js';
@@ -166,7 +165,7 @@ export class BotTurnService extends BotTurnRunner {
         date: toYmd(a.startTime),
         timeSlot: timeOfDay(a.startTime),
         artistName: a.staff?.name,
-        kind: kindOf(a),
+        kind: a.kind,
         tattooDescription: a.tattooDescription || undefined,
         status: a.status || undefined,
       }));

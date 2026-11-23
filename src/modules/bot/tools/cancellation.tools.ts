@@ -49,7 +49,7 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
   ) =>
     appointments
       .map((a, idx) => {
-        const typeLabel = a.type === 'sketch' ? 'פגישת סקיצה' : 'קעקוע';
+        const typeLabel = a.kind === 'consultation' ? 'פגישת סקיצה' : 'קעקוע';
         const staffName = a.staff?.name || 'המקעקע';
         return `${idx + 1}. [מזהה: ${a.id}] ${typeLabel} בתאריך ${a.startTime.toLocaleDateString('he-IL')} בשעה ${timeOfDay(a.startTime)} אצל ${staffName}`;
       })

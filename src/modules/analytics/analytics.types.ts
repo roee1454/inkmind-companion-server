@@ -1,3 +1,4 @@
+import type { AppointmentKind } from '../../generated/prisma/enums.js';
 import type { CustomerSource } from '../customers/customer-source.js';
 import type { AnalyticsTimeRange } from './analytics-range.js';
 
@@ -72,7 +73,7 @@ export interface AnalyticsAppointment {
   customerId: string;
   staffId: string | null;
   status: string;
-  type: string;
+  kind: AppointmentKind;
   /** The quoted price (final, else maximum, else minimum; 0 when none): the funnel only, never revenue. */
   price: number;
   /** Money received for it: verified ledger payments net of refunds. */

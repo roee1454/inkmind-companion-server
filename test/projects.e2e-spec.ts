@@ -56,7 +56,7 @@ describe('Projects (e2e)', () => {
       const customer = await makeCustomer(t);
       const consultation = await book({
         customerId: customer.id,
-        type: 'sketch',
+        kind: 'consultation',
         startTime: hoursFromNow(48),
       });
       const projectId = consultation.projectId;
@@ -131,13 +131,13 @@ describe('Projects (e2e)', () => {
       const customer = await makeCustomer(t);
       const first = await book({
         customerId: customer.id,
-        type: 'sketch',
+        kind: 'consultation',
         startTime: hoursFromNow(48),
         status: 'confirmed',
       });
       const second = await book({
         customerId: customer.id,
-        type: 'sketch',
+        kind: 'consultation',
         startTime: hoursFromNow(60),
       });
 
@@ -157,7 +157,7 @@ describe('Projects (e2e)', () => {
       const customer = await makeCustomer(t);
       const consultation = await book({
         customerId: customer.id,
-        type: 'sketch',
+        kind: 'consultation',
         startTime: hoursFromNow(-48),
         status: 'completed',
       });
@@ -303,7 +303,7 @@ describe('Projects (e2e)', () => {
       const customer = await makeCustomer(t, { name: 'דנה' });
       const consultation = await book({
         customerId: customer.id,
-        type: 'sketch',
+        kind: 'consultation',
         startTime: hoursFromNow(-72),
         status: 'completed',
       });
@@ -315,7 +315,7 @@ describe('Projects (e2e)', () => {
       });
       const other = await book({
         customerId: customer.id,
-        type: 'sketch',
+        kind: 'consultation',
         startTime: hoursFromNow(96),
       });
 
@@ -354,7 +354,7 @@ describe('Projects (e2e)', () => {
       const customer = await makeCustomer(t);
       const consultation = await book({
         customerId: customer.id,
-        type: 'sketch',
+        kind: 'consultation',
         startTime: hoursFromNow(-24),
         status: 'completed',
       });
@@ -395,7 +395,7 @@ describe('Projects (e2e)', () => {
       const customer = await makeCustomer(t);
       const consultation = await book({
         customerId: customer.id,
-        type: 'sketch',
+        kind: 'consultation',
         startTime: hoursFromNow(-48),
         status: 'completed',
       });
@@ -407,7 +407,7 @@ describe('Projects (e2e)', () => {
       });
       const target = await book({
         customerId: customer.id,
-        type: 'sketch',
+        kind: 'consultation',
         startTime: hoursFromNow(-24),
         status: 'completed',
       });
@@ -433,7 +433,7 @@ describe('Projects (e2e)', () => {
       const customer = await makeCustomer(t);
       const piece = await book({
         customerId: customer.id,
-        type: 'sketch',
+        kind: 'consultation',
         startTime: hoursFromNow(-48),
         status: 'completed',
       });
@@ -479,12 +479,12 @@ describe('Projects (e2e)', () => {
       const stranger = await makeCustomer(t);
       const mine = await book({
         customerId: customer.id,
-        type: 'sketch',
+        kind: 'consultation',
         startTime: hoursFromNow(48),
       });
       const theirs = await book({
         customerId: stranger.id,
-        type: 'sketch',
+        kind: 'consultation',
         startTime: hoursFromNow(48),
       });
       const res = await t

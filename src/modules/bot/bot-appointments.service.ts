@@ -1,7 +1,16 @@
 import { ACTIVE_APPOINTMENT_STATUSES } from '../../common/domain/appointment-status.js';
 import { Injectable } from '@nestjs/common';
 import { bookingLock } from '../../common/concurrency/keyed-lock.js';
-import { addDays, fromYmd, minutesOfDay, minutesToTime, timeOfDay, timeToMinutes, toYmd, weekdayName } from '../../common/time/date-utils.js';
+import {
+  addDays,
+  fromYmd,
+  minutesOfDay,
+  minutesToTime,
+  timeOfDay,
+  timeToMinutes,
+  toYmd,
+  weekdayName,
+} from '../../common/time/date-utils.js';
 import {
   calculateFreeIntervals,
   checkSlotAvailability,
@@ -24,7 +33,10 @@ import { ClosuresService } from '../closures/closures.service.js';
 import { GoogleBusyPort } from './google-busy.port.js';
 import { messageMediaPath } from '../whatsapp/webhook/inbound-message.service.js';
 import { InquiryProjectService } from './inquiry-project.service.js';
-import type { CancelledBy } from '../../generated/prisma/enums.js';
+import type {
+  AppointmentKind,
+  CancelledBy,
+} from '../../generated/prisma/enums.js';
 
 /** A booking that is pending or confirmed. */
 
@@ -94,9 +106,8 @@ export interface CreatePendingHoldInput {
   timeSlot: string;
   durationHours: number;
   tattooDescription: string;
-  type?: 'tattoo' | 'sketch';
-  /** Only for a touch-up; otherwise the kind follows the type. */
-  kind?: 'touch_up';
+  /** Defaults to a session. */
+  kind?: AppointmentKind;
   allowException?: boolean;
 }
 
@@ -118,7 +129,6 @@ export interface PastCustomerAppointmentsInfo {
   lastStaffName: string | null;
   lastTattooDescription: string | null;
 }
-
 
 /**
  * Appointment operations of the WhatsApp bot. A bot turn has no staff session, so it cannot use the
@@ -626,8 +636,7 @@ export class BotAppointmentsService {
       timeSlot,
       durationHours,
       tattooDescription,
-      type = 'tattoo',
-      kind,
+      kind = 'session',
       allowException = false,
     } = input;
     if (slotIsInPast(date, timeSlot))
@@ -707,8 +716,7 @@ export class BotAppointmentsService {
             staffId,
             startTime: start,
             durationMinutes: Math.round(durationHours * 60),
-            type,
-            ...(kind ? { kind } : {}),
+            kind,
             tattooDescription,
             source: 'ai_bot',
             isException: allowException,

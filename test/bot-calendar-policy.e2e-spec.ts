@@ -159,12 +159,12 @@ describe('Bot calendar policy (e2e)', () => {
       const customer = await makeCustomer(t);
       const later = await makeAppointment(t, customer.id, {
         status: 'confirmed',
-        type: 'tattoo',
+        kind: 'session',
         startTime: inDays(9),
       });
       const sooner = await makeAppointment(t, customer.id, {
         status: 'confirmed',
-        type: 'sketch',
+        kind: 'consultation',
         startTime: inDays(3),
       });
       await makeAppointment(t, customer.id, {
@@ -173,6 +173,7 @@ describe('Bot calendar policy (e2e)', () => {
       });
       await makeAppointment(t, customer.id, {
         status: 'completed',
+        finalPrice: 500,
         startTime: inDays(-20),
       });
       expect(

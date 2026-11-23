@@ -1,6 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import {
+  AppointmentKind,
   ConversationStatus,
   MediaCategory,
 } from '../../generated/prisma/enums.js';
@@ -58,7 +59,7 @@ export const connectionStatusSchema = z.object({ configured: z.boolean() });
 export const appointmentSummarySchema = z.object({
   id: z.string(),
   status: z.string(),
-  type: z.enum(['tattoo', 'sketch']),
+  kind: z.enum(AppointmentKind),
   tattooDescription: z.string(),
   staffName: z.string().nullable(),
   /** YYYY-MM-DD, in the studio's day. */

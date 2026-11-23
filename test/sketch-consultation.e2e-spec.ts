@@ -75,7 +75,10 @@ describe('Sketch consultation (e2e)', () => {
   const sent = () => t.whatsapp.sentText.map((m) => m.body);
 
   it('quotes a sketch consultation with its deposit and no made-up tattoo price', async () => {
-    const appointment = await waiting({ type: 'sketch', durationMinutes: 45 });
+    const appointment = await waiting({
+      kind: 'consultation',
+      durationMinutes: 45,
+    });
     await quote(appointment.id, {
       priceMinIls: 0,
       priceMaxIls: 0,
@@ -87,7 +90,7 @@ describe('Sketch consultation (e2e)', () => {
         where: { id: appointment.id },
       }),
     ).toMatchObject({
-      type: 'sketch',
+      kind: 'consultation',
       priceMin: null,
       priceMax: null,
       depositAmount: 150,
@@ -103,7 +106,10 @@ describe('Sketch consultation (e2e)', () => {
   });
 
   it('keeps the standard pricing message for a tattoo', async () => {
-    const appointment = await waiting({ type: 'tattoo', durationMinutes: 180 });
+    const appointment = await waiting({
+      kind: 'session',
+      durationMinutes: 180,
+    });
     await quote(appointment.id, {
       priceMinIls: 800,
       priceMaxIls: 1000,
@@ -124,7 +130,7 @@ describe('Sketch consultation (e2e)', () => {
 
   it('does not take a tattoo for a sketch because its description says "סקיצה", and still wants its price', async () => {
     const appointment = await waiting({
-      type: 'tattoo',
+      kind: 'session',
       durationMinutes: 120,
       tattooDescription: 'קעקוע גוקו לפי סקיצה צבעונית',
     });
@@ -137,7 +143,7 @@ describe('Sketch consultation (e2e)', () => {
       await t.prisma.appointment.findUniqueOrThrow({
         where: { id: appointment.id },
       }),
-    ).toMatchObject({ type: 'tattoo', priceMin: null });
+    ).toMatchObject({ kind: 'session', priceMin: null });
     expect(t.whatsapp.sentText).toEqual([]);
   });
 
@@ -157,7 +163,7 @@ describe('Sketch consultation (e2e)', () => {
       const done = await makeAppointment(t, customer.id, {
         projectId: project.id,
         staffId: owner.staff.id,
-        type: 'sketch',
+        kind: 'consultation',
         status: 'completed',
         slotConfirmed: true,
         tattooDescription: 'סקיצה של שושנים על הכתף',
@@ -179,7 +185,7 @@ describe('Sketch consultation (e2e)', () => {
       const { body } = await summary(conversation.id).expect(200);
       expect(body.summary).toMatchObject({
         id: done.id,
-        type: 'sketch',
+        kind: 'consultation',
         status: 'completed',
         tattooDescription: 'סקיצה של שושנים על הכתף',
         staffName: 'דור',
@@ -196,7 +202,7 @@ describe('Sketch consultation (e2e)', () => {
         state: 'COLLECTING_INFO',
       });
       await makeAppointment(t, customer.id, {
-        type: 'sketch',
+        kind: 'consultation',
         status: 'completed',
         startTime: inDays(-3),
       });

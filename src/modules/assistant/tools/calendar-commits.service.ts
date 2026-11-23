@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../../common/auth/auth-user.js';
-import type { PaymentMethod } from '../../../generated/prisma/enums.js';
+import type {
+  AppointmentKind,
+  PaymentMethod,
+} from '../../../generated/prisma/enums.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
-import { kindOf } from '../../appointments/appointment.mapper.js';
 import { AppointmentsService } from '../../appointments/appointments.service.js';
 import { BotAppointmentsService } from '../../bot/bot-appointments.service.js';
 import { PaymentsService } from '../../payments/payments.service.js';
@@ -225,10 +227,10 @@ export class CalendarCommitsService {
   }
 
   assertNotSessionCompletion(
-    appointment: Parameters<typeof kindOf>[0],
+    appointment: { kind: AppointmentKind },
     status: string,
   ): void {
-    if (status === 'completed' && kindOf(appointment) !== 'consultation')
+    if (status === 'completed' && appointment.kind !== 'consultation')
       throw new Error(
         'לא ניתן לסמן סשן קעקוע כהושלם בעדכון סטטוס רגיל. יש להשתמש בכלי close_session כדי להזין מחיר סופי ותקבולים.',
       );

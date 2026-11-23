@@ -1,7 +1,6 @@
 import type {
   AppointmentKind,
   AppointmentStatus,
-  AppointmentType,
   CancelledBy,
 } from '../../generated/prisma/enums.js';
 
@@ -81,42 +80,6 @@ export function completionNeedsPrice(input: {
   if (input.to !== 'completed') return false;
   if (!input.kind || !BILLABLE_KINDS.includes(input.kind)) return false;
   return !((input.finalPrice ?? 0) > 0 || input.chargeWaived);
-}
-
-const KIND_BY_TYPE: Record<AppointmentType, AppointmentKind> = {
-  sketch: 'consultation',
-  tattoo: 'session',
-};
-const TYPE_BY_KIND: Record<AppointmentKind, AppointmentType> = {
-  consultation: 'sketch',
-  session: 'tattoo',
-  touch_up: 'tattoo',
-};
-
-/**
- * `kind` (consultation | session | touch_up) is the new field; the legacy `type` (sketch | tattoo)
- * is still read in places, so whichever one the writer changed wins and the other follows.
- * `original` is null for a new appointment.
- */
-export function syncKindAndType(
-  next: { kind: AppointmentKind | null; type: AppointmentType },
-  original: { kind: AppointmentKind | null; type: AppointmentType } | null,
-): { kind: AppointmentKind; type: AppointmentType } {
-  const kindChanged = !original || next.kind !== original.kind;
-  const typeChanged = !original || next.type !== original.type;
-
-  if (next.kind && kindChanged)
-    return { kind: next.kind, type: TYPE_BY_KIND[next.kind] };
-  if (typeChanged || !next.kind) {
-    const derived = KIND_BY_TYPE[next.type];
-    // Changing sketch → tattoo on a touch-up must not silently turn it into a regular session.
-    const kind =
-      derived === 'session' && original?.kind === 'touch_up'
-        ? 'touch_up'
-        : derived;
-    return { kind, type: next.type };
-  }
-  return { kind: next.kind, type: next.type };
 }
 
 export interface StatusStampState {

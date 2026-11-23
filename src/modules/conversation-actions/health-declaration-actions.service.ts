@@ -59,7 +59,7 @@ export class HealthDeclarationActionsService {
     }
 
     const isSketch =
-      appointment?.type === 'sketch' ||
+      appointment?.kind === 'consultation' ||
       /סקיצה|ייעוץ/i.test(appointment?.tattooDescription ?? '') ||
       appointment?.durationMinutes === 45;
     const isFreeSketch = isSketch && !hasDeposit(appointment ?? {});
@@ -161,7 +161,7 @@ function factsOf(
   return {
     startTime: a.startTime,
     staffName: a.staff?.name ?? null,
-    type: a.type,
+    kind: a.kind,
     durationMinutes: a.durationMinutes,
     depositAmount: a.depositAmount,
     priceMin: a.priceMin,

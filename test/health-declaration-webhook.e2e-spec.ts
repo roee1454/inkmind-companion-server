@@ -156,7 +156,7 @@ describe('Health declaration webhook (e2e)', () => {
 
   it('a free sketch is booked at once, confirmed in Google, and the customer hears the consultation is set', async () => {
     const { appt, conv } = await waiting('AWAIT_HEALTH_NOTICE', {
-      type: 'sketch',
+      kind: 'consultation',
       depositAmount: 0,
       durationMinutes: 45,
     });

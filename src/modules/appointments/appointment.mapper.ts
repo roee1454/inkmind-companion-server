@@ -4,7 +4,6 @@ import type {
   Payment,
   Staff,
 } from '../../generated/prisma/client.js';
-import type { AppointmentKind } from '../../generated/prisma/enums.js';
 import {
   computeProjectBalance,
   type LedgerAppointment,
@@ -27,24 +26,17 @@ export type SiblingAppointment = Pick<
   | 'id'
   | 'projectId'
   | 'kind'
-  | 'type'
   | 'status'
   | 'startTime'
   | 'finalPrice'
   | 'chargeWaived'
 >;
 
-/** Rows saved before `kind` existed may lack it; derive it from the legacy `type`. */
-export const kindOf = (
-  a: Pick<Appointment, 'kind' | 'type'>,
-): AppointmentKind =>
-  a.kind ?? (a.type === 'sketch' ? 'consultation' : 'session');
-
 export const toLedgerAppointment = (
   a: SiblingAppointment,
 ): LedgerAppointment => ({
   id: a.id,
-  kind: kindOf(a),
+  kind: a.kind,
   status: a.status,
   startTime: a.startTime.toISOString(),
   finalPrice: a.finalPrice && a.finalPrice > 0 ? a.finalPrice : null,
@@ -96,7 +88,7 @@ export function buildProjectContext(
     siblings.map((a) => ({
       id: a.id,
       projectId: a.projectId,
-      kind: kindOf(a),
+      kind: a.kind,
       status: a.status,
       startTime: a.startTime.toISOString(),
     })),
@@ -140,7 +132,7 @@ export function toAppointmentDto(
   return {
     id: a.id,
     projectId: a.projectId,
-    kind: kindOf(a),
+    kind: a.kind,
     projectPosition: context.positions.get(a.id) ?? null,
     projectBalance: a.projectId
       ? (context.balances.get(a.projectId) ?? null)
@@ -148,7 +140,6 @@ export function toAppointmentDto(
     customerId: a.customerId,
     chatId: customer.whatsappChatId,
     staffId: a.staffId,
-    type: a.type,
     startTime: a.startTime.toISOString(),
     durationMinutes: a.durationMinutes,
     status: a.status,

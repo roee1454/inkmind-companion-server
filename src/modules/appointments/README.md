@@ -4,7 +4,7 @@ The calendar (`/appointments`): consultations, sessions and touch-ups. Owns tabl
 
 - **Endpoints:** `GET /appointments` (all, newest start first; optional `from`, `to`, `staffId`, `customerId`, `projectId`), `GET /:id`, `POST`, `PATCH /:id`. Times are UTC ISO instants (`startTime`); the app shows them in the studio timezone. Deleting goes through `POST /database/delete` (one integrity-aware delete). Closing a session goes through `POST /appointments/:id/close-session` (payments module).
 - **The writer carries what the PocketBase hooks did** (`appointment.writer.ts`, in one transaction):
-  - `kind` (consultation, session, touch_up) and the legacy `type` (sketch, tattoo) stay in sync; whichever the caller changed wins (`syncKindAndType`).
+  - `kind` (consultation, session, touch_up) is the only appointment classification (the old `type` column is gone); it defaults to `session`.
   - Every appointment has a project of its customer. No project given: a new one is created (title from the description, the artist, a quote from the prices). A project of another customer: 400 `project_customer_mismatch`. Changing the customer moves a single-appointment project with it and splits a shared one (`appointment-project.ts`).
   - A status change stamps `statusChangedAt`, `confirmedAt` (first confirmation only), `completedAt`, `cancelledAt`/`cancelledBy` (derived from the actor, or stated; cleared on reinstatement) and appends `state_transitions` with the actor and reason (`statusStamps`).
   - A moved appointment is logged as a reschedule (`reason: rescheduled:<reason>`, `meta: {from_start, to_start}`) and keeps its status.

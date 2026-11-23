@@ -39,7 +39,7 @@ export function buildEventInput(a: Row): CalendarEventInput {
     a.notes ? `הערות: ${a.notes}` : null,
   ].filter((l): l is string => l !== null);
   return {
-    title: `${name} — ${a.type === 'sketch' ? 'פגישת סקיצה / ייעוץ' : 'תור קעקוע'}`,
+    title: `${name} — ${a.kind === 'consultation' ? 'פגישת סקיצה / ייעוץ' : 'תור קעקוע'}`,
     startsAt: a.startTime.toISOString(),
     endsAt: new Date(
       a.startTime.getTime() + durationMinutes * 60_000,

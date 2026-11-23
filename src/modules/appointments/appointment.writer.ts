@@ -16,7 +16,6 @@ import {
   completionNeedsPrice,
   isReschedule,
   statusStamps,
-  syncKindAndType,
   type Attribution,
 } from './appointment.rules.js';
 
@@ -66,10 +65,7 @@ export class AppointmentWriter {
     options: WriteOptions = {},
   ): Promise<Appointment> {
     const now = options.now ?? new Date();
-    const { kind, type } = syncKindAndType(
-      { kind: input.kind ?? null, type: input.type ?? 'tattoo' },
-      null,
-    );
+    const kind = input.kind ?? 'session';
     const status = input.status ?? 'pending';
     if (
       completionNeedsPrice({
@@ -104,7 +100,7 @@ export class AppointmentWriter {
       cancelledBy: options.cancelledBy,
     });
     const created = await tx.appointment.create({
-      data: { ...input, status, kind, type, projectId, ...stamps },
+      data: { ...input, status, kind, projectId, ...stamps },
     });
     await this.logStatus(tx, created.id, null, status, attribution);
     await this.ledger.sync(tx, created, options.depositPaid, now);
@@ -131,10 +127,7 @@ export class AppointmentWriter {
       Object.entries(changes).filter(([, value]) => value !== undefined),
     ) as Partial<Appointment>;
     const merged = { ...before, ...given };
-    const { kind, type } = syncKindAndType(
-      { kind: merged.kind, type: merged.type },
-      before,
-    );
+    const kind = merged.kind;
     const status = merged.status;
     if (
       status !== before.status &&
@@ -171,7 +164,7 @@ export class AppointmentWriter {
     });
     const after = await tx.appointment.update({
       where: { id },
-      data: { ...changes, kind, type, projectId, ...stamps },
+      data: { ...changes, kind, projectId, ...stamps },
     });
 
     if (isReschedule(before.startTime, after.startTime))

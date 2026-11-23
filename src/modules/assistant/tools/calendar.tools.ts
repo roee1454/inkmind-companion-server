@@ -5,7 +5,6 @@ import type { AuthUser } from '../../../common/auth/auth-user.js';
 import { dateTimeLabel } from '../../../common/time/date-utils.js';
 import { PaymentMethod } from '../../../generated/prisma/enums.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
-import { kindOf } from '../../appointments/appointment.mapper.js';
 import {
   writeTool,
   type AssistantToolContext,
@@ -318,7 +317,7 @@ export class CalendarAssistantTools implements AssistantToolSet {
     if (appointment.status === 'completed') throw new Error('הסשן כבר סגור.');
     if (appointment.status === 'cancelled')
       throw new Error('אי אפשר לסגור תור שבוטל.');
-    if (kindOf(appointment) === 'consultation')
+    if (appointment.kind === 'consultation')
       throw new Error(
         'פגישת ייעוץ לא נסגרת בסגירת סשן — מעדכנים סטטוס להושלם.',
       );

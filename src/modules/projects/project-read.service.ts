@@ -3,10 +3,7 @@ import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import { domainError } from '../../common/errors/domain-error.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
-import {
-  kindOf,
-  toLedgerAppointment,
-} from '../appointments/appointment.mapper.js';
+import { toLedgerAppointment } from '../appointments/appointment.mapper.js';
 import { computeProjectPositions } from '../appointments/project-position.rules.js';
 import { pickActiveProject } from './active-project.rules.js';
 import { PipelineService } from './pipeline.service.js';
@@ -109,7 +106,7 @@ export class ProjectReadService {
       })),
       attachable: elsewhere.map((a) => ({
         id: a.id,
-        kind: kindOf(a),
+        kind: a.kind,
         status: a.status,
         startTime: a.startTime.toISOString(),
         projectTitle: (a.projectId && titles.get(a.projectId)) || 'ללא פרויקט',

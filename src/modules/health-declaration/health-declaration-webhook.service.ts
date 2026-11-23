@@ -5,7 +5,11 @@ import {
   extractPhoneCandidates,
   toCanonicalE164Phone,
 } from '../../common/phone/phone.js';
-import { HEBREW_DAYS_LONG, formatDurationHebrew, timeOfDay } from '../../common/time/date-utils.js';
+import {
+  HEBREW_DAYS_LONG,
+  formatDurationHebrew,
+  timeOfDay,
+} from '../../common/time/date-utils.js';
 import type {
   Appointment,
   Conversation,
@@ -236,7 +240,7 @@ export class HealthDeclarationWebhookService {
     payload: NormalizedHealthPayload,
   ) {
     const isFreeSketch =
-      appointment.type === 'sketch' && !hasDeposit(appointment);
+      appointment.kind === 'consultation' && !hasDeposit(appointment);
     let current = appointment;
     if (isFreeSketch) {
       await this.prisma.$transaction((tx) =>
@@ -369,7 +373,7 @@ export class HealthDeclarationWebhookService {
     const depositAmount =
       appointment.depositAmount ?? settings.depositAmount ?? 100;
     const durationLabel =
-      appointment.type === 'sketch'
+      appointment.kind === 'consultation'
         ? 'עד שעה'
         : formatDurationHebrew(appointment.durationMinutes);
     const { priceMin, priceMax } = appointment;

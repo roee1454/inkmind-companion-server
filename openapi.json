@@ -8914,12 +8914,6 @@
           "temperature": {
             "type": "number"
           },
-          "maxTokens": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991,
-            "nullable": true
-          },
           "systemInstructions": {
             "type": "string",
             "nullable": true
@@ -8928,7 +8922,6 @@
         "required": [
           "aiEnabled",
           "temperature",
-          "maxTokens",
           "systemInstructions"
         ],
         "additionalProperties": false
@@ -8943,12 +8936,6 @@
             "type": "number",
             "minimum": 0,
             "maximum": 2
-          },
-          "maxTokens": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 200000,
-            "nullable": true
           },
           "systemInstructions": {
             "type": "string",
@@ -11710,13 +11697,6 @@
             "type": "string",
             "nullable": true
           },
-          "type": {
-            "type": "string",
-            "enum": [
-              "tattoo",
-              "sketch"
-            ]
-          },
           "startTime": {
             "type": "string",
             "format": "date-time",
@@ -11870,7 +11850,6 @@
           "customerId",
           "chatId",
           "staffId",
-          "type",
           "startTime",
           "durationMinutes",
           "status",
@@ -11929,13 +11908,6 @@
             "type": "integer",
             "minimum": 5,
             "maximum": 1440
-          },
-          "type": {
-            "type": "string",
-            "enum": [
-              "tattoo",
-              "sketch"
-            ]
           },
           "kind": {
             "type": "string",
@@ -12024,13 +11996,6 @@
             "type": "integer",
             "minimum": 5,
             "maximum": 1440
-          },
-          "type": {
-            "type": "string",
-            "enum": [
-              "tattoo",
-              "sketch"
-            ]
           },
           "kind": {
             "type": "string",
@@ -13373,11 +13338,12 @@
               "status": {
                 "type": "string"
               },
-              "type": {
+              "kind": {
                 "type": "string",
                 "enum": [
-                  "tattoo",
-                  "sketch"
+                  "consultation",
+                  "session",
+                  "touch_up"
                 ]
               },
               "tattooDescription": {
@@ -13471,7 +13437,7 @@
             "required": [
               "id",
               "status",
-              "type",
+              "kind",
               "tattooDescription",
               "staffName",
               "date",

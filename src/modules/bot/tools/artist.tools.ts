@@ -5,7 +5,6 @@ import { DETERMINISTIC_TEMPLATES } from '../../../integrations/ai/engine/determi
 import { sendDeterministicMessage } from './deterministic-send.js';
 import type { ToolFactoryContext } from './tool-context.js';
 
-
 interface BotArtistMatch {
   staffId: string;
   name: string;

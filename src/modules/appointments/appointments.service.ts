@@ -103,7 +103,6 @@ export class AppointmentsService {
           staffId: dto.staffId ?? null,
           startTime,
           durationMinutes: dto.durationMinutes,
-          type: dto.type,
           kind: dto.kind,
           status: dto.status,
           tattooDescription: dto.tattooDescription || null,
@@ -210,7 +209,6 @@ export class AppointmentsService {
       staffId: dto.staffId,
       startTime: dto.startTime ? new Date(dto.startTime) : undefined,
       durationMinutes: dto.durationMinutes,
-      type: dto.type,
       kind: dto.kind,
       status: dto.status,
       // A manual confirmation closes the slot.
@@ -266,7 +264,6 @@ export class AppointmentsService {
           id: true,
           projectId: true,
           kind: true,
-          type: true,
           status: true,
           startTime: true,
           finalPrice: true,
