@@ -28,6 +28,10 @@
     "openapi:export": "nest build && node dist/openapi/export.js",
     "openapi:check": "nest build && node dist/openapi/export.js --check",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "check:deps": "depcruise src",
+    "check:structure": "node scripts/check-structure.mjs",
+    "verify": "node scripts/verify.mjs",
+    "verify:quick": "node scripts/verify.mjs --quick",
     "postinstall": "prisma generate",
     "client:kotlin": "bash scripts/generate-kotlin-client.sh",
     "parity": "node scripts/parity-check.mjs --old ../../InkmindHITM --write"
@@ -76,6 +80,7 @@
     "@types/supertest": "^7.0.0",
     "@types/web-push": "^3.6.4",
     "@vitest/coverage-v8": "^4.1.2",
+    "dependency-cruiser": "^18.9.0",
     "oxlint": "^1.58.0",
     "prettier": "^3.4.2",
     "prisma": "7.10.1",

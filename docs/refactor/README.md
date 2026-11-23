@@ -116,6 +116,6 @@ Bottom-up, one commit per group, each passing the full gate (`typecheck`, `lint`
 4. T3 to T5 domain.
 5. `appointments` (the largest move), then `views`.
 6. Flows, one at a time.
-7. Cleanup: delete the `pragmatic-refactor` skill and `audit-modules.mjs`, the 24 module READMEs, reduce `CLAUDE.md` to a pointer plus commands.
+7. Cleanup: delete the `pragmatic-refactor` skill and `audit-modules.mjs`, `scripts/legacy-placement.mjs` and the legacy severities of the checks (`LEGACY_PATH` in `scripts/layers.mjs`), the 24 module READMEs, reduce `CLAUDE.md` to a pointer plus commands.
 
 The older docs in `docs/` are left alone until this spec is approved.

@@ -23,6 +23,8 @@ NestJS 12 (ESM, `nodenext`, relative imports end in `.js`) · PostgreSQL 17 · P
 - `pnpm start:dev` run with watch on `PORT` (3000). Swagger UI at `/docs`, API under `/v1`.
 - `pnpm test` unit tests (no database). `pnpm test:e2e` end to end (add `RUN_S3_TESTS=1` to include the real S3 client test) through HTTP against a separate `inkmind_test` database on the compose Postgres (created and migrated automatically, truncated before each test), with mail captured in memory.
 - `pnpm typecheck` · `pnpm lint` (oxlint) · `pnpm format` (prettier).
+- `pnpm verify` the full gate, the definition of done (needs `pnpm db:up` for e2e). `pnpm verify:quick` skips e2e and the OpenAPI steps: inner loop only. `--allow-openapi-change` is for a commit with an approved BC.
+- `pnpm check:deps` (dependency-cruiser: layers, tiers, cycles, pure `*.rules.ts`) and `pnpm check:structure` (one writer per table, role suffixes, entry points, size, ticket codes) run alone. `node scripts/check-structure.mjs --measure` compares the code with `docs/refactor/README.md`. Code outside `platform/`, `domain/` and `flows/` gets warnings until it is moved.
 - `pnpm db:migrate` create and apply a migration after editing a file in `prisma/schema/` (also run `pnpm db:generate` if the client looks stale). `pnpm db:studio` to browse data.
 - `pnpm openapi:export` rebuild and rewrite `openapi.json`. **Commit it with any controller or DTO change**; CI fails on a stale file (`pnpm openapi:check`).
 - `pnpm client:kotlin` generate the Kotlin client from `openapi.json` into `build/kotlin-client` (needs Docker).
@@ -86,7 +88,7 @@ This was the process for porting from the old app (`../../InkmindHITM`, read onl
 ## Working agreements
 - **Superseded Logic:** a change that makes old code obsolete deletes it in the same commit (find callers with `grep -rw`). Plan items list what they remove.
 - **Single tenant:** one deployment is one studio. No studio id columns.
-- **Direct disk writes:** apply changes to files directly. "Done" means the full gate (rulebook 21): `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:e2e`, `pnpm openapi:check` (and the boundary checks once they exist).
+- **Direct disk writes:** apply changes to files directly. "Done" means the full gate (rulebook 21): `pnpm verify`.
 - **Tests:** in a refactor commit a test file changes only imports and paths, never an assertion (rulebook 19). A behavior change ships with its test change and a `BC-xxx` entry (rulebook 20).
 - **Comments:** only the non-obvious why; no narration, no ticket codes from the old repo (rulebook 16).
 - Customer-facing WhatsApp text is Hebrew; keep prompts and templates verbatim when porting.
