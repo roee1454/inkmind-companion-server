@@ -8,6 +8,7 @@ import type {
 import { BASE_PROMPT, HEBREW_PERSONA_SUFFIX } from './base-prompt.js';
 import { STATE_PROMPTS, STATE_TOOLS } from './state-prompts.js';
 import { toolExplanations } from './tool-explanations.js';
+import { healthValidityPhrase } from '../../../modules/settings/studio-copy.js';
 import { buildTemporalReference } from './temporal.js';
 
 const APPOINTMENT_KIND_PROMPT_LABELS: Record<AppointmentKind, string> = {
@@ -19,15 +20,11 @@ const APPOINTMENT_KIND_PROMPT_LABELS: Record<AppointmentKind, string> = {
 export function buildStaticSystemPrompt(
   input: BuildStaticSystemPromptInput,
 ): string {
-  const {
-    state,
-    customInstructions,
-    healthDeclarationFormUrl,
-    studioPoliciesBlock,
-  } = input;
+  const { state, customInstructions, piercingReferral, studioPoliciesBlock } =
+    input;
 
   const allowed = STATE_TOOLS[state];
-  const block = `${STATE_PROMPTS[state](healthDeclarationFormUrl)}\n\n<tools_guide>\nהנחיות לכלים הזמינים בשלב זה:\n${toolExplanations(allowed)}\n</tools_guide>`;
+  const block = `${STATE_PROMPTS[state](piercingReferral)}\n\n<tools_guide>\nהנחיות לכלים הזמינים בשלב זה:\n${toolExplanations(allowed)}\n</tools_guide>`;
 
   const policies = studioPoliciesBlock?.trim()
     ? `${studioPoliciesBlock.trim()}\n\n`
@@ -86,23 +83,9 @@ export function buildDynamicSystemPrompt(
       );
     } else if (healthDeclarationSigned === false) {
       if (healthDeclarationDate) {
-        let validityText = 'לחצי שנה';
-        if (healthDeclarationValidityMonths === 0) {
-          validityText = 'לתור אחד בלבד';
-        } else if (healthDeclarationValidityMonths === 3) {
-          validityText = 'ל-3 חודשים';
-        } else if (healthDeclarationValidityMonths === 6) {
-          validityText = 'לחצי שנה';
-        } else if (healthDeclarationValidityMonths === 12) {
-          validityText = 'לשנה אחת';
-        } else if (healthDeclarationValidityMonths === -1) {
-          validityText = 'לצמיתות';
-        } else if (
-          healthDeclarationValidityMonths &&
-          healthDeclarationValidityMonths > 0
-        ) {
-          validityText = `ל-${healthDeclarationValidityMonths} חודשים`;
-        }
+        const validityText = healthValidityPhrase(
+          healthDeclarationValidityMonths,
+        );
         lines.push(
           `- הצהרת בריאות: נחתמה בעבר בתאריך ${healthDeclarationDate}, אך תוקפה פג (מדיניות הסטודיו דורשת חידוש — תקפה ${validityText}). יש לציין בקצרה שההצהרה צריכה חידוש בקישור שיישלח.`,
         );

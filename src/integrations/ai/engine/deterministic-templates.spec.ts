@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  DETERMINISTIC_TEMPLATES,
-  STUDIO_LOCATION_TEXT,
-} from './deterministic-templates.js';
+import { DETERMINISTIC_TEMPLATES } from './deterministic-templates.js';
 
 describe('DETERMINISTIC_TEMPLATES', () => {
   describe('artistsList', () => {
@@ -68,7 +65,7 @@ describe('DETERMINISTIC_TEMPLATES', () => {
       expect(output).toContain('יום שני ה-5.10 בשעה 17:00 אצל דור חיילי');
       expect(output).toContain('והעברתי את הפרטים לבדיקת צוות הסטודיו');
       expect(output).toContain('נחזור אליך כאן בהקדם עם אישור ופרטים לשריון!');
-      expect(output).not.toContain(STUDIO_LOCATION_TEXT);
+      expect(output).not.toContain('📍 איפה:');
       expect(output).not.toContain('סגור לגמרי, קבענו');
     });
   });
@@ -79,10 +76,11 @@ describe('DETERMINISTIC_TEMPLATES', () => {
         artistName: 'רואי חיילי',
         dateYmd: '2026-10-05',
         timeSlot: '14:00',
+        locationText: 'רחוב הדוגמה 1, תל אביב',
       });
 
       expect(output).toContain('איזה כיף, התור שלך נקבע רשמית! 🎉');
-      expect(output).toContain(`📍 איפה: ${STUDIO_LOCATION_TEXT}`);
+      expect(output).toContain('📍 איפה: רחוב הדוגמה 1, תל אביב');
     });
   });
 });

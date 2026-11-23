@@ -1,3 +1,7 @@
+import {
+  HEALTH_RECEIVED_HEADLINE,
+  locationLine,
+} from '../settings/studio-copy.js';
 import { hasDeposit } from '../../common/domain/deposit.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { HttpException } from '@nestjs/common';
@@ -49,8 +53,6 @@ export interface HealthDeclarationResult {
   };
 }
 
-const LOCATION_LINE =
-  '📍 איפה: שוהם מרקט קומה מינוס אחת, יש חנייה בשפע במתחם INKMIND!';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -354,22 +356,22 @@ export class HealthDeclarationWebhookService {
     appointment: Appointment & { staff?: { name: string } | null },
     isFreeSketch: boolean,
   ): Promise<string[]> {
+    const settings = await this.settings.get();
     const start = appointment.startTime;
     const whenLine = `🗓 מועד: ${HEBREW_DAYS_LONG[start.getDay()]}, ${start.getDate()}.${start.getMonth() + 1} בשעה ${timeOfDay(start)}${appointment.staff ? ` אצל ${appointment.staff.name}` : ''}`;
     if (isFreeSketch)
       return [
         [
-          'איזה יופי, הצהרת הבריאות נקלטה בהצלחה! ✅',
+          HEALTH_RECEIVED_HEADLINE,
           '',
           'פגישת הייעוץ מאושרת ביומן:',
           whenLine,
           '⏱ משך משוער: עד שעה',
-          LOCATION_LINE,
+          locationLine(settings.locationText),
           '',
           'נשלח לך תזכורת מסודרת לפני המפגש. מחכים לראותך! ✨',
         ].join('\n'),
       ];
-    const settings = await this.settings.get();
     const depositAmount =
       appointment.depositAmount ?? settings.depositAmount ?? 100;
     const durationLabel =
@@ -385,7 +387,7 @@ export class HealthDeclarationWebhookService {
         : '';
     return [
       [
-        'איזה יופי, הצהרת הבריאות נקלטה בהצלחה! ✅',
+        HEALTH_RECEIVED_HEADLINE,
         '',
         'הנה סיכום פרטי התור לשריון:',
         whenLine,

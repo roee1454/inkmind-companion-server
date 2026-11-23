@@ -1,3 +1,7 @@
+import {
+  healthNoticeQuoteLines,
+  locationLine,
+} from '../settings/studio-copy.js';
 import { hasDeposit } from '../../common/domain/deposit.js';
 import type { DepositPerSession } from '../settings/project-policy/project-policy.rules.js';
 import { perSessionDepositNote } from '../payments/customer-finance-wording.js';
@@ -26,10 +30,9 @@ export interface PriceQuoteMessageInput {
   paymentInstructions: string | null;
   cancellationPolicyText: string;
   healthFormUrl: string;
+  /** Settings.locationText */
+  locationText: string;
 }
-
-export const STUDIO_LOCATION_LINE =
-  '📍 איפה: שוהם מרקט קומה מינוס אחת, יש חנייה בשפע במתחם INKMIND!';
 
 export function healingGapLabel(days: number): string {
   if (days === 7) return 'כשבוע';
@@ -54,12 +57,7 @@ function healthDeclarationMessage(
   input: PriceQuoteMessageInput,
   next: string,
 ): string {
-  return [
-    '📝 לפני שריון התור, יש למלא הצהרת בריאות קצרה בקישור הבא:',
-    input.healthFormUrl,
-    '',
-    next,
-  ]
+  return [...healthNoticeQuoteLines(input.healthFormUrl), '', next]
     .filter(Boolean)
     .join('\n');
 }
@@ -123,7 +121,7 @@ function consultationMessages(
     whenLine,
     '⏱ משך משוער: עד שעה.',
     depositLine,
-    STUDIO_LOCATION_LINE,
+    locationLine(input.locationText),
     '',
     'נשלח לך תזכורת מסודרת לפני המפגש. מחכים לראותך! 🙌',
   ].join('\n');

@@ -12,7 +12,7 @@ import {
 } from './tools/fact-guards.js';
 import { toProjectPromptContext } from './prompts/project-context.js';
 import type { ProjectContextSource } from './prompts/project-context.js';
-import { formatCancellationSummaryHebrew } from './studio-agent-config.js';
+import { formatCancellationSummaryHebrew } from '../../modules/settings/policy/cancellation-policy.rules.js';
 import type { LedgerAppointment } from '../../modules/payments/balance.rules.js';
 
 /**
@@ -68,10 +68,12 @@ function turn(
       toConversationFacts(appointments),
     ),
     prompt:
-      buildStaticSystemPrompt({ state }) +
+      buildStaticSystemPrompt({ piercingReferral: PIERCING_REFERRAL, state }) +
       buildDynamicSystemPrompt({ projectContext, now }),
   };
 }
+
+const PIERCING_REFERRAL = 'דולב בטלפון 055-3063884';
 
 describe('what the bot is given in the B4 scenarios', () => {
   it('session 2 of about 3: it knows where the work stands, from the artist estimate', () => {

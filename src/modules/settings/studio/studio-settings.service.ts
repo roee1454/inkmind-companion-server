@@ -21,7 +21,11 @@ export class StudioSettingsService {
 
   async update(dto: UpdateStudioSettingsDto): Promise<StudioSettingsDto> {
     return this.toDto(
-      await this.settings.update({ studioName: dto.studioName }),
+      await this.settings.update({
+        studioName: dto.studioName,
+        locationText: dto.locationText,
+        piercingReferral: dto.piercingReferral,
+      }),
     );
   }
 
@@ -53,6 +57,8 @@ export class StudioSettingsService {
       currency: row.currency,
       logoUrl: row.logoKey ? await this.storage.signedUrl(row.logoKey) : null,
       onboardingCompleted: row.onboardingCompleted,
+      locationText: row.locationText,
+      piercingReferral: row.piercingReferral,
     };
   }
 }

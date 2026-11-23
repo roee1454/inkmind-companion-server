@@ -1,3 +1,4 @@
+import { HEALTH_FORM_MISSING_FOR_STAFF } from '../settings/studio-copy.js';
 import { Injectable } from '@nestjs/common';
 import { domainError } from '../../common/errors/domain-error.js';
 import {
@@ -140,7 +141,7 @@ export class QuoteActionsService {
       throw domainError(
         409,
         'health_declaration_url_missing',
-        'טרם הוגדר קישור לטופס הצהרת בריאות בהגדרות הסטודיו (הגדרות מדיניות ותפעול).',
+        HEALTH_FORM_MISSING_FOR_STAFF,
       );
     if (!this.gateway.isConfigured()) this.gateway.client(); // throws whatsapp_not_configured before anything is saved
 
@@ -201,6 +202,7 @@ export class QuoteActionsService {
       healingPeriodDays: projectPolicy.healingPeriodDays,
       depositPerSession: projectPolicy.depositPerSession,
       paymentInstructions: policy.paymentInstructions ?? null,
+      locationText: policy.locationText,
       cancellationPolicyText: customerCancellationPolicyText(
         policy.cancellationCutoffHours ?? 48,
       ),

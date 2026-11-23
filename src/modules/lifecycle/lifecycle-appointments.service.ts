@@ -1,6 +1,9 @@
 import { ACTIVE_APPOINTMENT_STATUSES } from '../../common/domain/appointment-status.js';
 import { Injectable, Logger } from '@nestjs/common';
-import type { ConversationState } from '../../generated/prisma/enums.js';
+import type {
+  AppointmentKind,
+  ConversationState,
+} from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { AppointmentWriter } from '../appointments/appointment.writer.js';
 import { attribution } from '../appointments/appointment.rules.js';
@@ -13,7 +16,12 @@ import {
   LifecycleQueue,
   type LifecycleMessageJob,
 } from './lifecycle-message.queue.js';
-import { healingCheckMessage } from './lifecycle-messages.js';
+import {
+  healingCheckMessage,
+  reminder1DayMessage,
+  reminder3DaysMessage,
+  stalledNudgeText,
+} from './lifecycle-messages.js';
 import { healingCheckDue } from './lifecycle-rules.js';
 import { effect, type LifecycleRunOptions } from './lifecycle-run.js';
 import { triggerSent } from './triggers.js';
@@ -91,37 +99,23 @@ export class LifecycleAppointmentsService {
     now: Date,
     options: LifecycleRunOptions,
   ): Promise<number> {
-    const { timezone } = await this.settings.get();
+    const { timezone, locationText } = await this.settings.get();
     const rows = await this.reminderCandidates(now, 60, 84, 'reminder_3d');
     for (const apt of rows) {
-      const artistName = apt.staff?.name || 'הסטודיו';
-      const typeLabel = apt.kind === 'consultation' ? 'לפגישת סקיצה' : 'לקעקוע';
       const when = whenOf(apt.startTime, timezone);
-      const name = apt.customer.name || '';
+      const message = reminder3DaysMessage({
+        name: apt.customer.name,
+        artistName: apt.staff?.name || 'הסטודיו',
+        typeLabel: typeLabelOf(apt.kind),
+        locationText,
+        ...when,
+      });
       await this.dispatch(options, {
         customerId: apt.customerId,
         triggerName: 'reminder_3d',
-        templateName: 'appointment_reminder_3d',
-        messageBody: [
-          `היי ${name}! מתרגשים לקראת המפגש בעוד 3 ימים! ✨`,
-          '',
-          `🗓 מתי: יום ${when.dayName} ה-${when.dateStr} בשעה ${when.timeStr} אצל ${artistName}`,
-          `🎨 סוג התור: ${typeLabel}`,
-          '📍 איפה: שוהם מרקט קומה מינוס אחת, יש חנייה בשפע במתחם INKMIND!',
-          '',
-          'אם צריך לעדכן משהו מראש, אנחנו כאן תמיד לכל שאלה.',
-        ].join('\n'),
-        templateComponents: [
-          {
-            type: 'body',
-            parameters: [
-              { type: 'text', text: apt.customer.name || 'לקוח/ה יקר/ה' },
-              { type: 'text', text: `${when.dayName} ה-${when.dateStr}` },
-              { type: 'text', text: when.timeStr },
-              { type: 'text', text: artistName },
-            ],
-          },
-        ],
+        messageBody: message.body,
+        templateName: message.templateName,
+        templateComponents: message.templateComponents,
         onSuccess: {
           kind: 'appointment_trigger',
           appointmentId: apt.id,
@@ -137,41 +131,22 @@ export class LifecycleAppointmentsService {
     now: Date,
     options: LifecycleRunOptions,
   ): Promise<number> {
-    const { timezone } = await this.settings.get();
+    const { timezone, locationText } = await this.settings.get();
     const rows = await this.reminderCandidates(now, 18, 30, 'reminder_1d');
     for (const apt of rows) {
-      const artistName = apt.staff?.name || 'הסטודיו';
-      const typeLabel = apt.kind === 'consultation' ? 'לפגישת סקיצה' : 'לקעקוע';
-      const { timeStr } = whenOf(apt.startTime, timezone);
+      const message = reminder1DayMessage({
+        name: apt.customer.name,
+        artistName: apt.staff?.name || 'הסטודיו',
+        typeLabel: typeLabelOf(apt.kind),
+        timeStr: whenOf(apt.startTime, timezone).timeStr,
+        locationText,
+      });
       await this.dispatch(options, {
         customerId: apt.customerId,
         triggerName: 'reminder_1d',
-        templateName: 'appointment_reminder_1d',
-        messageBody: [
-          `תזכורת! יש לך תור ${typeLabel} מחר בשעה ${timeStr} אצל ${artistName} 🎉`,
-          '',
-          '📍 איפה: שוהם מרקט קומה מינוס אחת, יש חנייה בשפע במתחם INKMIND!',
-          '',
-          '💡 כמה טיפים חשובים לקראת מחר:',
-          '• לאכול ארוחה טובה ולשתות מספיק מים לפני ההגעה.',
-          '• לישון טוב בלילה ולהימנע מצריכת אלכוהול וסמים.',
-          '• להגיע בבגדים נוחים שמתאימים למיקום הקעקוע.',
-          '',
-          'יש לאשר שקיבלתם את ההודעה 👍🏽',
-          '',
-          'כאן לכל שאלה,',
-          'צוות אינק מיינד ⚡️',
-        ].join('\n'),
-        templateComponents: [
-          {
-            type: 'body',
-            parameters: [
-              { type: 'text', text: apt.customer.name || 'לקוח/ה יקר/ה' },
-              { type: 'text', text: timeStr },
-              { type: 'text', text: artistName },
-            ],
-          },
-        ],
+        messageBody: message.body,
+        templateName: message.templateName,
+        templateComponents: message.templateComponents,
         onSuccess: {
           kind: 'appointment_trigger',
           appointmentId: apt.id,
@@ -257,11 +232,10 @@ export class LifecycleAppointmentsService {
     for (const conv of rows) {
       const info = (conv.tattooInfo as Record<string, unknown> | null) ?? {};
       if (info.stalledNudgeSent) continue;
-      const name = conv.customer.name ? ` ${conv.customer.name}` : '';
       await this.dispatch(options, {
         customerId: conv.customerId,
         triggerName: 'stalled_nudge',
-        messageBody: `היי${name}! ראינו שעצרנו באמצע התיאום. עדיין רלוונטי לבדוק מועדים או להמשיך? נשמח לעזור מאיפה שעצרנו :)`,
+        messageBody: stalledNudgeText(conv.customer.name),
         onSuccess: { kind: 'stalled_nudge', conversationId: conv.id },
       });
       count++;
@@ -381,6 +355,9 @@ export class LifecycleAppointmentsService {
 }
 
 /** The date and time as the old messages wrote them (he-IL, in the studio's zone). */
+const typeLabelOf = (kind: AppointmentKind): string =>
+  kind === 'consultation' ? 'לפגישת סקיצה' : 'לקעקוע';
+
 function whenOf(date: Date, timeZone: string) {
   const he = (options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat('he-IL', { timeZone, ...options }).format(date);

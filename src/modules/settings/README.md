@@ -4,7 +4,7 @@ The studio's configuration: one `Settings` row (singleton, created on first read
 
 | Route                      | Holds                                                                                                                                       |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/settings/studio`         | studio name, timezone and currency (read only), logo (`PUT`/`DELETE /settings/studio/logo`, PNG/JPEG/WebP up to 5 MB), onboarding flag      |
+| `/settings/studio`         | studio name, address line (`locationText`) and piercing contact (`piercingReferral`), timezone and currency (read only), logo (`PUT`/`DELETE /settings/studio/logo`, PNG/JPEG/WebP up to 5 MB), onboarding flag      |
 | `/settings/ai`             | bot on/off, temperature, token limit, extra instructions. Switching the bot notifies the team once per real change                          |
 | `/settings/policy`         | payment instructions, deposit (required + amount), cancellation cutoff hours (0 = free), review link, health-declaration form and validity  |
 | `/settings/project-policy` | how projects run: touch-ups, deposit per session, healing period, follow-up and lost-lead windows, feedback style. `null` = not decided yet |
@@ -15,3 +15,5 @@ The studio's configuration: one `Settings` row (singleton, created on first read
 - **Used by other modules:** `SettingsService.get()`, `ProjectPolicyService.resolved()`, `PolicyService.get()`.
 - **Calls out to:** `ObjectStorage` (logo), `NotificationsService` (bot switch).
 - **Later (P4):** model name (fixed by the AI integration), "active agent policies" summary, AI connection test, WhatsApp diagnostics and error log.
+
+- **Studio wording:** `studio-copy.ts` holds the facts and fixed texts several messages share (address line, piercing referral rule, health declaration wording, validity phrases); the address and the referral come from the settings row.

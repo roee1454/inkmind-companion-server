@@ -38,6 +38,8 @@ describe('Settings (e2e)', () => {
         currency: 'ILS',
         logoUrl: null,
         onboardingCompleted: false,
+        locationText: 'שוהם מרקט קומה מינוס אחת, יש חנייה בשפע במתחם INKMIND!',
+        piercingReferral: 'דולב בטלפון 055-3063884',
       });
       expect((await get('ai').expect(200)).body).toEqual({
         aiEnabled: false,
@@ -101,6 +103,20 @@ describe('Settings (e2e)', () => {
       ).toBe('INKMIND');
       const bad = await patch('studio', { studioName: 'x' }).expect(400);
       expect(bad.body.errors[0].path).toBe('studioName');
+    });
+
+    it('changes the address line and the piercing contact the messages use', async () => {
+      const body = (
+        await patch('studio', {
+          locationText: '  רחוב הרצל 1, שוהם  ',
+          piercingReferral: 'נועה בטלפון 050-1112233',
+        }).expect(200)
+      ).body;
+      expect(body).toMatchObject({
+        locationText: 'רחוב הרצל 1, שוהם',
+        piercingReferral: 'נועה בטלפון 050-1112233',
+      });
+      await patch('studio', { locationText: ' ' }).expect(400);
     });
 
     it('stores a logo under a content-hashed key and replaces it without leaving the old file', async () => {

@@ -1,7 +1,8 @@
+import {
+  healthNoticeChatText,
+  locationLine,
+} from '../../../modules/settings/studio-copy.js';
 import { fromYmd, weekdayName } from '../../../common/time/date-utils.js';
-
-export const STUDIO_LOCATION_TEXT =
-  'שוהם מרקט קומה מינוס אחת, יש חנייה בשפע במתחם INKMIND!';
 
 export function formatHebrewDateDetails(
   dateYmd: string,
@@ -40,7 +41,8 @@ export interface BookingConfirmedTemplateParams {
   artistName: string;
   dateYmd: string;
   timeSlot: string;
-  studioName?: string;
+  /** Settings.locationText */
+  locationText: string;
 }
 
 export interface ArtistListItem {
@@ -68,7 +70,7 @@ export const DETERMINISTIC_TEMPLATES = {
   healthDeclarationNotice: ({
     formUrl,
   }: HealthDeclarationTemplateParams): string => {
-    return `📝 הצהרת בריאות:\nלפני שנוכל לשריין את התור במערכת, יש למלא הצהרת בריאות קצרה ומאובטחת בקישור הבא:\n${formUrl}\n\nמיד עם מילוי הטופס נמשיך לסגירת התור ביומן! 🙌`;
+    return healthNoticeChatText(formUrl);
   },
 
   staffEscalated: (): string => {
@@ -110,6 +112,7 @@ export const DETERMINISTIC_TEMPLATES = {
     artistName,
     dateYmd,
     timeSlot,
+    locationText,
   }: BookingConfirmedTemplateParams): string => {
     const { dayName, formattedDate } = formatHebrewDateDetails(
       dateYmd,
@@ -119,7 +122,7 @@ export const DETERMINISTIC_TEMPLATES = {
 
 🗓 מתי: יום ${dayName} ה-${formattedDate} בשעה ${timeSlot}
 🎨 מקעקע/ת: ${artistName}
-📍 איפה: ${STUDIO_LOCATION_TEXT}
+${locationLine(locationText)}
 
 נשלח לך תזכורת מסודרת לפני התור. נתראה בקרוב! ✨`;
   },

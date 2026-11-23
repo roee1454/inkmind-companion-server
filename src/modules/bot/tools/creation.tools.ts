@@ -319,6 +319,7 @@ export function buildBookingCreationTools(ctx: ToolFactoryContext) {
           artistName: appointment.staff?.name || 'צוות הסטודיו',
           dateYmd: toYmd(startDate),
           timeSlot: timeOfDay(startDate),
+          locationText: ctx.runtimeConfig?.studio.locationText ?? '',
         });
         await sendDeterministicMessage(ctx, text);
         return {

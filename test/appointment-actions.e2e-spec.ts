@@ -138,11 +138,18 @@ describe('Appointment actions (e2e)', () => {
       signed: true,
       kind: 'consultation',
     });
+    await t.prisma.settings.update({
+      where: { singleton: true },
+      data: { locationText: 'רחוב הרצל 1, שוהם' },
+    });
     await quote(appointment.id, {
       priceMinIls: 0,
       priceMaxIls: 0,
       depositAmount: 0,
     }).expect(200);
+    expect(t.whatsapp.sentText.map((m) => m.body).join('\n')).toContain(
+      '📍 איפה: רחוב הרצל 1, שוהם',
+    );
     expect(
       await t.prisma.appointment.findUniqueOrThrow({
         where: { id: appointment.id },

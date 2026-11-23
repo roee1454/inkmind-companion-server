@@ -19,7 +19,7 @@ const ALL_STATES = Object.keys(STATE_TOOLS) as ConversationState[];
 const buildAll = (): Array<[string, string]> =>
   ALL_STATES.map((state): [string, string] => [
     state,
-    buildStaticSystemPrompt({ state }),
+    buildStaticSystemPrompt({ piercingReferral: PIERCING_REFERRAL, state }),
   ]);
 
 /** Whole-word Hebrew match: the term not embedded inside a longer Hebrew word
@@ -44,6 +44,8 @@ const PLURAL_IMPERATIVES = [
 
 // Mixed-gender slash forms ("קרא/י") — the persona is a single masculine voice.
 const SLASH_FORMS = /(קרא|שאל|הצע|ענ|הישאר|תגיד|בדוק)\/י|את\/ה/;
+
+const PIERCING_REFERRAL = 'דולב בטלפון 055-3063884';
 
 describe('prompt register (LANG-3)', () => {
   for (const [name, prompt] of buildAll()) {
@@ -71,7 +73,10 @@ describe('length budget (LANG-2)', () => {
 describe('prompt assembly integrity', () => {
   it('every state builds with base rules, persona, and the anti-forgery tag', () => {
     for (const state of ALL_STATES) {
-      const prompt = buildStaticSystemPrompt({ state });
+      const prompt = buildStaticSystemPrompt({
+        piercingReferral: PIERCING_REFERRAL,
+        state,
+      });
       expect(prompt).toContain('<system_rules>');
       expect(prompt).toContain('<whatsapp_persona>');
       expect(prompt).toContain(STAFF_MESSAGE_TAG);
@@ -80,6 +85,7 @@ describe('prompt assembly integrity', () => {
 
   it('custom studio instructions are appended when present', () => {
     const prompt = buildStaticSystemPrompt({
+      piercingReferral: PIERCING_REFERRAL,
       state: 'NEW',
       customInstructions: 'סגורים בחגים',
     });
@@ -115,9 +121,11 @@ describe('prompt assembly integrity', () => {
 describe('pricing inquiry policy', () => {
   it('NEW and COLLECTING_INFO forbid calling call_staff on price queries and guide on range + pipeline continuity', () => {
     const newPrompt = buildStaticSystemPrompt({
+      piercingReferral: PIERCING_REFERRAL,
       state: 'NEW',
     });
     const collectingPrompt = buildStaticSystemPrompt({
+      piercingReferral: PIERCING_REFERRAL,
       state: 'COLLECTING_INFO',
     });
 
@@ -133,7 +141,10 @@ describe('pricing inquiry policy', () => {
 describe('zero inference guardrail', () => {
   it('every state includes the zero inference guardrail block and rules', () => {
     for (const state of ALL_STATES) {
-      const prompt = buildStaticSystemPrompt({ state });
+      const prompt = buildStaticSystemPrompt({
+        piercingReferral: PIERCING_REFERRAL,
+        state,
+      });
       expect(prompt).toContain('<zero_inference_guardrail>');
       expect(prompt).toContain(
         'אפס הסקת מסקנות, אפס ניחושים ואפס מענה ללא כלים',
@@ -153,6 +164,7 @@ describe('5 core architectural test scenarios', () => {
     expect(newTools).toContain('start_booking');
 
     const newPrompt = buildStaticSystemPrompt({
+      piercingReferral: PIERCING_REFERRAL,
       state: 'NEW',
     });
     expect(newPrompt).toContain('check_availability');
@@ -161,6 +173,7 @@ describe('5 core architectural test scenarios', () => {
 
   it('Scenario 2: Price inquiry combined with requested date preserves pipeline continuity and forbids call_staff', () => {
     const prompt = buildStaticSystemPrompt({
+      piercingReferral: PIERCING_REFERRAL,
       state: 'COLLECTING_INFO',
     });
     expect(prompt).toContain('<pricing_guidance>');
@@ -170,6 +183,7 @@ describe('5 core architectural test scenarios', () => {
 
   it('Scenario 3: Context-aware dynamic word budget in persona without syntax-breaking rigid limits', () => {
     const prompt = buildStaticSystemPrompt({
+      piercingReferral: PIERCING_REFERRAL,
       state: 'NEW',
     });
     expect(prompt).toContain('תקציב אורך מותאם הקשר');
@@ -179,6 +193,7 @@ describe('5 core architectural test scenarios', () => {
 
   it('Scenario 4: Artist recommendation & styles alignment across tools_guide and few-shots', () => {
     const prompt = buildStaticSystemPrompt({
+      piercingReferral: PIERCING_REFERRAL,
       state: 'COLLECTING_INFO',
     });
     expect(prompt).toContain('suggest_artists');
@@ -229,8 +244,8 @@ describe('health declaration notice — tool call, not a raw link', () => {
   // the raw URL and must instead point the model at that tool.
   it('AWAIT_HEALTH_NOTICE static prompt points to the tool, never a raw URL', () => {
     const prompt = buildStaticSystemPrompt({
+      piercingReferral: PIERCING_REFERRAL,
       state: 'AWAIT_HEALTH_NOTICE',
-      healthDeclarationFormUrl: 'https://custom-studio.com/health-form',
     });
     expect(prompt).toContain('send_health_declaration_notice');
     expect(prompt).not.toContain('https://custom-studio.com/health-form');
@@ -267,6 +282,7 @@ describe('health declaration notice — tool call, not a raw link', () => {
 describe('Understanding input & artist selection guardrails', () => {
   it('forbids autocompleting typos into business terms like מבצע and guides natural greeting handling', () => {
     const prompt = buildStaticSystemPrompt({
+      piercingReferral: PIERCING_REFERRAL,
       state: 'NEW',
     });
     expect(prompt).toContain('מה המבצ');
@@ -278,6 +294,7 @@ describe('Understanding input & artist selection guardrails', () => {
 
   it('forbids re-calling suggest_artists once customer selects an artist in COLLECTING_INFO', () => {
     const prompt = buildStaticSystemPrompt({
+      piercingReferral: PIERCING_REFERRAL,
       state: 'COLLECTING_INFO',
     });
     expect(prompt).toContain("איסור מוחלט לקרוא שוב ל-'suggest_artists'");
@@ -286,7 +303,10 @@ describe('Understanding input & artist selection guardrails', () => {
 
   it('contains anti_robotic_guardrail forbidding mechanical status reports across all states', () => {
     for (const state of ALL_STATES) {
-      const prompt = buildStaticSystemPrompt({ state });
+      const prompt = buildStaticSystemPrompt({
+        piercingReferral: PIERCING_REFERRAL,
+        state,
+      });
       expect(prompt).toContain('<anti_robotic_guardrail>');
       expect(prompt).toContain('איסור מוחלט על שפה רובוטית');
       expect(prompt).toContain('נבחר');
@@ -296,8 +316,20 @@ describe('Understanding input & artist selection guardrails', () => {
 
   it('expressly forbids robotic phrases like "דור נבחר" in COLLECTING_INFO', () => {
     const prompt = buildStaticSystemPrompt({
+      piercingReferral: PIERCING_REFERRAL,
       state: 'COLLECTING_INFO',
     });
     expect(prompt).toContain('דור נבחר');
+  });
+});
+
+describe('studio facts in the static prompt', () => {
+  it('sends piercing enquiries to the studio-configured contact', () => {
+    const prompt = buildStaticSystemPrompt({
+      state: 'NEW',
+      piercingReferral: 'נועה בטלפון 050-1112233',
+    });
+    expect(prompt).toContain('הפנה באדיבות ישירות לנועה בטלפון 050-1112233.');
+    expect(prompt).not.toContain('055-3063884');
   });
 });

@@ -8882,6 +8882,12 @@
           },
           "onboardingCompleted": {
             "type": "boolean"
+          },
+          "locationText": {
+            "type": "string"
+          },
+          "piercingReferral": {
+            "type": "string"
           }
         },
         "required": [
@@ -8889,7 +8895,9 @@
           "timezone",
           "currency",
           "logoUrl",
-          "onboardingCompleted"
+          "onboardingCompleted",
+          "locationText",
+          "piercingReferral"
         ],
         "additionalProperties": false
       },
@@ -8899,11 +8907,18 @@
           "studioName": {
             "type": "string",
             "minLength": 2
+          },
+          "locationText": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "piercingReferral": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
           }
-        },
-        "required": [
-          "studioName"
-        ]
+        }
       },
       "AiSettingsDto_Output": {
         "type": "object",

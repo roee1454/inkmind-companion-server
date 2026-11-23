@@ -10,10 +10,11 @@ import { TurnCancellation } from '../bot/turn-cancellation.js';
 import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
 import { customerCancellationPolicyText } from '../settings/policy/cancellation-policy.rules.js';
+import { HEALTH_FORM_MISSING_FOR_STAFF } from '../settings/studio-copy.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { CustomerMessenger } from './customer-messenger.js';
 import {
-  FREE_SKETCH_CONFIRMED_MESSAGE,
+  freeSketchConfirmedMessage,
   healthConfirmedMessages,
   healthLinkReminderMessage,
   type AppointmentFacts,
@@ -69,7 +70,7 @@ export class HealthDeclarationActionsService {
     let target: 'AWAIT_PAYMENT' | 'AWAITING_APPOINTMENT';
     let reason: string;
     if (isFreeSketch) {
-      messages.push(FREE_SKETCH_CONFIRMED_MESSAGE);
+      messages.push(freeSketchConfirmedMessage(settings.locationText));
       target = 'AWAITING_APPOINTMENT';
       reason = 'staffConfirmHealthDeclaration_free_sketch';
       if (appointment) {
@@ -138,7 +139,7 @@ export class HealthDeclarationActionsService {
       throw domainError(
         409,
         'health_declaration_url_missing',
-        'טרם הוגדר קישור לטופס הצהרת בריאות בהגדרות הסטודיו (הגדרות מדיניות ותפעול).',
+        HEALTH_FORM_MISSING_FOR_STAFF,
       );
     }
     if (this.gateway.isConfigured()) {

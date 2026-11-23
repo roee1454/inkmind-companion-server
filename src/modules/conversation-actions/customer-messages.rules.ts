@@ -5,15 +5,13 @@ import {
   formatDurationHebrew,
   timeOfDay,
 } from '../../common/time/date-utils.js';
-import { STUDIO_LOCATION_TEXT } from '../../integrations/ai/engine/deterministic-templates.js';
+import { locationLine } from '../settings/studio-copy.js';
 
 /**
  * The fixed WhatsApp texts staff actions send on the studio's behalf. Deterministic on purpose: the model
  * never words a payment, a confirmation or a rejection. Ported from the old `messages.ts` /
  * `messages.server.ts`, with the same wording.
  */
-
-const LOCATION_LINE = `📍 איפה: ${STUDIO_LOCATION_TEXT}`;
 
 export interface AppointmentFacts {
   startTime: Date;
@@ -36,7 +34,10 @@ const whenOf = (start: Date) => ({
 });
 
 /** The summary sent when staff confirmed the deposit: the booking is now official. */
-export function depositConfirmedMessage(a: AppointmentFacts): string {
+export function depositConfirmedMessage(
+  a: AppointmentFacts,
+  locationText: string,
+): string {
   const { dayName, date, time } = whenOf(a.startTime);
   const duration = formatDurationHebrew(a.durationMinutes);
   const withArtist = a.staffName ? ` עם ${a.staffName}` : '';
@@ -47,7 +48,7 @@ export function depositConfirmedMessage(a: AppointmentFacts): string {
       `🗓 מועד: ${dayName}, ${date} בשעה ${time}${withArtist}`,
       `⏱ משך משוער: ${duration}`,
       `💳 מקדמה ששולמה: ₪${a.depositAmount} (תקוזז מעלות הקעקוע)`,
-      LOCATION_LINE,
+      locationLine(locationText),
       '',
       'נשלח לך תזכורת מסודרת לפני המפגש. מחכים לראותך! ✨',
     ].join('\n');
@@ -62,7 +63,7 @@ export function depositConfirmedMessage(a: AppointmentFacts): string {
     `🗓 מועד: ${dayName}, ${date} בשעה ${time}${withArtist}`,
     `⏱ משך משוער: ${duration}`,
     `💰 מחיר: ${priceLabel} (שולמה מקדמה ע״ס ₪${a.depositAmount})`,
-    LOCATION_LINE,
+    locationLine(locationText),
     '',
     'נשלח לך תזכורת מסודרת לפני התור. נתראה בקרוב! ✨',
   ].join('\n');
@@ -75,21 +76,23 @@ export const RECEIPT_UNREADABLE_MESSAGE = [
 ].join('\n');
 
 /** Staff confirmed the booking by hand. */
-export const MANUAL_CONFIRM_MESSAGE = [
-  'איזה כיף, התור שלך נקבע רשמית! 🎉',
-  '',
-  LOCATION_LINE,
-  'מחכים לראותך בסטודיו!',
-].join('\n');
+export const manualConfirmMessage = (locationText: string): string =>
+  [
+    'איזה כיף, התור שלך נקבע רשמית! 🎉',
+    '',
+    locationLine(locationText),
+    'מחכים לראותך בסטודיו!',
+  ].join('\n');
 
 export const CANCELLATION_CONFIRMED_MESSAGE = 'התור בוטל במערכת לבקשתך.';
 
 /** A free sketch (no deposit): the health declaration closes the booking. */
-export const FREE_SKETCH_CONFIRMED_MESSAGE = [
-  'הצהרת הבריאות אושרה במערכת הסטודיו. פגישת הסקיצה מאושרת וסגורה ביומן! ✨',
-  LOCATION_LINE,
-  'מחכים לראותך בסטודיו.',
-].join('\n');
+export const freeSketchConfirmedMessage = (locationText: string): string =>
+  [
+    'הצהרת הבריאות אושרה במערכת הסטודיו. פגישת הסקיצה מאושרת וסגורה ביומן! ✨',
+    locationLine(locationText),
+    'מחכים לראותך בסטודיו.',
+  ].join('\n');
 
 /** After the health declaration: the booking summary, then how to pay the deposit. */
 export function healthConfirmedMessages(input: {

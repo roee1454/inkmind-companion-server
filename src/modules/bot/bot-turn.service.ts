@@ -173,7 +173,7 @@ export class BotTurnService extends BotTurnRunner {
       const staticPrompt = buildStaticSystemPrompt({
         state,
         customInstructions: settings.ironRules.customInstructions ?? undefined,
-        healthDeclarationFormUrl: settings.healthDeclaration.formUrl,
+        piercingReferral: settings.studio.piercingReferral,
         studioPoliciesBlock: formatStudioPoliciesForPrompt(settings),
       });
 

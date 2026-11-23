@@ -1,9 +1,16 @@
 import type { Settings } from '../../generated/prisma/client.js';
-import { DEPOSIT_NOTICE_HOURS } from '../../modules/settings/policy/cancellation-policy.rules.js';
+import { formatCancellationSummaryHebrew } from '../../modules/settings/policy/cancellation-policy.rules.js';
+import { healthValiditySummary } from '../../modules/settings/studio-copy.js';
 
 /** What the bot needs to know about the studio, resolved from the settings row. Ported from `studio-config.server.ts`. */
 export interface StudioAgentRuntimeConfig {
-  studio: { name: string; timezone: string; currency: string };
+  studio: {
+    name: string;
+    timezone: string;
+    currency: string;
+    locationText: string;
+    piercingReferral: string;
+  };
   healthDeclaration: {
     formUrl: string | null;
     validityMonths: number;
@@ -20,30 +27,6 @@ export interface StudioAgentRuntimeConfig {
   aiEngine: { enabled: boolean };
 }
 
-export function formatValiditySummaryHebrew(validityMonths: number): string {
-  if (validityMonths === 0)
-    return 'תקף לתור הנוכחי בלבד (חובה לחדש בכל תור חדש)';
-  if (validityMonths === 3) return 'תקף ל-3 חודשים מיום החתימה';
-  if (validityMonths === 6) return 'תקף לחצי שנה (6 חודשים) מיום החתימה';
-  if (validityMonths === 12) return 'תקף לשנה אחת מיום החתימה';
-  if (validityMonths === -1) return 'ללא תפוגה (תקף לצמיתות לאחר חתימה ראשונה)';
-  return `תקף ל-${validityMonths} חודשים מיום החתימה`;
-}
-
-export function formatCancellationSummaryHebrew(cutoffHours: number): string {
-  const cutoffText =
-    cutoffHours === 0
-      ? 'הלקוח יכול לבטל עצמאית מולך בכל עת.'
-      : `הלקוח יכול לבטל עצמאית מולך עד ${cutoffHours} שעות לפני מועד התור. ביטול בהתראה קצרה מ-${cutoffHours} שעות אינו מאושר אוטומטית על ידך וחובה להעבירו להחלטת נציג אנושי (call_staff עם הסיבה 'cancel_request').`;
-
-  return [
-    'מדיניות ביטולים והחזר מקדמות בסטודיו:',
-    `1. לפי מדיניות הסטודיו, בביטול פחות משבוע (${DEPOSIT_NOTICE_HOURS} שעות) מראש המקדמה אינה מוחזרת. עם זאת, לעולם אל תקבע/י בעצמך מול הלקוח שהמקדמה חולטה או שלא תוחזר: ההחלטה על החזר היא של נציג הסטודיו, ואת/ה מודיע/ה ללקוח שנציג יחזור אליו בנושא.`,
-    '2. בביטול מעל שבוע מראש — המקדמה ניתנת להעברה לתור הבא או החזר לפי הנחיית נציג.',
-    `3. ${cutoffText}`,
-  ].join('\n');
-}
-
 const trimmed = (value: string | null | undefined) => value?.trim() || null;
 
 /** The settings row (defaults already applied by the database) as the bot sees it. */
@@ -53,11 +36,13 @@ export function toStudioAgentConfig(row: Settings): StudioAgentRuntimeConfig {
       name: row.studioName.trim(),
       timezone: row.timezone.trim(),
       currency: row.currency.trim(),
+      locationText: row.locationText.trim(),
+      piercingReferral: row.piercingReferral.trim(),
     },
     healthDeclaration: {
       formUrl: trimmed(row.healthDeclarationFormUrl),
       validityMonths: row.healthDeclarationValidityMonths,
-      validitySummaryHebrew: formatValiditySummaryHebrew(
+      validitySummaryHebrew: healthValiditySummary(
         row.healthDeclarationValidityMonths,
       ),
     },

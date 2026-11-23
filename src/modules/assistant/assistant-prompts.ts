@@ -1,4 +1,4 @@
-import { toYmd, weekdayName } from '../../common/time/date-utils.js';
+import { studioWeekReference } from '../../common/time/week-reference.js';
 /** Grounds "today"/day-of-week/week ranges with real computed dates, so the model never has to
  *  work out a weekday from arithmetic itself (it gets this wrong — see the bug this fixes: it
  *  once claimed 19.8.2026 was a Tuesday; it's a Wednesday). Ported from the identical, already-
@@ -6,26 +6,14 @@ import { toYmd, weekdayName } from '../../common/time/date-utils.js';
  *  bot's prompt) — same Israel-timezone-correct computation, trimmed to what the MCP assistant's
  *  staff-facing phrasing actually needs ("היום", "מחר", "השבוע", "שבוע הבא", "יום שישי הקרוב"). */
 function buildMcpTemporalReference(): string {
-  const israelTimeStr = new Date().toLocaleString('en-US', {
-    timeZone: 'Asia/Jerusalem',
-  });
-  const today = new Date(israelTimeStr);
-  const dayOfWeek = today.getDay();
-  const weekStart = new Date(today);
-  weekStart.setDate(today.getDate() - dayOfWeek);
-  const weekEnd = new Date(weekStart);
-  weekEnd.setDate(weekStart.getDate() + 6);
-  const nextWeekStart = new Date(weekStart);
-  nextWeekStart.setDate(weekStart.getDate() + 7);
-  const nextWeekEnd = new Date(nextWeekStart);
-  nextWeekEnd.setDate(nextWeekStart.getDate() + 6);
+  const ref = studioWeekReference();
 
   return `
 
 [הקשר זמן — שימוש חובה, אל תחשבו תאריכים או ימי שבוע בעצמכם]
-- היום: ${toYmd(today)} (יום ${weekdayName(dayOfWeek)})
-- "השבוע" (ראשון–שבת): ${toYmd(weekStart)} עד ${toYmd(weekEnd)}
-- "שבוע הבא" (ראשון–שבת): ${toYmd(nextWeekStart)} עד ${toYmd(nextWeekEnd)}
+- היום: ${ref.today} (יום ${ref.weekday})
+- "השבוע" (ראשון–שבת): ${ref.thisWeek.from} עד ${ref.thisWeek.to}
+- "שבוע הבא" (ראשון–שבת): ${ref.nextWeek.from} עד ${ref.nextWeek.to}
 השתמשו אך ורק בתאריכים האלה לשאילתות יחסיות ("היום", "מחר", "השבוע", "שבוע הבא", "יום שישי
 הקרוב"). ל"מחר" הוסיפו יום אחד לתאריך "היום" שלמעלה. לעולם אל תחשבו איזה יום בשבוע חל בתאריך
 נתון בעצמכם — אם צריך, ספרו ימים מ"היום" שלמעלה בלבד.`;

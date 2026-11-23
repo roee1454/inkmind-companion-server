@@ -1,3 +1,4 @@
+import { HEALTH_FORM_MISSING_FOR_BOT } from '../../settings/studio-copy.js';
 import { z } from 'zod';
 import { DETERMINISTIC_TEMPLATES } from '../../../integrations/ai/engine/deterministic-templates.js';
 import { sendDeterministicMessage } from './deterministic-send.js';
@@ -43,8 +44,7 @@ export function buildHealthDeclarationTools(ctx: ToolFactoryContext) {
         if (!healthFormUrl) {
           return {
             status: 'error',
-            message:
-              'טרם הוגדר קישור לטופס הצהרת בריאות במערכת — הודע ללקוח שהצוות יעביר לו קישור בהקדם.',
+            message: HEALTH_FORM_MISSING_FOR_BOT,
           };
         }
         const { sent } = await sendDeterministicMessage(

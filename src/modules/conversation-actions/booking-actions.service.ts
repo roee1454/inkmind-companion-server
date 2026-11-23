@@ -9,12 +9,13 @@ import { AppointmentWriter } from '../appointments/appointment.writer.js';
 import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
 import { TurnCancellation } from '../bot/turn-cancellation.js';
 import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
+import { SettingsService } from '../settings/settings.service.js';
 import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
 import { CustomerMessenger } from './customer-messenger.js';
 import {
   CANCELLATION_CONFIRMED_MESSAGE,
-  MANUAL_CONFIRM_MESSAGE,
+  manualConfirmMessage,
   RECEIPT_UNREADABLE_MESSAGE,
   depositConfirmedMessage,
   type AppointmentFacts,
@@ -39,6 +40,7 @@ export class BookingActionsService {
     private readonly active: ActiveAppointmentService,
     private readonly bookings: BotAppointmentsService,
     private readonly googleSync: GoogleSyncService,
+    private readonly settings: SettingsService,
   ) {}
 
   /**
@@ -70,7 +72,10 @@ export class BookingActionsService {
     );
     await this.googleSync.push(appointment.id);
 
-    const body = depositConfirmedMessage(factsOf(appointment));
+    const body = depositConfirmedMessage(
+      factsOf(appointment),
+      (await this.settings.get()).locationText,
+    );
     const message = await this.messenger.sendText(conversation, body, {
       senderType: 'ai_bot',
       windowMessage:
@@ -134,9 +139,11 @@ export class BookingActionsService {
     await this.googleSync.push(appointment.id);
     if (this.gateway.isConfigured()) {
       await this.messenger
-        .sendText(conversation, MANUAL_CONFIRM_MESSAGE, {
-          senderType: 'ai_bot',
-        })
+        .sendText(
+          conversation,
+          manualConfirmMessage((await this.settings.get()).locationText),
+          { senderType: 'ai_bot' },
+        )
         .catch((error) =>
           this.logger.warn(`failed to send the confirmation: ${String(error)}`),
         );

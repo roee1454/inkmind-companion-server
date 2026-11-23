@@ -36,6 +36,10 @@ model Settings {
   onboardingCompleted Boolean @default(false)
   setupChecklist      Json?
   logoKey             String?
+  /// The address line customers read in booking messages.
+  locationText        String  @default("שוהם מרקט קומה מינוס אחת, יש חנייה בשפע במתחם INKMIND!")
+  /// Who the bot sends piercing enquiries to ("name by phone"): the studio does not book piercing.
+  piercingReferral    String  @default("דולב בטלפון 055-3063884")
 
   /// Off until the studio turns the bot on (WhatsApp must be configured first).
   aiEnabled            Boolean         @default(false)

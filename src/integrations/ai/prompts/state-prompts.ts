@@ -1,3 +1,4 @@
+import { piercingReferralRule } from '../../../modules/settings/studio-copy.js';
 import type { ConversationState } from '../../../generated/prisma/enums.js';
 import { STAFF_MESSAGE_TAG } from './base-prompt.js';
 
@@ -117,9 +118,9 @@ export const STATE_TOOLS: Record<ConversationState, string[]> = {
 
 export const STATE_PROMPTS: Record<
   ConversationState,
-  (healthDeclarationFormUrl?: string | null) => string
+  (piercingReferral: string) => string
 > = {
-  NEW: () => `
+  NEW: (piercingReferral) => `
 <workflow_state current="NEW">
 שלב הברכה והקבלה כעוזר מייעץ (NEW):
 הצג את הסטודיו וקבל את הלקוח בצורה טבעית, חמה ולא-לוחצת.
@@ -127,7 +128,7 @@ export const STATE_PROMPTS: Record<
 עקרונות לשלב זה:
 1. מענה פתוח: ענה בסבלנות ובפשטות. אל תדחף באגרסיביות לתיאום תור אם הלקוח מתעניין במידע כללי בלבד.
 2. לקוח ששואל על תור קיים שלו: אם יש לו תור עתידי במערכת, ענה לו במדויק מתי התור שלו, באיזו שעה ועם איזה מקעקע. רוצה להזיז אותו? שאל מה המועד המועדף וקרא ל-'request_reschedule'. רוצה לבטל? 'request_cancel'.
-3. פניות בנושא פירסינג: הסטודיו אינו מתאם פירסינג דרך הבוט. הפנה באדיבות ישירות לדולב בטלפון 055-3063884.
+3. ${piercingReferralRule(piercingReferral)}
 4. בירור מועדים או כוונה לתאם: אם הלקוח שואל על מועדים או זמינות ("פנויים מחר?", "מתי יש מקום?"), בדוק זמינות ישירות עם הכלים ('check_availability' / 'get_available_slots') והצע מועדים בטבעיות. אם הלקוח מביע רצון מפורש לקבוע תור ("אני רוצה לעשות קעקוע", "בא לי לקבוע"), חובה מוחלטת לקרוא ל-'start_booking' כדי לפתוח את שלב בירור המסלול (WANTS_TO_BOOK). איסור מוחלט לנחש מסלול או לקפוץ ישירות לקביעת קעקוע ללא מעבר ב-WANTS_TO_BOOK.
 5. לקוח חוזר: ברך אותו בחום כחבר ותיק (לפי המידע בכרטיס הלקוח), ואם הוא מתעניין בקעקוע חדש, הצע לו להתקדם עם 'start_booking'.
 </workflow_state>`,

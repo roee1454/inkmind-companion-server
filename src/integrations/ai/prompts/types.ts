@@ -22,7 +22,8 @@ export type CallStaffReason = (typeof CALL_STAFF_REASONS)[number];
 export interface BuildStaticSystemPromptInput {
   state: ConversationState;
   customInstructions?: string;
-  healthDeclarationFormUrl?: string | null;
+  /** Who piercing enquiries are sent to (Settings.piercingReferral). */
+  piercingReferral: string;
   studioPoliciesBlock?: string;
 }
 

@@ -19,24 +19,28 @@ const tattoo: AppointmentFacts = {
   tattooDescription: 'ורד',
 };
 
+const LOCATION = 'רחוב הדוגמה 1, תל אביב';
+
 describe('depositConfirmedMessage', () => {
   it('summarises a tattoo with when, who, how long, the price range and the deposit', () => {
-    const text = depositConfirmedMessage(tattoo);
+    const text = depositConfirmedMessage(tattoo, LOCATION);
     expect(text).toContain('התור שלך נקבע רשמית');
     expect(text).toContain('🗓 מועד: יום ד׳, 22.7 בשעה 14:00 עם דור');
     expect(text).toContain('💰 מחיר: ₪800–1200 (שולמה מקדמה ע״ס ₪200)');
-    expect(text).toContain('📍 איפה:');
+    expect(text).toContain('📍 איפה: רחוב הדוגמה 1, תל אביב');
   });
 
   it('shows one number when the range is a single price, and credits the deposit for a sketch', () => {
     expect(
-      depositConfirmedMessage({ ...tattoo, priceMin: 900, priceMax: 900 }),
+      depositConfirmedMessage(
+        { ...tattoo, priceMin: 900, priceMax: 900 },
+        LOCATION,
+      ),
     ).toContain('₪900 (');
-    const sketch = depositConfirmedMessage({
-      ...tattoo,
-      kind: 'consultation',
-      durationMinutes: 30,
-    });
+    const sketch = depositConfirmedMessage(
+      { ...tattoo, kind: 'consultation', durationMinutes: 30 },
+      LOCATION,
+    );
     expect(sketch).toContain('מקדמה ששולמה: ₪200 (תקוזז מעלות הקעקוע)');
     expect(sketch).not.toContain('מחיר:');
   });

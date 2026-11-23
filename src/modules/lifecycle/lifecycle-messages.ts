@@ -1,3 +1,4 @@
+import { locationLine } from '../settings/studio-copy.js';
 import type { TemplateComponent } from '../../integrations/whatsapp/whatsapp.client.js';
 
 /**
@@ -113,4 +114,74 @@ export function consultationFollowupMessage(input: {
     templateName: 'consultation_followup',
     templateComponents: bodyParams(greetingName(input.name)),
   };
+}
+
+/** Three days before a confirmed appointment. */
+export function reminder3DaysMessage(input: {
+  name: string | null;
+  artistName: string;
+  /** 'לפגישת סקיצה' or 'לקעקוע' */
+  typeLabel: string;
+  dayName: string;
+  dateStr: string;
+  timeStr: string;
+  locationText: string;
+}): LifecycleMessage {
+  return {
+    body: [
+      `היי ${input.name || ''}! מתרגשים לקראת המפגש בעוד 3 ימים! ✨`,
+      '',
+      `🗓 מתי: יום ${input.dayName} ה-${input.dateStr} בשעה ${input.timeStr} אצל ${input.artistName}`,
+      `🎨 סוג התור: ${input.typeLabel}`,
+      locationLine(input.locationText),
+      '',
+      'אם צריך לעדכן משהו מראש, אנחנו כאן תמיד לכל שאלה.',
+    ].join('\n'),
+    templateName: 'appointment_reminder_3d',
+    templateComponents: bodyParams(
+      greetingName(input.name),
+      `${input.dayName} ה-${input.dateStr}`,
+      input.timeStr,
+      input.artistName,
+    ),
+  };
+}
+
+/** The day before a confirmed appointment. */
+export function reminder1DayMessage(input: {
+  name: string | null;
+  artistName: string;
+  typeLabel: string;
+  timeStr: string;
+  locationText: string;
+}): LifecycleMessage {
+  return {
+    body: [
+      `תזכורת! יש לך תור ${input.typeLabel} מחר בשעה ${input.timeStr} אצל ${input.artistName} 🎉`,
+      '',
+      locationLine(input.locationText),
+      '',
+      '💡 כמה טיפים חשובים לקראת מחר:',
+      '• לאכול ארוחה טובה ולשתות מספיק מים לפני ההגעה.',
+      '• לישון טוב בלילה ולהימנע מצריכת אלכוהול וסמים.',
+      '• להגיע בבגדים נוחים שמתאימים למיקום הקעקוע.',
+      '',
+      'יש לאשר שקיבלתם את ההודעה 👍🏽',
+      '',
+      'כאן לכל שאלה,',
+      'צוות אינק מיינד ⚡️',
+    ].join('\n'),
+    templateName: 'appointment_reminder_1d',
+    templateComponents: bodyParams(
+      greetingName(input.name),
+      input.timeStr,
+      input.artistName,
+    ),
+  };
+}
+
+/** Once, about 20 hours after a customer stopped answering mid-booking (free text, inside the 24-hour window). */
+export function stalledNudgeText(name: string | null): string {
+  const greeting = name ? ` ${name}` : '';
+  return `היי${greeting}! ראינו שעצרנו באמצע התיאום. עדיין רלוונטי לבדוק מועדים או להמשיך? נשמח לעזור מאיפה שעצרנו :)`;
 }

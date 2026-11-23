@@ -23,6 +23,7 @@ const tattoo = (
   paymentInstructions: 'ביט 050-0000000',
   cancellationPolicyText: 'מדיניות ביטול',
   healthFormUrl: 'https://forms.example/health',
+  locationText: 'רחוב הדוגמה 1, תל אביב',
   ...overrides,
 });
 
@@ -89,11 +90,11 @@ describe('buildPriceQuoteMessage', () => {
     expect(summary).toContain('🗓 מועד:');
     expect(summary).toContain('💰 מחיר משוער:');
     expect(summary).not.toContain('https://forms.example/health');
-    expect(summary).not.toContain('שוהם מרקט');
+    expect(summary).not.toContain('רחוב הדוגמה');
 
     expect(health).toContain('https://forms.example/health');
     expect(health).toContain('הצהרת בריאות');
-    expect(health).not.toContain('שוהם מרקט');
+    expect(health).not.toContain('רחוב הדוגמה');
   });
 
   it('splits into two messages for paid tattoo when health is valid: summary and payment details, neither having location', () => {
@@ -105,12 +106,12 @@ describe('buildPriceQuoteMessage', () => {
     expect(summary).toContain('🗓 מועד:');
     expect(summary).toContain('💰 מחיר משוער:');
     expect(summary).not.toContain('ביט 050-0000000');
-    expect(summary).not.toContain('שוהם מרקט');
+    expect(summary).not.toContain('רחוב הדוגמה');
 
     expect(payment).toContain('ביט 050-0000000');
     expect(payment).toContain('מדיניות ביטול');
     expect(payment).toContain('צילום מסך של האסמכתה');
-    expect(payment).not.toContain('שוהם מרקט');
+    expect(payment).not.toContain('רחוב הדוגמה');
   });
 
   it('returns single confirmed message with studio location for free consultation when health is valid', () => {
@@ -124,7 +125,7 @@ describe('buildPriceQuoteMessage', () => {
     expect(messages).toHaveLength(1);
     expect(messages[0]).toContain('פגישת הייעוץ ללא עלות.');
     expect(messages[0]).toContain('⏱ משך משוער: עד שעה.');
-    expect(messages[0]).toContain('שוהם מרקט קומה מינוס אחת');
+    expect(messages[0]).toContain('📍 איפה: רחוב הדוגמה 1, תל אביב');
   });
 });
 
