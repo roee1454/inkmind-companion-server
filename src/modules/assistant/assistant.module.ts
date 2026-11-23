@@ -1,14 +1,13 @@
 import { Module } from '@nestjs/common';
 import { AppointmentsModule } from '../appointments/appointments.module.js';
 import { BotModule } from '../bot/bot.module.js';
-import { ConversationActionsModule } from '../conversation-actions/conversation-actions.module.js';
+import { CustomerMessagingModule } from '../customer-messaging/customer-messaging.module.js';
 import { CustomersModule } from '../customers/customers.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { ProjectsModule } from '../projects/projects.module.js';
 import { SchedulingModule } from '../scheduling/scheduling.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { TimeBlocksModule } from '../time-blocks/time-blocks.module.js';
-import { WhatsAppCoreModule } from '../whatsapp/whatsapp-core.module.js';
 import { AssistantActionStore } from './assistant-action-store.service.js';
 import { AssistantActionsService } from './assistant-actions.service.js';
 import { AssistantAgentService } from './assistant-agent.service.js';
@@ -33,14 +32,13 @@ import { WaitlistMatcherService } from './waitlist-matcher.service.js';
   imports: [
     AppointmentsModule,
     BotModule,
-    ConversationActionsModule,
+    CustomerMessagingModule,
     CustomersModule,
     PaymentsModule,
     ProjectsModule,
     SchedulingModule,
     SettingsModule,
     TimeBlocksModule,
-    WhatsAppCoreModule,
   ],
   controllers: [AssistantController],
   providers: [

@@ -5,12 +5,8 @@ import {
   toCanonicalE164Phone,
   formatPhoneForDisplay,
 } from '../../common/phone/phone.js';
-import type { Message } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
-import {
-  WhatsAppApiError,
-  type TemplateComponent,
-} from '../../integrations/whatsapp/whatsapp.client.js';
+import { CustomerMessaging } from '../customer-messaging/customer-messaging.service.js';
 import { ConversationsService } from '../conversations/conversations.service.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
 import type {
@@ -19,10 +15,6 @@ import type {
   StartWithTemplateResultDto,
   TemplatesDto,
 } from './conversation-actions.dto.js';
-import {
-  CustomerMessenger,
-  type ConversationWithCustomer,
-} from './customer-messenger.js';
 import {
   KNOWN_TEMPLATE_METADATA,
   parseTemplateParameters,
@@ -37,7 +29,7 @@ export class TemplateActionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly gateway: WhatsAppGateway,
-    private readonly messenger: CustomerMessenger,
+    private readonly messaging: CustomerMessaging,
     private readonly conversations: ConversationsService,
   ) {}
 
@@ -83,8 +75,7 @@ export class TemplateActionsService {
     staff: AuthUser,
     dto: SendTemplateDto,
   ) {
-    const conversation = await this.messenger.load(conversationId);
-    return this.executeSendTemplate(conversation, staff, dto);
+    return this.sendToConversation(conversationId, staff, dto);
   }
 
   /** Opens a conversation with a customer (existing or new, by phone) through an approved template. */
@@ -143,94 +134,48 @@ export class TemplateActionsService {
         'ללקוח/ה אין מספר טלפון תקין לשליחת וואטסאפ.',
       );
 
-    const now = new Date();
-    let conversation = await this.prisma.conversation.findUnique({
-      where: { customerId: customer.id },
+    const opened = await this.messaging.open(customer.id, {
+      state: 'COLLECTING_INFO',
+      status: dto.initialStatus,
+      actor: 'staff',
+      reason: 'template_started_conversation',
     });
-    if (!conversation) {
-      conversation = await this.prisma.$transaction(async (tx) => {
-        const created = await tx.conversation.create({
-          data: {
-            customerId: customer.id,
-            status: dto.initialStatus,
-            state: 'COLLECTING_INFO',
-            lastMessageAt: now,
-          },
-        });
-        await tx.stateTransition.create({
-          data: {
-            entity: 'conversations',
-            entityId: created.id,
-            from: null,
-            to: 'COLLECTING_INFO',
-            actor: 'staff',
-            reason: 'template_started_conversation',
-          },
-        });
-        return created;
-      });
-    } else {
-      conversation = await this.prisma.conversation.update({
-        where: { id: conversation.id },
-        data: { status: dto.initialStatus, lastMessageAt: now },
-      });
-    }
-    const message = await this.executeSendTemplate(
-      { ...conversation, customer },
-      staff,
-      dto,
-    );
+    const conversation = await this.prisma.conversation.update({
+      where: { id: opened.id },
+      data: { status: dto.initialStatus },
+    });
+    const message = await this.sendToConversation(conversation.id, staff, dto);
     return { conversationId: conversation.id, message };
   }
 
-  private async executeSendTemplate(
-    conversation: ConversationWithCustomer,
+  private async sendToConversation(
+    conversationId: string,
     staff: AuthUser,
     dto: SendTemplateDto,
   ) {
-    const to = this.messenger.phoneOf(conversation);
-    const client = this.gateway.client();
-    const components: TemplateComponent[] | undefined =
-      dto.parameters.length > 0
-        ? [
-            {
-              type: 'body',
-              parameters: dto.parameters.map((text) => ({
-                type: 'text' as const,
-                text,
-              })),
-            },
-          ]
-        : undefined;
-    let wamid: string;
-    try {
-      ({ wamid } = await client.sendTemplate({
-        to,
-        templateName: dto.templateName,
-        languageCode: dto.languageCode,
-        components,
-      }));
-    } catch (error) {
-      const detail =
-        error instanceof WhatsAppApiError ? error.message : String(error);
-      throw domainError(
-        502,
-        'whatsapp_send_failed',
-        `שליחת תבנית וואטסאפ נכשלה: ${detail}`,
-      );
-    }
-    const body =
-      dto.renderedBody?.trim() ||
-      `[תבנית: ${dto.templateName}] ${dto.parameters.join(' | ')}`.trim();
-    const message: Message = await this.messenger.store(
-      conversation.id,
-      wamid,
-      body,
-      'template',
+    const message = await this.messaging.send(
+      { conversationId },
       {
-        senderType: 'staff',
-        senderStaffId: staff.id,
+        type: 'template',
+        name: dto.templateName,
+        languageCode: dto.languageCode,
+        components:
+          dto.parameters.length > 0
+            ? [
+                {
+                  type: 'body',
+                  parameters: dto.parameters.map((text) => ({
+                    type: 'text' as const,
+                    text,
+                  })),
+                },
+              ]
+            : undefined,
+        renderedBody:
+          dto.renderedBody?.trim() ||
+          `[תבנית: ${dto.templateName}] ${dto.parameters.join(' | ')}`.trim(),
       },
+      { senderType: 'staff', senderStaffId: staff.id },
     );
     return this.conversations.toMessageDto(message);
   }

@@ -29,9 +29,8 @@ import {
 } from './ai/tools/fact-guards.js';
 import { conversationLock } from '../../common/concurrency/keyed-lock.js';
 import { toConversationState } from '../conversation-state/conversation-state.rules.js';
-import { MessagesService } from '../conversations/messages.service.js';
+import { CustomerMessaging } from '../customer-messaging/customer-messaging.service.js';
 import { isHealthDeclarationValid } from '../customers/health-declaration-validity.js';
-import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
 import { pastCustomerInfo } from './past-customer-info.js';
 import { classifyBotTurnError } from './escalation.js';
@@ -65,14 +64,13 @@ export class BotTurnService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly studioConfig: StudioAgentConfigService,
-    private readonly gateway: WhatsAppGateway,
     private readonly activeAppointments: ActiveAppointmentService,
     private readonly projectContext: ProjectPromptContextLoader,
     private readonly tools: BotToolsFactory,
     private readonly models: ModelProvider,
     private readonly escalator: Escalator,
     private readonly cancellation: TurnCancellation,
-    private readonly messages: MessagesService,
+    private readonly messaging: CustomerMessaging,
   ) {}
 
   /** Locks per conversation, so a manual run never overlaps a queued one. */
@@ -150,9 +148,6 @@ export class BotTurnService {
 
       const staffCallReason = conversation.staffCallReason || null;
       const state = toConversationState(conversation.state);
-      const waClient = this.gateway.isConfigured()
-        ? this.gateway.client()
-        : undefined;
 
       const mappedActive = activeAppointments.map((a) => ({
         id: a.id,
@@ -229,8 +224,6 @@ export class BotTurnService {
         conversationState: state,
         conversationStatus: conversation.status,
         staffCallReason,
-        waClient,
-        customerPhone: customer.phone || undefined,
       };
       const allTools = this.tools.build(toolsCtx);
       const facts = toConversationFacts(activeAppointments);
@@ -329,22 +322,11 @@ export class BotTurnService {
         return;
       }
 
-      if (!waClient) throw new Error('WhatsApp credentials not configured');
-      const { wamid } = await waClient.sendText({
-        to: customer.phone,
-        body: replyText,
-      });
-      await this.messages.record({
-        conversationId,
-        whatsappMessageId: wamid,
-        direction: 'outbound',
-        senderType: 'ai_bot',
-        type: 'text',
-        body: replyText,
-        status: 'sent',
-        seen: true,
-        timestamp: new Date(),
-      });
+      await this.messaging.send(
+        { conversationId },
+        { type: 'text', body: replyText },
+        { senderType: 'ai_bot' },
+      );
       if (latestInboundId) {
         await this.prisma.conversation.update({
           where: { id: conversationId },

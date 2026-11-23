@@ -8,11 +8,11 @@ import { attribution } from '../../common/domain/attribution.js';
 import { AppointmentWriter } from '../scheduling/appointment.writer.js';
 import { TurnCancellation } from '../bot/turn-cancellation.js';
 import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
-import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
+import { ConversationsService } from '../conversations/conversations.service.js';
+import { CustomerMessaging } from '../customer-messaging/customer-messaging.service.js';
 import { customerCancellationPolicyText } from '../settings/policy/cancellation-policy.rules.js';
 import { HEALTH_FORM_MISSING_FOR_STAFF } from '../settings/studio-copy.js';
 import { SettingsService } from '../settings/settings.service.js';
-import { CustomerMessenger } from './customer-messenger.js';
 import {
   freeSketchConfirmedMessage,
   healthConfirmedMessages,
@@ -27,8 +27,8 @@ export class HealthDeclarationActionsService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly gateway: WhatsAppGateway,
-    private readonly messenger: CustomerMessenger,
+    private readonly messaging: CustomerMessaging,
+    private readonly conversations: ConversationsService,
     private readonly machine: ConversationStateService,
     private readonly cancellation: TurnCancellation,
     private readonly writer: AppointmentWriter,
@@ -39,8 +39,7 @@ export class HealthDeclarationActionsService {
   /** Staff confirmed the customer's health declaration: a free sketch is booked, anything else goes on to the deposit. */
   async confirmHealthDeclaration(conversationId: string): Promise<void> {
     this.cancellation.cancelPending(conversationId);
-    const conversation = await this.messenger.load(conversationId);
-    this.messenger.phoneOf(conversation);
+    const conversation = await this.conversations.withCustomer(conversationId);
     const now = new Date();
 
     await this.prisma.customer.update({
@@ -105,17 +104,17 @@ export class HealthDeclarationActionsService {
       reason = 'staffConfirmHealthDeclaration_await_payment';
     }
 
-    if (this.gateway.isConfigured()) {
-      try {
-        for (const body of messages)
-          await this.messenger.sendText(conversation, body, {
-            senderType: 'ai_bot',
-          });
-      } catch (error) {
-        this.logger.warn(
-          `failed to send the health declaration messages: ${String(error)}`,
+    try {
+      for (const body of messages)
+        await this.messaging.send(
+          { conversationId },
+          { type: 'text', body },
+          { senderType: 'ai_bot' },
         );
-      }
+    } catch (error) {
+      this.logger.warn(
+        `failed to send the health declaration messages: ${String(error)}`,
+      );
     }
     await this.machine.transition(conversation.id, target, {
       actor: 'staff',
@@ -132,8 +131,7 @@ export class HealthDeclarationActionsService {
   /** Sends the health declaration link again. */
   async resendHealthDeclarationLink(conversationId: string): Promise<void> {
     this.cancellation.cancelPending(conversationId);
-    const conversation = await this.messenger.load(conversationId);
-    this.messenger.phoneOf(conversation);
+    await this.conversations.withCustomer(conversationId);
     const formUrl =
       (await this.settings.get()).healthDeclarationFormUrl?.trim() || '';
     if (!formUrl) {
@@ -143,17 +141,17 @@ export class HealthDeclarationActionsService {
         HEALTH_FORM_MISSING_FOR_STAFF,
       );
     }
-    if (this.gateway.isConfigured()) {
-      await this.messenger
-        .sendText(conversation, healthLinkReminderMessage(formUrl), {
-          senderType: 'ai_bot',
-        })
-        .catch((error) =>
-          this.logger.warn(
-            `failed to resend the health declaration link: ${String(error)}`,
-          ),
-        );
-    }
+    await this.messaging
+      .send(
+        { conversationId },
+        { type: 'text', body: healthLinkReminderMessage(formUrl) },
+        { senderType: 'ai_bot' },
+      )
+      .catch((error) =>
+        this.logger.warn(
+          `failed to resend the health declaration link: ${String(error)}`,
+        ),
+      );
   }
 }
 

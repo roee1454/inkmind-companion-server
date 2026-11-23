@@ -23,9 +23,9 @@ import { ProjectsService } from '../projects/projects.service.js';
 import { customerCancellationPolicyText } from '../settings/policy/cancellation-policy.rules.js';
 import { ProjectPolicyService } from '../settings/project-policy/project-policy.service.js';
 import { SettingsService } from '../settings/settings.service.js';
+import { CustomerMessaging } from '../customer-messaging/customer-messaging.service.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
 import type { SendPriceQuoteDto } from './appointment-actions.dto.js';
-import { CustomerMessenger } from './customer-messenger.js';
 import { quoteTargetState } from './price-quote.rules.js';
 
 const BLOCK_REASONS: Record<string, string> = {
@@ -36,13 +36,13 @@ const BLOCK_REASONS: Record<string, string> = {
   invalid_staff_id: 'לתור אין אמן משויך תקין.',
 };
 
-/** Pricing an appointment for the customer, and locking a slot by hand. Ported from `appointments.server.ts`. */
+/** Pricing an appointment for the customer, and locking a slot by hand. */
 @Injectable()
 export class QuoteActionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly gateway: WhatsAppGateway,
-    private readonly messenger: CustomerMessenger,
+    private readonly messaging: CustomerMessaging,
     private readonly machine: ConversationStateService,
     private readonly cancellation: TurnCancellation,
     private readonly writer: AppointmentWriter,
@@ -76,13 +76,8 @@ export class QuoteActionsService {
 
     const conversation = await this.prisma.conversation.findUnique({
       where: { customerId: customer.id },
-      include: { customer: true },
     });
-    if (conversation)
-      this.messenger.assertWindowOpen(
-        conversation,
-        'חלון 24 השעות של וואטסאפ נסגר — אי אפשר לשלוח הצעת מחיר עד שהלקוח יכתוב שוב. אפשר להתקשר אליו או להמתין להודעה ממנו.',
-      );
+    this.messaging.assertWindowOpen(conversation);
 
     let start = appointment.startTime;
     if (dto.date && dto.timeSlot) {
@@ -210,26 +205,12 @@ export class QuoteActionsService {
 
     if (conversation) this.cancellation.cancelPending(conversation.id);
     const now = new Date();
-    for (const body of quoteMessages) {
-      if (conversation) {
-        await this.messenger.sendText(conversation, body, {
-          senderType: 'ai_bot',
-          windowMessage:
-            'החלון של 24 שעות פג — יש לחכות להודעה חדשה מהלקוח לפני שליחת הצעת מחיר.',
-          failedPrefix: 'שליחת הצעת המחיר נכשלה',
-        });
-      } else {
-        try {
-          await this.gateway.client().sendText({ to: customer.phone, body });
-        } catch (error) {
-          throw this.messenger.failure(
-            error,
-            'החלון של 24 שעות פג — יש לחכות להודעה חדשה מהלקוח לפני שליחת הצעת מחיר.',
-            'שליחת הצעת המחיר נכשלה',
-          );
-        }
-      }
-    }
+    for (const body of quoteMessages)
+      await this.messaging.send(
+        { customerId: customer.id },
+        { type: 'text', body },
+        { senderType: 'ai_bot' },
+      );
 
     // The quote belongs to the project (it moves the funnel to "quoted"), recorded only once the message went out.
     // A consultation's details are not a price quote.

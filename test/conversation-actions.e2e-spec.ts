@@ -178,6 +178,15 @@ describe('Staff conversation actions (e2e)', () => {
       expect(res.body.code).toBe('whatsapp_window_closed');
     });
 
+    it('refuses free text to a conversation where the customer never wrote', async () => {
+      const { conversation } = await open({ whatsappWindowExpiresAt: null });
+      const res = await post(`/conversations/${conversation.id}/messages`, {
+        body: 'היי',
+      }).expect(409);
+      expect(res.body.code).toBe('whatsapp_window_closed');
+      expect(t.whatsapp.sentText).toEqual([]);
+    });
+
     it('resets the bot conversation (admins only)', async () => {
       const artist = await addMember(t, owner, {
         name: 'נועה',

@@ -11,6 +11,8 @@ export class FakeWhatsAppGateway {
   failMediaDownload = false;
   /** When set, every send fails with it (e.g. a `WhatsAppApiError` 131047 for a closed window). */
   failSendWith: Error | null = null;
+  /** Like `failSendWith`, for free text only (a template still goes through). */
+  failTextWith: Error | null = null;
   sentTemplates: {
     to: string;
     templateName: string;
@@ -30,7 +32,8 @@ export class FakeWhatsAppGateway {
         body: string;
         replyToWamid?: string;
       }) => {
-        if (this.failSendWith) throw this.failSendWith;
+        if (this.failSendWith ?? this.failTextWith)
+          throw this.failSendWith ?? this.failTextWith;
         this.sentText.push(params);
         return { wamid: `wamid.OUT${++this.counter}` };
       },
@@ -71,6 +74,7 @@ export class FakeWhatsAppGateway {
     this.media.clear();
     this.failMediaDownload = false;
     this.failSendWith = null;
+    this.failTextWith = null;
     this.sentTemplates = [];
     this.uploads = 0;
     this.templates = [];

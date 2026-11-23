@@ -397,7 +397,8 @@ describe('Assistant waitlist (e2e)', () => {
     });
 
     it('says in Hebrew that the customer is outside the 24 h window, and re-throws other failures', async () => {
-      const { waitlist, freed } = await offered();
+      const { waitlist, freed, customer } = await offered();
+      await makeConversation(t, customer.id, { status: 'bot_active' });
       const tools = assistantFor(t, owner);
       t.whatsapp.failSendWith = new WhatsAppApiError(
         'Re-engagement message',

@@ -1,3 +1,4 @@
+import { sendDeterministicMessage } from './deterministic-send.js';
 import { Prisma } from '../../../generated/prisma/client.js';
 import type { ConversationState } from '../../../generated/prisma/enums.js';
 import { z } from 'zod';
@@ -26,8 +27,6 @@ export function buildBaseTools(ctx: ToolFactoryContext) {
     conversationId,
     customerId,
     conversationState,
-    waClient,
-    customerPhone,
     transitionState,
     updateConversation,
     notifyStaff,
@@ -200,29 +199,14 @@ export function buildBaseTools(ctx: ToolFactoryContext) {
         text: z.string().min(1).describe('טקסט ההודעה שתישלח כבועה נפרדת'),
       }),
       async ({ text }) => {
-        if (!waClient || !customerPhone) {
+        const { sent } = await sendDeterministicMessage(ctx, text);
+        if (!sent) {
           return {
             status: 'error',
             message:
               'לא ניתן לשלוח הודעה נפרדת כרגע — המשך/י עם תשובה סופית אחת בלבד.',
           };
         }
-        const { wamid } = await waClient.sendText({
-          to: customerPhone,
-          body: text,
-        });
-        ctx.didSendMessage = true;
-        await services.messages.record({
-          conversationId,
-          whatsappMessageId: wamid,
-          direction: 'outbound',
-          senderType: 'ai_bot',
-          type: 'text',
-          body: text,
-          status: 'sent',
-          seen: true,
-          timestamp: new Date(),
-        });
         return {
           status: 'success',
           message:

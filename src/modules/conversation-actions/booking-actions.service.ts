@@ -10,8 +10,8 @@ import { AppointmentsService } from '../appointments/appointments.service.js';
 import { TurnCancellation } from '../bot/turn-cancellation.js';
 import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
 import { SettingsService } from '../settings/settings.service.js';
-import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
-import { CustomerMessenger } from './customer-messenger.js';
+import { ConversationsService } from '../conversations/conversations.service.js';
+import { CustomerMessaging } from '../customer-messaging/customer-messaging.service.js';
 import {
   CANCELLATION_CONFIRMED_MESSAGE,
   manualConfirmMessage,
@@ -20,10 +20,6 @@ import {
   type AppointmentFacts,
 } from './customer-messages.rules.js';
 
-const WINDOW_CLOSED_SUMMARY =
-  'חלון 24 השעות של וואטסאפ נסגר — אי אפשר לשלוח את הודעת הסיכום עד שהלקוח יכתוב שוב. אפשר להתקשר אליו או להמתין להודעה ממנו.';
-
-/** What a staff member can do to a conversation, beyond reading it. Ported from the old `messages.ts` actions. */
 /** Staff actions on the booking funnel: deposit, receipt, manual confirmation, cancellation. */
 @Injectable()
 export class BookingActionsService {
@@ -31,8 +27,8 @@ export class BookingActionsService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly gateway: WhatsAppGateway,
-    private readonly messenger: CustomerMessenger,
+    private readonly messaging: CustomerMessaging,
+    private readonly conversations: ConversationsService,
     private readonly machine: ConversationStateService,
     private readonly cancellation: TurnCancellation,
     private readonly writer: AppointmentWriter,
@@ -47,9 +43,8 @@ export class BookingActionsService {
    */
   async confirmDeposit(conversationId: string): Promise<void> {
     this.cancellation.cancelPending(conversationId);
-    const conversation = await this.messenger.load(conversationId);
-    this.messenger.phoneOf(conversation);
-    this.messenger.assertWindowOpen(conversation, WINDOW_CLOSED_SUMMARY);
+    const conversation = await this.conversations.withCustomer(conversationId);
+    this.messaging.assertWindowOpen(conversation);
 
     const appointment = await this.active.forBot(conversation.customerId);
     if (!appointment)
@@ -73,12 +68,11 @@ export class BookingActionsService {
       factsOf(appointment),
       (await this.settings.get()).locationText,
     );
-    const message = await this.messenger.sendText(conversation, body, {
-      senderType: 'ai_bot',
-      windowMessage:
-        'החלון של 24 שעות פג — יש לחכות להודעה חדשה מהלקוח לפני שליחת הודעת הסיכום.',
-      failedPrefix: 'שליחת הודעת הסיכום נכשלה',
-    });
+    const message = await this.messaging.send(
+      { conversationId },
+      { type: 'text', body },
+      { senderType: 'ai_bot' },
+    );
     await this.machine.transition(conversation.id, 'AWAITING_APPOINTMENT', {
       actor: 'staff',
       reason: 'deposit_received_confirmed',
@@ -94,15 +88,13 @@ export class BookingActionsService {
   /** The receipt could not be read: asks for a new one and hands back to the bot. No state change. */
   async rejectReceipt(conversationId: string): Promise<void> {
     this.cancellation.cancelPending(conversationId);
-    const conversation = await this.messenger.load(conversationId);
-    this.messenger.phoneOf(conversation);
-    this.messenger.assertWindowOpen(
-      conversation,
-      'חלון 24 השעות של וואטסאפ נסגר — אי אפשר לשלוח הודעה עד שהלקוח יכתוב שוב.',
+    const conversation = await this.conversations.withCustomer(conversationId);
+    this.messaging.assertWindowOpen(conversation);
+    await this.messaging.send(
+      { conversationId },
+      { type: 'text', body: RECEIPT_UNREADABLE_MESSAGE },
+      { senderType: 'ai_bot' },
     );
-    await this.messenger.sendText(conversation, RECEIPT_UNREADABLE_MESSAGE, {
-      senderType: 'ai_bot',
-    });
     await this.prisma.conversation.update({
       where: { id: conversationId },
       data: {
@@ -115,8 +107,7 @@ export class BookingActionsService {
 
   /** Manual override: locks the appointment and moves the conversation to AWAITING_APPOINTMENT. */
   async confirmBooking(conversationId: string): Promise<void> {
-    const conversation = await this.messenger.load(conversationId);
-    this.messenger.phoneOf(conversation);
+    const conversation = await this.conversations.withCustomer(conversationId);
     const appointment = await this.active.forBot(conversation.customerId);
     if (!appointment)
       throw domainError(
@@ -134,17 +125,18 @@ export class BookingActionsService {
         { conversationHandled: true },
       ),
     );
-    if (this.gateway.isConfigured()) {
-      await this.messenger
-        .sendText(
-          conversation,
-          manualConfirmMessage((await this.settings.get()).locationText),
-          { senderType: 'ai_bot' },
-        )
-        .catch((error) =>
-          this.logger.warn(`failed to send the confirmation: ${String(error)}`),
-        );
-    }
+    await this.messaging
+      .send(
+        { conversationId },
+        {
+          type: 'text',
+          body: manualConfirmMessage((await this.settings.get()).locationText),
+        },
+        { senderType: 'ai_bot' },
+      )
+      .catch((error) =>
+        this.logger.warn(`failed to send the confirmation: ${String(error)}`),
+      );
     await this.machine.transition(conversation.id, 'AWAITING_APPOINTMENT', {
       actor: 'staff',
       reason: 'manualFinalBookingConfirm',
@@ -161,7 +153,7 @@ export class BookingActionsService {
     conversationId: string,
     appointmentId?: string,
   ): Promise<void> {
-    const conversation = await this.messenger.load(conversationId);
+    const conversation = await this.conversations.withCustomer(conversationId);
     const appointment = appointmentId
       ? await this.prisma.appointment.findUnique({
           where: { id: appointmentId },
@@ -191,17 +183,17 @@ export class BookingActionsService {
       },
     });
     this.cancellation.cancelPending(conversationId);
-    if (this.gateway.isConfigured() && conversation.customer.phone) {
-      await this.messenger
-        .sendText(conversation, CANCELLATION_CONFIRMED_MESSAGE, {
-          senderType: 'staff',
-        })
-        .catch((error) =>
-          this.logger.warn(
-            `failed to send the cancellation message: ${String(error)}`,
-          ),
-        );
-    }
+    await this.messaging
+      .send(
+        { conversationId },
+        { type: 'text', body: CANCELLATION_CONFIRMED_MESSAGE },
+        { senderType: 'staff' },
+      )
+      .catch((error) =>
+        this.logger.warn(
+          `failed to send the cancellation message: ${String(error)}`,
+        ),
+      );
   }
 }
 

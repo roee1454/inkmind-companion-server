@@ -17,7 +17,15 @@ export const makeConversation = (
   t: TestApp,
   customerId: string,
   data: Partial<Prisma.ConversationUncheckedCreateInput> = {},
-) => t.prisma.conversation.create({ data: { customerId, ...data } });
+) =>
+  t.prisma.conversation.create({
+    data: {
+      customerId,
+      // The customer wrote an hour ago; pass `null` for one who never did.
+      whatsappWindowExpiresAt: new Date(Date.now() + 23 * 3_600_000),
+      ...data,
+    },
+  });
 
 export const makeMessage = (
   t: TestApp,

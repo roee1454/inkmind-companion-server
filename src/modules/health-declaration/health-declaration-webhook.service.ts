@@ -25,7 +25,8 @@ import { ActiveAppointmentService } from '../appointments/active-appointment.ser
 import { attribution } from '../../common/domain/attribution.js';
 import { AppointmentWriter } from '../scheduling/appointment.writer.js';
 import { TurnCancellation } from '../bot/turn-cancellation.js';
-import { CustomerMessenger } from '../conversation-actions/customer-messenger.js';
+import { CustomerMessaging } from '../customer-messaging/customer-messaging.service.js';
+import { windowOpen } from '../customer-messaging/window.rules.js';
 import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
 import {
   extractSourceFromSurveyAnswer,
@@ -52,8 +53,6 @@ export interface HealthDeclarationResult {
   };
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 /**
  * A submitted Google Form: the customer is found or created and their medical notes updated; when the
  * conversation is waiting for exactly this declaration the booking moves on (a free sketch is booked,
@@ -67,7 +66,7 @@ export class HealthDeclarationWebhookService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly gateway: WhatsAppGateway,
-    private readonly messenger: CustomerMessenger,
+    private readonly messaging: CustomerMessaging,
     private readonly machine: ConversationStateService,
     private readonly cancellation: TurnCancellation,
     private readonly writer: AppointmentWriter,
@@ -281,17 +280,6 @@ export class HealthDeclarationWebhookService {
     };
   }
 
-  /** Whether the 24-hour window is open: by the stored expiry, else by the last message, and open when nothing says otherwise. */
-  private windowOpen(conversation: Conversation): boolean {
-    const expires = conversation.whatsappWindowExpiresAt?.getTime();
-    const last = conversation.lastMessageAt?.getTime() ?? 0;
-    const recent = Boolean(last && Date.now() - last < DAY_MS);
-    const expired = Boolean(expires && expires <= Date.now());
-    return Boolean(
-      (expires && expires > Date.now()) || (!expired && recent) || !expires,
-    );
-  }
-
   private async tell(
     conversation: Conversation,
     customer: Customer,
@@ -319,17 +307,16 @@ export class HealthDeclarationWebhookService {
         success: true,
       };
     };
-    if (!this.windowOpen(conversation)) return windowAlert();
+    if (!windowOpen(conversation)) return windowAlert();
 
     const messages = await this.messagesFor(appointment, isFreeSketch);
     try {
-      const loaded = await this.messenger.load(conversation.id);
       for (const body of messages)
-        await this.messenger.sendText(loaded, body, { senderType: 'ai_bot' });
-      await this.prisma.conversation.update({
-        where: { id: conversation.id },
-        data: { lastMessageAt: new Date() },
-      });
+        await this.messaging.send(
+          { conversationId: conversation.id },
+          { type: 'text', body },
+          { senderType: 'ai_bot' },
+        );
       return { channel: 'whatsapp', type: 'free_text', success: true };
     } catch (error) {
       this.logger.error(

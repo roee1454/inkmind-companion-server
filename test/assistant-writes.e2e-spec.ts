@@ -1,4 +1,3 @@
-import { WhatsAppApiError } from '../src/integrations/whatsapp/whatsapp.client.js';
 import {
   makeAppointment,
   makeConversation,
@@ -273,15 +272,9 @@ describe('Assistant projects, messaging and approval routing (e2e)', () => {
       ).not.toBeNull();
     });
 
-    it('opens a conversation for a customer who has none, only after WhatsApp accepted the message', async () => {
+    it('refuses free text to a customer who never wrote, and opens no conversation for it', async () => {
       const customer = await makeCustomer(t);
       const tools = assistantFor(t, owner);
-      t.whatsapp.failSendWith = new WhatsAppApiError(
-        'Re-engagement message',
-        131047,
-        'x',
-        400,
-      );
       await expect(
         tools.registry.commit(
           'send_reminder',
@@ -289,34 +282,24 @@ describe('Assistant projects, messaging and approval routing (e2e)', () => {
           tools.actor,
         ),
       ).rejects.toThrow('מחוץ לחלון 24 השעות');
+      expect(t.whatsapp.sentText).toEqual([]);
       expect(await t.prisma.conversation.count()).toBe(0);
+    });
 
-      t.whatsapp.failSendWith = null;
-      await tools.registry.commit(
-        'send_reminder',
-        { customerId: customer.id, text: 'היי' },
-        tools.actor,
-      );
-      const conversation = await t.prisma.conversation.findFirstOrThrow({
-        where: { customerId: customer.id },
+    it('refuses free text once the 24-hour window has expired', async () => {
+      const customer = await makeCustomer(t);
+      await makeConversation(t, customer.id, {
+        whatsappWindowExpiresAt: new Date(Date.now() - 1000),
       });
-      expect(conversation).toMatchObject({
-        state: 'COLLECTING_INFO',
-        status: 'staff_handling',
-      });
-      expect(
-        await t.prisma.stateTransition.count({
-          where: {
-            entityId: conversation.id,
-            reason: 'mcp_started_conversation',
-          },
-        }),
-      ).toBe(1);
-      expect(
-        await t.prisma.message.count({
-          where: { conversationId: conversation.id },
-        }),
-      ).toBe(1);
+      const tools = assistantFor(t, owner);
+      await expect(
+        tools.registry.commit(
+          'send_reminder',
+          { customerId: customer.id, text: 'היי' },
+          tools.actor,
+        ),
+      ).rejects.toThrow('מחוץ לחלון 24 השעות');
+      expect(t.whatsapp.sentText).toEqual([]);
     });
 
     it('refuses to even propose for a customer without a phone number', async () => {

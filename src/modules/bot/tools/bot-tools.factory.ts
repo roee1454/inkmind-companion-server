@@ -3,12 +3,11 @@ import { tool } from 'ai';
 import type { z } from 'zod';
 
 import type { ConversationState } from '../../../generated/prisma/enums.js';
-import type { WhatsAppClient } from '../../../integrations/whatsapp/whatsapp.client.js';
 import type { StudioAgentRuntimeConfig } from '../ai/studio-agent-config.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
 import { AppointmentWriter } from '../../scheduling/appointment.writer.js';
 import { ConversationStateService } from '../../conversation-state/conversation-state.service.js';
-import { MessagesService } from '../../conversations/messages.service.js';
+import { CustomerMessaging } from '../../customer-messaging/customer-messaging.service.js';
 import { conversationLink } from '../../notifications/notifications.rules.js';
 import { NotificationsService } from '../../notifications/notifications.service.js';
 import { ProjectPolicyService } from '../../settings/project-policy/project-policy.service.js';
@@ -36,8 +35,6 @@ export interface BotToolsContext {
   conversationState: ConversationState;
   conversationStatus?: string;
   staffCallReason?: string | null;
-  waClient?: WhatsAppClient;
-  customerPhone?: string;
   didSendMessage?: boolean;
 }
 
@@ -54,7 +51,7 @@ export class BotToolsFactory {
     private readonly inquiry: InquiryProjectService,
     private readonly projectPolicy: ProjectPolicyService,
     private readonly notifications: NotificationsService,
-    private readonly messages: MessagesService,
+    private readonly messaging: CustomerMessaging,
     private readonly writer: AppointmentWriter,
   ) {}
 
@@ -143,15 +140,13 @@ export class BotToolsFactory {
         inquiry: this.inquiry,
         projectPolicy: this.projectPolicy,
         notifications: this.notifications,
-        messages: this.messages,
+        messaging: this.messaging,
         writer: this.writer,
       },
       conversationId: ctx.conversationId,
       customerId: ctx.customerId,
       runtimeConfig: ctx.runtimeConfig,
       conversationState: ctx.conversationState,
-      waClient: ctx.waClient,
-      customerPhone: ctx.customerPhone,
       updateConversation,
       transitionState,
       notifyStaff,

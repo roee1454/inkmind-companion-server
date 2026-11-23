@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AppointmentsModule } from '../appointments/appointments.module.js';
 import { BotModule } from '../bot/bot.module.js';
-import { ConversationActionsModule } from '../conversation-actions/conversation-actions.module.js';
+import { CustomerMessagingModule } from '../customer-messaging/customer-messaging.module.js';
 import { ConversationStateModule } from '../conversation-state/conversation-state.module.js';
 import { SchedulingModule } from '../scheduling/scheduling.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
@@ -13,7 +13,7 @@ import { HealthDeclarationWebhookService } from './health-declaration-webhook.se
   imports: [
     AppointmentsModule,
     BotModule,
-    ConversationActionsModule,
+    CustomerMessagingModule,
     ConversationStateModule,
     SchedulingModule,
     SettingsModule,

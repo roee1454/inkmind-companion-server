@@ -1,3 +1,4 @@
+import { windowExpiresAfter } from '../customer-messaging/window.rules.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { phoneLock } from '../../common/concurrency/keyed-lock.js';
 import { normalizePhoneNumber } from '../../common/phone/phone.js';
@@ -32,8 +33,6 @@ import {
   STATUS_RANK,
   unixSecondsToDate,
 } from './inbound-media.rules.js';
-
-const WINDOW_MS = 24 * 60 * 60 * 1000;
 
 type InboundMessageEvent = Extract<WhatsAppInboundEvent, { kind: 'message' }>;
 type StatusEvent = Extract<WhatsAppInboundEvent, { kind: 'status' }>;
@@ -71,7 +70,7 @@ export class InboundMessageService {
 
     const phone = normalizePhoneNumber(event.from);
     const now = new Date();
-    const windowExpiresAt = new Date(now.getTime() + WINDOW_MS);
+    const windowExpiresAt = windowExpiresAfter(now);
     const aiEnabled = (await this.settings.get()).aiEnabled;
 
     // One customer and one conversation per phone, even when two webhooks for a new number race.

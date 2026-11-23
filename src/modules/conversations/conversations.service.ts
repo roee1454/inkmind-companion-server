@@ -16,7 +16,7 @@ import type {
 const notFound = () =>
   domainError(404, 'conversation_not_found', 'השיחה לא נמצאה.');
 
-/** The inbox and the thread. Staff actions that talk to WhatsApp or move the bot arrive with the bot (P4). */
+/** The inbox and the thread. */
 @Injectable()
 export class ConversationsService {
   constructor(
@@ -25,6 +25,15 @@ export class ConversationsService {
     private readonly notifications: NotificationsService,
     private readonly events: EventsService,
   ) {}
+
+  async withCustomer(conversationId: string) {
+    const conversation = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+      include: { customer: true },
+    });
+    if (!conversation) throw notFound();
+    return conversation;
+  }
 
   /** The inbox, newest message first; conversations that never had a message come last. */
   async list(): Promise<ConversationDto[]> {

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { SettingsModule } from '../settings/settings.module.js';
 import { AppointmentsModule } from '../appointments/appointments.module.js';
+import { CustomerMessagingModule } from '../customer-messaging/customer-messaging.module.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
 import { ConversationStateModule } from '../conversation-state/conversation-state.module.js';
 import { ProjectsModule } from '../projects/projects.module.js';
@@ -18,6 +19,7 @@ import { LifecycleWorker } from './lifecycle.worker.js';
   imports: [
     AppointmentsModule,
     ConversationsModule,
+    CustomerMessagingModule,
     ConversationStateModule,
     ProjectsModule,
     SchedulingModule,

@@ -582,6 +582,7 @@ describe('Lifecycle (e2e)', () => {
 
     it('sends the text, keeps a copy in the conversation, and only then marks the trigger sent', async () => {
       const { customer, appointment, job } = await queued();
+      const conv = await conversationIn('AWAITING_APPOINTMENT', customer.id);
       await worker.process({ data: job });
       expect(t.whatsapp.sentText).toMatchObject([
         { to: customer.phone, body: job.messageBody },
@@ -590,16 +591,13 @@ describe('Lifecycle (e2e)', () => {
         where: { direction: 'outbound' },
       });
       expect(message).toMatchObject({
+        conversationId: conv.id,
         senderType: 'ai_bot',
         type: 'text',
         status: 'sent',
         seen: true,
         body: job.messageBody,
       });
-      const conversation = await t.prisma.conversation.findUniqueOrThrow({
-        where: { customerId: customer.id },
-      });
-      expect(conversation.state).toBe('AWAITING_APPOINTMENT');
       expect(
         (
           await t.prisma.appointment.findUniqueOrThrow({
@@ -610,37 +608,77 @@ describe('Lifecycle (e2e)', () => {
       expect((await lifecycle.tick(new Date())).reminders3d).toBe(0);
     });
 
-    it('falls back to the approved template when the 24-hour window is closed', async () => {
-      const { job } = await queued();
-      // The free text is refused (window closed); the template send goes through.
-      let first = true;
-      const client = t.whatsapp.client();
-      const original = client.sendText;
-      vi.spyOn(t.whatsapp, 'client').mockReturnValue({
-        ...client,
-        sendText: async (...args: Parameters<typeof original>) => {
-          if (first) {
-            first = false;
-            throw new WhatsAppApiError(
-              'Re-engagement message',
-              131047,
-              'x',
-              400,
-            );
-          }
-          return original(...args);
-        },
-      } as typeof client);
+    it('sends the approved template and opens a conversation for a customer whose window is closed', async () => {
+      const { customer, job } = await queued();
       await worker.process({ data: job });
+      expect(t.whatsapp.sentText).toEqual([]);
       expect(t.whatsapp.sentTemplates).toMatchObject([
         { templateName: 'appointment_reminder_3d', languageCode: 'he' },
       ]);
+      const conversation = await t.prisma.conversation.findUniqueOrThrow({
+        where: { customerId: customer.id },
+      });
+      expect(conversation.state).toBe('AWAITING_APPOINTMENT');
+      expect(
+        await t.prisma.message.findFirstOrThrow({
+          where: { conversationId: conversation.id },
+        }),
+      ).toMatchObject({ type: 'template', body: job.messageBody });
+    });
+
+    it('falls back to the template when WhatsApp says the window closed after all', async () => {
+      const { customer, job } = await queued();
+      await conversationIn('AWAITING_APPOINTMENT', customer.id);
+      t.whatsapp.failTextWith = new WhatsAppApiError(
+        'Re-engagement message',
+        131047,
+        'x',
+        400,
+      );
+      await worker.process({ data: job });
+      expect(t.whatsapp.sentTemplates).toHaveLength(1);
       expect(
         await t.prisma.message.findFirstOrThrow({
           where: { direction: 'outbound' },
         }),
       ).toMatchObject({ type: 'template' });
-      vi.restoreAllMocks();
+    });
+
+    it('records nothing and marks the trigger handled when WhatsApp is not configured', async () => {
+      const { appointment, job } = await queued();
+      t.whatsapp.configured = false;
+      await worker.process({ data: job });
+      expect(t.whatsapp.sentText).toEqual([]);
+      expect(t.whatsapp.sentTemplates).toEqual([]);
+      expect(await t.prisma.message.count()).toBe(0);
+      expect(await t.prisma.conversation.count()).toBe(0);
+      expect(
+        (
+          await t.prisma.appointment.findUniqueOrThrow({
+            where: { id: appointment.id },
+          })
+        ).lifecycleSent,
+      ).toMatchObject([{ trigger: 'reminder_3d' }]);
+    });
+
+    it('records nothing for a number Meta refuses as a test recipient, and does not retry it', async () => {
+      const { customer, appointment, job } = await queued();
+      await conversationIn('AWAITING_APPOINTMENT', customer.id);
+      t.whatsapp.failSendWith = new WhatsAppApiError(
+        'not allowed',
+        131030,
+        'x',
+        400,
+      );
+      await worker.process({ data: job });
+      expect(await t.prisma.message.count()).toBe(0);
+      expect(
+        (
+          await t.prisma.appointment.findUniqueOrThrow({
+            where: { id: appointment.id },
+          })
+        ).lifecycleSent,
+      ).toMatchObject([{ trigger: 'reminder_3d' }]);
     });
 
     it('fails (so BullMQ retries) and marks nothing when the window is closed and the template fails, and tells staff', async () => {

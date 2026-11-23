@@ -6,17 +6,17 @@ import type { Appointment } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
 import { isHealthDeclarationValid } from '../customers/health-declaration-validity.js';
+import { ConversationsService } from '../conversations/conversations.service.js';
 import { messageMediaPath } from '../conversations/message-media.controller.js';
 import { SettingsService } from '../settings/settings.service.js';
 import type { AppointmentSummaryResultDto } from './conversation-actions.dto.js';
-import { CustomerMessenger } from './customer-messenger.js';
 
 /** The appointment behind the thread's one-click actions, and tagging a message's file. */
 @Injectable()
 export class AppointmentSummaryService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly messenger: CustomerMessenger,
+    private readonly conversations: ConversationsService,
     private readonly active: ActiveAppointmentService,
     private readonly settings: SettingsService,
   ) {}
@@ -25,7 +25,7 @@ export class AppointmentSummaryService {
   async appointmentSummary(
     conversationId: string,
   ): Promise<AppointmentSummaryResultDto> {
-    const conversation = await this.messenger.load(conversationId);
+    const conversation = await this.conversations.withCustomer(conversationId);
     const settings = await this.settings.get();
     const appointment = await this.active.forBot(conversation.customerId);
     const customer = conversation.customer;

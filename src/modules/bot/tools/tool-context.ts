@@ -3,11 +3,10 @@ import type { z } from 'zod';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import type { Tx } from '../../../infra/prisma/tx.js';
 import type { ConversationState } from '../../../generated/prisma/enums.js';
-import type { WhatsAppClient } from '../../../integrations/whatsapp/whatsapp.client.js';
 import type { StudioAgentRuntimeConfig } from '../ai/studio-agent-config.js';
 import type { PrismaService } from '../../../infra/prisma/prisma.service.js';
 import type { AppointmentWriter } from '../../scheduling/appointment.writer.js';
-import type { MessagesService } from '../../conversations/messages.service.js';
+import type { CustomerMessaging } from '../../customer-messaging/customer-messaging.service.js';
 import type { NotificationsService } from '../../notifications/notifications.service.js';
 import type { ProjectPolicyService } from '../../settings/project-policy/project-policy.service.js';
 import type { ActiveAppointmentService } from '../../appointments/active-appointment.service.js';
@@ -26,7 +25,7 @@ export interface BotToolServices {
   inquiry: InquiryProjectService;
   projectPolicy: ProjectPolicyService;
   notifications: NotificationsService;
-  messages: MessagesService;
+  messaging: CustomerMessaging;
   writer: AppointmentWriter;
 }
 
@@ -49,8 +48,6 @@ export interface ToolFactoryContext {
   /** Live status ('bot_active' | 'escalated' | ...), synced by `updateConversation` for the same re-gating. */
   conversationStatus?: string;
   staffCallReason?: string | null;
-  waClient?: WhatsAppClient;
-  customerPhone?: string;
   didSendMessage?: boolean;
 
   updateConversation: (fields: ConversationFields) => Promise<void>;

@@ -1,3 +1,4 @@
+import { windowOpen } from '../../customer-messaging/window.rules.js';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { ConversationState } from '../../../generated/prisma/enums.js';
@@ -67,7 +68,6 @@ export class ConversationReadAssistantTools implements AssistantToolSet {
               },
             }),
           ]);
-          const expires = conversation.whatsappWindowExpiresAt;
           return {
             status: 'success',
             message: `נקראו ${recent.length} הודעות מהשיחה.`,
@@ -87,8 +87,9 @@ export class ConversationReadAssistantTools implements AssistantToolSet {
                     stage: conversation.activeProject.stage,
                   }
                 : null,
-              isWindowOpen: expires ? expires.getTime() > Date.now() : false,
-              windowExpiresAt: expires?.toISOString() ?? null,
+              isWindowOpen: windowOpen(conversation),
+              windowExpiresAt:
+                conversation.whatsappWindowExpiresAt?.toISOString() ?? null,
               unreadCount,
               messages: recent.reverse().map((m) => ({
                 id: m.id,

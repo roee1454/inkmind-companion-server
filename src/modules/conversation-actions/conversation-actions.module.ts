@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AppointmentsModule } from '../appointments/appointments.module.js';
 import { BotModule } from '../bot/bot.module.js';
 import { ConversationStateModule } from '../conversation-state/conversation-state.module.js';
+import { CustomerMessagingModule } from '../customer-messaging/customer-messaging.module.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
 import { SchedulingModule } from '../scheduling/scheduling.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
@@ -16,7 +17,6 @@ import {
   WhatsAppStaffController,
 } from './conversation-actions.controller.js';
 import { ConversationActionsService } from './conversation-actions.service.js';
-import { CustomerMessenger } from './customer-messenger.js';
 import { HealthDeclarationActionsService } from './health-declaration-actions.service.js';
 import { TemplateActionsService } from './template-actions.service.js';
 
@@ -26,6 +26,7 @@ import { TemplateActionsService } from './template-actions.service.js';
     BotModule,
     ConversationStateModule,
     ConversationsModule,
+    CustomerMessagingModule,
     ProjectsModule,
     SchedulingModule,
     SettingsModule,
@@ -37,7 +38,6 @@ import { TemplateActionsService } from './template-actions.service.js';
     AppointmentActionsController,
   ],
   providers: [
-    CustomerMessenger,
     ConversationActionsService,
     BookingActionsService,
     HealthDeclarationActionsService,
@@ -45,7 +45,5 @@ import { TemplateActionsService } from './template-actions.service.js';
     TemplateActionsService,
     QuoteActionsService,
   ],
-  /** The assistant sends on staff's behalf through the same messenger. */
-  exports: [CustomerMessenger],
 })
 export class ConversationActionsModule {}

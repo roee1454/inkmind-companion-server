@@ -2,10 +2,10 @@ import { Module } from '@nestjs/common';
 import { AppointmentsModule } from '../appointments/appointments.module.js';
 import { ConversationStateModule } from '../conversation-state/conversation-state.module.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
+import { CustomerMessagingModule } from '../customer-messaging/customer-messaging.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { SchedulingModule } from '../scheduling/scheduling.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
-import { WhatsAppCoreModule } from '../whatsapp/whatsapp-core.module.js';
 import { AgentStatusController } from './agent-status.controller.js';
 import { AgentStatusService } from './agent-status.service.js';
 import { BotHoldService } from './bot-hold.service.js';
@@ -28,10 +28,10 @@ import { TurnCancellation } from './turn-cancellation.js';
     AppointmentsModule,
     ConversationStateModule,
     ConversationsModule,
+    CustomerMessagingModule,
     PaymentsModule,
     SchedulingModule,
     SettingsModule,
-    WhatsAppCoreModule,
   ],
   controllers: [AgentStatusController],
   providers: [

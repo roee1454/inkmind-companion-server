@@ -8,19 +8,12 @@ import type { ToolFactoryContext } from './tool-context.js';
 const RESEND_COOLDOWN_MS = 3 * 60 * 60 * 1000;
 
 export function buildHealthDeclarationTools(ctx: ToolFactoryContext) {
-  const { conversationId, waClient, customerPhone, botTool, services } = ctx;
+  const { conversationId, botTool, services } = ctx;
   return {
     send_health_declaration_notice: botTool(
       'שולח ללקוח הודעת תבנית עם קישור למילוי הצהרת בריאות. קרא לכלי הזה בלבד כשצריך למסור ללקוח את הקישור או להסביר את שלב הצהרת הבריאות — אל תכתוב את הקישור או את ההסבר בעצמך בטקסט חופשי.',
       z.object({}),
       async () => {
-        if (!waClient || !customerPhone) {
-          return {
-            status: 'error',
-            message:
-              'לא ניתן לשלוח תבנית כרגע — הסבר ללקוח שהצוות ישלח את הקישור בהקדם.',
-          };
-        }
         const lastSent = await services.prisma.message.findFirst({
           where: {
             conversationId,
