@@ -1,4 +1,4 @@
-import type { ConversationState } from '../prompts/index.js';
+import type { ConversationState } from '../../../generated/prisma/enums.js';
 import type {
   DepositPerSession,
   TouchUpRule,

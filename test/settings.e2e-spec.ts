@@ -42,7 +42,6 @@ describe('Settings (e2e)', () => {
       expect((await get('ai').expect(200)).body).toEqual({
         aiEnabled: false,
         temperature: 0.4,
-        maxTokens: null,
         systemInstructions: null,
       });
       expect((await get('policy').expect(200)).body).toMatchObject({
@@ -187,24 +186,21 @@ describe('Settings (e2e)', () => {
   });
 
   describe('AI settings', () => {
-    it('changes only the fields sent and can clear the token limit', async () => {
+    it('changes only the fields sent', async () => {
       await patch('ai', {
         temperature: 0.9,
-        maxTokens: 1500,
         systemInstructions: '  לא קובעים מתחת לגיל 18.  ',
       }).expect(200);
-      const second = await patch('ai', { maxTokens: null }).expect(200);
+      const second = await patch('ai', { aiEnabled: false }).expect(200);
       expect(second.body).toEqual({
         aiEnabled: false,
         temperature: 0.9,
-        maxTokens: null,
         systemInstructions: 'לא קובעים מתחת לגיל 18.',
       });
     });
 
     it('validates ranges', async () => {
       await patch('ai', { temperature: 3 }).expect(400);
-      await patch('ai', { maxTokens: 0 }).expect(400);
     });
 
     it('tells the team when the bot is switched, once per real change', async () => {

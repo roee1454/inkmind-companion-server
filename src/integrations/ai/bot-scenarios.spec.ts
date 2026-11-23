@@ -4,7 +4,7 @@ import {
   buildStaticSystemPrompt,
   getAllowedToolNames,
 } from './prompts/index.js';
-import type { ConversationState } from './prompts/index.js';
+import type { ConversationState } from '../../generated/prisma/enums.js';
 import {
   applyFactGuards,
   toConversationFacts,
@@ -68,7 +68,7 @@ function turn(
       toConversationFacts(appointments),
     ),
     prompt:
-      buildStaticSystemPrompt({ state, isEscalated: false }) +
+      buildStaticSystemPrompt({ state }) +
       buildDynamicSystemPrompt({ projectContext, now }),
   };
 }

@@ -12,40 +12,15 @@ import {
   STAFF_MESSAGE_TAG,
   getAllowedToolNames,
 } from './index.js';
-import type { ConversationState } from './index.js';
+import type { ConversationState } from '../../../generated/prisma/enums.js';
 
 const ALL_STATES = Object.keys(STATE_TOOLS) as ConversationState[];
 
-const buildAll = (): Array<[string, string]> => [
-  ...ALL_STATES.map((state): [string, string] => [
+const buildAll = (): Array<[string, string]> =>
+  ALL_STATES.map((state): [string, string] => [
     state,
-    buildStaticSystemPrompt({ state, isEscalated: false }),
-  ]),
-  [
-    'escalated:generic',
-    buildStaticSystemPrompt({
-      state: 'AWAIT_PAYMENT',
-      isEscalated: true,
-      staffCallReason: 'receipt_verification',
-    }),
-  ],
-  [
-    'escalated:artist',
-    buildStaticSystemPrompt({
-      state: 'COLLECTING_INFO',
-      isEscalated: true,
-      staffCallReason: 'artist_assignment',
-    }),
-  ],
-  [
-    'escalated:reschedule',
-    buildStaticSystemPrompt({
-      state: 'AWAITING_APPOINTMENT',
-      isEscalated: true,
-      staffCallReason: 'reschedule_request',
-    }),
-  ],
-];
+    buildStaticSystemPrompt({ state }),
+  ]);
 
 /** Whole-word Hebrew match: the term not embedded inside a longer Hebrew word
  *  (so "שאלו" flags, but "לשאלות" doesn't). */
@@ -96,7 +71,7 @@ describe('length budget (LANG-2)', () => {
 describe('prompt assembly integrity', () => {
   it('every state builds with base rules, persona, and the anti-forgery tag', () => {
     for (const state of ALL_STATES) {
-      const prompt = buildStaticSystemPrompt({ state, isEscalated: false });
+      const prompt = buildStaticSystemPrompt({ state });
       expect(prompt).toContain('<system_rules>');
       expect(prompt).toContain('<whatsapp_persona>');
       expect(prompt).toContain(STAFF_MESSAGE_TAG);
@@ -106,7 +81,6 @@ describe('prompt assembly integrity', () => {
   it('custom studio instructions are appended when present', () => {
     const prompt = buildStaticSystemPrompt({
       state: 'NEW',
-      isEscalated: false,
       customInstructions: 'סגורים בחגים',
     });
     expect(prompt).toContain('[הנחיות נוספות מהסטודיו]');
@@ -142,11 +116,9 @@ describe('pricing inquiry policy', () => {
   it('NEW and COLLECTING_INFO forbid calling call_staff on price queries and guide on range + pipeline continuity', () => {
     const newPrompt = buildStaticSystemPrompt({
       state: 'NEW',
-      isEscalated: false,
     });
     const collectingPrompt = buildStaticSystemPrompt({
       state: 'COLLECTING_INFO',
-      isEscalated: false,
     });
 
     for (const prompt of [newPrompt, collectingPrompt]) {
@@ -161,7 +133,7 @@ describe('pricing inquiry policy', () => {
 describe('zero inference guardrail', () => {
   it('every state includes the zero inference guardrail block and rules', () => {
     for (const state of ALL_STATES) {
-      const prompt = buildStaticSystemPrompt({ state, isEscalated: false });
+      const prompt = buildStaticSystemPrompt({ state });
       expect(prompt).toContain('<zero_inference_guardrail>');
       expect(prompt).toContain(
         'אפס הסקת מסקנות, אפס ניחושים ואפס מענה ללא כלים',
@@ -182,7 +154,6 @@ describe('5 core architectural test scenarios', () => {
 
     const newPrompt = buildStaticSystemPrompt({
       state: 'NEW',
-      isEscalated: false,
     });
     expect(newPrompt).toContain('check_availability');
     expect(newPrompt).toContain('get_available_slots');
@@ -191,7 +162,6 @@ describe('5 core architectural test scenarios', () => {
   it('Scenario 2: Price inquiry combined with requested date preserves pipeline continuity and forbids call_staff', () => {
     const prompt = buildStaticSystemPrompt({
       state: 'COLLECTING_INFO',
-      isEscalated: false,
     });
     expect(prompt).toContain('<pricing_guidance>');
     expect(prompt).toContain("לעולם אל תקרא ל-'call_staff'");
@@ -201,7 +171,6 @@ describe('5 core architectural test scenarios', () => {
   it('Scenario 3: Context-aware dynamic word budget in persona without syntax-breaking rigid limits', () => {
     const prompt = buildStaticSystemPrompt({
       state: 'NEW',
-      isEscalated: false,
     });
     expect(prompt).toContain('תקציב אורך מותאם הקשר');
     expect(prompt).toContain('25 מילים');
@@ -211,7 +180,6 @@ describe('5 core architectural test scenarios', () => {
   it('Scenario 4: Artist recommendation & styles alignment across tools_guide and few-shots', () => {
     const prompt = buildStaticSystemPrompt({
       state: 'COLLECTING_INFO',
-      isEscalated: false,
     });
     expect(prompt).toContain('suggest_artists');
     expect(prompt).toContain('תחום התמחותם');
@@ -262,7 +230,6 @@ describe('health declaration notice — tool call, not a raw link', () => {
   it('AWAIT_HEALTH_NOTICE static prompt points to the tool, never a raw URL', () => {
     const prompt = buildStaticSystemPrompt({
       state: 'AWAIT_HEALTH_NOTICE',
-      isEscalated: false,
       healthDeclarationFormUrl: 'https://custom-studio.com/health-form',
     });
     expect(prompt).toContain('send_health_declaration_notice');
@@ -301,7 +268,6 @@ describe('Understanding input & artist selection guardrails', () => {
   it('forbids autocompleting typos into business terms like מבצע and guides natural greeting handling', () => {
     const prompt = buildStaticSystemPrompt({
       state: 'NEW',
-      isEscalated: false,
     });
     expect(prompt).toContain('מה המבצ');
     expect(prompt).toContain(
@@ -313,7 +279,6 @@ describe('Understanding input & artist selection guardrails', () => {
   it('forbids re-calling suggest_artists once customer selects an artist in COLLECTING_INFO', () => {
     const prompt = buildStaticSystemPrompt({
       state: 'COLLECTING_INFO',
-      isEscalated: false,
     });
     expect(prompt).toContain("איסור מוחלט לקרוא שוב ל-'suggest_artists'");
     expect(prompt).toContain('ימי ושעות הפעילות של האמן');
@@ -321,7 +286,7 @@ describe('Understanding input & artist selection guardrails', () => {
 
   it('contains anti_robotic_guardrail forbidding mechanical status reports across all states', () => {
     for (const state of ALL_STATES) {
-      const prompt = buildStaticSystemPrompt({ state, isEscalated: false });
+      const prompt = buildStaticSystemPrompt({ state });
       expect(prompt).toContain('<anti_robotic_guardrail>');
       expect(prompt).toContain('איסור מוחלט על שפה רובוטית');
       expect(prompt).toContain('נבחר');
@@ -332,7 +297,6 @@ describe('Understanding input & artist selection guardrails', () => {
   it('expressly forbids robotic phrases like "דור נבחר" in COLLECTING_INFO', () => {
     const prompt = buildStaticSystemPrompt({
       state: 'COLLECTING_INFO',
-      isEscalated: false,
     });
     expect(prompt).toContain('דור נבחר');
   });

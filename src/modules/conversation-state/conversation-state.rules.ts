@@ -112,11 +112,7 @@ function isStaffOverride(actor: StateActor, to: ConversationState): boolean {
   return actor === 'staff' && STAFF_OVERRIDE_TARGETS.includes(to);
 }
 
-/**
- * Whether transition() would accept this move. Callers that act on the outside world first (create
- * a hold, cancel an appointment, send a message) check this before acting, so a move the state
- * machine would refuse also stops the action instead of leaving it half done.
- */
+/** Whether transition() accepts this move (legal edge, same state, or a staff override). */
 export function canTransition(
   from: ConversationState,
   to: ConversationState,

@@ -21,7 +21,7 @@ Generated from the tree. Modules under `src/modules`, with non-test files, lines
 | `faq` | 4 | 123 | 0 |The studio's frequently asked questions (/faq). Any member lists (newest first); admins create, replace (PUT) and delete. Owns table faq. Th |
 | `google-calendar` | 10 | 928 | 2 |Each artist can connect their own Google calendar. Owns table google_credentials (tokens encrypted with ENCRYPTION_KEY). |
 | `health` | 4 | 58 | 1 |GET /v1/health (public): liveness plus a SELECT 1 database check. Answers 200 with database: "down" instead of failing, so a load balancer c |
-| `health-declaration` | 6 | 1143 | 3 |- Rules: validity.ts (how long a declaration holds: -1 never expires, 0 every appointment), health-alerts.ts (what to flag in the answers). |
+| `health-declaration` | 6 | 1143 | 3 |- Rules: validity.ts (how long a declaration holds: -1 never expires, 0 every appointment). |
 | `leads` | 4 | 92 | 0 |The leads board (GET /leads): every customer with the dialogue state of their conversation (NEW when there is none), source and assignee. Re |
 | `lifecycle` | 12 | 1782 | 2 | |
 | `notifications` | 5 | 366 | 1 |In-app notifications for the whole team (/notifications). Owns table notifications. As before, a notification is read for everyone, not per |

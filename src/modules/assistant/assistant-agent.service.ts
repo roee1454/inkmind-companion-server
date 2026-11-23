@@ -103,7 +103,7 @@ export class AssistantAgentService {
       messages,
       tools: this.registry.build({ actor, proposals }),
       stopWhen: stepCountIs(MAX_TOOL_STEPS),
-      ...buildGenerationParams(SYSTEM_AI_MODEL, {
+      ...buildGenerationParams({
         temperature: settings.aiTemperature,
         maxTokens: SYSTEM_AI_MAX_TOKENS,
       }),

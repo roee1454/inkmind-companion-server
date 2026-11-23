@@ -8,4 +8,4 @@ The money of a project: the ledger, the balance and closing a session. Owns tabl
 - **`DepositLedgerService`** keeps the ledger in step with an appointment's deposit (see the appointments README).
 - **Not here yet:** deposit receipts and their verification by staff (P4: they arrive through the WhatsApp flow), the conversation advance after a closed session (P4, comment in `PaymentsService`).
 - **Left to the Companion:** the close-session dialog's previews (the balance after closing, what to collect now, whether this is probably the last session, which sessions wait to be closed) are computed on the client from `GET /projects/:id/finance`; the old pure functions (`balanceAfterClosing`, `suggestedCollection`, `defaultIsLastSession`, `needsCloseOut`) have no server caller and were not kept (`tests.tsv`: companion).
-- **Removes:** the PocketBase hook `payments-ledger` and the `deposit_paid` mirror; `closeOutLock` (a row lock replaces the in-process lock, which would not survive a second instance).
+- **Removes:** the PocketBase hook `payments-ledger` and the `deposit_paid` mirror.

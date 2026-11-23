@@ -1,6 +1,5 @@
 import type { Settings } from '../../generated/prisma/client.js';
 import { DEPOSIT_NOTICE_HOURS } from '../../modules/settings/policy/cancellation-policy.rules.js';
-import { SYSTEM_AI_MAX_TOKENS, SYSTEM_AI_MODEL } from './model/defaults.js';
 
 /** What the bot needs to know about the studio, resolved from the settings row. Ported from `studio-config.server.ts`. */
 export interface StudioAgentRuntimeConfig {
@@ -18,7 +17,7 @@ export interface StudioAgentRuntimeConfig {
   };
   reviewLink: string | null;
   ironRules: { customInstructions: string | null };
-  aiEngine: { enabled: boolean; maxTokens: number | null; model: string };
+  aiEngine: { enabled: boolean };
 }
 
 export function formatValiditySummaryHebrew(validityMonths: number): string {
@@ -75,11 +74,7 @@ export function toStudioAgentConfig(row: Settings): StudioAgentRuntimeConfig {
     },
     reviewLink: trimmed(row.googleReviewLink),
     ironRules: { customInstructions: trimmed(row.aiSystemInstructions) },
-    aiEngine: {
-      enabled: row.aiEnabled,
-      maxTokens: SYSTEM_AI_MAX_TOKENS,
-      model: trimmed(row.aiModel) ?? SYSTEM_AI_MODEL,
-    },
+    aiEngine: { enabled: row.aiEnabled },
   };
 }
 

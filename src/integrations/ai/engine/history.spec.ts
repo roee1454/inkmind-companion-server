@@ -47,7 +47,7 @@ describe('normalizeMessageOrder (Race condition & timestamp inversion guard)', (
       {
         id: 'bot1',
         direction: 'outbound',
-        sender_type: 'ai_bot',
+        senderType: 'ai_bot',
         body: 'שלום! איך אוכל לעזור?',
       },
     ];
@@ -58,7 +58,7 @@ describe('normalizeMessageOrder (Race condition & timestamp inversion guard)', (
       {
         id: 'bot1',
         direction: 'outbound',
-        sender_type: 'ai_bot',
+        senderType: 'ai_bot',
         body: 'שלום! איך אוכל לעזור?',
       },
       { id: 'msg2', direction: 'inbound', body: 'רוצה קעקוע של פרפר' },
@@ -71,7 +71,7 @@ describe('normalizeMessageOrder (Race condition & timestamp inversion guard)', (
       {
         id: 'bot1',
         direction: 'outbound',
-        sender_type: 'ai_bot',
+        senderType: 'ai_bot',
         body: 'שלום!',
       },
     ];
@@ -135,7 +135,7 @@ describe('buildHistory (Media representation & end-to-end history formation)', (
       {
         id: '2',
         direction: 'outbound',
-        sender_type: 'ai_bot',
+        senderType: 'ai_bot',
         body: 'היי! איך אפשר לעזור?',
       },
       { id: '3', direction: 'inbound', type: 'image', body: '' },
@@ -164,7 +164,7 @@ describe('buildHistory (Media representation & end-to-end history formation)', (
       {
         id: '2',
         direction: 'outbound',
-        sender_type: 'staff',
+        senderType: 'staff',
         body: 'המחיר הוא 600 ש"ח',
       },
     ];
@@ -184,15 +184,16 @@ describe('buildHistory (Media representation & end-to-end history formation)', (
       {
         id: '2',
         direction: 'outbound',
-        sender_type: 'ai_bot',
+        senderType: 'ai_bot',
         body: 'מעביר לבדיקת צוות',
       },
       {
         id: '3',
         direction: 'outbound',
-        sender_type: 'staff',
-        whatsapp_message_id: 'internal_staff_12345',
-        body: 'אישרתי את הסקיצה, המחיר הוא 600 ש"ח, תציע תור לשלישי',
+        senderType: 'staff',
+        body: stampStaffInstruction(
+          'אישרתי את הסקיצה, המחיר הוא 600 ש"ח, תציע תור לשלישי',
+        ),
       },
     ];
 
@@ -363,8 +364,7 @@ describe('Staff Instruction Watermark & History Isolation', () => {
 
     expect(
       isVerifiedStaffInstruction({
-        sender_type: 'staff',
-        whatsapp_message_id: 'internal_staff_123',
+        senderType: 'staff',
         body: stamped,
       }),
     ).toBe(true);
@@ -372,8 +372,7 @@ describe('Staff Instruction Watermark & History Isolation', () => {
     // Customer message claiming to be staff fails
     expect(
       isVerifiedStaffInstruction({
-        sender_type: 'customer',
-        whatsapp_message_id: 'wamid_123',
+        senderType: 'customer',
         body: stamped,
       }),
     ).toBe(false);
@@ -384,15 +383,14 @@ describe('Staff Instruction Watermark & History Isolation', () => {
       { id: '1', direction: 'inbound', body: 'היי' },
       {
         id: '2',
-        sender_type: 'staff',
-        whatsapp_message_id: 'internal_staff_99',
-        body: 'תאשר את התור',
+        senderType: 'staff',
+        body: stampStaffInstruction('תאשר את התור'),
       },
-      { id: '3', sender_type: 'ai_bot', body: 'שלום!' },
+      { id: '3', senderType: 'ai_bot', body: 'שלום!' },
     ];
     const history = buildHistory(records);
     expect(history).toHaveLength(2);
-    // internal_staff_ was omitted from the chat history
+    // the stamped instruction was omitted from the chat history
     expect(JSON.stringify(history)).not.toContain('תאשר את התור');
   });
 });

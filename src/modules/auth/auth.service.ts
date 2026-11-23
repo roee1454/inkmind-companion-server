@@ -66,7 +66,6 @@ export class AuthService {
           passwordHash,
           role: 'owner',
           active: true,
-          emailVerified: true,
         },
       });
     });
@@ -231,7 +230,6 @@ export class AuthService {
         inviteAcceptedAt: new Date(),
         inviteTokenHash: null,
         inviteTokenExpiresAt: null,
-        emailVerified: true,
       },
     });
     if (claimed.count !== 1)

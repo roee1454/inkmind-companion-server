@@ -1,19 +1,8 @@
-import type { AppointmentKind } from '../../../generated/prisma/enums.js';
+import type {
+  AppointmentKind,
+  ConversationState,
+} from '../../../generated/prisma/enums.js';
 import type { ProjectPromptContext } from './project-context.js';
-
-export type ConversationState =
-  | 'NEW'
-  | 'WANTS_TO_BOOK'
-  | 'COLLECTING_INFO'
-  | 'WAITLIST'
-  | 'AWAIT_PRICE_OFFER'
-  | 'AWAIT_HEALTH_NOTICE'
-  | 'AWAIT_PAYMENT'
-  | 'AWAIT_FINAL_CONFIRMATION'
-  | 'AWAITING_APPOINTMENT'
-  | 'PROJECT_IN_PROGRESS'
-  | 'AWAIT_NPS_SCORE'
-  | 'COMPLETED';
 
 export const CALL_STAFF_REASONS = [
   'price_offering',
@@ -32,8 +21,6 @@ export type CallStaffReason = (typeof CALL_STAFF_REASONS)[number];
 
 export interface BuildStaticSystemPromptInput {
   state: ConversationState;
-  isEscalated: boolean;
-  staffCallReason?: string | null;
   customInstructions?: string;
   healthDeclarationFormUrl?: string | null;
   studioPoliciesBlock?: string;

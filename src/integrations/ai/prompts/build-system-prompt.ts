@@ -5,15 +5,9 @@ import type {
   BuildStaticSystemPromptInput,
   BuildDynamicSystemPromptInput,
 } from './types.js';
-import {
-  BASE_PROMPT,
-  HEBREW_PERSONA_SUFFIX,
-  HANDOFF_GENERIC,
-  HANDOFF_ARTIST_ASSIGNMENT,
-  HANDOFF_RESCHEDULE,
-} from './base-prompt.js';
-import { STATE_PROMPTS } from './state-prompts.js';
-import { getAllowedToolNames, toolExplanations } from './tool-explanations.js';
+import { BASE_PROMPT, HEBREW_PERSONA_SUFFIX } from './base-prompt.js';
+import { STATE_PROMPTS, STATE_TOOLS } from './state-prompts.js';
+import { toolExplanations } from './tool-explanations.js';
 import { buildTemporalReference } from './temporal.js';
 
 const APPOINTMENT_KIND_PROMPT_LABELS: Record<AppointmentKind, string> = {
@@ -27,28 +21,13 @@ export function buildStaticSystemPrompt(
 ): string {
   const {
     state,
-    isEscalated,
-    staffCallReason,
     customInstructions,
     healthDeclarationFormUrl,
     studioPoliciesBlock,
   } = input;
 
-  let block: string;
-  if (isEscalated) {
-    if (staffCallReason === 'artist_assignment')
-      block = HANDOFF_ARTIST_ASSIGNMENT;
-    else if (staffCallReason === 'reschedule_request')
-      block = HANDOFF_RESCHEDULE;
-    else block = HANDOFF_GENERIC;
-
-    const allowed = getAllowedToolNames(state, true, staffCallReason);
-    block = `${block}\n\n<tools_guide>\nהנחיות לכלים הזמינים בסבב זה:\n${toolExplanations(allowed)}\n</tools_guide>`;
-  } else {
-    const allowed = getAllowedToolNames(state, false, null);
-    const promptFn = STATE_PROMPTS[state];
-    block = `${promptFn(healthDeclarationFormUrl)}\n\n<tools_guide>\nהנחיות לכלים הזמינים בשלב זה:\n${toolExplanations(allowed)}\n</tools_guide>`;
-  }
+  const allowed = STATE_TOOLS[state];
+  const block = `${STATE_PROMPTS[state](healthDeclarationFormUrl)}\n\n<tools_guide>\nהנחיות לכלים הזמינים בשלב זה:\n${toolExplanations(allowed)}\n</tools_guide>`;
 
   const policies = studioPoliciesBlock?.trim()
     ? `${studioPoliciesBlock.trim()}\n\n`

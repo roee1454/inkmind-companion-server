@@ -55,19 +55,6 @@ export class ConversationStateService {
     return this.apply(tx, conversationId, to, options);
   }
 
-  /** Whether `transition` would accept this move, for callers that act on the outside world first. */
-  async can(
-    conversationId: string,
-    to: ConversationState,
-    actor: StateActor,
-  ): Promise<boolean> {
-    const row = await this.prisma.conversation.findUnique({
-      where: { id: conversationId },
-      select: { state: true },
-    });
-    return row ? canTransition(row.state, to, actor) : false;
-  }
-
   /** When the conversation entered its current state; null when the log has no entry for it. */
   async stateEnteredAt(conversationId: string): Promise<Date | null> {
     const row = await this.prisma.stateTransition.findFirst({

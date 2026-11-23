@@ -1,4 +1,4 @@
-import type { ConversationState } from './types.js';
+import type { ConversationState } from '../../../generated/prisma/enums.js';
 import { STATE_TOOLS } from './state-prompts.js';
 
 const TOOL_EXPLANATIONS: Partial<Record<string, string>> = {
@@ -10,8 +10,6 @@ const TOOL_EXPLANATIONS: Partial<Record<string, string>> = {
     "- 'suggest_artists': מציג את אמני הסטודיו בהודעה מרוכזת עם שמותיהם, תחום התמחותם התמציתי (לפי ה-bio) וקישור לתיק העבודות, כדי שהלקוח יוכל לבחור או להתרשם.",
   check_availability:
     "- 'check_availability': בדוק זמינות אמיתית ביומן לפני שאתה מציע או מסכם מועד. מחזיר חלופות פנויות אם המשבצת תפוסה.",
-  get_artist_schedule:
-    "- 'get_artist_schedule': מחזיר שעות התחלה פנויות של אמן. הצע ללקוח 2-3 שעות התחלה בדידות, ללא טווח רציף.",
   get_available_slots:
     "- 'get_available_slots': מחזיר שעות התחלה פנויות של אמן. הצע ללקוח 2-3 שעות התחלה בדידות, ללא טווח רציף.",
   resolve_date:

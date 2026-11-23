@@ -60,9 +60,6 @@ export class KeyedLock {
 /** Serializes bot turns and lifecycle sends for the same conversation. */
 export const conversationLock = new KeyedLock();
 
-/** Serializes closing a session per appointment, so a double-submitted close-out cannot record its payments twice. */
-export const closeOutLock = new KeyedLock();
-
 /** Serializes customer and conversation creation per phone number, so two webhooks for a new number do not race. */
 export const phoneLock = new KeyedLock();
 

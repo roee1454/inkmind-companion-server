@@ -62,9 +62,6 @@ model Appointment {
   paymentReceiptUrl        String?
   googleEventId            String?
   googleSyncStatus         GoogleSyncStatus?
-  reminder24hSentAt        DateTime?          @db.Timestamptz
-  npsSentAt                DateTime?          @db.Timestamptz
-  npsScore                 Int?
   lifecycleSent            Json?
   healthDeclarationSigned  Boolean            @default(false)
   healthDeclarationDate    DateTime?          @db.Timestamptz

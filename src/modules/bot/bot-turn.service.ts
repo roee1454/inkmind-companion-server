@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { generateText, stepCountIs } from 'ai';
 import { toYmd, minutesToTime } from '../../common/time/date-utils.js';
-import type { Message } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import {
   applyAnthropicCaching,
@@ -55,17 +54,6 @@ const MAX_TOOL_STEPS = 5;
  * `getAllowedToolNames`); `staff_handling` and `closed` mean a human took over, so the bot stays silent.
  */
 const BOT_TURN_STATUSES = new Set(['bot_active']);
-
-/** A stored message in the shape the (copied) history code reads. */
-const toHistoryRecord = (m: Message) => ({
-  id: m.id,
-  body: m.body ?? '',
-  type: m.type,
-  direction: m.direction,
-  sender_type: m.senderType,
-  whatsapp_message_id: m.whatsappMessageId,
-  timestamp: m.timestamp.toISOString(),
-});
 
 /**
  * One bot turn: loads the conversation, builds the prompt, lets the model call tools, and sends the
@@ -187,8 +175,6 @@ export class BotTurnService extends BotTurnRunner {
 
       const staticPrompt = buildStaticSystemPrompt({
         state,
-        isEscalated: false,
-        staffCallReason,
         customInstructions: settings.ironRules.customInstructions ?? undefined,
         healthDeclarationFormUrl: settings.healthDeclaration.formUrl,
         studioPoliciesBlock: formatStudioPoliciesForPrompt(settings),
@@ -201,8 +187,7 @@ export class BotTurnService extends BotTurnRunner {
           settings.healthDeclaration.validityMonths,
         );
 
-      const historyRecords = effective.map(toHistoryRecord);
-      const latestStaffInstruction = [...historyRecords]
+      const latestStaffInstruction = [...effective]
         .reverse()
         .find((m) => isVerifiedStaffInstruction(m));
       const activeStaffInstruction = latestStaffInstruction?.body
@@ -240,7 +225,7 @@ export class BotTurnService extends BotTurnRunner {
       });
 
       const history = buildHistory(
-        historyRecords,
+        effective,
         conversation.lastProcessedMessageId,
       );
       ensureTrailingUserMessage(history, activeStaffInstruction);
@@ -294,7 +279,7 @@ export class BotTurnService extends BotTurnRunner {
           };
         },
         abortSignal: controller.signal,
-        ...buildGenerationParams(SYSTEM_AI_MODEL, {
+        ...buildGenerationParams({
           temperature: 0,
           maxTokens: SYSTEM_AI_MAX_TOKENS,
         }),

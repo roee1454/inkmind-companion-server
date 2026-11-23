@@ -24,7 +24,6 @@ export class AiSettingsService {
     const row = await this.settings.update({
       aiEnabled: dto.aiEnabled,
       aiTemperature: dto.temperature,
-      aiMaxTokens: dto.maxTokens,
       aiSystemInstructions: dto.systemInstructions,
     });
     if (dto.aiEnabled !== undefined && dto.aiEnabled !== before.aiEnabled) {
@@ -52,6 +51,5 @@ export class AiSettingsService {
 const toDto = (row: Settings): AiSettingsDto => ({
   aiEnabled: row.aiEnabled,
   temperature: row.aiTemperature,
-  maxTokens: row.aiMaxTokens,
   systemInstructions: row.aiSystemInstructions,
 });

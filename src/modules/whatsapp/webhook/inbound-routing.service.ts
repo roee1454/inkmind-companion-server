@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { AppointmentKind } from '../../../generated/prisma/enums.js';
 import { Prisma, type Conversation } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
 import { ConversationFactsLoader } from '../../conversation-state/conversation-facts.loader.js';
@@ -7,7 +6,6 @@ import { ConversationStateService } from '../../conversation-state/conversation-
 import { toConversationState } from '../../conversation-state/conversation-state.rules.js';
 import {
   resolveInboundRouting,
-  type InboundFacts,
   type InboundRouting,
 } from '../../conversation-state/inbound-routing.rules.js';
 
@@ -26,21 +24,12 @@ export class InboundRoutingService {
     private readonly facts: ConversationFactsLoader,
   ) {}
 
-  /** The facts the decision rests on, for one conversation. */
-  loadFacts(
-    conversation: Conversation,
-    hasUpcomingAppointment: boolean,
-    now: Date,
-  ): Promise<InboundFacts> {
-    return this.facts.load(conversation, hasUpcomingAppointment, now);
-  }
-
   /** Decides and applies. `conversation` is refreshed in place for the rest of the webhook and the bot turn. */
   async route(
     conversation: Conversation,
     options: { hasUpcomingAppointment: boolean; aiEnabled: boolean; now: Date },
   ): Promise<InboundRouting> {
-    const facts = await this.loadFacts(
+    const facts = await this.facts.load(
       conversation,
       options.hasUpcomingAppointment,
       options.now,
@@ -107,12 +96,4 @@ export class InboundRoutingService {
       Object.assign(conversation, status);
     }
   }
-}
-
-function kindOf(row: {
-  kind: AppointmentKind | null;
-  type: string;
-}): AppointmentKind {
-  if (row.kind) return row.kind;
-  return row.type === 'sketch' ? 'consultation' : 'session';
 }

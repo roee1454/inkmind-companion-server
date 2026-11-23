@@ -254,14 +254,11 @@ export function resolveHebrewDateExpression(
 
   // --- Israeli Holidays ---
   if (/^(?:אחרי\s+החגים|לאחר\s+החגים)$/.test(expr)) {
-    // "אחרי החגים" refers to post-Sukkot / Simchat Torah period (early October 2026: Sunday 2026-10-11)
-    const afterHolidaysDate = new Date(2026, 9, 11); // 2026-10-11
-    return wrapResult(
-      resolved(
-        afterHolidaysDate,
-        'פורש כתחילת השבוע שלאחר סוכות ושמחת תורה ("אחרי החגים"). אשר מול הלקוח.',
-      ),
-    );
+    return {
+      status: 'ambiguous',
+      message:
+        'אחרי החגים אינו תאריך מדויק — שאל את הלקוח באיזה תאריך או יום הוא מתכוון.',
+    };
   }
   if (/^(?:ב?פסח|חג\s+פסח)$/.test(expr)) {
     return {

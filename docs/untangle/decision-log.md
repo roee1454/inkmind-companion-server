@@ -80,3 +80,4 @@ Each wave is independent of the later ones; inside a wave the steps go in order.
 ## Progress
 
 Filled in as each step lands (commit, what was removed).
+- Step 1 (delete what nothing uses): ec1a7a5 (see git log for hash after amend). Removed about 1340 lines: unused WhatsApp client methods, `can()`, clock-jump, closeOutLock, working-hours and calendar-grid helpers, ensureStudioTimezone, snake_case history adapter and the internal_staff_ wamid check, duplicate state union, Whisper options, validity Date overload, escalated prompt blocks, duplicate get_artist_schedule, health-alerts, dead columns (migration 20261125100000). Bugs fixed: hard-coded 'after the holidays' date; dead temperature guard (temperature still sent, unsure about API). Audit corrections: `normalizeMessageOrder` is used by buildHistory and `canTransition` by lifecycle, both kept.

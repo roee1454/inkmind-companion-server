@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  HEALTH_DECLARATION_VALIDITY_DAYS,
-  isHealthDeclarationValid,
-} from './validity.js';
+import { isHealthDeclarationValid } from './validity.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const now = new Date('2026-09-18T12:00:00.000Z');
@@ -11,18 +8,14 @@ const signed = (daysAgo: number) =>
 
 /** Ported from returning-customer-flow.test.ts (dynamic expiry). */
 describe('isHealthDeclarationValid', () => {
-  it('has a default of exactly 180 days', () => {
-    expect(HEALTH_DECLARATION_VALIDITY_DAYS).toBe(180);
-  });
-
-  it('is valid 30 days after signing with the default 6 months (the legacy call passes only `now`)', () => {
-    expect(isHealthDeclarationValid(signed(30), now)).toBe(true);
+  it('is valid 30 days after signing with the default 6 months', () => {
+    expect(isHealthDeclarationValid(signed(30), undefined, now)).toBe(true);
   });
 
   it('is valid exactly 180 days after signing and not on the 181st, for 6 months', () => {
-    expect(isHealthDeclarationValid(signed(180), now)).toBe(true);
+    expect(isHealthDeclarationValid(signed(180), undefined, now)).toBe(true);
     expect(isHealthDeclarationValid(signed(180), 6, now)).toBe(true);
-    expect(isHealthDeclarationValid(signed(181), now)).toBe(false);
+    expect(isHealthDeclarationValid(signed(181), undefined, now)).toBe(false);
     expect(isHealthDeclarationValid(signed(181), 6, now)).toBe(false);
   });
 

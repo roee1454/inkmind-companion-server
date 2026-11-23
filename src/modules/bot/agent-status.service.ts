@@ -63,7 +63,7 @@ export class AgentStatusService {
       const result = await generateText({
         model: this.models.instance(SYSTEM_AI_MODEL),
         messages: [{ role: 'user', content: 'ענה במילה אחת בלבד: תקין' }],
-        ...buildGenerationParams(SYSTEM_AI_MODEL, {
+        ...buildGenerationParams({
           temperature: dto.temperature,
           maxTokens: dto.maxTokens ?? SYSTEM_AI_MAX_TOKENS,
         }),

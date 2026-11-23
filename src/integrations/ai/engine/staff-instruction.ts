@@ -10,19 +10,20 @@ export function stampStaffInstruction(instruction: string): string {
   return `${STAFF_INSTRUCTION_SECRET_MARKER}${clean}`;
 }
 
+/** The fields of a stored message the history code reads. */
+export interface HistoryRecord {
+  id?: string;
+  body?: string | null;
+  type?: string;
+  direction?: string;
+  senderType?: string;
+}
+
 /** Checks whether a message record is an authenticated internal staff instruction. */
-export function isVerifiedStaffInstruction(
-  record: Record<string, unknown>,
-): boolean {
-  if (record.sender_type !== 'staff') return false;
-  const body = typeof record.body === 'string' ? record.body : '';
-  const wamid =
-    typeof record.whatsapp_message_id === 'string'
-      ? record.whatsapp_message_id
-      : '';
+export function isVerifiedStaffInstruction(record: HistoryRecord): boolean {
   return (
-    body.includes(STAFF_INSTRUCTION_SECRET_MARKER) ||
-    wamid.startsWith('internal_staff_')
+    record.senderType === 'staff' &&
+    (record.body ?? '').includes(STAFF_INSTRUCTION_SECRET_MARKER)
   );
 }
 

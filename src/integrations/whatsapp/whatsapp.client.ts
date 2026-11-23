@@ -215,19 +215,6 @@ export function createWhatsAppClient(
       });
     },
 
-    async markRead(wamid: string): Promise<void> {
-      const res = await fetch(`${GRAPH_BASE}/${creds.phoneNumberId}/messages`, {
-        method: 'POST',
-        headers: { ...authHeader, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messaging_product: 'whatsapp',
-          status: 'read',
-          message_id: wamid,
-        }),
-      });
-      if (!res.ok) await throwGraphError(res);
-    },
-
     /** Marks the inbound message read AND shows a typing indicator — Meta couples the two
      *  (`typing_indicator` requires `status: "read"` in the same call, per the Cloud API
      *  docs). The indicator auto-dismisses when a reply is sent or after 25 seconds,
@@ -321,77 +308,6 @@ export function createWhatsAppClient(
       if (!res.ok) await throwGraphError(res);
       const data = (await res.json()) as { data?: MetaMessageTemplate[] };
       return (data.data ?? []).filter((t) => t.status === 'APPROVED');
-    },
-
-    /** Sends a native WhatsApp interactive list menu (up to 10 rows). */
-    async sendInteractiveList(params: {
-      to: string;
-      bodyText: string;
-      buttonText: string;
-      sections: Array<{
-        title?: string;
-        rows: Array<{ id: string; title: string; description?: string }>;
-      }>;
-      headerText?: string;
-      footerText?: string;
-      replyToWamid?: string;
-    }): Promise<SendResult> {
-      return postMessage({
-        recipient_type: 'individual',
-        to: params.to,
-        type: 'interactive',
-        interactive: {
-          type: 'list',
-          ...(params.headerText
-            ? { header: { type: 'text', text: params.headerText } }
-            : {}),
-          body: { text: params.bodyText },
-          ...(params.footerText ? { footer: { text: params.footerText } } : {}),
-          action: {
-            button: params.buttonText,
-            sections: params.sections,
-          },
-        },
-        ...(params.replyToWamid
-          ? { context: { message_id: params.replyToWamid } }
-          : {}),
-      });
-    },
-
-    /** Sends native WhatsApp quick-reply buttons (up to 3 buttons). */
-    async sendInteractiveButtons(params: {
-      to: string;
-      bodyText: string;
-      buttons: Array<{ id: string; title: string }>;
-      headerText?: string;
-      footerText?: string;
-      replyToWamid?: string;
-    }): Promise<SendResult> {
-      return postMessage({
-        recipient_type: 'individual',
-        to: params.to,
-        type: 'interactive',
-        interactive: {
-          type: 'button',
-          ...(params.headerText
-            ? { header: { type: 'text', text: params.headerText } }
-            : {}),
-          body: { text: params.bodyText },
-          ...(params.footerText ? { footer: { text: params.footerText } } : {}),
-          action: {
-            buttons: params.buttons.map((b) => ({
-              type: 'reply',
-              reply: {
-                id: b.id,
-                title: b.title,
-              },
-            })),
-          },
-        },
-        ...(params.replyToWamid
-          ? { context: { message_id: params.replyToWamid } }
-          : {}),
-      });
     },
   };
 }

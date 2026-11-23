@@ -327,10 +327,8 @@ describe('resolveHebrewDateExpression', () => {
   });
 
   describe('Israeli Holidays', () => {
-    it('resolves "אחרי החגים" to post-Sukkot 2026', () => {
-      const res = resolve('אחרי החגים');
-      expect(res).toMatchObject({ status: 'resolved', date: '2026-10-11' });
-      expect((res as { note?: string }).note).toContain('אחרי החגים');
+    it('asks which date the customer means by "אחרי החגים" instead of guessing a year', () => {
+      expect(resolve('אחרי החגים').status).toBe('ambiguous');
     });
 
     it('returns ambiguous for multi-day holidays like בפסח, בסוכות', () => {

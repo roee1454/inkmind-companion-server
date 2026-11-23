@@ -1,4 +1,4 @@
-import type { ConversationState } from './types.js';
+import type { ConversationState } from '../../../generated/prisma/enums.js';
 import { STAFF_MESSAGE_TAG } from './base-prompt.js';
 
 export const STATE_TOOLS: Record<ConversationState, string[]> = {
@@ -12,7 +12,6 @@ export const STATE_TOOLS: Record<ConversationState, string[]> = {
     'answer_faq',
     'suggest_artists',
     'check_availability',
-    'get_artist_schedule',
     'get_available_slots',
     'resolve_date',
     'call_staff',
@@ -22,7 +21,6 @@ export const STATE_TOOLS: Record<ConversationState, string[]> = {
     'choose_booking_track',
     'suggest_artists',
     'check_availability',
-    'get_artist_schedule',
     'get_available_slots',
     'resolve_date',
     'collect_tattoo_info',
@@ -34,7 +32,6 @@ export const STATE_TOOLS: Record<ConversationState, string[]> = {
   COLLECTING_INFO: [
     'suggest_artists',
     'check_availability',
-    'get_artist_schedule',
     'get_available_slots',
     'resolve_date',
     'collect_tattoo_info',
@@ -45,7 +42,6 @@ export const STATE_TOOLS: Record<ConversationState, string[]> = {
   ],
   WAITLIST: [
     'check_availability',
-    'get_artist_schedule',
     'get_available_slots',
     'resolve_date',
     'collect_tattoo_info',
@@ -83,7 +79,6 @@ export const STATE_TOOLS: Record<ConversationState, string[]> = {
     'send_message',
     'suggest_artists',
     'check_availability',
-    'get_artist_schedule',
     'get_available_slots',
     'resolve_date',
   ],
@@ -95,7 +90,6 @@ export const STATE_TOOLS: Record<ConversationState, string[]> = {
     'answer_faq',
     'check_availability',
     'get_available_slots',
-    'get_artist_schedule',
     'resolve_date',
     'call_staff',
     'send_message',
@@ -114,7 +108,6 @@ export const STATE_TOOLS: Record<ConversationState, string[]> = {
     'answer_faq',
     'suggest_artists',
     'check_availability',
-    'get_artist_schedule',
     'get_available_slots',
     'resolve_date',
     'call_staff',

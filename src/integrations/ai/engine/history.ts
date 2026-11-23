@@ -1,6 +1,9 @@
 import type { ModelMessage } from 'ai';
 import { STAFF_MESSAGE_TAG } from '../prompts/index.js';
-import { isVerifiedStaffInstruction } from './staff-instruction.js';
+import {
+  isVerifiedStaffInstruction,
+  type HistoryRecord,
+} from './staff-instruction.js';
 
 const MEDIA_TYPE_LABELS: Partial<Record<string, string>> = {
   image: 'תמונה',
@@ -18,40 +21,33 @@ const MEDIA_TYPE_LABELS: Partial<Record<string, string>> = {
  *  no signal at all that a message contains media, which matters most for a receipt screenshot
  *  during AWAIT_PAYMENT (the prompt tells it to call `call_staff` on "a photo of a receipt", but
  *  it can't recognize one it never sees). */
-function describeInboundBody(r: Record<string, unknown>): string {
-  let body = (r.body as string) || '';
+function describeInboundBody(r: HistoryRecord): string {
+  let body = r.body || '';
   if (body.includes(STAFF_MESSAGE_TAG)) {
     body = body.replaceAll(STAFF_MESSAGE_TAG, '[ציטוט]');
   }
-  const type = r.type as string;
+  const type = r.type;
   if (!type || type === 'text') return body || '[הודעה ללא טקסט]';
   const label = MEDIA_TYPE_LABELS[type] ?? 'קובץ מצורף';
   return body ? `[הלקוח שלח ${label}] ${body}` : `[הלקוח שלח ${label}]`;
 }
 
 /** Bounded-recency history, mapped to AI SDK roles. Staff-authored outbound messages are
- *  narrated with `STAFF_MESSAGE_TAG`. Internal operator instructions (marked with internal_staff_)
- *  are placed in `user`-role so they prompt the model directly and avoid assistant message prefill
- *  errors. Outbound messages sent to the customer are placed in `assistant`-role. */
-function mapRecordToMessage(r: Record<string, unknown>): ModelMessage | null {
-  const body = (r.body as string) || '';
+ *  narrated with `STAFF_MESSAGE_TAG`. Internal operator instructions (stamped with the staff-instruction
+ *  watermark) are left out of the history; they reach the model as a directive instead. Outbound messages sent to the customer are placed in `assistant`-role. */
+function mapRecordToMessage(r: HistoryRecord): ModelMessage | null {
+  const body = r.body || '';
   if (r.direction === 'inbound') {
     return {
       role: 'user',
       content: [{ type: 'text', text: describeInboundBody(r) }],
     };
   }
-  if (r.sender_type === 'ai_bot') {
+  if (r.senderType === 'ai_bot') {
     return { role: 'assistant', content: [{ type: 'text', text: body }] };
   }
-  if (r.sender_type === 'staff' && body) {
-    const isInternalInstruction =
-      (typeof r.whatsapp_message_id === 'string' &&
-        r.whatsapp_message_id.startsWith('internal_staff_')) ||
-      isVerifiedStaffInstruction(r);
-    if (isInternalInstruction) {
-      return null;
-    }
+  if (r.senderType === 'staff' && body) {
+    if (isVerifiedStaffInstruction(r)) return null;
     return {
       role: 'assistant',
       content: [{ type: 'text', text: `${STAFF_MESSAGE_TAG} ${body}` }],
@@ -67,9 +63,9 @@ function mapRecordToMessage(r: Record<string, unknown>): ModelMessage | null {
  *
  *  Example: [msg1, msg2, bot1] with lastProcessedId="msg1" → [msg1, bot1, msg2] */
 export function normalizeMessageOrder(
-  records: Array<Record<string, unknown>>,
+  records: HistoryRecord[],
   lastProcessedId?: string | null,
-): Array<Record<string, unknown>> {
+): HistoryRecord[] {
   if (!lastProcessedId || records.length === 0) return records;
   const lastIdx = records.findIndex((r) => r.id === lastProcessedId);
   if (lastIdx === -1) return records;
@@ -137,7 +133,7 @@ export function coalesceHistory(messages: ModelMessage[]): ModelMessage[] {
  *  to reorder race-condition messages, then coalesces consecutive same-role turns so the
  *  Anthropic API never sees adjacent messages with identical roles. */
 export function buildHistory(
-  records: Array<Record<string, unknown>>,
+  records: HistoryRecord[],
   lastProcessedId?: string | null,
 ): ModelMessage[] {
   const ordered = normalizeMessageOrder(records, lastProcessedId);

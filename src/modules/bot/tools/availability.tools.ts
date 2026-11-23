@@ -197,12 +197,6 @@ ${daysFormatted}
       },
     ),
 
-    get_artist_schedule: botTool(
-      availableSlotsToolDefinition.description,
-      availableSlotsToolDefinition.schema,
-      availableSlotsToolDefinition.handler,
-    ),
-
     get_available_slots: botTool(
       availableSlotsToolDefinition.description,
       availableSlotsToolDefinition.schema,

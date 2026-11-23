@@ -1,10 +1,5 @@
 // Studio-wide configuration: the Settings singleton, closures and FAQ.
 
-enum BotScheduleMode {
-  always_on
-  custom_hours
-}
-
 enum TouchUpPolicy {
   free_within_days
   charged
@@ -44,12 +39,8 @@ model Settings {
 
   /// Off until the studio turns the bot on (WhatsApp must be configured first).
   aiEnabled            Boolean         @default(false)
-  aiModel              String?
   aiTemperature        Float           @default(0.4)
-  aiMaxTokens          Int?
   aiSystemInstructions String?
-  botScheduleMode      BotScheduleMode @default(always_on)
-  botActiveHours       Json?
 
   paymentInstructions     String?
   depositRequired         Boolean             @default(false)
