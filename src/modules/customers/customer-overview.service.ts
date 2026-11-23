@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../common/auth/auth-user.js';
-import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { toLedgerPayment } from '../appointments/appointment.mapper.js';
+import { ConversationsService } from '../conversations/conversations.service.js';
+import { PaymentsService } from '../payments/payments.service.js';
 import { PipelineService } from '../projects/pipeline.service.js';
 import type { CustomerOverviewDto } from './customer-overview.dto.js';
 import { buildCustomerOverview } from './customer-overview.rules.js';
@@ -15,9 +16,10 @@ import { CustomersService } from './customers.service.js';
 @Injectable()
 export class CustomerOverviewService {
   constructor(
-    private readonly prisma: PrismaService,
     private readonly pipeline: PipelineService,
     private readonly customers: CustomersService,
+    private readonly payments: PaymentsService,
+    private readonly conversations: ConversationsService,
   ) {}
 
   async overview(
@@ -25,13 +27,10 @@ export class CustomerOverviewService {
     actor: AuthUser,
   ): Promise<CustomerOverviewDto> {
     await this.customers.get(customerId, actor); // 404 when missing or not visible to the artist
-    const [{ projects }, payments, conversation] = await Promise.all([
+    const [{ projects }, payments, conversationId] = await Promise.all([
       this.pipeline.load(actor, { customerId }),
-      this.prisma.payment.findMany({ where: { project: { customerId } } }),
-      this.prisma.conversation.findUnique({
-        where: { customerId },
-        select: { id: true },
-      }),
+      this.payments.listForCustomer(customerId),
+      this.conversations.findIdByCustomerId(customerId),
     ]);
     return buildCustomerOverview(
       projects,
@@ -40,7 +39,7 @@ export class CustomerOverviewService {
         project: p.projectId,
         createdAt: p.createdAt.toISOString(),
       })),
-      conversation?.id ?? null,
+      conversationId,
     );
   }
 }

@@ -146,4 +146,13 @@ export class ConversationsService {
       appointmentId: m.appointmentId,
     };
   }
+
+  /** Returns the conversation id for a customer, or null if no conversation exists yet. */
+  async findIdByCustomerId(customerId: string): Promise<string | null> {
+    const row = await this.prisma.conversation.findUnique({
+      where: { customerId },
+      select: { id: true },
+    });
+    return row?.id ?? null;
+  }
 }

@@ -5,6 +5,7 @@ import { ConversationAdvanceService } from '../conversation-state/conversation-a
 import { ConversationReconciler } from '../conversation-state/conversation-reconciler.service.js';
 import { EventsService } from '../../infra/events/events.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import type { Payment } from '../../generated/prisma/client.js';
 import {
   kindOf,
   toLedgerAppointment,
@@ -180,5 +181,12 @@ export class PaymentsService {
       customerId: closed.customerId,
     });
     return this.finance(closed.projectId as string);
+  }
+
+  /** Returns all payments made across any project owned by the customer. */
+  async listForCustomer(customerId: string): Promise<Payment[]> {
+    return this.prisma.payment.findMany({
+      where: { project: { customerId } },
+    });
   }
 }
