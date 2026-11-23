@@ -17,19 +17,18 @@ import { FreedSlotRelay } from '../scheduling/freed-slot.relay.js';
 import { ConversationReconciler } from '../conversation-state/conversation-reconciler.service.js';
 import {
   buildProjectContext,
-  toAppointmentDto,
-  type AppointmentRow,
   type ProjectContext,
-} from './appointment.mapper.js';
+} from '../payments/project-context.js';
+import { toAppointmentDto, type AppointmentRow } from './appointment.mapper.js';
 import {
   attribution,
   canChangeAppointmentStatus,
   STATUS_LABELS,
-} from './appointment.rules.js';
+} from '../scheduling/appointment.rules.js';
 import {
   AppointmentWriter,
   type AppointmentChanges,
-} from './appointment.writer.js';
+} from '../scheduling/appointment.writer.js';
 import type {
   AppointmentDto,
   AppointmentsQueryDto,

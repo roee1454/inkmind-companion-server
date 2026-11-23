@@ -5,8 +5,8 @@ import type {
   ConversationState,
 } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
-import { AppointmentWriter } from '../appointments/appointment.writer.js';
-import { attribution } from '../appointments/appointment.rules.js';
+import { AppointmentWriter } from '../scheduling/appointment.writer.js';
+import { attribution } from '../scheduling/appointment.rules.js';
 import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
 import { ConversationAdvanceService } from '../conversation-state/conversation-advance.service.js';
 import { ConversationStateService } from '../conversation-state/conversation-state.service.js';

@@ -5,7 +5,7 @@ import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import {
   toLedgerAppointment,
   toLedgerPayment,
-} from '../appointments/appointment.mapper.js';
+} from '../payments/project-context.js';
 import {
   buildPipeline,
   type PipelineData,

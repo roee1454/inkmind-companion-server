@@ -10,6 +10,7 @@ import { ObjectStorage } from '../../infra/storage/object-storage.js';
 import { isUniqueViolation } from '../../infra/prisma/prisma-errors.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
+import type { Tx } from '../../infra/prisma/tx.js';
 import { PasswordService } from '../auth/password.service.js';
 import { TokenService } from '../auth/token.service.js';
 import type {
@@ -277,7 +278,7 @@ const rethrowEmailTaken = (error: unknown): never => {
  * demoting the last two owners at the same moment cannot both pass the check.
  */
 async function assertAnotherActiveOwner(
-  tx: Prisma.TransactionClient,
+  tx: Tx,
   leavingId: string,
 ): Promise<void> {
   const owners = await tx.$queryRaw<

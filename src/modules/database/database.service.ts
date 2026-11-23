@@ -1,10 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { isAdminRole, type AuthUser } from '../../common/auth/auth-user.js';
 import { Prisma } from '../../generated/prisma/client.js';
+import type { Tx } from '../../infra/prisma/tx.js';
 import { EventsService } from '../../infra/events/events.service.js';
 import { OutboxService } from '../outbox/outbox.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
-import { AppointmentWriter } from '../appointments/appointment.writer.js';
+import { AppointmentWriter } from '../scheduling/appointment.writer.js';
 import type {
   DeleteBlocker,
   DeleteImpactItem,
@@ -21,8 +22,6 @@ import {
 } from './delete-blockers.js';
 import { findDeleteTarget } from './delete-target.finder.js';
 import { RelationSchemaService } from './relation-schema.service.js';
-
-type Tx = Prisma.TransactionClient;
 
 /** Bookkeeping tables that never belong in a delete preview. */
 const IMPACT_IGNORED_TABLES = ['deletion_log', 'outbox_events'];

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { domainError } from '../../common/errors/domain-error.js';
 import type { Prisma } from '../../generated/prisma/client.js';
+import type { Tx } from '../../infra/prisma/tx.js';
 import type { ConversationState } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { conversationLink } from '../notifications/notifications.rules.js';
@@ -45,7 +46,7 @@ export class ConversationStateService {
     conversationId: string,
     to: ConversationState,
     options: TransitionOptions,
-    tx?: Prisma.TransactionClient,
+    tx?: Tx,
   ): Promise<{ from: ConversationState }> {
     if (!tx) {
       return this.prisma.$transaction((inner) =>
@@ -70,7 +71,7 @@ export class ConversationStateService {
   }
 
   private async apply(
-    tx: Prisma.TransactionClient,
+    tx: Tx,
     conversationId: string,
     to: ConversationState,
     options: TransitionOptions,

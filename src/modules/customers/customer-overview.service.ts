@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
-import { toLedgerPayment } from '../appointments/appointment.mapper.js';
+import { toLedgerPayment } from '../payments/project-context.js';
 import { PipelineService } from '../projects/pipeline.service.js';
 import type { CustomerOverviewDto } from './customer-overview.dto.js';
 import { buildCustomerOverview } from './customer-overview.rules.js';

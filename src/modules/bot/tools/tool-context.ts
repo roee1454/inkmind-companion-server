@@ -1,11 +1,12 @@
 import type { Tool } from 'ai';
 import type { z } from 'zod';
 import type { Prisma } from '../../../generated/prisma/client.js';
+import type { Tx } from '../../../infra/prisma/tx.js';
 import type { ConversationState } from '../../../generated/prisma/enums.js';
 import type { WhatsAppClient } from '../../../integrations/whatsapp/whatsapp.client.js';
 import type { StudioAgentRuntimeConfig } from '../../../integrations/ai/studio-agent-config.js';
 import type { PrismaService } from '../../../infra/prisma/prisma.service.js';
-import type { AppointmentWriter } from '../../appointments/appointment.writer.js';
+import type { AppointmentWriter } from '../../scheduling/appointment.writer.js';
 import type { MessagesService } from '../../conversations/messages.service.js';
 import type { NotificationsService } from '../../notifications/notifications.service.js';
 import type { ProjectPolicyService } from '../../settings/project-policy/project-policy.service.js';
@@ -53,7 +54,7 @@ export interface ToolFactoryContext {
   transitionState: (
     to: ConversationState,
     opts: { reason: string; extra?: ConversationFields },
-    tx?: Prisma.TransactionClient,
+    tx?: Tx,
   ) => Promise<{ from: ConversationState }>;
   notifyStaff: (
     title: string,

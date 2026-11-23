@@ -8,7 +8,7 @@ import {
 } from '../conversation-state/conversation-state.rules.js';
 import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
-import { ProjectStageService } from '../projects/project-stage.service.js';
+import { ProjectStageService } from '../scheduling/project-stage.service.js';
 import type { ProjectPolicy } from '../settings/project-policy/project-policy.rules.js';
 import { ProjectPolicyService } from '../settings/project-policy/project-policy.service.js';
 import { SettingsService } from '../settings/settings.service.js';

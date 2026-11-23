@@ -8,7 +8,7 @@ import {
 } from '../../../integrations/ai/tools/booking-scope.js';
 import { isHoldReadyToConfirm } from '../../../integrations/ai/tools/fact-guards.js';
 import { timeOfDay, toYmd } from '../../../common/time/date-utils.js';
-import { attribution } from '../../appointments/appointment.rules.js';
+import { attribution } from '../../scheduling/appointment.rules.js';
 import { canTransition } from '../../conversation-state/conversation-state.rules.js';
 import { conversationLink } from '../../notifications/notifications.rules.js';
 import { sendDeterministicMessage } from './deterministic-send.js';

@@ -8,9 +8,9 @@ import {
   toYmd,
 } from '../../common/time/date-utils.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
-import { attribution } from '../appointments/appointment.rules.js';
-import { AppointmentWriter } from '../appointments/appointment.writer.js';
-import { buildPriceQuoteMessages } from '../appointments/price-quote-message.js';
+import { attribution } from '../scheduling/appointment.rules.js';
+import { AppointmentWriter } from '../scheduling/appointment.writer.js';
+import { buildPriceQuoteMessages } from '../payments/price-quote-message.js';
 import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
 import { TurnCancellation } from '../bot/turn-cancellation.js';
 import {

@@ -6,7 +6,7 @@ import type { ConversationState } from '../../../generated/prisma/enums.js';
 import type { WhatsAppClient } from '../../../integrations/whatsapp/whatsapp.client.js';
 import type { StudioAgentRuntimeConfig } from '../../../integrations/ai/studio-agent-config.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
-import { AppointmentWriter } from '../../appointments/appointment.writer.js';
+import { AppointmentWriter } from '../../scheduling/appointment.writer.js';
 import { GoogleSyncService } from '../../google-calendar/google-sync.service.js';
 import { ConversationStateService } from '../../conversation-state/conversation-state.service.js';
 import { MessagesService } from '../../conversations/messages.service.js';

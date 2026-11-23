@@ -6,7 +6,7 @@ import {
   LostReason,
   ProjectStage,
 } from '../../generated/prisma/enums.js';
-import { projectPositionSchema } from '../appointments/appointments.dto.js';
+import { projectPositionSchema } from '../payments/payments.dto.js';
 
 const amount = z.number().int().positive().max(1_000_000);
 

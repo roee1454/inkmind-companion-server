@@ -6,7 +6,7 @@ import { BotTurnRunner } from '../conversation-turns/bot-turn-runner.js';
 import { TurnStateModule } from '../conversation-turns/turn-state.module.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
-import { SchedulingCoreModule } from '../scheduling/scheduling-core.module.js';
+import { SchedulingModule } from '../scheduling/scheduling.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { WhatsAppCoreModule } from '../whatsapp/whatsapp-core.module.js';
 import { AgentStatusController } from './agent-status.controller.js';
@@ -36,7 +36,7 @@ import { TurnCancellation } from './turn-cancellation.js';
     ConversationStateModule,
     ConversationsModule,
     PaymentsModule,
-    SchedulingCoreModule,
+    SchedulingModule,
     SettingsModule,
     TurnStateModule,
     WhatsAppCoreModule,

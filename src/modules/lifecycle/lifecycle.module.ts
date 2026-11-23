@@ -5,7 +5,7 @@ import { BotModule } from '../bot/bot.module.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
 import { ConversationStateModule } from '../conversation-state/conversation-state.module.js';
 import { ProjectsModule } from '../projects/projects.module.js';
-import { SchedulingCoreModule } from '../scheduling/scheduling-core.module.js';
+import { SchedulingModule } from '../scheduling/scheduling.module.js';
 import { WhatsAppCoreModule } from '../whatsapp/whatsapp-core.module.js';
 import { LifecycleAppointmentsService } from './lifecycle-appointments.service.js';
 import { LifecycleMessageDispatcher } from './lifecycle-message.dispatcher.js';
@@ -22,7 +22,7 @@ import { LifecycleWorker } from './lifecycle.worker.js';
     ConversationsModule,
     ConversationStateModule,
     ProjectsModule,
-    SchedulingCoreModule,
+    SchedulingModule,
     SettingsModule,
     WhatsAppCoreModule,
   ],

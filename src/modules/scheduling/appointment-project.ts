@@ -1,6 +1,6 @@
 import { domainError } from '../../common/errors/domain-error.js';
 import type { AppointmentKind } from '../../generated/prisma/enums.js';
-import type { Tx } from '../projects/project-stage.service.js';
+import type { Tx } from '../../infra/prisma/tx.js';
 
 export interface ProjectSeed {
   customerId: string;

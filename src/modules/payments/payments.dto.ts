@@ -8,7 +8,26 @@ import {
   PaymentMethod,
   PaymentStatus,
 } from '../../generated/prisma/enums.js';
-import { projectBalanceSchema } from '../appointments/appointments.dto.js';
+
+export const projectPositionSchema = z.object({
+  /** Which session of the project this is (cancelled and missed ones don't count); null for non-sessions. */
+  sessionNumber: z.number().int().nullable(),
+  sessionCount: z.number().int(),
+  hasConsultation: z.boolean(),
+  appointmentCount: z.number().int(),
+});
+
+export const projectBalanceSchema = z.object({
+  /** Final prices of the project's completed, charged sessions. */
+  billed: z.number().int(),
+  /** Verified deposits and payments. */
+  paid: z.number().int(),
+  refunded: z.number().int(),
+  /** Still owed by the customer (never negative). */
+  due: z.number().int(),
+  /** Paid beyond what has been billed so far, typically a deposit for a session still ahead. */
+  credit: z.number().int(),
+});
 
 const amount = z.number().int().positive().max(1_000_000);
 

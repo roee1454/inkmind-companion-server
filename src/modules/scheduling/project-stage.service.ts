@@ -1,10 +1,8 @@
 import { ACTIVE_APPOINTMENT_STATUSES } from '../../common/domain/appointment-status.js';
 import { Injectable } from '@nestjs/common';
 import { domainError } from '../../common/errors/domain-error.js';
-import type { Prisma } from '../../generated/prisma/client.js';
+import type { Tx } from '../../infra/prisma/tx.js';
 import { deriveProjectStage } from './project-stage.rules.js';
-
-export type Tx = Prisma.TransactionClient;
 
 /** Who moved the funnel and why, as logged in `state_transitions`. `actor` is null for no one in particular. */
 export interface StageAttribution {

@@ -5,14 +5,11 @@ import { ConversationAdvanceService } from '../conversation-state/conversation-a
 import { ConversationReconciler } from '../conversation-state/conversation-reconciler.service.js';
 import { EventsService } from '../../infra/events/events.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
-import {
-  toLedgerAppointment,
-  toLedgerPayment,
-} from '../appointments/appointment.mapper.js';
-import { attribution } from '../appointments/appointment.rules.js';
-import { AppointmentWriter } from '../appointments/appointment.writer.js';
+import { toLedgerAppointment, toLedgerPayment } from './project-context.js';
+import { attribution } from '../scheduling/appointment.rules.js';
+import { AppointmentWriter } from '../scheduling/appointment.writer.js';
 import { ProjectPolicyService } from '../settings/project-policy/project-policy.service.js';
-import { ProjectStageService } from '../projects/project-stage.service.js';
+import { ProjectStageService } from '../scheduling/project-stage.service.js';
 import { computeProjectBalance } from './balance.rules.js';
 import type { CloseSessionDto, ProjectFinanceDto } from './payments.dto.js';
 

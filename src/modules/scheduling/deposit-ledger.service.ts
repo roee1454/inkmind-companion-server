@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Appointment } from '../../generated/prisma/client.js';
-import type { Tx } from '../projects/project-stage.service.js';
+import type { Tx } from '../../infra/prisma/tx.js';
 
 /**
  * Keeps the payments ledger in step with an appointment's deposit (ported from

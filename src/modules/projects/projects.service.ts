@@ -4,8 +4,8 @@ import { domainError } from '../../common/errors/domain-error.js';
 import type { Project } from '../../generated/prisma/client.js';
 import { EventsService } from '../../infra/events/events.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
-import { attribution } from '../appointments/appointment.rules.js';
-import { AppointmentWriter } from '../appointments/appointment.writer.js';
+import { attribution } from '../scheduling/appointment.rules.js';
+import { AppointmentWriter } from '../scheduling/appointment.writer.js';
 import { canManageProject } from './project-access.js';
 import { ProjectReadService } from './project-read.service.js';
 import type {
@@ -13,7 +13,7 @@ import type {
   ProjectDetailsDto,
   UpdateProjectDto,
 } from './projects.dto.js';
-import { ProjectStageService } from './project-stage.service.js';
+import { ProjectStageService } from '../scheduling/project-stage.service.js';
 
 const notFound = () =>
   domainError(404, 'project_not_found', 'הפרויקט כבר לא קיים. רעננו את הדף.');

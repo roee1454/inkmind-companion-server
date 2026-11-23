@@ -21,12 +21,12 @@ import { parseWorkHours } from '../staff/staff.rules.js';
 import type { Appointment } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
-import { releaseWaitlistEntries } from '../appointments/appointment-cleanup.js';
+import { releaseWaitlistEntries } from '../scheduling/appointment-cleanup.js';
 import {
   attribution,
   type StatusActor,
-} from '../appointments/appointment.rules.js';
-import { AppointmentWriter } from '../appointments/appointment.writer.js';
+} from '../scheduling/appointment.rules.js';
+import { AppointmentWriter } from '../scheduling/appointment.writer.js';
 import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
 import { FreedSlotRelay } from '../scheduling/freed-slot.relay.js';
 import { ClosuresService } from '../closures/closures.service.js';

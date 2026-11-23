@@ -4,7 +4,7 @@ import {
 } from '../settings/studio-copy.js';
 import { hasDeposit } from '../../common/domain/deposit.js';
 import type { DepositPerSession } from '../settings/project-policy/project-policy.rules.js';
-import { perSessionDepositNote } from '../payments/customer-finance-wording.js';
+import { perSessionDepositNote } from './customer-finance-wording.js';
 
 /**
  * The WhatsApp message staff send with an appointment's quote: when, with whom, how long, the price,

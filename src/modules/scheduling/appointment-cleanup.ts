@@ -1,5 +1,5 @@
 import type { Appointment } from '../../generated/prisma/client.js';
-import type { Tx } from '../projects/project-stage.service.js';
+import type { Tx } from '../../infra/prisma/tx.js';
 
 /**
  * What must happen to the rows that point at an appointment before it goes away (ported from
