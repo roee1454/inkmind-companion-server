@@ -6,6 +6,7 @@ import { AppConfigModule } from './infra/config/app-config.module.js';
 import { PrismaModule } from './infra/prisma/prisma.module.js';
 import { AppMailModule } from './infra/mail/app-mail.module.js';
 import { LinksModule } from './infra/links/links.module.js';
+import { FreedSlotModule } from './modules/scheduling/freed-slot.relay.js';
 import { AppointmentsModule } from './modules/appointments/appointments.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
 import { ProjectsModule } from './modules/projects/projects.module.js';
@@ -22,6 +23,7 @@ import { DevicesModule } from './modules/devices/devices.module.js';
 import { EventsApiModule } from './modules/events/events.module.js';
 import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
+import { LifecycleModule } from './modules/lifecycle/lifecycle.module.js';
 import { LeadsModule } from './modules/leads/leads.module.js';
 import { ClosuresModule } from './modules/closures/closures.module.js';
 import { FaqModule } from './modules/faq/faq.module.js';
@@ -36,6 +38,7 @@ import { WellKnownModule } from './modules/well-known/well-known.module.js';
 @Module({
   imports: [
     AppConfigModule,
+    FreedSlotModule,
     PrismaModule,
     LinksModule,
     AppMailModule,
@@ -53,6 +56,7 @@ import { WellKnownModule } from './modules/well-known/well-known.module.js';
     AnalyticsModule,
     AssistantModule,
     LeadsModule,
+    LifecycleModule,
     ProjectsModule,
     AppointmentsModule,
     PaymentsModule,

@@ -27,6 +27,8 @@ export class WhatsAppApiError extends Error {
 
 /** Graph error code for "message sent outside the 24h customer-service window". */
 export const ERROR_REENGAGEMENT_REQUIRED = 131047;
+/** A development number that is not on the Meta test recipients list. */
+export const ERROR_PROXIMITY_TEST_RECIPIENT = 131030;
 
 interface GraphErrorEnvelope {
   error?: {

@@ -12,6 +12,7 @@ import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { ConversationAdvanceService } from '../conversation-state/conversation-advance.service.js';
+import { FreedSlotRelay } from '../scheduling/freed-slot.relay.js';
 import { ConversationReconciler } from '../conversation-state/conversation-reconciler.service.js';
 import {
   buildProjectContext,
@@ -53,6 +54,7 @@ export class AppointmentsService {
     private readonly settings: SettingsService,
     private readonly advance: ConversationAdvanceService,
     private readonly reconciler: ConversationReconciler,
+    private readonly freedSlots: FreedSlotRelay,
   ) {}
 
   async list(query: AppointmentsQueryDto): Promise<AppointmentDto[]> {
@@ -171,7 +173,12 @@ export class AppointmentsService {
         where: { currentAppointmentId: id, status: 'watching' },
         data: { status: 'cancelled' },
       });
-      // P5 (waitlist matcher): the freed slot is offered to waiting customers here.
+      await this.freedSlots.freed({
+        id,
+        staffId: before.staffId,
+        startTime: before.startTime,
+        durationMinutes: before.durationMinutes || 120,
+      });
     }
     // A manual no-show or finished consultation moves the conversation only if it is waiting for this
     // appointment; whatever else changed (confirmed, cancelled, moved), the conversation follows the

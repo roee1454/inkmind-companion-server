@@ -1,3 +1,4 @@
+import { BotAppointmentsService } from '../src/modules/bot/bot-appointments.service.js';
 import { WhatsAppApiError } from '../src/integrations/whatsapp/whatsapp.client.js';
 import {
   makeAppointment,
@@ -6,6 +7,7 @@ import {
 } from './helpers/factories.js';
 import { assistantFor, inDays, openAllWeek, ymd } from './helpers/assistant.js';
 import {
+  bearer,
   bootstrapOwner,
   createTestApp,
   resetDatabase,
@@ -436,6 +438,92 @@ describe('Assistant waitlist (e2e)', () => {
           tools.actor,
         ),
       ).rejects.toThrow('כבר אינה זמינה');
+    });
+  });
+
+  describe('wired to the calendar', () => {
+    it('cancelling an appointment in the calendar offers the freed slot to the waitlist, and drops entries watching it', async () => {
+      const { freed, waitlist } = await scenario();
+      await t.prisma.appointment.update({
+        where: { id: freed.id },
+        data: { status: 'confirmed' },
+      });
+      const watcher = await makeCustomer(t, { name: 'עוקבת' });
+      await t.prisma.waitlistEntry.create({
+        data: {
+          customerId: watcher.id,
+          currentAppointmentId: freed.id,
+          status: 'watching',
+          source: 'staff_manual',
+        },
+      });
+      await t
+        .http()
+        .patch(`/v1/appointments/${freed.id}`)
+        .set(bearer(owner))
+        .send({ status: 'cancelled' })
+        .expect(200);
+      expect((await t.prisma.mcpConversation.findFirstOrThrow()).title).toBe(
+        'הצעת מילוי תור — דנה',
+      );
+      expect(
+        (
+          await t.prisma.waitlistEntry.findUniqueOrThrow({
+            where: { id: waitlist.id },
+          })
+        ).offeredAppointmentId,
+      ).toBe(freed.id);
+      expect(
+        (
+          await t.prisma.waitlistEntry.findFirstOrThrow({
+            where: { customerId: watcher.id },
+          })
+        ).status,
+      ).toBe('cancelled');
+    });
+
+    it('a failing listener never fails the cancellation', async () => {
+      const { freed } = await scenario();
+      await t.prisma.appointment.update({
+        where: { id: freed.id },
+        data: { status: 'confirmed' },
+      });
+      const spy = vi
+        .spyOn(assistantFor(t, owner).matcher, 'matchFreedSlot')
+        .mockRejectedValueOnce(new Error('boom'));
+      await t
+        .http()
+        .patch(`/v1/appointments/${freed.id}`)
+        .set(bearer(owner))
+        .send({ status: 'cancelled' })
+        .expect(200);
+      spy.mockRestore();
+      expect(
+        (
+          await t.prisma.appointment.findUniqueOrThrow({
+            where: { id: freed.id },
+          })
+        ).status,
+      ).toBe('cancelled');
+    });
+
+    it('the bot replacing a hold, or cancelling one, frees it for the waitlist too', async () => {
+      const { customer: waiting } = await scenario();
+      const holder = await makeCustomer(t, { name: 'מחזיק' });
+      const bookings = t.app.get(BotAppointmentsService);
+      const hold = await makeAppointment(t, holder.id, {
+        staffId: owner.staff.id,
+        status: 'pending',
+        startTime: at(2, '10:00'),
+        durationMinutes: 120,
+      });
+      await t.prisma.appointment.updateMany({
+        where: { customerId: { not: holder.id }, status: 'cancelled' },
+        data: { status: 'confirmed', startTime: at(1, '10:00') },
+      });
+      await bookings.cancel(hold, { actor: 'bot', reason: 'request_cancel' });
+      expect(await t.prisma.mcpConversation.count()).toBe(1);
+      expect(waiting.id).toBeTruthy();
     });
   });
 });

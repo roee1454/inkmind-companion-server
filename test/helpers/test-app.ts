@@ -17,6 +17,8 @@ import { WhatsAppGateway } from '../../src/modules/whatsapp/whatsapp.gateway.js'
 import { ConversationTurnQueue } from '../../src/modules/conversation-turns/conversation-turn.queue.js';
 import { ModelProvider } from '../../src/modules/bot/model-provider.service.js';
 import { FakeTurnQueue, FakeWhatsAppGateway } from './fake-whatsapp.js';
+import { FakeLifecycleQueue } from './fake-lifecycle-queue.js';
+import { LifecycleQueue } from '../../src/modules/lifecycle/lifecycle-message.queue.js';
 import { ScriptedModels } from './scripted-model.js';
 import { InMemoryObjectStorage } from './in-memory-object-storage.js';
 
@@ -50,6 +52,7 @@ export interface TestApp {
   webPush: FakeWebPushSender;
   whatsapp: FakeWhatsAppGateway;
   turnQueue: FakeTurnQueue;
+  lifecycleQueue: FakeLifecycleQueue;
   models: ScriptedModels;
   /** Replace `fetchHolidays` per test to control what the holiday picker sees. */
   hebcal: { fetchHolidays: HebcalClient['fetchHolidays'] };
@@ -62,6 +65,7 @@ export async function createTestApp(): Promise<TestApp> {
   const webPush = new FakeWebPushSender();
   const whatsapp = new FakeWhatsAppGateway();
   const turnQueue = new FakeTurnQueue();
+  const lifecycleQueue = new FakeLifecycleQueue();
   const models = new ScriptedModels();
   const hebcal: TestApp['hebcal'] = { fetchHolidays: async () => [] };
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -75,6 +79,8 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(whatsapp)
     .overrideProvider(ConversationTurnQueue)
     .useValue(turnQueue)
+    .overrideProvider(LifecycleQueue)
+    .useValue(lifecycleQueue)
     .overrideProvider(ModelProvider)
     .useValue(models)
     .overrideProvider(HebcalClient)
@@ -95,6 +101,7 @@ export async function createTestApp(): Promise<TestApp> {
     webPush,
     whatsapp,
     turnQueue,
+    lifecycleQueue,
     models,
     hebcal,
     close: () => app.close(),

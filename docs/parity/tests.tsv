@@ -56,9 +56,9 @@ tests/features/database/utils/relation-graph.test.ts	ported	relation-graph.rules
 tests/features/health-declaration/server/health-declaration.test.ts	pending:P5	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
 tests/features/health-declaration/utils/health-alerts.test.ts	ported	health-declaration/health-alerts.spec.ts
 tests/features/invite/inviteUiStore.test.ts	companion	invite wizard UI store
-tests/features/lifecycle/server/lifecycle-service.test.ts	pending:P5	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/lifecycle/utils/lifecycle-messages.test.ts	pending:P5	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/lifecycle/utils/lifecycle-rules.test.ts	pending:P5	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/lifecycle/server/lifecycle-service.test.ts	ported	test/lifecycle.e2e-spec.ts (reminders, stalled nudge, tick) against Postgres; phone and date formatting are covered by phone.spec.ts and the message assertions
+tests/features/lifecycle/utils/lifecycle-messages.test.ts	ported	src/modules/lifecycle/lifecycle-messages.spec.ts
+tests/features/lifecycle/utils/lifecycle-rules.test.ts	ported	src/modules/lifecycle/lifecycle-rules.spec.ts
 tests/features/mcp-assistant/server/approval.test.ts	ported	test/assistant-writes.e2e-spec.ts (routing) and test/assistant.e2e-spec.ts (approve, cancel, undo, edit, locking)
 tests/features/mcp-assistant/server/cluster8.test.ts	ported	Bug 48 in history.spec.ts, bug 49 in assistant-writes, bug 51 in time-blocks.e2e-spec.ts (no made-up customer); bugs 53/55/18 are updateAppointment/cancel flows, pending:P5 for the matcher call
 tests/features/mcp-assistant/server/prompts.test.ts	ported	src/modules/assistant/assistant-prompts.spec.ts
@@ -105,12 +105,12 @@ tests/integration/conversation-state.test.ts	ported	test/conversation-state.e2e-
 tests/integration/data-integrity.test.ts	ported	test/database.e2e-spec.ts (customer, appointment, conversation deletes, outbox, waitlist, rollback); staff and last owner in test/staff.e2e-spec.ts
 tests/integration/delete-entity.test.ts	ported	preview and delete in test/database.e2e-spec.ts; the outbox drain (backoff, retries) is P5
 tests/integration/inbound-routing.test.ts	ported	test/whatsapp-webhook.e2e-spec.ts (routing after a finished booking)
-tests/integration/lifecycle.test.ts	pending:P5	PocketBase integration test; port against Postgres
+tests/integration/lifecycle.test.ts	ported	test/lifecycle.e2e-spec.ts (dry run at a simulated time, stale holds)
 tests/integration/payments.test.ts	ported	test/payments.e2e-spec.ts and the deposit ledger case in test/appointments.e2e-spec.ts
 tests/integration/project-booking.test.ts	ported	test/bot-projects.e2e-spec.ts and conversation-calendar-sync.e2e-spec.ts (the no-show cases)
-tests/integration/project-lifecycle.test.ts	pending:P5	PocketBase integration test; port against Postgres
+tests/integration/project-lifecycle.test.ts	ported	test/lifecycle.e2e-spec.ts
 tests/integration/project-milestones.test.ts	ported	"milestones" in test/projects.e2e-spec.ts
-tests/integration/project-nps.test.ts	pending:P5	PocketBase integration test; port against Postgres
+tests/integration/project-nps.test.ts	ported	test/lifecycle.e2e-spec.ts (answers) through the bot tool
 tests/integration/project-panel.test.ts	ported	"panel" and "lists" in test/projects.e2e-spec.ts
 tests/integration/project-policy.test.ts	ported	test/settings.e2e-spec.ts (round trip, defaults, invalid option)
 tests/integration/project-prompt-context.test.ts	ported	test/bot-projects.e2e-spec.ts
@@ -152,7 +152,7 @@ tests/lib/time-intervals.test.ts	ported	common/time/time-intervals.spec.ts
 tests/lib/timezone.test.ts	ported	common/time/timezone.spec.ts
 tests/lib/working-hours.test.ts	ported	common/time/working-hours.spec.ts
 tests/routes/api/internal.appointment-sync.test.ts	dropped	internal.appointment-sync and internal.appointment-freed are superseded by direct service calls (docs/migration-plan.md §9)
-tests/routes/api/internal.lifecycle-tick.test.ts	pending:P5	Google Calendar and background jobs
+tests/routes/api/internal.lifecycle-tick.test.ts	ported	test/lifecycle.e2e-spec.ts: POST /lifecycle/tick is for admins now; the shared PB_HOOK_SECRET route is gone
 tests/routes/api/staff-google-calendar-connect.test.ts	pending:P5	Google Calendar and background jobs
 tests/routes/api/whatsapp-webhook.test.ts	ported	webhook-signature.spec.ts and test/whatsapp-webhook.e2e-spec.ts (verification, signature, ingest)
 tests/scripts/ds/fixtures/icons/basic.input.txt	dropped	old design-system codemod for the TanStack UI, not part of the server

@@ -137,7 +137,7 @@ routes/api/google-calendar.oauth.callback.ts	route	pending:P5	google-calendar OA
 routes/api/health-declaration.webhook.ts	route	pending:P5	health-declaration webhook
 routes/api/internal.appointment-freed.ts	route	dropped	PocketBase hook callback; called in-process now (verify no caller before P3)
 routes/api/internal.appointment-sync.ts	route	dropped	PocketBase hook callback; called in-process now (verify no caller before P3)
-routes/api/internal.lifecycle-tick.ts	route	pending:P5	BullMQ repeatable job
+routes/api/internal.lifecycle-tick.ts	route	done	BullMQ repeatable job (every 15 min) in modules/lifecycle; POST /lifecycle/tick for admins, with dryRun and a simulated now
 routes/api/ping.ts	route	merged	GET /health
 routes/api/settings.backups.$key.download.ts	route	dropped	Dokploy handles backups
 routes/api/settings.backups.upload.ts	route	dropped	Dokploy handles backups

@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { toYmd } from '../../common/time/date-utils.js';
 import { minutesToTimeString } from '../../common/time/time-intervals.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { FreedSlotRelay } from '../scheduling/freed-slot.relay.js';
 import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
 import { AssistantActionStore } from './assistant-action-store.service.js';
 import type { McpActionDiff } from './assistant.types.js';
@@ -26,12 +27,18 @@ const slotLabel = (d: Date) =>
  * the assistant to the calendar, never the other way.
  */
 @Injectable()
-export class WaitlistMatcherService {
+export class WaitlistMatcherService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly bookings: BotAppointmentsService,
     private readonly actions: AssistantActionStore,
+    private readonly relay: FreedSlotRelay,
   ) {}
+
+  /** Cancellations in the calendar and by the bot reach the matcher through the relay. */
+  onModuleInit(): void {
+    this.relay.onFreed((slot) => this.matchFreedSlot(slot));
+  }
 
   /** Best `watching` entry for a freed slot, or null. Entries with an offer in flight are skipped, so two freed slots close together are never both proposed to one candidate. */
   private async candidate(freed: FreedAppointment & { staffId: string }) {
