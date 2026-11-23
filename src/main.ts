@@ -6,7 +6,7 @@ import type { Env } from './infra/config/env.schema.js';
 import { setupOpenApi } from './openapi/setup-openapi.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   configureApp(app);
   app.enableShutdownHooks();
   setupOpenApi(app);

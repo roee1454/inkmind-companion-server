@@ -4,3 +4,4 @@ allowBuilds:
   prisma: true
   '@scarf/scarf': false
   esbuild: true
+  msgpackr-extract: false

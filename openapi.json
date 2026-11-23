@@ -2929,7 +2929,7 @@
             }
           },
           "502": {
-            "description": "Error",
+            "description": "An external service (WhatsApp, Google, ...) refused or failed",
             "content": {
               "application/json": {
                 "schema": {
@@ -5003,6 +5003,212 @@
         ],
         "tags": [
           "conversations"
+        ]
+      }
+    },
+    "/v1/messages/{id}/media": {
+      "get": {
+        "operationId": "MessageMediaController_media",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirects to a time-limited link to the file"
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/v1/whatsapp/settings": {
+      "get": {
+        "operationId": "WhatsAppDiagnosticsController_settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppSettingsDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "whatsapp"
+        ]
+      }
+    },
+    "/v1/whatsapp/test-connection": {
+      "post": {
+        "operationId": "WhatsAppDiagnosticsController_testConnection",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestConnectionDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "An external service (WhatsApp, Google, ...) refused or failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "whatsapp"
+        ]
+      }
+    },
+    "/v1/whatsapp/error-log": {
+      "get": {
+        "operationId": "WhatsAppDiagnosticsController_errorLog",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppErrorLogDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "whatsapp"
         ]
       }
     },
@@ -9371,6 +9577,97 @@
           "readNotifications"
         ],
         "additionalProperties": false
+      },
+      "WhatsAppSettingsDto_Output": {
+        "type": "object",
+        "properties": {
+          "phoneNumberId": {
+            "type": "string"
+          },
+          "businessAccountId": {
+            "type": "string"
+          },
+          "verifyToken": {
+            "type": "string"
+          },
+          "hasAccessToken": {
+            "type": "boolean"
+          },
+          "hasAppSecret": {
+            "type": "boolean"
+          },
+          "hasPhoneNumberId": {
+            "type": "boolean"
+          },
+          "hasBusinessAccountId": {
+            "type": "boolean"
+          },
+          "hasVerifyToken": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "phoneNumberId",
+          "businessAccountId",
+          "verifyToken",
+          "hasAccessToken",
+          "hasAppSecret",
+          "hasPhoneNumberId",
+          "hasBusinessAccountId",
+          "hasVerifyToken"
+        ],
+        "additionalProperties": false
+      },
+      "TestConnectionDto_Output": {
+        "type": "object",
+        "properties": {
+          "displayPhoneNumber": {
+            "type": "string"
+          },
+          "verifiedName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "displayPhoneNumber",
+          "verifiedName"
+        ],
+        "additionalProperties": false
+      },
+      "WhatsAppErrorLogDto_Output": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "webhook_signature",
+                "webhook_processing",
+                "test_connection",
+                "conversation_turn_queue"
+              ]
+            },
+            "message": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            }
+          },
+          "required": [
+            "id",
+            "source",
+            "message",
+            "createdAt"
+          ],
+          "additionalProperties": false
+        }
       }
     }
   }

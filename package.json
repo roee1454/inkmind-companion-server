@@ -33,6 +33,7 @@
     "parity": "node scripts/parity-check.mjs --old ../../InkmindHITM --write"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.107",
     "@aws-sdk/client-s3": "^3.1175.0",
     "@aws-sdk/s3-request-presigner": "^3.1175.0",
     "@nestjs/common": "^12.0.1",
@@ -46,9 +47,12 @@
     "@node-rs/argon2": "^2.2.2",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "ai": "^7.0.179",
     "bcryptjs": "^3.0.3",
+    "bullmq": "^5.81.6",
     "dotenv": "^18.0.10",
     "file-type": "^22.3.0",
+    "ioredis": "^5.11.1",
     "nestjs-zod": "^5.6.0",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",

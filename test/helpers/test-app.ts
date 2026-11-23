@@ -13,6 +13,9 @@ import {
   type PushPayload,
   type WebPushTarget,
 } from '../../src/modules/devices/web-push.sender.js';
+import { WhatsAppGateway } from '../../src/modules/whatsapp/whatsapp.gateway.js';
+import { ConversationTurnQueue } from '../../src/modules/conversation-turns/conversation-turn.queue.js';
+import { FakeTurnQueue, FakeWhatsAppGateway } from './fake-whatsapp.js';
 import { InMemoryObjectStorage } from './in-memory-object-storage.js';
 
 /** Web Push without the network: records what would be sent and can simulate failures. */
@@ -43,6 +46,8 @@ export interface TestApp {
   mail: InMemoryMailTransport;
   storage: InMemoryObjectStorage;
   webPush: FakeWebPushSender;
+  whatsapp: FakeWhatsAppGateway;
+  turnQueue: FakeTurnQueue;
   /** Replace `fetchHolidays` per test to control what the holiday picker sees. */
   hebcal: { fetchHolidays: HebcalClient['fetchHolidays'] };
   close: () => Promise<void>;
@@ -52,6 +57,8 @@ export async function createTestApp(): Promise<TestApp> {
   const mail = new InMemoryMailTransport();
   const storage = new InMemoryObjectStorage();
   const webPush = new FakeWebPushSender();
+  const whatsapp = new FakeWhatsAppGateway();
+  const turnQueue = new FakeTurnQueue();
   const hebcal: TestApp['hebcal'] = { fetchHolidays: async () => [] };
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(MailTransport)
@@ -60,13 +67,17 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(storage)
     .overrideProvider(WebPushSender)
     .useValue(webPush)
+    .overrideProvider(WhatsAppGateway)
+    .useValue(whatsapp)
+    .overrideProvider(ConversationTurnQueue)
+    .useValue(turnQueue)
     .overrideProvider(HebcalClient)
     .useValue({
       fetchHolidays: (...args: Parameters<HebcalClient['fetchHolidays']>) =>
         hebcal.fetchHolidays(...args),
     })
     .compile();
-  const app = moduleRef.createNestApplication();
+  const app = moduleRef.createNestApplication({ rawBody: true });
   configureApp(app);
   await app.init();
   return {
@@ -76,6 +87,8 @@ export async function createTestApp(): Promise<TestApp> {
     mail,
     storage,
     webPush,
+    whatsapp,
+    turnQueue,
     hebcal,
     close: () => app.close(),
   };
@@ -91,6 +104,8 @@ export async function resetDatabase(t: TestApp): Promise<void> {
   t.mail.clear();
   t.storage.objects.clear();
   t.webPush.reset();
+  t.whatsapp.reset();
+  t.turnQueue.reset();
   t.hebcal.fetchHolidays = async () => [];
 }
 

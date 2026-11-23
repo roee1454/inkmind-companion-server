@@ -130,9 +130,9 @@ features/settings/server/staff.ts	saveWorkingHours	merged	workHours on PATCH /st
 features/settings/server/staff.ts	getArtistProfiles	merged	portfolioUrl and bio on GET /staff
 features/settings/server/staff.ts	saveArtistProfile	merged	portfolioUrl and bio on PATCH /staff/:id
 features/settings/server/staff.ts	deleteArtistProfile	dropped	it blanked both fields; the portfolio link is required (onboarding gap), the bio can be cleared with PATCH
-features/settings/server/whatsapp-error-log.ts	getWhatsAppErrorLog	pending:P4	whatsapp module
-features/settings/server/whatsapp.ts	getWhatsAppSettingsForm	pending:P4	whatsapp module
-features/settings/server/whatsapp.ts	testWhatsAppConnection	pending:P4	whatsapp module
+features/settings/server/whatsapp-error-log.ts	getWhatsAppErrorLog	done	GET /whatsapp/error-log (admin)
+features/settings/server/whatsapp.ts	getWhatsAppSettingsForm	done	GET /whatsapp/settings (admin)
+features/settings/server/whatsapp.ts	testWhatsAppConnection	done	POST /whatsapp/test-connection (admin)
 routes/api/google-calendar.oauth.callback.ts	route	pending:P5	google-calendar OAuth callback
 routes/api/health-declaration.webhook.ts	route	pending:P5	health-declaration webhook
 routes/api/internal.appointment-freed.ts	route	dropped	PocketBase hook callback; called in-process now (verify no caller before P3)
@@ -142,7 +142,7 @@ routes/api/ping.ts	route	merged	GET /health
 routes/api/settings.backups.$key.download.ts	route	dropped	Dokploy handles backups
 routes/api/settings.backups.upload.ts	route	dropped	Dokploy handles backups
 routes/api/staff.$staffId.google-calendar.connect.ts	route	pending:P5	google-calendar OAuth connect
-routes/api/whatsapp-webhook.ts	route	pending:P4	POST/GET /webhooks/whatsapp
+routes/api/whatsapp-webhook.ts	route	done	GET/POST /webhooks/whatsapp (WhatsAppWebhookController); not in OpenAPI
 features/settings/server/helpers.server.ts	requireAuth	done	JwtAuthGuard (global)
 features/settings/server/helpers.server.ts	requireAdmin	done	@AdminOnly() / RolesGuard
 features/settings/server/helpers.server.ts	getSettingsRecord	done	SettingsService.get
@@ -155,7 +155,7 @@ features/settings/server/staff.ts	updateStaffSchema	done	updateStaffSchema
 features/settings/server/staff.ts	inviteStaffMember	dropped	alias of addStaffMember
 features/settings/server/staff.ts	getWorkingHoursForStaff	merged	StaffService.get().workHours
 features/settings/server/staff.ts	suggestArtistsForBot	pending:P4	StaffService method for the bot tools
-features/settings/server/whatsapp-error-log.ts	logWhatsAppError	pending:P4	whatsapp module
+features/settings/server/whatsapp-error-log.ts	logWhatsAppError	done	WhatsAppErrorLog.log
 features/settings/server/ai.ts	toggleAiSchema	merged	updateAiSettingsSchema
 features/settings/server/ai.ts	saveAiConfigSchema	merged	updateAiSettingsSchema
 features/settings/server/ai.ts	saveAiInstructionsSchema	merged	updateAiSettingsSchema

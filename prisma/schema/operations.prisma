@@ -14,6 +14,7 @@ enum WhatsappErrorSource {
   webhook_signature
   webhook_processing
   test_connection
+  conversation_turn_queue
 }
 
 /// Transactional outbox: written in the same transaction as the change that needs an external call.

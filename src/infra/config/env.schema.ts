@@ -46,6 +46,19 @@ export const envSchema = z.object({
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().default('mailto:admin@inkmind.io'),
 
+  /** WhatsApp Cloud API. Without them the bot and the webhook stay off (the webhook answers 403). */
+  WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
+  WHATSAPP_ACCESS_TOKEN: z.string().optional(),
+  WHATSAPP_WEBHOOK_VERIFY_TOKEN: z.string().optional(),
+  /** Signs every inbound webhook (X-Hub-Signature-256); without it nothing inbound is accepted. */
+  WHATSAPP_APP_SECRET: z.string().optional(),
+  WHATSAPP_BUSINESS_ACCOUNT_ID: z.string().optional(),
+
+  /** The customer bot and the studio assistant. Without a key an AI turn fails and staff is told. */
+  ANTHROPIC_API_KEY: z.string().optional(),
+  /** Voice-note transcription (Groq Whisper). Without it voice notes keep an empty body. */
+  GROQ_API_KEY: z.string().optional(),
+
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().positive().default(587),
   SMTP_USERNAME: z.string().optional(),

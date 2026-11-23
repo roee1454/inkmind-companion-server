@@ -11,7 +11,7 @@ tests/components/toast.test.tsx	companion	UI component or hook test
 tests/components/typography.test.tsx	companion	UI component or hook test
 tests/config/studio-config.test.ts	ported	defaults asserted in settings e2e; schema and artistColor belong to the old config/UI
 tests/features/analytics/server/analytics.test.ts	pending:P4	analytics reads the conversation funnel and tattoo_info; ported with the state machine
-tests/features/analytics/utils/attribution.test.ts	pending:P4	with analytics
+tests/features/analytics/utils/attribution.test.ts	ported	src/modules/customers/attribution.rules.spec.ts
 tests/features/analytics/utils/styles.test.ts	pending:P4	with analytics
 tests/features/calendar/appointment-card.test.tsx	companion	UI test
 tests/features/calendar/appointment-status.test.ts	companion	status labels and badge classes are UI
@@ -39,13 +39,13 @@ tests/features/conversations/server/health-declaration-actions.test.ts	pending:P
 tests/features/conversations/server/realtime-and-notifications.test.ts	dropped	tested the PocketBase session pipeline and browser client; replaced by test/events.e2e-spec.ts and the auth tests
 tests/features/conversations/server/resume-bot.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
 tests/features/conversations/server/returning-customer-flow.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/conversations/server/state-machine.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/conversations/server/state-machine.test.ts	ported	conversation-state.rules.spec.ts and test/conversation-state.e2e-spec.ts
 tests/features/conversations/server/webhook-notifications.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
 tests/features/conversations/thread-action.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/conversations/utils/after-cancellation.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/conversations/utils/after-cancellation.test.ts	ported	conversation-state/after-cancellation.rules.spec.ts
 tests/features/conversations/utils/format.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/conversations/utils/inbound-routing.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/conversations/utils/state-drift.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/conversations/utils/inbound-routing.test.ts	ported	conversation-state/inbound-routing.rules.spec.ts
+tests/features/conversations/utils/state-drift.test.ts	ported	conversation-state/state-drift.rules.spec.ts
 tests/features/customers/customer-list.test.ts	ported	search and name sort in customers.rules.spec.ts and test/customers.e2e-spec.ts; summarizeCustomerProjects and lifecycleCounts are client-side aggregation (companion)
 tests/features/customers/customer-overview.test.ts	ported	customer-overview.rules.spec.ts and test/customer-overview.e2e-spec.ts
 tests/features/customers/lifecycle.test.ts	ported	customer-lifecycle.rules.spec.ts (same cases) and the lifecycle cases in test/customers.e2e-spec.ts
@@ -104,7 +104,7 @@ tests/integration/conversation-preview.test.ts	ported	conversation-preview.rules
 tests/integration/conversation-state.test.ts	pending:P4	PocketBase integration test; port against Postgres
 tests/integration/data-integrity.test.ts	ported	test/database.e2e-spec.ts (customer, appointment, conversation deletes, outbox, waitlist, rollback); staff and last owner in test/staff.e2e-spec.ts
 tests/integration/delete-entity.test.ts	ported	preview and delete in test/database.e2e-spec.ts; the outbox drain (backoff, retries) is P5
-tests/integration/inbound-routing.test.ts	pending:P4	PocketBase integration test; port against Postgres
+tests/integration/inbound-routing.test.ts	ported	test/whatsapp-webhook.e2e-spec.ts (routing after a finished booking)
 tests/integration/lifecycle.test.ts	pending:P5	PocketBase integration test; port against Postgres
 tests/integration/payments.test.ts	ported	test/payments.e2e-spec.ts and the deposit ledger case in test/appointments.e2e-spec.ts
 tests/integration/project-booking.test.ts	pending:P4	bot holds into inquiry projects
@@ -134,13 +134,13 @@ tests/integrations/ai/tools/booking-scope.test.ts	pending:P4	bot, WhatsApp and A
 tests/integrations/ai/tools/cluster3-security.test.ts	pending:P4	bot, WhatsApp and AI engine
 tests/integrations/ai/tools/datetime.server.test.ts	pending:P4	bot, WhatsApp and AI engine
 tests/integrations/ai/tools/fact-guards.test.ts	pending:P4	bot, WhatsApp and AI engine
-tests/integrations/audio/server/groq-whisper.test.ts	pending:P4	bot, WhatsApp and AI engine
+tests/integrations/audio/server/groq-whisper.test.ts	ported	integrations/audio/groq-whisper.spec.ts
 tests/integrations/google-calendar/server/google-sync.test.ts	pending:P5	Google Calendar and background jobs
-tests/integrations/whatsapp-cloud-api/whatsapp-cloud-api.test.ts	pending:P4	bot, WhatsApp and AI engine
-tests/lib/async-lock.test.ts	pending:P4	shared pure library; copy with its test
+tests/integrations/whatsapp-cloud-api/whatsapp-cloud-api.test.ts	ported	integrations/whatsapp/whatsapp.spec.ts
+tests/lib/async-lock.test.ts	ported	common/concurrency/keyed-lock.spec.ts
 tests/lib/cancellation-policy.test.ts	pending:P4	customer cancellation policy text, with the bot and price quote
 tests/lib/clock-jump.test.ts	pending:P5	shared pure library; copy with its test
-tests/lib/debounce-scheduler.test.ts	pending:P4	shared pure library; copy with its test
+tests/lib/debounce-scheduler.test.ts	ported	common/concurrency/debounce-scheduler.spec.ts
 tests/lib/phone.test.ts	ported	src/common/phone/phone.spec.ts (same cases)
 tests/lib/pocketbase-error.test.ts	dropped	PocketBase error formatting
 tests/lib/project-policy.test.ts	ported	resolveProjectPolicy cases in project-policy.rules.spec.ts; read/toSettingsRecord tests dropped (PocketBase empty-value encoding)
@@ -154,7 +154,7 @@ tests/lib/working-hours.test.ts	pending:P4	availability math, with the bot
 tests/routes/api/internal.appointment-sync.test.ts	dropped	internal.appointment-sync and internal.appointment-freed are superseded by direct service calls (docs/migration-plan.md §9)
 tests/routes/api/internal.lifecycle-tick.test.ts	pending:P5	Google Calendar and background jobs
 tests/routes/api/staff-google-calendar-connect.test.ts	pending:P5	Google Calendar and background jobs
-tests/routes/api/whatsapp-webhook.test.ts	pending:P4	bot, WhatsApp and AI engine
+tests/routes/api/whatsapp-webhook.test.ts	ported	webhook-signature.spec.ts and test/whatsapp-webhook.e2e-spec.ts (verification, signature, ingest)
 tests/scripts/ds/fixtures/icons/basic.input.txt	dropped	old design-system codemod for the TanStack UI, not part of the server
 tests/scripts/ds/fixtures/icons/basic.output.txt	dropped	old design-system codemod for the TanStack UI, not part of the server
 tests/scripts/ds/fixtures/icons/partial.input.txt	dropped	old design-system codemod for the TanStack UI, not part of the server

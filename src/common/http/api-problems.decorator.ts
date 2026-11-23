@@ -10,6 +10,7 @@ const DESCRIPTIONS: Record<number, string> = {
   409: 'Conflicts with the current state (duplicate, last owner, ...)',
   410: 'The link or token is no longer valid',
   429: 'Too many attempts; try again later',
+  502: 'An external service (WhatsApp, Google, ...) refused or failed',
 };
 
 /** Documents the problem+json responses a route can produce, so the generated client knows them. */
