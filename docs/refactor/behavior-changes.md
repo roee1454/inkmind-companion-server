@@ -1,0 +1,224 @@
+# Behavior changes
+
+Nothing in this file is applied until its status is `approved`. Each entry has the problem (with a code reference), the proposed fix, why, and what it touches. Statuses: `proposed`, `approved`, `rejected`, `deferred`.
+
+**Owner decision, 2026-11-24:** BC-001 to BC-006 are approved. BC-007 and BC-008 stay deferred and are not part of this refactor. If implementing an approved entry shows that it does not work as written, stop and raise it here before changing the plan.
+
+| ID | Change | Touches | Status |
+|---|---|---|---|
+| BC-001 | Remove `Appointment.type`; `kind` is the only field | schema, API fields | approved |
+| BC-002 | `Appointment.projectId` becomes required | schema, API field nullability | approved |
+| BC-003 | Side effects run as events after commit | timing | approved |
+| BC-004 | Four routes are served by a different module | internal; API only if tags change | approved |
+| BC-005 | Every table is written only by its owner | transaction wiring, no intended behavior change | approved |
+| BC-006 | Staff deactivation revokes tokens through an event | timing, security-sensitive | approved |
+| BC-007 | Delete preview with explicit per-entity counts | internal | deferred |
+| BC-008 | Derive the conversation state instead of storing it | model | deferred, out of scope |
+
+---
+
+## BC-001: Remove `Appointment.type`
+
+**Problem.** Two fields describe one thing. `type` is `tattoo | sketch`; `kind` is `consultation | session | touch_up`, nullable. Code has to guess which to trust, and a writer function exists only to keep them equal.
+
+```ts
+// src/modules/appointments/appointment.mapper.ts:41
+a.kind ?? (a.type === 'sketch' ? 'consultation' : 'session');
+
+// src/modules/lifecycle/lifecycle-appointments.service.ts:98
+const typeLabel = apt.type === 'sketch' ? 'לפגישת סקיצה' : 'לקעקוע';
+
+// src/modules/health-declaration/health-declaration-webhook.service.ts:242 and :376
+appointment.type === 'sketch'
+
+// src/modules/appointments/appointment.rules.ts:101
+export function syncKindAndType(next, original) { ... }
+```
+
+The `conversations` module imports `kindOf` from `appointments` only because of this fallback, which is one of the cycle edges.
+
+**Proposed.**
+- Make `kind` `NOT NULL`. Backfill: `sketch` becomes `consultation`; `tattoo` with a null `kind` becomes `session`. Rows that already have a `kind` keep it.
+- Drop the column `type` and the enum `AppointmentType`.
+- Replace the three readers with `kind === 'consultation'`; delete `syncKindAndType` and `kindOf`.
+- Remove `type` from the create and update bodies and from responses.
+
+**Why.** One source of truth; the mapper stops guessing; `conversations` no longer imports `appointments`.
+
+**Touches.** Prisma schema and a migration; `openapi.json` (field `type` removed from the appointment bodies and responses, which the generated Kotlin client will notice); the e2e tests that send or assert `type`. Risk: any existing row where `type` and `kind` disagree. The migration must report those before it runs.
+
+**Alternative.** Keep `type` in responses as a computed field for one release so the client does not break, then remove it.
+
+**Status:** approved (2026-11-24).
+
+---
+
+## BC-002: `Appointment.projectId` becomes required
+
+**Problem.** The schema allows an appointment without a project, but the writer always creates one, so the optional type forces null handling everywhere.
+
+```prisma
+// prisma/schema/appointments.prisma:83
+project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+```
+```ts
+// src/modules/appointments/appointment-project.ts:41
+export async function ensureProject(tx, ...)   // creates a project when none is given
+```
+
+**Proposed.** `projectId String`, required. The writer creates the project first (already the case). Remove the null branches that handle an appointment without a project.
+
+**Why.** The type says what the writer guarantees; `Project` becomes the real parent of the appointment, which is what the stage and balance code already assume.
+
+**Touches.** Schema and migration (rows with a null `projectId` must be found first; the migration creates a project for each); `openapi.json` (`projectId` stops being nullable); a few null checks.
+
+**Status:** approved (2026-11-24).
+
+---
+
+## BC-003: Side effects run as events after commit
+
+**Problem.** A change to an appointment calls other modules directly, which is why `appointments` imports Google sync and why a relay and an abstract class exist.
+
+```ts
+// 8 call sites push to Google right after a change, from 5 different modules, for example:
+// src/modules/appointments/appointments.service.ts:126   await this.googleSync.push(created.id);
+// src/modules/conversation-actions/booking-actions.service.ts:71 and :134
+// src/modules/conversation-actions/quote-actions.service.ts:267 and :307
+// src/modules/bot/tools/creation.tools.ts:311
+// src/modules/health-declaration/health-declaration-webhook.service.ts:333
+
+// a hand-rolled event bus for one reaction:
+// src/modules/appointments/appointments.service.ts:178   await this.freedSlots.freed({ ... });
+// src/modules/bot/bot-appointments.service.ts:832
+
+// the webhook calls the bot's queue directly:
+// src/modules/whatsapp/webhook/inbound-message.service.ts  (imports the turn queue, scheduler, runner)
+```
+
+**Proposed.** Typed in-process events, emitted after the transaction commits, with listeners that cannot fail the caller:
+
+| Event | Emitted by | Listener |
+|---|---|---|
+| `appointment.changed` | the appointment writer's callers (once, in `appointments`) | `flows/google-sync` pushes to Google |
+| `appointment.slot-freed` | `appointments` | `flows/assistant` matcher |
+| `message.received` | `flows/whatsapp-webhook` | `flows/bot` schedules the turn |
+
+Consistency rules stay direct calls inside the transaction (the conversation advance, the waitlist release on delete, the ledger mirror).
+
+The bus extends `platform/events`; no new dependency. Listeners are awaited (not fire-and-forget) so tests stay deterministic, and a listener's error is logged, never thrown, which is what `FreedSlotRelay` does today.
+
+**Why.** `appointments` stops importing Google, the bot and the assistant; the relay, `GoogleBusyPort` and `BotTurnRunner` disappear.
+
+**Touches.** Timing: a reaction now runs after the commit. A crash between commit and listener loses that reaction. Google already has `pending` and `push_failed` sync statuses; the plan is to confirm a retry sweep covers them, and add one if not. The e2e tests `google-calendar`, `conversation-calendar-sync` and `bot-turn` are the ones to watch.
+
+**Status:** approved (2026-11-24).
+
+---
+
+## BC-004: Four routes are served by a different module
+
+**Problem.** A route lives where the code was, not where its data is, which is what creates cycles.
+
+| Route (path unchanged) | Served by today | Served by after |
+|---|---|---|
+| `POST /appointments/:id/close-session` | `payments` | `appointments` |
+| `POST /projects/from-appointment/:appointmentId` | `projects` | `appointments` (it calls the appointment writer) |
+| `GET /customers/:id/overview` | `customers` | `views` |
+| `GET /conversations/:id/project` | `conversations` | `views` |
+
+**Proposed.** Move each handler with its DTOs. Keep the original `@ApiTags(...)` on the moved handler, so `openapi.json` stays byte-identical.
+
+**Why.** `payments` and `projects` can no longer be called by `appointments` and also call it; `customers` and `conversations` stop importing higher modules.
+
+**Touches.** Nothing in the contract if the tag is kept. If you would rather the tag follows the new owner, `openapi.json` changes (operation grouping) and the Kotlin client will regroup those calls.
+
+**Status:** approved (2026-11-24).
+
+---
+
+## BC-005: Every table is written only by its owner
+
+**Problem.** 85 write calls sit outside the module that owns the table (by the proposed ownership), so no rule about a table can be trusted. For example:
+
+```ts
+// src/modules/bot/inquiry-project.service.ts:46, :69, src/modules/bot/tools/support.tools.ts:96
+await this.prisma.project.create({ ... });  await prisma.project.update({ ... });
+// src/modules/auth/auth.service.ts:61, :91, :171, :226
+tx.staff.create(...)  this.prisma.staff.update(...)  this.prisma.staff.updateMany(...)
+```
+
+| Table owner | Write calls from elsewhere | From |
+|---|---|---|
+| `conversations` | 28 | staff-actions x7, whatsapp-webhook x7, bot x6, lifecycle x2, appointments x2, projects x1, assistant x1, data-deletion x1, health-declaration x1 |
+| `waitlist` | 12 | assistant x6, appointments x4, bot x2 |
+| `appointments` | 12 | google-sync x4, whatsapp-webhook x3, staff-actions x3, health-declaration x1, lifecycle x1 |
+| `customers` | 11 | whatsapp-webhook x4, staff-actions x3, health-declaration x2, assistant x1, data-deletion x1 |
+| `platform/history` (`StateTransition`) | 8 | appointments x2, conversations x2, projects x1, assistant x1, lifecycle x1, staff-actions x1 |
+| `projects` | 7 | appointments x3, lifecycle x2, payments x1, bot x1 |
+| `staff` | 4 | auth x4 |
+| `settings` | 1 | onboarding |
+| `platform/outbox` | 1 | appointments |
+| `data-deletion` (`DeletionLog`) | 1 | staff |
+
+The first count of this table (67) missed calls written over several lines, for example `this.prisma.appointment` followed by `.updateMany(` on the next line. `scripts/check-structure.mjs --measure` gives the figures above.
+
+**Proposed.** Each becomes a named method on the owner that takes the caller's transaction (`tx`), so the transaction boundary does not change. The single-writer check (rule 6) then makes the rule permanent.
+
+**Why.** One place to read to know how a table changes; the rules about a table (stamps, ledger mirror, stage, history) cannot be skipped by a direct write.
+
+**Touches.** No intended behavior change. Each method is listed in its module page. If reading a site shows it relies on writing a column the owner method would not set, that site is raised here before it is changed.
+
+**Status:** approved (2026-11-24).
+
+---
+
+## BC-006: Staff deactivation revokes tokens through an event
+
+**Problem.** `auth` must call `StaffService` (it creates and updates staff rows), so `auth` sits above `staff`. But `staff` also calls `auth` to revoke tokens, which makes the pair circular.
+
+```ts
+// src/modules/staff/staff.service.ts:144
+if (dto.active === false) await this.tokens.revokeAllForStaff(id);
+// src/modules/staff/staff.service.ts:186
+await this.tokens.revokeAllForStaff(id);
+```
+
+**Proposed.** `staff` emits `staff.deactivated` (and `staff.deleted`) after commit; `auth` listens and revokes. The refresh path also checks that the staff row is active, so a lost event cannot keep a session alive.
+
+**Why.** Removes the loop without moving the token table.
+
+**Touches.** Timing, security-sensitive: tokens are revoked a moment after the commit, not inside it. The existing access token already lives until it expires. First step when implementing this entry: verify that `auth` refresh checks `active` today; if it does not, add the check in the same change.
+
+**Alternative.** Let `staff` own the token tables instead (they are child tables of `Staff`) and keep `auth` as the login flow; no event, but `auth` loses two of its tables.
+
+**Status:** approved (2026-11-24).
+
+---
+
+## BC-007: Delete preview with explicit per-entity counts
+
+**Problem.** The delete preview reads the database's foreign keys at runtime to compute what would be removed: `relation-graph.rules.ts` (120 lines) and `relation-schema.service.ts` (48), for four entity types.
+
+**Proposed (later).** Replace the generic graph with hand-written counts for customer, appointment, conversation and staff.
+
+**Why.** Less machinery; but the generic version cannot drift from the schema, hand-written counts can.
+
+**Status:** deferred. The refactor keeps the generic version (decision A); revisit when the file is next reviewed.
+
+---
+
+## BC-008: Derive the conversation state instead of storing it
+
+**Problem.** `Conversation.state` is stored and then repaired when it disagrees with the appointments and projects it is about.
+
+```ts
+// src/modules/conversation-state/state-drift.rules.ts     the rules that detect the disagreement
+// src/modules/conversation-state/conversation-reconciler.service.ts   the job that repairs it
+```
+
+**Proposed.** A later redesign that derives the funnel state from the facts, keeping only the dialogue states stored.
+
+**Why / risk.** It would delete the drift code, but it changes the highest-risk model in the system and is large.
+
+**Status:** deferred, out of scope for this refactor. The state machine is only moved into `conversations`, unchanged.

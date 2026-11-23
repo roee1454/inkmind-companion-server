@@ -2,7 +2,18 @@
 
 Single-tenant tattoo studio API: WhatsApp conversations with an AI booking bot (human in the loop), appointments and projects, payments ledger, Google Calendar sync, studio settings. Consumed by the Kotlin Multiplatform Companion app (`../shared`, `../androidApp`, `../iosApp`, `../webApp`). It replaces the old TanStack Start + PocketBase app in `~/Projects/InkmindHITM`, which stays live until cutover.
 
-Read `docs/migration-plan.md` first: it maps every old collection, server function and PocketBase hook to its place here, and lists what is deliberately not ported.
+## Primary documentation
+Read these first. They are the source of truth for structure and rules; where anything below or in an older doc disagrees, they win. For what exists today, the code wins.
+- `docs/refactor/README.md`: the target structure (layers, module tiers), what is wrong today, and the order of work.
+- `docs/refactor/rulebook.md`: the rules for new code and the check that enforces each one, plus the "where does new code go" test.
+- `docs/refactor/modules/<area>-<name>.md`: one page per module, today vs proposed. Read the page before changing a module.
+- `docs/refactor/behavior-changes.md`: every change in behavior, schema, route or timing (`BC-xxx`). Never apply one whose status is not `approved`.
+- `docs/adr/`: decisions that are hard to reverse and surprising without context.
+- `GLOSSARY.md`: the domain words (bot, assistant, lead, hold, appointment kinds). Use them exactly and do not invent synonyms.
+
+**Status: the spec was approved on 2026-11-24 and is being implemented** in the order given in `docs/refactor/README.md`: one commit per group, the full gate green before each, and a stop for the owner's review after each. `BC-001` to `BC-006` are approved; `BC-007` and `BC-008` are deferred and must not be implemented. Do not restructure a module before its turn in that order. When writing new code, follow the rulebook where it can be followed without moving existing code.
+
+**Not authoritative:** `docs/architecture.md`, `docs/migration-plan.md`, `docs/state-machines.md`, `docs/env-mapping.md`, `docs/parity/`, `docs/runbooks/` and the per-module `README.md` files describe the migration from the old app. Use them only as background. The `pragmatic-refactor` skill is superseded by the spec above and is to be deleted; do not use it.
 
 ## Stack
 NestJS 12 (ESM, `nodenext`, relative imports end in `.js`) · PostgreSQL 17 · Prisma 7 (driver adapter `pg`) · Zod 4 + `nestjs-zod` · `@nestjs/swagger` · Redis/BullMQ (jobs, from P2) · S3-compatible storage (RustFS, self-hosted) · Vitest + SWC.
@@ -24,14 +35,14 @@ openapi.json              generated contract, committed
 src/common/               guards, filters (problem+json), decorators shared by all modules
 src/infra/                config (Zod env), prisma, later redis, storage, mail
 src/integrations/         third-party clients (whatsapp, google-calendar, ai, groq, hebcal, push), from P4/P5
-src/modules/<domain>/     controller, service, dto (Zod), events, *.spec.ts, README.md (read it first)
+src/modules/<domain>/     controller, service, dto (Zod), events, *.spec.ts, README.md (legacy, to be deleted)
 test/                     e2e tests (*.e2e-spec.ts)
-docs/                     architecture.md, migration-plan.md
+docs/refactor/, docs/adr/ the primary documentation (see above); other files in docs/ are legacy
 ```
-Read `docs/architecture.md` before adding a module.
+This is today's layout. The target layout (`platform/`, `integrations/`, `domain/`, `flows/`) is in `docs/refactor/README.md`. Before adding a module or a file, apply the "where does new code go" test in `docs/refactor/rulebook.md`.
 
-### Modules built so far
-`health`, `auth` (sessions, invite, reset, default-deny guards), `staff` (incl. avatars), `settings` (studio, AI, policy, project policy), `onboarding`, `faq`, `closures` (with Hebcal), `customers`, `leads`, `conversations` (inbox, thread, the single message writer), `notifications`, `devices` (push), `events` (SSE), `well-known` (universal/app link files), `appointments`, `projects`, `payments`, `database` (integrity-aware delete) and `scheduling` (the shared write rules of the three). Infrastructure: `infra/storage` (S3). Each has a README with its rules; read it before changing the module.
+### Modules built so far (today's layout)
+`health`, `auth` (sessions, invite, reset, default-deny guards), `staff` (incl. avatars), `settings` (studio, AI, policy, project policy), `onboarding`, `faq`, `closures` (with Hebcal), `customers`, `leads`, `conversations` (inbox, thread, the single message writer), `notifications`, `devices` (push), `events` (SSE), `well-known` (universal/app link files), `appointments`, `projects`, `payments`, `database` (integrity-aware delete) and `scheduling` (the shared write rules of the three). Infrastructure: `infra/storage` (S3). Their READMEs describe today's behavior and are scheduled for deletion; the page for each module in `docs/refactor/modules/` is the one to read before changing it.
 
 ### Schema map (`prisma/schema/`)
 Prisma merges every `*.prisma` file in the folder; models and enums reference each other across files. Enums live next to the model that owns them. A new model goes in the file of its domain (or a new file named after the module).
@@ -53,7 +64,7 @@ Prisma merges every `*.prisma` file in the folder; models and enums reference ea
 
 ## Rules
 - **Zod at every boundary.** DTOs are `createZodDto(schema)`; the same schema validates input, types the code and produces OpenAPI. No `class-validator`. Zero `any`.
-- **Controllers are thin:** validate, call one service method, return. No Prisma in controllers. Files stay near 250 lines; split by responsibility.
+- **Entry points are thin** (controllers, AI tools, webhooks, workers, jobs): validate, call domain services, format the output. No Prisma, no business rules (rulebook 10). Files: 300 lines warns, 500 fails; split by responsibility (rulebook 14).
 - **Errors** are `application/problem+json` with a stable machine `code` (see `src/common/filters/problem-details.filter.ts`). Throw `domainError(status, code, hebrewMessage)` from `src/common/errors`; do not hand-build error bodies.
 - **Every route is protected** by the global `JwtAuthGuard` unless marked `@Public()`. Use `@AdminOnly()` / `@Roles()` for role limits and `@CurrentUser()` for the caller. Add `@ApiBearerAuth()` on protected controllers and `@ApiProblems(...)` for the error responses a route can return, so the generated client knows them.
 - **Env access only through `ConfigService<Env, true>`**; add new variables to `src/infra/config/env.schema.ts` and `.env.example` together.
@@ -63,21 +74,21 @@ Prisma merges every `*.prisma` file in the folder; models and enums reference ea
 - **A CHECK accepts NULL.** Write constraints with `COALESCE` and test the NULL case (`test/db-invariants.e2e-spec.ts`).
 
 ## Invariants (single writer each)
-These were PocketBase hooks. Each now lives in one service, runs inside `prisma.$transaction`, and is covered by a test. Never write these columns from anywhere else.
+The rulebook makes this universal: every table has one owning module and only it writes the table (rule 6). The list below is today's set, with today's class names; owners and names change as `docs/refactor/modules/` is applied. Each lives in one service, runs inside `prisma.$transaction`, and is covered by a test. Never write these columns from anywhere else.
 - `Conversation.state` → `ConversationStateMachine.transition()` only; writes `StateTransition` (APPLIED, or REJECTED outside the transaction).
 - `Appointment.status`, its stamps (`confirmedAt`, `completedAt`, `cancelledAt`, `cancelledBy`), the reschedule log, the project of an appointment and the deposit ledger mirror → `AppointmentWriter` (appointments are created, changed and deleted only through it).
 - `Project.stage` is derived by `ProjectStageService`; nobody sets it directly.
 - A completed session or touch-up needs `finalPrice` or `chargeWaived` (also a DB CHECK; consultations are exempt). Payments are voided, never deleted. A session completes only through `PaymentsService.closeSession`.
 - Deleting a customer with active appointments is rejected (`DatabaseService`, checked again inside the transaction); a delete runs the appointment rules (waitlist release, Google outbox row) for every appointment it removes. Demoting, deactivating or deleting the last active owner is rejected (`StaffService`, row-locked; implemented and tested).
-See `docs/migration-plan.md` §6.
-
-## Parity with the old app (read `docs/parity/README.md`)
-The old repo (`../../InkmindHITM`, read only) is the specification. Before a phase: `pnpm parity` must pass (nothing in the old server surface without a status). While porting: port the old tests with the code (`docs/parity/tests.tsv`), copy pure logic instead of rewriting it, and record every intentional difference in the module README and `docs/migration-plan.md`.
+## Parity with the old app (legacy migration process)
+This was the process for porting from the old app (`../../InkmindHITM`, read only, `docs/parity/`, `pnpm parity`). The refactor spec does not depend on it, and the code is the source of truth for what exists. Ask the owner before relying on the old repo or on parity status. Intentional differences are now recorded as `BC-xxx` entries in `docs/refactor/behavior-changes.md`, not in module READMEs.
 
 ## Working agreements
 - **Superseded Logic:** a change that makes old code obsolete deletes it in the same commit (find callers with `grep -rw`). Plan items list what they remove.
 - **Single tenant:** one deployment is one studio. No studio id columns.
-- **Direct disk writes:** apply changes to files directly, verify with `pnpm typecheck && pnpm test && pnpm test:e2e`.
+- **Direct disk writes:** apply changes to files directly. "Done" means the full gate (rulebook 21): `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:e2e`, `pnpm openapi:check` (and the boundary checks once they exist).
+- **Tests:** in a refactor commit a test file changes only imports and paths, never an assertion (rulebook 19). A behavior change ships with its test change and a `BC-xxx` entry (rulebook 20).
+- **Comments:** only the non-obvious why; no narration, no ticket codes from the old repo (rulebook 16).
 - Customer-facing WhatsApp text is Hebrew; keep prompts and templates verbatim when porting.
 - Node 24 LTS is the supported runtime (`.nvmrc`); Prisma does not list Node 26 yet (it works locally with a warning).
 

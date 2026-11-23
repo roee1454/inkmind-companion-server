@@ -1,0 +1,33 @@
+# settings (domain, T2)
+
+> The studio configuration row and its slices: studio, cancellation policy, project policy, AI.
+
+**Owns:** `Settings`  
+**Built from:** `modules/settings`
+
+## Today
+
+- Files / lines / spec files: **17 / 799 / 4** (non-spec code)
+- Files over 300 lines: none
+- Files without a role suffix: 1 (`settings.defaults.ts`)
+- Writes into tables it does not own: none
+- Reads of other modules' tables: 0
+- Entry points using Prisma directly: none
+
+No import breaks the order once the moves below are done.
+
+## Proposed
+
+- keeps its sub-folders (`studio/`, `policy/`, `project-policy/`, `ai/`): they are slices of one row, so folders for grouping only, no nested module files
+- `settings.defaults.ts` becomes `settings.rules.ts`
+
+## Moves and deletions
+
+| Item | Type |
+|---|---|
+| `onboarding` stops writing `Settings` directly and calls `SettingsService` | BC-005 |
+| Delete `README.md` | preserving |
+
+## Behavior changes
+
+BC-005

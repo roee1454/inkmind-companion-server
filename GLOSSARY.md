@@ -1,0 +1,42 @@
+# Inkmind
+
+A single-studio tattoo back office. Customers talk to the studio on WhatsApp, an AI answers them, and staff stay in the loop and take over when needed.
+
+## AI
+
+**Bot**:
+The customer-facing AI that answers customers on WhatsApp.
+_Avoid_: Agent, AI agent
+
+**Assistant**:
+The staff-facing AI that helps staff and the owner work with the studio's data.
+_Avoid_: Agent, AI agent
+
+**AI engine**:
+The machinery the bot and the assistant both run on: model access, prompts, history and tool plumbing.
+_Avoid_: Agent
+
+## People
+
+**Lead**:
+A customer who has not had a session yet, as shown on the leads board by where their conversation stands. It is a view of a customer, never a stored record.
+_Avoid_: Prospect
+
+## Booking
+
+**Appointment**:
+A calendar entry that has a customer, of one kind: consultation, session or touch-up. Studio time held without a customer is a time block, not an appointment.
+
+**Consultation**:
+An appointment to agree on the piece before any tattooing.
+
+**Session**:
+An appointment where tattooing happens. It is the kind that gets a final price and is closed out to complete.
+_Avoid_: Tattoo appointment
+
+**Touch-up**:
+An appointment to correct or refresh a tattoo that was already done.
+
+**Hold**:
+A pending appointment the bot created while the customer is still deciding, before price, deposit or confirmation. A pending appointment created by staff is not a hold.
+_Avoid_: Reservation

@@ -1,0 +1,31 @@
+# faq (domain, T0)
+
+> Questions and answers the bot may quote.
+
+**Owns:** `Faq`  
+**Built from:** `modules/faq`
+
+## Today
+
+- Files / lines / spec files: **4 / 127 / 0** (non-spec code)
+- Files over 300 lines: none
+- Files without a role suffix: none
+- Writes into tables it does not own: none
+- Reads of other modules' tables: 0
+- Entry points using Prisma directly: none
+
+No import breaks the order once the moves below are done.
+
+## Proposed
+
+- unchanged
+
+## Moves and deletions
+
+| Item | Type |
+|---|---|
+| Delete `README.md` | preserving |
+
+## Behavior changes
+
+None.

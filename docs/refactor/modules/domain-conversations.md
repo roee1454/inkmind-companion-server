@@ -1,0 +1,52 @@
+# conversations (domain, T2)
+
+> The inbox, the thread, the single message writer, and the whole conversation state machine (state, advance, reconciler, drift).
+
+**Owns:** `Conversation`, `Message`  
+**Built from:** `modules/conversations` + `modules/conversation-state` + `bot/turn-cancellation.ts` + `ai/engine/staff-instruction.ts`
+
+## Today
+
+- Files / lines / spec files: **19 / 1701 / 7** (non-spec code)
+- Files over 300 lines: none
+- Files without a role suffix: 2 (`staff-instruction.ts`, `turn-cancellation.ts`)
+- Writes into tables it does not own: stateTransition (platform/history) x2
+- Reads of other modules' tables: 5
+- Entry points using Prisma directly: `message-media.controller.ts`
+
+Imports that break the order once files sit where this spec places them. Each one is fixed by an item in "Moves and deletions" (a pure rule moving down, a method on the owner, or an event):
+
+| File | Imports | Rule broken |
+|---|---|---|
+| `bot/turn-cancellation.ts` | `conversation-turns/bot-turn.scheduler.ts` | domain imports a flow |
+| `conversation-state/conversation-advance.service.ts` | `appointments/appointment.mapper.ts` | tier 2 -> 6 |
+| `conversation-state/conversation-facts.loader.ts` | `appointments/appointment.mapper.ts` | tier 2 -> 6 |
+| `conversations/conversations.controller.ts` | `projects/project-read.service.ts` | tier 2 -> 4 |
+| `conversations/conversations.controller.ts` | `projects/projects.dto.ts` | tier 2 -> 4 |
+| `conversations/conversations.module.ts` | `projects/projects.module.ts` | tier 2 -> 4 |
+
+## Proposed
+
+- `conversations.module/controller/service/dto`, `messages.service`, `message-media.controller`
+- state machine files (`conversation-state.service`, `conversation-advance.service`, `conversation-reconciler.service`, `conversation-facts.loader`) and the four `*.rules.ts` (state, drift, after-cancellation, inbound-routing) stay as they are, only in this module
+- `turn-registry.service.ts` (from `turn-cancellation.ts`): the in-memory signal that cancels a bot turn in flight, shared by the bot, staff actions and the health flow
+- `staff-instruction.rules.ts` (the tag that marks a staff message as an instruction to the bot)
+
+About 1.7k lines in one module; the 500-line file check applies per file, and no file here is over 300 today.
+
+## Moves and deletions
+
+| Item | Type |
+|---|---|
+| `conversation-state` merged in: `Conversation.state` now has the same owner as the rest of the row | preserving |
+| The project chip route `GET /conversations/:id/project` is served from `views`; `conversations` stops importing `projects` | BC-004 |
+| `kindOf` is no longer imported from `appointments`; it disappears with `Appointment.type` | BC-001 |
+| `message-media.controller` stops using Prisma; the query moves into `messages.service` | preserving |
+| `messageMediaPath` (a pure helper defined inside the webhook service, used by `appointments` and `staff-actions`) moves here, next to the media it describes | preserving |
+| `StateTransition` writes go through `platform/history` | BC-005 |
+| 28 direct writes to `Conversation` and `Message` (staff-actions 7, whatsapp-webhook 7, bot 6, lifecycle 2, appointments 2, projects, assistant, data-deletion, health-declaration 1 each) become methods here | BC-005 |
+| The state machine is NOT redesigned (BC-008 is out of scope) | BC-008 |
+
+## Behavior changes
+
+BC-001, BC-004, BC-005, BC-008
