@@ -3,7 +3,7 @@ import { domainError } from '../../common/errors/domain-error.js';
 import {
   HEBREW_DAYS_LONG,
   formatDurationHebrew,
-  minutesToTime,
+  timeOfDay,
   toYmd,
 } from '../../common/time/date-utils.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
@@ -91,11 +91,10 @@ export class QuoteActionsService {
         staffId: appointment.staffId ?? '',
         date: dto.date,
         timeSlot: dto.timeSlot,
-        durationHours: (appointment.durationMinutes || 120) / 60,
+        durationHours: appointment.durationMinutes / 60,
       });
       const isSameSlot =
-        `${toYmd(start)}|${minutesToTime(start.getHours() * 60 + start.getMinutes())}` ===
-        `${dto.date}|${dto.timeSlot}`;
+        `${toYmd(start)}|${timeOfDay(start)}` === `${dto.date}|${dto.timeSlot}`;
       if (!availability.available && !isSameSlot) {
         throw domainError(
           409,
@@ -109,9 +108,7 @@ export class QuoteActionsService {
     }
 
     const isSketch = appointment.type === 'sketch';
-    const durationMinutes =
-      dto.durationMinutes ??
-      (appointment.durationMinutes || (isSketch ? 30 : 120));
+    const durationMinutes = dto.durationMinutes ?? appointment.durationMinutes;
 
     if (
       appointment.status === 'confirmed' ||
@@ -195,7 +192,7 @@ export class QuoteActionsService {
     const quoteMessages = buildPriceQuoteMessages({
       isSketch,
       needsHealthDeclaration,
-      when: `${HEBREW_DAYS_LONG[start.getDay()]}, ${start.getDate()}.${start.getMonth() + 1} בשעה ${minutesToTime(start.getHours() * 60 + start.getMinutes())}`,
+      when: `${HEBREW_DAYS_LONG[start.getDay()]}, ${start.getDate()}.${start.getMonth() + 1} בשעה ${timeOfDay(start)}`,
       staffName: appointment.staff?.name || '',
       durationLabel: formatDurationHebrew(durationMinutes),
       priceMin: dto.priceMinIls,

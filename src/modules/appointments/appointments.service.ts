@@ -179,7 +179,7 @@ export class AppointmentsService {
         id,
         staffId: before.staffId,
         startTime: before.startTime,
-        durationMinutes: before.durationMinutes || 120,
+        durationMinutes: before.durationMinutes,
       });
     }
     // A manual no-show or finished consultation moves the conversation only if it is waiting for this

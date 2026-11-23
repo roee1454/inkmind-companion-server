@@ -1,3 +1,4 @@
+import { ACTIVE_APPOINTMENT_STATUSES } from '../../common/domain/appointment-status.js';
 import type {
   AppointmentKind,
   AppointmentStatus,
@@ -37,7 +38,7 @@ export function deriveProjectStage(
   if (has('session', ['confirmed'])) return 'booked';
   if (project.quoteSentAt) return 'quoted';
   if (has('consultation', ['completed'])) return 'consultation_done';
-  if (has('consultation', ['pending', 'confirmed']))
+  if (has('consultation', ACTIVE_APPOINTMENT_STATUSES))
     return 'consultation_scheduled';
   return 'inquiry';
 }

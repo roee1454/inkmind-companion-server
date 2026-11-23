@@ -1,3 +1,4 @@
+import { ACTIVE_APPOINTMENT_STATUSES } from '../../common/domain/appointment-status.js';
 import { Injectable } from '@nestjs/common';
 import { domainError } from '../../common/errors/domain-error.js';
 import type { Prisma } from '../../generated/prisma/client.js';
@@ -24,7 +25,7 @@ export class ProjectStageService {
       where: {
         projectId,
         startTime: { gt: now },
-        status: { in: ['pending', 'confirmed'] },
+        status: { in: ACTIVE_APPOINTMENT_STATUSES },
       },
     });
     if (active > 0)

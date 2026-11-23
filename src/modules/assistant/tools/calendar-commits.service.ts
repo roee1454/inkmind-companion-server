@@ -54,7 +54,7 @@ export class CalendarCommitsService {
         appointment.staffId,
         newDate,
         newTimeSlot,
-        (appointment.durationMinutes || 120) / 60,
+        appointment.durationMinutes / 60,
         allowException,
         'לא ניתן להעביר את התור לשם.',
       );

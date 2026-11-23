@@ -64,7 +64,7 @@ describe('buildStudioAnalytics (ported from analytics.test.ts)', () => {
           status: 'confirmed',
           type: 'tattoo',
           price: 800,
-          depositPaid: 200,
+          collected: 200,
           description: 'קעקוע אריה מיקרו-ריאליזם',
           createdAt: d('2026-03-10T12:00:00Z'),
         },
@@ -75,7 +75,7 @@ describe('buildStudioAnalytics (ported from analytics.test.ts)', () => {
           status: 'completed',
           type: 'tattoo',
           price: 600,
-          depositPaid: 150,
+          collected: 600,
           description: 'סנונית אולד סקול',
           createdAt: d('2026-03-18T14:00:00Z'),
         },
@@ -85,7 +85,7 @@ describe('buildStudioAnalytics (ported from analytics.test.ts)', () => {
     expect(result.totalLeads).toBe(5);
     expect(result.totalBookedCustomers).toBe(2);
     expect(result.overallConversionRate).toBe(40);
-    // c1's deposit 200 (confirmed) + c4's completed price 600
+    // c1's collected 200 (confirmed) + c4's collected 600 (completed)
     expect(result.totalRevenueIls).toBe(800);
 
     const ig = result.sourceBreakdown.find((s) => s.source === 'instagram');
@@ -155,7 +155,7 @@ describe('buildStudioAnalytics (ported from analytics.test.ts)', () => {
           status: 'pending',
           type: 'tattoo',
           price: 300,
-          depositPaid: 0,
+          collected: 0,
           description: '',
           createdAt: d('2026-03-10T11:00:00Z'),
         },
@@ -203,7 +203,7 @@ describe('buildStudioAnalytics (ported from analytics.test.ts)', () => {
           status: 'cancelled',
           type: 'sketch',
           price: 0,
-          depositPaid: 0,
+          collected: 0,
           description: '',
           createdAt: d('2026-03-11T10:00:00Z'),
         },
@@ -214,7 +214,7 @@ describe('buildStudioAnalytics (ported from analytics.test.ts)', () => {
           status: 'confirmed',
           type: 'tattoo',
           price: 500,
-          depositPaid: 100,
+          collected: 100,
           description: '',
           createdAt: d('2026-03-11T10:00:00Z'),
         },

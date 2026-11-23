@@ -1,3 +1,4 @@
+import { toYmd, weekdayName } from '../../common/time/date-utils.js';
 /** Grounds "today"/day-of-week/week ranges with real computed dates, so the model never has to
  *  work out a weekday from arithmetic itself (it gets this wrong — see the bug this fixes: it
  *  once claimed 19.8.2026 was a Tuesday; it's a Wednesday). Ported from the identical, already-
@@ -19,18 +20,13 @@ function buildMcpTemporalReference(): string {
   const nextWeekEnd = new Date(nextWeekStart);
   nextWeekEnd.setDate(nextWeekStart.getDate() + 6);
 
-  const fmt = (d: Date) => {
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  };
-  const dayNames = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 
   return `
 
 [הקשר זמן — שימוש חובה, אל תחשבו תאריכים או ימי שבוע בעצמכם]
-- היום: ${fmt(today)} (יום ${dayNames[dayOfWeek]})
-- "השבוע" (ראשון–שבת): ${fmt(weekStart)} עד ${fmt(weekEnd)}
-- "שבוע הבא" (ראשון–שבת): ${fmt(nextWeekStart)} עד ${fmt(nextWeekEnd)}
+- היום: ${toYmd(today)} (יום ${weekdayName(dayOfWeek)})
+- "השבוע" (ראשון–שבת): ${toYmd(weekStart)} עד ${toYmd(weekEnd)}
+- "שבוע הבא" (ראשון–שבת): ${toYmd(nextWeekStart)} עד ${toYmd(nextWeekEnd)}
 השתמשו אך ורק בתאריכים האלה לשאילתות יחסיות ("היום", "מחר", "השבוע", "שבוע הבא", "יום שישי
 הקרוב"). ל"מחר" הוסיפו יום אחד לתאריך "היום" שלמעלה. לעולם אל תחשבו איזה יום בשבוע חל בתאריך
 נתון בעצמכם — אם צריך, ספרו ימים מ"היום" שלמעלה בלבד.`;

@@ -42,7 +42,7 @@ model Appointment {
   staffId                  String?
   projectId                String?
   startTime                DateTime           @db.Timestamptz
-  durationMinutes          Int?
+  durationMinutes          Int                @default(120)
   status                   AppointmentStatus  @default(pending)
   type                     AppointmentType    @default(tattoo)
   kind                     AppointmentKind?

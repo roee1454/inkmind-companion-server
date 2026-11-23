@@ -10,7 +10,7 @@ import type {
   DepositApplication,
   TouchUpRule,
 } from '../../../modules/settings/project-policy/project-policy.rules.js';
-import { minutesToTime, toYmd } from '../../../common/time/date-utils.js';
+import { timeOfDay, toYmd } from '../../../common/time/date-utils.js';
 import {
   balanceLine,
   depositCreditLine,
@@ -62,7 +62,7 @@ function localSlot(iso: string): { date: string; timeSlot: string } {
   const d = new Date(iso);
   return {
     date: toYmd(d),
-    timeSlot: minutesToTime(d.getHours() * 60 + d.getMinutes()),
+    timeSlot: timeOfDay(d),
   };
 }
 

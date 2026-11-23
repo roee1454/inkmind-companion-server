@@ -1,6 +1,9 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { toYmd } from '../../common/time/date-utils.js';
-import { minutesToTimeString } from '../../common/time/time-intervals.js';
+import {
+  dateTimeLabel,
+  timeOfDay,
+  toYmd,
+} from '../../common/time/date-utils.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { FreedSlotRelay } from '../scheduling/freed-slot.relay.js';
 import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
@@ -13,9 +16,6 @@ export interface FreedAppointment {
   startTime: Date;
   durationMinutes: number;
 }
-
-const slotLabel = (d: Date) =>
-  `${toYmd(d)} ${minutesToTimeString(d.getHours() * 60 + d.getMinutes())}`;
 
 /**
  * Reacts to a freed appointment slot (cancelled or deleted) by looking for a waitlisted customer who
@@ -58,7 +58,7 @@ export class WaitlistMatcherService implements OnModuleInit {
       if (current.startTime <= freed.startTime) return false;
       if (entry.notBefore && entry.notBefore > freed.startTime) return false;
       // Their session has to fit the freed window.
-      return (current.durationMinutes || 120) <= freed.durationMinutes;
+      return current.durationMinutes <= freed.durationMinutes;
     });
     // The soonest original appointment first: that candidate is "closest" to this timeframe already.
     candidates.sort(
@@ -79,9 +79,7 @@ export class WaitlistMatcherService implements OnModuleInit {
     const availability = await this.bookings.checkAvailability({
       staffId,
       date: toYmd(freed.startTime),
-      timeSlot: minutesToTimeString(
-        freed.startTime.getHours() * 60 + freed.startTime.getMinutes(),
-      ),
+      timeSlot: timeOfDay(freed.startTime),
       durationHours: freed.durationMinutes / 60,
     });
     // The slot was taken again before we got here: no offer.
@@ -95,14 +93,14 @@ export class WaitlistMatcherService implements OnModuleInit {
       rows: [
         {
           label: customerName,
-          before: slotLabel(currentAppointment.startTime),
-          after: slotLabel(freed.startTime),
+          before: dateTimeLabel(currentAppointment.startTime),
+          after: dateTimeLabel(freed.startTime),
         },
       ],
     };
     const body =
-      `התפנתה משבצת ב-${slotLabel(freed.startTime)}. ל${customerName} יש תור קיים ל-` +
-      `${slotLabel(currentAppointment.startTime)} ` +
+      `התפנתה משבצת ב-${dateTimeLabel(freed.startTime)}. ל${customerName} יש תור קיים ל-` +
+      `${dateTimeLabel(currentAppointment.startTime)} ` +
       `והוא/היא ברשימת ההמתנה למועד מוקדם יותר. רוצה שאפנה אליו/ה בשאלה אם מעוניינ/ת להעביר את התור למועד הפנוי?`;
 
     await this.prisma.$transaction(async (tx) => {

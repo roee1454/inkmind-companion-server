@@ -1,7 +1,8 @@
+import { DEFAULT_APPOINTMENT_MINUTES } from '../../common/domain/appointment-status.js';
 import {
   HEBREW_DAYS_LONG,
   formatDurationHebrew,
-  minutesToTime,
+  timeOfDay,
 } from '../../common/time/date-utils.js';
 import { STUDIO_LOCATION_TEXT } from '../../integrations/ai/engine/deterministic-templates.js';
 
@@ -30,15 +31,13 @@ export const isSketchAppointment = (a: Pick<AppointmentFacts, 'type'>) =>
 const whenOf = (start: Date) => ({
   dayName: HEBREW_DAYS_LONG[start.getDay()] || 'יום א׳',
   date: `${start.getDate()}.${start.getMonth() + 1}`,
-  time: minutesToTime(start.getHours() * 60 + start.getMinutes()),
+  time: timeOfDay(start),
 });
 
 /** The summary sent when staff confirmed the deposit: the booking is now official. */
 export function depositConfirmedMessage(a: AppointmentFacts): string {
   const { dayName, date, time } = whenOf(a.startTime);
-  const duration = formatDurationHebrew(
-    a.durationMinutes || (isSketchAppointment(a) ? 30 : 120),
-  );
+  const duration = formatDurationHebrew(a.durationMinutes);
   const withArtist = a.staffName ? ` עם ${a.staffName}` : '';
   if (isSketchAppointment(a)) {
     return [
@@ -105,7 +104,9 @@ export function healthConfirmedMessages(input: {
     start && when
       ? `🗓 מועד: ${when.dayName}, ${when.date} בשעה ${when.time}${a?.staffName ? ` אצל ${a.staffName}` : ''}`
       : '';
-  const durationLabel = formatDurationHebrew(a?.durationMinutes || 120);
+  const durationLabel = formatDurationHebrew(
+    a?.durationMinutes ?? DEFAULT_APPOINTMENT_MINUTES,
+  );
   const priceRange =
     a?.priceMin && a.priceMax
       ? a.priceMin === a.priceMax

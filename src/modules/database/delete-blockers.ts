@@ -1,3 +1,4 @@
+import { ACTIVE_APPOINTMENT_STATUSES } from '../../common/domain/appointment-status.js';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { PrismaService } from '../../infra/prisma/prisma.service.js';
@@ -23,7 +24,7 @@ export async function activeAppointments(
     where: {
       customerId,
       startTime: { gt: now },
-      status: { in: ['pending', 'confirmed'] },
+      status: { in: ACTIVE_APPOINTMENT_STATUSES },
     },
     orderBy: { startTime: 'asc' },
     include: { staff: { select: { name: true } } },

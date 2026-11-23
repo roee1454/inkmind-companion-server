@@ -1,8 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import type { AuthUser } from '../../../common/auth/auth-user.js';
-import { toYmd } from '../../../common/time/date-utils.js';
-import { minutesToTimeString } from '../../../common/time/time-intervals.js';
+import {
+  dateTimeLabel,
+  timeOfDay,
+  toYmd,
+} from '../../../common/time/date-utils.js';
 import { WaitlistStatus } from '../../../generated/prisma/enums.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
 import { BotAppointmentsService } from '../../bot/bot-appointments.service.js';
@@ -28,9 +31,6 @@ const WAITLIST_STATUS_LABELS: Record<string, string> = {
   cancelled: 'הוסר/ה מהרשימה',
   expired: 'פג תוקף',
 };
-
-const slotLabel = (d: Date) =>
-  `${toYmd(d)} ${minutesToTimeString(d.getHours() * 60 + d.getMinutes())}`;
 
 @Injectable()
 export class WaitlistAssistantTools implements AssistantToolSet {
@@ -80,7 +80,7 @@ export class WaitlistAssistantTools implements AssistantToolSet {
             rows: [
               {
                 label: customer.name || customer.phone || 'לקוח',
-                before: `תור קיים: ${slotLabel(active.startTime)}`,
+                before: `תור קיים: ${dateTimeLabel(active.startTime)}`,
                 after: `ברשימת המתנה למועד מוקדם יותר${notBefore ? ` (מ-${notBefore})` : ''}`,
               },
             ],
@@ -104,7 +104,7 @@ export class WaitlistAssistantTools implements AssistantToolSet {
               id: entry.id,
               customerName: entry.customer.name || entry.customer.phone || null,
               currentAppointment: entry.currentAppointment
-                ? slotLabel(entry.currentAppointment.startTime)
+                ? dateTimeLabel(entry.currentAppointment.startTime)
                 : null,
               status: entry.status,
               statusLabel: WAITLIST_STATUS_LABELS[entry.status] || entry.status,
@@ -199,9 +199,7 @@ export class WaitlistAssistantTools implements AssistantToolSet {
       if (!entry.offeredAppointment)
         throw new Error('המשבצת המוצעת כבר אינה זמינה.');
       const start = entry.offeredAppointment.startTime;
-      const time = minutesToTimeString(
-        start.getHours() * 60 + start.getMinutes(),
-      );
+      const time = timeOfDay(start);
       const text = `היי! התפנתה אצלנו משבצת ב-${toYmd(start)} בשעה ${time} — מעוניינ/ת להעביר את התור שלך למועד הזה? תשמח/י לענות לנו כאן 🙂`;
       await this.sender.send(entry.customerId, text, actor);
       await this.prisma.waitlistEntry.update({
@@ -236,9 +234,7 @@ export class WaitlistAssistantTools implements AssistantToolSet {
           message: 'לא נמצאה משבצת מוצעת פעילה עבור רשומה זו.',
         };
       const date = toYmd(offered.startTime);
-      const timeSlot = minutesToTimeString(
-        offered.startTime.getHours() * 60 + offered.startTime.getMinutes(),
-      );
+      const timeSlot = timeOfDay(offered.startTime);
       return {
         status: 'success',
         message:
@@ -266,7 +262,7 @@ export class WaitlistAssistantTools implements AssistantToolSet {
       id: offered.id,
       staffId: offered.staffId,
       startTime: offered.startTime,
-      durationMinutes: offered.durationMinutes || 120,
+      durationMinutes: offered.durationMinutes,
     });
     return {
       status: 'success',

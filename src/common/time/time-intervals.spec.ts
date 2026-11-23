@@ -1,19 +1,18 @@
+import { minutesToTime, timeToMinutes } from './date-utils.js';
 import { describe, expect, it } from 'vitest';
 import {
   subtractInterval,
   calculateFreeIntervals,
   findFittingSlots,
   checkSlotAvailability,
-  timeStringToMinutes,
-  minutesToTimeString,
 } from './time-intervals.js';
 
 describe('time-intervals engine', () => {
   it('converts time string to minutes and back', () => {
-    expect(timeStringToMinutes('12:00')).toBe(720);
-    expect(timeStringToMinutes('13:30')).toBe(810);
-    expect(minutesToTimeString(720)).toBe('12:00');
-    expect(minutesToTimeString(810)).toBe('13:30');
+    expect(timeToMinutes('12:00')).toBe(720);
+    expect(timeToMinutes('13:30')).toBe(810);
+    expect(minutesToTime(720)).toBe('12:00');
+    expect(minutesToTime(810)).toBe('13:30');
   });
 
   it('subtracts busy interval from available shift correctly (splitting in the middle)', () => {

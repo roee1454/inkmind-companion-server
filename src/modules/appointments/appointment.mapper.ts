@@ -150,7 +150,7 @@ export function toAppointmentDto(
     staffId: a.staffId,
     type: a.type,
     startTime: a.startTime.toISOString(),
-    durationMinutes: a.durationMinutes ?? 120,
+    durationMinutes: a.durationMinutes,
     status: a.status,
     createdAt: a.createdAt.toISOString(),
     leadName: customer.name ?? a.customerNameOverride,

@@ -122,3 +122,11 @@ export function canTransition(
     from === to || TRANSITIONS[from].includes(to) || isStaffOverride(actor, to)
   );
 }
+
+/** A booking flow waiting on its own hold: pricing, health notice, payment, final confirmation. */
+export const HOLD_FLOW_STATES: ConversationState[] = [
+  'AWAIT_PRICE_OFFER',
+  'AWAIT_HEALTH_NOTICE',
+  'AWAIT_PAYMENT',
+  'AWAIT_FINAL_CONFIRMATION',
+];

@@ -1,3 +1,4 @@
+import { isDepositSettled } from '../../../common/domain/deposit.js';
 /**
  * Tools the bot may use depend on the facts, not only on the dialogue state: a conversation state can
  * be wrong (a bug, a manual edit, a partial failure), and the bot must still never offer to cancel an
@@ -25,12 +26,6 @@ export interface AppointmentFields {
   readonly status: string;
   readonly depositAmount?: number | null;
   readonly depositPaid?: boolean;
-}
-
-export function isDepositSettled(appointment: AppointmentFields): boolean {
-  return (
-    (appointment.depositAmount ?? 0) <= 0 || Boolean(appointment.depositPaid)
-  );
 }
 
 /** A hold the customer can confirm themselves: still pending, with its deposit settled. */

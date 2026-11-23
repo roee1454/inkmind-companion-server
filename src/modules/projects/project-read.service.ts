@@ -1,3 +1,4 @@
+import { CLOSED_PROJECT_STAGES } from '../../common/domain/project.js';
 import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import { domainError } from '../../common/errors/domain-error.js';
@@ -31,7 +32,7 @@ export class ProjectReadService {
     const projects = await this.prisma.project.findMany({
       where: {
         customerId: query.customerId,
-        stage: { notIn: ['completed', 'lost'] },
+        stage: { notIn: CLOSED_PROJECT_STAGES },
       },
       orderBy: { updatedAt: 'desc' },
       select: { id: true, title: true, stage: true },

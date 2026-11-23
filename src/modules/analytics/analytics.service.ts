@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { isAdminRole, type AuthUser } from '../../common/auth/auth-user.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import {
+  collectedTotal,
+  type RevenuePayment,
+} from '../payments/revenue.rules.js';
 import type { AnalyticsTimeRange } from './analytics-range.js';
 import { buildStudioAnalytics } from './analytics.rules.js';
 import type { AnalyticsSummary } from './analytics.types.js';
@@ -9,12 +13,12 @@ import type { AnalyticsSummary } from './analytics.types.js';
 export class AnalyticsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Loads the studio's rows and hands them to the pure aggregation. The deposit comes from the ledger. */
+  /** Loads the studio's rows and hands them to the pure aggregation. Revenue is what the ledger collected (`payments/revenue.rules.ts`). */
   async studio(
     actor: AuthUser,
     timeRange: AnalyticsTimeRange,
   ): Promise<AnalyticsSummary> {
-    const [customers, appointments, conversations, staff, deposits] =
+    const [customers, appointments, conversations, staff, payments] =
       await Promise.all([
         this.prisma.customer.findMany({
           select: { id: true, source: true, createdAt: true },
@@ -46,19 +50,22 @@ export class AnalyticsService {
           select: { id: true, name: true },
           orderBy: { name: 'asc' },
         }),
-        this.prisma.payment.groupBy({
-          by: ['appointmentId'],
-          where: {
-            kind: 'deposit',
-            status: 'verified',
-            appointmentId: { not: null },
+        this.prisma.payment.findMany({
+          where: { status: 'verified', appointmentId: { not: null } },
+          select: {
+            appointmentId: true,
+            kind: true,
+            amount: true,
+            status: true,
           },
-          _sum: { amount: true },
         }),
       ]);
-    const depositByAppointment = new Map(
-      deposits.map((d) => [d.appointmentId, d._sum.amount ?? 0]),
-    );
+    const paymentsByAppointment = new Map<string, RevenuePayment[]>();
+    for (const p of payments) {
+      const list = paymentsByAppointment.get(p.appointmentId!) ?? [];
+      list.push(p);
+      paymentsByAppointment.set(p.appointmentId!, list);
+    }
     return buildStudioAnalytics({
       timeRange,
       customers,
@@ -72,7 +79,7 @@ export class AnalyticsService {
         status: a.status,
         type: a.type,
         price: a.finalPrice || a.priceMax || a.priceMin || 0,
-        depositPaid: depositByAppointment.get(a.id) ?? 0,
+        collected: collectedTotal(paymentsByAppointment.get(a.id) ?? []),
         description: a.tattooDescription ?? '',
         createdAt: a.createdAt,
       })),

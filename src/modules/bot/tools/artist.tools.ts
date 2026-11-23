@@ -1,10 +1,10 @@
+import { weekdayName } from '../../../common/time/date-utils.js';
 import { z } from 'zod';
 import { parseWorkHours } from '../../staff/staff.rules.js';
 import { DETERMINISTIC_TEMPLATES } from '../../../integrations/ai/engine/deterministic-templates.js';
 import { sendDeterministicMessage } from './deterministic-send.js';
 import type { ToolFactoryContext } from './tool-context.js';
 
-const DAY_NAMES = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 
 interface BotArtistMatch {
   staffId: string;
@@ -32,7 +32,7 @@ async function suggestArtists(
     bio: s.bio || null,
     isAdmin: s.role === 'owner' || s.role === 'admin',
     workingHours: parseWorkHours(s.workHours).map((w) => ({
-      day: DAY_NAMES[w.dayOfWeek] ?? String(w.dayOfWeek),
+      day: weekdayName(w.dayOfWeek),
       startTime: w.startTime,
       endTime: w.endTime,
     })),

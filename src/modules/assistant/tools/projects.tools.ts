@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import type { AuthUser } from '../../../common/auth/auth-user.js';
-import { toYmd } from '../../../common/time/date-utils.js';
-import { minutesToTimeString } from '../../../common/time/time-intervals.js';
+import { timeOfDay, toYmd } from '../../../common/time/date-utils.js';
 import { LostReason, ProjectStage } from '../../../generated/prisma/enums.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
 import { PipelineService } from '../../projects/pipeline.service.js';
@@ -130,9 +129,7 @@ export class ProjectsAssistantTools implements AssistantToolSet {
                   kindLabel: KIND_LABELS[t.kind] ?? t.kind,
                   status: t.status,
                   date: toYmd(start),
-                  timeSlot: minutesToTimeString(
-                    start.getHours() * 60 + start.getMinutes(),
-                  ),
+                  timeSlot: timeOfDay(start),
                   sessionNumber: t.projectPosition?.sessionNumber ?? null,
                 };
               }),

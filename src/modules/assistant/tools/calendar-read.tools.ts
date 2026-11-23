@@ -1,21 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { toYmd } from '../../../common/time/date-utils.js';
-import {
-  minutesToTimeString,
-  timeStringToMinutes,
-} from '../../../common/time/time-intervals.js';
+import { minutesToTime, timeOfDay, timeToMinutes, toYmd, weekdayName } from '../../../common/time/date-utils.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
 import { BotAppointmentsService } from '../../bot/bot-appointments.service.js';
 import { parseWorkHours } from '../../staff/staff.rules.js';
 import { readTool, type AssistantToolSet } from '../assistant-tool.js';
 import { APPOINTMENT_STATUS_LABELS, KIND_LABELS } from '../assistant-labels.js';
 
-const DAY_NAMES = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-
-const timeSlotOf = (d: Date) =>
-  minutesToTimeString(d.getHours() * 60 + d.getMinutes());
 
 @Injectable()
 export class CalendarReadAssistantTools implements AssistantToolSet {
@@ -65,8 +57,8 @@ export class CalendarReadAssistantTools implements AssistantToolSet {
               kind,
               kindLabel: KIND_LABELS[kind] ?? kind,
               date: toYmd(item.startTime),
-              timeSlot: timeSlotOf(item.startTime),
-              durationMinutes: item.durationMinutes ?? 0,
+              timeSlot: timeOfDay(item.startTime),
+              durationMinutes: item.durationMinutes,
               status: item.status,
               statusLabel:
                 APPOINTMENT_STATUS_LABELS[item.status] || item.status,
@@ -109,7 +101,7 @@ export class CalendarReadAssistantTools implements AssistantToolSet {
           const bookedByDay = new Map<string, Set<number>>();
           for (const entry of schedule) {
             const set = bookedByDay.get(entry.date) ?? new Set<number>();
-            set.add(timeStringToMinutes(entry.timeSlot));
+            set.add(timeToMinutes(entry.timeSlot));
             bookedByDay.set(entry.date, set);
           }
           return {
@@ -118,13 +110,13 @@ export class CalendarReadAssistantTools implements AssistantToolSet {
             data: {
               staffId,
               weeklyWorkingHours: parseWorkHours(staff?.workHours).map((w) => ({
-                day: DAY_NAMES[w.dayOfWeek] || String(w.dayOfWeek),
+                day: weekdayName(w.dayOfWeek),
                 window: `${w.startTime}–${w.endTime}`,
               })),
               bookedSlotsByDay: Object.fromEntries(
                 [...bookedByDay.entries()].map(([date, slots]) => [
                   date,
-                  [...slots].sort((a, b) => a - b).map(minutesToTimeString),
+                  [...slots].sort((a, b) => a - b).map(minutesToTime),
                 ]),
               ),
             },

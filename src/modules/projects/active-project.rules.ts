@@ -1,3 +1,4 @@
+import { isOpenProject } from '../../common/domain/project.js';
 import type { PipelineProject } from './pipeline.rules.js';
 
 export interface ActiveProject {
@@ -5,9 +6,6 @@ export interface ActiveProject {
   /** Other open pieces of the same customer, reachable from the customer card. */
   otherOpen: number;
 }
-
-const isOpen = (p: PipelineProject) =>
-  p.stage !== 'completed' && p.stage !== 'lost';
 
 /**
  * The piece a conversation is most likely about: among the customer's open projects, the one with
@@ -17,7 +15,7 @@ const isOpen = (p: PipelineProject) =>
 export function pickActiveProject(
   projects: PipelineProject[],
 ): ActiveProject | null {
-  const open = projects.filter(isOpen);
+  const open = projects.filter(isOpenProject);
   if (open.length === 0) return null;
   const [project] = [...open].sort((a, b) => {
     if (a.nextAppointmentAt && b.nextAppointmentAt)

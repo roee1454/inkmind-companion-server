@@ -1,3 +1,4 @@
+import { hasDeposit } from '../../common/domain/deposit.js';
 import type { DepositPerSession } from '../settings/project-policy/project-policy.rules.js';
 import { perSessionDepositNote } from '../payments/customer-finance-wording.js';
 
@@ -83,8 +84,8 @@ function consultationMessages(
   input: PriceQuoteMessageInput,
   whenLine: string,
 ): string[] {
-  const hasDeposit = input.depositAmount != null && input.depositAmount > 0;
-  const depositLine = hasDeposit
+  const depositDue = hasDeposit(input);
+  const depositLine = depositDue
     ? `💳 מקדמה לשריון: ₪${input.depositAmount} (תקוזז מעלות הקעקוע).`
     : 'פגישת הייעוץ ללא עלות.';
 
@@ -97,14 +98,14 @@ function consultationMessages(
       depositLine,
     ].join('\n');
 
-    const next = hasDeposit
+    const next = depositDue
       ? 'לאחר מילוי ההצהרה נשלח את פרטי התשלום לשריון סופי.'
       : 'לאחר מילוי ההצהרה התור ייקבע ביומן.';
     const healthMsg = healthDeclarationMessage(input, next);
     return [slotSummary, healthMsg];
   }
 
-  if (hasDeposit) {
+  if (depositDue) {
     const slotSummary = [
       'היי! הנה סיכום הפרטים של פגישת הייעוץ: ✨',
       '',
@@ -139,8 +140,8 @@ function tattooMessages(
       : `₪${input.priceMin.toLocaleString()}–${input.priceMax.toLocaleString()}`;
   const perSession =
     input.estimatedSessions !== null && input.estimatedSessions > 1;
-  const hasDeposit = input.depositAmount != null && input.depositAmount > 0;
-  const depositLine = hasDeposit
+  const depositDue = hasDeposit(input);
+  const depositLine = depositDue
     ? perSession
       ? `💳 מקדמה לשריון המפגש הראשון: ₪${input.depositAmount}. ${perSessionDepositNote(input.depositPerSession)}`
       : `💳 מקדמה לשריון: ₪${input.depositAmount}.`
@@ -159,7 +160,7 @@ function tattooMessages(
       .filter(Boolean)
       .join('\n');
 
-    const next = hasDeposit
+    const next = depositDue
       ? 'לאחר מילוי ההצהרה נשלח את פרטי התשלום לשריון סופי.'
       : 'לאחר מילוי ההצהרה התור ייקבע ביומן.';
     const healthMsg = healthDeclarationMessage(input, next);
@@ -178,7 +179,7 @@ function tattooMessages(
     .filter(Boolean)
     .join('\n');
 
-  if (hasDeposit) {
+  if (depositDue) {
     const payMsg = paymentMessage(input, 'התור');
     return [slotSummary, payMsg];
   }

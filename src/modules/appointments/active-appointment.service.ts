@@ -1,3 +1,4 @@
+import { ACTIVE_APPOINTMENT_STATUSES } from '../../common/domain/appointment-status.js';
 import { Injectable } from '@nestjs/common';
 import type { Appointment, Staff } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
@@ -30,7 +31,7 @@ export class ActiveAppointmentService {
     const found = await this.prisma.appointment.findFirst({
       where: {
         customerId,
-        status: { in: ['pending', 'confirmed'] },
+        status: { in: ACTIVE_APPOINTMENT_STATUSES },
         startTime: { gte: threshold },
         ...(specific ? { id: specific } : {}),
       },

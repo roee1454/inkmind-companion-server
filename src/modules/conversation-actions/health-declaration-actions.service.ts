@@ -1,3 +1,4 @@
+import { hasDeposit } from '../../common/domain/deposit.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { domainError } from '../../common/errors/domain-error.js';
 import type { Appointment } from '../../generated/prisma/client.js';
@@ -61,8 +62,7 @@ export class HealthDeclarationActionsService {
       appointment?.type === 'sketch' ||
       /סקיצה|ייעוץ/i.test(appointment?.tattooDescription ?? '') ||
       appointment?.durationMinutes === 45;
-    const hasDeposit = (appointment?.depositAmount ?? 0) > 0;
-    const isFreeSketch = isSketch && !hasDeposit;
+    const isFreeSketch = isSketch && !hasDeposit(appointment ?? {});
     const settings = await this.settings.get();
 
     const messages: string[] = [];
@@ -162,7 +162,7 @@ function factsOf(
     startTime: a.startTime,
     staffName: a.staff?.name ?? null,
     type: a.type,
-    durationMinutes: a.durationMinutes ?? 0,
+    durationMinutes: a.durationMinutes,
     depositAmount: a.depositAmount,
     priceMin: a.priceMin,
     priceMax: a.priceMax,

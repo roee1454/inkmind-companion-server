@@ -73,10 +73,10 @@ export interface AnalyticsAppointment {
   staffId: string | null;
   status: string;
   type: string;
-  /** Final price, else the quoted maximum, else the minimum; 0 when none. */
+  /** The quoted price (final, else maximum, else minimum; 0 when none): the funnel only, never revenue. */
   price: number;
-  /** Sum of the verified deposit payments (the ledger, not a flag). */
-  depositPaid: number;
+  /** Money received for it: verified ledger payments net of refunds. */
+  collected: number;
   description: string;
   createdAt: Date;
 }

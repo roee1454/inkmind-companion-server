@@ -154,11 +154,8 @@ export function buildStudioAnalytics(input: AnalyticsInput): AnalyticsSummary {
 
     for (const a of appts) {
       const owner = a.staffId ? staffTally.get(a.staffId) : undefined;
-      let revenue = 0;
-      if (a.status === 'completed')
-        revenue = a.price > 0 ? a.price : a.depositPaid;
-      else if (a.status === 'confirmed' && a.depositPaid > 0)
-        revenue = a.depositPaid;
+      const revenue =
+        a.status === 'completed' || a.status === 'confirmed' ? a.collected : 0;
       source.revenue += revenue;
       totalRevenue += revenue;
       if (owner) owner.revenue += revenue;

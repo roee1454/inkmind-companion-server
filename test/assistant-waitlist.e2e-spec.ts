@@ -60,7 +60,7 @@ describe('Assistant waitlist (e2e)', () => {
       staffId: owner.staff.id,
       status: 'confirmed',
       startTime: at(current.days ?? 5, '12:00'),
-      durationMinutes: current.durationMinutes ?? 120,
+      durationMinutes: current.durationMinutes,
     });
     const waitlist = await t.prisma.waitlistEntry.create({
       data: {
@@ -80,12 +80,12 @@ describe('Assistant waitlist (e2e)', () => {
     id: string;
     staffId: string | null;
     startTime: Date;
-    durationMinutes: number | null;
+    durationMinutes: number;
   }) => ({
     id: a.id,
     staffId: a.staffId,
     startTime: a.startTime,
-    durationMinutes: a.durationMinutes ?? 120,
+    durationMinutes: a.durationMinutes,
   });
 
   describe('WaitlistMatcherService (waitlist-matcher.test.ts)', () => {

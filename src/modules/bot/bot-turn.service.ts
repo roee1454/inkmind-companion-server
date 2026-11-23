@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { generateText, stepCountIs } from 'ai';
-import { toYmd, minutesToTime } from '../../common/time/date-utils.js';
+import { timeOfDay, toYmd } from '../../common/time/date-utils.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import {
   applyAnthropicCaching,
@@ -164,9 +164,7 @@ export class BotTurnService extends BotTurnRunner {
       const mappedActive = activeAppointments.map((a) => ({
         id: a.id,
         date: toYmd(a.startTime),
-        timeSlot: minutesToTime(
-          a.startTime.getHours() * 60 + a.startTime.getMinutes(),
-        ),
+        timeSlot: timeOfDay(a.startTime),
         artistName: a.staff?.name,
         kind: kindOf(a),
         tattooDescription: a.tattooDescription || undefined,

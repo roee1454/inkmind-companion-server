@@ -1,3 +1,4 @@
+import { ACTIVE_APPOINTMENT_STATUSES } from '../../common/domain/appointment-status.js';
 import { Injectable, Logger } from '@nestjs/common';
 import type { Conversation } from '../../generated/prisma/client.js';
 import type { ConversationState } from '../../generated/prisma/enums.js';
@@ -47,7 +48,7 @@ export class ConversationReconciler {
     const rows = await this.prisma.appointment.findMany({
       where: {
         customerId,
-        status: { in: ['pending', 'confirmed'] },
+        status: { in: ACTIVE_APPOINTMENT_STATUSES },
         startTime: { gte: new Date(now.getTime() - DAY_MS) },
       },
       select: { status: true, startTime: true },

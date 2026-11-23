@@ -1,8 +1,8 @@
+import { DEFAULT_APPOINTMENT_MINUTES } from '../../../common/domain/appointment-status.js';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import type { AuthUser } from '../../../common/auth/auth-user.js';
-import { toYmd } from '../../../common/time/date-utils.js';
-import { minutesToTimeString } from '../../../common/time/time-intervals.js';
+import { dateTimeLabel } from '../../../common/time/date-utils.js';
 import { PaymentMethod } from '../../../generated/prisma/enums.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
 import { kindOf } from '../../appointments/appointment.mapper.js';
@@ -24,9 +24,6 @@ const EXCEPTION_DIFF_ROW = {
   after:
     'מחוץ לשעות הפעילות הרגילות / ביום סגור — נקבע כהחרגה חד-פעמית לאחר אישור בעל/ת התור',
 };
-
-const dateTimeLabel = (d: Date) =>
-  `${toYmd(d)} ${minutesToTimeString(d.getHours() * 60 + d.getMinutes())}`;
 
 /**
  * The calendar's write tools. Everything goes through the same services the Companion uses
@@ -74,7 +71,7 @@ export class CalendarAssistantTools implements AssistantToolSet {
             appointment.staffId,
             newDate,
             newTimeSlot,
-            (appointment.durationMinutes || 120) / 60,
+            appointment.durationMinutes / 60,
             allowException,
             'יש לבחור מועד אחר.',
           );
@@ -134,7 +131,7 @@ export class CalendarAssistantTools implements AssistantToolSet {
             .int()
             .min(15)
             .max(720)
-            .default(120)
+            .default(DEFAULT_APPOINTMENT_MINUTES)
             .describe('משך התור בדקות'),
           tattooDescription: z
             .string()

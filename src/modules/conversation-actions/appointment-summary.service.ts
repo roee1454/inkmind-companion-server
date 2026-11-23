@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { domainError } from '../../common/errors/domain-error.js';
-import { toYmd, minutesToTime } from '../../common/time/date-utils.js';
+import { timeOfDay, toYmd } from '../../common/time/date-utils.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { Appointment } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
@@ -86,10 +86,8 @@ export class AppointmentSummaryService {
       tattooDescription: a.tattooDescription || '',
       staffName: a.staff?.name || null,
       date: toYmd(a.startTime),
-      timeSlot: minutesToTime(
-        a.startTime.getHours() * 60 + a.startTime.getMinutes(),
-      ),
-      durationMinutes: a.durationMinutes || (isSketch ? 30 : 120),
+      timeSlot: timeOfDay(a.startTime),
+      durationMinutes: a.durationMinutes,
       priceMinIls: pastSketch ? null : a.priceMin,
       priceMaxIls: pastSketch ? null : a.priceMax,
       depositAmount: a.depositAmount,

@@ -1,3 +1,4 @@
+import { isDepositSettled } from '../../common/domain/deposit.js';
 import { Injectable, Logger } from '@nestjs/common';
 import type {
   Appointment,
@@ -28,7 +29,7 @@ const FALLBACK_NAME = 'לקוח';
 export function buildEventInput(a: Row): CalendarEventInput {
   const name = a.customer.name || a.customerNameOverride || FALLBACK_NAME;
   const phone = a.customer.phone || a.customerPhoneOverride;
-  const durationMinutes = a.durationMinutes || 120;
+  const durationMinutes = a.durationMinutes;
   const price = a.priceMax ?? a.priceMin;
   const lines = [
     phone ? `טלפון: ${phone}` : null,
@@ -78,8 +79,10 @@ export class GoogleSyncService {
         },
       });
       if (!a) return;
-      const depositSettled =
-        a.payments.length > 0 || !(a.depositAmount && a.depositAmount > 0);
+      const depositSettled = isDepositSettled({
+        depositAmount: a.depositAmount,
+        depositPaid: a.payments.length > 0,
+      });
       if (a.staffId && a.status === 'confirmed' && depositSettled)
         await this.upsertEvent(a, a.staffId);
       else if (a.googleEventId && a.staffId)

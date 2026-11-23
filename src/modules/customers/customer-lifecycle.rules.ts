@@ -1,3 +1,4 @@
+import { isOpenProject } from '../../common/domain/project.js';
 import type { ProjectStage } from '../../generated/prisma/enums.js';
 
 // Copied from the old src/features/customers/utils/lifecycle.ts. Only the types and the import
@@ -29,7 +30,6 @@ const IN_MOTION: ProjectStage[] = [
   'booked',
   'in_progress',
 ];
-const CLOSED: ProjectStage[] = ['completed', 'lost'];
 
 function time(iso: string): number {
   return new Date(iso).getTime();
@@ -56,12 +56,12 @@ export function deriveCustomerLifecycle(
   const cameBack = projects.some(
     (p) =>
       p.sessionDates.length === 0 &&
-      !CLOSED.includes(p.stage) &&
+      isOpenProject(p) &&
       time(p.createdAt) > firstSession,
   );
   if (cameBack) return 'returning';
 
-  const hasOpenProject = projects.some((p) => !CLOSED.includes(p.stage));
+  const hasOpenProject = projects.some((p) => isOpenProject(p));
   const dormantSince = new Date(now);
   dormantSince.setMonth(dormantSince.getMonth() - dormantAfterMonths);
   if (!hasOpenProject && lastSession < dormantSince.getTime()) return 'dormant';

@@ -1,3 +1,4 @@
+import { ACTIVE_APPOINTMENT_STATUSES } from '../../common/domain/appointment-status.js';
 import { Injectable, Logger } from '@nestjs/common';
 import type { ConversationState } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
@@ -212,7 +213,7 @@ export class LifecycleAppointmentsService {
         ? (await this.prisma.appointment.count({
             where: {
               projectId: apt.projectId,
-              status: { in: ['pending', 'confirmed'] },
+              status: { in: ACTIVE_APPOINTMENT_STATUSES },
             },
           })) > 0
         : false;

@@ -1,6 +1,4 @@
-import { fromYmd } from '../../../common/time/date-utils.js';
-
-const HEBREW_DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+import { fromYmd, weekdayName } from '../../../common/time/date-utils.js';
 
 export const STUDIO_LOCATION_TEXT =
   'שוהם מרקט קומה מינוס אחת, יש חנייה בשפע במתחם INKMIND!';
@@ -14,7 +12,7 @@ export function formatHebrewDateDetails(
   timeSlot: string;
 } {
   const d = fromYmd(dateYmd);
-  const dayName = HEBREW_DAYS[d.getDay()] || 'ראשון';
+  const dayName = weekdayName(d.getDay());
   const day = d.getDate();
   const month = d.getMonth() + 1;
   const formattedDate = `${day}.${month}`;

@@ -1,7 +1,7 @@
+import { ACTIVE_APPOINTMENT_STATUSES } from '../../../common/domain/appointment-status.js';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { toYmd } from '../../../common/time/date-utils.js';
-import { minutesToTimeString } from '../../../common/time/time-intervals.js';
+import { timeOfDay, toYmd } from '../../../common/time/date-utils.js';
 import {
   PaymentKind,
   PaymentMethod,
@@ -38,7 +38,7 @@ export class PaymentsAssistantTools implements AssistantToolSet {
         async ({ fromDate, toDate }) => {
           const records = await this.prisma.appointment.findMany({
             where: {
-              status: { in: ['pending', 'confirmed'] },
+              status: { in: ACTIVE_APPOINTMENT_STATUSES },
               startTime: dayRange(fromDate, toDate),
               // No verified deposit in the ledger: this is what `deposit_paid = false` meant.
               payments: { none: { kind: 'deposit', status: 'verified' } },
@@ -53,9 +53,7 @@ export class PaymentsAssistantTools implements AssistantToolSet {
             projectId: item.projectId,
             projectTitle: item.project?.title || null,
             date: toYmd(item.startTime),
-            timeSlot: minutesToTimeString(
-              item.startTime.getHours() * 60 + item.startTime.getMinutes(),
-            ),
+            timeSlot: timeOfDay(item.startTime),
             depositAmount: item.depositAmount,
           }));
           return {

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
+import { billedTotal, collectedTotal } from '../../payments/revenue.rules.js';
 import { readTool, type AssistantToolSet } from '../assistant-tool.js';
 
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -22,11 +23,11 @@ export class AnalyticsAssistantTools implements AssistantToolSet {
           const [appointments, payments, deposits] = await Promise.all([
             this.prisma.appointment.findMany({
               where: { startTime: { gte: from, lte: to } },
-              select: { status: true, finalPrice: true },
+              select: { status: true, finalPrice: true, chargeWaived: true },
             }),
             this.prisma.payment.findMany({
               where: { status: 'verified', receivedAt: { gte: from, lte: to } },
-              select: { kind: true, amount: true },
+              select: { kind: true, amount: true, status: true },
             }),
             // The deposit comes from the ledger: there is no `deposit_paid` flag any more.
             this.prisma.payment.aggregate({
@@ -40,17 +41,12 @@ export class AnalyticsAssistantTools implements AssistantToolSet {
           ]);
 
           const countsByStatus: Record<string, number> = {};
-          let billedRevenueIls = 0;
           for (const item of appointments) {
             countsByStatus[item.status] =
               (countsByStatus[item.status] || 0) + 1;
-            if (item.status === 'completed' && item.finalPrice)
-              billedRevenueIls += item.finalPrice;
           }
-          const collectedRevenueIls = payments.reduce(
-            (sum, p) => sum + (p.kind === 'refund' ? -p.amount : p.amount),
-            0,
-          );
+          const billedRevenueIls = billedTotal(appointments);
+          const collectedRevenueIls = collectedTotal(payments);
           const resolved =
             (countsByStatus.completed || 0) + (countsByStatus.no_show || 0);
           const noShowRatePercent =

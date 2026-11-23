@@ -1,4 +1,5 @@
 import type { ConversationState } from '../../generated/prisma/enums.js';
+import { HOLD_FLOW_STATES } from './conversation-state.rules.js';
 import type { InboundFacts } from './inbound-routing.rules.js';
 
 /**
@@ -29,12 +30,6 @@ export interface DriftCorrection {
 /** A state younger than this is left alone: the flow that set it may still be finishing. */
 export const DRIFT_GRACE_MINUTES = 30;
 
-const HOLD_FLOW_STATES: ConversationState[] = [
-  'AWAIT_PRICE_OFFER',
-  'AWAIT_HEALTH_NOTICE',
-  'AWAIT_PAYMENT',
-  'AWAIT_FINAL_CONFIRMATION',
-];
 const BOOKING_STATES: ConversationState[] = [
   'WANTS_TO_BOOK',
   'COLLECTING_INFO',

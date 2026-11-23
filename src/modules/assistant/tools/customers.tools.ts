@@ -1,7 +1,7 @@
+import { isOpenProject } from '../../../common/domain/project.js';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { toYmd } from '../../../common/time/date-utils.js';
-import { minutesToTimeString } from '../../../common/time/time-intervals.js';
+import { timeOfDay, toYmd } from '../../../common/time/date-utils.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
 import { CustomerLifecycleService } from '../../customers/customer-lifecycle.service.js';
 import { conversationStateLabel } from '../../conversations/staff-attention.rules.js';
@@ -93,9 +93,7 @@ export class CustomersAssistantTools implements AssistantToolSet {
         this.prisma.conversation.findUnique({ where: { customerId } }),
       ]);
     const lifecycle = lifecycles.get(customerId) ?? 'lead';
-    const active = projects.find(
-      (p) => p.stage !== 'completed' && p.stage !== 'lost',
-    );
+    const active = projects.find(isOpenProject);
     const stageLabel = (stage: string) =>
       PROJECT_STAGE_LABELS[stage as keyof typeof PROJECT_STAGE_LABELS] || stage;
 
@@ -144,9 +142,7 @@ export class CustomersAssistantTools implements AssistantToolSet {
             kind,
             kindLabel: KIND_LABELS[kind] ?? kind,
             date: toYmd(a.startTime),
-            timeSlot: minutesToTimeString(
-              a.startTime.getHours() * 60 + a.startTime.getMinutes(),
-            ),
+            timeSlot: timeOfDay(a.startTime),
             status: a.status,
             tattooDescription: a.tattooDescription || null,
           };

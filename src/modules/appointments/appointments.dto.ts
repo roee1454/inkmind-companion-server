@@ -1,3 +1,4 @@
+import { DEFAULT_APPOINTMENT_MINUTES } from '../../common/domain/appointment-status.js';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import {
@@ -92,7 +93,12 @@ export const createAppointmentSchema = z.object({
   projectId: z.string().min(1).nullish(),
   staffId: z.string().min(1).nullish(),
   startTime: instant,
-  durationMinutes: z.number().int().min(5).max(1440).default(120),
+  durationMinutes: z
+    .number()
+    .int()
+    .min(5)
+    .max(1440)
+    .default(DEFAULT_APPOINTMENT_MINUTES),
   type: z.enum(AppointmentType).optional(),
   kind: z.enum(AppointmentKind).optional(),
   tattooDescription: z.string().max(2000).optional(),

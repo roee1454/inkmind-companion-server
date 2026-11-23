@@ -1,3 +1,4 @@
+import { ACTIVE_APPOINTMENT_STATUSES } from '../../common/domain/appointment-status.js';
 import { Injectable } from '@nestjs/common';
 import { isAdminRole, type AuthUser } from '../../common/auth/auth-user.js';
 import { domainError } from '../../common/errors/domain-error.js';
@@ -22,7 +23,7 @@ export class TimeBlocksService {
       .findMany({
         where: {
           staffId: block.staffId,
-          status: { in: ['pending', 'confirmed'] },
+          status: { in: ACTIVE_APPOINTMENT_STATUSES },
           startTime: { lt: block.endTime },
         },
         select: { startTime: true, durationMinutes: true },
@@ -31,7 +32,7 @@ export class TimeBlocksService {
         (rows) =>
           rows.filter(
             (a) =>
-              a.startTime.getTime() + (a.durationMinutes || 120) * 60_000 >
+              a.startTime.getTime() + a.durationMinutes * 60_000 >
               block.startTime.getTime(),
           ).length,
       );

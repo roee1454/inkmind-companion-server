@@ -1,16 +1,11 @@
+import { ACTIVE_APPOINTMENT_STATUSES } from '../../common/domain/appointment-status.js';
 import { Injectable } from '@nestjs/common';
 import { bookingLock } from '../../common/concurrency/keyed-lock.js';
-import {
-  addDays,
-  fromYmd,
-  minutesToTime,
-  toYmd,
-} from '../../common/time/date-utils.js';
+import { addDays, fromYmd, minutesOfDay, minutesToTime, timeOfDay, timeToMinutes, toYmd, weekdayName } from '../../common/time/date-utils.js';
 import {
   calculateFreeIntervals,
   checkSlotAvailability,
   findFittingSlots,
-  timeStringToMinutes,
   type TimeInterval,
 } from '../../common/time/time-intervals.js';
 import { parseWorkHours } from '../staff/staff.rules.js';
@@ -32,7 +27,6 @@ import { InquiryProjectService } from './inquiry-project.service.js';
 import type { CancelledBy } from '../../generated/prisma/enums.js';
 
 /** A booking that is pending or confirmed. */
-const ACTIVE = ['pending', 'confirmed'] as const;
 
 /** Local-time slot range (the old code's process-zone rule: the studio zone is the process zone). */
 function slotToRange(date: string, timeSlot: string, durationHours: number) {
@@ -125,7 +119,6 @@ export interface PastCustomerAppointmentsInfo {
   lastTattooDescription: string | null;
 }
 
-const DAYS_HEBREW = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 
 /**
  * Appointment operations of the WhatsApp bot. A bot turn has no staff session, so it cannot use the
@@ -200,7 +193,7 @@ export class BotAppointmentsService {
       this.prisma.appointment.findMany({
         where: {
           staffId,
-          status: { in: [...ACTIVE] },
+          status: { in: ACTIVE_APPOINTMENT_STATUSES },
           startTime: { gte: from, lte: to },
         },
         orderBy: { startTime: 'asc' },
@@ -242,7 +235,7 @@ export class BotAppointmentsService {
 
     const overlapsDb = candidates.some((item) => {
       const itemEnd = new Date(
-        item.startTime.getTime() + (item.durationMinutes || 120) * 60_000,
+        item.startTime.getTime() + item.durationMinutes * 60_000,
       );
       return start < itemEnd && end > item.startTime;
     });
@@ -255,7 +248,7 @@ export class BotAppointmentsService {
     const busy = await this.google
       .busyIntervals(staffId, date, known)
       .catch(() => []);
-    const reqStart = timeStringToMinutes(timeSlot);
+    const reqStart = timeToMinutes(timeSlot);
     const reqEnd = reqStart + Math.round(durationHours * 60);
     return busy.some((b) => reqStart < b.end && reqEnd > b.start);
   }
@@ -302,8 +295,8 @@ export class BotAppointmentsService {
     const dayWindows: TimeInterval[] = windows
       .filter((w) => w.dayOfWeek === dayOfWeek)
       .map((w) => ({
-        start: timeStringToMinutes(w.startTime),
-        end: timeStringToMinutes(w.endTime),
+        start: timeToMinutes(w.startTime),
+        end: timeToMinutes(w.endTime),
       }));
 
     if (dayWindows.length === 0) {
@@ -327,11 +320,10 @@ export class BotAppointmentsService {
     const appointments = await this.dayAppointments(staffId, dayStart, dayEnd);
 
     const busyIntervals: TimeInterval[] = appointments.map((appt) => {
-      const startMins =
-        appt.startTime.getHours() * 60 + appt.startTime.getMinutes();
+      const startMins = minutesOfDay(appt.startTime);
       return {
         start: startMins,
-        end: startMins + (appt.durationMinutes || 120),
+        end: startMins + appt.durationMinutes,
       };
     });
     const known = new Set(
@@ -344,7 +336,7 @@ export class BotAppointmentsService {
     );
 
     const freeIntervals = calculateFreeIntervals(dayWindows, busyIntervals);
-    const reqStartMins = timeStringToMinutes(timeSlot);
+    const reqStartMins = timeToMinutes(timeSlot);
     const reqDurMins = Math.round(durationHours * 60);
     const availability = checkSlotAvailability(
       freeIntervals,
@@ -405,7 +397,7 @@ export class BotAppointmentsService {
     const artistName = staff?.name || 'המקעקע';
     const windows = parseWorkHours(staff?.workHours);
     const formattedHours = windows.map((w) => ({
-      day: DAYS_HEBREW[w.dayOfWeek] || String(w.dayOfWeek),
+      day: weekdayName(w.dayOfWeek),
       startTime: w.startTime,
       endTime: w.endTime,
     }));
@@ -447,14 +439,14 @@ export class BotAppointmentsService {
 
     const availableDays: AvailableDaySlots[] = [];
     const todayStr = toYmd(new Date());
-    const nowMins = new Date().getHours() * 60 + new Date().getMinutes();
+    const nowMins = minutesOfDay(new Date());
     const durationMins = Math.round(durationHours * 60);
 
     for (let d = 0; d < days; d++) {
       const curDate = addDays(startDate, d);
       const dateStr = toYmd(curDate);
       const dayOfWeekIdx = curDate.getDay();
-      const dayName = DAYS_HEBREW[dayOfWeekIdx] || 'לא ידוע';
+      const dayName = weekdayName(dayOfWeekIdx);
 
       if (dateStr < todayStr) continue;
 
@@ -464,8 +456,8 @@ export class BotAppointmentsService {
       const dayWindows: TimeInterval[] = windows
         .filter((w) => w.dayOfWeek === dayOfWeekIdx)
         .map((w) => ({
-          start: timeStringToMinutes(w.startTime),
-          end: timeStringToMinutes(w.endTime),
+          start: timeToMinutes(w.startTime),
+          end: timeToMinutes(w.endTime),
         }));
 
       if (dayWindows.length === 0) continue;
@@ -474,8 +466,8 @@ export class BotAppointmentsService {
         .filter((r) => toYmd(r.startTime) === dateStr)
         .map((r) => {
           const start = r.startTime;
-          const dur = r.durationMinutes || 120;
-          const startMins = start.getHours() * 60 + start.getMinutes();
+          const dur = r.durationMinutes;
+          const startMins = minutesOfDay(start);
           return { start: startMins, end: startMins + dur };
         });
 
@@ -499,7 +491,7 @@ export class BotAppointmentsService {
       // Filter out past hours if checking today
       if (dateStr === todayStr) {
         daySlots = daySlots.filter(
-          (slot) => timeStringToMinutes(slot) > nowMins + 30,
+          (slot) => timeToMinutes(slot) > nowMins + 30,
         );
       }
 
@@ -513,8 +505,8 @@ export class BotAppointmentsService {
       const workingHoursRange = `${workStartStr}-${workEndStr}`;
 
       // Calculate span of available slots
-      const firstSlotMins = timeStringToMinutes(daySlots[0]!);
-      const lastSlotMins = timeStringToMinutes(daySlots[daySlots.length - 1]!);
+      const firstSlotMins = timeToMinutes(daySlots[0]!);
+      const lastSlotMins = timeToMinutes(daySlots[daySlots.length - 1]!);
       const spanMins = lastSlotMins - firstSlotMins;
 
       // Recommended slots: pick up to 3 well-distributed slots across the available span
@@ -528,9 +520,9 @@ export class BotAppointmentsService {
       const recommendedSlots: string[] = [];
 
       for (const slot of daySlots) {
-        const slotMins = timeStringToMinutes(slot);
+        const slotMins = timeToMinutes(slot);
         const tooClose = recommendedSlots.some((rec) => {
-          return Math.abs(slotMins - timeStringToMinutes(rec)) < minSpacingMins;
+          return Math.abs(slotMins - timeToMinutes(rec)) < minSpacingMins;
         });
         if (!tooClose) {
           recommendedSlots.push(slot);
@@ -757,7 +749,7 @@ export class BotAppointmentsService {
     const rows = await this.prisma.appointment.findMany({
       where: {
         customerId,
-        status: { in: [...ACTIVE] },
+        status: { in: ACTIVE_APPOINTMENT_STATUSES },
         startTime: { gte: threshold },
       },
       orderBy: { startTime: 'asc' },
@@ -833,7 +825,7 @@ export class BotAppointmentsService {
         id: before.id,
         staffId: before.staffId,
         startTime: before.startTime,
-        durationMinutes: before.durationMinutes || 120,
+        durationMinutes: before.durationMinutes,
       });
     }
   }
@@ -855,10 +847,8 @@ function blockEntry(seg: {
 function toScheduleEntry(item: Appointment): ScheduleEntry {
   return {
     date: toYmd(item.startTime),
-    timeSlot: minutesToTime(
-      item.startTime.getHours() * 60 + item.startTime.getMinutes(),
-    ),
-    durationHours: (item.durationMinutes || 120) / 60,
+    timeSlot: timeOfDay(item.startTime),
+    durationHours: item.durationMinutes / 60,
     status: item.status || 'pending',
   };
 }

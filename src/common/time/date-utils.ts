@@ -4,6 +4,22 @@
 // to UTC and can land on the previous day for anyone east of Greenwich (Asia/Jerusalem always is).
 // toYmd() reads the local fields directly instead.
 
+export const HEBREW_WEEKDAYS = [
+  'ראשון',
+  'שני',
+  'שלישי',
+  'רביעי',
+  'חמישי',
+  'שישי',
+  'שבת',
+];
+
+/** Hebrew name of a weekday, 0 = Sunday ('ראשון'); the number itself when out of range. */
+export function weekdayName(dayOfWeek: number): string {
+  return HEBREW_WEEKDAYS[dayOfWeek] ?? String(dayOfWeek);
+}
+
+/** Weekday written as it is in a sentence about a date: 'יום א׳' ... 'שבת'. */
 export const HEBREW_DAYS_LONG = [
   'יום א׳',
   'יום ב׳',
@@ -30,9 +46,31 @@ export function addDays(date: Date, days: number): Date {
   return next;
 }
 
+/** Minutes from midnight to 'HH:MM'. */
 export function minutesToTime(minutes: number): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+}
+
+/** 'HH:MM' to minutes from midnight. */
+export function timeToMinutes(hhmm: string): number {
+  const [h = 0, m = 0] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+}
+
+/** Minutes from local midnight of a date. */
+export function minutesOfDay(date: Date): number {
+  return date.getHours() * 60 + date.getMinutes();
+}
+
+/** The local wall-clock time of a date as 'HH:MM'. */
+export function timeOfDay(date: Date): string {
+  return minutesToTime(minutesOfDay(date));
+}
+
+/** Local 'YYYY-MM-DD HH:MM' of a date. */
+export function dateTimeLabel(date: Date): string {
+  return `${toYmd(date)} ${timeOfDay(date)}`;
 }
 
 /** Formats duration in minutes into natural Hebrew for customers and appointments.

@@ -6,6 +6,8 @@ import type {
   PaymentStatus,
 } from '../../generated/prisma/enums.js';
 
+import { billedTotal, verifiedTotals } from './revenue.rules.js';
+
 export interface LedgerPayment {
   id: string;
   appointmentId: string | null;
@@ -37,9 +39,6 @@ export interface ProjectBalance {
   credit: number;
 }
 
-const sum = (values: number[]): number =>
-  values.reduce((total, value) => total + value, 0);
-
 /**
  * What a project stands at: the final prices of its completed sessions against the money received.
  * Only verified payments count (a receipt still awaiting verification, a rejected or a voided one
@@ -50,18 +49,8 @@ export function computeProjectBalance(
   appointments: LedgerAppointment[],
   payments: LedgerPayment[],
 ): ProjectBalance {
-  const billed = sum(
-    appointments
-      .filter((a) => a.status === 'completed' && !a.chargeWaived)
-      .map((a) => a.finalPrice ?? 0),
-  );
-  const verified = payments.filter((p) => p.status === 'verified');
-  const paid = sum(
-    verified.filter((p) => p.kind !== 'refund').map((p) => p.amount),
-  );
-  const refunded = sum(
-    verified.filter((p) => p.kind === 'refund').map((p) => p.amount),
-  );
+  const billed = billedTotal(appointments);
+  const { paid, refunded } = verifiedTotals(payments);
   const net = paid - refunded;
   return {
     billed,

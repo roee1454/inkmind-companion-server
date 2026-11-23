@@ -1,3 +1,4 @@
+import { minutesToTime } from './date-utils.js';
 /**
  * Core mathematical time-interval engine.
  *
@@ -56,23 +57,6 @@ export function calculateFreeIntervals(
 }
 
 /**
- * Converts minutes from midnight to HH:MM formatted string.
- */
-export function minutesToTimeString(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-}
-
-/**
- * Converts HH:MM formatted string to minutes from midnight.
- */
-export function timeStringToMinutes(hhmm: string): number {
-  const [h = 0, m = 0] = hhmm.split(':').map(Number);
-  return h * 60 + m;
-}
-
-/**
  * Finds all valid starting slot times (in HH:MM) where an appointment of durationMins fits.
  */
 export function findFittingSlots(
@@ -84,7 +68,7 @@ export function findFittingSlots(
 
   for (const free of freeIntervals) {
     for (let m = free.start; m + durationMins <= free.end; m += stepMins) {
-      slots.push(minutesToTimeString(m));
+      slots.push(minutesToTime(m));
     }
   }
 

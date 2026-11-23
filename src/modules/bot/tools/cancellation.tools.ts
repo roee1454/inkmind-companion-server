@@ -1,6 +1,7 @@
+import { hasDeposit } from '../../../common/domain/deposit.js';
 import { z } from 'zod';
 import { Prisma } from '../../../generated/prisma/client.js';
-import { minutesToTime } from '../../../common/time/date-utils.js';
+import { timeOfDay } from '../../../common/time/date-utils.js';
 import { stateAfterCancellation } from '../../conversation-state/after-cancellation.rules.js';
 import { conversationLink } from '../../notifications/notifications.rules.js';
 import {
@@ -50,7 +51,7 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
       .map((a, idx) => {
         const typeLabel = a.type === 'sketch' ? 'פגישת סקיצה' : 'קעקוע';
         const staffName = a.staff?.name || 'המקעקע';
-        return `${idx + 1}. [מזהה: ${a.id}] ${typeLabel} בתאריך ${a.startTime.toLocaleDateString('he-IL')} בשעה ${minutesToTime(a.startTime.getHours() * 60 + a.startTime.getMinutes())} אצל ${staffName}`;
+        return `${idx + 1}. [מזהה: ${a.id}] ${typeLabel} בתאריך ${a.startTime.toLocaleDateString('he-IL')} בשעה ${timeOfDay(a.startTime)} אצל ${staffName}`;
       })
       .join('\n');
 
@@ -158,7 +159,7 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
         const hoursUntil =
           (appointment.startTime.getTime() - Date.now()) / (60 * 60 * 1000);
         const hasPaidDeposit =
-          appointment.depositPaid && (appointment.depositAmount ?? 0) > 0;
+          appointment.depositPaid && hasDeposit(appointment);
         const depositPolicyLine = hasPaidDeposit
           ? BOT_DEPOSIT_FOLLOW_UP_INSTRUCTION
           : '';

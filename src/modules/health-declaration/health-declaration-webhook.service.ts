@@ -1,14 +1,11 @@
+import { hasDeposit } from '../../common/domain/deposit.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { HttpException } from '@nestjs/common';
 import {
   extractPhoneCandidates,
   toCanonicalE164Phone,
 } from '../../common/phone/phone.js';
-import {
-  formatDurationHebrew,
-  HEBREW_DAYS_LONG,
-} from '../../common/time/date-utils.js';
-import { minutesToTimeString } from '../../common/time/time-intervals.js';
+import { HEBREW_DAYS_LONG, formatDurationHebrew, timeOfDay } from '../../common/time/date-utils.js';
 import type {
   Appointment,
   Conversation,
@@ -239,8 +236,7 @@ export class HealthDeclarationWebhookService {
     payload: NormalizedHealthPayload,
   ) {
     const isFreeSketch =
-      appointment.type === 'sketch' &&
-      !(appointment.depositAmount && appointment.depositAmount > 0);
+      appointment.type === 'sketch' && !hasDeposit(appointment);
     let current = appointment;
     if (isFreeSketch) {
       await this.prisma.$transaction((tx) =>
@@ -355,7 +351,7 @@ export class HealthDeclarationWebhookService {
     isFreeSketch: boolean,
   ): Promise<string[]> {
     const start = appointment.startTime;
-    const whenLine = `🗓 מועד: יום ${HEBREW_DAYS_LONG[start.getDay()] || 'ראשון'}, ${start.getDate()}.${start.getMonth() + 1} בשעה ${minutesToTimeString(start.getHours() * 60 + start.getMinutes())}${appointment.staff ? ` אצל ${appointment.staff.name}` : ''}`;
+    const whenLine = `🗓 מועד: ${HEBREW_DAYS_LONG[start.getDay()]}, ${start.getDate()}.${start.getMonth() + 1} בשעה ${timeOfDay(start)}${appointment.staff ? ` אצל ${appointment.staff.name}` : ''}`;
     if (isFreeSketch)
       return [
         [
@@ -375,7 +371,7 @@ export class HealthDeclarationWebhookService {
     const durationLabel =
       appointment.type === 'sketch'
         ? 'עד שעה'
-        : formatDurationHebrew(appointment.durationMinutes || 120);
+        : formatDurationHebrew(appointment.durationMinutes);
     const { priceMin, priceMax } = appointment;
     const priceRange =
       priceMin && priceMax

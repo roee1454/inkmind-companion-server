@@ -1,12 +1,5 @@
 import type { ConversationState } from '../../generated/prisma/enums.js';
-
-/** A booking flow waiting on its own hold: pricing, health notice, payment, final confirmation. */
-const HOLD_FLOW_STATES: ConversationState[] = [
-  'AWAIT_PRICE_OFFER',
-  'AWAIT_HEALTH_NOTICE',
-  'AWAIT_PAYMENT',
-  'AWAIT_FINAL_CONFIRMATION',
-];
+import { HOLD_FLOW_STATES } from './conversation-state.rules.js';
 
 /**
  * Where the conversation goes after one of the customer's appointments is cancelled — only when the
