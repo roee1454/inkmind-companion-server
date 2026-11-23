@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { isAdminRole, type AuthUser } from '../../common/auth/auth-user.js';
 import { domainError } from '../../common/errors/domain-error.js';
+import { ConversationAdvanceService } from '../conversation-state/conversation-advance.service.js';
+import { ConversationReconciler } from '../conversation-state/conversation-reconciler.service.js';
 import { EventsService } from '../../infra/events/events.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import {
@@ -23,6 +25,8 @@ export class PaymentsService {
     private readonly stage: ProjectStageService,
     private readonly policy: ProjectPolicyService,
     private readonly events: EventsService,
+    private readonly advance: ConversationAdvanceService,
+    private readonly reconciler: ConversationReconciler,
   ) {}
 
   async finance(projectId: string): Promise<ProjectFinanceDto> {
@@ -166,8 +170,10 @@ export class PaymentsService {
       }
       return appointment;
     });
-    // P4 (state machine): the customer's conversation advances after a closed session, and is
-    // reconciled with the calendar, here.
+    // The customer's conversation advances after a closed session (or stays, if it is about something
+    // else) and follows the calendar.
+    await this.advance.afterClosedSession(closed, now);
+    await this.reconciler.reconcileCustomer(closed.customerId, now);
     this.events.emit({ type: 'appointment.updated', appointmentId });
     this.events.emit({
       type: 'customer.updated',

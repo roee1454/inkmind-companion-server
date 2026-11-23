@@ -235,6 +235,12 @@ describe('Bot calendar policy (e2e)', () => {
             status: 'verified',
           },
         });
+      // The conversation already exists, with what the customer told so far.
+      await makeConversation(t, customer.id, {
+        status: 'bot_active',
+        state,
+        tattooInfo: { designDescription: 'דרקון' },
+      });
       const result = await turn(state, 'request_cancel', {}, customer.id);
       return {
         ...result,
@@ -258,6 +264,8 @@ describe('Bot calendar policy (e2e)', () => {
       expect(seen).toContain('ההחזקה הזמנית שוחררה בהצלחה');
       expect(seen).not.toContain('מקדמה');
       expect(conversation.state).toBe('COLLECTING_INFO');
+      // Bug 44: back to collecting, from scratch.
+      expect(conversation.tattooInfo).toBeNull();
     });
 
     it('a confirmed appointment under the cutoff goes to a person, who rules on the deposit', async () => {

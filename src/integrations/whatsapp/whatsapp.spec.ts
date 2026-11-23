@@ -4,6 +4,7 @@ import {
   ERROR_REENGAGEMENT_REQUIRED,
   WhatsAppApiError,
   createWhatsAppClient,
+  isRetryableError,
 } from './whatsapp.client.js';
 
 describe('normalizePhoneNumber', () => {
@@ -250,5 +251,243 @@ describe('createWhatsAppClient error mapping', () => {
     await expect(
       client.sendText({ to: '+1', body: 'hi' }),
     ).rejects.toBeInstanceOf(WhatsAppApiError);
+  });
+});
+
+/** Ported from cluster7-whatsapp-media.test.ts (bugs 50, 35, 31). */
+describe('WhatsApp client: templates, retries and reactions', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const creds = { phoneNumberId: 'PN_TEST', accessToken: 'TOKEN_123' };
+
+  it('bug 50: sendTemplate builds a valid Graph API template payload', async () => {
+    let captured: unknown = null;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: { body: string }) => {
+        captured = JSON.parse(init.body);
+        return new Response(
+          JSON.stringify({ messages: [{ id: 'wamid.TEMPLATE_123' }] }),
+          { status: 200 },
+        );
+      }),
+    );
+    const components = [
+      {
+        type: 'body' as const,
+        parameters: [
+          { type: 'text' as const, text: 'דניאל' },
+          { type: 'text' as const, text: 'יום שלישי 24/10' },
+        ],
+      },
+    ];
+    const res = await createWhatsAppClient(creds).sendTemplate({
+      to: '972501234567',
+      templateName: 'appointment_reminder_3d',
+      languageCode: 'he',
+      components,
+    });
+    expect(res.wamid).toBe('wamid.TEMPLATE_123');
+    expect(captured).toMatchObject({
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: '972501234567',
+      type: 'template',
+      template: {
+        name: 'appointment_reminder_3d',
+        language: { code: 'he' },
+        components,
+      },
+    });
+  });
+
+  it('bug 35: retries a transient 500 with backoff and succeeds on a later attempt', async () => {
+    let attempts = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        attempts++;
+        return attempts < 3
+          ? new Response('Internal Server Error', { status: 500 })
+          : new Response(
+              JSON.stringify({ messages: [{ id: 'wamid.RETRY_SUCCESS' }] }),
+              { status: 200 },
+            );
+      }),
+    );
+    const client = createWhatsAppClient(creds, { retryDelays: [1, 1, 1] });
+    const res = await client.sendText({
+      to: '972501234567',
+      body: 'בדיקת רשת',
+    });
+    expect(res.wamid).toBe('wamid.RETRY_SUCCESS');
+    expect(attempts).toBe(3);
+  });
+
+  it('bug 35: does not retry a permanent client error such as the closed 24 h window', async () => {
+    let attempts = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        attempts++;
+        return new Response(
+          JSON.stringify({
+            error: {
+              message: 'Message sent outside 24 hours window',
+              code: ERROR_REENGAGEMENT_REQUIRED,
+              type: 'OAuthException',
+            },
+          }),
+          { status: 400 },
+        );
+      }),
+    );
+    const client = createWhatsAppClient(creds, { retryDelays: [1, 1, 1] });
+    await expect(
+      client.sendText({ to: '972501234567', body: 'שלום' }),
+    ).rejects.toThrow(WhatsAppApiError);
+    expect(attempts).toBe(1);
+  });
+
+  it('isRetryableError: 5xx, 429 and network failures retry; 4xx do not', () => {
+    expect(isRetryableError(new WhatsAppApiError('500', 500, null, 500))).toBe(
+      true,
+    );
+    expect(isRetryableError(new WhatsAppApiError('429', 429, null, 429))).toBe(
+      true,
+    );
+    expect(isRetryableError(new TypeError('fetch failed'))).toBe(true);
+    expect(
+      isRetryableError(
+        new WhatsAppApiError('Window closed', 131047, null, 400),
+      ),
+    ).toBe(false);
+    expect(
+      isRetryableError(
+        new WhatsAppApiError('Invalid parameter', 100, null, 400),
+      ),
+    ).toBe(false);
+  });
+
+  const reactionPayload = (id: string, emoji: string) => ({
+    object: 'whatsapp_business_account',
+    entry: [
+      {
+        id: '12345',
+        changes: [
+          {
+            field: 'messages',
+            value: {
+              messaging_product: 'whatsapp',
+              metadata: {
+                display_phone_number: '123',
+                phone_number_id: 'PN_TEST',
+              },
+              contacts: [{ profile: { name: 'שירה' }, wa_id: '972541112233' }],
+              messages: [
+                {
+                  from: '972541112233',
+                  id,
+                  timestamp: '1700000000',
+                  type: 'reaction',
+                  reaction: { message_id: 'wamid.TARGET_BOT_MSG', emoji },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  });
+
+  it('bug 31: a reaction is a message of its own that points at the message it reacts to', () => {
+    const events = parseWebhookPayload(
+      reactionPayload('wamid.REACTION_1', '❤️'),
+    );
+    expect(events).toHaveLength(1);
+    const e = events[0]!;
+    expect(e.kind).toBe('message');
+    if (e.kind === 'message')
+      expect(e.message).toMatchObject({
+        type: 'reaction',
+        body: '❤️',
+        replyToWamid: 'wamid.TARGET_BOT_MSG',
+      });
+  });
+
+  it('bug 31: removing a reaction arrives with an empty body', () => {
+    const e = parseWebhookPayload(
+      reactionPayload('wamid.REACTION_REMOVE', ''),
+    )[0]!;
+    if (e.kind === 'message')
+      expect(e.message).toMatchObject({ type: 'reaction', body: '' });
+  });
+
+  it('getApprovedTemplates asks Graph for approved templates and drops the rest', async () => {
+    let calledUrl = '';
+    let auth = '';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async (url: string, init: { headers: { Authorization: string } }) => {
+          calledUrl = url;
+          auth = init.headers.Authorization;
+          return new Response(
+            JSON.stringify({
+              data: [
+                {
+                  id: '1',
+                  name: 'tpl_approved_1',
+                  status: 'APPROVED',
+                  category: 'UTILITY',
+                  language: 'he',
+                },
+                {
+                  id: '2',
+                  name: 'tpl_pending',
+                  status: 'PENDING',
+                  category: 'UTILITY',
+                  language: 'he',
+                },
+                {
+                  id: '3',
+                  name: 'tpl_approved_2',
+                  status: 'APPROVED',
+                  category: 'MARKETING',
+                  language: 'en_US',
+                },
+                {
+                  id: '4',
+                  name: 'tpl_rejected',
+                  status: 'REJECTED',
+                  category: 'UTILITY',
+                  language: 'he',
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        },
+      ),
+    );
+    const templates = await createWhatsAppClient({
+      ...creds,
+      businessAccountId: 'WABA_456',
+    }).getApprovedTemplates();
+    expect(calledUrl).toContain(
+      'https://graph.facebook.com/v21.0/WABA_456/message_templates?status=APPROVED',
+    );
+    expect(auth).toBe('Bearer TOKEN_123');
+    expect(templates.map((t) => t.name)).toEqual([
+      'tpl_approved_1',
+      'tpl_approved_2',
+    ]);
+  });
+
+  it('getApprovedTemplates says what is missing when there is no business account id', async () => {
+    await expect(
+      createWhatsAppClient(creds).getApprovedTemplates(),
+    ).rejects.toThrow(
+      'חסר מזהה חשבון עסקי (WHATSAPP_BUSINESS_ACCOUNT_ID) למשיכת תבניות.',
+    );
   });
 });

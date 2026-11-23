@@ -21,7 +21,7 @@ tests/features/calendar/appointment-visual.test.ts	companion	card visuals are UI
 tests/features/calendar/calendar-view.test.ts	companion	calendar grid is UI
 tests/features/calendar/date-utils.test.ts	companion	calendar grid date helpers are UI; the API carries ISO instants
 tests/features/calendar/overlap-layout.test.ts	companion	column layout of overlapping cards is UI
-tests/features/calendar/price-quote.test.ts	pending:P4	quoteTargetState belongs to the price quote and state machine
+tests/features/calendar/price-quote.test.ts	ported	src/modules/conversation-actions/price-quote.rules.spec.ts
 tests/features/calendar/project-position.test.ts	ported	project-position.rules.spec.ts; appointmentKindLabel is a UI label (companion)
 tests/features/calendar/server/bot-appointments.test.ts	ported	test/bot-appointments.e2e-spec.ts (real dates and Postgres instead of fake timers and PocketBase mocks)
 tests/features/calendar/server/calendar-disconnect.test.ts	pending:P5	Google Calendar disconnect
@@ -30,20 +30,20 @@ tests/features/calendar/server/cluster5-calendar-policy.test.ts	ported	test/bot-
 tests/features/calendar/server/multi-appointment-scoping.test.ts	ported	test/bot-security.e2e-spec.ts (hold media scoping) and conversation-actions e2e (summary)
 tests/features/calendar/server/sketch-consultation.test.ts	ported	test/sketch-consultation.e2e-spec.ts; "heal an untyped appointment from its description or duration" is dropped: type is never empty now, the P6 migration infers it for old rows
 tests/features/calendar/staff-schedule.test.ts	companion	schedule rows are UI
-tests/features/calendar/utils/follow-up.test.ts	pending:P4	follow-up messages of the bot and lifecycle
+tests/features/calendar/utils/follow-up.test.ts	companion	form prefill of a follow-up appointment from an appointment row: client logic
 tests/features/calendar/utils/price-quote-message.test.ts	ported	appointments/price-quote-message.spec.ts
-tests/features/conversations/conversations-redesign.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/conversations/server/cluster6-state-machine-sync.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/conversations/server/cluster7-whatsapp-media.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/conversations/server/health-declaration-actions.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/conversations/conversations-redesign.test.ts	ported	labels and action buttons: staff-attention.rules.spec.ts; phone and templates: phone.spec.ts, templates.rules.spec.ts; the 24 h display, typing indicator, date separators and the new-contact form check are the Companion
+tests/features/conversations/server/cluster6-state-machine-sync.test.ts	ported	transitions: conversation-state.rules.spec.ts; start_booking, join_waitlist, cancelled hold: bot-state-tools and bot-calendar-policy e2e; prompt injection: prompts.spec.ts; the stalled-conversation nudge is the lifecycle runner, pending:P5
+tests/features/conversations/server/cluster7-whatsapp-media.test.ts	ported	client (template payload, retries, reactions, approved templates): whatsapp.spec.ts; Whisper: groq-whisper.spec.ts; template parameters: templates.rules.spec.ts; media classes: inbound-media.rules.spec.ts; phone lock: whatsapp-webhook e2e; the template fallback at 131047 belongs to the lifecycle sender, pending:P5
+tests/features/conversations/server/health-declaration-actions.test.ts	ported	test/conversation-actions.e2e-spec.ts (the health declaration)
 tests/features/conversations/server/realtime-and-notifications.test.ts	dropped	tested the PocketBase session pipeline and browser client; replaced by test/events.e2e-spec.ts and the auth tests
-tests/features/conversations/server/resume-bot.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/conversations/server/returning-customer-flow.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/conversations/server/resume-bot.test.ts	ported	test/conversation-actions.e2e-spec.ts (handing back to the bot); the signed-in check is the global guard (auth e2e)
+tests/features/conversations/server/returning-customer-flow.test.ts	ported	validity: src/modules/health-declaration/validity.spec.ts; prompts: prompts.spec.ts; auto-completing past appointments is the lifecycle runner, pending:P5
 tests/features/conversations/server/state-machine.test.ts	ported	conversation-state.rules.spec.ts and test/conversation-state.e2e-spec.ts
-tests/features/conversations/server/webhook-notifications.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/conversations/thread-action.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/conversations/server/webhook-notifications.test.ts	ported	test/whatsapp-webhook.e2e-spec.ts (one message, one notification)
+tests/features/conversations/thread-action.test.ts	companion	which action the thread shows: client logic on top of staff-attention.rules
 tests/features/conversations/utils/after-cancellation.test.ts	ported	conversation-state/after-cancellation.rules.spec.ts
-tests/features/conversations/utils/format.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/conversations/utils/format.test.ts	companion	display formatting
 tests/features/conversations/utils/inbound-routing.test.ts	ported	conversation-state/inbound-routing.rules.spec.ts
 tests/features/conversations/utils/state-drift.test.ts	ported	conversation-state/state-drift.rules.spec.ts
 tests/features/customers/customer-list.test.ts	ported	search and name sort in customers.rules.spec.ts and test/customers.e2e-spec.ts; summarizeCustomerProjects and lifecycleCounts are client-side aggregation (companion)
@@ -97,27 +97,27 @@ tests/features/settings/system/system-tab.test.ts	dropped	backups are handled by
 tests/features/settings/team/team-tab.test.ts	ported	schemas in staff.dto.spec.ts and auth.dto.spec.ts; invite URL in app-links.service.spec.ts; summarizeWorkingHours is UI (companion)
 tests/hooks/useDebounce.test.ts	companion	UI component or hook test
 tests/hooks/useDragToDismiss.test.ts	companion	UI component or hook test
-tests/integration/after-appointment.test.ts	pending:P4	PocketBase integration test; port against Postgres
+tests/integration/after-appointment.test.ts	ported	test/conversation-calendar-sync.e2e-spec.ts
 tests/integration/appointment-lifecycle.test.ts	ported	"status changes" and "rescheduling" in test/appointments.e2e-spec.ts
-tests/integration/booking-scope.test.ts	pending:P4	PocketBase integration test; port against Postgres
+tests/integration/booking-scope.test.ts	ported	test/bot-projects.e2e-spec.ts
 tests/integration/conversation-preview.test.ts	ported	conversation-preview.rules.spec.ts and the recording tests in test/conversations.e2e-spec.ts
-tests/integration/conversation-state.test.ts	pending:P4	PocketBase integration test; port against Postgres
+tests/integration/conversation-state.test.ts	ported	test/conversation-state.e2e-spec.ts
 tests/integration/data-integrity.test.ts	ported	test/database.e2e-spec.ts (customer, appointment, conversation deletes, outbox, waitlist, rollback); staff and last owner in test/staff.e2e-spec.ts
 tests/integration/delete-entity.test.ts	ported	preview and delete in test/database.e2e-spec.ts; the outbox drain (backoff, retries) is P5
 tests/integration/inbound-routing.test.ts	ported	test/whatsapp-webhook.e2e-spec.ts (routing after a finished booking)
 tests/integration/lifecycle.test.ts	pending:P5	PocketBase integration test; port against Postgres
 tests/integration/payments.test.ts	ported	test/payments.e2e-spec.ts and the deposit ledger case in test/appointments.e2e-spec.ts
-tests/integration/project-booking.test.ts	pending:P4	bot holds into inquiry projects
+tests/integration/project-booking.test.ts	ported	test/bot-projects.e2e-spec.ts and conversation-calendar-sync.e2e-spec.ts (the no-show cases)
 tests/integration/project-lifecycle.test.ts	pending:P5	PocketBase integration test; port against Postgres
 tests/integration/project-milestones.test.ts	ported	"milestones" in test/projects.e2e-spec.ts
 tests/integration/project-nps.test.ts	pending:P5	PocketBase integration test; port against Postgres
 tests/integration/project-panel.test.ts	ported	"panel" and "lists" in test/projects.e2e-spec.ts
 tests/integration/project-policy.test.ts	ported	test/settings.e2e-spec.ts (round trip, defaults, invalid option)
-tests/integration/project-prompt-context.test.ts	pending:P4	PocketBase integration test; port against Postgres
+tests/integration/project-prompt-context.test.ts	ported	test/bot-projects.e2e-spec.ts
 tests/integration/project-stage.test.ts	ported	"stage" in test/projects.e2e-spec.ts and the re-derive on delete in test/database.e2e-spec.ts
 tests/integration/projects-backfill.test.ts	pending:P6	PocketBase integration test; port against Postgres
 tests/integration/projects.test.ts	ported	"booking" in test/appointments.e2e-spec.ts, "changing the customer" and the project delete cascade in test/database.e2e-spec.ts
-tests/integration/reconciler.test.ts	pending:P4	PocketBase integration test; port against Postgres
+tests/integration/reconciler.test.ts	ported	test/conversation-calendar-sync.e2e-spec.ts (plan, apply, the grace period, right after a calendar change); the dry-run plan of the lifecycle tick is pending:P5
 tests/integration/setup/env.setup.ts	dropped	PocketBase test process; replaced by test/global-setup.ts
 tests/integration/setup/hooks/zz_test_failpoints.pb.js	dropped	failpoints replaced by temporary CHECK constraints in the rollback tests
 tests/integration/setup/pocketbase-process.ts	dropped	PocketBase test process; replaced by test/global-setup.ts

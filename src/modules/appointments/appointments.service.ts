@@ -11,6 +11,8 @@ import { EventsService } from '../../infra/events/events.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { SettingsService } from '../settings/settings.service.js';
+import { ConversationAdvanceService } from '../conversation-state/conversation-advance.service.js';
+import { ConversationReconciler } from '../conversation-state/conversation-reconciler.service.js';
 import {
   buildProjectContext,
   toAppointmentDto,
@@ -49,6 +51,8 @@ export class AppointmentsService {
     private readonly events: EventsService,
     private readonly notifications: NotificationsService,
     private readonly settings: SettingsService,
+    private readonly advance: ConversationAdvanceService,
+    private readonly reconciler: ConversationReconciler,
   ) {}
 
   async list(query: AppointmentsQueryDto): Promise<AppointmentDto[]> {
@@ -116,7 +120,7 @@ export class AppointmentsService {
       ),
     );
     // P5 (Google Calendar): the appointment is pushed to the artist's calendar here.
-    // P4 (state machine): the customer's conversation is reconciled with the calendar here.
+    await this.reconciler.reconcileCustomer(created.customerId);
     const { timezone } = await this.settings.get();
     await this.notifications.create({
       title: 'נקבע תור חדש',
@@ -169,9 +173,15 @@ export class AppointmentsService {
       });
       // P5 (waitlist matcher): the freed slot is offered to waiting customers here.
     }
+    // A manual no-show or finished consultation moves the conversation only if it is waiting for this
+    // appointment; whatever else changed (confirmed, cancelled, moved), the conversation follows the
+    // calendar now.
+    if (dto.status === 'no_show' || dto.status === 'completed')
+      await this.advance.afterManualStatus(after, dto.status);
+    await this.reconciler.reconcileCustomer(before.customerId);
+    if (after.customerId !== before.customerId)
+      await this.reconciler.reconcileCustomer(after.customerId);
     // P5 (Google Calendar): the change is pushed to the artist's calendar here.
-    // P4 (state machine): a no_show or completed consultation moves the waiting conversation, and
-    // the conversation is reconciled with the calendar, here.
     await this.notifications.create({
       title: 'עדכון תור',
       message:

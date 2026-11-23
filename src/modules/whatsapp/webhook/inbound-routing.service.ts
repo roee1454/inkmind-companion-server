@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { AppointmentKind } from '../../../generated/prisma/enums.js';
 import { Prisma, type Conversation } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
+import { ConversationFactsLoader } from '../../conversation-state/conversation-facts.loader.js';
 import { ConversationStateService } from '../../conversation-state/conversation-state.service.js';
 import { toConversationState } from '../../conversation-state/conversation-state.rules.js';
 import {
@@ -22,42 +23,16 @@ export class InboundRoutingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly machine: ConversationStateService,
+    private readonly facts: ConversationFactsLoader,
   ) {}
 
   /** The facts the decision rests on, for one conversation. */
-  async loadFacts(
+  loadFacts(
     conversation: Conversation,
     hasUpcomingAppointment: boolean,
     now: Date,
   ): Promise<InboundFacts> {
-    const projectId = conversation.activeProjectId;
-    const [project, lastFinished, enteredAt] = await Promise.all([
-      projectId
-        ? this.prisma.project.findUnique({ where: { id: projectId } })
-        : null,
-      projectId
-        ? this.prisma.appointment.findFirst({
-            where: {
-              projectId,
-              startTime: { lte: now },
-              status: { in: ['completed', 'confirmed'] },
-            },
-            orderBy: { startTime: 'desc' },
-            select: { kind: true, type: true },
-          })
-        : null,
-      this.machine.stateEnteredAt(conversation.id),
-    ]);
-    return {
-      hasUpcomingAppointment,
-      activeProject: project
-        ? {
-            closed: Boolean(project.lostAt || project.completedAt),
-            lastFinishedKind: lastFinished ? kindOf(lastFinished) : null,
-          }
-        : null,
-      stateEnteredAt: enteredAt?.toISOString() ?? null,
-    };
+    return this.facts.load(conversation, hasUpcomingAppointment, now);
   }
 
   /** Decides and applies. `conversation` is refreshed in place for the rest of the webhook and the bot turn. */

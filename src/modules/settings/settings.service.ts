@@ -14,7 +14,9 @@ export class SettingsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async get(): Promise<Settings> {
-    const existing = await this.prisma.settings.findUnique({
+    // `findFirst`, not `findUnique`: Prisma batches `findUnique` calls made in the same tick into one query
+    // with `in`, which a boolean unique column cannot take, so two parallel reads (`Promise.all`) failed.
+    const existing = await this.prisma.settings.findFirst({
       where: { singleton: true },
     });
     if (existing) return existing;
@@ -23,7 +25,7 @@ export class SettingsService {
     } catch (error) {
       // Two first reads at once: the loser finds the winner's row.
       if (isUniqueViolation(error))
-        return this.prisma.settings.findUniqueOrThrow({
+        return this.prisma.settings.findFirstOrThrow({
           where: { singleton: true },
         });
       throw error;

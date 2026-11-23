@@ -1,3 +1,4 @@
+import { SettingsService } from '../src/modules/settings/settings.service.js';
 import { DEFAULT_PROJECT_POLICY } from '../src/modules/settings/project-policy/project-policy.rules.js';
 import { ProjectPolicyService } from '../src/modules/settings/project-policy/project-policy.service.js';
 import { jpegImage, pngImage, svgImage } from './helpers/images.js';
@@ -60,6 +61,19 @@ describe('Settings (e2e)', () => {
         get('project-policy'),
       ]);
       expect(await t.prisma.settings.count()).toBe(1);
+    });
+
+    it('reads fine when several reads of an existing row happen in the same tick', async () => {
+      // Prisma batches `findUnique` calls of one tick into a query with `in`, which a boolean unique column
+      // cannot take: a bot turn loads settings in parallel, and its project context used to come back empty.
+      const settings = t.app.get(SettingsService);
+      await settings.get();
+      const rows = await Promise.all([
+        settings.get(),
+        settings.get(),
+        settings.get(),
+      ]);
+      expect(rows.every((r) => r.singleton)).toBe(true);
     });
 
     it('lets any member read but only admins write', async () => {
