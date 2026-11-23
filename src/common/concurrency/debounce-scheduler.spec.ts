@@ -1,6 +1,6 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { DebounceScheduler } from './debounce-scheduler.js';
-import { INBOUND_MESSAGE_DEBOUNCE_MS } from '../../modules/conversation-turns/turn-timing.js';
+import { INBOUND_MESSAGE_DEBOUNCE_MS } from '../../modules/bot/turns/turn-timing.js';
 
 const botTurnScheduler = new DebounceScheduler();
 

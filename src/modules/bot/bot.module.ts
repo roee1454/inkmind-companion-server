@@ -2,8 +2,11 @@ import { Module } from '@nestjs/common';
 import { AppointmentsModule } from '../appointments/appointments.module.js';
 import { ClosuresModule } from '../closures/closures.module.js';
 import { ConversationStateModule } from '../conversation-state/conversation-state.module.js';
-import { BotTurnRunner } from '../conversation-turns/bot-turn-runner.js';
-import { TurnStateModule } from '../conversation-turns/turn-state.module.js';
+import { SpeechToText } from '../../integrations/audio/groq-whisper.service.js';
+import { BotTurnRunner } from './turns/bot-turn-runner.js';
+import { BotTurnScheduler } from './turns/bot-turn.scheduler.js';
+import { ConversationTurnQueue } from './turns/conversation-turn.queue.js';
+import { ConversationTurnWorker } from './turns/conversation-turn.worker.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { SchedulingCoreModule } from '../scheduling/scheduling-core.module.js';
@@ -25,8 +28,7 @@ import { BotToolsFactory } from './tools/bot-tools.factory.js';
 import { TurnCancellation } from './turn-cancellation.js';
 
 /**
- * The customer-facing WhatsApp bot: the AI turn, its prompts and its tools. Provides `BotTurnRunner`, which
- * the queue worker and the webhook call without knowing the engine.
+ * The customer-facing WhatsApp bot: AI turn, prompts, tools, and the turn queue/scheduler/worker.
  */
 @Module({
   imports: [
@@ -38,7 +40,6 @@ import { TurnCancellation } from './turn-cancellation.js';
     PaymentsModule,
     SchedulingCoreModule,
     SettingsModule,
-    TurnStateModule,
     WhatsAppCoreModule,
   ],
   controllers: [AgentStatusController],
@@ -55,10 +56,16 @@ import { TurnCancellation } from './turn-cancellation.js';
     { provide: GoogleBusyPort, useExisting: GoogleBusyService },
     BotTurnService,
     { provide: BotTurnRunner, useExisting: BotTurnService },
+    SpeechToText,
+    BotTurnScheduler,
+    ConversationTurnQueue,
+    ConversationTurnWorker,
   ],
   exports: [
     BotTurnRunner,
     BotTurnService,
+    BotTurnScheduler,
+    ConversationTurnQueue,
     BotAppointmentsService,
     TurnCancellation,
     ModelProvider,

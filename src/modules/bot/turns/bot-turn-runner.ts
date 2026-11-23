@@ -1,7 +1,7 @@
 /**
  * What the queue worker calls to let the bot answer one conversation. An abstract class (the Nest
  * way to inject an interface) implemented by the bot module, so the queue and the webhook never import
- * the AI engine and no module cycle forms: whatsapp → turns ← bot.
+ * the AI engine directly.
  */
 export abstract class BotTurnRunner {
   /** Reads the conversation as it is now, lets the model answer, and sends the reply. */

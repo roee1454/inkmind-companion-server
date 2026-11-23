@@ -29,6 +29,10 @@ export type RecordMessageInput = Pick<
     >
   >;
 
+/** Where a stored media file is served (a stable, authenticated link; the file itself sits in private storage). */
+export const messageMediaPath = (messageId: string) =>
+  `/v1/messages/${messageId}/media`;
+
 /**
  * The single writer of messages. Every sender (webhook, bot, staff, assistant, templates) goes through
  * `record`, so none has to remember to refresh the inbox line. This replaces the PocketBase hook

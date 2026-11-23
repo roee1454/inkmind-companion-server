@@ -27,8 +27,8 @@ import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
 import { FreedSlotRelay } from '../scheduling/freed-slot.relay.js';
 import { ClosuresService } from '../closures/closures.service.js';
 import { GoogleBusyPort } from './google-busy.port.js';
-import { messageMediaPath } from '../whatsapp/webhook/inbound-message.service.js';
 import { InquiryProjectService } from './inquiry-project.service.js';
+import { messageMediaPath } from '../conversations/messages.service.js';
 import type { CancelledBy } from '../../generated/prisma/enums.js';
 
 /** A booking that is pending or confirmed. */

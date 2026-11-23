@@ -1,4 +1,4 @@
-import type { ConversationTurnJobData } from '../../src/modules/conversation-turns/conversation-turn.queue.js';
+import type { ConversationTurnJobData } from '../../src/modules/bot/turns/conversation-turn.queue.js';
 import type { WhatsAppClient } from '../../src/integrations/whatsapp/whatsapp.client.js';
 
 /** WhatsApp without the network: records what would be sent and serves canned media. */

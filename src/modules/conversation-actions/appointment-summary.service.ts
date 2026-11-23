@@ -6,8 +6,8 @@ import type { Appointment } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
 import { isHealthDeclarationValid } from '../health-declaration/validity.js';
-import { messageMediaPath } from '../whatsapp/webhook/inbound-message.service.js';
 import { SettingsService } from '../settings/settings.service.js';
+import { messageMediaPath } from '../conversations/messages.service.js';
 import type { AppointmentSummaryResultDto } from './conversation-actions.dto.js';
 import { CustomerMessenger } from './customer-messenger.js';
 

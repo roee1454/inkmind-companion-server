@@ -2,7 +2,7 @@ import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
-import type { Env } from '../../infra/config/env.schema.js';
+import type { Env } from '../../../infra/config/env.schema.js';
 
 export const CONVERSATION_TURN_QUEUE_NAME = 'conversation-turn';
 
@@ -13,7 +13,7 @@ export interface ConversationTurnJobData {
 
 /**
  * The BullMQ queue of bot turns. A class of its own so tests replace it and never need Redis. Lifecycle
- * messages (reminders, nudges) join the same queue in P5.
+ * messages (reminders, nudges) join the same queue.
  */
 @Injectable()
 export class ConversationTurnQueue implements OnModuleDestroy {

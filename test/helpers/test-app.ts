@@ -14,7 +14,7 @@ import {
   type WebPushTarget,
 } from '../../src/modules/devices/web-push.sender.js';
 import { WhatsAppGateway } from '../../src/modules/whatsapp/whatsapp.gateway.js';
-import { ConversationTurnQueue } from '../../src/modules/conversation-turns/conversation-turn.queue.js';
+import { ConversationTurnQueue } from '../../src/modules/bot/turns/conversation-turn.queue.js';
 import { ModelProvider } from '../../src/modules/bot/model-provider.service.js';
 import { FakeTurnQueue, FakeWhatsAppGateway } from './fake-whatsapp.js';
 import { FakeLifecycleQueue } from './fake-lifecycle-queue.js';
