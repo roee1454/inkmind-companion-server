@@ -94,12 +94,12 @@ features/projects/server/projects.ts	updateProjectDetails	done	PATCH /projects/:
 features/projects/server/projects.ts	moveAppointmentToProject	done	PUT /projects/:id/appointments/:appointmentId and POST /projects/from-appointment/:appointmentId (target "new")
 features/projects/server/projects.ts	listOpenProjects	done	GET /projects/open?customerId=
 features/projects/server/projects.ts	getConversationProject	done	GET /conversations/:id/project
-features/settings/server/ai.ts	getActiveAgentPolicies	pending:P4	with the settings AI tab
+features/settings/server/ai.ts	getActiveAgentPolicies	done	GET /settings/ai/active-policies (AgentStatusController in the bot module: it needs the agent config)
 features/settings/server/ai.ts	getAiSettings	done	GET /settings/ai (model name added in P4)
 features/settings/server/ai.ts	toggleAiEnabled	merged	PATCH /settings/ai {aiEnabled}; same notification copy
 features/settings/server/ai.ts	saveAiConfig	merged	PATCH /settings/ai {temperature, maxTokens}
 features/settings/server/ai.ts	saveAiInstructions	merged	PATCH /settings/ai {systemInstructions}
-features/settings/server/ai.ts	testAiConnection	pending:P4	needs the AI client
+features/settings/server/ai.ts	testAiConnection	done	POST /settings/ai/test-connection (admin; 502 ai_connection_failed with the model error)
 features/settings/server/backups.ts	getBackupSettings	dropped	Dokploy handles backups
 features/settings/server/backups.ts	saveBackupSettings	dropped	Dokploy handles backups
 features/settings/server/backups.ts	listBackups	dropped	Dokploy handles backups

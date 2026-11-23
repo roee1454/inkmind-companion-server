@@ -23,12 +23,12 @@ tests/features/calendar/date-utils.test.ts	companion	calendar grid date helpers 
 tests/features/calendar/overlap-layout.test.ts	companion	column layout of overlapping cards is UI
 tests/features/calendar/price-quote.test.ts	pending:P4	quoteTargetState belongs to the price quote and state machine
 tests/features/calendar/project-position.test.ts	ported	project-position.rules.spec.ts; appointmentKindLabel is a UI label (companion)
-tests/features/calendar/server/bot-appointments.test.ts	pending:P4	bot holds and availability
+tests/features/calendar/server/bot-appointments.test.ts	ported	test/bot-appointments.e2e-spec.ts (real dates and Postgres instead of fake timers and PocketBase mocks)
 tests/features/calendar/server/calendar-disconnect.test.ts	pending:P5	Google Calendar disconnect
 tests/features/calendar/server/calendar-rbac.test.ts	ported	"lets an artist edit only their own or unassigned appointments" in test/appointments.e2e-spec.ts and the delete permissions in test/database.e2e-spec.ts
-tests/features/calendar/server/cluster5-calendar-policy.test.ts	pending:P4	bot calendar policy
-tests/features/calendar/server/multi-appointment-scoping.test.ts	pending:P4	bot appointment scoping
-tests/features/calendar/server/sketch-consultation.test.ts	pending:P4	bot consultation flow
+tests/features/calendar/server/cluster5-calendar-policy.test.ts	ported	test/bot-calendar-policy.e2e-spec.ts; the waitlist call after a replaced hold is P5
+tests/features/calendar/server/multi-appointment-scoping.test.ts	ported	test/bot-security.e2e-spec.ts (hold media scoping) and conversation-actions e2e (summary)
+tests/features/calendar/server/sketch-consultation.test.ts	ported	test/sketch-consultation.e2e-spec.ts; "heal an untyped appointment from its description or duration" is dropped: type is never empty now, the P6 migration infers it for old rows
 tests/features/calendar/staff-schedule.test.ts	companion	schedule rows are UI
 tests/features/calendar/utils/follow-up.test.ts	pending:P4	follow-up messages of the bot and lifecycle
 tests/features/calendar/utils/price-quote-message.test.ts	ported	appointments/price-quote-message.spec.ts
@@ -131,7 +131,7 @@ tests/integrations/ai/model/generation-params.test.ts	ported	integrations/ai/mod
 tests/integrations/ai/prompts.test.ts	ported	integrations/ai/prompts/prompts.spec.ts
 tests/integrations/ai/prompts/project-context.test.ts	ported	integrations/ai/prompts/project-context.spec.ts
 tests/integrations/ai/tools/booking-scope.test.ts	ported	integrations/ai/tools/booking-scope.spec.ts
-tests/integrations/ai/tools/cluster3-security.test.ts	pending:P4	bot, WhatsApp and AI engine
+tests/integrations/ai/tools/cluster3-security.test.ts	ported	test/bot-security.e2e-spec.ts; sanitizeClientName is in the sanitization unit spec
 tests/integrations/ai/tools/datetime.server.test.ts	ported	integrations/ai/tools/datetime/date-resolution-engine.spec.ts
 tests/integrations/ai/tools/fact-guards.test.ts	ported	integrations/ai/tools/fact-guards.spec.ts (deposit fields now derived from the ledger)
 tests/integrations/audio/server/groq-whisper.test.ts	ported	integrations/audio/groq-whisper.spec.ts

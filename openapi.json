@@ -5141,6 +5141,131 @@
         ]
       }
     },
+    "/v1/settings/ai/active-policies": {
+      "get": {
+        "operationId": "AgentStatusController_activePolicies",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActiveAgentPoliciesDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The studio policies the bot follows on its next turn",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/v1/settings/ai/test-connection": {
+      "post": {
+        "description": "A real call to the model: a few tokens.",
+        "operationId": "AgentStatusController_testConnection",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestAiConnectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestAiConnectionResultDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "An external service (WhatsApp, Google, ...) refused or failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Check that the model answers, with the values on screen",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
     "/v1/conversations": {
       "get": {
         "operationId": "ConversationsController_list",
@@ -11367,6 +11492,150 @@
             "nullable": true
           }
         }
+      },
+      "ActiveAgentPoliciesDto_Output": {
+        "type": "object",
+        "properties": {
+          "studioName": {
+            "type": "string"
+          },
+          "healthDeclaration": {
+            "type": "object",
+            "properties": {
+              "formUrl": {
+                "type": "string",
+                "nullable": true
+              },
+              "validityMonths": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "validityText": {
+                "type": "string"
+              },
+              "isConfigured": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "formUrl",
+              "validityMonths",
+              "validityText",
+              "isConfigured"
+            ],
+            "additionalProperties": false
+          },
+          "cancellation": {
+            "type": "object",
+            "properties": {
+              "cutoffHours": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "summaryText": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "cutoffHours",
+              "summaryText"
+            ],
+            "additionalProperties": false
+          },
+          "deposit": {
+            "type": "object",
+            "properties": {
+              "required": {
+                "type": "boolean"
+              },
+              "defaultAmount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "nullable": true
+              },
+              "hasInstructions": {
+                "type": "boolean"
+              },
+              "paymentInstructions": {
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "required": [
+              "required",
+              "defaultAmount",
+              "hasInstructions",
+              "paymentInstructions"
+            ],
+            "additionalProperties": false
+          },
+          "reviewLink": {
+            "type": "string",
+            "nullable": true
+          },
+          "ironRules": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "customInstructions": {
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "required": [
+              "count",
+              "customInstructions"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "studioName",
+          "healthDeclaration",
+          "cancellation",
+          "deposit",
+          "reviewLink",
+          "ironRules"
+        ],
+        "additionalProperties": false
+      },
+      "TestAiConnectionDto": {
+        "type": "object",
+        "properties": {
+          "temperature": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "maxTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200000,
+            "nullable": true
+          }
+        },
+        "required": [
+          "temperature"
+        ]
+      },
+      "TestAiConnectionResultDto_Output": {
+        "type": "object",
+        "properties": {
+          "sample": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sample"
+        ],
+        "additionalProperties": false
       },
       "ConversationDto_Output": {
         "type": "object",

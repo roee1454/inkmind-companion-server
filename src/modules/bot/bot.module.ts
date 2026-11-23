@@ -9,6 +9,8 @@ import { PaymentsModule } from '../payments/payments.module.js';
 import { SchedulingCoreModule } from '../scheduling/scheduling-core.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { WhatsAppCoreModule } from '../whatsapp/whatsapp-core.module.js';
+import { AgentStatusController } from './agent-status.controller.js';
+import { AgentStatusService } from './agent-status.service.js';
 import { BotAppointmentsService } from './bot-appointments.service.js';
 import { BotTurnService } from './bot-turn.service.js';
 import { Escalator } from './escalator.service.js';
@@ -36,7 +38,9 @@ import { TurnCancellation } from './turn-cancellation.js';
     TurnStateModule,
     WhatsAppCoreModule,
   ],
+  controllers: [AgentStatusController],
   providers: [
+    AgentStatusService,
     TurnCancellation,
     ModelProvider,
     StudioAgentConfigService,

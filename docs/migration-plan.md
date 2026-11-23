@@ -372,7 +372,10 @@ Intentional differences (P4):
 - **P4e analytics (done 2026-11-24):** `modules/analytics`, `GET /analytics/studio?timeRange=` (an artist sees only their own appointments). The maths is `buildStudioAnalytics`, a pure function copied from `analytics-core.server.ts` and split over two files; `AnalyticsService` only loads rows. Deposits come from the verified ledger payments, not a flag. **Removes:** `analytics-core.server.ts`, `getStudioAnalytics`, the style detector moved to `tattoo-styles.ts`.
 - **P4f staff assistant (done 2026-11-24):** `modules/assistant`, see §12.8.
 
-Open in P4: `getActiveAgentPolicies` and `testAiConnection` (with the settings AI tab), and the old bot calendar tests (bot-appointments, cluster3 security, cluster5 calendar policy, sketch consultation, multi-appointment scoping) to port against `BotAppointmentsService` and the bot tools.
+- **P4g (done 2026-11-24):** `GET /settings/ai/active-policies` and `POST /settings/ai/test-connection` (admin, a real model call, 502 `ai_connection_failed`), in the bot module because they need the agent config and the model. The old bot calendar tests are ported as e2e against Postgres: `bot-appointments`, `bot-calendar-policy` (cutoff 0, blank artist names, hold replacement, multi-appointment choice, the 48 h and 168 h cancellation tiers, split shifts), `bot-security` (deposit enforcement from the ledger, tools re-checking facts, media scoping), `sketch-consultation`.
+- **Dropped on purpose:** the heuristic that healed an appointment with no `type` (description says "סקיצה" or a short duration) into a sketch. `type` is never empty now. **P6 must infer `type` for old rows with an empty one** using the old rule (`detectSketch` in the old `appointments.server`), or they migrate as tattoos.
+
+P4 is done except for the user decision on `block_artist_time` (§12.8) and the P5 hooks that call the waitlist matcher.
 
 ### 12.8 The staff assistant (P4f, 2026-11-24)
 
