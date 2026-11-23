@@ -10,9 +10,9 @@ tests/components/search-input.test.tsx	companion	UI component or hook test
 tests/components/toast.test.tsx	companion	UI component or hook test
 tests/components/typography.test.tsx	companion	UI component or hook test
 tests/config/studio-config.test.ts	ported	defaults asserted in settings e2e; schema and artistColor belong to the old config/UI
-tests/features/analytics/server/analytics.test.ts	pending:P4	analytics reads the conversation funnel and tattoo_info; ported with the state machine
+tests/features/analytics/server/analytics.test.ts	ported	src/modules/analytics/analytics.rules.spec.ts and test/analytics.e2e-spec.ts
 tests/features/analytics/utils/attribution.test.ts	ported	src/modules/customers/attribution.rules.spec.ts
-tests/features/analytics/utils/styles.test.ts	pending:P4	with analytics
+tests/features/analytics/utils/styles.test.ts	ported	src/modules/analytics/tattoo-styles.spec.ts
 tests/features/calendar/appointment-card.test.tsx	companion	UI test
 tests/features/calendar/appointment-status.test.ts	companion	status labels and badge classes are UI
 tests/features/calendar/appointment-transitions.test.ts	ported	appointment.rules.spec.ts (attribution, canChangeAppointmentStatus)
@@ -59,19 +59,19 @@ tests/features/invite/inviteUiStore.test.ts	companion	invite wizard UI store
 tests/features/lifecycle/server/lifecycle-service.test.ts	pending:P5	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
 tests/features/lifecycle/utils/lifecycle-messages.test.ts	pending:P5	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
 tests/features/lifecycle/utils/lifecycle-rules.test.ts	pending:P5	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/mcp-assistant/server/approval.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/mcp-assistant/server/cluster8.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/mcp-assistant/server/prompts.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/mcp-assistant/server/tool-registration.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/mcp-assistant/server/tool-servers/analytics.server.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/mcp-assistant/server/tool-servers/calendar.server.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/mcp-assistant/server/tool-servers/customers.server.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/mcp-assistant/server/tool-servers/messaging.server.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/mcp-assistant/server/tool-servers/payments.server.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/mcp-assistant/server/tool-servers/projects.server.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/mcp-assistant/server/tool-servers/staff.server.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/mcp-assistant/server/tool-servers/waitlist.server.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
-tests/features/mcp-assistant/server/waitlist-matcher.test.ts	pending:P4	port with the module (decide per test whether it is domain logic or UI logic that belongs to the Companion)
+tests/features/mcp-assistant/server/approval.test.ts	ported	test/assistant-writes.e2e-spec.ts (routing) and test/assistant.e2e-spec.ts (approve, cancel, undo, edit, locking)
+tests/features/mcp-assistant/server/cluster8.test.ts	ported	Bug 48 in history.spec.ts, bug 49 in assistant-writes, bug 51 dropped with block_artist_time (plan 12.8); bugs 53/55/18 are updateAppointment/cancel flows, pending:P5 for the matcher call
+tests/features/mcp-assistant/server/prompts.test.ts	ported	src/modules/assistant/assistant-prompts.spec.ts
+tests/features/mcp-assistant/server/tool-registration.test.ts	ported	the UI label half belongs to the Companion; the server half is "every write tool has a commit handler" in assistant-writes.e2e-spec.ts
+tests/features/mcp-assistant/server/tool-servers/analytics.server.test.ts	ported	test/assistant-tools.e2e-spec.ts
+tests/features/mcp-assistant/server/tool-servers/calendar.server.test.ts	ported	test/assistant-calendar.e2e-spec.ts
+tests/features/mcp-assistant/server/tool-servers/customers.server.test.ts	ported	test/assistant-tools.e2e-spec.ts
+tests/features/mcp-assistant/server/tool-servers/messaging.server.test.ts	ported	test/assistant-tools.e2e-spec.ts (reads) and assistant-writes.e2e-spec.ts (sends)
+tests/features/mcp-assistant/server/tool-servers/payments.server.test.ts	ported	test/assistant-tools.e2e-spec.ts
+tests/features/mcp-assistant/server/tool-servers/projects.server.test.ts	ported	test/assistant-writes.e2e-spec.ts
+tests/features/mcp-assistant/server/tool-servers/staff.server.test.ts	ported	test/assistant-tools.e2e-spec.ts
+tests/features/mcp-assistant/server/tool-servers/waitlist.server.test.ts	ported	test/assistant-waitlist.e2e-spec.ts
+tests/features/mcp-assistant/server/waitlist-matcher.test.ts	ported	test/assistant-waitlist.e2e-spec.ts
 tests/features/notifications/notification-helpers.test.ts	companion	date grouping, time formatting and tone classes are UI; the link and unread rules are covered by test/notifications.e2e-spec.ts
 tests/features/notifications/web-push-utils.test.ts	companion	browser-side subscription helpers (urlBase64ToUint8Array, iOS detection)
 tests/features/notifications/web-push.server.test.ts	ported	web-push.sender.spec.ts, push.service.spec.ts and test/devices.e2e-spec.ts

@@ -9,6 +9,21 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HELPER_FILES = [
+  'features/analytics/server/analytics-core.server.ts',
+  'features/analytics/utils/styles.ts',
+  'features/mcp-assistant/server/agent.ts',
+  'features/mcp-assistant/server/approval.ts',
+  'features/mcp-assistant/server/prompts.ts',
+  'features/mcp-assistant/server/waitlist-matcher.ts',
+  'features/mcp-assistant/server/tool-servers/shared.ts',
+  'features/mcp-assistant/server/tool-servers/analytics.server.ts',
+  'features/mcp-assistant/server/tool-servers/calendar.server.ts',
+  'features/mcp-assistant/server/tool-servers/customers.server.ts',
+  'features/mcp-assistant/server/tool-servers/messaging.server.ts',
+  'features/mcp-assistant/server/tool-servers/payments.server.ts',
+  'features/mcp-assistant/server/tool-servers/projects.server.ts',
+  'features/mcp-assistant/server/tool-servers/staff.server.ts',
+  'features/mcp-assistant/server/tool-servers/waitlist.server.ts',
   'features/settings/server/helpers.server.ts',
   'features/settings/server/policy.ts',
   'features/settings/server/project-policy.ts',

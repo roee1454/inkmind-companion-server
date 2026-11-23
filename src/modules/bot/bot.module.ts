@@ -54,6 +54,7 @@ import { TurnCancellation } from './turn-cancellation.js';
     BotTurnService,
     BotAppointmentsService,
     TurnCancellation,
+    ModelProvider,
   ],
 })
 export class BotModule {}

@@ -1,5 +1,5 @@
 old_file	name	status	target_or_reason
-features/analytics/server/analytics.ts	getStudioAnalytics	pending:P4	GET /analytics/studio; reads conversation state and tattoo_info, so it is ported with the state machine and the bot
+features/analytics/server/analytics.ts	getStudioAnalytics	done	GET /analytics/studio; maths unchanged (analytics.rules.ts), the deposit comes from the payments ledger
 features/auth/server/auth.ts	getCurrentSession	done	GET /auth/me (bearer tokens replace the session cookie)
 features/auth/server/auth.ts	needsBootstrap	done	GET /auth/bootstrap-status
 features/auth/server/auth.ts	bootstrapAdmin	done	POST /auth/bootstrap
@@ -50,17 +50,17 @@ features/invite/server/invite.ts	verifyStaffInviteToken	done	POST /auth/invite/v
 features/invite/server/invite.ts	acceptStaffInvite	done	POST /auth/invite/accept (no passwordConfirm field)
 features/leads/server/leads.ts	listLeads	done	GET /leads (same visibility rule)
 features/lifecycle/server/lifecycle-simulation.ts	simulateLifecycleTick	dropped	dev-only; a CLI command in P5
-features/mcp-assistant/server/mcp-conversations.ts	listMcpConversations	pending:P4	assistant module
-features/mcp-assistant/server/mcp-conversations.ts	getMcpPendingActionsCount	pending:P4	assistant module
-features/mcp-assistant/server/mcp-conversations.ts	getMcpConversation	pending:P4	assistant module
-features/mcp-assistant/server/mcp-conversations.ts	deleteMcpConversation	pending:P4	assistant module
-features/mcp-assistant/server/mcp-conversations.ts	createMcpConversation	pending:P4	assistant module
-features/mcp-assistant/server/mcp-conversations.ts	sendMcpMessage	pending:P4	assistant module
-features/mcp-assistant/server/mcp-conversations.ts	markConversationRead	pending:P4	assistant module
-features/mcp-assistant/server/mcp-conversations.ts	approveAction	pending:P4	assistant module
-features/mcp-assistant/server/mcp-conversations.ts	cancelAction	pending:P4	assistant module
-features/mcp-assistant/server/mcp-conversations.ts	undoAction	pending:P4	assistant module
-features/mcp-assistant/server/mcp-conversations.ts	editAction	pending:P4	assistant module
+features/mcp-assistant/server/mcp-conversations.ts	listMcpConversations	done	GET /assistant/conversations
+features/mcp-assistant/server/mcp-conversations.ts	getMcpPendingActionsCount	done	GET /assistant/conversations/pending-actions-count
+features/mcp-assistant/server/mcp-conversations.ts	getMcpConversation	done	GET /assistant/conversations/:id
+features/mcp-assistant/server/mcp-conversations.ts	deleteMcpConversation	done	DELETE /assistant/conversations/:id
+features/mcp-assistant/server/mcp-conversations.ts	createMcpConversation	done	POST /assistant/conversations (keeps the latest 30; a chat nobody wrote in yet is never the one dropped)
+features/mcp-assistant/server/mcp-conversations.ts	sendMcpMessage	done	POST /assistant/conversations/:id/messages (a model failure is a 502 problem; two sends into one chat queue)
+features/mcp-assistant/server/mcp-conversations.ts	markConversationRead	done	POST /assistant/conversations/:id/read
+features/mcp-assistant/server/mcp-conversations.ts	approveAction	done	POST /assistant/actions/:id/approve (runs as the approver; atomic claim; 422 with the tool message when the change fails)
+features/mcp-assistant/server/mcp-conversations.ts	cancelAction	done	POST /assistant/actions/:id/cancel
+features/mcp-assistant/server/mcp-conversations.ts	undoAction	done	POST /assistant/actions/:id/undo
+features/mcp-assistant/server/mcp-conversations.ts	editAction	done	PATCH /assistant/actions/:id
 features/notifications/server/notifications.ts	getNotifications	done	GET /notifications (keyset-paged, kind filter; the old one returned every row)
 features/notifications/server/notifications.ts	getUnreadNotificationsCount	done	GET /notifications/unread-count
 features/notifications/server/notifications.ts	markNotificationAsRead	merged	POST /notifications/read {ids}
@@ -237,3 +237,39 @@ features/database/server/integration-outbox.server.ts	nextAttemptDelayMs	pending
 features/database/server/integration-outbox.server.ts	drainIntegrationOutbox	pending:P5	outbox drain with the Google integration
 features/database/server/integration-outbox.server.ts	startIntegrationOutboxRunner	pending:P5	BullMQ repeatable job
 features/database/server/reset-data.server.ts	resetData	dropped	seed and CLI scripts replace it (docs/migration-plan.md §9)
+features/analytics/server/analytics-core.server.ts	getStartDateForRange	done	analytics-range.ts
+features/analytics/server/analytics-core.server.ts	getEndDateForRange	done	analytics-range.ts
+features/analytics/server/analytics-core.server.ts	handleGetStudioAnalytics	done	AnalyticsService (loads) + buildStudioAnalytics (pure)
+features/analytics/utils/styles.ts	detectTattooStyle	done	analytics/tattoo-styles.ts
+features/mcp-assistant/server/agent.ts	runMcpTurn	done	AssistantAgentService.runTurn
+features/mcp-assistant/server/approval.ts	WRITE_TOOL_NAMES	done	AssistantToolRegistry.writeToolNames
+features/mcp-assistant/server/approval.ts	requiresApproval	done	AssistantToolRegistry.requiresApproval
+features/mcp-assistant/server/approval.ts	createPendingAction	done	AssistantActionStore.createPending
+features/mcp-assistant/server/approval.ts	dispatchCommit	done	AssistantToolRegistry.commit
+features/mcp-assistant/server/approval.ts	executeAction	done	AssistantActionsService.execute (the status flip is a lock; the approver is the actor, not a fake admin)
+features/mcp-assistant/server/approval.ts	cancelPendingAction	done	AssistantActionsService.cancel
+features/mcp-assistant/server/approval.ts	setActionEditing	done	AssistantActionsService.setEditing
+features/mcp-assistant/server/approval.ts	undoDoneAction	done	AssistantActionsService.undo
+features/mcp-assistant/server/prompts.ts	buildMcpSystemPrompt	done	assistant-prompts.ts buildAssistantSystemPrompt (text unchanged)
+features/mcp-assistant/server/waitlist-matcher.ts	runWaitlistMatching	done	WaitlistMatcherService.matchFreedSlot; the call from the cancel and delete flows is P5
+features/mcp-assistant/server/tool-servers/shared.ts	fuzzySearchByName	done	assistant-tool.ts
+features/mcp-assistant/server/tool-servers/shared.ts	mcpReadTool	done	assistant-tool.ts readTool
+features/mcp-assistant/server/tool-servers/shared.ts	mcpWriteTool	done	assistant-tool.ts writeTool
+features/mcp-assistant/server/tool-servers/analytics.server.ts	buildAnalyticsTools	done	AnalyticsAssistantTools; deposit revenue from the ledger
+features/mcp-assistant/server/tool-servers/calendar.server.ts	buildCalendarTools	done	CalendarAssistantTools + CalendarReadAssistantTools; block_artist_time is not ported (see plan 12.8)
+features/mcp-assistant/server/tool-servers/calendar.server.ts	commitCalendarAction	done	CalendarCommitsService.commit through AppointmentsService and PaymentsService.closeSession
+features/mcp-assistant/server/tool-servers/calendar.server.ts	CALENDAR_WRITE_TOOLS	done	CalendarAssistantTools.writeTools
+features/mcp-assistant/server/tool-servers/customers.server.ts	buildCustomerTools	done	CustomersAssistantTools
+features/mcp-assistant/server/tool-servers/customers.server.ts	commitCustomersAction	done	CustomersAssistantTools.commit
+features/mcp-assistant/server/tool-servers/customers.server.ts	CUSTOMERS_WRITE_TOOLS	done	CustomersAssistantTools.writeTools
+features/mcp-assistant/server/tool-servers/messaging.server.ts	buildMessagingTools	done	ConversationReadAssistantTools + MessagingAssistantTools
+features/mcp-assistant/server/tool-servers/messaging.server.ts	commitMessagingAction	done	MessagingAssistantTools.commit via AssistantMessageSender
+features/mcp-assistant/server/tool-servers/messaging.server.ts	MESSAGING_WRITE_TOOLS	done	MessagingAssistantTools.writeTools
+features/mcp-assistant/server/tool-servers/payments.server.ts	buildPaymentsTools	done	PaymentsAssistantTools; the ledger is the only source (no deposit_paid fallback)
+features/mcp-assistant/server/tool-servers/projects.server.ts	buildProjectsTools	done	ProjectsAssistantTools
+features/mcp-assistant/server/tool-servers/projects.server.ts	commitProjectsAction	done	ProjectsAssistantTools.commit through ProjectsService
+features/mcp-assistant/server/tool-servers/projects.server.ts	PROJECTS_WRITE_TOOLS	done	ProjectsAssistantTools.writeTools
+features/mcp-assistant/server/tool-servers/staff.server.ts	buildStaffTools	done	StaffAssistantTools
+features/mcp-assistant/server/tool-servers/waitlist.server.ts	buildWaitlistTools	done	WaitlistAssistantTools
+features/mcp-assistant/server/tool-servers/waitlist.server.ts	commitWaitlistAction	done	WaitlistAssistantTools.commit
+features/mcp-assistant/server/tool-servers/waitlist.server.ts	WAITLIST_WRITE_TOOLS	done	WaitlistAssistantTools.writeTools

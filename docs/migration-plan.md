@@ -369,7 +369,31 @@ Intentional differences (P4):
 
 - **P4d staff conversation actions (done 2026-11-23):** `modules/conversation-actions` (five services of at most 250 lines: messages and takeover, booking actions, health declaration, summary and media tagging, templates; plus `QuoteActionsService` for the price quote and `confirmSlot`). 34 e2e tests. Intentional differences: the deposit is recorded through the payments ledger (`depositPaid` option of `AppointmentWriter.update`, no flag column); the quote and every staff send map WhatsApp failures to `whatsapp_window_closed` (409) or `whatsapp_send_failed` (502); a deposit confirmation on a closed window changes nothing (the old code confirmed the appointment first); the day name in the health-confirmation text no longer reads "יום יום ג׳".
 
-Open in P4: the MCP assistant (agent, approvals, tool servers, conversations), analytics (`GET /analytics/studio`), `getActiveAgentPolicies`, and the old bot calendar tests (bot-appointments, cluster3 security, cluster5 calendar policy, sketch consultation, multi-appointment scoping) to port against `BotAppointmentsService` and the bot tools.
+- **P4e analytics (done 2026-11-24):** `modules/analytics`, `GET /analytics/studio?timeRange=` (an artist sees only their own appointments). The maths is `buildStudioAnalytics`, a pure function copied from `analytics-core.server.ts` and split over two files; `AnalyticsService` only loads rows. Deposits come from the verified ledger payments, not a flag. **Removes:** `analytics-core.server.ts`, `getStudioAnalytics`, the style detector moved to `tattoo-styles.ts`.
+- **P4f staff assistant (done 2026-11-24):** `modules/assistant`, see §12.8.
+
+Open in P4: `getActiveAgentPolicies` and `testAiConnection` (with the settings AI tab), and the old bot calendar tests (bot-appointments, cluster3 security, cluster5 calendar policy, sketch consultation, multi-appointment scoping) to port against `BotAppointmentsService` and the bot tools.
+
+### 12.8 The staff assistant (P4f, 2026-11-24)
+
+What it is: a chat per staff member where the model reads studio data and **proposes** changes; nothing is written until the person approves the card. Endpoints under `/v1/assistant`: `GET|POST /conversations`, `GET /conversations/pending-actions-count`, `GET|DELETE /conversations/:id`, `POST /conversations/:id/messages|read`, `POST /actions/:id/approve|cancel|undo`, `PATCH /actions/:id`.
+
+Structure: ten tool sets (`tools/*`), each a class with `build(ctx)` (the tools the model sees) and `commit(name, args, actor)` (the only place a write tool mutates). `AssistantToolRegistry` is the single chokepoint: it merges the tools, answers `requiresApproval` and dispatches `commit`. Write tools only push a proposal; `AssistantAgentService` turns the proposals into `pending` actions after the model finishes. Approval commits go through the same services the Companion uses (`AppointmentsService`, `PaymentsService.closeSession`, `ProjectsService`, `CustomerMessenger`), **as the person who approved**, so the assistant can never do what that role could not. 80 e2e tests, 553 unit tests green overall.
+
+Intentional differences from the old server:
+- **Actor.** The old commits ran as a fake `mcp_assistant` admin; now they run as the approving staff member (an artist cannot complete somebody else's project through the chat).
+- **Ownership.** Approve, cancel, undo and edit check that the action belongs to one of the caller's own chats (old: any session could act on any action id). Someone else's action reads as 404.
+- **Locking.** Approval flips `pending|editing` to `executing` with a conditional update, so a double tap or two tabs run the change once; two sends into one chat queue instead of interleaving. A failed change puts the action back to `pending` and the problem (422 `action_failed`) carries the tool's Hebrew message. A model failure is a 502 `assistant_model_failed`.
+- **Ledger only.** `deposit_paid` is gone, so "deposit paid" means a verified deposit payment; the old fall-backs to the appointments table when the ledger is empty are dropped (no legacy data to fall back to).
+- **`list_conversations` status filter** now uses the real statuses (`bot_active|escalated|staff_handling|closed`); the old enum named values that never existed, so filtering by them found nothing.
+- **Phone search** in `search_projects` matches however the number is written (`050…`, `+972 50…`), because phones are canonical E.164 now.
+- **Pruning** keeps the latest 30 chats and never drops a chat nobody wrote in yet (old sort put it last, so the newest empty chat could be the one deleted).
+- **Undo** is unchanged: it marks the action cancelled, there is no inverse mutation.
+- **Open: `block_artist_time` is not ported.** It created an appointment with no customer, and `appointments.customerId` is required in the new schema, so there is nothing to store it as. Needs a decision: a `TimeBlock` table (and the availability check reading it) or per-artist closures. The tool, its action and the old cluster8 bug-51 test wait for that decision.
+- **P5:** the call from the cancel and delete flows to `WaitlistMatcherService.matchFreedSlot` (and cancelling the entries of a cancelled appointment's customer) is wired in P5 with the Google sync, in the spots `AppointmentsService` marks. The matcher itself, its tools and the `offer_waitlist_slot` commit are done and tested.
+- **Left to the Companion:** the labels for action and tool-call cards (`McpActionCard`, `McpToolCallCard`); the old test that checked them is replaced by "every write tool has a commit handler".
+
+**Removes:** `features/mcp-assistant/server/*` (agent, approval, conversations, prompts, tool servers, matcher), the PocketBase collections `mcp_conversations`, `mcp_messages`, `mcp_actions` (data moves in P6), the fake `mcp_assistant` actor.
 
 ## 13. Work outside the code (user actions)
 

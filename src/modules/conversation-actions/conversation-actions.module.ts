@@ -45,5 +45,7 @@ import { TemplateActionsService } from './template-actions.service.js';
     TemplateActionsService,
     QuoteActionsService,
   ],
+  /** The assistant sends on staff's behalf through the same messenger. */
+  exports: [CustomerMessenger],
 })
 export class ConversationActionsModule {}

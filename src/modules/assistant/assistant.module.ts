@@ -1,0 +1,65 @@
+import { Module } from '@nestjs/common';
+import { AppointmentsModule } from '../appointments/appointments.module.js';
+import { BotModule } from '../bot/bot.module.js';
+import { ConversationActionsModule } from '../conversation-actions/conversation-actions.module.js';
+import { CustomersModule } from '../customers/customers.module.js';
+import { PaymentsModule } from '../payments/payments.module.js';
+import { ProjectsModule } from '../projects/projects.module.js';
+import { SettingsModule } from '../settings/settings.module.js';
+import { WhatsAppCoreModule } from '../whatsapp/whatsapp-core.module.js';
+import { AssistantActionStore } from './assistant-action-store.service.js';
+import { AssistantActionsService } from './assistant-actions.service.js';
+import { AssistantAgentService } from './assistant-agent.service.js';
+import { AssistantConversationsService } from './assistant-conversations.service.js';
+import { AssistantMessageSender } from './assistant-message-sender.service.js';
+import { AssistantToolRegistry } from './assistant-tool.registry.js';
+import { AssistantController } from './assistant.controller.js';
+import { AnalyticsAssistantTools } from './tools/analytics.tools.js';
+import { CalendarCommitsService } from './tools/calendar-commits.service.js';
+import { CalendarReadAssistantTools } from './tools/calendar-read.tools.js';
+import { CalendarAssistantTools } from './tools/calendar.tools.js';
+import { ConversationReadAssistantTools } from './tools/conversation-read.tools.js';
+import { CustomersAssistantTools } from './tools/customers.tools.js';
+import { MessagingAssistantTools } from './tools/messaging.tools.js';
+import { PaymentsAssistantTools } from './tools/payments.tools.js';
+import { ProjectsAssistantTools } from './tools/projects.tools.js';
+import { StaffAssistantTools } from './tools/staff.tools.js';
+import { WaitlistAssistantTools } from './tools/waitlist.tools.js';
+import { WaitlistMatcherService } from './waitlist-matcher.service.js';
+
+@Module({
+  imports: [
+    AppointmentsModule,
+    BotModule,
+    ConversationActionsModule,
+    CustomersModule,
+    PaymentsModule,
+    ProjectsModule,
+    SettingsModule,
+    WhatsAppCoreModule,
+  ],
+  controllers: [AssistantController],
+  providers: [
+    AssistantActionStore,
+    AssistantActionsService,
+    AssistantAgentService,
+    AssistantConversationsService,
+    AssistantMessageSender,
+    AssistantToolRegistry,
+    WaitlistMatcherService,
+    CalendarCommitsService,
+    AnalyticsAssistantTools,
+    CalendarAssistantTools,
+    CalendarReadAssistantTools,
+    ConversationReadAssistantTools,
+    CustomersAssistantTools,
+    MessagingAssistantTools,
+    PaymentsAssistantTools,
+    ProjectsAssistantTools,
+    StaffAssistantTools,
+    WaitlistAssistantTools,
+  ],
+  /** The matcher is called from the appointment flows when a slot frees up (P5). */
+  exports: [WaitlistMatcherService],
+})
+export class AssistantModule {}

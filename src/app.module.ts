@@ -20,6 +20,8 @@ import { CustomersModule } from './modules/customers/customers.module.js';
 import { DatabaseModule } from './modules/database/database.module.js';
 import { DevicesModule } from './modules/devices/devices.module.js';
 import { EventsApiModule } from './modules/events/events.module.js';
+import { AnalyticsModule } from './modules/analytics/analytics.module.js';
+import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { LeadsModule } from './modules/leads/leads.module.js';
 import { ClosuresModule } from './modules/closures/closures.module.js';
 import { FaqModule } from './modules/faq/faq.module.js';
@@ -47,6 +49,8 @@ import { WellKnownModule } from './modules/well-known/well-known.module.js';
     FaqModule,
     ClosuresModule,
     CustomersModule,
+    AnalyticsModule,
+    AssistantModule,
     LeadsModule,
     ProjectsModule,
     AppointmentsModule,
