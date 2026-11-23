@@ -12,6 +12,7 @@ import { ProjectsModule } from './modules/projects/projects.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { StorageModule } from './infra/storage/storage.module.js';
 import { EventsModule } from './infra/events/events.module.js';
+import { ConversationActionsModule } from './modules/conversation-actions/conversation-actions.module.js';
 import { ConversationStateModule } from './modules/conversation-state/conversation-state.module.js';
 import { WhatsAppWebhookModule } from './modules/whatsapp/whatsapp-webhook.module.js';
 import { ConversationsModule } from './modules/conversations/conversations.module.js';
@@ -54,6 +55,7 @@ import { WellKnownModule } from './modules/well-known/well-known.module.js';
     ConversationStateModule,
     ConversationsModule,
     WhatsAppWebhookModule,
+    ConversationActionsModule,
     DevicesModule,
     EventsApiModule,
     WellKnownModule,

@@ -9,6 +9,16 @@ export class FakeWhatsAppGateway {
   /** media id -> bytes served by `downloadMedia`. */
   media = new Map<string, { mime: string; bytes: Buffer }>();
   failMediaDownload = false;
+  /** When set, every send fails with it (e.g. a `WhatsAppApiError` 131047 for a closed window). */
+  failSendWith: Error | null = null;
+  sentTemplates: {
+    to: string;
+    templateName: string;
+    languageCode?: string;
+    components?: unknown;
+  }[] = [];
+  uploads = 0;
+  templates: unknown[] = [];
   private counter = 0;
 
   isConfigured = () => this.configured;
@@ -20,9 +30,23 @@ export class FakeWhatsAppGateway {
         body: string;
         replyToWamid?: string;
       }) => {
+        if (this.failSendWith) throw this.failSendWith;
         this.sentText.push(params);
         return { wamid: `wamid.OUT${++this.counter}` };
       },
+      sendTemplate: async (params: {
+        to: string;
+        templateName: string;
+        languageCode?: string;
+        components?: unknown;
+      }) => {
+        if (this.failSendWith) throw this.failSendWith;
+        this.sentTemplates.push(params);
+        return { wamid: `wamid.TPL${++this.counter}` };
+      },
+      uploadMedia: async () => ({ mediaId: `UP${++this.uploads}` }),
+      sendMedia: async () => ({ wamid: `wamid.MEDIA${++this.counter}` }),
+      getApprovedTemplates: async () => this.templates,
       sendTypingIndicator: async (wamid: string) => {
         this.typing.push(wamid);
       },
@@ -46,6 +70,10 @@ export class FakeWhatsAppGateway {
     this.typing = [];
     this.media.clear();
     this.failMediaDownload = false;
+    this.failSendWith = null;
+    this.sentTemplates = [];
+    this.uploads = 0;
+    this.templates = [];
   }
 }
 

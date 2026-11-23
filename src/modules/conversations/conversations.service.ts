@@ -128,7 +128,7 @@ export class ConversationsService {
     });
   }
 
-  private async toMessageDto(m: Message): Promise<MessageDto> {
+  async toMessageDto(m: Message): Promise<MessageDto> {
     return {
       id: m.id,
       direction: m.direction,
