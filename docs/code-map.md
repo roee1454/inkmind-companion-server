@@ -11,10 +11,10 @@ Generated from the tree. Modules under `src/modules`, with non-test files, lines
 | `bot` | 44 | 5111 | 8 | |
 | `closures` | 5 | 379 | 1 |Days the studio is closed (/closures). Any member reads; admins write. |
 | `conversation-actions` | 14 | 2008 | 3 | |
-| `conversation-state` | 10 | 1050 | 4 | |
+| `conversation-state` | 10 | 1103 | 4 | |
 | `conversation-turns` | 4 | 205 | 0 | |
-| `conversations` | 8 | 595 | 2 |The inbox and the thread (/conversations), and the single writer of messages. Owns tables conversations and messages. |
-| `customer-messaging` | 3 | 289 | 1 | |
+| `conversations` | 9 | 620 | 3 |The inbox and the thread (/conversations), and the single writer of messages. Owns tables conversations and messages. |
+| `customer-messaging` | 2 | 233 | 0 | |
 | `customers` | 13 | 912 | 5 |Customers (/customers): contact details, VIP flag, source, and the health declaration kept on the customer. Owns table customers. |
 | `database` | 8 | 662 | 1 |Integrity-aware deletes (/database). Owns no table (it writes deletion_log). |
 | `devices` | 6 | 368 | 2 |Push notification devices (/devices) and delivery. Owns table device_tokens (was push_subscriptions). |
@@ -36,7 +36,7 @@ Generated from the tree. Modules under `src/modules`, with non-test files, lines
 | `time-blocks` | 4 | 214 | 0 |Time an artist is unavailable (reserve duty, vacation, a meeting). Owns table time_blocks (startTime, endTime, may span days; a check keeps the end af |
 | `well-known` | 2 | 69 | 0 | |
 | `whatsapp` | 6 | 232 | 0 | |
-| `whatsapp-webhook` | 6 | 742 | 2 | |
+| `whatsapp-webhook` | 6 | 709 | 2 | |
 
 ## Other folders
 
