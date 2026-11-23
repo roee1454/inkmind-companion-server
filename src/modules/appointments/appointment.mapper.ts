@@ -10,11 +10,11 @@ import {
   type LedgerAppointment,
   type LedgerPayment,
   type ProjectBalance,
-} from '../payments/balance.rules.js';
+} from '../projects/project-balance.rules.js';
 import {
   computeProjectPositions,
   type ProjectPosition,
-} from './project-position.rules.js';
+} from '../projects/project-position.rules.js';
 import type { AppointmentDto } from './appointments.dto.js';
 
 export type AppointmentRow = Appointment & {
@@ -40,37 +40,11 @@ import {
 } from '../../common/appointments/appointment-kind.rules.js';
 export { kindOf, type AppointmentKindRef };
 
-export const toLedgerAppointment = (
-  a: SiblingAppointment,
-): LedgerAppointment => ({
-  id: a.id,
-  kind: kindOf(a),
-  status: a.status,
-  startTime: a.startTime.toISOString(),
-  finalPrice: a.finalPrice && a.finalPrice > 0 ? a.finalPrice : null,
-  chargeWaived: a.chargeWaived,
-});
-
-export const toLedgerPayment = (
-  p: Pick<
-    Payment,
-    | 'id'
-    | 'appointmentId'
-    | 'kind'
-    | 'method'
-    | 'amount'
-    | 'status'
-    | 'receivedAt'
-  >,
-): LedgerPayment => ({
-  id: p.id,
-  appointmentId: p.appointmentId,
-  kind: p.kind,
-  method: p.method,
-  amount: p.amount,
-  status: p.status,
-  receivedAt: p.receivedAt?.toISOString() ?? null,
-});
+import {
+  toLedgerAppointment,
+  toLedgerPayment,
+} from '../projects/project-balance.rules.js';
+export { toLedgerAppointment, toLedgerPayment };
 
 export interface ProjectContext {
   positions: Map<string, ProjectPosition>;

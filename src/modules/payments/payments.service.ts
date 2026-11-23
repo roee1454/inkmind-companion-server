@@ -6,16 +6,16 @@ import { ConversationReconciler } from '../conversation-state/conversation-recon
 import { EventsService } from '../../infra/events/events.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import type { Payment } from '../../generated/prisma/client.js';
+import { kindOf } from '../../common/appointments/appointment-kind.rules.js';
 import {
-  kindOf,
+  computeProjectBalance,
   toLedgerAppointment,
   toLedgerPayment,
-} from '../appointments/appointment.mapper.js';
+} from '../projects/project-balance.rules.js';
 import { attribution } from '../appointments/appointment.rules.js';
 import { AppointmentWriter } from '../appointments/appointment.writer.js';
 import { ProjectPolicyService } from '../settings/project-policy/project-policy.service.js';
 import { ProjectStageService } from '../projects/project-stage.service.js';
-import { computeProjectBalance } from './balance.rules.js';
 import type { CloseSessionDto, ProjectFinanceDto } from './payments.dto.js';
 
 @Injectable()

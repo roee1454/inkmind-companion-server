@@ -8,7 +8,7 @@ import {
   PaymentMethod,
   PaymentStatus,
 } from '../../generated/prisma/enums.js';
-import { projectBalanceSchema } from '../appointments/appointments.dto.js';
+import { projectBalanceSchema } from '../projects/projects.dto.js';
 
 const amount = z.number().int().positive().max(1_000_000);
 

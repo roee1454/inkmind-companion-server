@@ -1,5 +1,5 @@
 import type { DepositPerSession } from '../settings/project-policy/project-policy.rules.js';
-import { perSessionDepositNote } from '../payments/customer-finance-wording.js';
+import { perSessionDepositNote } from '../projects/customer-finance-wording.rules.js';
 
 /**
  * The WhatsApp message staff send with an appointment's quote: when, with whom, how long, the price,

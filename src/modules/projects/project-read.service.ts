@@ -2,11 +2,9 @@ import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import { domainError } from '../../common/errors/domain-error.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
-import {
-  kindOf,
-  toLedgerAppointment,
-} from '../appointments/appointment.mapper.js';
-import { computeProjectPositions } from '../appointments/project-position.rules.js';
+import { kindOf } from '../../common/appointments/appointment-kind.rules.js';
+import { toLedgerAppointment } from './project-balance.rules.js';
+import { computeProjectPositions } from './project-position.rules.js';
 import { pickActiveProject } from './active-project.rules.js';
 import { PipelineService } from './pipeline.service.js';
 import { canManageProject } from './project-access.js';

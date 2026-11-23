@@ -2,11 +2,11 @@ import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { kindOf } from '../../common/appointments/appointment-kind.rules.js';
 import {
-  kindOf,
   toLedgerAppointment,
   toLedgerPayment,
-} from '../appointments/appointment.mapper.js';
+} from './project-balance.rules.js';
 import {
   buildPipeline,
   type PipelineData,

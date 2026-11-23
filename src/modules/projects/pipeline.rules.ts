@@ -3,7 +3,7 @@ import {
   computeProjectBalance,
   type LedgerAppointment,
   type LedgerPayment,
-} from '../payments/balance.rules.js';
+} from './project-balance.rules.js';
 
 /** One row of the projects pipeline (the leads board). */
 export interface PipelineProject {
