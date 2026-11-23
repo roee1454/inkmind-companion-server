@@ -1,35 +1,31 @@
-import { handBackToBot } from '../conversation-state/conversation-handoff.js';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Prisma, type Conversation } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { ConversationFactsLoader } from '../conversation-state/conversation-facts.loader.js';
+import { handBackToBot } from '../conversation-state/conversation-handoff.js';
 import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
 import { toConversationState } from '../conversation-state/conversation-state.rules.js';
-import {
-  resolveInboundRouting,
-  type InboundRouting,
-} from '../conversation-state/inbound-routing.rules.js';
+import { resolveInboundRouting } from '../conversation-state/inbound-routing.rules.js';
 
 /**
  * What a customer's message does to a conversation that finished its last booking: loads the facts,
  * decides (`inbound-routing.rules.ts`) and applies the decision through the state machine, never by a
- * direct state write.
+ * direct state write. A move that fails fails the event, so the bot never answers against a state the
+ * routing meant to change.
  */
 @Injectable()
 export class InboundRoutingService {
-  private readonly logger = new Logger(InboundRoutingService.name);
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly machine: ConversationStateService,
     private readonly facts: ConversationFactsLoader,
   ) {}
 
-  /** Decides and applies. `conversation` is refreshed in place for the rest of the webhook and the bot turn. */
+  /** The conversation as it is after the routing. */
   async route(
     conversation: Conversation,
     options: { hasUpcomingAppointment: boolean; aiEnabled: boolean; now: Date },
-  ): Promise<InboundRouting> {
+  ): Promise<Conversation> {
     const facts = await this.facts.load(
       conversation,
       options.hasUpcomingAppointment,
@@ -43,56 +39,34 @@ export class InboundRoutingService {
       facts,
       now: options.now,
     });
-    await this.apply(conversation, routing, options.now);
-    return routing;
-  }
-
-  private async apply(
-    conversation: Conversation,
-    routing: InboundRouting,
-    now: Date,
-  ): Promise<void> {
-    const status = routing.reactivateBot
-      ? { status: handBackToBot().status }
-      : {};
     if (routing.transition) {
       const { to, reason, clearProject, resetBooking } = routing.transition;
-      const extra: Omit<Prisma.ConversationUncheckedUpdateInput, 'state'> = {
-        ...status,
-        staffCallReason: null,
-        ...(resetBooking
-          ? { tattooInfo: Prisma.DbNull, bookingSessionStartedAt: now }
-          : {}),
-        ...(clearProject ? { activeProjectId: null } : {}),
-      };
-      try {
-        await this.machine.transition(conversation.id, to, {
+      const { conversation: moved } = await this.machine.transition(
+        conversation.id,
+        to,
+        {
           actor: 'customer',
           reason,
-          extra,
-        });
-        Object.assign(conversation, {
-          ...status,
-          staffCallReason: null,
-          ...(resetBooking
-            ? { tattooInfo: null, bookingSessionStartedAt: now }
-            : {}),
-          ...(clearProject ? { activeProjectId: null } : {}),
-          state: to,
-        });
-      } catch (error) {
-        this.logger.error(
-          `inbound routing ${conversation.state} → ${to} failed for ${conversation.id}`,
-          error,
-        );
-      }
-      return;
+          extra: {
+            ...(routing.reactivateBot ? handBackToBot() : {}),
+            staffCallReason: null,
+            ...(resetBooking
+              ? {
+                  tattooInfo: Prisma.DbNull,
+                  bookingSessionStartedAt: options.now,
+                }
+              : {}),
+            ...(clearProject ? { activeProjectId: null } : {}),
+          },
+        },
+      );
+      return moved;
     }
-    if (routing.reactivateBot) {
-      await this.prisma.conversation
-        .update({ where: { id: conversation.id }, data: status })
-        .catch(() => null);
-      Object.assign(conversation, status);
-    }
+    if (routing.reactivateBot)
+      return this.prisma.conversation.update({
+        where: { id: conversation.id },
+        data: { status: handBackToBot().status },
+      });
+    return conversation;
   }
 }

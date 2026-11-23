@@ -1,33 +1,22 @@
-import { staffTakesOver } from '../conversation-state/conversation-handoff.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { phoneLock } from '../../common/concurrency/keyed-lock.js';
 import { normalizePhoneNumber } from '../../common/phone/phone.js';
-import { sanitizeClientName } from '../../common/text/sanitization.js';
 import type { Conversation, Customer } from '../../generated/prisma/client.js';
-import { isUniqueViolation } from '../../infra/prisma/prisma-errors.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
-import { ObjectStorage } from '../../infra/storage/object-storage.js';
-import type {
-  InboundMedia,
-  ParsedInboundMessage,
-  WhatsAppInboundEvent,
-} from '../../integrations/whatsapp/whatsapp.types.js';
+import type { WhatsAppInboundEvent } from '../../integrations/whatsapp/whatsapp.types.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
-import { messageMediaPath } from '../conversations/message-media.controller.js';
-import { BotTurnControl } from '../bot/bot-turn-control.js';
-import { ConversationTurnQueue } from '../conversation-turns/conversation-turn.queue.js';
+import { staffTakesOver } from '../conversation-state/conversation-handoff.js';
+import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
 import { MessagesService } from '../conversations/messages.service.js';
 import { hasStaffActionButtons } from '../conversations/staff-attention.rules.js';
-import { detectCustomerSource } from '../customers/attribution.rules.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { SettingsService } from '../settings/settings.service.js';
-import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
-import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
+import { InboundCustomerService } from './inbound-customer.service.js';
+import { InboundMediaService } from './inbound-media.service.js';
 import { InboundRoutingService } from './inbound-routing.service.js';
+import { InboundTurnScheduling } from './inbound-turn-scheduling.service.js';
 import {
   determineMediaCategory,
-  extensionFor,
-  extractIntroducedName,
   notificationPreview,
   STATUS_RANK,
   unixSecondsToDate,
@@ -37,8 +26,9 @@ type InboundMessageEvent = Extract<WhatsAppInboundEvent, { kind: 'message' }>;
 type StatusEvent = Extract<WhatsAppInboundEvent, { kind: 'status' }>;
 
 /**
- * Turns Meta's webhook events into stored messages and, when the bot should answer, a scheduled turn.
- * Ported from `conversations/server/webhook.ts`.
+ * Turns Meta's webhook events into stored messages and, when the bot should answer, a scheduled turn. A
+ * failure before the message is stored fails the event, so Meta redelivers it; once it is stored, a
+ * redelivery changes nothing and the steps after it are best effort.
  */
 @Injectable()
 export class InboundMessageService {
@@ -47,15 +37,14 @@ export class InboundMessageService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly messages: MessagesService,
+    private readonly customers: InboundCustomerService,
+    private readonly media: InboundMediaService,
     private readonly routing: InboundRoutingService,
+    private readonly turns: InboundTurnScheduling,
     private readonly machine: ConversationStateService,
     private readonly settings: SettingsService,
     private readonly activeAppointments: ActiveAppointmentService,
     private readonly notifications: NotificationsService,
-    private readonly gateway: WhatsAppGateway,
-    private readonly storage: ObjectStorage,
-    private readonly turns: BotTurnControl,
-    private readonly queue: ConversationTurnQueue,
   ) {}
 
   async process(event: WhatsAppInboundEvent): Promise<void> {
@@ -66,6 +55,7 @@ export class InboundMessageService {
   private async ingest(event: InboundMessageEvent): Promise<void> {
     // Reactions (a 👍 or an emoji removed) never trigger a bot turn.
     if (event.message.type === 'reaction') return;
+    if (await this.messages.exists(event.wamid)) return;
 
     const phone = normalizePhoneNumber(event.from);
     const now = new Date();
@@ -75,48 +65,37 @@ export class InboundMessageService {
     const { customer, conversation } = await phoneLock.runExclusive(
       phone,
       async () => {
-        const cust = await this.findOrCreateCustomer(
+        const customer = await this.customers.findOrCreate(
           phone,
           event.senderName,
           event.message,
         );
-        const conv = await this.machine.startConversation(cust.id, {
+        const started = await this.machine.startConversation(customer.id, {
           state: 'NEW',
           status: aiEnabled ? 'bot_active' : 'staff_handling',
           actor: 'customer',
           reason: 'first_message',
         });
-        const active = await this.activeAppointments
-          .forBot(cust.id)
-          .catch(() => null);
-        await this.routing.route(conv, {
-          hasUpcomingAppointment: Boolean(active),
+        const upcoming = await this.activeAppointments.forBot(customer.id);
+        const conversation = await this.routing.route(started, {
+          hasUpcomingAppointment: Boolean(upcoming),
           aiEnabled,
           now,
         });
-        return { customer: cust, conversation: conv };
+        return { customer, conversation };
       },
     );
 
-    // Media is fetched once and kept (Meta's download link is short-lived).
-    let mediaKey: string | null = null;
-    let errorDetail: string | undefined;
-    if (event.message.media) {
-      try {
-        mediaKey = await this.storeMedia(event.wamid, event.message.media);
-      } catch (error) {
-        errorDetail = `Media download failed: ${error instanceof Error ? error.message : String(error)}`;
-      }
-    }
-
+    const { mediaKey, errorDetail } = await this.media.store(
+      event.wamid,
+      event.message.media,
+    );
     const mediaCategory = determineMediaCategory(
       event.message.type,
       conversation.state,
       event.message.body,
     );
-    const timestamp = unixSecondsToDate(event.timestamp);
-
-    // The unique WhatsApp id is the dedup guard: a redelivered event is stored once and ignored after.
+    // The unique WhatsApp id is the dedup guard when two deliveries of one event overlap.
     const { message, created } = await this.messages.record({
       conversationId: conversation.id,
       whatsappMessageId: event.wamid,
@@ -125,7 +104,7 @@ export class InboundMessageService {
       type: event.message.type,
       body: event.message.body,
       status: 'delivered',
-      timestamp,
+      timestamp: unixSecondsToDate(event.timestamp),
       replyToWamid: event.message.replyToWamid,
       errorDetail,
       mediaKey,
@@ -133,82 +112,51 @@ export class InboundMessageService {
     });
     if (!created) return;
 
-    if (message.mediaKey) {
-      await this.linkMediaToAppointment(
-        message.id,
-        customer.id,
-        conversation,
-        mediaCategory,
+    if (message.mediaKey)
+      await this.bestEffort('linking the media', () =>
+        this.media.link(message.id, customer.id, conversation, mediaCategory),
       );
-    }
-
-    await this.learnName(customer, event.message);
-
-    const senderName = customer.name || normalizePhoneNumber(event.from);
-    await this.notifications
-      .createWhatsAppMessage({
-        sender: senderName,
+    await this.bestEffort('learning the name', () =>
+      this.customers.learnName(customer, event.message),
+    );
+    await this.bestEffort('the notification', () =>
+      this.notifications.createWhatsAppMessage({
+        sender: customer.name || phone,
         preview: notificationPreview(event.message.type, event.message.body),
         conversationId: conversation.id,
-      })
-      .catch((error) =>
-        this.logger.warn(`notification creation failed: ${String(error)}`),
-      );
-
-    const needsStaff = hasStaffActionButtons(conversation);
-    if (needsStaff && conversation.status === 'bot_active') {
-      await this.prisma.conversation
-        .update({
-          where: { id: conversation.id },
-          data: staffTakesOver(),
-        })
-        .catch(() => null);
-      conversation.status = staffTakesOver().status;
-    }
-
-    // Only a bot-driven conversation gets a turn, so the bot never answers after a staff handoff.
-    if (conversation.status === 'bot_active' && !needsStaff) {
-      await this.scheduleTurn(conversation, customer, event.wamid);
-    }
+      }),
+    );
+    await this.bestEffort('handing over to the bot', () =>
+      this.handOver(conversation, customer, event.wamid),
+    );
   }
 
-  /**
-   * Waits for the customer to finish writing: every new message restarts the timer. While waiting, the
-   * app shows "waiting for more messages" (`botTurnPhase = cooldown`).
-   */
-  private async scheduleTurn(
+  /** Only a bot-driven conversation gets a turn, so the bot never answers after a staff handoff. */
+  private async handOver(
     conversation: Conversation,
     customer: Customer,
     wamid: string,
   ): Promise<void> {
-    const runTurn = async () => {
-      try {
-        // The one moment the customer sees "typing": the bot is genuinely about to answer.
-        if (this.gateway.isConfigured()) {
-          await this.gateway
-            .client()
-            .sendTypingIndicator(wamid)
-            .catch((error) =>
-              this.logger.warn(`typing indicator failed: ${String(error)}`),
-            );
-        }
-        await this.setPhase(conversation.id, 'typing');
-        await this.queue.enqueueTurn({
-          conversationId: conversation.id,
-          customerId: customer.id,
-        });
-      } catch (error) {
-        this.logger.error('failed to enqueue conversation turn', error);
-      }
-    };
-    this.turns.scheduleAfterInbound(conversation.id, () => void runTurn());
-    await this.setPhase(conversation.id, 'cooldown');
+    const needsStaff = hasStaffActionButtons(conversation);
+    if (needsStaff && conversation.status === 'bot_active')
+      await this.prisma.conversation.update({
+        where: { id: conversation.id },
+        data: staffTakesOver(),
+      });
+    else if (conversation.status === 'bot_active')
+      await this.turns.schedule(conversation, customer, wamid);
   }
 
-  private setPhase(id: string, botTurnPhase: 'cooldown' | 'typing') {
-    return this.prisma.conversation
-      .update({ where: { id }, data: { botTurnPhase } })
-      .catch(() => null);
+  /** The message is stored: a step after it that fails is logged, and never makes Meta resend the message. */
+  private async bestEffort(
+    what: string,
+    step: () => Promise<unknown>,
+  ): Promise<void> {
+    try {
+      await step();
+    } catch (error) {
+      this.logger.warn(`${what} failed: ${String(error)}`);
+    }
   }
 
   private async applyStatusUpdate(event: StatusEvent): Promise<void> {
@@ -238,137 +186,5 @@ export class InboundMessageService {
           : {}),
       },
     });
-  }
-
-  private async storeMedia(
-    wamid: string,
-    media: InboundMedia,
-  ): Promise<string> {
-    const client = this.gateway.client();
-    const { url, mimeType } = await client.getMediaUrl(media.mediaId);
-    const blob = await client.downloadMedia(url);
-    const mime = media.mimeType ?? mimeType ?? 'application/octet-stream';
-    const filename = media.filename ?? `${media.mediaId}${extensionFor(mime)}`;
-    const key = `messages/${wamid}/${filename}`;
-    await this.storage.put(key, Buffer.from(await blob.arrayBuffer()), mime);
-    return key;
-  }
-
-  /** Files the media under the customer's current appointment: receipt, health declaration or inspiration image. */
-  private async linkMediaToAppointment(
-    messageId: string,
-    customerId: string,
-    conversation: Conversation,
-    category: 'inspiration' | 'verification' | null,
-  ): Promise<void> {
-    const appointment = await this.activeAppointments
-      .forBot(customerId)
-      .catch(() => null);
-    if (!appointment) return;
-    const url = messageMediaPath(messageId);
-    await this.prisma.message
-      .update({
-        where: { id: messageId },
-        data: { appointmentId: appointment.id },
-      })
-      .catch(() => null);
-
-    try {
-      if (category === 'verification') {
-        await this.prisma.appointment.update({
-          where: { id: appointment.id },
-          data: { paymentReceiptUrl: url },
-        });
-      } else if (conversation.state === 'AWAIT_HEALTH_NOTICE') {
-        const now = new Date();
-        await this.prisma.customer.update({
-          where: { id: customerId },
-          data: {
-            healthDeclarationUrl: url,
-            healthDeclarationSigned: true,
-            healthDeclarationDate: now,
-          },
-        });
-      } else {
-        const current = Array.isArray(appointment.referenceImages)
-          ? (appointment.referenceImages as string[])
-          : [];
-        if (!current.includes(url)) {
-          await this.prisma.appointment.update({
-            where: { id: appointment.id },
-            data: { referenceImages: [...current, url] },
-          });
-        }
-      }
-    } catch (error) {
-      this.logger.warn(`failed to link media to appointment: ${String(error)}`);
-    }
-  }
-
-  /** A name the customer introduced themselves with, when we do not know one yet and it is not a staff member's. */
-  private async learnName(
-    customer: Customer,
-    message: ParsedInboundMessage,
-  ): Promise<void> {
-    if (customer.name?.trim()) return;
-    if (message.type !== 'text' && message.type !== 'audio') return;
-    const introduced = message.body
-      ? extractIntroducedName(message.body)
-      : null;
-    const candidate = introduced ? sanitizeClientName(introduced) : null;
-    if (!candidate) return;
-    const lower = candidate.toLowerCase();
-    const staff = await this.prisma.staff
-      .findMany({ select: { name: true } })
-      .catch(() => []);
-    const isStaffName = staff.some((s) => {
-      const name = s.name.toLowerCase();
-      return name && (name.includes(lower) || lower.includes(name));
-    });
-    if (isStaffName) return;
-    await this.prisma.customer
-      .update({ where: { id: customer.id }, data: { name: candidate } })
-      .catch(() => null);
-    customer.name = candidate;
-  }
-
-  private async findOrCreateCustomer(
-    phone: string,
-    name: string | null,
-    parsed: ParsedInboundMessage,
-  ): Promise<Customer> {
-    const cleanName = sanitizeClientName(name);
-    const { source } = detectCustomerSource({
-      referral: parsed.referral,
-      text: { body: parsed.body },
-    });
-    const existing = await this.prisma.customer.findUnique({
-      where: { phone },
-    });
-    if (existing) {
-      const data: { name?: string; source?: string } = {};
-      if (cleanName && !existing.name?.trim()) data.name = cleanName;
-      // Fill the source only while it is unassigned or generic.
-      if (
-        source !== 'unknown' &&
-        (!existing.source ||
-          existing.source === 'unknown' ||
-          existing.source === 'whatsapp')
-      ) {
-        data.source = source;
-      }
-      if (Object.keys(data).length === 0) return existing;
-      return this.prisma.customer
-        .update({ where: { id: existing.id }, data })
-        .catch(() => existing);
-    }
-    try {
-      return await this.prisma.customer.create({
-        data: { name: cleanName ?? '', phone, whatsappChatId: phone, source },
-      });
-    } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
-      return this.prisma.customer.findUniqueOrThrow({ where: { phone } });
-    }
   }
 }

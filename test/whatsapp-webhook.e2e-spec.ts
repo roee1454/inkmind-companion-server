@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { SettingsService } from '../src/modules/settings/settings.service.js';
+import { MessagesService } from '../src/modules/conversations/messages.service.js';
 import { BotTurnControl } from '../src/modules/bot/bot-turn-control.js';
 import {
   makeConversation,
@@ -207,6 +208,25 @@ describe('WhatsApp webhook (e2e)', () => {
           where: { kind: 'whatsapp_message' },
         }),
       ).toBe(1);
+    });
+
+    it('answers 500 when the message cannot be stored, so Meta delivers it again, and stores it once on the retry', async () => {
+      const spy = vi
+        .spyOn(t.app.get(MessagesService), 'record')
+        .mockRejectedValueOnce(new Error('db down'));
+      await post(inboundText('wamid.RETRY', 'היי'), 500);
+      expect(await t.prisma.message.count()).toBe(0);
+      expect(
+        await t.prisma.whatsappErrorLog.count({
+          where: { source: 'webhook_processing' },
+        }),
+      ).toBe(1);
+      spy.mockRestore();
+
+      await post(inboundText('wamid.RETRY', 'היי'));
+      expect(await t.prisma.message.count()).toBe(1);
+      expect(await t.prisma.customer.count()).toBe(1);
+      expect(await t.prisma.conversation.count()).toBe(1);
     });
 
     it('does not create two customers when two messages for a new number arrive together', async () => {

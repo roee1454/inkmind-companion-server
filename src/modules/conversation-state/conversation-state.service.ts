@@ -58,7 +58,7 @@ export class ConversationStateService {
     to: ConversationState,
     options: TransitionOptions,
     tx?: Tx,
-  ): Promise<{ from: ConversationState }> {
+  ): Promise<{ from: ConversationState; conversation: Conversation }> {
     if (!tx) {
       return this.prisma.$transaction((inner) =>
         this.apply(inner, conversationId, to, options),
@@ -128,7 +128,7 @@ export class ConversationStateService {
     conversationId: string,
     to: ConversationState,
     options: TransitionOptions,
-  ): Promise<{ from: ConversationState }> {
+  ): Promise<{ from: ConversationState; conversation: Conversation }> {
     // Serialises writers of the same conversation (two webhooks, a staff click and a bot tool).
     await tx.$queryRaw`SELECT id FROM conversations WHERE id = ${conversationId} FOR UPDATE`;
     const conversation = await tx.conversation.findUnique({
@@ -149,7 +149,7 @@ export class ConversationStateService {
       );
     }
 
-    await tx.conversation.update({
+    const updated = await tx.conversation.update({
       where: { id: conversationId },
       data: {
         ...options.extra,
@@ -181,7 +181,7 @@ export class ConversationStateService {
         `${from} → ${to} (${options.actor}: ${options.reason}) conversation=${conversationId}`,
       );
     }
-    return { from };
+    return { from, conversation: updated };
   }
 
   /** Written outside the failing transaction, which rolls back. Never breaks the caller. */

@@ -7,6 +7,7 @@ import {
   Query,
   Req,
   BadRequestException,
+  InternalServerErrorException,
   Header,
 } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
@@ -54,8 +55,9 @@ export class WhatsAppWebhookController {
   }
 
   /**
-   * Inbound messages and status updates. Meta expects a fast 200, so any processing error is logged and
-   * swallowed after the signature passed: otherwise Meta retries and may disable the webhook.
+   * Inbound messages and status updates. A 200 means every event is stored: when processing fails the
+   * error is logged and answered with a 500, so Meta delivers the event again (a message already stored is
+   * not stored twice).
    */
   @Post()
   @HttpCode(200)
@@ -97,6 +99,7 @@ export class WhatsAppWebhookController {
           'webhook_processing',
           `wamid ${event.wamid}: ${message}`,
         );
+        throw new InternalServerErrorException('Processing failed');
       }
     }
     return 'OK';

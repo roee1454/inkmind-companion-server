@@ -13,7 +13,7 @@ Generated from the tree. Modules under `src/modules`, with non-test files, lines
 | `conversation-actions` | 14 | 1792 | 3 | |
 | `conversation-state` | 11 | 1137 | 5 | |
 | `conversation-turns` | 3 | 202 | 0 | |
-| `conversations` | 9 | 620 | 3 |The inbox and the thread (/conversations), and the single writer of messages. Owns tables conversations and messages. |
+| `conversations` | 9 | 626 | 3 |The inbox and the thread (/conversations), and the single writer of messages. Owns tables conversations and messages. |
 | `customer-messaging` | 2 | 233 | 0 | |
 | `customers` | 13 | 912 | 5 |Customers (/customers): contact details, VIP flag, source, and the health declaration kept on the customer. Owns table customers. |
 | `database` | 8 | 662 | 1 |Integrity-aware deletes (/database). Owns no table (it writes deletion_log). |
@@ -36,7 +36,7 @@ Generated from the tree. Modules under `src/modules`, with non-test files, lines
 | `time-blocks` | 4 | 214 | 0 |Time an artist is unavailable (reserve duty, vacation, a meeting). Owns table time_blocks (startTime, endTime, may span days; a check keeps the end af |
 | `well-known` | 2 | 69 | 0 | |
 | `whatsapp` | 6 | 232 | 0 | |
-| `whatsapp-webhook` | 6 | 697 | 2 | |
+| `whatsapp-webhook` | 9 | 722 | 2 | |
 
 ## Other folders
 

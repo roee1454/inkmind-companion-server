@@ -4,6 +4,9 @@ import { ConversationStateModule } from '../conversation-state/conversation-stat
 import { ConversationTurnsModule } from '../conversation-turns/conversation-turns.module.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
+import { InboundCustomerService } from './inbound-customer.service.js';
+import { InboundMediaService } from './inbound-media.service.js';
+import { InboundTurnScheduling } from './inbound-turn-scheduling.service.js';
 import { InboundMessageService } from './inbound-message.service.js';
 import { InboundRoutingService } from './inbound-routing.service.js';
 import { WhatsAppWebhookController } from './whatsapp-webhook.controller.js';
@@ -22,6 +25,12 @@ import { BotModule } from '../bot/bot.module.js';
     BotModule,
   ],
   controllers: [WhatsAppWebhookController],
-  providers: [InboundMessageService, InboundRoutingService],
+  providers: [
+    InboundMessageService,
+    InboundCustomerService,
+    InboundMediaService,
+    InboundRoutingService,
+    InboundTurnScheduling,
+  ],
 })
 export class WhatsAppWebhookModule {}

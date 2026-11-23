@@ -42,6 +42,12 @@ export class MessagesService {
     private readonly events: EventsService,
   ) {}
 
+  async exists(whatsappMessageId: string): Promise<boolean> {
+    return (
+      (await this.prisma.message.count({ where: { whatsappMessageId } })) > 0
+    );
+  }
+
   /**
    * Stores a message and updates its conversation in one transaction. A message with a WhatsApp id that
    * already exists (the webhook delivers retries) is not stored twice: `created` is false and the
