@@ -24,7 +24,7 @@ import {
 } from '../appointments/appointment.rules.js';
 import { AppointmentWriter } from '../appointments/appointment.writer.js';
 import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
-import { FreedSlotRelay } from '../scheduling/freed-slot.relay.js';
+import { FreedSlotRelay } from '../appointments/freed-slot.relay.js';
 import { ClosuresService } from '../closures/closures.service.js';
 import { GoogleBusyPort } from './google-busy.port.js';
 import { InquiryProjectService } from './inquiry-project.service.js';

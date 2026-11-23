@@ -6,7 +6,7 @@ import { AppConfigModule } from './infra/config/app-config.module.js';
 import { PrismaModule } from './infra/prisma/prisma.module.js';
 import { AppMailModule } from './infra/mail/app-mail.module.js';
 import { LinksModule } from './infra/links/links.module.js';
-import { FreedSlotModule } from './modules/scheduling/freed-slot.relay.js';
+import { FreedSlotModule } from './modules/appointments/freed-slot.relay.js';
 import { AppointmentsModule } from './modules/appointments/appointments.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
 import { ProjectsModule } from './modules/projects/projects.module.js';

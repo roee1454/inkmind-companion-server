@@ -11,10 +11,9 @@ export interface FreedSlot {
 type FreedListener = (slot: FreedSlot) => Promise<void>;
 
 /**
- * Tells whoever cares that a slot is free again. The calendar and the bot cancel appointments; the
+ * Tells whoever cares that an appointment slot is free again. The calendar and the bot cancel appointments; the
  * waitlist matcher lives in the assistant, which depends on both, so it registers here instead of
- * being imported (Nest modules cannot import each other in a circle). A listener's failure is
- * logged and never fails the cancellation that freed the slot.
+ * being imported directly. A listener's failure is logged and never fails the cancellation that freed the slot.
  */
 @Injectable()
 export class FreedSlotRelay {

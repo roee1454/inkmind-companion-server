@@ -4,8 +4,6 @@ import { domainError } from '../../common/errors/domain-error.js';
 import type { Project } from '../../generated/prisma/client.js';
 import { EventsService } from '../../infra/events/events.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
-import { attribution } from '../appointments/appointment.rules.js';
-import { AppointmentWriter } from '../appointments/appointment.writer.js';
 import { canManageProject } from './project-access.js';
 import { ProjectReadService } from './project-read.service.js';
 import type {
@@ -30,7 +28,6 @@ export class ProjectsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly stage: ProjectStageService,
-    private readonly writer: AppointmentWriter,
     private readonly read: ProjectReadService,
     private readonly events: EventsService,
   ) {}
@@ -226,11 +223,15 @@ export class ProjectsService {
               })
             ).id
           : target;
-      await this.writer.update(
+      await tx.$queryRaw`SELECT id FROM appointments WHERE id = ${appointmentId} FOR UPDATE`;
+      await tx.appointment.update({
+        where: { id: appointmentId },
+        data: { projectId: destination },
+      });
+      await this.stage.refresh(
         tx,
-        appointmentId,
-        { projectId: destination },
-        attribution('staff', 'moved_to_project'),
+        [destination, appointment.projectId],
+        { actor: 'staff', reason: 'moved_to_project' },
       );
       return destination;
     });

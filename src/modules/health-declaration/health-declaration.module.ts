@@ -4,7 +4,6 @@ import { BotModule } from '../bot/bot.module.js';
 import { ConversationActionsModule } from '../conversation-actions/conversation-actions.module.js';
 import { ConversationStateModule } from '../conversation-state/conversation-state.module.js';
 import { GoogleCalendarModule } from '../google-calendar/google-calendar.module.js';
-import { SchedulingCoreModule } from '../scheduling/scheduling-core.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { WhatsAppCoreModule } from '../whatsapp/whatsapp-core.module.js';
 import { HealthDeclarationWebhookController } from './health-declaration-webhook.controller.js';
@@ -17,7 +16,6 @@ import { HealthDeclarationWebhookService } from './health-declaration-webhook.se
     ConversationActionsModule,
     ConversationStateModule,
     GoogleCalendarModule,
-    SchedulingCoreModule,
     SettingsModule,
     WhatsAppCoreModule,
   ],

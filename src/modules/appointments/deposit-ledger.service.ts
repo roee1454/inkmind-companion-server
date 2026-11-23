@@ -63,7 +63,11 @@ export class DepositLedgerService {
 
   private verifiedDeposits(tx: Tx, appointmentId: string) {
     return tx.payment.findMany({
-      where: { appointmentId, kind: 'deposit', status: 'verified' },
+      where: {
+        appointmentId,
+        kind: 'deposit',
+        status: 'verified',
+      },
     });
   }
 }

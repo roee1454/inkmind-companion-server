@@ -4,7 +4,6 @@ import { BotModule } from '../bot/bot.module.js';
 import { ConversationStateModule } from '../conversation-state/conversation-state.module.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
 import { GoogleCalendarModule } from '../google-calendar/google-calendar.module.js';
-import { SchedulingCoreModule } from '../scheduling/scheduling-core.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { WhatsAppCoreModule } from '../whatsapp/whatsapp-core.module.js';
 import { AppointmentActionsController } from './appointment-actions.controller.js';
@@ -29,7 +28,6 @@ import { TemplateActionsService } from './template-actions.service.js';
     ConversationStateModule,
     ConversationsModule,
     ProjectsModule,
-    SchedulingCoreModule,
     SettingsModule,
     WhatsAppCoreModule,
   ],

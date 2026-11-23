@@ -13,7 +13,7 @@ import { NotificationsService } from '../notifications/notifications.service.js'
 import { SettingsService } from '../settings/settings.service.js';
 import { ConversationAdvanceService } from '../conversation-state/conversation-advance.service.js';
 import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
-import { FreedSlotRelay } from '../scheduling/freed-slot.relay.js';
+import { FreedSlotRelay } from './freed-slot.relay.js';
 import { ConversationReconciler } from '../conversation-state/conversation-reconciler.service.js';
 import {
   buildProjectContext,

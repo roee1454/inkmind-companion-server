@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { domainError } from '../../common/errors/domain-error.js';
 import type { Appointment, Prisma } from '../../generated/prisma/client.js';
 import type { CancelledBy } from '../../generated/prisma/enums.js';
-import { DepositLedgerService } from '../payments/deposit-ledger.service.js';
+import { DepositLedgerService } from './deposit-ledger.service.js';
 import {
   ProjectStageService,
   type Tx,
