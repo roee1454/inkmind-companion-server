@@ -34,11 +34,11 @@ export type SiblingAppointment = Pick<
   | 'chargeWaived'
 >;
 
-/** Rows saved before `kind` existed may lack it; derive it from the legacy `type`. */
-export const kindOf = (
-  a: Pick<Appointment, 'kind' | 'type'>,
-): AppointmentKind =>
-  a.kind ?? (a.type === 'sketch' ? 'consultation' : 'session');
+import {
+  kindOf,
+  type AppointmentKindRef,
+} from '../../common/appointments/appointment-kind.rules.js';
+export { kindOf, type AppointmentKindRef };
 
 export const toLedgerAppointment = (
   a: SiblingAppointment,
