@@ -26,7 +26,6 @@ import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { LifecycleModule } from './modules/lifecycle/lifecycle.module.js';
 import { HealthDeclarationModule } from './modules/health-declaration/health-declaration.module.js';
 import { ClosuresModule } from './modules/closures/closures.module.js';
-import { FaqModule } from './modules/faq/faq.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 import { SettingsModule } from './modules/settings/settings.module.js';
@@ -50,7 +49,6 @@ import { WellKnownModule } from './modules/well-known/well-known.module.js';
     StaffModule,
     SettingsModule,
     OnboardingModule,
-    FaqModule,
     ClosuresModule,
     CustomersModule,
     AnalyticsModule,

@@ -2227,220 +2227,6 @@
         ]
       }
     },
-    "/v1/onboarding/gaps": {
-      "get": {
-        "operationId": "OnboardingController_gaps",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "What is still missing for the signed-in member; empty means onboarding can complete",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/OnboardingGapDto_Output"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "onboarding"
-        ]
-      }
-    },
-    "/v1/onboarding/complete": {
-      "post": {
-        "operationId": "OnboardingController_complete",
-        "parameters": [],
-        "responses": {
-          "204": {
-            "description": "Onboarding marked complete"
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflicts with the current state (duplicate, last owner, ...)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "onboarding"
-        ]
-      }
-    },
-    "/v1/onboarding/checklist": {
-      "get": {
-        "operationId": "OnboardingController_checklist",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChecklistDto_Output"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "onboarding"
-        ]
-      }
-    },
-    "/v1/onboarding/checklist/items/{itemId}/dismiss": {
-      "post": {
-        "operationId": "OnboardingController_dismissItem",
-        "parameters": [
-          {
-            "name": "itemId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "whatsapp",
-                "google_calendar",
-                "deposit_method",
-                "team",
-                "closures",
-                "links_bio",
-                "faq"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChecklistDto_Output"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed or the request is malformed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "onboarding"
-        ]
-      }
-    },
-    "/v1/onboarding/checklist/dismiss": {
-      "post": {
-        "operationId": "OnboardingController_dismissCard",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Hides the whole checklist card for good",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChecklistDto_Output"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "onboarding"
-        ]
-      }
-    },
     "/v1/faq": {
       "get": {
         "operationId": "FaqController_list",
@@ -2692,6 +2478,220 @@
         ],
         "tags": [
           "faq"
+        ]
+      }
+    },
+    "/v1/onboarding/gaps": {
+      "get": {
+        "operationId": "OnboardingController_gaps",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "What is still missing for the signed-in member; empty means onboarding can complete",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OnboardingGapDto_Output"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "onboarding"
+        ]
+      }
+    },
+    "/v1/onboarding/complete": {
+      "post": {
+        "operationId": "OnboardingController_complete",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Onboarding marked complete"
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "onboarding"
+        ]
+      }
+    },
+    "/v1/onboarding/checklist": {
+      "get": {
+        "operationId": "OnboardingController_checklist",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecklistDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "onboarding"
+        ]
+      }
+    },
+    "/v1/onboarding/checklist/items/{itemId}/dismiss": {
+      "post": {
+        "operationId": "OnboardingController_dismissItem",
+        "parameters": [
+          {
+            "name": "itemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "whatsapp",
+                "google_calendar",
+                "deposit_method",
+                "team",
+                "closures",
+                "links_bio",
+                "faq"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecklistDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "onboarding"
+        ]
+      }
+    },
+    "/v1/onboarding/checklist/dismiss": {
+      "post": {
+        "operationId": "OnboardingController_dismissCard",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Hides the whole checklist card for good",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecklistDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "onboarding"
         ]
       }
     },
@@ -9241,6 +9241,45 @@
           }
         }
       },
+      "FaqDto_Output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "answer"
+        ],
+        "additionalProperties": false
+      },
+      "FaqInputDto": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "answer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000
+          }
+        },
+        "required": [
+          "question",
+          "answer"
+        ]
+      },
       "OnboardingGapDto_Output": {
         "type": "object",
         "properties": {
@@ -9286,45 +9325,6 @@
           "cardDismissed"
         ],
         "additionalProperties": false
-      },
-      "FaqDto_Output": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "question": {
-            "type": "string"
-          },
-          "answer": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "question",
-          "answer"
-        ],
-        "additionalProperties": false
-      },
-      "FaqInputDto": {
-        "type": "object",
-        "properties": {
-          "question": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 500
-          },
-          "answer": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 5000
-          }
-        },
-        "required": [
-          "question",
-          "answer"
-        ]
       },
       "ClosureDto_Output": {
         "type": "object",
