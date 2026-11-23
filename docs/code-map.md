@@ -8,7 +8,7 @@ Generated from the tree. Modules under `src/modules`, with non-test files, lines
 | `appointments` | 6 | 619 | 0 |The calendar (/appointments): consultations, sessions and touch-ups. Owns table appointments; AppointmentWriter (scheduling) is the only code that cre |
 | `assistant` | 26 | 3376 | 1 |The staff assistant: a chat per staff member in which the model reads studio data and **proposes** changes. Nothing is written until the person approv |
 | `auth` | 6 | 721 | 2 |Sign-in, sessions, invites and password reset. Also registers the app-wide default-deny guards. |
-| `bot` | 43 | 5089 | 8 | |
+| `bot` | 42 | 5064 | 8 | |
 | `closures` | 5 | 379 | 1 |Days the studio is closed (/closures). Any member reads; admins write. |
 | `conversation-actions` | 14 | 1792 | 3 | |
 | `conversation-state` | 11 | 1137 | 5 | |

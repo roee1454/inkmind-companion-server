@@ -124,7 +124,7 @@ describe('Bot tool safety (e2e)', () => {
         { toolName: 'confirm_booking_final' },
         { depositAmount: 200 },
       );
-      // Two layers: the fact guard does not even offer the tool, and the tool itself refuses (fact-guards.spec.ts).
+      // The model is not offered the tool, and a call to it by name is refused as well (allowed-tools.spec.ts).
       expect(
         (t.models.calls[0]?.tools ?? []).map((tool) => tool.name),
       ).not.toContain('confirm_booking_final');
@@ -205,6 +205,23 @@ describe('Bot tool safety (e2e)', () => {
       );
       expect(appointment?.status).toBe('confirmed');
       expect(conversation.state).toBe('AWAITING_APPOINTMENT');
+    });
+  });
+
+  describe('a tool the state does not offer', () => {
+    it('does not run when the model names it anyway: a hold is not cancelled from the info-collecting state', async () => {
+      const { appointment, conversation } = await turn(
+        'COLLECTING_INFO',
+        { toolName: 'request_cancel', input: { details: 'לבטל' } },
+        { status: 'pending' },
+      );
+      expect(appointment?.status).toBe('pending');
+      expect(conversation.state).toBe('COLLECTING_INFO');
+      expect(
+        await t.prisma.stateTransition.count({
+          where: { entityId: conversation.id },
+        }),
+      ).toBe(0);
     });
   });
 

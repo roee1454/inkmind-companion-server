@@ -20,13 +20,9 @@ import { buildGenerationParams } from '../../common/ai/generation-params.js';
 import {
   buildDynamicSystemPrompt,
   buildStaticSystemPrompt,
-  getAllowedToolNames,
 } from './ai/prompts/index.js';
 import { formatStudioPoliciesForPrompt } from './ai/studio-agent-config.js';
-import {
-  applyFactGuards,
-  toConversationFacts,
-} from './ai/tools/fact-guards.js';
+import { allowedTools, toConversationFacts } from './ai/allowed-tools.js';
 import { toConversationState } from '../conversation-state/conversation-state.rules.js';
 import { CustomerMessaging } from '../customer-messaging/customer-messaging.service.js';
 import { isHealthDeclarationValid } from '../customers/health-declaration-validity.js';
@@ -229,19 +225,13 @@ export class BotTurnService {
         stopWhen: ({ steps }) =>
           stepCountIs(MAX_TOOL_STEPS)({ steps }) ||
           Boolean(toolsCtx.didSendMessage),
-        prepareStep: () => {
-          const allowedNow = getAllowedToolNames(
-            toolsCtx.conversationState,
-            Boolean(toolsCtx.escalatedReason),
-            toolsCtx.escalatedReason,
-            Boolean(activeStaffInstruction),
-          );
-          return {
-            activeTools: applyFactGuards(allowedNow, facts).filter(
-              (n) => n in allTools,
-            ) as Array<keyof typeof allTools>,
-          };
-        },
+        prepareStep: () => ({
+          activeTools: allowedTools({
+            state: toolsCtx.conversationState,
+            facts,
+            escalated: Boolean(toolsCtx.escalatedReason),
+          }).filter((n) => n in allTools) as Array<keyof typeof allTools>,
+        }),
         abortSignal: controller.signal,
         ...buildGenerationParams({
           temperature: 0,

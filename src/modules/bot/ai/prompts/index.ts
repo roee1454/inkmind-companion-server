@@ -25,6 +25,5 @@
 export * from './types.js';
 export * from './base-prompt.js';
 export * from './state-prompts.js';
-export * from './tool-explanations.js';
 export * from './temporal.js';
 export * from './build-system-prompt.js';

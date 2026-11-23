@@ -5,16 +5,12 @@
  * Hebrew letter range instead.
  */
 import { describe, expect, it } from 'vitest';
-import {
-  buildStaticSystemPrompt,
-  buildDynamicSystemPrompt,
-  STATE_TOOLS,
-  getAllowedToolNames,
-} from './index.js';
+import { buildStaticSystemPrompt, buildDynamicSystemPrompt } from './index.js';
+import { toolsInState } from '../allowed-tools.js';
 import { STAFF_MESSAGE_TAG } from '../../../../common/ai/staff-instruction.js';
-import type { ConversationState } from '../../../../generated/prisma/enums.js';
+import { ConversationState } from '../../../../generated/prisma/enums.js';
 
-const ALL_STATES = Object.keys(STATE_TOOLS) as ConversationState[];
+const ALL_STATES = Object.values(ConversationState);
 
 const buildAll = (): Array<[string, string]> =>
   ALL_STATES.map((state): [string, string] => [
@@ -157,7 +153,7 @@ describe('zero inference guardrail', () => {
 
 describe('5 core architectural test scenarios', () => {
   it('Scenario 1: Early availability inquiry in NEW state has all date/availability tools (no deadlock)', () => {
-    const newTools = STATE_TOOLS.NEW;
+    const newTools = toolsInState('NEW');
     expect(newTools).toContain('check_availability');
     expect(newTools).toContain('get_available_slots');
     expect(newTools).toContain('resolve_date');
@@ -201,37 +197,19 @@ describe('5 core architectural test scenarios', () => {
     expect(prompt).toContain('תיק העבודות');
   });
 
-  it('Scenario 5: Escalation (Handoff) tool gating properly permits tools based on staffCallReason', () => {
-    const artistEscalated = getAllowedToolNames(
-      'COLLECTING_INFO',
-      true,
-      'artist_assignment',
-    );
-    expect(artistEscalated).toEqual([
-      'answer_faq',
-      'suggest_artists',
-      'send_message',
-    ]);
-
-    const rescheduleEscalated = getAllowedToolNames(
-      'AWAITING_APPOINTMENT',
-      true,
-      'reschedule_request',
-    );
-    expect(rescheduleEscalated).toEqual([
-      'check_availability',
-      'get_available_slots',
-      'resolve_date',
-      'answer_faq',
-      'send_message',
-    ]);
-
-    const genericEscalated = getAllowedToolNames(
-      'NEW',
-      true,
-      'unhandled_query',
-    );
-    expect(genericEscalated).toEqual(['answer_faq', 'send_message']);
+  it('Scenario 5: every state tells the model about exactly the tools it is offered', () => {
+    for (const state of ALL_STATES) {
+      const prompt = buildStaticSystemPrompt({
+        piercingReferral: PIERCING_REFERRAL,
+        state,
+      });
+      const guide = prompt.slice(
+        prompt.indexOf('<tools_guide>'),
+        prompt.indexOf('</tools_guide>'),
+      );
+      for (const tool of toolsInState(state))
+        expect(guide).toContain(`'${tool}'`);
+    }
   });
 });
 

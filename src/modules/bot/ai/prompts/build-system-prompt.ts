@@ -6,8 +6,8 @@ import type {
   BuildDynamicSystemPromptInput,
 } from './types.js';
 import { BASE_PROMPT, HEBREW_PERSONA_SUFFIX } from './base-prompt.js';
-import { STATE_PROMPTS, STATE_TOOLS } from './state-prompts.js';
-import { toolExplanations } from './tool-explanations.js';
+import { toolsGuide, toolsInState } from '../allowed-tools.js';
+import { STATE_PROMPTS } from './state-prompts.js';
 import { healthValidityPhrase } from '../../../settings/studio-copy.js';
 import { buildTemporalReference } from './temporal.js';
 
@@ -23,8 +23,7 @@ export function buildStaticSystemPrompt(
   const { state, customInstructions, piercingReferral, studioPoliciesBlock } =
     input;
 
-  const allowed = STATE_TOOLS[state];
-  const block = `${STATE_PROMPTS[state](piercingReferral)}\n\n<tools_guide>\nהנחיות לכלים הזמינים בשלב זה:\n${toolExplanations(allowed)}\n</tools_guide>`;
+  const block = `${STATE_PROMPTS[state](piercingReferral)}\n\n<tools_guide>\nהנחיות לכלים הזמינים בשלב זה:\n${toolsGuide(toolsInState(state))}\n</tools_guide>`;
 
   const policies = studioPoliciesBlock?.trim()
     ? `${studioPoliciesBlock.trim()}\n\n`

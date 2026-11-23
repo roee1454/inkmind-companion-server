@@ -2,14 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   buildDynamicSystemPrompt,
   buildStaticSystemPrompt,
-  getAllowedToolNames,
 } from './prompts/index.js';
 import type { ConversationState } from '../../../generated/prisma/enums.js';
 import {
-  applyFactGuards,
+  allowedTools,
   toConversationFacts,
   type AppointmentFields,
-} from './tools/fact-guards.js';
+} from './allowed-tools.js';
 import { toProjectPromptContext } from './prompts/project-context.js';
 import type { ProjectContextSource } from './prompts/project-context.js';
 import { formatCancellationSummaryHebrew } from '../../settings/policy/cancellation-policy.rules.js';
@@ -63,10 +62,11 @@ function turn(
   appointments: AppointmentFields[] = [],
 ) {
   return {
-    tools: applyFactGuards(
-      getAllowedToolNames(state, false, null),
-      toConversationFacts(appointments),
-    ),
+    tools: allowedTools({
+      state,
+      facts: toConversationFacts(appointments),
+      escalated: false,
+    }),
     prompt:
       buildStaticSystemPrompt({ piercingReferral: PIERCING_REFERRAL, state }) +
       buildDynamicSystemPrompt({ projectContext, now }),

@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { tool } from 'ai';
+import { tool, type Tool, type ToolExecutionOptions } from 'ai';
 import type { z } from 'zod';
 
+import { allowedTools, toConversationFacts } from '../ai/allowed-tools.js';
 import type { ConversationState } from '../../../generated/prisma/enums.js';
 import type { StudioAgentRuntimeConfig } from '../ai/studio-agent-config.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
@@ -159,7 +160,7 @@ export class BotToolsFactory {
       },
     };
 
-    return {
+    const tools = {
       ...buildBaseTools(factoryCtx),
       ...buildArtistTools(factoryCtx),
       ...buildAvailabilityTools(factoryCtx),
@@ -170,5 +171,48 @@ export class BotToolsFactory {
       ...buildDateTools(factoryCtx),
       ...buildHealthDeclarationTools(factoryCtx),
     };
+    return this.onlyWhenAllowed(tools, ctx);
+  }
+
+  /**
+   * The model is only offered the tools `allowedTools` lets through, but it can still name another one, and
+   * the state or the facts may have changed since it was offered. Each tool is checked again, against the
+   * live state and the appointments as they are now, right before it runs.
+   */
+  private onlyWhenAllowed<T extends Record<string, Tool>>(
+    tools: T,
+    ctx: BotToolsContext,
+  ): T {
+    const guarded = Object.entries(tools).map(([name, definition]) => {
+      const execute = definition.execute;
+      if (!execute) return [name, definition] as const;
+      return [
+        name,
+        {
+          ...definition,
+          execute: async (
+            input: unknown,
+            options: ToolExecutionOptions<never>,
+          ) => {
+            const facts = toConversationFacts(
+              await this.active.allForBot(ctx.customerId),
+            );
+            const allowed = allowedTools({
+              state: ctx.conversationState,
+              facts,
+              escalated: Boolean(ctx.escalatedReason),
+            });
+            if (!allowed.includes(name))
+              return {
+                status: 'error',
+                message:
+                  'הכלי הזה אינו זמין כרגע: מצב השיחה או פרטי התורים של הלקוח לא מאפשרים אותו. אל תנסה שוב; המשך בשיחה או קרא ל-call_staff אם צריך.',
+              };
+            return execute(input, options);
+          },
+        },
+      ] as const;
+    });
+    return Object.fromEntries(guarded) as T;
   }
 }

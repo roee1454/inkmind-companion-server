@@ -7,10 +7,8 @@ import {
   type BookingScope,
   type TouchUpTerms,
 } from '../ai/tools/booking-scope.js';
-import { isHoldReadyToConfirm } from '../ai/tools/fact-guards.js';
 import { timeOfDay, toYmd } from '../../../common/time/date-utils.js';
 import { attribution } from '../../../common/domain/attribution.js';
-import { canTransition } from '../../conversation-state/conversation-state.rules.js';
 import { conversationLink } from '../../notifications/notifications.rules.js';
 import { sendDeterministicMessage } from './deterministic-send.js';
 import type { ToolFactoryContext } from './tool-context.js';
@@ -144,13 +142,6 @@ export function buildBookingCreationTools(ctx: ToolFactoryContext) {
           hasInspirationPhoto = await hasImage();
         }
 
-        // Checked before the hold exists: a move the state machine refuses must not leave an orphan hold.
-        if (!canTransition(ctx.conversationState, 'AWAIT_PRICE_OFFER', 'bot')) {
-          return {
-            status: 'error',
-            message: `לא ניתן לשריין משבצת בשלב הנוכחי של השיחה (${ctx.conversationState}). אל תאשר ללקוח שהתור נשמר; אם הלקוח רוצה לקבוע תור חדש, קרא ל-start_booking.`,
-          };
-        }
         const result = await holds.createPendingHold({
           customerId,
           staffId,
@@ -279,24 +270,6 @@ export function buildBookingCreationTools(ctx: ToolFactoryContext) {
             status: 'error',
             message:
               'לא נמצא תור במצב ממתין (pending) לאישור. קראו ל-call_staff עם unhandled_query.',
-          };
-        }
-        if (!isHoldReadyToConfirm(appointment)) {
-          return {
-            status: 'error',
-            message:
-              'לא ניתן לאשר את התור סופית עדיין — יש להמתין לאישור קבלת המקדמה על ידי צוות הסטודיו.',
-          };
-        }
-        // Checked before locking the appointment, so a refused move does not leave it confirmed behind a
-        // conversation that still thinks it is being booked.
-        if (
-          !canTransition(ctx.conversationState, 'AWAITING_APPOINTMENT', 'bot')
-        ) {
-          return {
-            status: 'error',
-            message:
-              "השיחה לא בשלב אישור ההזמנה. קרא/י ל-'call_staff' עם unhandled_query.",
           };
         }
         // The appointment and the conversation move together or not at all.
