@@ -6,27 +6,27 @@ import {
   applyAnthropicCaching,
   buildHistory,
   ensureTrailingUserMessage,
-} from '../../integrations/ai/engine/history.js';
+} from '../../common/ai/history.js';
 import {
   extractCleanStaffInstruction,
   isVerifiedStaffInstruction,
-} from '../../integrations/ai/engine/staff-instruction.js';
-import { cleanBotPunctuation } from '../../integrations/ai/engine/text-cleanup.js';
+} from '../../common/ai/staff-instruction.js';
+import { cleanBotPunctuation } from './ai/engine/text-cleanup.js';
 import {
   SYSTEM_AI_MAX_TOKENS,
   SYSTEM_AI_MODEL,
-} from '../../integrations/ai/model/defaults.js';
-import { buildGenerationParams } from '../../integrations/ai/model/generation-params.js';
+} from '../../common/ai/model-defaults.js';
+import { buildGenerationParams } from '../../common/ai/generation-params.js';
 import {
   buildDynamicSystemPrompt,
   buildStaticSystemPrompt,
   getAllowedToolNames,
-} from '../../integrations/ai/prompts/index.js';
-import { formatStudioPoliciesForPrompt } from '../../integrations/ai/studio-agent-config.js';
+} from './ai/prompts/index.js';
+import { formatStudioPoliciesForPrompt } from './ai/studio-agent-config.js';
 import {
   applyFactGuards,
   toConversationFacts,
-} from '../../integrations/ai/tools/fact-guards.js';
+} from './ai/tools/fact-guards.js';
 import { conversationLock } from '../../common/concurrency/keyed-lock.js';
 import { toConversationState } from '../conversation-state/conversation-state.rules.js';
 import { BotTurnRunner } from '../conversation-turns/bot-turn-runner.js';

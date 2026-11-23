@@ -1,5 +1,5 @@
-import { sanitizePromptText } from '../../../common/text/sanitization.js';
-import type { AppointmentKind } from '../../../generated/prisma/enums.js';
+import { sanitizePromptText } from '../../../../common/text/sanitization.js';
+import type { AppointmentKind } from '../../../../generated/prisma/enums.js';
 import { buildProjectContextBlock } from './project-context.js';
 import type {
   BuildStaticSystemPromptInput,
@@ -8,7 +8,7 @@ import type {
 import { BASE_PROMPT, HEBREW_PERSONA_SUFFIX } from './base-prompt.js';
 import { STATE_PROMPTS, STATE_TOOLS } from './state-prompts.js';
 import { toolExplanations } from './tool-explanations.js';
-import { healthValidityPhrase } from '../../../modules/settings/studio-copy.js';
+import { healthValidityPhrase } from '../../../settings/studio-copy.js';
 import { buildTemporalReference } from './temporal.js';
 
 const APPOINTMENT_KIND_PROMPT_LABELS: Record<AppointmentKind, string> = {

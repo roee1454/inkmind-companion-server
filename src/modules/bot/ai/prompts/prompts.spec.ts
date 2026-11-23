@@ -9,10 +9,10 @@ import {
   buildStaticSystemPrompt,
   buildDynamicSystemPrompt,
   STATE_TOOLS,
-  STAFF_MESSAGE_TAG,
   getAllowedToolNames,
 } from './index.js';
-import type { ConversationState } from '../../../generated/prisma/enums.js';
+import { STAFF_MESSAGE_TAG } from '../../../../common/ai/staff-instruction.js';
+import type { ConversationState } from '../../../../generated/prisma/enums.js';
 
 const ALL_STATES = Object.keys(STATE_TOOLS) as ConversationState[];
 

@@ -4,7 +4,7 @@ import {
   buildStaticSystemPrompt,
   getAllowedToolNames,
 } from './prompts/index.js';
-import type { ConversationState } from '../../generated/prisma/enums.js';
+import type { ConversationState } from '../../../generated/prisma/enums.js';
 import {
   applyFactGuards,
   toConversationFacts,
@@ -12,8 +12,8 @@ import {
 } from './tools/fact-guards.js';
 import { toProjectPromptContext } from './prompts/project-context.js';
 import type { ProjectContextSource } from './prompts/project-context.js';
-import { formatCancellationSummaryHebrew } from '../../modules/settings/policy/cancellation-policy.rules.js';
-import type { LedgerAppointment } from '../../modules/payments/balance.rules.js';
+import { formatCancellationSummaryHebrew } from '../../settings/policy/cancellation-policy.rules.js';
+import type { LedgerAppointment } from '../../payments/balance.rules.js';
 
 /**
  * The B4 bot scenarios (docs/projects-payments/track-b-infrastructure.md, B4.5), checked at the

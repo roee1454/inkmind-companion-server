@@ -1,4 +1,4 @@
-import { studioWeekReference } from '../../../common/time/week-reference.js';
+import { studioWeekReference } from '../../../../common/time/week-reference.js';
 
 export function buildTemporalReference(): string {
   const ref = studioWeekReference();

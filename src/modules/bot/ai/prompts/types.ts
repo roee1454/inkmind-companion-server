@@ -1,7 +1,7 @@
 import type {
   AppointmentKind,
   ConversationState,
-} from '../../../generated/prisma/enums.js';
+} from '../../../../generated/prisma/enums.js';
 import type { ProjectPromptContext } from './project-context.js';
 
 export const CALL_STAFF_REASONS = [

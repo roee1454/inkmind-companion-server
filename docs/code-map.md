@@ -8,7 +8,7 @@ Generated from the tree. Modules under `src/modules`, with non-test files, lines
 | `appointments` | 6 | 636 | 0 |The calendar (/appointments): consultations, sessions and touch-ups. Owns table appointments; AppointmentWriter (scheduling) is the only code that cre |
 | `assistant` | 26 | 3425 | 1 |The staff assistant: a chat per staff member in which the model reads studio data and **proposes** changes. Nothing is written until the person approv |
 | `auth` | 6 | 721 | 2 |Sign-in, sessions, invites and password reset. Also registers the app-wide default-deny guards. |
-| `bot` | 27 | 2987 | 1 | |
+| `bot` | 43 | 5175 | 8 | |
 | `closures` | 5 | 379 | 1 |Days the studio is closed (/closures). Any member reads; admins write. |
 | `conversation-actions` | 15 | 2286 | 3 | |
 | `conversation-state` | 10 | 1050 | 4 | |
@@ -40,7 +40,7 @@ Generated from the tree. Modules under `src/modules`, with non-test files, lines
 
 - `src/common`: auth guards, errors, time and phone helpers, locks, crypto.
 - `src/infra`: config, Prisma, mail, storage (S3), events (SSE), links.
-- `src/integrations`: WhatsApp client, AI engine (prompts, tools, model), Groq audio, Hebcal.
+- `src/integrations`: WhatsApp client, Groq audio, Hebcal. The bot's AI engine (prompts, tools, history) is `src/modules/bot/ai`; what the assistant shares with it (model defaults, generation params, history, staff-instruction stamp) is `src/common/ai`.
 - `prisma/schema`: tables by area; `prisma/migrations`.
 - `test/`: end-to-end specs against Postgres, with fakes for WhatsApp, Redis queues, the model and Google.
 - `docs/`: `migration-plan.md` (decisions per phase), `parity/` (old-to-new ledger), `env-mapping.md`.

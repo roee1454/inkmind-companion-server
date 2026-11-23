@@ -4,8 +4,8 @@ import { domainError } from '../../common/errors/domain-error.js';
 import {
   SYSTEM_AI_MAX_TOKENS,
   SYSTEM_AI_MODEL,
-} from '../../integrations/ai/model/defaults.js';
-import { buildGenerationParams } from '../../integrations/ai/model/generation-params.js';
+} from '../../common/ai/model-defaults.js';
+import { buildGenerationParams } from '../../common/ai/generation-params.js';
 import type {
   ActiveAgentPoliciesDto,
   TestAiConnectionDto,

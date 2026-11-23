@@ -1,6 +1,6 @@
-import type { Settings } from '../../generated/prisma/client.js';
-import { formatCancellationSummaryHebrew } from '../../modules/settings/policy/cancellation-policy.rules.js';
-import { healthValiditySummary } from '../../modules/settings/studio-copy.js';
+import type { Settings } from '../../../generated/prisma/client.js';
+import { formatCancellationSummaryHebrew } from '../../settings/policy/cancellation-policy.rules.js';
+import { healthValiditySummary } from '../../settings/studio-copy.js';
 
 /** What the bot needs to know about the studio, resolved from the settings row. Ported from `studio-config.server.ts`. */
 export interface StudioAgentRuntimeConfig {

@@ -5,15 +5,15 @@ import {
   buildHistory,
   ensureTrailingUserMessage,
 } from './history.js';
-import { cleanBotPunctuation } from './text-cleanup.js';
-import { STAFF_MESSAGE_TAG } from '../prompts/index.js';
+import { cleanBotPunctuation } from '../../modules/bot/ai/engine/text-cleanup.js';
+import { STAFF_MESSAGE_TAG } from './staff-instruction.js';
 import {
   stampStaffInstruction,
   isVerifiedStaffInstruction,
   extractCleanStaffInstruction,
   STAFF_INSTRUCTION_SECRET_MARKER,
 } from './staff-instruction.js';
-import { formatDurationHebrew } from '../../../common/time/date-utils.js';
+import { formatDurationHebrew } from '../time/date-utils.js';
 import type { ModelMessage } from 'ai';
 
 describe('normalizeMessageOrder (Race condition & timestamp inversion guard)', () => {

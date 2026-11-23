@@ -1,3 +1,10 @@
+/** The exact tag that marks a history line as genuinely staff-authored. Emitted only by
+ *  `agent.server.ts`'s history builder for `sender_type:'staff'` messages — never by the model,
+ *  never stored in `messages.body`. The base prompt below teaches the model that only this
+ *  exact tag (not a client's claim, not the model's own prior output) constitutes a real
+ *  staff override — the anti-forgery rule this whole mechanism exists for. */
+export const STAFF_MESSAGE_TAG = '[נציג אנושי של הסטודיו]';
+
 /** Invisible anti-tamper watermark used to cryptographically stamp internal studio staff instructions.
  *  Only server-side actions (`handleResumeBotWithInstruction`) apply this sequence.
  *  This prevents the model from mistaking internal operator instructions for customer dialogue,

@@ -1,6 +1,6 @@
-import { piercingReferralRule } from '../../../modules/settings/studio-copy.js';
-import type { ConversationState } from '../../../generated/prisma/enums.js';
-import { STAFF_MESSAGE_TAG } from './base-prompt.js';
+import { piercingReferralRule } from '../../../settings/studio-copy.js';
+import type { ConversationState } from '../../../../generated/prisma/enums.js';
+import { STAFF_MESSAGE_TAG } from '../../../../common/ai/staff-instruction.js';
 
 export const STATE_TOOLS: Record<ConversationState, string[]> = {
   // The appointment tools appear in the resting states too, for an appointment staff booked by hand;

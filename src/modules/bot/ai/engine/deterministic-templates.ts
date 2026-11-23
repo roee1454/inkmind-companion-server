@@ -1,8 +1,8 @@
 import {
   healthNoticeChatText,
   locationLine,
-} from '../../../modules/settings/studio-copy.js';
-import { fromYmd, weekdayName } from '../../../common/time/date-utils.js';
+} from '../../../settings/studio-copy.js';
+import { fromYmd, weekdayName } from '../../../../common/time/date-utils.js';
 
 export function formatHebrewDateDetails(
   dateYmd: string,

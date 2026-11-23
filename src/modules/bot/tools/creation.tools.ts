@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { sanitizePromptText } from '../../../common/text/sanitization.js';
-import { DETERMINISTIC_TEMPLATES } from '../../../integrations/ai/engine/deterministic-templates.js';
+import { DETERMINISTIC_TEMPLATES } from '../ai/engine/deterministic-templates.js';
 import {
   followUpStaffNote,
   type BookingScope,
   type TouchUpTerms,
-} from '../../../integrations/ai/tools/booking-scope.js';
-import { isHoldReadyToConfirm } from '../../../integrations/ai/tools/fact-guards.js';
+} from '../ai/tools/booking-scope.js';
+import { isHoldReadyToConfirm } from '../ai/tools/fact-guards.js';
 import { timeOfDay, toYmd } from '../../../common/time/date-utils.js';
 import { attribution } from '../../../common/domain/attribution.js';
 import { canTransition } from '../../conversation-state/conversation-state.rules.js';

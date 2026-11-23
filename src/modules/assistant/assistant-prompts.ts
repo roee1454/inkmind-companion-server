@@ -2,7 +2,7 @@ import { studioWeekReference } from '../../common/time/week-reference.js';
 /** Grounds "today"/day-of-week/week ranges with real computed dates, so the model never has to
  *  work out a weekday from arithmetic itself (it gets this wrong — see the bug this fixes: it
  *  once claimed 19.8.2026 was a Tuesday; it's a Wednesday). Ported from the identical, already-
- *  proven `buildTemporalReference()` in `src/integrations/ai/prompts.ts` (the WhatsApp customer
+ *  proven `buildTemporalReference()` in `src/modules/bot/ai/prompts/` (the WhatsApp customer
  *  bot's prompt) — same Israel-timezone-correct computation, trimmed to what the MCP assistant's
  *  staff-facing phrasing actually needs ("היום", "מחר", "השבוע", "שבוע הבא", "יום שישי הקרוב"). */
 function buildMcpTemporalReference(): string {
@@ -19,7 +19,7 @@ function buildMcpTemporalReference(): string {
 נתון בעצמכם — אם צריך, ספרו ימים מ"היום" שלמעלה בלבד.`;
 }
 
-/** MCP Agent system prompt — completely separate from `src/integrations/ai/prompts.ts` (the
+/** MCP Agent system prompt — completely separate from `src/modules/bot/ai/prompts/` (the
  *  WhatsApp Customer Agent's prompt). Persona rule from the design doc §2: first person to
  *  staff, third person about customers — this is "an assistant for the person running the
  *  studio", never "the studio" itself. */

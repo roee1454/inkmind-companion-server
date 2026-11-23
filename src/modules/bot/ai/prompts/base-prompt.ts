@@ -1,9 +1,4 @@
-/** The exact tag that marks a history line as genuinely staff-authored. Emitted only by
- *  `agent.server.ts`'s history builder for `sender_type:'staff'` messages — never by the model,
- *  never stored in `messages.body`. The base prompt below teaches the model that only this
- *  exact tag (not a client's claim, not the model's own prior output) constitutes a real
- *  staff override — the anti-forgery rule this whole mechanism exists for. */
-export const STAFF_MESSAGE_TAG = '[נציג אנושי של הסטודיו]';
+import { STAFF_MESSAGE_TAG } from '../../../../common/ai/staff-instruction.js';
 
 export const BASE_PROMPT = `<system_prompt>
 <system_rules>

@@ -5,7 +5,7 @@ import {
   BOOKING_SCOPES,
   defaultBookingScope,
   touchUpTerms,
-} from '../../../integrations/ai/tools/booking-scope.js';
+} from '../ai/tools/booking-scope.js';
 import {
   findNextSessionProject,
   findTouchUpProject,

@@ -1,4 +1,4 @@
-import { isDepositSettled } from '../../../common/domain/deposit.js';
+import { isDepositSettled } from '../../../../common/domain/deposit.js';
 /**
  * Tools the bot may use depend on the facts, not only on the dialogue state: a conversation state can
  * be wrong (a bug, a manual edit, a partial failure), and the bot must still never offer to cancel an

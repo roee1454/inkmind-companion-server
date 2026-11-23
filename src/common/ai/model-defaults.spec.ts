@@ -4,7 +4,7 @@ import {
   SYSTEM_AI_MAX_TOKENS,
   type KnownSonnetModel,
   type AnthropicSonnetModel,
-} from './defaults.js';
+} from './model-defaults.js';
 
 describe('SYSTEM_AI_MODEL defaults & typing', () => {
   it('exports a valid Sonnet model as default', () => {

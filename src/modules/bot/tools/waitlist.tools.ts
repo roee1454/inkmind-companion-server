@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DETERMINISTIC_TEMPLATES } from '../../../integrations/ai/engine/deterministic-templates.js';
+import { DETERMINISTIC_TEMPLATES } from '../ai/engine/deterministic-templates.js';
 import { sendDeterministicMessage } from './deterministic-send.js';
 import type { ToolFactoryContext } from './tool-context.js';
 

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   toStudioAgentConfig,
   type StudioAgentRuntimeConfig,
-} from '../../integrations/ai/studio-agent-config.js';
+} from './ai/studio-agent-config.js';
 import { SettingsService } from '../settings/settings.service.js';
 
 /** The studio's settings as the bot reads them on every turn. */

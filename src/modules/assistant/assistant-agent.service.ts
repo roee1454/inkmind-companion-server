@@ -6,12 +6,12 @@ import { KeyedLock } from '../../common/concurrency/keyed-lock.js';
 import { domainError } from '../../common/errors/domain-error.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
-import { coalesceHistory } from '../../integrations/ai/engine/history.js';
+import { coalesceHistory } from '../../common/ai/history.js';
 import {
   SYSTEM_AI_MAX_TOKENS,
   SYSTEM_AI_MODEL,
-} from '../../integrations/ai/model/defaults.js';
-import { buildGenerationParams } from '../../integrations/ai/model/generation-params.js';
+} from '../../common/ai/model-defaults.js';
+import { buildGenerationParams } from '../../common/ai/generation-params.js';
 import { ModelProvider } from '../bot/model-provider.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { AssistantActionStore } from './assistant-action-store.service.js';

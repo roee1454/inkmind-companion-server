@@ -1,8 +1,8 @@
-import type { ConversationState } from '../../../generated/prisma/enums.js';
+import type { ConversationState } from '../../../../generated/prisma/enums.js';
 import type {
   DepositPerSession,
   TouchUpRule,
-} from '../../../modules/settings/project-policy/project-policy.rules.js';
+} from '../../../settings/project-policy/project-policy.rules.js';
 
 /**
  * What a booking the bot starts is for: a new piece of work (a new project), the next session of

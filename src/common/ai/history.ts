@@ -1,7 +1,7 @@
 import type { ModelMessage } from 'ai';
-import { STAFF_MESSAGE_TAG } from '../prompts/index.js';
 import {
   isVerifiedStaffInstruction,
+  STAFF_MESSAGE_TAG,
   type HistoryRecord,
 } from './staff-instruction.js';
 

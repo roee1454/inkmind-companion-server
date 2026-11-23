@@ -3,7 +3,7 @@ import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import {
   toProjectPromptContext,
   type ProjectPromptContext,
-} from '../../integrations/ai/prompts/project-context.js';
+} from './ai/prompts/project-context.js';
 import { PaymentsService } from '../payments/payments.service.js';
 import { ProjectPolicyService } from '../settings/project-policy/project-policy.service.js';
 

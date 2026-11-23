@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { resolveHebrewDateExpression } from '../../../integrations/ai/tools/datetime/date-resolution-engine.js';
+import { resolveHebrewDateExpression } from '../ai/tools/datetime/date-resolution-engine.js';
 import type { ToolFactoryContext } from './tool-context.js';
 
 export function buildDateTools(ctx: ToolFactoryContext) {

@@ -9,18 +9,18 @@ describe('buildGenerationParams', () => {
   });
 
   it('clamps temperature to Anthropic range 0..1', () => {
-    expect(buildGenerationParams({ temperature: 1.4, maxTokens: null })).toEqual(
-      { temperature: 1 },
-    );
+    expect(
+      buildGenerationParams({ temperature: 1.4, maxTokens: null }),
+    ).toEqual({ temperature: 1 });
     expect(buildGenerationParams({ temperature: -1, maxTokens: null })).toEqual(
       { temperature: 0 },
     );
   });
 
   it('omits maxOutputTokens when maxTokens is null', () => {
-    expect(buildGenerationParams({ temperature: 0.4, maxTokens: null })).toEqual(
-      { temperature: 0.4 },
-    );
+    expect(
+      buildGenerationParams({ temperature: 0.4, maxTokens: null }),
+    ).toEqual({ temperature: 0.4 });
   });
 
   it('omits maxOutputTokens when maxTokens is 0 (unset default, not a real cap)', () => {

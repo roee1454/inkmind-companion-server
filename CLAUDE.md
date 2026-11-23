@@ -21,9 +21,9 @@ NestJS 12 (ESM, `nodenext`, relative imports end in `.js`) · PostgreSQL 17 · P
 prisma/schema/            database schema, one file per domain (see map below); snake_case tables, camelCase columns
 prisma/migrations/        generated SQL + hand-written invariants migration
 openapi.json              generated contract, committed
-src/common/               guards, filters (problem+json), decorators shared by all modules
+src/common/               guards, filters (problem+json), decorators, time, locks, shared AI helpers (history, model defaults)
 src/infra/                config (Zod env), prisma, later redis, storage, mail
-src/integrations/         third-party clients (whatsapp, google-calendar, ai, groq, hebcal, push), from P4/P5
+src/integrations/         third-party clients (whatsapp, groq, hebcal); the bot's AI engine is src/modules/bot/ai
 src/modules/<domain>/     controller, service, dto (Zod), events, *.spec.ts, README.md (read it first)
 test/                     e2e tests (*.e2e-spec.ts)
 docs/                     architecture.md, migration-plan.md

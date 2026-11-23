@@ -1,4 +1,4 @@
-import type { ConversationState } from '../../../generated/prisma/enums.js';
+import type { ConversationState } from '../../../../generated/prisma/enums.js';
 import { STATE_TOOLS } from './state-prompts.js';
 
 const TOOL_EXPLANATIONS: Partial<Record<string, string>> = {

@@ -2,21 +2,21 @@ import type {
   LedgerAppointment,
   LedgerPayment,
   ProjectBalance,
-} from '../../../modules/payments/balance.rules.js';
-import type { ProjectStage } from '../../../generated/prisma/enums.js';
-import { PROJECT_STAGE_LABELS } from '../../../modules/projects/project-labels.js';
-import { healingGapLabel } from '../../../modules/payments/price-quote-message.js';
+} from '../../../payments/balance.rules.js';
+import type { ProjectStage } from '../../../../generated/prisma/enums.js';
+import { PROJECT_STAGE_LABELS } from '../../../projects/project-labels.js';
+import { healingGapLabel } from '../../../payments/price-quote-message.js';
 import type {
   DepositApplication,
   TouchUpRule,
-} from '../../../modules/settings/project-policy/project-policy.rules.js';
-import { timeOfDay, toYmd } from '../../../common/time/date-utils.js';
+} from '../../../settings/project-policy/project-policy.rules.js';
+import { timeOfDay, toYmd } from '../../../../common/time/date-utils.js';
 import {
   balanceLine,
   depositCreditLine,
   LEDGER_NUMBERS_ONLY_RULE,
   NO_FINAL_PRICE_RULE,
-} from '../../../modules/payments/customer-finance-wording.js';
+} from '../../../payments/customer-finance-wording.js';
 
 /**
  * What the bot knows about the project it's talking about: where the work stands, how much of it

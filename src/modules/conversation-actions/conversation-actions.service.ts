@@ -6,7 +6,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import type { MessageType } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { ObjectStorage } from '../../infra/storage/object-storage.js';
-import { stampStaffInstruction } from '../../integrations/ai/engine/staff-instruction.js';
+import { stampStaffInstruction } from '../../common/ai/staff-instruction.js';
 import { WhatsAppApiError } from '../../integrations/whatsapp/whatsapp.client.js';
 import { BotTurnService } from '../bot/bot-turn.service.js';
 import { TurnCancellation } from '../bot/turn-cancellation.js';

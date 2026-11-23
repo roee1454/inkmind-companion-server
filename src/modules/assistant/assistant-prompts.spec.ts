@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildAssistantSystemPrompt } from './assistant-prompts.js';
 
-// Mirrors the convention in `src/integrations/ai/prompts.test.ts` — pure string-builder tests
+// Mirrors the convention in `src/modules/bot/ai/prompts/prompts.spec.ts` — pure string-builder tests
 // guarding against accidental deletion of specific rules/domains during a future prompt edit.
 describe('buildAssistantSystemPrompt', () => {
   const prompt = buildAssistantSystemPrompt({ staffName: 'רועי' });
