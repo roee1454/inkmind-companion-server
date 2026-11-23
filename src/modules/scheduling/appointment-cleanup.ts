@@ -66,3 +66,36 @@ export async function enqueueGoogleEventDeletion(
     },
   });
 }
+
+/**
+ * Asks the outbox to bring the artist's Google calendar in line with this appointment. Written in
+ * the change's own transaction, so a committed change is never left unsynced if the process dies
+ * before it reacts; the handler reads the appointment as it is then, so repeated rows are harmless.
+ * Appointments that are not in Google and could not be are skipped.
+ */
+export async function enqueueGoogleSync(
+  tx: Tx,
+  appointment: Pick<Appointment, 'id' | 'staffId' | 'status' | 'googleEventId'>,
+  now: Date,
+): Promise<void> {
+  const inGoogle =
+    appointment.status === 'confirmed' || appointment.googleEventId;
+  if (!appointment.staffId || !inGoogle) return;
+  const waiting = await tx.outboxEvent.count({
+    where: {
+      kind: 'gcal_sync_appointment',
+      status: 'pending',
+      payload: { path: ['appointmentId'], equals: appointment.id },
+    },
+  });
+  if (waiting > 0) return;
+  await tx.outboxEvent.create({
+    data: {
+      kind: 'gcal_sync_appointment',
+      payload: { appointmentId: appointment.id },
+      status: 'pending',
+      attempts: 0,
+      availableAt: now,
+    },
+  });
+}

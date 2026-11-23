@@ -5,17 +5,17 @@ import {
   toYmd,
 } from '../../common/time/date-utils.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
-import { FreedSlotRelay } from '../scheduling/freed-slot.relay.js';
+import type { Appointment } from '../../generated/prisma/client.js';
+import { EventsService } from '../../infra/events/events.service.js';
 import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
 import { AssistantActionStore } from './assistant-action-store.service.js';
 import type { McpActionDiff } from './assistant.types.js';
 
-export interface FreedAppointment {
-  id: string;
-  staffId: string | null;
-  startTime: Date;
-  durationMinutes: number;
-}
+/** The slot an appointment held, as the waitlist needs to see it. */
+export type FreedSlot = Pick<
+  Appointment,
+  'id' | 'staffId' | 'startTime' | 'durationMinutes'
+>;
 
 /**
  * Reacts to a freed appointment slot (cancelled or deleted) by looking for a waitlisted customer who
@@ -32,16 +32,20 @@ export class WaitlistMatcherService implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly bookings: BotAppointmentsService,
     private readonly actions: AssistantActionStore,
-    private readonly relay: FreedSlotRelay,
+    private readonly events: EventsService,
   ) {}
 
-  /** Cancellations in the calendar and by the bot reach the matcher through the relay. */
+  /** Every cancellation, by staff, the customer, the bot or the lifecycle, frees a slot. */
   onModuleInit(): void {
-    this.relay.onFreed((slot) => this.matchFreedSlot(slot));
+    this.events.onAppointmentChanged(({ before, after }) =>
+      before && before.status !== 'cancelled' && after.status === 'cancelled'
+        ? this.matchFreedSlot(before)
+        : Promise.resolve(),
+    );
   }
 
   /** Best `watching` entry for a freed slot, or null. Entries with an offer in flight are skipped, so two freed slots close together are never both proposed to one candidate. */
-  private async candidate(freed: FreedAppointment & { staffId: string }) {
+  private async candidate(freed: FreedSlot & { staffId: string }) {
     const entries = await this.prisma.waitlistEntry.findMany({
       where: {
         status: 'watching',
@@ -69,7 +73,7 @@ export class WaitlistMatcherService implements OnModuleInit {
     return candidates[0] ?? null;
   }
 
-  async matchFreedSlot(freed: FreedAppointment): Promise<void> {
+  async matchFreedSlot(freed: FreedSlot): Promise<void> {
     // v1 simplification kept from the old server: unassigned appointments are not matched.
     if (!freed.staffId) return;
     const staffId = freed.staffId;

@@ -28,6 +28,7 @@ export class OutboxService {
   private readonly logger = new Logger(OutboxService.name);
   private readonly handlers = new Map<string, OutboxHandler>();
   private running: Promise<number> | null = null;
+  private drainAgain = false;
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -35,12 +36,29 @@ export class OutboxService {
     this.handlers.set(kind, handler);
   }
 
-  /** One drain at a time per process: a concurrent call joins the one running. Returns how many rows it handled. */
+  /**
+   * One drain at a time per process. A call that arrives while one is running joins it, and the
+   * running drain looks once more, so a row committed after its query is not left for the next tick.
+   * Returns how many rows it handled.
+   */
   drain(now: Date = new Date()): Promise<number> {
-    this.running ??= this.drainOnce(now).finally(() => {
+    if (this.running) {
+      this.drainAgain = true;
+      return this.running;
+    }
+    this.running = this.drainWhileAsked(now).finally(() => {
       this.running = null;
     });
     return this.running;
+  }
+
+  private async drainWhileAsked(now: Date): Promise<number> {
+    let handled = 0;
+    do {
+      this.drainAgain = false;
+      handled += await this.drainOnce(now);
+    } while (this.drainAgain);
+    return handled;
   }
 
   private async drainOnce(now: Date): Promise<number> {

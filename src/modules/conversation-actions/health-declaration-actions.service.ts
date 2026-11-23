@@ -4,7 +4,7 @@ import { domainError } from '../../common/errors/domain-error.js';
 import type { Appointment } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
-import { attribution } from '../scheduling/appointment.rules.js';
+import { attribution } from '../../common/domain/attribution.js';
 import { AppointmentWriter } from '../scheduling/appointment.writer.js';
 import { TurnCancellation } from '../bot/turn-cancellation.js';
 import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
@@ -74,8 +74,8 @@ export class HealthDeclarationActionsService {
       target = 'AWAITING_APPOINTMENT';
       reason = 'staffConfirmHealthDeclaration_free_sketch';
       if (appointment) {
-        await this.prisma
-          .$transaction((tx) =>
+        await this.writer
+          .transaction((tx) =>
             this.writer.update(
               tx,
               appointment.id,
@@ -84,6 +84,7 @@ export class HealthDeclarationActionsService {
                 'staff',
                 'staff_confirmed_health_declaration_free_sketch',
               ),
+              { conversationHandled: true },
             ),
           )
           .catch(() => null);

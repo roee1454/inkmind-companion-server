@@ -6,7 +6,6 @@ import { AppConfigModule } from './infra/config/app-config.module.js';
 import { PrismaModule } from './infra/prisma/prisma.module.js';
 import { AppMailModule } from './infra/mail/app-mail.module.js';
 import { LinksModule } from './infra/links/links.module.js';
-import { FreedSlotModule } from './modules/scheduling/freed-slot.relay.js';
 import { AppointmentsModule } from './modules/appointments/appointments.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
 import { ProjectsModule } from './modules/projects/projects.module.js';
@@ -14,6 +13,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { StorageModule } from './infra/storage/storage.module.js';
 import { EventsModule } from './infra/events/events.module.js';
 import { ConversationActionsModule } from './modules/conversation-actions/conversation-actions.module.js';
+import { GoogleCalendarModule } from './modules/google-calendar/google-calendar.module.js';
 import { ConversationStateModule } from './modules/conversation-state/conversation-state.module.js';
 import { WhatsAppWebhookModule } from './modules/whatsapp/whatsapp-webhook.module.js';
 import { ConversationsModule } from './modules/conversations/conversations.module.js';
@@ -39,7 +39,6 @@ import { WellKnownModule } from './modules/well-known/well-known.module.js';
 @Module({
   imports: [
     AppConfigModule,
-    FreedSlotModule,
     PrismaModule,
     LinksModule,
     AppMailModule,
@@ -64,6 +63,7 @@ import { WellKnownModule } from './modules/well-known/well-known.module.js';
     PaymentsModule,
     DatabaseModule,
     ConversationStateModule,
+    GoogleCalendarModule,
     ConversationsModule,
     WhatsAppWebhookModule,
     ConversationActionsModule,

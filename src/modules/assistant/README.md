@@ -6,5 +6,5 @@ The staff assistant: a chat per staff member in which the model reads studio dat
 - **`AssistantToolRegistry`** is the single chokepoint: `requiresApproval`, `build`, `commit`. A write tool only pushes a proposal (`writeTool` in `assistant-tool.ts`); `AssistantAgentService` stores the proposals as `pending` actions after the turn.
 - **Approval** (`AssistantActionsService`): approve runs the commit as the approving person; the status flip to `executing` is the lock; a failed change returns the action to `pending` (422 `action_failed` with the tool's message); `done` has a 5-minute undo window that only marks the action cancelled.
 - **Ownership:** every endpoint is scoped to the caller's own chats and actions; someone else's reads as 404.
-- **`WaitlistMatcherService`** (called from the cancel and delete flows in P5) opens a chat with the artist when a freed slot fits a waitlisted customer, with a pending `offer_waitlist_slot` action.
+- **`WaitlistMatcherService`** (subscribes to `appointment.changed`: every cancellation frees a slot) opens a chat with the artist when a freed slot fits a waitlisted customer, with a pending `offer_waitlist_slot` action.
 - **Tests:** `test/assistant*.e2e-spec.ts` (scripted model, fake WhatsApp), `assistant-prompts.spec.ts`.

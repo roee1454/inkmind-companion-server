@@ -8,7 +8,7 @@ import {
   toYmd,
 } from '../../common/time/date-utils.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
-import { attribution } from '../scheduling/appointment.rules.js';
+import { attribution } from '../../common/domain/attribution.js';
 import { AppointmentWriter } from '../scheduling/appointment.writer.js';
 import { buildPriceQuoteMessages } from '../payments/price-quote-message.js';
 import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
@@ -23,7 +23,6 @@ import { ProjectsService } from '../projects/projects.service.js';
 import { customerCancellationPolicyText } from '../settings/policy/cancellation-policy.rules.js';
 import { ProjectPolicyService } from '../settings/project-policy/project-policy.service.js';
 import { SettingsService } from '../settings/settings.service.js';
-import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
 import type { SendPriceQuoteDto } from './appointment-actions.dto.js';
 import { CustomerMessenger } from './customer-messenger.js';
@@ -48,7 +47,6 @@ export class QuoteActionsService {
     private readonly cancellation: TurnCancellation,
     private readonly writer: AppointmentWriter,
     private readonly bookings: BotAppointmentsService,
-    private readonly googleSync: GoogleSyncService,
     private readonly settings: SettingsService,
     private readonly projectPolicy: ProjectPolicyService,
     private readonly projects: ProjectsService,
@@ -165,7 +163,7 @@ export class QuoteActionsService {
         'השיחה עם הלקוח נמצאת בשלב שלא מאפשר לשלוח הצעת מחיר. ההודעה לא נשלחה. בדקו את השיחה (אפשר לאפס את שיחת הבוט) ונסו שוב.',
       );
 
-    await this.prisma.$transaction((tx) =>
+    await this.writer.transaction((tx) =>
       this.writer.update(
         tx,
         appointmentId,
@@ -179,6 +177,7 @@ export class QuoteActionsService {
             : {}),
         },
         attribution('staff', 'price_quote_slot'),
+        { conversationHandled: true },
       ),
     );
 
@@ -254,15 +253,15 @@ export class QuoteActionsService {
     }
     if (conversation) {
       if (target.state === 'AWAITING_APPOINTMENT') {
-        await this.prisma.$transaction((tx) =>
+        await this.writer.transaction((tx) =>
           this.writer.update(
             tx,
             appointmentId,
             { status: 'confirmed', slotConfirmed: true },
             attribution('staff', 'free_sketch_quote_confirmed'),
+            { conversationHandled: true },
           ),
         );
-        await this.googleSync.push(appointmentId);
       }
       await this.machine.transition(conversation.id, target.state, {
         actor: 'staff',
@@ -294,15 +293,15 @@ export class QuoteActionsService {
     });
     if (conversation) this.cancellation.cancelPending(conversation.id);
 
-    await this.prisma.$transaction((tx) =>
+    await this.writer.transaction((tx) =>
       this.writer.update(
         tx,
         appointmentId,
         { status: 'confirmed', slotConfirmed: true },
         attribution('staff', 'confirm_slot'),
+        { conversationHandled: true },
       ),
     );
-    await this.googleSync.push(appointmentId);
     if (conversation) {
       await this.machine.transition(conversation.id, 'AWAITING_APPOINTMENT', {
         actor: 'staff',

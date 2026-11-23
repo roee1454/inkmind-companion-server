@@ -1,12 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { isAdminRole, type AuthUser } from '../../common/auth/auth-user.js';
 import { domainError } from '../../common/errors/domain-error.js';
-import { ConversationAdvanceService } from '../conversation-state/conversation-advance.service.js';
-import { ConversationReconciler } from '../conversation-state/conversation-reconciler.service.js';
-import { EventsService } from '../../infra/events/events.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { toLedgerAppointment, toLedgerPayment } from './project-context.js';
-import { attribution } from '../scheduling/appointment.rules.js';
+import { SESSION_CLOSED_REASON } from '../scheduling/appointment.rules.js';
+import { attribution } from '../../common/domain/attribution.js';
 import { AppointmentWriter } from '../scheduling/appointment.writer.js';
 import { ProjectPolicyService } from '../settings/project-policy/project-policy.service.js';
 import { ProjectStageService } from '../scheduling/project-stage.service.js';
@@ -20,9 +18,6 @@ export class PaymentsService {
     private readonly writer: AppointmentWriter,
     private readonly stage: ProjectStageService,
     private readonly policy: ProjectPolicyService,
-    private readonly events: EventsService,
-    private readonly advance: ConversationAdvanceService,
-    private readonly reconciler: ConversationReconciler,
   ) {}
 
   async finance(projectId: string): Promise<ProjectFinanceDto> {
@@ -68,7 +63,7 @@ export class PaymentsService {
     actor: AuthUser,
     now = new Date(),
   ): Promise<ProjectFinanceDto> {
-    const closed = await this.prisma.$transaction(async (tx) => {
+    const closed = await this.writer.transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM appointments WHERE id = ${appointmentId} FOR UPDATE`;
       const appointment = await tx.appointment.findUnique({
         where: { id: appointmentId },
@@ -136,7 +131,7 @@ export class PaymentsService {
           chargeWaived: dto.chargeWaived,
           status: 'completed',
         },
-        attribution('staff', 'session_closed'),
+        attribution('staff', SESSION_CLOSED_REASON),
         { now },
       );
 
@@ -165,15 +160,6 @@ export class PaymentsService {
         );
       }
       return appointment;
-    });
-    // The customer's conversation advances after a closed session (or stays, if it is about something
-    // else) and follows the calendar.
-    await this.advance.afterClosedSession(closed, now);
-    await this.reconciler.reconcileCustomer(closed.customerId, now);
-    this.events.emit({ type: 'appointment.updated', appointmentId });
-    this.events.emit({
-      type: 'customer.updated',
-      customerId: closed.customerId,
     });
     return this.finance(closed.projectId as string);
   }

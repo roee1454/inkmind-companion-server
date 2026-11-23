@@ -2,20 +2,24 @@ import { Injectable } from '@nestjs/common';
 import { domainError } from '../../common/errors/domain-error.js';
 import type { Appointment, Prisma } from '../../generated/prisma/client.js';
 import type { CancelledBy } from '../../generated/prisma/enums.js';
-import { DepositLedgerService } from './deposit-ledger.service.js';
+import type { AppointmentChange } from '../../infra/events/domain-event.js';
+import { EventsService } from '../../infra/events/events.service.js';
+import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import type { Tx } from '../../infra/prisma/tx.js';
+import { DepositLedgerService } from './deposit-ledger.service.js';
 import { ProjectStageService } from './project-stage.service.js';
 import { ensureProject } from './appointment-project.js';
 import {
   enqueueGoogleEventDeletion,
+  enqueueGoogleSync,
   releaseWaitlistEntries,
 } from './appointment-cleanup.js';
 import {
   completionNeedsPrice,
   isReschedule,
   statusStamps,
-  type Attribution,
 } from './appointment.rules.js';
+import type { Attribution } from '../../common/domain/attribution.js';
 
 export type NewAppointment = Omit<
   Prisma.AppointmentUncheckedCreateInput,
@@ -32,6 +36,8 @@ export interface WriteOptions {
   depositPaid?: boolean;
   /** Overrides who is recorded as having cancelled (staff confirming a cancellation the customer asked for). */
   cancelledBy?: CancelledBy;
+  /** The caller moves the customer's conversation itself in the same step, so it must not follow the calendar. */
+  conversationHandled?: boolean;
   now?: Date;
 }
 
@@ -48,13 +54,40 @@ const needsPrice = () =>
  * sync, every appointment has a project of its customer, a status change is stamped and logged
  * with its attribution, a moved appointment is logged as a reschedule, a completed session has its
  * price, the deposit is mirrored into the ledger, and the project's stage follows.
+ *
+ * Callers run inside `transaction`: once it commits, one `appointment.changed` event tells the app
+ * and every subscriber (Google calendar, the customer's conversation, the waitlist), so none of
+ * them has to be remembered at each call site.
  */
 @Injectable()
 export class AppointmentWriter {
+  private readonly recorded = new WeakMap<Tx, AppointmentChange[]>();
+
   constructor(
+    private readonly prisma: PrismaService,
+    private readonly events: EventsService,
     private readonly stage: ProjectStageService,
     private readonly ledger: DepositLedgerService,
   ) {}
+
+  /** The transaction every write of an appointment goes through; publishes what it changed after it commits. */
+  async transaction<T>(run: (tx: Tx) => Promise<T>): Promise<T> {
+    const changes: AppointmentChange[] = [];
+    const result = await this.prisma.$transaction((tx) => {
+      this.recorded.set(tx, changes);
+      return run(tx);
+    });
+    for (const change of mergeByAppointment(changes))
+      await this.events.appointmentChanged(change);
+    return result;
+  }
+
+  private record(tx: Tx, change: AppointmentChange): void {
+    const changes = this.recorded.get(tx);
+    if (!changes)
+      throw new Error('appointments are written inside writer.transaction');
+    changes.push(change);
+  }
 
   async create(
     tx: Tx,
@@ -103,6 +136,14 @@ export class AppointmentWriter {
     await this.logStatus(tx, created.id, null, status, attribution);
     await this.ledger.sync(tx, created, options.depositPaid, now);
     await this.stage.refresh(tx, [projectId], attribution, now);
+    await enqueueGoogleSync(tx, created, now);
+    this.record(tx, {
+      before: null,
+      after: created,
+      by: attribution,
+      conversationHandled: options.conversationHandled ?? false,
+      now,
+    });
     return created;
   }
 
@@ -169,6 +210,8 @@ export class AppointmentWriter {
       await this.logReschedule(tx, before, after, attribution);
     if (before.status !== after.status)
       await this.logStatus(tx, id, before.status, after.status, attribution);
+    if (before.status !== 'cancelled' && after.status === 'cancelled')
+      await releaseWaitlistEntries(tx, id);
     await this.ledger.sync(tx, after, options.depositPaid, now);
     await this.stage.refresh(
       tx,
@@ -176,6 +219,14 @@ export class AppointmentWriter {
       attribution,
       now,
     );
+    await enqueueGoogleSync(tx, after, now);
+    this.record(tx, {
+      before,
+      after,
+      by: attribution,
+      conversationHandled: options.conversationHandled ?? false,
+      now,
+    });
     return { before, after };
   }
 
@@ -250,4 +301,24 @@ export class AppointmentWriter {
       },
     });
   }
+}
+
+/** One change per appointment: the state it started in, the state it ended in. */
+function mergeByAppointment(changes: AppointmentChange[]): AppointmentChange[] {
+  const merged = new Map<string, AppointmentChange>();
+  for (const change of changes) {
+    const first = merged.get(change.after.id);
+    merged.set(
+      change.after.id,
+      first
+        ? {
+            ...change,
+            before: first.before,
+            conversationHandled:
+              first.conversationHandled && change.conversationHandled,
+          }
+        : change,
+    );
+  }
+  return [...merged.values()];
 }

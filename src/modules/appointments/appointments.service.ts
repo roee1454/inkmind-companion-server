@@ -7,24 +7,19 @@ import {
   formatStudioTime,
 } from '../../common/time/studio-time.js';
 import type { Prisma } from '../../generated/prisma/client.js';
-import { EventsService } from '../../infra/events/events.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { SettingsService } from '../settings/settings.service.js';
-import { ConversationAdvanceService } from '../conversation-state/conversation-advance.service.js';
-import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
-import { FreedSlotRelay } from '../scheduling/freed-slot.relay.js';
-import { ConversationReconciler } from '../conversation-state/conversation-reconciler.service.js';
 import {
   buildProjectContext,
   type ProjectContext,
 } from '../payments/project-context.js';
 import { toAppointmentDto, type AppointmentRow } from './appointment.mapper.js';
 import {
-  attribution,
   canChangeAppointmentStatus,
   STATUS_LABELS,
 } from '../scheduling/appointment.rules.js';
+import { attribution } from '../../common/domain/attribution.js';
 import {
   AppointmentWriter,
   type AppointmentChanges,
@@ -49,13 +44,8 @@ export class AppointmentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly writer: AppointmentWriter,
-    private readonly events: EventsService,
     private readonly notifications: NotificationsService,
     private readonly settings: SettingsService,
-    private readonly advance: ConversationAdvanceService,
-    private readonly reconciler: ConversationReconciler,
-    private readonly freedSlots: FreedSlotRelay,
-    private readonly googleSync: GoogleSyncService,
   ) {}
 
   async list(query: AppointmentsQueryDto): Promise<AppointmentDto[]> {
@@ -93,7 +83,7 @@ export class AppointmentsService {
       throw domainError(404, 'customer_not_found', 'הלקוח לא נמצא.');
     await this.assertStaffExists(dto.staffId);
     const startTime = new Date(dto.startTime);
-    const created = await this.prisma.$transaction((tx) =>
+    const created = await this.writer.transaction((tx) =>
       this.writer.create(
         tx,
         {
@@ -121,8 +111,6 @@ export class AppointmentsService {
         { depositPaid: dto.depositPaid },
       ),
     );
-    await this.googleSync.push(created.id);
-    await this.reconciler.reconcileCustomer(created.customerId);
     const { timezone } = await this.settings.get();
     await this.notifications.create({
       title: 'נקבע תור חדש',
@@ -130,7 +118,6 @@ export class AppointmentsService {
       type: 'success',
       link: '/calendar',
     });
-    this.changed(created.id, created.customerId);
     return this.get(created.id);
   }
 
@@ -157,7 +144,7 @@ export class AppointmentsService {
       );
 
     await this.assertStaffExists(dto.staffId);
-    const { before, after } = await this.prisma.$transaction((tx) =>
+    const { before, after } = await this.writer.transaction((tx) =>
       this.writer.update(
         tx,
         id,
@@ -167,28 +154,6 @@ export class AppointmentsService {
       ),
     );
 
-    if (after.status === 'cancelled' && before.status !== 'cancelled') {
-      // The customer's own "move me earlier" request is moot once the booking is cancelled.
-      await this.prisma.waitlistEntry.updateMany({
-        where: { currentAppointmentId: id, status: 'watching' },
-        data: { status: 'cancelled' },
-      });
-      await this.freedSlots.freed({
-        id,
-        staffId: before.staffId,
-        startTime: before.startTime,
-        durationMinutes: before.durationMinutes,
-      });
-    }
-    // A manual no-show or finished consultation moves the conversation only if it is waiting for this
-    // appointment; whatever else changed (confirmed, cancelled, moved), the conversation follows the
-    // calendar now.
-    if (dto.status === 'no_show' || dto.status === 'completed')
-      await this.advance.afterManualStatus(after, dto.status);
-    await this.reconciler.reconcileCustomer(before.customerId);
-    if (after.customerId !== before.customerId)
-      await this.reconciler.reconcileCustomer(after.customerId);
-    await this.googleSync.push(id);
     await this.notifications.create({
       title: 'עדכון תור',
       message:
@@ -198,7 +163,6 @@ export class AppointmentsService {
       type: dto.status === 'cancelled' ? 'warning' : 'info',
       link: '/calendar',
     });
-    this.changed(id, after.customerId);
     return this.get(id);
   }
 
@@ -274,10 +238,5 @@ export class AppointmentsService {
       }),
     ]);
     return buildProjectContext(siblings, payments);
-  }
-
-  private changed(appointmentId: string, customerId: string): void {
-    this.events.emit({ type: 'appointment.updated', appointmentId });
-    this.events.emit({ type: 'customer.updated', customerId });
   }
 }

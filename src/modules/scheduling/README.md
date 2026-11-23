@@ -14,3 +14,9 @@ Rule of thumb: if you create, change or delete an appointment, a project's miles
   - The project stage is re-derived for the project it joins and the one it leaves.
   - The row is locked (`SELECT ... FOR UPDATE`) while it is updated.
 - **Deleting** (`remove`, `prepareDelete`): waitlist entries pointing at it are released (the owner's entry cancelled, offers of the slot go back to waiting) and a `gcal_delete_event` outbox row snapshots what the Google cleanup needs, all in the delete's transaction. A customer's delete runs the same rules for each of their appointments, because the database cascade runs no service code.
+
+**After the commit** `writer.transaction(run)` publishes one `appointment.changed` event per appointment it changed (`EventsService.appointmentChanged`, carrying the rows before and after, who changed it and `conversationHandled`). Subscribers; each failure is logged and never fails the change:
+  - the SSE stream: `appointment.updated` and `customer.updated`;
+  - Google (`GoogleOutboxHandler`): the writer queued a `gcal_sync_appointment` outbox row inside the transaction, and the subscriber drains it;
+  - the conversation (`CalendarFollowingSubscriber`): for changes by staff the customer's conversation follows the calendar (no-show, finished consultation, closed session, reconcile). A flow that moves the conversation itself passes `conversationHandled: true`;
+  - the waitlist (`WaitlistMatcherService`): a cancellation offers the freed slot. A cancellation also releases the waitlist entries that pointed at the appointment, inside the transaction.

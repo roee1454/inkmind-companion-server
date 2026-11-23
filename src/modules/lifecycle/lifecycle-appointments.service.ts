@@ -6,7 +6,7 @@ import type {
 } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { AppointmentWriter } from '../scheduling/appointment.writer.js';
-import { attribution } from '../scheduling/appointment.rules.js';
+import { attribution } from '../../common/domain/attribution.js';
 import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
 import { ConversationAdvanceService } from '../conversation-state/conversation-advance.service.js';
 import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
@@ -264,8 +264,8 @@ export class LifecycleAppointmentsService {
           options,
           { kind: 'complete_appointment', appointmentId: apt.id },
           () =>
-            this.prisma
-              .$transaction((tx) =>
+            this.writer
+              .transaction((tx) =>
                 this.writer.update(
                   tx,
                   apt.id,

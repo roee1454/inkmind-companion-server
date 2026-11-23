@@ -4,7 +4,7 @@ import { domainError } from '../../common/errors/domain-error.js';
 import type { Project } from '../../generated/prisma/client.js';
 import { EventsService } from '../../infra/events/events.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
-import { attribution } from '../scheduling/appointment.rules.js';
+import { attribution } from '../../common/domain/attribution.js';
 import { AppointmentWriter } from '../scheduling/appointment.writer.js';
 import { canManageProject } from './project-access.js';
 import { ProjectReadService } from './project-read.service.js';
@@ -209,7 +209,7 @@ export class ProjectsService {
         );
     }
 
-    const projectId = await this.prisma.$transaction(async (tx) => {
+    const projectId = await this.writer.transaction(async (tx) => {
       const destination =
         target === 'new'
           ? (
@@ -234,7 +234,6 @@ export class ProjectsService {
       );
       return destination;
     });
-    this.events.emit({ type: 'appointment.updated', appointmentId });
     return { projectId };
   }
 

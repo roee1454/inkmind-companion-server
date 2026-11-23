@@ -4,13 +4,12 @@ import { Prisma } from '../../generated/prisma/client.js';
 import type { Appointment } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
-import { attribution } from '../scheduling/appointment.rules.js';
+import { attribution } from '../../common/domain/attribution.js';
 import { AppointmentWriter } from '../scheduling/appointment.writer.js';
 import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
 import { TurnCancellation } from '../bot/turn-cancellation.js';
 import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
 import { SettingsService } from '../settings/settings.service.js';
-import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
 import { CustomerMessenger } from './customer-messenger.js';
 import {
@@ -39,7 +38,6 @@ export class BookingActionsService {
     private readonly writer: AppointmentWriter,
     private readonly active: ActiveAppointmentService,
     private readonly bookings: BotAppointmentsService,
-    private readonly googleSync: GoogleSyncService,
     private readonly settings: SettingsService,
   ) {}
 
@@ -61,16 +59,15 @@ export class BookingActionsService {
         'לא נמצא תור פעיל ללקוח הזה לאישור תשלום.',
       );
 
-    await this.prisma.$transaction((tx) =>
+    await this.writer.transaction((tx) =>
       this.writer.update(
         tx,
         appointment.id,
         { status: 'confirmed', slotConfirmed: true },
         attribution('staff', 'deposit_received_confirmed'),
-        { depositPaid: true },
+        { depositPaid: true, conversationHandled: true },
       ),
     );
-    await this.googleSync.push(appointment.id);
 
     const body = depositConfirmedMessage(
       factsOf(appointment),
@@ -128,15 +125,15 @@ export class BookingActionsService {
         'לא נמצא תור פעיל ללקוח.',
       );
 
-    await this.prisma.$transaction((tx) =>
+    await this.writer.transaction((tx) =>
       this.writer.update(
         tx,
         appointment.id,
         { status: 'confirmed' },
         attribution('staff', 'manual_final_booking_confirm'),
+        { conversationHandled: true },
       ),
     );
-    await this.googleSync.push(appointment.id);
     if (this.gateway.isConfigured()) {
       await this.messenger
         .sendText(
@@ -181,6 +178,7 @@ export class BookingActionsService {
       actor: 'staff',
       reason: 'staff_confirmed_cancel_request',
       cancelledBy: 'customer',
+      conversationHandled: true,
     });
     await this.machine.transition(conversation.id, 'COLLECTING_INFO', {
       actor: 'staff',

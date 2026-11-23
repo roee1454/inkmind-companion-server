@@ -65,7 +65,7 @@ Prisma merges every `*.prisma` file in the folder; models and enums reference ea
 ## Invariants (single writer each)
 These were PocketBase hooks. Each now lives in one service, runs inside `prisma.$transaction`, and is covered by a test. Never write these columns from anywhere else.
 - `Conversation.state` → `ConversationStateMachine.transition()` only; writes `StateTransition` (APPLIED, or REJECTED outside the transaction).
-- `Appointment.status`, its stamps (`confirmedAt`, `completedAt`, `cancelledAt`, `cancelledBy`), the reschedule log, the project of an appointment and the deposit ledger mirror → `AppointmentWriter` (appointments are created, changed and deleted only through it).
+- `Appointment.status`, its stamps (`confirmedAt`, `completedAt`, `cancelledAt`, `cancelledBy`), the reschedule log, the project of an appointment and the deposit ledger mirror → `AppointmentWriter` (appointments are created, changed and deleted only through it, inside `writer.transaction`, which publishes one `appointment.changed` event after the commit for Google, the conversation, the waitlist and the SSE stream).
 - `Project.stage` is derived by `ProjectStageService`; nobody sets it directly.
 - A completed session or touch-up needs `finalPrice` or `chargeWaived` (also a DB CHECK; consultations are exempt). Payments are voided, never deleted. A session completes only through `PaymentsService.closeSession`.
 - Deleting a customer with active appointments is rejected (`DatabaseService`, checked again inside the transaction); a delete runs the appointment rules (waitlist release, Google outbox row) for every appointment it removes. Demoting, deactivating or deleting the last active owner is rejected (`StaffService`, row-locked; implemented and tested).

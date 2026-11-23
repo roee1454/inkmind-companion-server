@@ -7,7 +7,6 @@ import type { WhatsAppClient } from '../../../integrations/whatsapp/whatsapp.cli
 import type { StudioAgentRuntimeConfig } from '../../../integrations/ai/studio-agent-config.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
 import { AppointmentWriter } from '../../scheduling/appointment.writer.js';
-import { GoogleSyncService } from '../../google-calendar/google-sync.service.js';
 import { ConversationStateService } from '../../conversation-state/conversation-state.service.js';
 import { MessagesService } from '../../conversations/messages.service.js';
 import { conversationLink } from '../../notifications/notifications.rules.js';
@@ -51,7 +50,6 @@ export class BotToolsFactory {
     private readonly notifications: NotificationsService,
     private readonly messages: MessagesService,
     private readonly writer: AppointmentWriter,
-    private readonly googleSync: GoogleSyncService,
   ) {}
 
   build(ctx: BotToolsContext) {
@@ -138,7 +136,6 @@ export class BotToolsFactory {
         notifications: this.notifications,
         messages: this.messages,
         writer: this.writer,
-        googleSync: this.googleSync,
       },
       conversationId: ctx.conversationId,
       customerId: ctx.customerId,

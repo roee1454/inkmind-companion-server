@@ -8,7 +8,7 @@ import {
 } from '../../../integrations/ai/tools/booking-scope.js';
 import { isHoldReadyToConfirm } from '../../../integrations/ai/tools/fact-guards.js';
 import { timeOfDay, toYmd } from '../../../common/time/date-utils.js';
-import { attribution } from '../../scheduling/appointment.rules.js';
+import { attribution } from '../../../common/domain/attribution.js';
 import { canTransition } from '../../conversation-state/conversation-state.rules.js';
 import { conversationLink } from '../../notifications/notifications.rules.js';
 import { sendDeterministicMessage } from './deterministic-send.js';
@@ -299,7 +299,7 @@ export function buildBookingCreationTools(ctx: ToolFactoryContext) {
           };
         }
         // The appointment and the conversation move together or not at all.
-        await prisma.$transaction(async (tx) => {
+        await writer.transaction(async (tx) => {
           await writer.update(
             tx,
             appointment.id,
@@ -312,7 +312,6 @@ export function buildBookingCreationTools(ctx: ToolFactoryContext) {
             tx,
           );
         });
-        await services.googleSync.push(appointment.id);
 
         const startDate = appointment.startTime;
         const text = DETERMINISTIC_TEMPLATES.bookingConfirmed({

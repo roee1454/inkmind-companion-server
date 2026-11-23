@@ -3,6 +3,7 @@ import type {
   AppointmentStatus,
   CancelledBy,
 } from '../../generated/prisma/enums.js';
+import type { StatusActor } from '../../common/domain/attribution.js';
 
 /**
  * Pure rules for appointments: who may move a status where, what a status change stamps, and how
@@ -10,22 +11,8 @@ import type {
  * `pb_hooks/lib/projects.js`, `pb_hooks/lib/payments.js` and `calendar/utils/appointment-transitions.ts`.
  */
 
-/** Who changed an appointment's status, as recorded in `state_transitions`. */
-export type StatusActor = 'customer' | 'staff' | 'bot' | 'system';
-
-export interface Attribution {
-  actor: StatusActor;
-  /** Free-text reason, at most 200 characters. */
-  reason: string;
-}
-
-export const attribution = (
-  actor: StatusActor,
-  reason: string,
-): Attribution => ({
-  actor,
-  reason: reason.slice(0, 200),
-});
+/** The reason of the change `PaymentsService.closeSession` makes: the conversation reacts to it differently from a manual completion. */
+export const SESSION_CLOSED_REASON = 'session_closed';
 
 const CANCELLED_BY_ACTOR: Record<StatusActor, CancelledBy> = {
   customer: 'customer',

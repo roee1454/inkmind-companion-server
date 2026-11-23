@@ -21,14 +21,11 @@ import { parseWorkHours } from '../staff/staff.rules.js';
 import type { Appointment } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
-import { releaseWaitlistEntries } from '../scheduling/appointment-cleanup.js';
 import {
   attribution,
   type StatusActor,
-} from '../scheduling/appointment.rules.js';
+} from '../../common/domain/attribution.js';
 import { AppointmentWriter } from '../scheduling/appointment.writer.js';
-import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
-import { FreedSlotRelay } from '../scheduling/freed-slot.relay.js';
 import { ClosuresService } from '../closures/closures.service.js';
 import { GoogleBusyPort } from './google-busy.port.js';
 import { messageMediaPath } from '../whatsapp/webhook/inbound-message.service.js';
@@ -144,8 +141,6 @@ export class BotAppointmentsService {
     private readonly google: GoogleBusyPort,
     private readonly active: ActiveAppointmentService,
     private readonly inquiry: InquiryProjectService,
-    private readonly freedSlots: FreedSlotRelay,
-    private readonly googleSync: GoogleSyncService,
   ) {}
 
   private async staffExists(staffId: string): Promise<boolean> {
@@ -707,7 +702,7 @@ export class BotAppointmentsService {
       // replaced; otherwise the writer starts a new project.
       const projectId =
         conversation?.activeProjectId || previousPending[0]?.projectId || null;
-      const created = await this.prisma.$transaction((tx) =>
+      const created = await this.writer.transaction((tx) =>
         this.writer.create(
           tx,
           {
@@ -809,33 +804,28 @@ export class BotAppointmentsService {
   /** Cancels an appointment on the customer's behalf (or the system's) and releases what waited on it. */
   async cancel(
     appointment: Pick<Appointment, 'id'>,
-    by: { actor: StatusActor; reason: string; cancelledBy?: CancelledBy } = {
+    by: {
+      actor: StatusActor;
+      reason: string;
+      cancelledBy?: CancelledBy;
+      conversationHandled?: boolean;
+    } = {
       actor: 'customer',
       reason: 'customer_request',
     },
   ): Promise<void> {
-    const before = await this.prisma.appointment.findUnique({
-      where: { id: appointment.id },
-    });
-    await this.prisma.$transaction(async (tx) => {
-      await this.writer.update(
+    await this.writer.transaction((tx) =>
+      this.writer.update(
         tx,
         appointment.id,
         { status: 'cancelled' },
         attribution(by.actor, by.reason),
-        { cancelledBy: by.cancelledBy },
-      );
-      await releaseWaitlistEntries(tx, appointment.id);
-    });
-    if (before && before.status !== 'cancelled') {
-      await this.googleSync.push(before.id);
-      await this.freedSlots.freed({
-        id: before.id,
-        staffId: before.staffId,
-        startTime: before.startTime,
-        durationMinutes: before.durationMinutes,
-      });
-    }
+        {
+          cancelledBy: by.cancelledBy,
+          conversationHandled: by.conversationHandled,
+        },
+      ),
+    );
   }
 }
 

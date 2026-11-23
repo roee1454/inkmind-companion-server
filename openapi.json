@@ -5141,6 +5141,131 @@
         ]
       }
     },
+    "/v1/settings/ai/active-policies": {
+      "get": {
+        "operationId": "AgentStatusController_activePolicies",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActiveAgentPoliciesDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The studio policies the bot follows on its next turn",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/v1/settings/ai/test-connection": {
+      "post": {
+        "description": "A real call to the model: a few tokens.",
+        "operationId": "AgentStatusController_testConnection",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestAiConnectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestAiConnectionResultDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "An external service (WhatsApp, Google, ...) refused or failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Check that the model answers, with the values on screen",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
     "/v1/google-calendar/connections": {
       "get": {
         "operationId": "GoogleCalendarController_connections",
@@ -5405,131 +5530,6 @@
         "summary": "Try again to push an appointment to the artist’s Google calendar",
         "tags": [
           "google-calendar"
-        ]
-      }
-    },
-    "/v1/settings/ai/active-policies": {
-      "get": {
-        "operationId": "AgentStatusController_activePolicies",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ActiveAgentPoliciesDto_Output"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The signed-in member is not allowed to do this",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "The studio policies the bot follows on its next turn",
-        "tags": [
-          "settings"
-        ]
-      }
-    },
-    "/v1/settings/ai/test-connection": {
-      "post": {
-        "description": "A real call to the model: a few tokens.",
-        "operationId": "AgentStatusController_testConnection",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TestAiConnectionDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TestAiConnectionResultDto_Output"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed or the request is malformed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The signed-in member is not allowed to do this",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "An external service (WhatsApp, Google, ...) refused or failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Check that the model answers, with the values on screen",
-        "tags": [
-          "settings"
         ]
       }
     },
@@ -12086,75 +12086,6 @@
           }
         }
       },
-      "GoogleConnectionDto_Output": {
-        "type": "object",
-        "properties": {
-          "staffId": {
-            "type": "string"
-          },
-          "staffName": {
-            "type": "string",
-            "nullable": true
-          },
-          "email": {
-            "type": "string",
-            "nullable": true
-          },
-          "picture": {
-            "type": "string",
-            "nullable": true
-          },
-          "connectedAt": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-          }
-        },
-        "required": [
-          "staffId",
-          "staffName",
-          "email",
-          "picture",
-          "connectedAt"
-        ],
-        "additionalProperties": false
-      },
-      "ConnectResultDto_Output": {
-        "type": "object",
-        "properties": {
-          "authUrl": {
-            "type": "string",
-            "format": "uri"
-          }
-        },
-        "required": [
-          "authUrl"
-        ],
-        "additionalProperties": false
-      },
-      "GoogleSyncResultDto_Output": {
-        "type": "object",
-        "properties": {
-          "ok": {
-            "type": "boolean"
-          },
-          "syncStatus": {
-            "type": "string",
-            "enum": [
-              "synced",
-              "pending",
-              "push_failed",
-              null
-            ],
-            "nullable": true
-          }
-        },
-        "required": [
-          "ok",
-          "syncStatus"
-        ],
-        "additionalProperties": false
-      },
       "ActiveAgentPoliciesDto_Output": {
         "type": "object",
         "properties": {
@@ -12296,6 +12227,75 @@
         },
         "required": [
           "sample"
+        ],
+        "additionalProperties": false
+      },
+      "GoogleConnectionDto_Output": {
+        "type": "object",
+        "properties": {
+          "staffId": {
+            "type": "string"
+          },
+          "staffName": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "picture": {
+            "type": "string",
+            "nullable": true
+          },
+          "connectedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "staffId",
+          "staffName",
+          "email",
+          "picture",
+          "connectedAt"
+        ],
+        "additionalProperties": false
+      },
+      "ConnectResultDto_Output": {
+        "type": "object",
+        "properties": {
+          "authUrl": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "required": [
+          "authUrl"
+        ],
+        "additionalProperties": false
+      },
+      "GoogleSyncResultDto_Output": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "syncStatus": {
+            "type": "string",
+            "enum": [
+              "synced",
+              "pending",
+              "push_failed",
+              null
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "ok",
+          "syncStatus"
         ],
         "additionalProperties": false
       },

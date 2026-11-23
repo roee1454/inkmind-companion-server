@@ -22,12 +22,11 @@ import type {
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
-import { attribution } from '../scheduling/appointment.rules.js';
+import { attribution } from '../../common/domain/attribution.js';
 import { AppointmentWriter } from '../scheduling/appointment.writer.js';
 import { TurnCancellation } from '../bot/turn-cancellation.js';
 import { CustomerMessenger } from '../conversation-actions/customer-messenger.js';
 import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
-import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
 import {
   extractSourceFromSurveyAnswer,
   isSurveySourceQuestion,
@@ -75,7 +74,6 @@ export class HealthDeclarationWebhookService {
     private readonly active: ActiveAppointmentService,
     private readonly settings: SettingsService,
     private readonly notifications: NotificationsService,
-    private readonly googleSync: GoogleSyncService,
   ) {}
 
   /** Looks the customer up across the phone formats a form can hold, then by exact name. */
@@ -245,7 +243,7 @@ export class HealthDeclarationWebhookService {
       appointment.kind === 'consultation' && !hasDeposit(appointment);
     let current = appointment;
     if (isFreeSketch) {
-      await this.prisma.$transaction((tx) =>
+      await this.writer.transaction((tx) =>
         this.writer.update(
           tx,
           appointment.id,
@@ -332,7 +330,6 @@ export class HealthDeclarationWebhookService {
         where: { id: conversation.id },
         data: { lastMessageAt: new Date() },
       });
-      if (isFreeSketch) await this.googleSync.push(appointment.id);
       return { channel: 'whatsapp', type: 'free_text', success: true };
     } catch (error) {
       this.logger.error(

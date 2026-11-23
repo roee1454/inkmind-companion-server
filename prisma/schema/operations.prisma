@@ -2,6 +2,7 @@
 
 enum OutboxKind {
   gcal_delete_event
+  gcal_sync_appointment
 }
 
 enum OutboxStatus {

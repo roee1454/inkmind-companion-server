@@ -1,19 +1,8 @@
 import {
-  attribution,
   canChangeAppointmentStatus,
   completionNeedsPrice,
   statusStamps,
 } from './appointment.rules.js';
-
-describe('attribution', () => {
-  it('carries the actor and trims long reasons', () => {
-    expect(attribution('bot', 'confirm_booking_final')).toEqual({
-      actor: 'bot',
-      reason: 'confirm_booking_final',
-    });
-    expect(attribution('staff', 'x'.repeat(300)).reason).toHaveLength(200);
-  });
-});
 
 describe('canChangeAppointmentStatus', () => {
   it('allows the everyday moves and corrections', () => {

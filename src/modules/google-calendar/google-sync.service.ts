@@ -50,9 +50,9 @@ export function buildEventInput(a: Row): CalendarEventInput {
 
 /**
  * Keeps the artist's Google calendar in step with the appointment: a confirmed appointment whose
- * deposit is settled (or that needs none) is an event; anything else is not. Best effort by design:
- * `push` never throws, a failure marks the appointment `push_failed` and tells staff, and the retry
- * button or the next change tries again.
+ * deposit is settled (or that needs none) is an event; anything else is not. A failed Google call is
+ * recorded on the appointment (`push_failed`) and told to staff; the retry button or the next change
+ * tries again.
  */
 @Injectable()
 export class GoogleSyncService {
@@ -65,33 +65,38 @@ export class GoogleSyncService {
     private readonly notifications: NotificationsService,
   ) {}
 
+  /** For callers with nowhere to report a failure (the retry button, an artist connecting): never throws. */
   async push(appointmentId: string): Promise<void> {
     try {
-      const a = await this.prisma.appointment.findUnique({
-        where: { id: appointmentId },
-        include: {
-          customer: true,
-          staff: true,
-          payments: {
-            where: { kind: 'deposit', status: 'verified' },
-            select: { id: true },
-          },
-        },
-      });
-      if (!a) return;
-      const depositSettled = isDepositSettled({
-        depositAmount: a.depositAmount,
-        depositPaid: a.payments.length > 0,
-      });
-      if (a.staffId && a.status === 'confirmed' && depositSettled)
-        await this.upsertEvent(a, a.staffId);
-      else if (a.googleEventId && a.staffId)
-        await this.removeEvent(a, a.staffId);
+      await this.sync(appointmentId);
     } catch (error) {
       this.logger.error(
         `syncing ${appointmentId} failed unexpectedly: ${String(error)}`,
       );
     }
+  }
+
+  /** Throws only for what is not Google's doing (the database), so the outbox retries it. */
+  async sync(appointmentId: string): Promise<void> {
+    const a = await this.prisma.appointment.findUnique({
+      where: { id: appointmentId },
+      include: {
+        customer: true,
+        staff: true,
+        payments: {
+          where: { kind: 'deposit', status: 'verified' },
+          select: { id: true },
+        },
+      },
+    });
+    if (!a) return;
+    const depositSettled = isDepositSettled({
+      depositAmount: a.depositAmount,
+      depositPaid: a.payments.length > 0,
+    });
+    if (a.staffId && a.status === 'confirmed' && depositSettled)
+      await this.upsertEvent(a, a.staffId);
+    else if (a.googleEventId && a.staffId) await this.removeEvent(a, a.staffId);
   }
 
   private async upsertEvent(a: Row, staffId: string): Promise<void> {
