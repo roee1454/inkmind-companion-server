@@ -68,7 +68,7 @@ export class BookingActionsService {
       factsOf(appointment),
       (await this.settings.get()).locationText,
     );
-    const message = await this.messaging.send(
+    await this.messaging.send(
       { conversationId },
       { type: 'text', body },
       { senderType: 'ai_bot' },
@@ -80,7 +80,6 @@ export class BookingActionsService {
         status: 'bot_active',
         isStaffCalled: false,
         staffCallReason: null,
-        lastMessageAt: message.timestamp,
       },
     });
   }

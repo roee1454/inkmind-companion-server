@@ -5,12 +5,7 @@ import type {
   Customer,
   Message,
 } from '../../generated/prisma/client.js';
-import type {
-  ConversationStatus,
-  ConversationState,
-  MessageType,
-  SenderType,
-} from '../../generated/prisma/enums.js';
+import type { MessageType, SenderType } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { ObjectStorage } from '../../infra/storage/object-storage.js';
 import {
@@ -20,10 +15,14 @@ import {
   type TemplateComponent,
   type WhatsAppClient,
 } from '../../integrations/whatsapp/whatsapp.client.js';
+import {
+  ConversationStateService,
+  type ConversationStart,
+} from '../conversation-state/conversation-state.service.js';
 import { ConversationsService } from '../conversations/conversations.service.js';
 import { MessagesService } from '../conversations/messages.service.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
-import { windowOpen } from './window.rules.js';
+import { windowOpen } from '../conversations/whatsapp-window.rules.js';
 
 export const WINDOW_CLOSED_MESSAGE =
   'לא ניתן לשלוח הודעה חופשית — הלקוח/ה מחוץ לחלון 24 השעות של וואטסאפ. אפשר לשלוח רק תבנית מאושרת עד שהלקוח/ה יכתבו שוב.';
@@ -58,14 +57,6 @@ export type SendTarget =
   | { conversationId: string }
   | { customerId: string; startAs?: ConversationStart };
 
-/** How to open a conversation for a customer who has none (only a template can reach them). */
-export interface ConversationStart {
-  state: ConversationState;
-  status?: ConversationStatus;
-  actor: 'system' | 'staff';
-  reason: string;
-}
-
 /**
  * The one way to talk to a customer on WhatsApp: checks the 24-hour window, sends, maps WhatsApp's errors
  * to domain errors and stores what went out. Callers decide what to say and what to do when it fails.
@@ -77,6 +68,7 @@ export class CustomerMessaging {
     private readonly gateway: WhatsAppGateway,
     private readonly messages: MessagesService,
     private readonly conversations: ConversationsService,
+    private readonly machine: ConversationStateService,
     private readonly storage: ObjectStorage,
   ) {}
 
@@ -104,12 +96,7 @@ export class CustomerMessaging {
     const sent = await this.transmit(client, customer.phone, content);
     const conversationId =
       conversation?.id ??
-      (
-        await this.open(
-          customer.id,
-          'startAs' in target ? target.startAs : undefined,
-        )
-      ).id;
+      (await this.startConversation(customer.id, target)).id;
     const { message } = await this.messages.record({
       conversationId,
       whatsappMessageId: sent.wamid,
@@ -133,38 +120,12 @@ export class CustomerMessaging {
     return message;
   }
 
-  /** Finds or creates the customer's conversation. */
-  async open(
-    customerId: string,
-    start: ConversationStart | undefined,
-  ): Promise<Conversation> {
-    const existing = await this.prisma.conversation.findUnique({
-      where: { customerId },
-    });
-    if (existing) return existing;
+  /** A customer with no conversation can only be reached by a template, which opens one. */
+  private startConversation(customerId: string, target: SendTarget) {
+    const start = 'startAs' in target ? target.startAs : undefined;
     if (!start)
       throw domainError(404, 'conversation_not_found', 'השיחה לא נמצאה.');
-    return this.prisma.$transaction(async (tx) => {
-      const created = await tx.conversation.create({
-        data: {
-          customerId,
-          state: start.state,
-          ...(start.status ? { status: start.status } : {}),
-          lastMessageAt: new Date(),
-        },
-      });
-      await tx.stateTransition.create({
-        data: {
-          entity: 'conversations',
-          entityId: created.id,
-          from: null,
-          to: start.state,
-          actor: start.actor,
-          reason: start.reason,
-        },
-      });
-      return created;
-    });
+    return this.machine.startConversation(customerId, start);
   }
 
   private async resolve(

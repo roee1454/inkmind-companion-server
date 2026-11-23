@@ -120,7 +120,6 @@ export class HealthDeclarationActionsService {
       actor: 'staff',
       reason,
       extra: {
-        lastMessageAt: now,
         status: target === 'AWAIT_PAYMENT' ? 'staff_handling' : 'bot_active',
         isStaffCalled: false,
         staffCallReason: null,

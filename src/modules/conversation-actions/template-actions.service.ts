@@ -6,6 +6,7 @@ import {
   formatPhoneForDisplay,
 } from '../../common/phone/phone.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
 import { CustomerMessaging } from '../customer-messaging/customer-messaging.service.js';
 import { ConversationsService } from '../conversations/conversations.service.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
@@ -30,6 +31,7 @@ export class TemplateActionsService {
     private readonly prisma: PrismaService,
     private readonly gateway: WhatsAppGateway,
     private readonly messaging: CustomerMessaging,
+    private readonly machine: ConversationStateService,
     private readonly conversations: ConversationsService,
   ) {}
 
@@ -134,16 +136,17 @@ export class TemplateActionsService {
         'ללקוח/ה אין מספר טלפון תקין לשליחת וואטסאפ.',
       );
 
-    const opened = await this.messaging.open(customer.id, {
+    const conversation = await this.machine.startConversation(customer.id, {
       state: 'COLLECTING_INFO',
       status: dto.initialStatus,
       actor: 'staff',
       reason: 'template_started_conversation',
     });
-    const conversation = await this.prisma.conversation.update({
-      where: { id: opened.id },
-      data: { status: dto.initialStatus },
-    });
+    if (conversation.status !== dto.initialStatus)
+      await this.prisma.conversation.update({
+        where: { id: conversation.id },
+        data: { status: dto.initialStatus },
+      });
     const message = await this.sendToConversation(conversation.id, staff, dto);
     return { conversationId: conversation.id, message };
   }

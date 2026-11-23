@@ -164,6 +164,11 @@ describe('WhatsApp webhook (e2e)', () => {
         botTurnPhase: 'cooldown',
       });
       expect(conversation.whatsappWindowExpiresAt).not.toBeNull();
+      expect(
+        await t.prisma.stateTransition.findMany({
+          where: { entityId: conversation.id },
+        }),
+      ).toMatchObject([{ from: null, to: 'NEW', actor: 'customer' }]);
       expect(await t.prisma.message.findMany()).toMatchObject([
         {
           whatsappMessageId: 'wamid.A',

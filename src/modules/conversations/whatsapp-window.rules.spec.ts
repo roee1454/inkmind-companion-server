@@ -3,7 +3,7 @@ import {
   WHATSAPP_WINDOW_MS,
   windowExpiresAfter,
   windowOpen,
-} from './window.rules.js';
+} from './whatsapp-window.rules.js';
 
 const now = new Date('2026-06-10T12:00:00Z');
 

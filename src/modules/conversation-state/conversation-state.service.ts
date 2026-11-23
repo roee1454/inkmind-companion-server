@@ -1,8 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { domainError } from '../../common/errors/domain-error.js';
-import type { Prisma } from '../../generated/prisma/client.js';
+import type { Conversation, Prisma } from '../../generated/prisma/client.js';
 import type { Tx } from '../../infra/prisma/tx.js';
-import type { ConversationState } from '../../generated/prisma/enums.js';
+import type {
+  ConversationState,
+  ConversationStatus,
+} from '../../generated/prisma/enums.js';
+import { isUniqueViolation } from '../../infra/prisma/prisma-errors.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { conversationLink } from '../notifications/notifications.rules.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -19,6 +23,13 @@ export interface TransitionOptions {
   reason: string;
   /** Extra conversation fields written atomically with the state (tattoo info, status resets, ...). */
   extra?: Omit<Prisma.ConversationUncheckedUpdateInput, 'state'>;
+}
+
+export interface ConversationStart {
+  state: ConversationState;
+  status?: ConversationStatus;
+  actor: StateActor;
+  reason: string;
 }
 
 /**
@@ -54,6 +65,48 @@ export class ConversationStateService {
       );
     }
     return this.apply(tx, conversationId, to, options);
+  }
+
+  /**
+   * The customer's conversation, created in `start.state` when they have none. Every conversation begins
+   * with a transition row, so `stateEnteredAt` is never null. Two callers racing on a new customer end up
+   * with the same row.
+   */
+  async startConversation(
+    customerId: string,
+    start: ConversationStart,
+  ): Promise<Conversation> {
+    const existing = await this.prisma.conversation.findUnique({
+      where: { customerId },
+    });
+    if (existing) return existing;
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const created = await tx.conversation.create({
+          data: {
+            customerId,
+            state: start.state,
+            ...(start.status ? { status: start.status } : {}),
+          },
+        });
+        await tx.stateTransition.create({
+          data: {
+            entity: 'conversations',
+            entityId: created.id,
+            from: null,
+            to: start.state,
+            actor: start.actor,
+            reason: start.reason.slice(0, 200),
+          },
+        });
+        return created;
+      });
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      return this.prisma.conversation.findUniqueOrThrow({
+        where: { customerId },
+      });
+    }
   }
 
   /** When the conversation entered its current state; null when the log has no entry for it. */

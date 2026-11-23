@@ -4,7 +4,7 @@ import type { Customer } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import type { TemplateComponent } from '../../integrations/whatsapp/whatsapp.client.js';
 import { CustomerMessaging } from '../customer-messaging/customer-messaging.service.js';
-import { windowOpen } from '../customer-messaging/window.rules.js';
+import { windowOpen } from '../conversations/whatsapp-window.rules.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { WhatsAppErrorLog } from '../whatsapp/whatsapp-error-log.service.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';

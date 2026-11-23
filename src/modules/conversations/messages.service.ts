@@ -3,6 +3,7 @@ import type { Message, Prisma } from '../../generated/prisma/client.js';
 import { EventsService } from '../../infra/events/events.service.js';
 import { isUniqueViolation } from '../../infra/prisma/prisma-errors.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
+import { windowExpiresAfter } from './whatsapp-window.rules.js';
 import { previewOf } from './conversation-preview.rules.js';
 
 export type RecordMessageInput = Pick<
@@ -32,7 +33,7 @@ export type RecordMessageInput = Pick<
 /**
  * The single writer of messages. Every sender (webhook, bot, staff, assistant, templates) goes through
  * `record`, so none has to remember to refresh the inbox line. This replaces the PocketBase hook
- * `conversation-preview`, and also keeps `lastMessageAt` current, which each old writer set by hand.
+ * `conversation-preview`, and also keeps `lastMessageAt` and the 24-hour window current.
  */
 @Injectable()
 export class MessagesService {
@@ -77,6 +78,12 @@ export class MessagesService {
           },
           data: { lastMessageAt: created.timestamp },
         });
+        // The customer's own message is what keeps WhatsApp's 24-hour window open.
+        if (created.direction === 'inbound')
+          await tx.conversation.update({
+            where: { id: created.conversationId },
+            data: { whatsappWindowExpiresAt: windowExpiresAfter(new Date()) },
+          });
         return created;
       });
       this.events.emit({

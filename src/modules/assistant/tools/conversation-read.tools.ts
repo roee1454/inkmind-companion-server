@@ -1,4 +1,4 @@
-import { windowOpen } from '../../customer-messaging/window.rules.js';
+import { windowOpen } from '../../conversations/whatsapp-window.rules.js';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { ConversationState } from '../../../generated/prisma/enums.js';

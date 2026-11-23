@@ -1,4 +1,3 @@
-import { windowExpiresAfter } from '../customer-messaging/window.rules.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { phoneLock } from '../../common/concurrency/keyed-lock.js';
 import { normalizePhoneNumber } from '../../common/phone/phone.js';
@@ -24,6 +23,7 @@ import { detectCustomerSource } from '../customers/attribution.rules.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
+import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
 import { InboundRoutingService } from './inbound-routing.service.js';
 import {
   determineMediaCategory,
@@ -49,6 +49,7 @@ export class InboundMessageService {
     private readonly prisma: PrismaService,
     private readonly messages: MessagesService,
     private readonly routing: InboundRoutingService,
+    private readonly machine: ConversationStateService,
     private readonly settings: SettingsService,
     private readonly activeAppointments: ActiveAppointmentService,
     private readonly notifications: NotificationsService,
@@ -70,7 +71,6 @@ export class InboundMessageService {
 
     const phone = normalizePhoneNumber(event.from);
     const now = new Date();
-    const windowExpiresAt = windowExpiresAfter(now);
     const aiEnabled = (await this.settings.get()).aiEnabled;
 
     // One customer and one conversation per phone, even when two webhooks for a new number race.
@@ -82,12 +82,12 @@ export class InboundMessageService {
           event.senderName,
           event.message,
         );
-        const conv = await this.findOrCreateConversation(
-          cust.id,
-          now,
-          windowExpiresAt,
-          aiEnabled,
-        );
+        const conv = await this.machine.startConversation(cust.id, {
+          state: 'NEW',
+          status: aiEnabled ? 'bot_active' : 'staff_handling',
+          actor: 'customer',
+          reason: 'first_message',
+        });
         const active = await this.activeAppointments
           .forBot(cust.id)
           .catch(() => null);
@@ -143,11 +143,6 @@ export class InboundMessageService {
         mediaCategory,
       );
     }
-
-    await this.prisma.conversation.update({
-      where: { id: conversation.id },
-      data: { whatsappWindowExpiresAt: windowExpiresAt },
-    });
 
     await this.learnName(customer, event.message);
 
@@ -385,34 +380,6 @@ export class InboundMessageService {
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
       return this.prisma.customer.findUniqueOrThrow({ where: { phone } });
-    }
-  }
-
-  private async findOrCreateConversation(
-    customerId: string,
-    now: Date,
-    windowExpiresAt: Date,
-    aiEnabled: boolean,
-  ): Promise<Conversation> {
-    const existing = await this.prisma.conversation.findUnique({
-      where: { customerId },
-    });
-    if (existing) return existing;
-    try {
-      return await this.prisma.conversation.create({
-        data: {
-          customerId,
-          status: aiEnabled ? 'bot_active' : 'staff_handling',
-          state: 'NEW',
-          lastMessageAt: now,
-          whatsappWindowExpiresAt: windowExpiresAt,
-        },
-      });
-    } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
-      return this.prisma.conversation.findUniqueOrThrow({
-        where: { customerId },
-      });
     }
   }
 }

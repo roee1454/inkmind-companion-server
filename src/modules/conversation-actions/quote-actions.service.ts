@@ -248,7 +248,6 @@ export class QuoteActionsService {
         actor: 'staff',
         reason: target.reason,
         extra: {
-          lastMessageAt: now,
           status:
             target.state === 'AWAIT_PAYMENT' ? 'staff_handling' : 'bot_active',
           isStaffCalled: false,

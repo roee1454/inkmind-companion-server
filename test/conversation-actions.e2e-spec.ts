@@ -633,6 +633,20 @@ describe('Staff conversation actions (e2e)', () => {
       expect(await t.prisma.conversation.count()).toBe(1);
     });
 
+    it('opens one conversation when the same customer is started twice at once', async () => {
+      const customer = await makeCustomer(t, { name: 'מיכל' });
+      const start = () =>
+        post('/conversations/start-with-template', {
+          customerId: customer.id,
+          templateName: 'general_update',
+        });
+      const [a, b] = await Promise.all([start(), start()]);
+      expect([a.status, b.status]).toEqual([201, 201]);
+      expect(a.body.conversationId).toBe(b.body.conversationId);
+      expect(await t.prisma.conversation.count()).toBe(1);
+      expect(await t.prisma.stateTransition.count()).toBe(1);
+    });
+
     it('never recreates a customer that was deleted since the app listed it', async () => {
       const res = await post('/conversations/start-with-template', {
         customerId: 'gone',

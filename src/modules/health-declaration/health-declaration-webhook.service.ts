@@ -26,7 +26,7 @@ import { attribution } from '../../common/domain/attribution.js';
 import { AppointmentWriter } from '../scheduling/appointment.writer.js';
 import { TurnCancellation } from '../bot/turn-cancellation.js';
 import { CustomerMessaging } from '../customer-messaging/customer-messaging.service.js';
-import { windowOpen } from '../customer-messaging/window.rules.js';
+import { windowOpen } from '../conversations/whatsapp-window.rules.js';
 import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
 import {
   extractSourceFromSurveyAnswer,
