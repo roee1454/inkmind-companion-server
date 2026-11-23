@@ -13,10 +13,8 @@ import type {
   WhatsAppInboundEvent,
 } from '../../integrations/whatsapp/whatsapp.types.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
-import { INBOUND_MESSAGE_DEBOUNCE_MS } from '../conversation-turns/turn-timing.js';
-import { TurnCancellation } from '../bot/turn-cancellation.js';
 import { messageMediaPath } from '../conversations/message-media.controller.js';
-import { BotTurnScheduler } from '../bot/bot-turn.scheduler.js';
+import { BotTurnControl } from '../bot/bot-turn-control.js';
 import { ConversationTurnQueue } from '../conversation-turns/conversation-turn.queue.js';
 import { MessagesService } from '../conversations/messages.service.js';
 import { hasStaffActionButtons } from '../conversations/staff-attention.rules.js';
@@ -56,9 +54,8 @@ export class InboundMessageService {
     private readonly notifications: NotificationsService,
     private readonly gateway: WhatsAppGateway,
     private readonly storage: ObjectStorage,
-    private readonly scheduler: BotTurnScheduler,
+    private readonly turns: BotTurnControl,
     private readonly queue: ConversationTurnQueue,
-    private readonly cancellation: TurnCancellation,
   ) {}
 
   async process(event: WhatsAppInboundEvent): Promise<void> {
@@ -171,7 +168,6 @@ export class InboundMessageService {
 
     // Only a bot-driven conversation gets a turn, so the bot never answers after a staff handoff.
     if (conversation.status === 'bot_active' && !needsStaff) {
-      this.cancellation.abort(conversation.id);
       await this.scheduleTurn(conversation, customer, event.wamid);
     }
   }
@@ -205,11 +201,7 @@ export class InboundMessageService {
         this.logger.error('failed to enqueue conversation turn', error);
       }
     };
-    this.scheduler.schedule(
-      conversation.id,
-      INBOUND_MESSAGE_DEBOUNCE_MS,
-      () => void runTurn(),
-    );
+    this.turns.scheduleAfterInbound(conversation.id, () => void runTurn());
     await this.setPhase(conversation.id, 'cooldown');
   }
 

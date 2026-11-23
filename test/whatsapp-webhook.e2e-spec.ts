@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { SettingsService } from '../src/modules/settings/settings.service.js';
-import { BotTurnScheduler } from '../src/modules/bot/bot-turn.scheduler.js';
+import { BotTurnControl } from '../src/modules/bot/bot-turn-control.js';
 import {
   makeConversation,
   makeCustomer,
@@ -41,12 +41,12 @@ const inboundText = (id: string, body: string, from = PHONE, name = 'Jane') =>
 
 describe('WhatsApp webhook (e2e)', () => {
   let t: TestApp;
-  let scheduler: BotTurnScheduler;
+  let turns: BotTurnControl;
   let owner: SessionBody;
 
   beforeAll(async () => {
     t = await createTestApp();
-    scheduler = t.app.get(BotTurnScheduler);
+    turns = t.app.get(BotTurnControl);
   });
   beforeEach(async () => {
     await resetDatabase(t);
@@ -69,7 +69,7 @@ describe('WhatsApp webhook (e2e)', () => {
     t.prisma.conversation.findFirstOrThrow({ include: { customer: true } });
   /** Fires the pending debounced bot turn now instead of waiting ten seconds. */
   const flushTurn = async (conversationId: string) => {
-    scheduler.cancelAndRunNow(conversationId, () => {});
+    turns.startPendingNow(conversationId);
     await new Promise((resolve) => setTimeout(resolve, 50));
   };
 

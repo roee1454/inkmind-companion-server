@@ -3,6 +3,7 @@ import { AppointmentsModule } from '../appointments/appointments.module.js';
 import { BotModule } from '../bot/bot.module.js';
 import { ConversationStateModule } from '../conversation-state/conversation-state.module.js';
 import { CustomerMessagingModule } from '../customer-messaging/customer-messaging.module.js';
+import { ConversationTurnsModule } from '../conversation-turns/conversation-turns.module.js';
 import { ConversationsModule } from '../conversations/conversations.module.js';
 import { SchedulingModule } from '../scheduling/scheduling.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
@@ -26,6 +27,7 @@ import { TemplateActionsService } from './template-actions.service.js';
     BotModule,
     ConversationStateModule,
     ConversationsModule,
+    ConversationTurnsModule,
     CustomerMessagingModule,
     ProjectsModule,
     SchedulingModule,

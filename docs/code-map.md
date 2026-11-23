@@ -8,11 +8,11 @@ Generated from the tree. Modules under `src/modules`, with non-test files, lines
 | `appointments` | 6 | 636 | 0 |The calendar (/appointments): consultations, sessions and touch-ups. Owns table appointments; AppointmentWriter (scheduling) is the only code that cre |
 | `assistant` | 26 | 3376 | 1 |The staff assistant: a chat per staff member in which the model reads studio data and **proposes** changes. Nothing is written until the person approv |
 | `auth` | 6 | 721 | 2 |Sign-in, sessions, invites and password reset. Also registers the app-wide default-deny guards. |
-| `bot` | 44 | 5070 | 8 | |
+| `bot` | 43 | 5089 | 8 | |
 | `closures` | 5 | 379 | 1 |Days the studio is closed (/closures). Any member reads; admins write. |
-| `conversation-actions` | 14 | 1987 | 3 | |
+| `conversation-actions` | 14 | 1985 | 3 | |
 | `conversation-state` | 11 | 1137 | 5 | |
-| `conversation-turns` | 4 | 205 | 0 | |
+| `conversation-turns` | 3 | 202 | 0 | |
 | `conversations` | 9 | 620 | 3 |The inbox and the thread (/conversations), and the single writer of messages. Owns tables conversations and messages. |
 | `customer-messaging` | 2 | 233 | 0 | |
 | `customers` | 13 | 912 | 5 |Customers (/customers): contact details, VIP flag, source, and the health declaration kept on the customer. Owns table customers. |
@@ -36,7 +36,7 @@ Generated from the tree. Modules under `src/modules`, with non-test files, lines
 | `time-blocks` | 4 | 214 | 0 |Time an artist is unavailable (reserve duty, vacation, a meeting). Owns table time_blocks (startTime, endTime, may span days; a check keeps the end af |
 | `well-known` | 2 | 69 | 0 | |
 | `whatsapp` | 6 | 232 | 0 | |
-| `whatsapp-webhook` | 6 | 709 | 2 | |
+| `whatsapp-webhook` | 6 | 701 | 2 | |
 
 ## Other folders
 

@@ -68,11 +68,11 @@ export class ConversationTurnWorker
   async process(
     job: Pick<Job<ConversationTurnJobData>, 'data'>,
   ): Promise<void> {
-    const { conversationId, customerId } = job.data;
+    const { conversationId, customerId, force } = job.data;
     try {
       await conversationLock.runExclusive(conversationId, async () => {
         await this.transcribePendingAudio(conversationId);
-        await this.runner.run(conversationId, customerId);
+        await this.runner.run(conversationId, customerId, { force });
       });
     } finally {
       await this.prisma.conversation

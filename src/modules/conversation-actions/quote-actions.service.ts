@@ -16,7 +16,7 @@ import { attribution } from '../../common/domain/attribution.js';
 import { AppointmentWriter } from '../scheduling/appointment.writer.js';
 import { buildPriceQuoteMessages } from '../payments/price-quote-message.js';
 import { AvailabilityService } from '../scheduling/availability.service.js';
-import { TurnCancellation } from '../bot/turn-cancellation.js';
+import { BotTurnControl } from '../bot/bot-turn-control.js';
 import {
   canTransition,
   toConversationState,
@@ -48,7 +48,7 @@ export class QuoteActionsService {
     private readonly gateway: WhatsAppGateway,
     private readonly messaging: CustomerMessaging,
     private readonly machine: ConversationStateService,
-    private readonly cancellation: TurnCancellation,
+    private readonly turns: BotTurnControl,
     private readonly writer: AppointmentWriter,
     private readonly availability: AvailabilityService,
     private readonly settings: SettingsService,
@@ -207,7 +207,7 @@ export class QuoteActionsService {
       healthFormUrl,
     });
 
-    if (conversation) this.cancellation.cancelPending(conversation.id);
+    if (conversation) this.turns.cancel(conversation.id);
     const now = new Date();
     for (const body of quoteMessages)
       await this.messaging.send(
@@ -272,7 +272,7 @@ export class QuoteActionsService {
     const conversation = await this.prisma.conversation.findUnique({
       where: { customerId: appointment.customerId },
     });
-    if (conversation) this.cancellation.cancelPending(conversation.id);
+    if (conversation) this.turns.cancel(conversation.id);
 
     await this.writer.transaction((tx) =>
       this.writer.update(

@@ -1,16 +1,17 @@
+import { conversationLock } from '../../common/concurrency/keyed-lock.js';
 import {
   handBackToBot,
   staffTakesOver,
 } from '../conversation-state/conversation-handoff.js';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import { domainError } from '../../common/errors/domain-error.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { stampStaffInstruction } from '../../common/ai/staff-instruction.js';
-import { BotTurnService } from '../bot/bot-turn.service.js';
-import { TurnCancellation } from '../bot/turn-cancellation.js';
+import { ConversationTurnQueue } from '../conversation-turns/conversation-turn.queue.js';
+import { BotTurnControl } from '../bot/bot-turn-control.js';
 import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
 import { ConversationsService } from '../conversations/conversations.service.js';
 import { CustomerMessaging } from '../customer-messaging/customer-messaging.service.js';
@@ -25,16 +26,14 @@ import type {
 /** Staff takeover, messages and bot hand-back for a conversation. */
 @Injectable()
 export class ConversationActionsService {
-  private readonly logger = new Logger(ConversationActionsService.name);
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly gateway: WhatsAppGateway,
     private readonly messaging: CustomerMessaging,
     private readonly messages: MessagesService,
     private readonly machine: ConversationStateService,
-    private readonly cancellation: TurnCancellation,
-    private readonly bot: BotTurnService,
+    private readonly turns: BotTurnControl,
+    private readonly queue: ConversationTurnQueue,
     private readonly conversations: ConversationsService,
   ) {}
 
@@ -48,7 +47,7 @@ export class ConversationActionsService {
     staff: AuthUser,
     dto: SendMessageDto,
   ) {
-    this.cancellation.cancelPending(conversationId);
+    this.turns.cancel(conversationId);
     const replyToWamid = dto.replyToWamid ?? undefined;
     if (!dto.mediaData && !dto.body.trim())
       throw domainError(400, 'empty_message', 'גוף ההודעה ריק.');
@@ -75,7 +74,7 @@ export class ConversationActionsService {
 
   /** Explicit takeover (HITL-6): silences the bot without sending a message. */
   async takeOver(conversationId: string): Promise<void> {
-    this.cancellation.cancelPending(conversationId);
+    this.turns.cancel(conversationId);
     await this.prisma.conversation
       .update({
         where: { id: conversationId },
@@ -87,7 +86,7 @@ export class ConversationActionsService {
   }
 
   cancelBotTurn(conversationId: string): void {
-    this.cancellation.cancelPending(conversationId);
+    this.turns.cancel(conversationId);
   }
 
   /** Hands the conversation back to the bot, optionally with a staff-only instruction, and optionally runs a turn now. */
@@ -117,20 +116,17 @@ export class ConversationActionsService {
       where: { id: conversationId },
       data: handBackToBot(),
     });
-    if (dto.triggerTurn) {
-      void this.bot
-        .runLocked(conversation.id, conversation.customerId, { force: true })
-        .catch((error) =>
-          this.logger.error('bot turn on resume failed', error),
-        );
-    }
+    if (dto.triggerTurn)
+      await this.queue.enqueueTurn({
+        conversationId: conversation.id,
+        customerId: conversation.customerId,
+        force: true,
+      });
   }
 
   /** Starts the bot's conversation with this customer over: NEW, nothing collected, no project attached. */
   async resetBot(conversationId: string): Promise<void> {
-    this.cancellation.cancelPending(conversationId);
-    const { conversationLock } =
-      await import('../../common/concurrency/keyed-lock.js');
+    this.turns.cancel(conversationId);
     await conversationLock.runExclusive(conversationId, () =>
       this.machine.transition(conversationId, 'NEW', {
         actor: 'staff',

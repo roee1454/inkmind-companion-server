@@ -8,7 +8,7 @@ import { ActiveAppointmentService } from '../appointments/active-appointment.ser
 import { attribution } from '../../common/domain/attribution.js';
 import { AppointmentWriter } from '../scheduling/appointment.writer.js';
 import { AppointmentsService } from '../appointments/appointments.service.js';
-import { TurnCancellation } from '../bot/turn-cancellation.js';
+import { BotTurnControl } from '../bot/bot-turn-control.js';
 import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { ConversationsService } from '../conversations/conversations.service.js';
@@ -31,7 +31,7 @@ export class BookingActionsService {
     private readonly messaging: CustomerMessaging,
     private readonly conversations: ConversationsService,
     private readonly machine: ConversationStateService,
-    private readonly cancellation: TurnCancellation,
+    private readonly turns: BotTurnControl,
     private readonly writer: AppointmentWriter,
     private readonly active: ActiveAppointmentService,
     private readonly appointments: AppointmentsService,
@@ -43,7 +43,7 @@ export class BookingActionsService {
    * deposit is received, the booking is confirmed, and a fixed summary goes to the customer.
    */
   async confirmDeposit(conversationId: string): Promise<void> {
-    this.cancellation.cancelPending(conversationId);
+    this.turns.cancel(conversationId);
     const conversation = await this.conversations.withCustomer(conversationId);
     this.messaging.assertWindowOpen(conversation);
 
@@ -83,7 +83,7 @@ export class BookingActionsService {
 
   /** The receipt could not be read: asks for a new one and hands back to the bot. No state change. */
   async rejectReceipt(conversationId: string): Promise<void> {
-    this.cancellation.cancelPending(conversationId);
+    this.turns.cancel(conversationId);
     const conversation = await this.conversations.withCustomer(conversationId);
     this.messaging.assertWindowOpen(conversation);
     await this.messaging.send(
@@ -168,7 +168,7 @@ export class BookingActionsService {
         bookingSessionStartedAt: new Date(),
       },
     });
-    this.cancellation.cancelPending(conversationId);
+    this.turns.cancel(conversationId);
     await this.messaging
       .send(
         { conversationId },

@@ -141,11 +141,13 @@ export class BotToolsFactory {
       conversationId: ctx.conversationId,
       customerId: ctx.customerId,
       runtimeConfig: ctx.runtimeConfig,
-      conversationState: ctx.conversationState,
       escalate,
       transitionState,
       notifyStaff,
       botTool,
+      get conversationState() {
+        return ctx.conversationState;
+      },
       get didSendMessage() {
         return ctx.didSendMessage;
       },

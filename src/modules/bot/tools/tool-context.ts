@@ -42,9 +42,10 @@ export interface ToolFactoryContext {
   runtimeConfig?: StudioAgentRuntimeConfig;
   /**
    * Live conversation state, updated mid-turn by `transitionState`, so `prepareStep` re-gates the tool set
-   * after a state-changing tool (FLOW-8). Factories that destructure this capture the turn-START value.
+   * after a state-changing tool. Always read it as `ctx.conversationState`: a destructured copy is the
+   * state at the start of the turn.
    */
-  conversationState: ConversationState;
+  readonly conversationState: ConversationState;
   /** Why the bot called staff during this turn, or null: the tool set narrows to handoff helpers once it did. */
   escalatedReason: string | null;
   didSendMessage?: boolean;

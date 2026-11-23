@@ -9,6 +9,8 @@ export const CONVERSATION_TURN_QUEUE_NAME = 'conversation-turn';
 export interface ConversationTurnJobData {
   conversationId: string;
   customerId: string;
+  /** Run even though the customer's latest message was already answered (staff asked the bot to speak). */
+  force?: boolean;
 }
 
 /**

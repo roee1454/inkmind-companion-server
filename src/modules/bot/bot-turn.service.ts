@@ -27,7 +27,6 @@ import {
   applyFactGuards,
   toConversationFacts,
 } from './ai/tools/fact-guards.js';
-import { conversationLock } from '../../common/concurrency/keyed-lock.js';
 import { toConversationState } from '../conversation-state/conversation-state.rules.js';
 import { CustomerMessaging } from '../customer-messaging/customer-messaging.service.js';
 import { isHealthDeclarationValid } from '../customers/health-declaration-validity.js';
@@ -42,7 +41,7 @@ import {
   BotToolsFactory,
   type BotToolsContext,
 } from './tools/bot-tools.factory.js';
-import { TurnCancellation } from './turn-cancellation.js';
+import { BotTurnControl } from './bot-turn-control.js';
 
 const HISTORY_MESSAGE_LIMIT = 35;
 const MAX_TOOL_STEPS = 5;
@@ -63,20 +62,9 @@ export class BotTurnService {
     private readonly tools: BotToolsFactory,
     private readonly models: ModelProvider,
     private readonly escalator: Escalator,
-    private readonly cancellation: TurnCancellation,
+    private readonly control: BotTurnControl,
     private readonly messaging: CustomerMessaging,
   ) {}
-
-  /** Locks per conversation, so a manual run never overlaps a queued one. */
-  runLocked(
-    conversationId: string,
-    customerId: string,
-    options?: { force?: boolean },
-  ) {
-    return conversationLock.runExclusive(conversationId, () =>
-      this.run(conversationId, customerId, options),
-    );
-  }
 
   async run(
     conversationId: string,
@@ -84,7 +72,7 @@ export class BotTurnService {
     options: { force?: boolean } = {},
   ): Promise<void> {
     // A fresh controller lets a new inbound message cancel this turn mid-flight.
-    const controller = this.cancellation.register(conversationId);
+    const controller = this.control.begin(conversationId);
     const t0 = Date.now();
     try {
       const [
@@ -341,7 +329,7 @@ export class BotTurnService {
         `שגיאה בעיבוד הודעת הבוט: ${message}`,
       );
     } finally {
-      this.cancellation.release(conversationId, controller);
+      this.control.end(conversationId, controller);
     }
   }
 }

@@ -176,6 +176,22 @@ describe('Staff conversation actions (e2e)', () => {
       expect(res.body.code).toBe('whatsapp_window_closed');
     });
 
+    it('runs the bot turn on resume through the turn queue, forced past the already-answered check', async () => {
+      const { conversation, customer } = await open({
+        status: 'staff_handling',
+      });
+      await post(`/conversations/${conversation.id}/resume-bot`, {
+        triggerTurn: true,
+      }).expect(200);
+      expect(t.turnQueue.jobs).toEqual([
+        {
+          conversationId: conversation.id,
+          customerId: customer.id,
+          force: true,
+        },
+      ]);
+    });
+
     it('refuses free text to a conversation where the customer never wrote', async () => {
       const { conversation } = await open({ whatsappWindowExpiresAt: null });
       const res = await post(`/conversations/${conversation.id}/messages`, {

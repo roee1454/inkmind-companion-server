@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { ToolFactoryContext } from './tool-context.js';
 
 export function buildAvailabilityTools(ctx: ToolFactoryContext) {
-  const { conversationState, transitionState, botTool, services } = ctx;
+  const { transitionState, botTool, services } = ctx;
   const { availability } = services;
 
   const availableSlotsToolDefinition = {
@@ -54,8 +54,8 @@ export function buildAvailabilityTools(ctx: ToolFactoryContext) {
       const effectiveDuration =
         type === 'sketch' && durationHours === 2 ? 0.5 : durationHours;
       if (
-        conversationState === 'WANTS_TO_BOOK' ||
-        conversationState === 'NEW'
+        ctx.conversationState === 'WANTS_TO_BOOK' ||
+        ctx.conversationState === 'NEW'
       ) {
         await transitionState('COLLECTING_INFO', {
           reason: 'get_available_slots',
@@ -65,7 +65,7 @@ export function buildAvailabilityTools(ctx: ToolFactoryContext) {
                 type || (effectiveDuration <= 0.75 ? 'sketch' : 'tattoo'),
             },
           },
-        }).catch(() => null);
+        });
       }
       const result = await availability.availableSlots({
         staffId,
@@ -149,8 +149,8 @@ ${daysFormatted}
         const effectiveDuration =
           type === 'sketch' && durationHours === 2 ? 0.5 : durationHours;
         if (
-          conversationState === 'WANTS_TO_BOOK' ||
-          conversationState === 'NEW'
+          ctx.conversationState === 'WANTS_TO_BOOK' ||
+          ctx.conversationState === 'NEW'
         ) {
           await transitionState('COLLECTING_INFO', {
             reason: 'check_availability',
@@ -160,7 +160,7 @@ ${daysFormatted}
                   type || (effectiveDuration <= 0.75 ? 'sketch' : 'tattoo'),
               },
             },
-          }).catch(() => null);
+          });
         }
         const result = await availability.checkAvailability({
           staffId,

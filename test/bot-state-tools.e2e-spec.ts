@@ -1,4 +1,5 @@
 import { BotTurnService } from '../src/modules/bot/bot-turn.service.js';
+import { botTools } from './helpers/bot-tools.js';
 import { SettingsService } from '../src/modules/settings/settings.service.js';
 import type { ConversationState } from '../src/generated/prisma/enums.js';
 import {
@@ -113,5 +114,37 @@ describe('Bot tools that move the funnel (e2e)', () => {
     });
     expect(entry.notBefore).not.toBeNull();
     expect(t.whatsapp.sentText).toHaveLength(1);
+  });
+
+  it('a second availability check in the same turn does not pull the conversation back out of the state a tool moved it to', async () => {
+    const customer = await makeCustomer(t, { name: 'דנה' });
+    const conversation = await makeConversation(t, customer.id, {
+      status: 'bot_active',
+      state: 'WANTS_TO_BOOK',
+    });
+    const call = await botTools(t).turn(conversation.id, customer.id);
+    const check = {
+      staffId: owner.staff.id,
+      date: '2026-12-15',
+      timeSlot: '12:00',
+    };
+    const stateNow = async () =>
+      (
+        await t.prisma.conversation.findUniqueOrThrow({
+          where: { id: conversation.id },
+        })
+      ).state;
+
+    await call('check_availability', check);
+    expect(await stateNow()).toBe('COLLECTING_INFO');
+    await call('join_waitlist', {});
+    expect(await stateNow()).toBe('WAITLIST');
+    await call('check_availability', check);
+    expect(await stateNow()).toBe('WAITLIST');
+    expect(
+      await t.prisma.stateTransition.count({
+        where: { entityId: conversation.id, outcome: 'APPLIED' },
+      }),
+    ).toBe(2);
   });
 });

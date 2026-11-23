@@ -25,7 +25,7 @@ import { PrismaService } from '../../infra/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
 import { attribution } from '../../common/domain/attribution.js';
 import { AppointmentWriter } from '../scheduling/appointment.writer.js';
-import { TurnCancellation } from '../bot/turn-cancellation.js';
+import { BotTurnControl } from '../bot/bot-turn-control.js';
 import { CustomerMessaging } from '../customer-messaging/customer-messaging.service.js';
 import { windowOpen } from '../conversations/whatsapp-window.rules.js';
 import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
@@ -69,7 +69,7 @@ export class HealthDeclarationWebhookService {
     private readonly gateway: WhatsAppGateway,
     private readonly messaging: CustomerMessaging,
     private readonly machine: ConversationStateService,
-    private readonly cancellation: TurnCancellation,
+    private readonly turns: BotTurnControl,
     private readonly writer: AppointmentWriter,
     private readonly active: ActiveAppointmentService,
     private readonly settings: SettingsService,
@@ -290,7 +290,7 @@ export class HealthDeclarationWebhookService {
   ): Promise<HealthDeclarationResult['messageDelivery']> {
     if (!this.gateway.isConfigured())
       return { channel: 'none', type: 'whatsapp_unconfigured', success: false };
-    this.cancellation.cancelPending(conversation.id);
+    this.turns.cancel(conversation.id);
     const windowAlert = async (): Promise<
       HealthDeclarationResult['messageDelivery']
     > => {

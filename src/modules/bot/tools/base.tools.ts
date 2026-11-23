@@ -26,7 +26,6 @@ export function buildBaseTools(ctx: ToolFactoryContext) {
   const {
     conversationId,
     customerId,
-    conversationState,
     transitionState,
     escalate,
     notifyStaff,
@@ -122,13 +121,13 @@ export function buildBaseTools(ctx: ToolFactoryContext) {
           ),
       }),
       async ({ scope }) => {
-        if (!BOOKING_START_STATES.includes(conversationState)) {
+        if (!BOOKING_START_STATES.includes(ctx.conversationState)) {
           return {
             status: 'error',
-            message: `השיחה כבר נמצאת בתהליך עבודה פעיל במצב ${conversationState}.`,
+            message: `השיחה כבר נמצאת בתהליך עבודה פעיל במצב ${ctx.conversationState}.`,
           };
         }
-        const effective = scope ?? defaultBookingScope(conversationState);
+        const effective = scope ?? defaultBookingScope(ctx.conversationState);
         if (effective === 'next_session') return startNextSession();
         if (effective === 'touch_up') return startTouchUp();
 
