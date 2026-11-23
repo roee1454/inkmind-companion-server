@@ -5,6 +5,8 @@ import type {
   TouchUpPolicy,
 } from '../../../generated/prisma/enums.js';
 
+export type { DepositApplication, DepositPerSession };
+
 /**
  * How the studio runs a project: touch-ups, deposits across sessions, healing time, follow-ups,
  * when a quiet lead counts as lost. Several of these are the studio's call and may still be open,

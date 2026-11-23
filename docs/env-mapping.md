@@ -9,7 +9,7 @@ The new side is `src/infra/config/env.schema.ts` (validated at boot). A variable
 |---|---|---|---|
 | `APP_URL` | public base URL of the web app | public base URL of the Companion (universal links, web target) | **Different value by design.** Same name |
 | `REDIS_URL` | BullMQ/lock Redis | same | **Different instance** while both servers run, so queues and locks never collide |
-| `TZ` | `Asia/Jerusalem` in `.env.example` | `UTC` | Studio time comes from `settings.timezone` (default `Asia/Jerusalem`) and is passed explicitly. Any ported code that relied on the process zone must take the studio zone instead |
+| `TZ` | `Asia/Jerusalem` | `Asia/Jerusalem` | Same value on purpose: the bot's date and slot logic is copied as is and computes in the process zone (the old code's FLOW-1 rule). Moving it to the explicit `settings.timezone` is a post-migration cleanup |
 | `SMTP_HOST/PORT/USERNAME/PASSWORD/FROM_ADDRESS/FROM_NAME` | same | same | Same values, copied |
 | `VAPID_PUBLIC_KEY/PRIVATE_KEY/SUBJECT` | same | same | **Must stay identical.** Browser push subscriptions are bound to the public key; a new pair silently breaks every existing subscription |
 
