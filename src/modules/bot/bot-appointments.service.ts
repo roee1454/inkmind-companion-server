@@ -26,7 +26,7 @@ import { AppointmentWriter } from '../appointments/appointment.writer.js';
 import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
 import { FreedSlotRelay } from '../appointments/freed-slot.relay.js';
 import { ClosuresService } from '../closures/closures.service.js';
-import { GoogleBusyPort } from './google-busy.port.js';
+import { GoogleBusyService } from '../google-calendar/google-busy.service.js';
 import { InquiryProjectService } from './inquiry-project.service.js';
 import { messageMediaPath } from '../conversations/messages.service.js';
 import type { CancelledBy } from '../../generated/prisma/enums.js';
@@ -138,7 +138,7 @@ export class BotAppointmentsService {
     private readonly prisma: PrismaService,
     private readonly closures: ClosuresService,
     private readonly writer: AppointmentWriter,
-    private readonly google: GoogleBusyPort,
+    private readonly google: GoogleBusyService,
     private readonly active: ActiveAppointmentService,
     private readonly inquiry: InquiryProjectService,
     private readonly freedSlots: FreedSlotRelay,

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   HEALTH_DECLARATION_VALIDITY_DAYS,
   isHealthDeclarationValid,
-} from './validity.js';
+} from './health-validity.rules.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const now = new Date('2026-09-18T12:00:00.000Z');

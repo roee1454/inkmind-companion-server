@@ -33,7 +33,7 @@ import { conversationLock } from '../../common/concurrency/keyed-lock.js';
 import { toConversationState } from '../conversation-state/conversation-state.rules.js';
 import { BotTurnRunner } from './turns/bot-turn-runner.js';
 import { MessagesService } from '../conversations/messages.service.js';
-import { isHealthDeclarationValid } from '../health-declaration/validity.js';
+import { isHealthDeclarationValid } from '../customers/health-validity.rules.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
 import { BotAppointmentsService } from './bot-appointments.service.js';
 import { classifyBotTurnError } from './escalation.js';

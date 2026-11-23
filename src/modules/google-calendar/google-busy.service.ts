@@ -1,19 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import type { TimeInterval } from '../../common/time/time-intervals.js';
-import { GoogleBusyPort } from '../bot/google-busy.port.js';
 import { GoogleCalendarApi, type GoogleEvent } from './google-calendar.api.js';
 import { busyIntervalsForDay } from './google-busy.rules.js';
 import { GoogleCredentialsService } from './google-credentials.service.js';
 
 /** The artist's personal Google events as busy time. Any failure reads as "nothing busy": availability must never break (bug 24). */
 @Injectable()
-export class GoogleBusyService extends GoogleBusyPort {
+export class GoogleBusyService {
   constructor(
     private readonly credentials: GoogleCredentialsService,
     private readonly api: GoogleCalendarApi,
-  ) {
-    super();
-  }
+  ) {}
 
   async events(
     staffId: string,

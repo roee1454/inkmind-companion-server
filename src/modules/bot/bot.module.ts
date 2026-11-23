@@ -16,8 +16,6 @@ import { AgentStatusService } from './agent-status.service.js';
 import { BotAppointmentsService } from './bot-appointments.service.js';
 import { BotTurnService } from './bot-turn.service.js';
 import { Escalator } from './escalator.service.js';
-import { GoogleBusyPort } from './google-busy.port.js';
-import { GoogleBusyService } from '../google-calendar/google-busy.service.js';
 import { GoogleCalendarModule } from '../google-calendar/google-calendar.module.js';
 import { InquiryProjectService } from './inquiry-project.service.js';
 import { ModelProvider } from './model-provider.service.js';
@@ -51,7 +49,6 @@ import { TurnCancellation } from './turn-cancellation.js';
     BotAppointmentsService,
     BotToolsFactory,
     Escalator,
-    { provide: GoogleBusyPort, useExisting: GoogleBusyService },
     BotTurnService,
     { provide: BotTurnRunner, useExisting: BotTurnService },
     SpeechToText,
