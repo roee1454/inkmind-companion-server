@@ -11,17 +11,17 @@ import { attribution } from '../appointments/appointment.rules.js';
 import { AppointmentWriter } from '../appointments/appointment.writer.js';
 import { buildPriceQuoteMessages } from '../appointments/price-quote-message.js';
 import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
-import { TurnCancellation } from '../bot/turn-cancellation.js';
+import { TurnRegistry } from '../../domain/conversations/turn-registry.service.js';
 import {
   canTransition,
   toConversationState,
-} from '../conversation-state/conversation-state.rules.js';
-import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
+} from '../../domain/conversations/conversation-state.rules.js';
+import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
 import { isHealthDeclarationValid } from '../health-declaration/validity.js';
 import { ProjectsService } from '../projects/projects.service.js';
-import { customerCancellationPolicyText } from '../settings/policy/cancellation-policy.rules.js';
-import { ProjectPolicyService } from '../settings/project-policy/project-policy.service.js';
-import { SettingsService } from '../settings/settings.service.js';
+import { customerCancellationPolicyText } from '../../domain/settings/policy/cancellation-policy.rules.js';
+import { ProjectPolicyService } from '../../domain/settings/project-policy/project-policy.service.js';
+import { SettingsService } from '../../domain/settings/settings.service.js';
 import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
 import type { SendPriceQuoteDto } from './appointment-actions.dto.js';
@@ -44,7 +44,7 @@ export class QuoteActionsService {
     private readonly gateway: WhatsAppGateway,
     private readonly messenger: CustomerMessenger,
     private readonly machine: ConversationStateService,
-    private readonly cancellation: TurnCancellation,
+    private readonly cancellation: TurnRegistry,
     private readonly writer: AppointmentWriter,
     private readonly bookings: BotAppointmentsService,
     private readonly googleSync: GoogleSyncService,

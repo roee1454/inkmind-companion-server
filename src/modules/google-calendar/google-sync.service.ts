@@ -6,7 +6,7 @@ import type {
   Staff,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { NotificationsService } from '../notifications/notifications.service.js';
+import { NotificationsService } from '../../domain/notifications/notifications.service.js';
 import {
   GoogleCalendarApi,
   type CalendarEventInput,
@@ -14,7 +14,7 @@ import {
 import {
   GoogleCredentialsService,
   NotConnectedError,
-} from './google-credentials.service.js';
+} from '../../domain/staff/google-credentials.service.js';
 
 type Row = Appointment & {
   customer: Customer;

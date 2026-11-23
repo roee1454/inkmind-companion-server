@@ -7,8 +7,8 @@ import { ActiveAppointmentService } from '../appointments/active-appointment.ser
 import { attribution } from '../appointments/appointment.rules.js';
 import { AppointmentWriter } from '../appointments/appointment.writer.js';
 import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
-import { TurnCancellation } from '../bot/turn-cancellation.js';
-import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
+import { TurnRegistry } from '../../domain/conversations/turn-registry.service.js';
+import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
 import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
 import { CustomerMessenger } from './customer-messenger.js';
@@ -34,7 +34,7 @@ export class BookingActionsService {
     private readonly gateway: WhatsAppGateway,
     private readonly messenger: CustomerMessenger,
     private readonly machine: ConversationStateService,
-    private readonly cancellation: TurnCancellation,
+    private readonly cancellation: TurnRegistry,
     private readonly writer: AppointmentWriter,
     private readonly active: ActiveAppointmentService,
     private readonly bookings: BotAppointmentsService,

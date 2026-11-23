@@ -1,6 +1,7 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { toYmd } from '../../platform/common/time/date-utils.js';
 import { minutesToTimeString } from '../../platform/common/time/time-intervals.js';
+import { WaitlistService } from '../../domain/waitlist/waitlist.service.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { FreedSlotRelay } from '../scheduling/freed-slot.relay.js';
 import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
@@ -33,6 +34,7 @@ export class WaitlistMatcherService implements OnModuleInit {
     private readonly bookings: BotAppointmentsService,
     private readonly actions: AssistantActionStore,
     private readonly relay: FreedSlotRelay,
+    private readonly waitlist: WaitlistService,
   ) {}
 
   /** Cancellations in the calendar and by the bot reach the matcher through the relay. */
@@ -127,10 +129,7 @@ export class WaitlistMatcherService implements OnModuleInit {
         },
         tx,
       );
-      await tx.waitlistEntry.update({
-        where: { id: candidate.id },
-        data: { offeredAppointmentId: freed.id },
-      });
+      await this.waitlist.attachOffer(tx, candidate.id, freed.id);
     });
   }
 }

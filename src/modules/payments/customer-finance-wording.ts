@@ -1,7 +1,7 @@
 import type {
   DepositApplication,
   DepositPerSession,
-} from '../settings/project-policy/project-policy.rules.js';
+} from '../../domain/settings/project-policy/project-policy.rules.js';
 
 /**
  * How the bot talks about a customer's money, worded once. Every number comes from the project's

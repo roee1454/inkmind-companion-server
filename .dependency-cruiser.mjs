@@ -53,14 +53,12 @@ export default {
       from: { path: '^src/platform/' },
       to: { path: '^src/(domain|flows)/' },
     },
-    {
-      name: 'integrations-know-no-studio',
-      comment:
-        'integrations/ are vendor clients: they import no domain or flow (rulebook 1).',
-      severity: 'error',
-      from: { path: '^src/integrations/' },
-      to: { path: '^src/(domain|flows)/' },
-    },
+    ...enforced(
+      'integrations-know-no-studio',
+      'integrations/ are vendor clients: they import no domain or flow (rulebook 1). integrations/ai is bot logic until it is dissolved.',
+      { path: '^src/integrations/' },
+      { path: '^src/(domain|flows)/' },
+    ),
     {
       name: 'nothing-imports-a-flow',
       comment: 'Only app.module.ts imports a flow (rulebook 1).',

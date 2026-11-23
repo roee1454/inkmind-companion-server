@@ -50,3 +50,12 @@ About 1.7k lines in one module; the 500-line file check applies per file, and no
 ## Behavior changes
 
 BC-001, BC-004, BC-005, BC-008
+
+## Done, and what differs from the plan above
+
+- `conversation-state` is merged in: one `ConversationsModule`.
+- `TurnCancellation` became `TurnRegistry` in `turn-registry.service.ts`, and the debounce scheduler (`BotTurnScheduler`, 3 lines over the platform `DebounceScheduler`) moved into the same file. `cancelPending` needs the scheduler, which was the import that made a domain module import the bot; keeping both pieces of in-memory turn state together removes it, and `TurnStateModule` is deleted. The bot page said the scheduler stays with the bot; it cannot, for that reason.
+- The project chip route is served by `views` (`project-chip.controller.ts`, BC-004, tag and operation id unchanged).
+- `messageMediaPath` moved into `messages.service.ts`; `message-media.controller` no longer uses Prisma.
+- Still open until BC-001 (step 5): `conversation-advance.service` and `conversation-facts.loader` import `kindOf` from the appointment mapper. The tier check cannot see it yet because `appointments` is not in `domain/`; it will fail then, and BC-001 removes `kindOf`.
+- The 28 writes into `Conversation` and `Message` from other modules are not converted yet. They are in files of the flows and of `appointments`, and each moves in its own step; the owner methods are added then.

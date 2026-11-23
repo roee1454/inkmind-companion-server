@@ -1,4 +1,4 @@
-import { SETTINGS_DEFAULTS } from '../src/modules/settings/settings.defaults.js';
+import { SETTINGS_DEFAULTS } from '../src/domain/settings/settings.rules.js';
 import {
   createTestApp,
   resetDatabase,

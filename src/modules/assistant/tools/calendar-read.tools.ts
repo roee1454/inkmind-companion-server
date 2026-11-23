@@ -7,7 +7,7 @@ import {
 } from '../../../platform/common/time/time-intervals.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { BotAppointmentsService } from '../../bot/bot-appointments.service.js';
-import { parseWorkHours } from '../../staff/staff.rules.js';
+import { parseWorkHours } from '../../../domain/staff/staff.rules.js';
 import { readTool, type AssistantToolSet } from '../assistant-tool.js';
 import { APPOINTMENT_STATUS_LABELS, KIND_LABELS } from '../assistant-labels.js';
 

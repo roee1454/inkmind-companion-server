@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { WaitlistService } from '../../domain/waitlist/waitlist.service.js';
 import {
   isAdminRole,
   type AuthUser,
@@ -12,12 +13,12 @@ import {
 import type { Prisma } from '../../generated/prisma/client.js';
 import { EventsService } from '../../platform/events/events.service.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { NotificationsService } from '../notifications/notifications.service.js';
-import { SettingsService } from '../settings/settings.service.js';
-import { ConversationAdvanceService } from '../conversation-state/conversation-advance.service.js';
+import { NotificationsService } from '../../domain/notifications/notifications.service.js';
+import { SettingsService } from '../../domain/settings/settings.service.js';
+import { ConversationAdvanceService } from '../../domain/conversations/conversation-advance.service.js';
 import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
 import { FreedSlotRelay } from '../scheduling/freed-slot.relay.js';
-import { ConversationReconciler } from '../conversation-state/conversation-reconciler.service.js';
+import { ConversationReconciler } from '../../domain/conversations/conversation-reconciler.service.js';
 import {
   buildProjectContext,
   toAppointmentDto,
@@ -60,6 +61,7 @@ export class AppointmentsService {
     private readonly reconciler: ConversationReconciler,
     private readonly freedSlots: FreedSlotRelay,
     private readonly googleSync: GoogleSyncService,
+    private readonly waitlist: WaitlistService,
   ) {}
 
   async list(query: AppointmentsQueryDto): Promise<AppointmentDto[]> {
@@ -174,10 +176,7 @@ export class AppointmentsService {
 
     if (after.status === 'cancelled' && before.status !== 'cancelled') {
       // The customer's own "move me earlier" request is moot once the booking is cancelled.
-      await this.prisma.waitlistEntry.updateMany({
-        where: { currentAppointmentId: id, status: 'watching' },
-        data: { status: 'cancelled' },
-      });
+      await this.waitlist.cancelWatchingFor(id);
       await this.freedSlots.freed({
         id,
         staffId: before.staffId,

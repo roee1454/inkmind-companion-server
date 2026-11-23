@@ -17,13 +17,16 @@ import type {
 import { ActiveAppointmentService } from '../../appointments/active-appointment.service.js';
 import { INBOUND_MESSAGE_DEBOUNCE_MS } from '../../conversation-turns/turn-timing.js';
 import { BotTurnRunner } from '../../conversation-turns/bot-turn-runner.js';
-import { BotTurnScheduler } from '../../conversation-turns/bot-turn.scheduler.js';
+import { BotTurnScheduler } from '../../../domain/conversations/turn-registry.service.js';
 import { ConversationTurnQueue } from '../../conversation-turns/conversation-turn.queue.js';
-import { MessagesService } from '../../conversations/messages.service.js';
-import { hasStaffActionButtons } from '../../conversations/staff-attention.rules.js';
+import {
+  MessagesService,
+  messageMediaPath,
+} from '../../../domain/conversations/messages.service.js';
+import { hasStaffActionButtons } from '../../../domain/conversations/staff-attention.rules.js';
 import { detectCustomerSource } from '../../customers/attribution.rules.js';
-import { NotificationsService } from '../../notifications/notifications.service.js';
-import { SettingsService } from '../../settings/settings.service.js';
+import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
+import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { WhatsAppGateway } from '../whatsapp.gateway.js';
 import { InboundRoutingService } from './inbound-routing.service.js';
 import {
@@ -39,10 +42,6 @@ const WINDOW_MS = 24 * 60 * 60 * 1000;
 
 type InboundMessageEvent = Extract<WhatsAppInboundEvent, { kind: 'message' }>;
 type StatusEvent = Extract<WhatsAppInboundEvent, { kind: 'status' }>;
-
-/** Where a stored media file is served (a stable, authenticated link; the file itself sits in private storage). */
-export const messageMediaPath = (messageId: string) =>
-  `/v1/messages/${messageId}/media`;
 
 /**
  * Turns Meta's webhook events into stored messages and, when the bot should answer, a scheduled turn.

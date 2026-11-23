@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConversationReconciler } from '../conversation-state/conversation-reconciler.service.js';
-import { ProjectPolicyService } from '../settings/project-policy/project-policy.service.js';
+import { ConversationReconciler } from '../../domain/conversations/conversation-reconciler.service.js';
+import { ProjectPolicyService } from '../../domain/settings/project-policy/project-policy.service.js';
 import { LifecycleAppointmentsService } from './lifecycle-appointments.service.js';
 import {
   effect,

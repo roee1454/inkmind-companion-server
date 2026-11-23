@@ -34,7 +34,8 @@ NestJS 12 (ESM, `nodenext`, relative imports end in `.js`) · PostgreSQL 17 · P
 prisma/schema/            database schema, one file per domain (see map below); snake_case tables, camelCase columns
 prisma/migrations/        generated SQL + hand-written invariants migration
 openapi.json              generated contract, committed
-src/platform/            prisma (and the `Tx` type), config (Zod env), storage, mail, links, events (SSE bus), outbox, history (the only writer of state transitions), health, well-known, and `common/` (auth guards, problem+json filter, errors, time, crypto, phone, text, pagination)
+src/domain/              moved so far: closures, faq, time-blocks, waitlist, staff, notifications (with devices), settings, conversations (with the state machine), auth, views (project chip only); tier table in docs/refactor/README.md
+src/platform/            prisma (and the `Tx` type), config (Zod env), storage, mail, links, events (SSE bus and the typed event bus), outbox, history (the only writer of state transitions and the deletion log), health, well-known, and `common/` (auth guards, problem+json filter, errors, time, crypto, phone, text, pagination)
 src/integrations/        vendor clients: whatsapp, anthropic, google-calendar, hebcal, audio (Groq), web-push; `ai/` is bot logic still to be dissolved into flows/bot
 src/modules/<domain>/     controller, service, dto (Zod), events, *.spec.ts, README.md (legacy, to be deleted)
 test/                     e2e tests (*.e2e-spec.ts)
@@ -43,7 +44,7 @@ docs/refactor/, docs/adr/ the primary documentation (see above); other files in 
 This is today's layout. The target layout (`platform/`, `integrations/`, `domain/`, `flows/`) is in `docs/refactor/README.md`. Before adding a module or a file, apply the "where does new code go" test in `docs/refactor/rulebook.md`.
 
 ### Modules built so far (today's layout)
-`auth` (sessions, invite, reset, default-deny guards), `staff` (incl. avatars), `settings` (studio, AI, policy, project policy), `onboarding`, `faq`, `closures` (with Hebcal), `customers`, `leads`, `conversations` (inbox, thread, the single message writer), `notifications`, `devices` (push), `appointments`, `projects`, `payments`, `database` (integrity-aware delete) and `scheduling` (the shared write rules of the three). Their READMEs describe today's behavior and are scheduled for deletion; the page for each module in `docs/refactor/modules/` is the one to read before changing it.
+`onboarding`, `customers`, `leads`, `appointments`, `projects`, `payments`, `database` (integrity-aware delete) and `scheduling` (the shared write rules of the three). Their READMEs describe today's behavior and are scheduled for deletion; the page for each module in `docs/refactor/modules/` is the one to read before changing it.
 
 ### Schema map (`prisma/schema/`)
 Prisma merges every `*.prisma` file in the folder; models and enums reference each other across files. Enums live next to the model that owns them. A new model goes in the file of its domain (or a new file named after the module).

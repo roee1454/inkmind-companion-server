@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { messageMediaPath } from '../../domain/conversations/messages.service.js';
 import { domainError } from '../../platform/common/errors/domain-error.js';
 import { toYmd, minutesToTime } from '../../platform/common/time/date-utils.js';
 import { Prisma } from '../../generated/prisma/client.js';
@@ -6,8 +7,7 @@ import type { Appointment } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
 import { isHealthDeclarationValid } from '../health-declaration/validity.js';
-import { messageMediaPath } from '../whatsapp/webhook/inbound-message.service.js';
-import { SettingsService } from '../settings/settings.service.js';
+import { SettingsService } from '../../domain/settings/settings.service.js';
 import type { AppointmentSummaryResultDto } from './conversation-actions.dto.js';
 import { CustomerMessenger } from './customer-messenger.js';
 

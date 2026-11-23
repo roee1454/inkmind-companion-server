@@ -16,10 +16,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
-import {
-  isAdminRole,
-  type AuthUser,
-} from '../../platform/common/auth/auth-user.js';
+import { type AuthUser } from '../../platform/common/auth/auth-user.js';
 import { CurrentUser } from '../../platform/common/auth/current-user.decorator.js';
 import { Public } from '../../platform/common/auth/public.decorator.js';
 import { domainError } from '../../platform/common/errors/domain-error.js';
@@ -27,17 +24,10 @@ import { ApiProblems } from '../../platform/common/http/api-problems.decorator.j
 import type { Env } from '../../platform/config/env.schema.js';
 import { AppLinksService } from '../../platform/links/app-links.service.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import {
-  ConnectResultDto,
-  GoogleConnectionDto,
-  GoogleSyncResultDto,
-} from './google-calendar.dto.js';
+import { GoogleSyncResultDto } from './google-calendar.dto.js';
 import { GoogleCalendarApi } from '../../integrations/google-calendar/google-calendar.api.js';
-import { GoogleCredentialsService } from './google-credentials.service.js';
-import {
-  signOAuthState,
-  verifyOAuthState,
-} from '../../integrations/google-calendar/google-oauth-state.js';
+import { GoogleCredentialsService } from '../../domain/staff/google-credentials.service.js';
+import { verifyOAuthState } from '../../integrations/google-calendar/google-oauth-state.js';
 import { GoogleSyncService } from './google-sync.service.js';
 
 @ApiTags('google-calendar')
@@ -56,50 +46,6 @@ export class GoogleCalendarController {
 
   private secret(): string {
     return this.config.get('JWT_SECRET', { infer: true });
-  }
-
-  /** An artist manages their own calendar; owners and admins anyone's. */
-  private assertCanManage(actor: AuthUser, staffId: string): void {
-    if (!isAdminRole(actor.role) && actor.id !== staffId)
-      throw domainError(403, 'forbidden', 'אין הרשאה לנהל יומן של עובד אחר.');
-  }
-
-  @Get('google-calendar/connections')
-  @ApiOperation({ summary: 'Who has connected a Google calendar' })
-  @ZodResponse({ status: 200, type: [GoogleConnectionDto] })
-  async connections(): Promise<GoogleConnectionDto[]> {
-    return (await this.credentials.list()).map((c) => ({
-      staffId: c.staffId,
-      staffName: c.staff.name,
-      email: c.googleAccountEmail || c.googleCalendarId,
-      picture: c.googleAccountPicture,
-      connectedAt: c.connectedAt.toISOString(),
-    }));
-  }
-
-  @Post('staff/:staffId/google-calendar/connect')
-  @HttpCode(200)
-  @ApiOperation({
-    summary: 'Start connecting a Google calendar',
-    description:
-      'Returns the Google consent URL for the app to open in the browser. 503 while Google is not configured on the server.',
-  })
-  @ApiProblems(403, 503)
-  @ZodResponse({ status: 200, type: ConnectResultDto })
-  connect(
-    @CurrentUser() actor: AuthUser,
-    @Param('staffId') staffId: string,
-  ): ConnectResultDto {
-    this.assertCanManage(actor, staffId);
-    if (!this.api.isConfigured())
-      throw domainError(
-        503,
-        'google_not_configured',
-        'חיבור יומן גוגל עדיין לא הוגדר בשרת.',
-      );
-    return {
-      authUrl: this.api.authUrl(signOAuthState(staffId, this.secret())),
-    };
   }
 
   /** Google sends the browser here after consent; the person is then sent on to the app with the outcome. */
@@ -152,7 +98,7 @@ export class GoogleCalendarController {
     @CurrentUser() actor: AuthUser,
     @Param('staffId') staffId: string,
   ): Promise<void> {
-    this.assertCanManage(actor, staffId);
+    this.credentials.assertCanManage(actor, staffId);
     await this.sync.cleanupStaff(staffId);
     await this.credentials.disconnect(staffId);
   }

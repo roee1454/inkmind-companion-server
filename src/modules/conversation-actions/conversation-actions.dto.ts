@@ -4,7 +4,7 @@ import {
   ConversationStatus,
   MediaCategory,
 } from '../../generated/prisma/enums.js';
-import { messageSchema } from '../conversations/conversations.dto.js';
+import { messageSchema } from '../../domain/conversations/conversations.dto.js';
 
 export const sendMessageSchema = z.object({
   body: z.string().max(4096).default(''),

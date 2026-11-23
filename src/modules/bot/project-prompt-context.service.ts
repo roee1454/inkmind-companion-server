@@ -5,7 +5,7 @@ import {
   type ProjectPromptContext,
 } from '../../integrations/ai/prompts/project-context.js';
 import { PaymentsService } from '../payments/payments.service.js';
-import { ProjectPolicyService } from '../settings/project-policy/project-policy.service.js';
+import { ProjectPolicyService } from '../../domain/settings/project-policy/project-policy.service.js';
 
 /**
  * The project the bot turn is about, for the prompt. A turn never fails because of it: without the

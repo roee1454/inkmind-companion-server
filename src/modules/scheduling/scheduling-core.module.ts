@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { WaitlistModule } from '../../domain/waitlist/waitlist.module.js';
 import { AppointmentWriter } from '../appointments/appointment.writer.js';
 import { DepositLedgerService } from '../payments/deposit-ledger.service.js';
 import { ProjectStageService } from '../projects/project-stage.service.js';
@@ -9,6 +10,7 @@ import { ProjectStageService } from '../projects/project-stage.service.js';
  * import each other in a circle.
  */
 @Module({
+  imports: [WaitlistModule],
   providers: [ProjectStageService, DepositLedgerService, AppointmentWriter],
   exports: [ProjectStageService, DepositLedgerService, AppointmentWriter],
 })

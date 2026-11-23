@@ -15,7 +15,18 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
     .setVersion('1.0.0')
     .addBearerAuth()
     .build();
-  return cleanupOpenApiDoc(SwaggerModule.createDocument(app, config));
+  const document = cleanupOpenApiDoc(SwaggerModule.createDocument(app, config));
+  // Nest lists paths and schemas in module order; sorting keeps the contract stable when code changes module.
+  const byName = ([a]: [string, unknown], [b]: [string, unknown]) =>
+    a < b ? -1 : 1;
+  document.paths = Object.fromEntries(
+    Object.entries(document.paths).sort(byName),
+  );
+  if (document.components?.schemas)
+    document.components.schemas = Object.fromEntries(
+      Object.entries(document.components.schemas).sort(byName),
+    );
+  return document;
 }
 
 /** Swagger UI at /docs and the raw document at /docs-json. */

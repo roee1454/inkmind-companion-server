@@ -5,10 +5,10 @@ import { AppointmentWriter } from '../appointments/appointment.writer.js';
 import { attribution } from '../appointments/appointment.rules.js';
 import { kindOf } from '../appointments/appointment.mapper.js';
 import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
-import { ConversationAdvanceService } from '../conversation-state/conversation-advance.service.js';
-import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
-import { ProjectPolicyService } from '../settings/project-policy/project-policy.service.js';
-import { SettingsService } from '../settings/settings.service.js';
+import { ConversationAdvanceService } from '../../domain/conversations/conversation-advance.service.js';
+import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
+import { ProjectPolicyService } from '../../domain/settings/project-policy/project-policy.service.js';
+import { SettingsService } from '../../domain/settings/settings.service.js';
 import {
   LifecycleQueue,
   type LifecycleMessageJob,

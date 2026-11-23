@@ -1,5 +1,5 @@
 import { BotTurnService } from '../src/modules/bot/bot-turn.service.js';
-import { SettingsService } from '../src/modules/settings/settings.service.js';
+import { SettingsService } from '../src/domain/settings/settings.service.js';
 import {
   makeAppointment,
   makeConversation,

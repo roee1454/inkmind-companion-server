@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { SettingsModule } from '../settings/settings.module.js';
+import { SettingsModule } from '../../domain/settings/settings.module.js';
 import { CustomerLifecycleService } from './customer-lifecycle.service.js';
 import { ProjectsModule } from '../projects/projects.module.js';
 import { CustomerOverviewService } from './customer-overview.service.js';

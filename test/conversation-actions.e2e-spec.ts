@@ -1,5 +1,5 @@
 import { WhatsAppApiError } from '../src/integrations/whatsapp/whatsapp.client.js';
-import { STAFF_INSTRUCTION_SECRET_MARKER } from '../src/integrations/ai/engine/staff-instruction.js';
+import { STAFF_INSTRUCTION_SECRET_MARKER } from '../src/domain/conversations/staff-instruction.rules.js';
 import {
   makeAppointment,
   makeConversation,

@@ -9,7 +9,7 @@ import { healingGapLabel } from '../../../modules/appointments/price-quote-messa
 import type {
   DepositApplication,
   TouchUpRule,
-} from '../../../modules/settings/project-policy/project-policy.rules.js';
+} from '../../../domain/settings/project-policy/project-policy.rules.js';
 import {
   minutesToTime,
   toYmd,

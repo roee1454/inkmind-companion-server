@@ -8,7 +8,7 @@ const startOfDay = (ymd: string) => new Date(`${ymd}T00:00:00`);
 
 export function buildWaitlistTools(ctx: ToolFactoryContext) {
   const { customerId, transitionState, botTool, services } = ctx;
-  const { prisma, bookings } = services;
+  const { prisma, bookings, waitlist } = services;
 
   return {
     flag_earlier_preference: botTool(
@@ -54,14 +54,11 @@ export function buildWaitlistTools(ctx: ToolFactoryContext) {
               'הלקוח כבר ברשימת ההמתנה למשבצת מוקדמת יותר עבור תור זה — אין צורך להוסיף שוב.',
           };
         }
-        await prisma.waitlistEntry.create({
-          data: {
-            customerId,
-            currentAppointmentId: appointment.id,
-            status: 'watching',
-            source: 'ai_bot',
-            notBefore: notBefore ? startOfDay(notBefore) : null,
-          },
+        await waitlist.add({
+          customerId,
+          currentAppointmentId: appointment.id,
+          source: 'ai_bot',
+          notBefore: notBefore ? startOfDay(notBefore) : null,
         });
         return {
           status: 'success',
@@ -93,18 +90,15 @@ export function buildWaitlistTools(ctx: ToolFactoryContext) {
           .activeAppointment(customerId)
           .catch(() => null);
         try {
-          await prisma.waitlistEntry.create({
-            data: {
-              customerId,
-              ...(activeAppointment
-                ? { currentAppointmentId: activeAppointment.id }
-                : {}),
-              preferredStaffId: staffId || null,
-              notBefore: preferredDate ? startOfDay(preferredDate) : null,
-              status: 'watching',
-              source: 'ai_bot',
-              notes: notes || 'רישום יזום ע"י הבוט',
-            },
+          await waitlist.add({
+            customerId,
+            ...(activeAppointment
+              ? { currentAppointmentId: activeAppointment.id }
+              : {}),
+            preferredStaffId: staffId || null,
+            notBefore: preferredDate ? startOfDay(preferredDate) : null,
+            source: 'ai_bot',
+            notes: notes || 'רישום יזום ע"י הבוט',
           });
         } catch (error) {
           console.warn('[join_waitlist] Error creating waitlist entry:', error);

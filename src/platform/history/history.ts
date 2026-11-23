@@ -21,3 +21,16 @@ export function recordTransition(tx: Tx, entry: TransitionEntry) {
     data: { ...columns, ...(meta === undefined ? {} : { meta }) },
   });
 }
+
+export interface DeletionEntry {
+  targetCollection: string;
+  targetId: string;
+  label: string | null;
+  actorId: string;
+  impact?: Prisma.InputJsonValue;
+}
+
+/** The only writer of `deletion_log`: who deleted what, in the delete's own transaction. */
+export function recordDeletion(tx: Tx, entry: DeletionEntry) {
+  return tx.deletionLog.create({ data: entry });
+}

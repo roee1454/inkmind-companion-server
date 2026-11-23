@@ -31,3 +31,7 @@ No import breaks the order once the moves below are done.
 ## Behavior changes
 
 BC-005
+
+## Done, and what differs from the plan above
+
+- `settings.defaults.ts` is `settings.rules.ts`. `onboarding` writes the setup checklist through `SettingsService.setSetupChecklist(tx, value)`; it keeps the row lock and the transaction.

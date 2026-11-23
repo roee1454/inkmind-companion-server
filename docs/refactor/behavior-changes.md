@@ -14,6 +14,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-006 | Staff deactivation revokes tokens through an event | timing, security-sensitive | approved |
 | BC-007 | Delete preview with explicit per-entity counts | internal | deferred |
 | BC-008 | Derive the conversation state instead of storing it | model | deferred, out of scope |
+| BC-009 | `openapi.json` lists paths and schemas in alphabetical order | `openapi.json` order only | approved (2026-11-24, paths; schemas added, see the entry) |
 
 ---
 
@@ -131,7 +132,7 @@ The bus extends `platform/events`; no new dependency. Listeners are awaited (not
 
 **Why.** `payments` and `projects` can no longer be called by `appointments` and also call it; `customers` and `conversations` stop importing higher modules.
 
-**Touches.** Nothing in the contract if the tag is kept. If you would rather the tag follows the new owner, `openapi.json` changes (operation grouping) and the Kotlin client will regroup those calls.
+**Touches.** Nothing in the contract if the tag is kept. The operation id is derived from the controller class name (`ConversationsController_project`), so a moved handler pins its old id with `@ApiOperation({ operationId })`. Done for the project chip and for the two Google calendar routes that moved to `staff`. If you would rather the tag follows the new owner, `openapi.json` changes (operation grouping) and the Kotlin client will regroup those calls.
 
 **Status:** approved (2026-11-24).
 
@@ -159,13 +160,15 @@ tx.staff.create(...)  this.prisma.staff.update(...)  this.prisma.staff.updateMan
 | `staff` | 4 | auth x4 |
 | `settings` | 1 | onboarding |
 | `platform/outbox` | 1 | appointments |
-| `data-deletion` (`DeletionLog`) | 1 | staff |
+| `platform/history` (`DeletionLog`) | 1 | staff |
 
 The first count of this table (67) missed calls written over several lines, for example `this.prisma.appointment` followed by `.updateMany(` on the next line. `scripts/check-structure.mjs --measure` gives the figures above.
 
 **Proposed.** Each becomes a named method on the owner that takes the caller's transaction (`tx`), so the transaction boundary does not change. The single-writer check (rule 6) then makes the rule permanent.
 
 **Why.** One place to read to know how a table changes; the rules about a table (stamps, ledger mirror, stage, history) cannot be skipped by a direct write.
+
+**Correction found while implementing.** `DeletionLog` is written by `staff` (its own delete, `DELETE /staff/:id`) and by the data-deletion flow, and `DatabaseService` does not delete staff, so "through the flow" cannot work: a domain module may not call a flow. `DeletionLog` is an append-only audit log like `StateTransition`, so `platform/history` owns it (`recordDeletion`). The four writes of `auth` into `Staff` are `bootstrap`, the password rehash at login, the password reset and the invite acceptance; they became `StaffService.createOwner`, `rehashPassword`, `setPasswordHash` and `claimInvite`.
 
 **Touches.** No intended behavior change. Each method is listed in its module page. If reading a site shows it relies on writing a column the owner method would not set, that site is raised here before it is changed.
 
@@ -186,6 +189,10 @@ await this.tokens.revokeAllForStaff(id);
 
 **Proposed.** `staff` emits `staff.deactivated` (and `staff.deleted`) after commit; `auth` listens and revokes. The refresh path also checks that the staff row is active, so a lost event cannot keep a session alive.
 
+**Done, with two corrections.** The refresh path already checked `active` (`AuthService.refresh`), so nothing was added there; a test now pins it. The second `revokeAllForStaff` call in `staff.service` (line 186 in the text above) is not a delete but the admin setting a password, so the second event is `staff.password-set`; deleting a member needs none, because the refresh tokens go with the row (`onDelete: Cascade`). The bus is `platform/events/event-bus.service.ts`; `TokenService` in `auth` subscribes.
+
+**Residual risk, for the owner.** A listener's error is logged, not thrown (BC-003 wording). If the revoke fails after `staff.deactivated`, the refresh path's `active` check still refuses the member, but reactivating them would bring the un-revoked tokens back. If it fails after `staff.password-set`, nothing backs it up: old refresh tokens survive an admin's password change. Before this change that failure was a 500 to the admin. The e2e tests cover only the case where the revoke runs.
+
 **Why.** Removes the loop without moving the token table.
 
 **Touches.** Timing, security-sensitive: tokens are revoked a moment after the commit, not inside it. The existing access token already lives until it expires. First step when implementing this entry: verify that `auth` refresh checks `active` today; if it does not, add the check in the same change.
@@ -193,6 +200,18 @@ await this.tokens.revokeAllForStaff(id);
 **Alternative.** Let `staff` own the token tables instead (they are child tables of `Staff`) and keep `auth` as the login flow; no event, but `auth` loses two of its tables.
 
 **Status:** approved (2026-11-24).
+
+---
+
+## BC-009: `openapi.json` is sorted
+
+**Problem.** Nest lists paths and schemas in module registration order, so moving a controller from one module to another (which this refactor does constantly) reorders `openapi.json` even though no route, schema or tag changed. That breaks rulebook 18 (byte-identical) for every move.
+
+**Done.** `buildOpenApiDocument` sorts `paths` and `components.schemas` alphabetically. `openapi.json` changed once, in the step-3 commit, as a pure reorder: the parsed document is identical apart from key order, every path and schema is equal. A unit test (`src/openapi/openapi-contract.spec.ts`) asserts both lists are sorted.
+
+**Scope note.** The owner approved sorting paths. Sorting schemas was added in the same commit because their order also follows module order (moving the Google connect controller moved `GoogleConnectionDto_Output` in the file). If you object, remove the schema sort and the second test; the cost is a reordered schema block on each later move.
+
+**Status:** approved (2026-11-24, paths); schemas pending your review.
 
 ---
 

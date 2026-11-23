@@ -8,8 +8,8 @@ import {
   WhatsAppApiError,
   type TemplateComponent,
 } from '../../integrations/whatsapp/whatsapp.client.js';
-import { MessagesService } from '../conversations/messages.service.js';
-import { NotificationsService } from '../notifications/notifications.service.js';
+import { MessagesService } from '../../domain/conversations/messages.service.js';
+import { NotificationsService } from '../../domain/notifications/notifications.service.js';
 import { WhatsAppErrorLog } from '../whatsapp/whatsapp-error-log.service.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
 

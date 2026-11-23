@@ -5,11 +5,11 @@ import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
 import { attribution } from '../appointments/appointment.rules.js';
 import { AppointmentWriter } from '../appointments/appointment.writer.js';
-import { TurnCancellation } from '../bot/turn-cancellation.js';
-import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
+import { TurnRegistry } from '../../domain/conversations/turn-registry.service.js';
+import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
-import { customerCancellationPolicyText } from '../settings/policy/cancellation-policy.rules.js';
-import { SettingsService } from '../settings/settings.service.js';
+import { customerCancellationPolicyText } from '../../domain/settings/policy/cancellation-policy.rules.js';
+import { SettingsService } from '../../domain/settings/settings.service.js';
 import { CustomerMessenger } from './customer-messenger.js';
 import {
   FREE_SKETCH_CONFIRMED_MESSAGE,
@@ -28,7 +28,7 @@ export class HealthDeclarationActionsService {
     private readonly gateway: WhatsAppGateway,
     private readonly messenger: CustomerMessenger,
     private readonly machine: ConversationStateService,
-    private readonly cancellation: TurnCancellation,
+    private readonly cancellation: TurnRegistry,
     private readonly writer: AppointmentWriter,
     private readonly active: ActiveAppointmentService,
     private readonly settings: SettingsService,

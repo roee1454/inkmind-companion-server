@@ -131,6 +131,20 @@ describe('Auth (e2e)', () => {
       ).toBe('account_inactive');
     });
 
+    it('refuses to refresh a deactivated account even when its tokens were never revoked', async () => {
+      const session = await bootstrapOwner(t);
+      await t.prisma.staff.update({
+        where: { id: session.staff.id },
+        data: { active: false },
+      });
+      const res = await t
+        .http()
+        .post('/v1/auth/refresh')
+        .send({ refreshToken: session.refreshToken })
+        .expect(401);
+      expect(res.body.code).toBe('account_inactive');
+    });
+
     it('verifies a legacy PocketBase bcrypt hash and upgrades it to argon2', async () => {
       const legacy = await bcrypt.hash('legacy-password-1', 10);
       await t.prisma.staff.create({

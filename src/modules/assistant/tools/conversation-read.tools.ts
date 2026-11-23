@@ -6,7 +6,7 @@ import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import {
   attentionLabel,
   conversationStateLabel,
-} from '../../conversations/staff-attention.rules.js';
+} from '../../../domain/conversations/staff-attention.rules.js';
 import { readTool, type AssistantToolSet } from '../assistant-tool.js';
 
 /** Reading WhatsApp conversations: what was said, who is waiting, and whether the 24 h window is open. */

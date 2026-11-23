@@ -2,7 +2,7 @@ import { WhatsAppApiError } from '../src/integrations/whatsapp/whatsapp.client.j
 import { LifecycleProjectsService } from '../src/modules/lifecycle/lifecycle-projects.service.js';
 import { LifecycleService } from '../src/modules/lifecycle/lifecycle.service.js';
 import { LifecycleWorker } from '../src/modules/lifecycle/lifecycle.worker.js';
-import { SettingsService } from '../src/modules/settings/settings.service.js';
+import { SettingsService } from '../src/domain/settings/settings.service.js';
 import type { ConversationState } from '../src/generated/prisma/enums.js';
 import {
   makeAppointment,

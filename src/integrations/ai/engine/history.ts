@@ -1,6 +1,6 @@
 import type { ModelMessage } from 'ai';
 import { STAFF_MESSAGE_TAG } from '../prompts/index.js';
-import { isVerifiedStaffInstruction } from './staff-instruction.js';
+import { isVerifiedStaffInstruction } from '../../../domain/conversations/staff-instruction.rules.js';
 
 const MEDIA_TYPE_LABELS: Partial<Record<string, string>> = {
   image: 'תמונה',

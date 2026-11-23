@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { parseWorkHours } from '../../staff/staff.rules.js';
+import { parseWorkHours } from '../../../domain/staff/staff.rules.js';
 import { DETERMINISTIC_TEMPLATES } from '../../../integrations/ai/engine/deterministic-templates.js';
 import { sendDeterministicMessage } from './deterministic-send.js';
 import type { ToolFactoryContext } from './tool-context.js';

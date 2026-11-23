@@ -12,7 +12,7 @@ import {
   WhatsAppApiError,
   type TemplateComponent,
 } from '../../integrations/whatsapp/whatsapp.client.js';
-import { ConversationsService } from '../conversations/conversations.service.js';
+import { ConversationsService } from '../../domain/conversations/conversations.service.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
 import type {
   SendTemplateDto,

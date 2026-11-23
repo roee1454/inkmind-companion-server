@@ -8,11 +8,11 @@ import type { StudioAgentRuntimeConfig } from '../../../integrations/ai/studio-a
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { AppointmentWriter } from '../../appointments/appointment.writer.js';
 import { GoogleSyncService } from '../../google-calendar/google-sync.service.js';
-import { ConversationStateService } from '../../conversation-state/conversation-state.service.js';
-import { MessagesService } from '../../conversations/messages.service.js';
-import { conversationLink } from '../../notifications/notifications.rules.js';
-import { NotificationsService } from '../../notifications/notifications.service.js';
-import { ProjectPolicyService } from '../../settings/project-policy/project-policy.service.js';
+import { ConversationStateService } from '../../../domain/conversations/conversation-state.service.js';
+import { MessagesService } from '../../../domain/conversations/messages.service.js';
+import { conversationLink } from '../../../domain/notifications/notifications.rules.js';
+import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
+import { ProjectPolicyService } from '../../../domain/settings/project-policy/project-policy.service.js';
 import { BotAppointmentsService } from '../bot-appointments.service.js';
 import { InquiryProjectService } from '../inquiry-project.service.js';
 import { buildArtistTools } from './artist.tools.js';
@@ -23,6 +23,7 @@ import { buildBookingCreationTools } from './creation.tools.js';
 import { buildDateTools } from './date.tools.js';
 import { buildHealthDeclarationTools } from './health-declaration.tools.js';
 import { buildSupportTools } from './support.tools.js';
+import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { buildWaitlistTools } from './waitlist.tools.js';
 import type { ConversationFields, ToolFactoryContext } from './tool-context.js';
 
@@ -52,6 +53,7 @@ export class BotToolsFactory {
     private readonly messages: MessagesService,
     private readonly writer: AppointmentWriter,
     private readonly googleSync: GoogleSyncService,
+    private readonly waitlist: WaitlistService,
   ) {}
 
   build(ctx: BotToolsContext) {
@@ -139,6 +141,7 @@ export class BotToolsFactory {
         messages: this.messages,
         writer: this.writer,
         googleSync: this.googleSync,
+        waitlist: this.waitlist,
       },
       conversationId: ctx.conversationId,
       customerId: ctx.customerId,

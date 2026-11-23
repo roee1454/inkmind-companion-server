@@ -4,7 +4,7 @@ import {
   InquiryProjectService,
 } from '../src/modules/bot/inquiry-project.service.js';
 import { ProjectPromptContextLoader } from '../src/modules/bot/project-prompt-context.service.js';
-import { SettingsService } from '../src/modules/settings/settings.service.js';
+import { SettingsService } from '../src/domain/settings/settings.service.js';
 import type { ConversationState } from '../src/generated/prisma/enums.js';
 import {
   makeAppointment,
@@ -362,7 +362,7 @@ describe('Bot bookings inside projects (e2e)', () => {
         project.id,
       );
       const { ConversationStateService } =
-        await import('../src/modules/conversation-state/conversation-state.service.js');
+        await import('../src/domain/conversations/conversation-state.service.js');
       await t.app
         .get(ConversationStateService)
         .transition(conv.id, 'COMPLETED', { actor: 'system', reason: 'test' });

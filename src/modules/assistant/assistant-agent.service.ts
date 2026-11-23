@@ -13,7 +13,7 @@ import {
 } from '../../integrations/anthropic/defaults.js';
 import { buildGenerationParams } from '../../integrations/anthropic/generation-params.js';
 import { ModelProvider } from '../../integrations/anthropic/model-provider.client.js';
-import { SettingsService } from '../settings/settings.service.js';
+import { SettingsService } from '../../domain/settings/settings.service.js';
 import { AssistantActionStore } from './assistant-action-store.service.js';
 import { toMessageDto } from './assistant-mappers.js';
 import { buildAssistantSystemPrompt } from './assistant-prompts.js';

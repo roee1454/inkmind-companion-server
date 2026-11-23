@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { conversationLink } from '../notifications/notifications.rules.js';
-import { NotificationsService } from '../notifications/notifications.service.js';
+import { conversationLink } from '../../domain/notifications/notifications.rules.js';
+import { NotificationsService } from '../../domain/notifications/notifications.service.js';
 
 /** Hands a conversation to staff with a reason and tells them why. */
 @Injectable()

@@ -5,13 +5,13 @@ import { kindOf } from '../appointments/appointment.mapper.js';
 import {
   canTransition,
   toConversationState,
-} from '../conversation-state/conversation-state.rules.js';
-import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
-import { NotificationsService } from '../notifications/notifications.service.js';
+} from '../../domain/conversations/conversation-state.rules.js';
+import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
+import { NotificationsService } from '../../domain/notifications/notifications.service.js';
 import { ProjectStageService } from '../projects/project-stage.service.js';
-import type { ProjectPolicy } from '../settings/project-policy/project-policy.rules.js';
-import { ProjectPolicyService } from '../settings/project-policy/project-policy.service.js';
-import { SettingsService } from '../settings/settings.service.js';
+import type { ProjectPolicy } from '../../domain/settings/project-policy/project-policy.rules.js';
+import { ProjectPolicyService } from '../../domain/settings/project-policy/project-policy.service.js';
+import { SettingsService } from '../../domain/settings/settings.service.js';
 import {
   LifecycleQueue,
   type LifecycleMessageJob,

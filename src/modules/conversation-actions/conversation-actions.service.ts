@@ -6,12 +6,12 @@ import { Prisma } from '../../generated/prisma/client.js';
 import type { MessageType } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { ObjectStorage } from '../../platform/storage/object-storage.js';
-import { stampStaffInstruction } from '../../integrations/ai/engine/staff-instruction.js';
+import { stampStaffInstruction } from '../../domain/conversations/staff-instruction.rules.js';
 import { WhatsAppApiError } from '../../integrations/whatsapp/whatsapp.client.js';
 import { BotTurnService } from '../bot/bot-turn.service.js';
-import { TurnCancellation } from '../bot/turn-cancellation.js';
-import { ConversationStateService } from '../conversation-state/conversation-state.service.js';
-import { ConversationsService } from '../conversations/conversations.service.js';
+import { TurnRegistry } from '../../domain/conversations/turn-registry.service.js';
+import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
+import { ConversationsService } from '../../domain/conversations/conversations.service.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
 import type {
   ConnectionStatusDto,
@@ -30,7 +30,7 @@ export class ConversationActionsService {
     private readonly gateway: WhatsAppGateway,
     private readonly messenger: CustomerMessenger,
     private readonly machine: ConversationStateService,
-    private readonly cancellation: TurnCancellation,
+    private readonly cancellation: TurnRegistry,
     private readonly bot: BotTurnService,
     private readonly conversations: ConversationsService,
     private readonly storage: ObjectStorage,

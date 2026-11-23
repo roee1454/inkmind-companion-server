@@ -6,7 +6,7 @@ import { kindOf } from '../../appointments/appointment.mapper.js';
 import { AppointmentsService } from '../../appointments/appointments.service.js';
 import { BotAppointmentsService } from '../../bot/bot-appointments.service.js';
 import { PaymentsService } from '../../payments/payments.service.js';
-import { TimeBlocksService } from '../../time-blocks/time-blocks.service.js';
+import { TimeBlocksService } from '../../../domain/time-blocks/time-blocks.service.js';
 
 /** Outside the artist's hours or on a closed day: the owner may knowingly book it as an exception. */
 const EXCEPTION_BYPASSABLE_REASONS = new Set([

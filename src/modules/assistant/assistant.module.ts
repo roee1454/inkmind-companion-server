@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { WaitlistModule } from '../../domain/waitlist/waitlist.module.js';
 import { AnthropicModule } from '../../integrations/anthropic/anthropic.module.js';
 import { AppointmentsModule } from '../appointments/appointments.module.js';
 import { BotModule } from '../bot/bot.module.js';
@@ -6,8 +7,8 @@ import { ConversationActionsModule } from '../conversation-actions/conversation-
 import { CustomersModule } from '../customers/customers.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { ProjectsModule } from '../projects/projects.module.js';
-import { SettingsModule } from '../settings/settings.module.js';
-import { TimeBlocksModule } from '../time-blocks/time-blocks.module.js';
+import { SettingsModule } from '../../domain/settings/settings.module.js';
+import { TimeBlocksModule } from '../../domain/time-blocks/time-blocks.module.js';
 import { WhatsAppCoreModule } from '../whatsapp/whatsapp-core.module.js';
 import { AssistantActionStore } from './assistant-action-store.service.js';
 import { AssistantActionsService } from './assistant-actions.service.js';
@@ -31,6 +32,7 @@ import { WaitlistMatcherService } from './waitlist-matcher.service.js';
 
 @Module({
   imports: [
+    WaitlistModule,
     AnthropicModule,
     AppointmentsModule,
     BotModule,

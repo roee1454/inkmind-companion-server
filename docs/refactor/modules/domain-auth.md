@@ -32,3 +32,8 @@ No import breaks the order once the moves below are done.
 ## Behavior changes
 
 BC-005, BC-006
+
+## Done, and what differs from the plan above
+
+- The four `Staff` writes were `bootstrap`, the login rehash, the password reset and the invite acceptance (not "create on invite, set password, record login, claim invite"); they call `StaffService.createOwner`, `rehashPassword`, `setPasswordHash`, `claimInvite`.
+- `TokenService` subscribes to `staff.deactivated` and `staff.password-set` (BC-006). `PasswordService` is provided by `platform/common/crypto/crypto.module.ts`, a global module, so `auth` no longer provides it for `staff`.

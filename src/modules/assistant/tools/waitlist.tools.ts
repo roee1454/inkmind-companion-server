@@ -17,6 +17,7 @@ import {
   type AssistantToolSet,
 } from '../assistant-tool.js';
 import type { McpActionDiff } from '../assistant.types.js';
+import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { WaitlistMatcherService } from '../waitlist-matcher.service.js';
 
 const WAITLIST_STATUS_LABELS: Record<string, string> = {
@@ -46,6 +47,7 @@ export class WaitlistAssistantTools implements AssistantToolSet {
     private readonly bookings: BotAppointmentsService,
     private readonly sender: AssistantMessageSender,
     private readonly matcher: WaitlistMatcherService,
+    private readonly waitlist: WaitlistService,
   ) {}
 
   build(ctx: AssistantToolContext) {
@@ -167,25 +169,19 @@ export class WaitlistAssistantTools implements AssistantToolSet {
       };
       const active = await this.bookings.activeAppointment(customerId);
       if (!active) throw new Error('ללקוח/ה הזה/ו אין תור פעיל כרגע.');
-      await this.prisma.waitlistEntry.create({
-        data: {
-          customerId,
-          currentAppointmentId: active.id,
-          preferredStaffId: preferredStaffId || null,
-          notBefore: notBefore ? new Date(`${notBefore}T00:00:00`) : null,
-          status: 'watching',
-          source: 'staff_manual',
-        },
+      await this.waitlist.add({
+        customerId,
+        currentAppointmentId: active.id,
+        preferredStaffId: preferredStaffId || null,
+        notBefore: notBefore ? new Date(`${notBefore}T00:00:00`) : null,
+        source: 'staff_manual',
       });
       return 'הלקוח/ה נוסף/ה לרשימת ההמתנה.';
     }
 
     if (toolName === 'remove_from_waitlist') {
       const { waitlistEntryId } = args as { waitlistEntryId: string };
-      await this.prisma.waitlistEntry.update({
-        where: { id: waitlistEntryId },
-        data: { status: 'cancelled', offeredAppointmentId: null },
-      });
+      await this.waitlist.cancel(waitlistEntryId);
       return 'הוסר/ה מרשימת ההמתנה.';
     }
 
@@ -204,10 +200,7 @@ export class WaitlistAssistantTools implements AssistantToolSet {
       );
       const text = `היי! התפנתה אצלנו משבצת ב-${toYmd(start)} בשעה ${time} — מעוניינ/ת להעביר את התור שלך למועד הזה? תשמח/י לענות לנו כאן 🙂`;
       await this.sender.send(entry.customerId, text, actor);
-      await this.prisma.waitlistEntry.update({
-        where: { id: waitlistEntryId },
-        data: { status: 'offered' },
-      });
+      await this.waitlist.markOffered(waitlistEntryId);
       return 'ההודעה נשלחה ללקוח/ה בהצלחה.';
     }
 
@@ -226,10 +219,7 @@ export class WaitlistAssistantTools implements AssistantToolSet {
     const offered = entry.offeredAppointment;
 
     if (customerAccepted) {
-      await this.prisma.waitlistEntry.update({
-        where: { id: waitlistEntryId },
-        data: { status: 'customer_accepted' },
-      });
+      await this.waitlist.accept(waitlistEntryId);
       if (!offered)
         return {
           status: 'error',
@@ -256,10 +246,7 @@ export class WaitlistAssistantTools implements AssistantToolSet {
       };
     }
 
-    await this.prisma.waitlistEntry.update({
-      where: { id: waitlistEntryId },
-      data: { status: 'customer_declined', offeredAppointmentId: null },
-    });
+    await this.waitlist.decline(waitlistEntryId);
     if (!offered)
       return { status: 'success', message: `${customerName} דחה/תה את ההצעה.` };
     await this.matcher.matchFreedSlot({

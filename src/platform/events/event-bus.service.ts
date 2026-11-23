@@ -1,0 +1,44 @@
+import { Injectable, Logger } from '@nestjs/common';
+
+/**
+ * What one module tells the others after its change committed. Ids only. A module that must react
+ * subscribes with `on`; the emitter never imports it. Rule 7: a rule that has to hold inside the
+ * transaction is a direct call, not an event.
+ */
+export interface AppEvents {
+  'staff.deactivated': { staffId: string };
+  'staff.password-set': { staffId: string };
+}
+
+type Listener = (payload: unknown) => Promise<void> | void;
+
+/** In-process, awaited, and a listener's error is logged, never thrown, so it cannot fail the caller. */
+@Injectable()
+export class EventBus {
+  private readonly logger = new Logger(EventBus.name);
+  private readonly listeners = new Map<keyof AppEvents, Listener[]>();
+
+  on<K extends keyof AppEvents>(
+    type: K,
+    handler: (payload: AppEvents[K]) => Promise<void> | void,
+  ): void {
+    const list = this.listeners.get(type) ?? [];
+    list.push((payload) => handler(payload as AppEvents[K]));
+    this.listeners.set(type, list);
+  }
+
+  async publish<K extends keyof AppEvents>(
+    type: K,
+    payload: AppEvents[K],
+  ): Promise<void> {
+    for (const listener of this.listeners.get(type) ?? []) {
+      try {
+        await listener(payload);
+      } catch (error) {
+        this.logger.error(
+          `a listener of ${type} failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+  }
+}

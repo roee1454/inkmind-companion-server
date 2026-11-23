@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
-import { SettingsModule } from '../settings/settings.module.js';
-import { StaffModule } from '../staff/staff.module.js';
+import { SettingsModule } from '../../domain/settings/settings.module.js';
+import { StaffModule } from '../../domain/staff/staff.module.js';
 import { OnboardingController } from './onboarding.controller.js';
 import { OnboardingService } from './onboarding.service.js';
 

@@ -2,7 +2,7 @@ import type { ConversationState } from '../prompts/index.js';
 import type {
   DepositPerSession,
   TouchUpRule,
-} from '../../../modules/settings/project-policy/project-policy.rules.js';
+} from '../../../domain/settings/project-policy/project-policy.rules.js';
 
 /**
  * What a booking the bot starts is for: a new piece of work (a new project), the next session of

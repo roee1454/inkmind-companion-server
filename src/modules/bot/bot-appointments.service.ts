@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { messageMediaPath } from '../../domain/conversations/messages.service.js';
 import { bookingLock } from '../../platform/common/concurrency/keyed-lock.js';
 import {
   addDays,
@@ -13,11 +14,11 @@ import {
   timeStringToMinutes,
   type TimeInterval,
 } from '../../platform/common/time/time-intervals.js';
-import { parseWorkHours } from '../staff/staff.rules.js';
+import { parseWorkHours } from '../../domain/staff/staff.rules.js';
 import type { Appointment } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
-import { releaseWaitlistEntries } from '../appointments/appointment-cleanup.js';
+import { WaitlistService } from '../../domain/waitlist/waitlist.service.js';
 import {
   attribution,
   type StatusActor,
@@ -25,9 +26,8 @@ import {
 import { AppointmentWriter } from '../appointments/appointment.writer.js';
 import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
 import { FreedSlotRelay } from '../scheduling/freed-slot.relay.js';
-import { ClosuresService } from '../closures/closures.service.js';
+import { ClosuresService } from '../../domain/closures/closures.service.js';
 import { GoogleBusyPort } from './google-busy.port.js';
-import { messageMediaPath } from '../whatsapp/webhook/inbound-message.service.js';
 import { InquiryProjectService } from './inquiry-project.service.js';
 import type { CancelledBy } from '../../generated/prisma/enums.js';
 
@@ -143,6 +143,7 @@ export class BotAppointmentsService {
     private readonly inquiry: InquiryProjectService,
     private readonly freedSlots: FreedSlotRelay,
     private readonly googleSync: GoogleSyncService,
+    private readonly waitlist: WaitlistService,
   ) {}
 
   private async staffExists(staffId: string): Promise<boolean> {
@@ -825,7 +826,7 @@ export class BotAppointmentsService {
         attribution(by.actor, by.reason),
         { cancelledBy: by.cancelledBy },
       );
-      await releaseWaitlistEntries(tx, appointment.id);
+      await this.waitlist.releaseFor(tx, appointment.id);
     });
     if (before && before.status !== 'cancelled') {
       await this.googleSync.push(before.id);

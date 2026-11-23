@@ -1,13 +1,12 @@
 import { Module } from '@nestjs/common';
+import { WaitlistModule } from '../../domain/waitlist/waitlist.module.js';
 import { AppointmentsModule } from '../appointments/appointments.module.js';
-import { ClosuresModule } from '../closures/closures.module.js';
-import { ConversationStateModule } from '../conversation-state/conversation-state.module.js';
+import { ClosuresModule } from '../../domain/closures/closures.module.js';
 import { BotTurnRunner } from '../conversation-turns/bot-turn-runner.js';
-import { TurnStateModule } from '../conversation-turns/turn-state.module.js';
-import { ConversationsModule } from '../conversations/conversations.module.js';
+import { ConversationsModule } from '../../domain/conversations/conversations.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { SchedulingCoreModule } from '../scheduling/scheduling-core.module.js';
-import { SettingsModule } from '../settings/settings.module.js';
+import { SettingsModule } from '../../domain/settings/settings.module.js';
 import { WhatsAppCoreModule } from '../whatsapp/whatsapp-core.module.js';
 import { AgentStatusController } from './agent-status.controller.js';
 import { AgentStatusService } from './agent-status.service.js';
@@ -22,7 +21,6 @@ import { AnthropicModule } from '../../integrations/anthropic/anthropic.module.j
 import { ProjectPromptContextLoader } from './project-prompt-context.service.js';
 import { StudioAgentConfigService } from './studio-agent-config.service.js';
 import { BotToolsFactory } from './tools/bot-tools.factory.js';
-import { TurnCancellation } from './turn-cancellation.js';
 
 /**
  * The customer-facing WhatsApp bot: the AI turn, its prompts and its tools. Provides `BotTurnRunner`, which
@@ -30,22 +28,20 @@ import { TurnCancellation } from './turn-cancellation.js';
  */
 @Module({
   imports: [
+    WaitlistModule,
     AnthropicModule,
     AppointmentsModule,
     GoogleCalendarModule,
     ClosuresModule,
-    ConversationStateModule,
     ConversationsModule,
     PaymentsModule,
     SchedulingCoreModule,
     SettingsModule,
-    TurnStateModule,
     WhatsAppCoreModule,
   ],
   controllers: [AgentStatusController],
   providers: [
     AgentStatusService,
-    TurnCancellation,
     StudioAgentConfigService,
     ProjectPromptContextLoader,
     InquiryProjectService,
@@ -56,11 +52,6 @@ import { TurnCancellation } from './turn-cancellation.js';
     BotTurnService,
     { provide: BotTurnRunner, useExisting: BotTurnService },
   ],
-  exports: [
-    BotTurnRunner,
-    BotTurnService,
-    BotAppointmentsService,
-    TurnCancellation,
-  ],
+  exports: [BotTurnRunner, BotTurnService, BotAppointmentsService],
 })
 export class BotModule {}

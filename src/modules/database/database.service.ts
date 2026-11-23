@@ -4,6 +4,7 @@ import {
   type AuthUser,
 } from '../../platform/common/auth/auth-user.js';
 import { Prisma } from '../../generated/prisma/client.js';
+import { recordDeletion } from '../../platform/history/history.js';
 import { EventsService } from '../../platform/events/events.service.js';
 import { OutboxService } from '../../platform/outbox/outbox.service.js';
 import {
@@ -106,14 +107,12 @@ export class DatabaseService {
     try {
       await this.prisma.$transaction(async (tx) => {
         await this.remove(tx, target, now);
-        await tx.deletionLog.create({
-          data: {
-            targetCollection: target.collection,
-            targetId: target.id,
-            label: found.label,
-            actorId: actor.id,
-            impact,
-          },
+        await recordDeletion(tx, {
+          targetCollection: target.collection,
+          targetId: target.id,
+          label: found.label,
+          actorId: actor.id,
+          impact,
         });
       });
     } catch (error) {

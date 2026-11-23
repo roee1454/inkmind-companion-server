@@ -11,7 +11,7 @@ import {
 import {
   extractCleanStaffInstruction,
   isVerifiedStaffInstruction,
-} from '../../integrations/ai/engine/staff-instruction.js';
+} from '../../domain/conversations/staff-instruction.rules.js';
 import { cleanBotPunctuation } from '../../integrations/ai/engine/text-cleanup.js';
 import {
   SYSTEM_AI_MAX_TOKENS,
@@ -30,9 +30,9 @@ import {
 } from '../../integrations/ai/tools/fact-guards.js';
 import { kindOf } from '../appointments/appointment.mapper.js';
 import { conversationLock } from '../../platform/common/concurrency/keyed-lock.js';
-import { toConversationState } from '../conversation-state/conversation-state.rules.js';
+import { toConversationState } from '../../domain/conversations/conversation-state.rules.js';
 import { BotTurnRunner } from '../conversation-turns/bot-turn-runner.js';
-import { MessagesService } from '../conversations/messages.service.js';
+import { MessagesService } from '../../domain/conversations/messages.service.js';
 import { isHealthDeclarationValid } from '../health-declaration/validity.js';
 import { WhatsAppGateway } from '../whatsapp/whatsapp.gateway.js';
 import { BotAppointmentsService } from './bot-appointments.service.js';
@@ -45,7 +45,7 @@ import {
   BotToolsFactory,
   type BotToolsContext,
 } from './tools/bot-tools.factory.js';
-import { TurnCancellation } from './turn-cancellation.js';
+import { TurnRegistry } from '../../domain/conversations/turn-registry.service.js';
 
 const HISTORY_MESSAGE_LIMIT = 35;
 const MAX_TOOL_STEPS = 5;
@@ -84,7 +84,7 @@ export class BotTurnService extends BotTurnRunner {
     private readonly tools: BotToolsFactory,
     private readonly models: ModelProvider,
     private readonly escalator: Escalator,
-    private readonly cancellation: TurnCancellation,
+    private readonly cancellation: TurnRegistry,
     private readonly messages: MessagesService,
   ) {
     super();

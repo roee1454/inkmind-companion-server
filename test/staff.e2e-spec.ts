@@ -485,6 +485,43 @@ describe('Staff (e2e)', () => {
       await loginAs(t, 'noa@studio.test', 'set-by-admin-1');
     });
 
+    it('keeps a deactivated member’s old sessions ended after they are reactivated', async () => {
+      const artist = await addMember(t, owner, {
+        name: 'Noa Artist',
+        email: 'noa@studio.test',
+      });
+      for (const active of [false, true])
+        await t
+          .http()
+          .patch(`/v1/staff/${artist.staff.id}`)
+          .set(bearer(owner))
+          .send({ active })
+          .expect(200);
+      await t
+        .http()
+        .post('/v1/auth/refresh')
+        .send({ refreshToken: artist.refreshToken })
+        .expect(401);
+    });
+
+    it('ends a member’s old sessions when an admin sets their password', async () => {
+      const artist = await addMember(t, owner, {
+        name: 'Noa Artist',
+        email: 'noa@studio.test',
+      });
+      await t
+        .http()
+        .put(`/v1/staff/${artist.staff.id}/password`)
+        .set(bearer(owner))
+        .send({ password: 'set-by-admin-1' })
+        .expect(204);
+      await t
+        .http()
+        .post('/v1/auth/refresh')
+        .send({ refreshToken: artist.refreshToken })
+        .expect(401);
+    });
+
     it('deletes a member and records who did it', async () => {
       const artist = await addMember(t, owner, {
         name: 'Noa Artist',

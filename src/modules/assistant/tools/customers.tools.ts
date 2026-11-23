@@ -4,7 +4,7 @@ import { toYmd } from '../../../platform/common/time/date-utils.js';
 import { minutesToTimeString } from '../../../platform/common/time/time-intervals.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { CustomerLifecycleService } from '../../customers/customer-lifecycle.service.js';
-import { conversationStateLabel } from '../../conversations/staff-attention.rules.js';
+import { conversationStateLabel } from '../../../domain/conversations/staff-attention.rules.js';
 import { PROJECT_STAGE_LABELS } from '../../projects/project-labels.js';
 import {
   readTool,

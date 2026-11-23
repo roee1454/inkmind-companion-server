@@ -1,4 +1,4 @@
-import type { DepositPerSession } from '../settings/project-policy/project-policy.rules.js';
+import type { DepositPerSession } from '../../domain/settings/project-policy/project-policy.rules.js';
 import { perSessionDepositNote } from '../payments/customer-finance-wording.js';
 
 /**

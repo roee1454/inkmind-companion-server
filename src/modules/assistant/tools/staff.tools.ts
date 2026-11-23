@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
-import { parseWorkHours } from '../../staff/staff.rules.js';
+import { parseWorkHours } from '../../../domain/staff/staff.rules.js';
 import {
   fuzzySearchByName,
   readTool,

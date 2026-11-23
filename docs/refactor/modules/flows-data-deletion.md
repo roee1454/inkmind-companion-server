@@ -32,3 +32,7 @@ No import breaks the order once the moves below are done.
 ## Behavior changes
 
 BC-005, BC-007
+
+## Done, and what differs from the plan above
+
+- `DeletionLog` is owned by `platform/history` (`recordDeletion`), because `staff` writes it too and `DatabaseService` does not delete staff. This flow calls `recordDeletion` and owns no table.

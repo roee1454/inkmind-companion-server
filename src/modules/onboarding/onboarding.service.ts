@@ -3,8 +3,8 @@ import type { AuthUser } from '../../platform/common/auth/auth-user.js';
 import { domainError } from '../../platform/common/errors/domain-error.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { SettingsService } from '../settings/settings.service.js';
-import { StaffService } from '../staff/staff.service.js';
+import { SettingsService } from '../../domain/settings/settings.service.js';
+import { StaffService } from '../../domain/staff/staff.service.js';
 import type { ChecklistDto, OnboardingGapDto } from './onboarding.dto.js';
 import {
   dismissCard,
@@ -72,10 +72,10 @@ export class OnboardingService {
         select: { setupChecklist: true },
       });
       const next = change(parseChecklist(row.setupChecklist));
-      await tx.settings.update({
-        where: { singleton: true },
-        data: { setupChecklist: next as unknown as Prisma.InputJsonValue },
-      });
+      await this.settings.setSetupChecklist(
+        tx,
+        next as unknown as Prisma.InputJsonValue,
+      );
       return next;
     });
   }

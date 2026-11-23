@@ -1,5 +1,5 @@
 import type { Settings } from '../../generated/prisma/client.js';
-import { DEPOSIT_NOTICE_HOURS } from '../../modules/settings/policy/cancellation-policy.rules.js';
+import { DEPOSIT_NOTICE_HOURS } from '../../domain/settings/policy/cancellation-policy.rules.js';
 import {
   SYSTEM_AI_MAX_TOKENS,
   SYSTEM_AI_MODEL,

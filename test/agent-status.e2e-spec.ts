@@ -1,4 +1,4 @@
-import { SettingsService } from '../src/modules/settings/settings.service.js';
+import { SettingsService } from '../src/domain/settings/settings.service.js';
 import {
   addMember,
   bearer,

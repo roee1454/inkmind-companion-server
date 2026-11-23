@@ -1,4 +1,4 @@
-import { ConversationStateService } from '../src/modules/conversation-state/conversation-state.service.js';
+import { ConversationStateService } from '../src/domain/conversations/conversation-state.service.js';
 import {
   makeConversation,
   makeCustomer,

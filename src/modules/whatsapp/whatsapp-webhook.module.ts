@@ -1,9 +1,8 @@
 import { Module } from '@nestjs/common';
 import { AppointmentsModule } from '../appointments/appointments.module.js';
-import { ConversationStateModule } from '../conversation-state/conversation-state.module.js';
 import { ConversationTurnsModule } from '../conversation-turns/conversation-turns.module.js';
-import { ConversationsModule } from '../conversations/conversations.module.js';
-import { SettingsModule } from '../settings/settings.module.js';
+import { ConversationsModule } from '../../domain/conversations/conversations.module.js';
+import { SettingsModule } from '../../domain/settings/settings.module.js';
 import { InboundMessageService } from './webhook/inbound-message.service.js';
 import { InboundRoutingService } from './webhook/inbound-routing.service.js';
 import { WhatsAppWebhookController } from './webhook/whatsapp-webhook.controller.js';
@@ -16,7 +15,6 @@ import { BotModule } from '../bot/bot.module.js';
   imports: [
     WhatsAppCoreModule,
     ConversationTurnsModule,
-    ConversationStateModule,
     ConversationsModule,
     SettingsModule,
     AppointmentsModule,

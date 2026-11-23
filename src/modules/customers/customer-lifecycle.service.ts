@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ProjectReadService } from '../projects/project-read.service.js';
-import { ProjectPolicyService } from '../settings/project-policy/project-policy.service.js';
+import { ProjectPolicyService } from '../../domain/settings/project-policy/project-policy.service.js';
 import {
   deriveCustomerLifecycle,
   type CustomerLifecycle,

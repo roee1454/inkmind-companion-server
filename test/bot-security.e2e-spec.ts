@@ -1,6 +1,6 @@
 import { BotTurnService } from '../src/modules/bot/bot-turn.service.js';
 import { BotAppointmentsService } from '../src/modules/bot/bot-appointments.service.js';
-import { SettingsService } from '../src/modules/settings/settings.service.js';
+import { SettingsService } from '../src/domain/settings/settings.service.js';
 import type { ConversationState } from '../src/generated/prisma/enums.js';
 import {
   makeAppointment,

@@ -4,8 +4,8 @@ import {
   type AuthUser,
 } from '../../platform/common/auth/auth-user.js';
 import { domainError } from '../../platform/common/errors/domain-error.js';
-import { ConversationAdvanceService } from '../conversation-state/conversation-advance.service.js';
-import { ConversationReconciler } from '../conversation-state/conversation-reconciler.service.js';
+import { ConversationAdvanceService } from '../../domain/conversations/conversation-advance.service.js';
+import { ConversationReconciler } from '../../domain/conversations/conversation-reconciler.service.js';
 import { EventsService } from '../../platform/events/events.service.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import {
@@ -15,7 +15,7 @@ import {
 } from '../appointments/appointment.mapper.js';
 import { attribution } from '../appointments/appointment.rules.js';
 import { AppointmentWriter } from '../appointments/appointment.writer.js';
-import { ProjectPolicyService } from '../settings/project-policy/project-policy.service.js';
+import { ProjectPolicyService } from '../../domain/settings/project-policy/project-policy.service.js';
 import { ProjectStageService } from '../projects/project-stage.service.js';
 import { computeProjectBalance } from './balance.rules.js';
 import type { CloseSessionDto, ProjectFinanceDto } from './payments.dto.js';

@@ -29,3 +29,7 @@ No import breaks the order once the moves below are done.
 ## Behavior changes
 
 None.
+
+## Done, and what differs from the plan above
+
+- Moved; its README is deleted. The narration comments were not stripped in this step (the move commit changes comments only where a check required it).

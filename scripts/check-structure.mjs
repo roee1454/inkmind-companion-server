@@ -33,7 +33,7 @@ const OWNERS = {
   WhatsappErrorLog: 'domain/whatsapp',
   StateTransition: 'platform/history',
   OutboxEvent: 'platform/outbox',
-  DeletionLog: 'flows/data-deletion',
+  DeletionLog: 'platform/history',
   McpConversation: 'flows/assistant',
   McpMessage: 'flows/assistant',
   McpAction: 'flows/assistant',
@@ -325,11 +325,10 @@ const SPEC_WRITES = {
   'domain/customers': 11,
   'domain/appointments': 12,
   'domain/projects': 7,
-  'platform/history': 8,
+  'platform/history': 9,
   'domain/staff': 4,
   'domain/settings': 1,
   'platform/outbox': 1,
-  'flows/data-deletion': 1,
 };
 
 function measure() {

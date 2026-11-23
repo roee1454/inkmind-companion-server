@@ -3,47 +3,6 @@ import { enqueueOutbox } from '../../platform/outbox/outbox.service.js';
 import type { Tx } from '../../platform/prisma/prisma.service.js';
 
 /**
- * What must happen to the rows that point at an appointment before it goes away (ported from
- * `pb_hooks/lib/data-integrity.js`). Run inside the delete's transaction, also for appointments
- * removed because their customer is deleted.
- *
- * Waitlist entries hold two optional pointers at appointments, which the database would silently
- * unset and leave the entry in a status that no longer makes sense:
- * - currentAppointment: the customer's own booking they wanted to move earlier. With the booking
- *   gone there's nothing to move, so the entry is cancelled.
- * - offeredAppointment: a freed slot offered to someone else. The offer is void, so that customer
- *   goes back to waiting for the next slot.
- */
-export async function releaseWaitlistEntries(
-  tx: Tx,
-  appointmentId: string,
-): Promise<void> {
-  await tx.waitlistEntry.updateMany({
-    where: {
-      currentAppointmentId: appointmentId,
-      status: { in: ['watching', 'offered'] },
-    },
-    data: { status: 'cancelled', offeredAppointmentId: null },
-  });
-  // Offers of this slot to other customers (a null current pointer counts as "not this one").
-  const offeredToOthers = {
-    offeredAppointmentId: appointmentId,
-    OR: [
-      { currentAppointmentId: null },
-      { currentAppointmentId: { not: appointmentId } },
-    ],
-  };
-  await tx.waitlistEntry.updateMany({
-    where: { ...offeredToOthers, status: 'offered' },
-    data: { status: 'watching', offeredAppointmentId: null },
-  });
-  await tx.waitlistEntry.updateMany({
-    where: offeredToOthers,
-    data: { offeredAppointmentId: null },
-  });
-}
-
-/**
  * The appointment row is gone by the time the worker runs, so everything the Google delete needs
  * is snapshotted into the payload now.
  */

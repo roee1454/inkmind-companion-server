@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { Prisma } from '../../../generated/prisma/client.js';
 import { minutesToTime } from '../../../platform/common/time/date-utils.js';
-import { stateAfterCancellation } from '../../conversation-state/after-cancellation.rules.js';
-import { conversationLink } from '../../notifications/notifications.rules.js';
+import { stateAfterCancellation } from '../../../domain/conversations/after-cancellation.rules.js';
+import { conversationLink } from '../../../domain/notifications/notifications.rules.js';
 import {
   BOT_DEPOSIT_FOLLOW_UP_INSTRUCTION,
   depositStaffSummary,
-} from '../../settings/policy/cancellation-policy.rules.js';
+} from '../../../domain/settings/policy/cancellation-policy.rules.js';
 import type { ToolFactoryContext } from './tool-context.js';
 
 export function buildCancellationTools(ctx: ToolFactoryContext) {

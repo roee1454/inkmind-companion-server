@@ -2,15 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { domainError } from '../../platform/common/errors/domain-error.js';
 import type { Appointment, Prisma } from '../../generated/prisma/client.js';
 import type { CancelledBy } from '../../generated/prisma/enums.js';
+import { WaitlistService } from '../../domain/waitlist/waitlist.service.js';
 import { DepositLedgerService } from '../payments/deposit-ledger.service.js';
 import type { Tx } from '../../platform/prisma/prisma.service.js';
 import { recordTransition } from '../../platform/history/history.js';
 import { ProjectStageService } from '../projects/project-stage.service.js';
 import { ensureProject } from './appointment-project.js';
-import {
-  enqueueGoogleEventDeletion,
-  releaseWaitlistEntries,
-} from './appointment-cleanup.js';
+import { enqueueGoogleEventDeletion } from './appointment-cleanup.js';
 import {
   completionNeedsPrice,
   isReschedule,
@@ -56,6 +54,7 @@ export class AppointmentWriter {
   constructor(
     private readonly stage: ProjectStageService,
     private readonly ledger: DepositLedgerService,
+    private readonly waitlist: WaitlistService,
   ) {}
 
   async create(
@@ -207,7 +206,7 @@ export class AppointmentWriter {
    */
   async prepareDelete(tx: Tx, appointments: Appointment[]): Promise<void> {
     for (const appointment of appointments) {
-      await releaseWaitlistEntries(tx, appointment.id);
+      await this.waitlist.releaseFor(tx, appointment.id);
       await enqueueGoogleEventDeletion(tx, appointment);
     }
   }

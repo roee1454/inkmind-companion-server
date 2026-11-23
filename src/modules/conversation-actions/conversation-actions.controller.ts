@@ -13,7 +13,7 @@ import type { AuthUser } from '../../platform/common/auth/auth-user.js';
 import { CurrentUser } from '../../platform/common/auth/current-user.decorator.js';
 import { AdminOnly } from '../../platform/common/auth/roles.decorator.js';
 import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
-import { MessageDto } from '../conversations/conversations.dto.js';
+import { MessageDto } from '../../domain/conversations/conversations.dto.js';
 import { AppointmentSummaryService } from './appointment-summary.service.js';
 import { BookingActionsService } from './booking-actions.service.js';
 import {

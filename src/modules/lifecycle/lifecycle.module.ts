@@ -1,9 +1,8 @@
 import { Module } from '@nestjs/common';
-import { SettingsModule } from '../settings/settings.module.js';
+import { SettingsModule } from '../../domain/settings/settings.module.js';
 import { AppointmentsModule } from '../appointments/appointments.module.js';
 import { BotModule } from '../bot/bot.module.js';
-import { ConversationsModule } from '../conversations/conversations.module.js';
-import { ConversationStateModule } from '../conversation-state/conversation-state.module.js';
+import { ConversationsModule } from '../../domain/conversations/conversations.module.js';
 import { ProjectsModule } from '../projects/projects.module.js';
 import { SchedulingCoreModule } from '../scheduling/scheduling-core.module.js';
 import { WhatsAppCoreModule } from '../whatsapp/whatsapp-core.module.js';
@@ -20,7 +19,6 @@ import { LifecycleWorker } from './lifecycle.worker.js';
     AppointmentsModule,
     BotModule,
     ConversationsModule,
-    ConversationStateModule,
     ProjectsModule,
     SchedulingCoreModule,
     SettingsModule,

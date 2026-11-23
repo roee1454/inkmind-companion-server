@@ -1,6 +1,6 @@
-import { SettingsService } from '../src/modules/settings/settings.service.js';
-import { DEFAULT_PROJECT_POLICY } from '../src/modules/settings/project-policy/project-policy.rules.js';
-import { ProjectPolicyService } from '../src/modules/settings/project-policy/project-policy.service.js';
+import { SettingsService } from '../src/domain/settings/settings.service.js';
+import { DEFAULT_PROJECT_POLICY } from '../src/domain/settings/project-policy/project-policy.rules.js';
+import { ProjectPolicyService } from '../src/domain/settings/project-policy/project-policy.service.js';
 import { jpegImage, pngImage, svgImage } from './helpers/images.js';
 import {
   addMember,

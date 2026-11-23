@@ -6,9 +6,10 @@ import type { WhatsAppClient } from '../../../integrations/whatsapp/whatsapp.cli
 import type { StudioAgentRuntimeConfig } from '../../../integrations/ai/studio-agent-config.js';
 import type { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import type { AppointmentWriter } from '../../appointments/appointment.writer.js';
-import type { MessagesService } from '../../conversations/messages.service.js';
-import type { NotificationsService } from '../../notifications/notifications.service.js';
-import type { ProjectPolicyService } from '../../settings/project-policy/project-policy.service.js';
+import type { MessagesService } from '../../../domain/conversations/messages.service.js';
+import type { NotificationsService } from '../../../domain/notifications/notifications.service.js';
+import type { ProjectPolicyService } from '../../../domain/settings/project-policy/project-policy.service.js';
+import type { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import type { BotAppointmentsService } from '../bot-appointments.service.js';
 import type { GoogleSyncService } from '../../google-calendar/google-sync.service.js';
 import type { InquiryProjectService } from '../inquiry-project.service.js';
@@ -23,6 +24,7 @@ export interface BotToolServices {
   messages: MessagesService;
   writer: AppointmentWriter;
   googleSync: GoogleSyncService;
+  waitlist: WaitlistService;
 }
 
 /** Conversation columns a tool may change. `state` is deliberately absent: only `transitionState` moves it (FLOW-5). */

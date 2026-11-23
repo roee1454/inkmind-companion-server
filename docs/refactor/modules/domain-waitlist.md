@@ -29,3 +29,8 @@ Placed at T0: it needs no other domain module, and `appointments` (T6) must be a
 ## Behavior changes
 
 BC-003, BC-005
+
+## Done, and what differs from the plan above
+
+- `waitlist.service.ts` has the methods the 12 writes needed: `add`, `cancel`, `attachOffer`, `markOffered`, `accept`, `decline`, `cancelWatchingFor`, `releaseFor`. `expire` and "booked" have no writer today and were not added.
+- No `waitlist.rules.ts`: nothing decides which status may follow which today, and enforcing a table would change behavior. Add it with the first rule.
