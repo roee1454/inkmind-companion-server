@@ -4,7 +4,7 @@ import {
   healingCheckMessage,
   npsRequestMessage,
   reviewRequestMessage,
-} from './lifecycle-messages.js';
+} from './lifecycle-messages.rules.js';
 
 describe('lifecycle messages and their templates', () => {
   it('checks the healing, and between sessions invites the next one, with its own template', () => {

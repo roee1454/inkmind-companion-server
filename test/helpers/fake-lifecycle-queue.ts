@@ -1,7 +1,7 @@
 import {
   lifecycleJobId,
   type LifecycleMessageJob,
-} from '../../src/modules/lifecycle/lifecycle-message.queue.js';
+} from '../../src/flows/lifecycle/lifecycle-job.rules.js';
 
 /** The lifecycle queue without Redis: keeps the jobs, one per job id, as BullMQ does. */
 export class FakeLifecycleQueue {

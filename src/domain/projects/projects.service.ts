@@ -1,3 +1,7 @@
+import {
+  withTriggerSent,
+  type ProjectLifecycleTrigger,
+} from './lifecycle-trigger.rules.js';
 import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../platform/common/auth/auth-user.js';
 import { domainError } from '../../platform/common/errors/domain-error.js';
@@ -326,14 +330,25 @@ export class ProjectsService {
     });
   }
 
-  /** Which lifecycle messages already went out for the project. */
+  /** A lifecycle message went out for the project: remembered so it never goes out twice. */
   async recordLifecycleSent(
     projectId: string,
-    lifecycleSent: Prisma.InputJsonValue,
+    trigger: ProjectLifecycleTrigger,
+    at: Date,
   ): Promise<void> {
+    const project = await this.prisma.project.findUniqueOrThrow({
+      where: { id: projectId },
+      select: { lifecycleSent: true },
+    });
     await this.prisma.project.update({
       where: { id: projectId },
-      data: { lifecycleSent },
+      data: {
+        lifecycleSent: withTriggerSent(
+          project.lifecycleSent,
+          trigger,
+          at.toISOString(),
+        ) as Prisma.InputJsonValue,
+      },
     });
   }
 

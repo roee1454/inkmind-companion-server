@@ -1,7 +1,7 @@
 import { WhatsAppApiError } from '../src/integrations/whatsapp/whatsapp.client.js';
-import { LifecycleProjectsService } from '../src/modules/lifecycle/lifecycle-projects.service.js';
-import { LifecycleService } from '../src/modules/lifecycle/lifecycle.service.js';
-import { LifecycleWorker } from '../src/modules/lifecycle/lifecycle.worker.js';
+import { LifecycleProjectsService } from '../src/flows/lifecycle/lifecycle-projects.service.js';
+import { LifecycleService } from '../src/flows/lifecycle/lifecycle.service.js';
+import { LifecycleWorker } from '../src/flows/lifecycle/lifecycle.worker.js';
 import { SettingsService } from '../src/domain/settings/settings.service.js';
 import type { ConversationState } from '../src/generated/prisma/enums.js';
 import {

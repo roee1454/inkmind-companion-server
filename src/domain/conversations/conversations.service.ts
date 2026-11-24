@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { domainError } from '../../platform/common/errors/domain-error.js';
 import type { Conversation, Message } from '../../generated/prisma/client.js';
+import type { ConversationState } from '../../generated/prisma/enums.js';
+import { recordTransition } from '../../platform/history/history.js';
 import { EventsService } from '../../platform/events/events.service.js';
 import {
   PrismaService,
@@ -32,6 +34,50 @@ export class ConversationsService {
   /** Deletes the conversation with its messages (the database cascades them), inside the caller's transaction. */
   async remove(tx: Tx, conversationId: string): Promise<void> {
     await tx.conversation.delete({ where: { id: conversationId } });
+  }
+
+  /** A conversation for a customer who has none yet, opened in `state` with the transition that explains why. */
+  async startForCustomer(input: {
+    customerId: string;
+    state: ConversationState;
+    reason: string;
+    now: Date;
+  }): Promise<Conversation> {
+    return this.prisma.$transaction(async (tx) => {
+      const created = await tx.conversation.create({
+        data: {
+          customerId: input.customerId,
+          state: input.state,
+          lastMessageAt: input.now,
+        },
+      });
+      await recordTransition(tx, {
+        entity: 'conversations',
+        entityId: created.id,
+        from: null,
+        to: input.state,
+        actor: 'system',
+        reason: input.reason,
+      });
+      return created;
+    });
+  }
+
+  /** The stalled-conversation nudge went out: remembered in the conversation's booking info so it is sent once. */
+  async markStalledNudgeSent(conversationId: string, at: Date): Promise<void> {
+    const conversation = await this.prisma.conversation.findUniqueOrThrow({
+      where: { id: conversationId },
+    });
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: {
+        tattooInfo: {
+          ...(conversation.tattooInfo as object | null),
+          stalledNudgeSent: true,
+          stalledNudgeAt: at.toISOString(),
+        },
+      },
+    });
   }
 
   findByCustomer(customerId: string): Promise<Conversation | null> {

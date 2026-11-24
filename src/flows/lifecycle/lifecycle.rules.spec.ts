@@ -5,8 +5,11 @@ import {
   healingCheckDue,
   staffDigestDue,
   staleProjectLost,
-} from './lifecycle-rules.js';
-import { triggerSent, withTriggerSent } from './triggers.js';
+} from './lifecycle.rules.js';
+import {
+  triggerSent,
+  withTriggerSent,
+} from '../../domain/projects/lifecycle-trigger.rules.js';
 
 const now = new Date('2026-10-10T12:00:00Z');
 const ago = (days: number, hours = 0) =>

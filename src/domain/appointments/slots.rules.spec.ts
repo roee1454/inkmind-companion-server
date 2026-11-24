@@ -32,9 +32,11 @@ describe('recommendedSlots', () => {
   });
 
   it('keeps an hour between picks on a short span', () => {
-    expect(recommendedSlots(['10:00', '10:30', '11:00', '11:30'], 60)).toEqual(
-      ['10:00', '10:30', '11:00'],
-    );
+    expect(recommendedSlots(['10:00', '10:30', '11:00', '11:30'], 60)).toEqual([
+      '10:00',
+      '10:30',
+      '11:00',
+    ]);
   });
 
   it('returns the one slot of a one-slot day', () => {

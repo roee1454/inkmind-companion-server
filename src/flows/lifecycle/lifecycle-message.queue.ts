@@ -3,51 +3,12 @@ import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import type { Env } from '../../platform/config/env.schema.js';
-import type { TemplateComponent } from '../../integrations/whatsapp/whatsapp.client.js';
-import type { LifecycleTrigger, ProjectLifecycleTrigger } from './triggers.js';
+
+import type { LifecycleMessageJob } from './lifecycle-job.rules.js';
+import { lifecycleJobId } from './lifecycle-job.rules.js';
 
 export const LIFECYCLE_MESSAGE_QUEUE = 'lifecycle-message';
 export const LIFECYCLE_TICK_QUEUE = 'lifecycle-tick';
-
-/**
- * What the worker does once the message went out: the bookkeeping that stops it going out twice. A
- * job that fails every retry leaves it untouched, so the next tick's own time window can pick it up.
- */
-export type LifecycleOnSuccess =
-  | {
-      kind: 'appointment_trigger';
-      appointmentId: string;
-      trigger: LifecycleTrigger;
-    }
-  | { kind: 'stalled_nudge'; conversationId: string }
-  /** `awaitScore`: the message asked for a 1–10 score, so the conversation waits for the answer. */
-  | {
-      kind: 'project_trigger';
-      projectId: string;
-      trigger: ProjectLifecycleTrigger;
-      awaitScore?: boolean;
-    };
-
-export interface LifecycleMessageJob {
-  customerId: string;
-  messageBody: string;
-  triggerName: string;
-  templateName?: string;
-  templateComponents?: TemplateComponent[];
-  onSuccess: LifecycleOnSuccess;
-}
-
-/** One job per (trigger, target), so two ticks that overlap never send twice. */
-export function lifecycleJobId(job: LifecycleMessageJob): string {
-  const s = job.onSuccess;
-  const target =
-    s.kind === 'appointment_trigger'
-      ? s.appointmentId
-      : s.kind === 'project_trigger'
-        ? s.projectId
-        : s.conversationId;
-  return `lifecycle-${job.triggerName}-${target}`;
-}
 
 /** The BullMQ queues of the lifecycle. A class of its own so tests replace it and never need Redis. */
 @Injectable()

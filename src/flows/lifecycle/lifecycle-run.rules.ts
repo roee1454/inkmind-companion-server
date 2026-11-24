@@ -1,4 +1,4 @@
-import type { LifecycleMessageJob } from './lifecycle-message.queue.js';
+import type { LifecycleMessageJob } from './lifecycle-job.rules.js';
 
 /**
  * Everything a tick would do, as data. A dry run collects these instead of acting, which is how
@@ -45,4 +45,23 @@ export async function effect(
 ): Promise<void> {
   options.plan?.push(action);
   if (!options.dryRun) await apply();
+}
+
+/** In a dry run only the plan is recorded; otherwise the message is queued (the worker sends and marks it). */
+export function dispatchMessage(
+  queue: { enqueueMessage: (job: LifecycleMessageJob) => Promise<void> },
+  options: LifecycleRunOptions,
+  job: LifecycleMessageJob,
+) {
+  return effect(
+    options,
+    {
+      kind: 'message',
+      trigger: job.triggerName,
+      customerId: job.customerId,
+      body: job.messageBody,
+      target: job.onSuccess,
+    },
+    () => queue.enqueueMessage(job),
+  );
 }

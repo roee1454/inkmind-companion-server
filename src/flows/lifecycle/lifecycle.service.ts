@@ -6,8 +6,10 @@ import {
   effect,
   type LifecyclePlannedAction,
   type LifecycleRunOptions,
-} from './lifecycle-run.js';
+} from './lifecycle-run.rules.js';
+import { LifecycleCleanupService } from './lifecycle-cleanup.service.js';
 import { LifecycleProjectsService } from './lifecycle-projects.service.js';
+import { LifecycleRemindersService } from './lifecycle-reminders.service.js';
 
 export interface LifecycleTickResult {
   reminders3d: number;
@@ -38,6 +40,8 @@ export class LifecycleService {
   constructor(
     private readonly appointments: LifecycleAppointmentsService,
     private readonly projects: LifecycleProjectsService,
+    private readonly reminders: LifecycleRemindersService,
+    private readonly cleanup: LifecycleCleanupService,
     private readonly reconciler: ConversationReconciler,
     private readonly policy: ProjectPolicyService,
   ) {}
@@ -103,16 +107,16 @@ export class LifecycleService {
       stalePendingCancelled,
       staffDigest,
     ] = await Promise.all([
-      this.appointments.reminders3Days(now, run),
-      this.appointments.reminders1Day(now, run),
-      this.appointments.healingFollowUp(now, run, policy.healingPeriodDays),
+      this.reminders.reminders3Days(now, run),
+      this.reminders.reminders1Day(now, run),
+      this.reminders.healingFollowUp(now, run, policy.healingPeriodDays),
       this.appointments.stalledConversations(now, run),
       this.projects.feedback(now, run, policy),
       this.projects.consultationFollowups(now, run, policy),
-      this.projects.stalledProjects(now, run, policy),
+      this.cleanup.stalledProjects(now, run, policy),
       this.appointments.pastConfirmed(now, run),
       this.appointments.stalePending(now, run),
-      this.projects.staffDigest(now, run),
+      this.cleanup.staffDigest(now, run),
     ]);
     const reconciled = await this.drift(now, run);
     const counts = {

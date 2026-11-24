@@ -114,3 +114,14 @@ export function consultationFollowupMessage(input: {
     templateComponents: bodyParams(greetingName(input.name)),
   };
 }
+
+/** The date and time as the old messages wrote them (he-IL, in the studio's zone). */
+export function whenOf(date: Date, timeZone: string) {
+  const he = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat('he-IL', { timeZone, ...options }).format(date);
+  return {
+    timeStr: he({ hour: '2-digit', minute: '2-digit', hour12: false }),
+    dateStr: he({ day: '2-digit', month: '2-digit', year: 'numeric' }),
+    dayName: he({ weekday: 'long' }).replace(/^יום\s+/, ''),
+  };
+}

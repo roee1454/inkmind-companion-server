@@ -18,7 +18,6 @@ const PREFIXES = [
   ['src/modules/bot/', 'flows/bot'],
   ['src/modules/conversation-turns/', 'flows/bot'],
   ['src/modules/conversation-actions/', 'flows/staff-actions'],
-  ['src/modules/lifecycle/', 'flows/lifecycle'],
 ];
 
 /** `domain/<m>`, `flows/<m>`, `platform/<part>`, `integrations/<m>` or `bootstrap`. */

@@ -22,7 +22,7 @@ import { ConversationsModule } from './domain/conversations/conversations.module
 import { CustomersModule } from './domain/customers/customers.module.js';
 import { DataDeletionModule } from './flows/data-deletion/data-deletion.module.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
-import { LifecycleModule } from './modules/lifecycle/lifecycle.module.js';
+import { LifecycleModule } from './flows/lifecycle/lifecycle.module.js';
 import { HealthDeclarationModule } from './flows/health-declaration/health-declaration.module.js';
 import { ClosuresModule } from './domain/closures/closures.module.js';
 import { FaqModule } from './domain/faq/faq.module.js';

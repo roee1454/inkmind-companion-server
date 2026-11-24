@@ -151,6 +151,19 @@ export class ActiveAppointmentService {
     });
   }
 
+  /** A pending or confirmed appointment starting after `from` (any, when omitted). */
+  async hasBooked(customerId: string, from?: Date): Promise<boolean> {
+    return (
+      (await this.prisma.appointment.count({
+        where: {
+          customerId,
+          status: { in: ['pending', 'confirmed'] },
+          ...(from ? { startTime: { gt: from } } : {}),
+        },
+      })) > 0
+    );
+  }
+
   /** Marks which appointments have a verified deposit in the payments ledger. */
   async withDeposit<T extends { id: string }>(
     rows: T[],

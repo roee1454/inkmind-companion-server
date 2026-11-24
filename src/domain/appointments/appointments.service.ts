@@ -1,3 +1,7 @@
+import {
+  withTriggerSent,
+  type LifecycleTrigger,
+} from '../projects/lifecycle-trigger.rules.js';
 import { Injectable } from '@nestjs/common';
 import { ProjectsService } from '../projects/projects.service.js';
 import { WaitlistService } from '../waitlist/waitlist.service.js';
@@ -115,6 +119,28 @@ export class AppointmentsService {
     });
     this.events.emit({ type: 'appointment.updated', appointmentId });
     return { projectId };
+  }
+
+  /** A lifecycle message went out for the appointment: remembered so it never goes out twice. */
+  async recordLifecycleSent(
+    appointmentId: string,
+    trigger: LifecycleTrigger,
+    at: Date,
+  ): Promise<void> {
+    const row = await this.prisma.appointment.findUniqueOrThrow({
+      where: { id: appointmentId },
+      select: { lifecycleSent: true },
+    });
+    await this.prisma.appointment.update({
+      where: { id: appointmentId },
+      data: {
+        lifecycleSent: withTriggerSent(
+          row.lifecycleSent,
+          trigger,
+          at.toISOString(),
+        ) as Prisma.InputJsonValue,
+      },
+    });
   }
 
   /** The declaration the customer filled in, kept on the appointment it is about. */

@@ -1,13 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { Customer } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { recordTransition } from '../../platform/history/history.js';
 import {
   ERROR_PROXIMITY_TEST_RECIPIENT,
   ERROR_REENGAGEMENT_REQUIRED,
   WhatsAppApiError,
   type TemplateComponent,
 } from '../../integrations/whatsapp/whatsapp.client.js';
+import { ConversationsService } from '../../domain/conversations/conversations.service.js';
 import { MessagesService } from '../../domain/conversations/messages.service.js';
 import { NotificationsService } from '../../domain/notifications/notifications.service.js';
 import { WhatsAppErrorLog } from '../../domain/whatsapp/whatsapp-error-log.service.js';
@@ -30,6 +30,7 @@ export class LifecycleMessageDispatcher {
     private readonly prisma: PrismaService,
     private readonly gateway: WhatsAppGateway,
     private readonly messages: MessagesService,
+    private readonly conversations: ConversationsService,
     private readonly notifications: NotificationsService,
     private readonly errors: WhatsAppErrorLog,
   ) {}
@@ -140,26 +141,12 @@ export class LifecycleMessageDispatcher {
       let conversation = await this.prisma.conversation.findUnique({
         where: { customerId },
       });
-      if (!conversation) {
-        conversation = await this.prisma.$transaction(async (tx) => {
-          const created = await tx.conversation.create({
-            data: {
-              customerId,
-              state: 'AWAITING_APPOINTMENT',
-              lastMessageAt: now,
-            },
-          });
-          await recordTransition(tx, {
-            entity: 'conversations',
-            entityId: created.id,
-            from: null,
-            to: 'AWAITING_APPOINTMENT',
-            actor: 'system',
-            reason: 'lifecycle_message_to_booked_customer',
-          });
-          return created;
-        });
-      }
+      conversation ??= await this.conversations.startForCustomer({
+        customerId,
+        state: 'AWAITING_APPOINTMENT',
+        reason: 'lifecycle_message_to_booked_customer',
+        now,
+      });
       await this.messages.record({
         conversationId: conversation.id,
         whatsappMessageId: wamid,
