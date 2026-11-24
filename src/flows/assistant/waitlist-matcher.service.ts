@@ -5,7 +5,7 @@ import { WaitlistService } from '../../domain/waitlist/waitlist.service.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { EventBus } from '../../platform/events/event-bus.service.js';
 import { AssistantActionStore } from './assistant-action-store.service.js';
-import type { McpActionDiff } from './assistant.types.js';
+import type { McpActionDiff } from './assistant.rules.js';
 import { AppointmentAvailabilityService } from '../../domain/appointments/appointment-availability.service.js';
 
 export interface FreedAppointment {
@@ -46,15 +46,7 @@ export class WaitlistMatcherService implements OnModuleInit {
 
   /** Best `watching` entry for a freed slot, or null. Entries with an offer in flight are skipped, so two freed slots close together are never both proposed to one candidate. */
   private async candidate(freed: FreedAppointment & { staffId: string }) {
-    const entries = await this.prisma.waitlistEntry.findMany({
-      where: {
-        status: 'watching',
-        offeredAppointmentId: null,
-        OR: [{ preferredStaffId: null }, { preferredStaffId: freed.staffId }],
-      },
-      include: { currentAppointment: true, customer: true },
-      orderBy: { createdAt: 'asc' },
-    });
+    const entries = await this.waitlist.watchingForArtist(freed.staffId);
     const candidates = entries.filter((entry) => {
       const current = entry.currentAppointment;
       if (!current) return false;
@@ -74,7 +66,7 @@ export class WaitlistMatcherService implements OnModuleInit {
   }
 
   async matchFreedSlot(freed: FreedAppointment): Promise<void> {
-    // v1 simplification kept from the old server: unassigned appointments are not matched.
+    // An appointment with no artist has no calendar to offer the slot from, so it is not matched.
     if (!freed.staffId) return;
     const staffId = freed.staffId;
     const candidate = await this.candidate({ ...freed, staffId });

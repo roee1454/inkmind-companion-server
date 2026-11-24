@@ -4,25 +4,19 @@ import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
 import { toYmd } from '../../../platform/common/time/date-utils.js';
 import { minutesToTimeString } from '../../../platform/common/time/time-intervals.js';
 import { LostReason, ProjectStage } from '../../../generated/prisma/enums.js';
-import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { PipelineService } from '../../../domain/projects/pipeline.service.js';
 import { PROJECT_STAGE_LABELS } from '../../../domain/projects/project-labels.rules.js';
 import { ProjectReadService } from '../../../domain/projects/project-read.service.js';
 import { ProjectsService } from '../../../domain/projects/projects.service.js';
+import { AssistantCustomerReads } from '../assistant-customer-reads.service.js';
+import { readTool, writeTool } from '../assistant-tool.tools.js';
 import {
-  readTool,
-  writeTool,
+  phoneMatches,
   type AssistantToolContext,
   type AssistantToolSet,
-} from '../assistant-tool.js';
-import { KIND_LABELS, LOST_REASON_LABELS } from '../assistant-labels.js';
-import type { McpActionDiff } from '../assistant.types.js';
-
-/** A typed phone number matches however it is written: "050-111", "+972 50 111", "0501110002". */
-export function phoneMatches(phone: string, query: string): boolean {
-  const wanted = query.replace(/\D/g, '').replace(/^(972|0+)/, '');
-  return wanted.length >= 3 && phone.replace(/\D/g, '').includes(wanted);
-}
+} from '../assistant-tool.rules.js';
+import { KIND_LABELS, LOST_REASON_LABELS } from '../assistant-labels.rules.js';
+import type { McpActionDiff } from '../assistant.rules.js';
 
 const stageLabel = (stage: string) =>
   PROJECT_STAGE_LABELS[stage as ProjectStage] || stage;
@@ -32,7 +26,7 @@ export class ProjectsAssistantTools implements AssistantToolSet {
   readonly writeTools: ReadonlySet<string> = new Set(['update_project_stage']);
 
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly customers: AssistantCustomerReads,
     private readonly pipeline: PipelineService,
     private readonly reads: ProjectReadService,
     private readonly projects: ProjectsService,
@@ -157,10 +151,7 @@ export class ProjectsAssistantTools implements AssistantToolSet {
           note: z.string().optional().describe('הערה חופשית נוספת'),
         }),
         async ({ projectId, action, reason, note }) => {
-          const project = await this.prisma.project.findUniqueOrThrow({
-            where: { id: projectId },
-            include: { customer: true },
-          });
+          const project = await this.customers.project(projectId);
           if (action === 'mark_lost' && !reason)
             throw new Error(
               'יש לציין סיבת אובדן (reason) כאשר מסמנים פרויקט כאבוד.',

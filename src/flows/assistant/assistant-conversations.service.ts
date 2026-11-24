@@ -9,7 +9,7 @@ import {
   NEW_CONVERSATION_TITLE,
   toConversationDto,
   toMessageDto,
-} from './assistant-mappers.js';
+} from './assistant.mapper.js';
 import type {
   McpConversationDetailDto,
   McpConversationDto,

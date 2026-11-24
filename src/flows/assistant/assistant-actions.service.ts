@@ -7,9 +7,9 @@ import {
   AssistantActionStore,
   toActionDto,
 } from './assistant-action-store.service.js';
-import { AssistantToolRegistry } from './assistant-tool.registry.js';
+import { AssistantToolRegistry } from './assistant-tool-registry.service.js';
 import type { McpActionDto } from './assistant.dto.js';
-import type { McpActionDiff } from './assistant.types.js';
+import type { McpActionDiff } from './assistant.rules.js';
 
 const UNDO_WINDOW_MS = 5 * 60 * 1000;
 

@@ -4,7 +4,7 @@ import type { AuthUser } from '../../platform/common/auth/auth-user.js';
 import type {
   AssistantToolContext,
   AssistantToolSet,
-} from './assistant-tool.js';
+} from './assistant-tool.rules.js';
 import { AnalyticsAssistantTools } from './tools/analytics.tools.js';
 import { CalendarAssistantTools } from './tools/calendar.tools.js';
 import { CalendarReadAssistantTools } from './tools/calendar-read.tools.js';

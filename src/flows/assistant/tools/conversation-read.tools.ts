@@ -1,20 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { ConversationState } from '../../../generated/prisma/enums.js';
-import type { Prisma } from '../../../generated/prisma/client.js';
-import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import {
   attentionLabel,
   conversationStateLabel,
 } from '../../../domain/conversations/staff-attention.rules.js';
-import { readTool, type AssistantToolSet } from '../assistant-tool.js';
+import { AssistantConversationReads } from '../assistant-conversation-reads.service.js';
+import { readTool } from '../assistant-tool.tools.js';
+import type { AssistantToolSet } from '../assistant-tool.rules.js';
 
 /** Reading WhatsApp conversations: what was said, who is waiting, and whether the 24 h window is open. */
 @Injectable()
 export class ConversationReadAssistantTools implements AssistantToolSet {
   readonly writeTools: ReadonlySet<string> = new Set();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly reads: AssistantConversationReads) {}
 
   build() {
     return {
@@ -36,17 +36,10 @@ export class ConversationReadAssistantTools implements AssistantToolSet {
             .describe('כמות הודעות אחרונות לקריאה (ברירת מחדל: 20)'),
         }),
         async ({ customerId, conversationId, limit = 20 }) => {
-          const where: Prisma.ConversationWhereInput | null = conversationId
-            ? { id: conversationId }
-            : customerId
-              ? { customerId }
-              : null;
-          const conversation = where
-            ? await this.prisma.conversation.findFirst({
-                where,
-                include: { customer: true, activeProject: true },
-              })
-            : null;
+          const conversation = await this.reads.find({
+            conversationId,
+            customerId,
+          });
           if (!conversation)
             return {
               status: 'error',
@@ -54,18 +47,11 @@ export class ConversationReadAssistantTools implements AssistantToolSet {
             };
 
           const [recent, unreadCount] = await Promise.all([
-            this.prisma.message.findMany({
-              where: { conversationId: conversation.id },
-              orderBy: { timestamp: 'desc' },
-              take: Math.min(Math.max(limit, 1), 50),
-            }),
-            this.prisma.message.count({
-              where: {
-                conversationId: conversation.id,
-                direction: 'inbound',
-                seen: false,
-              },
-            }),
+            this.reads.latestMessages(
+              conversation.id,
+              Math.min(Math.max(limit, 1), 50),
+            ),
+            this.reads.unreadCount(conversation.id),
           ]);
           const expires = conversation.whatsappWindowExpiresAt;
           return {
@@ -136,25 +122,11 @@ export class ConversationReadAssistantTools implements AssistantToolSet {
           needsAttentionOnly = false,
           limit = 15,
         }) => {
-          const rows = await this.prisma.conversation.findMany({
-            where: { status: status === 'all' ? undefined : status, state },
-            include: { customer: true, activeProject: true },
-            orderBy: { lastMessageAt: { sort: 'desc', nulls: 'last' } },
+          const { rows, unread } = await this.reads.recent({
+            status: status === 'all' ? undefined : status,
+            state,
             take: Math.min(Math.max(limit * 2, 20), 50),
           });
-          const unread = new Map(
-            (
-              await this.prisma.message.groupBy({
-                by: ['conversationId'],
-                where: {
-                  conversationId: { in: rows.map((c) => c.id) },
-                  direction: 'inbound',
-                  seen: false,
-                },
-                _count: { _all: true },
-              })
-            ).map((u) => [u.conversationId, u._count._all]),
-          );
           let items = rows.map((c) => {
             const attention = attentionLabel(c);
             return {
@@ -202,23 +174,17 @@ export class ConversationReadAssistantTools implements AssistantToolSet {
         }),
         async ({ query, customerId, limit = 10 }) => {
           const conversation = customerId
-            ? await this.prisma.conversation.findUnique({
-                where: { customerId },
-              })
+            ? await this.reads.ofCustomer(customerId)
             : null;
           if (customerId && !conversation)
             return {
               status: 'error',
               message: 'לא נמצאה שיחה עבור הלקוח/ה הזה/ו.',
             };
-          const rows = await this.prisma.message.findMany({
-            where: {
-              conversationId: conversation?.id,
-              body: { contains: query, mode: 'insensitive' },
-            },
-            include: { conversation: { include: { customer: true } } },
-            orderBy: { timestamp: 'desc' },
-            take: limit,
+          const rows = await this.reads.searchMessages({
+            conversationId: conversation?.id,
+            query,
+            limit,
           });
           return {
             status: 'success',

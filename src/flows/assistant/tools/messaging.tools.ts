@@ -1,17 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
-import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import {
   AssistantMessageSender,
   NO_PHONE,
 } from '../assistant-message-sender.service.js';
-import {
-  writeTool,
-  type AssistantToolContext,
-  type AssistantToolSet,
-} from '../assistant-tool.js';
-import type { McpActionDiff } from '../assistant.types.js';
+import { AssistantCustomerReads } from '../assistant-customer-reads.service.js';
+import { writeTool } from '../assistant-tool.tools.js';
+import type {
+  AssistantToolContext,
+  AssistantToolSet,
+} from '../assistant-tool.rules.js';
+import type { McpActionDiff } from '../assistant.rules.js';
 
 /** Outbound WhatsApp from the assistant: every send is proposed first and only goes out on approval. */
 @Injectable()
@@ -23,7 +23,7 @@ export class MessagingAssistantTools implements AssistantToolSet {
   ]);
 
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly reads: AssistantCustomerReads,
     private readonly sender: AssistantMessageSender,
   ) {}
 
@@ -40,9 +40,7 @@ export class MessagingAssistantTools implements AssistantToolSet {
         description,
         z.object({ customerId: z.string(), text: textSchema }),
         async ({ customerId, text }) => {
-          const customer = await this.prisma.customer.findUniqueOrThrow({
-            where: { id: customerId },
-          });
+          const customer = await this.reads.customer(customerId);
           if (!customer.phone) throw new Error(NO_PHONE);
           return {
             summary: `${summaryPrefix} — ${customer.name || customer.phone}`,

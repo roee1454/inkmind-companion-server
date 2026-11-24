@@ -2,8 +2,8 @@ import { rankItem } from '@tanstack/match-sorter-utils';
 import { tool } from 'ai';
 import type { Tool } from 'ai';
 import type { z } from 'zod';
-import type { AuthUser } from '../../platform/common/auth/auth-user.js';
-import type { McpActionDiff } from './assistant.types.js';
+import type { McpActionDiff } from './assistant.rules.js';
+import type { AssistantToolContext } from './assistant-tool.rules.js';
 
 /**
  * Ranks items by fuzzy name match (tolerant of typos and partial input, unlike a plain substring
@@ -22,36 +22,6 @@ export function fuzzySearchByName<T>(
     .filter(({ rank }) => rank > 0)
     .sort((a, b) => b.rank - a.rank)
     .map(({ item }) => item);
-}
-
-export interface AssistantProposal {
-  toolName: string;
-  args: Record<string, unknown>;
-  diff: McpActionDiff;
-}
-
-export interface AssistantToolContext {
-  /** The staff member the assistant works for; they approve what it proposes. */
-  actor: AuthUser;
-  /**
-   * Write tools never mutate: they push a proposal here, and the agent turns each entry into a
-   * `pending` action after the model finishes its turn. This is the single chokepoint that makes
-   * "no write tool executes on the first call" true by construction.
-   */
-  proposals: AssistantProposal[];
-}
-
-/** One tool server: the tools it offers the model and, for writes, the mutation run on approval. */
-export interface AssistantToolSet {
-  /** Names of the write tools this set can commit (they may exist only as a commit, see the waitlist). */
-  readonly writeTools: ReadonlySet<string>;
-  build(ctx: AssistantToolContext): Record<string, Tool>;
-  /** The only place a write tool mutates; reached only from the approval flow. */
-  commit(
-    toolName: string,
-    args: Record<string, unknown>,
-    actor: AuthUser,
-  ): Promise<string>;
 }
 
 /** What a tool says when it fails on purpose: its own Hebrew message (a domainError's too) reaches the model and the person. */

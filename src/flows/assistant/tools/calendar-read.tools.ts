@@ -5,10 +5,14 @@ import {
   minutesToTimeString,
   timeStringToMinutes,
 } from '../../../platform/common/time/time-intervals.js';
-import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { parseWorkHours } from '../../../domain/staff/staff.rules.js';
-import { readTool, type AssistantToolSet } from '../assistant-tool.js';
-import { APPOINTMENT_STATUS_LABELS, KIND_LABELS } from '../assistant-labels.js';
+import { AssistantCalendarReads } from '../assistant-calendar-reads.service.js';
+import { readTool } from '../assistant-tool.tools.js';
+import type { AssistantToolSet } from '../assistant-tool.rules.js';
+import {
+  APPOINTMENT_STATUS_LABELS,
+  KIND_LABELS,
+} from '../assistant-labels.rules.js';
 import { AppointmentAvailabilityService } from '../../../domain/appointments/appointment-availability.service.js';
 
 const DAY_NAMES = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
@@ -22,7 +26,7 @@ export class CalendarReadAssistantTools implements AssistantToolSet {
   readonly writeTools: ReadonlySet<string> = new Set();
 
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly reads: AssistantCalendarReads,
     private readonly availability: AppointmentAvailabilityService,
   ) {}
 
@@ -39,25 +43,11 @@ export class CalendarReadAssistantTools implements AssistantToolSet {
             .describe('סינון לפי מזהה איש/אשת צוות ספציפי/ת'),
         }),
         async ({ fromDate, toDate, staffId }) => {
-          const records = await this.prisma.appointment.findMany({
-            where: {
-              startTime: {
-                gte: new Date(`${fromDate}T00:00:00`),
-                lte: new Date(`${toDate}T23:59:59`),
-              },
-              staffId,
-            },
-            include: {
-              customer: true,
-              staff: true,
-              project: true,
-              payments: {
-                where: { kind: 'deposit', status: 'verified' },
-                select: { id: true },
-              },
-            },
-            orderBy: { startTime: 'asc' },
-          });
+          const records = await this.reads.appointmentsBetween(
+            new Date(`${fromDate}T00:00:00`),
+            new Date(`${toDate}T23:59:59`),
+            staffId,
+          );
           const items = records.map((item) => {
             const kind = item.kind ?? 'session';
             return {
@@ -99,12 +89,9 @@ export class CalendarReadAssistantTools implements AssistantToolSet {
           days: z.number().int().min(1).max(30).default(7),
         }),
         async ({ staffId, fromDate, days }) => {
-          const [schedule, staff] = await Promise.all([
+          const [schedule, workHours] = await Promise.all([
             this.availability.artistSchedule({ staffId, fromDate, days }),
-            this.prisma.staff.findUnique({
-              where: { id: staffId },
-              select: { workHours: true },
-            }),
+            this.reads.workHoursOf(staffId),
           ]);
           const bookedByDay = new Map<string, Set<number>>();
           for (const entry of schedule) {
@@ -117,7 +104,7 @@ export class CalendarReadAssistantTools implements AssistantToolSet {
             message: 'נמצאו שעות פעילות ותורים עבור איש/אשת הצוות.',
             data: {
               staffId,
-              weeklyWorkingHours: parseWorkHours(staff?.workHours).map((w) => ({
+              weeklyWorkingHours: parseWorkHours(workHours).map((w) => ({
                 day: DAY_NAMES[w.dayOfWeek] || String(w.dayOfWeek),
                 window: `${w.startTime}–${w.endTime}`,
               })),

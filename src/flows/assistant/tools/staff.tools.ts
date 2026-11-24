@@ -1,12 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { parseWorkHours } from '../../../domain/staff/staff.rules.js';
-import {
-  fuzzySearchByName,
-  readTool,
-  type AssistantToolSet,
-} from '../assistant-tool.js';
+import { AssistantCalendarReads } from '../assistant-calendar-reads.service.js';
+import { fuzzySearchByName, readTool } from '../assistant-tool.tools.js';
+import type { AssistantToolSet } from '../assistant-tool.rules.js';
 
 const ROLE_LABELS: Record<string, string> = {
   owner: 'בעלים',
@@ -23,7 +20,7 @@ const ROLE_LABELS: Record<string, string> = {
 export class StaffAssistantTools implements AssistantToolSet {
   readonly writeTools: ReadonlySet<string> = new Set();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly calendar: AssistantCalendarReads) {}
 
   build() {
     return {
@@ -36,9 +33,7 @@ export class StaffAssistantTools implements AssistantToolSet {
             .describe('חיפוש חופשי בשם — השאירו ריק כדי לקבל את כל הצוות'),
         }),
         async ({ query }) => {
-          const records = await this.prisma.staff.findMany({
-            orderBy: { name: 'asc' },
-          });
+          const records = await this.calendar.allStaff();
           const filtered = fuzzySearchByName(
             records,
             query || '',

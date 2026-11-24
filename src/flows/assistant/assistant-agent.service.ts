@@ -6,7 +6,7 @@ import { KeyedLock } from '../../platform/common/concurrency/keyed-lock.js';
 import { domainError } from '../../platform/common/errors/domain-error.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { coalesceHistory } from '../../integrations/ai/engine/history.js';
+import { coalesceHistory } from '../../integrations/anthropic/coalesce-history.js';
 import {
   SYSTEM_AI_MAX_TOKENS,
   SYSTEM_AI_MODEL,
@@ -14,13 +14,14 @@ import {
 import { buildGenerationParams } from '../../integrations/anthropic/generation-params.js';
 import { ModelProvider } from '../../integrations/anthropic/model-provider.client.js';
 import { SettingsService } from '../../domain/settings/settings.service.js';
+import { AssistantCalendarReads } from './assistant-calendar-reads.service.js';
 import { AssistantActionStore } from './assistant-action-store.service.js';
-import { toMessageDto } from './assistant-mappers.js';
-import { buildAssistantSystemPrompt } from './assistant-prompts.js';
-import { AssistantToolRegistry } from './assistant-tool.registry.js';
-import type { AssistantProposal } from './assistant-tool.js';
+import { toMessageDto } from './assistant.mapper.js';
+import { buildAssistantSystemPrompt } from './assistant-prompts.rules.js';
+import { AssistantToolRegistry } from './assistant-tool-registry.service.js';
+import type { AssistantProposal } from './assistant-tool.rules.js';
 import type { McpActionDto, McpMessageDto } from './assistant.dto.js';
-import type { JsonValue, McpToolCallSummary } from './assistant.types.js';
+import type { JsonValue, McpToolCallSummary } from './assistant.rules.js';
 
 const HISTORY_LIMIT = 20;
 const MAX_TOOL_STEPS = 6;
@@ -43,6 +44,7 @@ export class AssistantAgentService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly calendarReads: AssistantCalendarReads,
     private readonly models: ModelProvider,
     private readonly settings: SettingsService,
     private readonly registry: AssistantToolRegistry,
@@ -77,10 +79,7 @@ export class AssistantAgentService {
         take: HISTORY_LIMIT,
       }),
       this.settings.get(),
-      this.prisma.staff.findUniqueOrThrow({
-        where: { id: actor.id },
-        select: { name: true },
-      }),
+      this.calendarReads.staff(actor.id),
     ]);
     const history = recent.reverse();
 

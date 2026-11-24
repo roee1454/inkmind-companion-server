@@ -12,7 +12,6 @@ const FILES = {
 // First match wins.
 const PREFIXES = [
   ['src/integrations/ai/', 'flows/bot'],
-  ['src/modules/assistant/', 'flows/assistant'],
   ['src/modules/bot/', 'flows/bot'],
   ['src/modules/conversation-turns/', 'flows/bot'],
 ];

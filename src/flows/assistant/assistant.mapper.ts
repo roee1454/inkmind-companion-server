@@ -3,7 +3,7 @@ import type {
   McpMessage,
 } from '../../generated/prisma/client.js';
 import type { McpConversationDto, McpMessageDto } from './assistant.dto.js';
-import type { McpToolCallSummary } from './assistant.types.js';
+import type { McpToolCallSummary } from './assistant.rules.js';
 
 export const NEW_CONVERSATION_TITLE = 'שיחה חדשה';
 

@@ -2,26 +2,28 @@ import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { toYmd } from '../../../platform/common/time/date-utils.js';
 import { minutesToTimeString } from '../../../platform/common/time/time-intervals.js';
-import { PrismaService } from '../../../platform/prisma/prisma.service.js';
-import { CustomerLifecycleService } from '../../../domain/customers/customer-lifecycle.service.js';
+import { CustomersService } from '../../../domain/customers/customers.service.js';
 import { conversationStateLabel } from '../../../domain/conversations/staff-attention.rules.js';
 import { PROJECT_STAGE_LABELS } from '../../../domain/projects/project-labels.rules.js';
+import { AssistantCustomerReads } from '../assistant-customer-reads.service.js';
+import { readTool, writeTool } from '../assistant-tool.tools.js';
+import type {
+  AssistantToolContext,
+  AssistantToolSet,
+} from '../assistant-tool.rules.js';
+import type { McpActionDiff } from '../assistant.rules.js';
 import {
-  readTool,
-  writeTool,
-  type AssistantToolContext,
-  type AssistantToolSet,
-} from '../assistant-tool.js';
-import type { McpActionDiff } from '../assistant.types.js';
-import { CUSTOMER_LIFECYCLE_LABELS, KIND_LABELS } from '../assistant-labels.js';
+  CUSTOMER_LIFECYCLE_LABELS,
+  KIND_LABELS,
+} from '../assistant-labels.rules.js';
 
 @Injectable()
 export class CustomersAssistantTools implements AssistantToolSet {
   readonly writeTools: ReadonlySet<string> = new Set(['add_customer_note']);
 
   constructor(
-    private readonly prisma: PrismaService,
-    private readonly lifecycles: CustomerLifecycleService,
+    private readonly reads: AssistantCustomerReads,
+    private readonly customers: CustomersService,
   ) {}
 
   build(ctx: AssistantToolContext) {
@@ -41,9 +43,7 @@ export class CustomersAssistantTools implements AssistantToolSet {
           note: z.string().min(1).max(1000),
         }),
         async ({ customerId, note }) => {
-          const customer = await this.prisma.customer.findUniqueOrThrow({
-            where: { id: customerId },
-          });
+          const customer = await this.reads.customer(customerId);
           return {
             summary: `הוספת הערה — ${customer.name || customer.phone}`,
             rows: [{ label: 'הערה חדשה', before: '—', after: note }],
@@ -61,38 +61,14 @@ export class CustomersAssistantTools implements AssistantToolSet {
     if (toolName !== 'add_customer_note')
       throw new Error(`Unknown customers action: ${toolName}`);
     const { customerId, note } = args as { customerId: string; note: string };
-    const customer = await this.prisma.customer.findUniqueOrThrow({
-      where: { id: customerId },
-    });
-    const entry = `[${toYmd(new Date())}] ${note}`;
-    await this.prisma.customer.update({
-      where: { id: customerId },
-      data: { notes: customer.notes ? `${entry}\n\n${customer.notes}` : entry },
-    });
+    await this.customers.addNote(customerId, note, new Date());
     return 'ההערה נוספה בהצלחה.';
   }
 
   private async getCustomer(customerId: string) {
-    const customer = await this.prisma.customer.findUnique({
-      where: { id: customerId },
-    });
-    if (!customer) return { status: 'error', message: 'לקוח/ה לא נמצא/ה.' };
-
-    const [appointments, lifecycles, projects, conversation] =
-      await Promise.all([
-        this.prisma.appointment.findMany({
-          where: { customerId },
-          orderBy: { startTime: 'desc' },
-          take: 10,
-        }),
-        this.lifecycles.loadFor([customerId]),
-        this.prisma.project.findMany({
-          where: { customerId },
-          orderBy: { createdAt: 'desc' },
-        }),
-        this.prisma.conversation.findUnique({ where: { customerId } }),
-      ]);
-    const lifecycle = lifecycles.get(customerId) ?? 'lead';
+    const file = await this.reads.file(customerId);
+    if (!file) return { status: 'error', message: 'לקוח/ה לא נמצא/ה.' };
+    const { customer, appointments, lifecycle, projects, conversation } = file;
     const active = projects.find(
       (p) => p.stage !== 'completed' && p.stage !== 'lost',
     );

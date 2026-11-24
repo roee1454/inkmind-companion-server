@@ -41,3 +41,12 @@ Imports that break the order once files sit where this spec places them. Each on
 ## Behavior changes
 
 BC-003, BC-005
+
+## Done, and what differs from the plan above
+
+- The flow lives in `src/flows/assistant`. It imports no other flow: `BotModule` was already unused and is gone, and the module imports `ConversationsModule` instead. `coalesceHistory` (pure, used by the bot too) moved to `integrations/anthropic/coalesce-history.ts` with its tests, which is what the "flow imports a flow" row asked for. The matcher is no longer exported; it listens to `appointment.slot-freed` (BC-003).
+- Routes, tags and operation ids are unchanged (controller class names kept), so `openapi.json` is byte-identical.
+- No tool file uses Prisma. Reads go through four read services in the flow, grouped by what a tool set looks at: `AssistantCalendarReads` (appointments, staff, hours), `AssistantCustomerReads` (customer file, project), `AssistantConversationReads` (chats and messages), `AssistantMoneyReads` (ledger, business summary). Waitlist reads became methods on `WaitlistService` (`list`, `withCustomer`, `withCustomerAndOffer`, `watchingForArtist`), because the matcher read the same table. Reads are free (rule 6); these services only exist so the entry points stay free of Prisma.
+- The two remaining writes outside the owner went through owners: `CustomersService.addNote` (the note goes on top, dated) and `ConversationsService.startForCustomer`, which opens the conversation and writes the transition (the sender passes `status: staff_handling`, `actor: staff`).
+- The business-summary arithmetic is a rule now (`business-summary.rules.ts`), and the close-session preview is `tools/calendar-diffs.rules.ts`. That split took `calendar.tools.ts` from 363 to 290 lines.
+- Files got role suffixes: `assistant-labels.rules`, `assistant-prompts.rules`, `assistant.rules` (the diff and tool-call types), `assistant-tool.rules` (tool contracts), `assistant-tool.tools` (`readTool`, `writeTool`, the fuzzy name match), `assistant.mapper`, `assistant-tool-registry.service`.

@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { WaitlistModule } from '../../domain/waitlist/waitlist.module.js';
 import { AnthropicModule } from '../../integrations/anthropic/anthropic.module.js';
 import { AppointmentsModule } from '../../domain/appointments/appointments.module.js';
-import { BotModule } from '../bot/bot.module.js';
+import { ConversationsModule } from '../../domain/conversations/conversations.module.js';
 import { CustomersModule } from '../../domain/customers/customers.module.js';
 import { PaymentsModule } from '../../domain/payments/payments.module.js';
 import { ProjectsModule } from '../../domain/projects/projects.module.js';
@@ -12,9 +12,13 @@ import { WhatsAppModule } from '../../domain/whatsapp/whatsapp.module.js';
 import { AssistantActionStore } from './assistant-action-store.service.js';
 import { AssistantActionsService } from './assistant-actions.service.js';
 import { AssistantAgentService } from './assistant-agent.service.js';
+import { AssistantCalendarReads } from './assistant-calendar-reads.service.js';
+import { AssistantConversationReads } from './assistant-conversation-reads.service.js';
+import { AssistantCustomerReads } from './assistant-customer-reads.service.js';
+import { AssistantMoneyReads } from './assistant-money-reads.service.js';
 import { AssistantConversationsService } from './assistant-conversations.service.js';
 import { AssistantMessageSender } from './assistant-message-sender.service.js';
-import { AssistantToolRegistry } from './assistant-tool.registry.js';
+import { AssistantToolRegistry } from './assistant-tool-registry.service.js';
 import { AssistantController } from './assistant.controller.js';
 import { AnalyticsAssistantTools } from './tools/analytics.tools.js';
 import { CalendarCommitsService } from './tools/calendar-commits.service.js';
@@ -34,7 +38,7 @@ import { WaitlistMatcherService } from './waitlist-matcher.service.js';
     WaitlistModule,
     AnthropicModule,
     AppointmentsModule,
-    BotModule,
+    ConversationsModule,
     CustomersModule,
     PaymentsModule,
     ProjectsModule,
@@ -47,7 +51,11 @@ import { WaitlistMatcherService } from './waitlist-matcher.service.js';
     AssistantActionStore,
     AssistantActionsService,
     AssistantAgentService,
+    AssistantCalendarReads,
+    AssistantConversationReads,
     AssistantConversationsService,
+    AssistantCustomerReads,
+    AssistantMoneyReads,
     AssistantMessageSender,
     AssistantToolRegistry,
     WaitlistMatcherService,
@@ -63,7 +71,5 @@ import { WaitlistMatcherService } from './waitlist-matcher.service.js';
     StaffAssistantTools,
     WaitlistAssistantTools,
   ],
-  /** The matcher is called from the appointment flows when a slot frees up (P5). */
-  exports: [WaitlistMatcherService],
 })
 export class AssistantModule {}

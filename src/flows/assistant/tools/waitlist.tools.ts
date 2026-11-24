@@ -4,18 +4,17 @@ import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
 import { toYmd } from '../../../platform/common/time/date-utils.js';
 import { minutesToTimeString } from '../../../platform/common/time/time-intervals.js';
 import { WaitlistStatus } from '../../../generated/prisma/enums.js';
-import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import {
   AssistantMessageSender,
   NO_PHONE,
 } from '../assistant-message-sender.service.js';
-import {
-  readTool,
-  writeTool,
-  type AssistantToolContext,
-  type AssistantToolSet,
-} from '../assistant-tool.js';
-import type { McpActionDiff } from '../assistant.types.js';
+import { AssistantCustomerReads } from '../assistant-customer-reads.service.js';
+import { readTool, writeTool } from '../assistant-tool.tools.js';
+import type {
+  AssistantToolContext,
+  AssistantToolSet,
+} from '../assistant-tool.rules.js';
+import type { McpActionDiff } from '../assistant.rules.js';
 import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { WaitlistMatcherService } from '../waitlist-matcher.service.js';
 import { ActiveAppointmentService } from '../../../domain/appointments/active-appointment.service.js';
@@ -43,7 +42,7 @@ export class WaitlistAssistantTools implements AssistantToolSet {
   ]);
 
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly customers: AssistantCustomerReads,
     private readonly active: ActiveAppointmentService,
     private readonly sender: AssistantMessageSender,
     private readonly matcher: WaitlistMatcherService,
@@ -69,9 +68,7 @@ export class WaitlistAssistantTools implements AssistantToolSet {
             .describe('לא לפני תאריך זה — ברירת מחדל היום'),
         }),
         async ({ customerId, notBefore }) => {
-          const customer = await this.prisma.customer.findUniqueOrThrow({
-            where: { id: customerId },
-          });
+          const customer = await this.customers.customer(customerId);
           const active = await this.active.forBot(customerId);
           if (!active)
             throw new Error(
@@ -94,11 +91,7 @@ export class WaitlistAssistantTools implements AssistantToolSet {
         'מציג את רשימת ההמתנה למשבצות מוקדמות יותר, עם אפשרות סינון לפי סטטוס.',
         z.object({ status: z.enum(WaitlistStatus).optional() }),
         async ({ status }) => {
-          const entries = await this.prisma.waitlistEntry.findMany({
-            where: { status },
-            include: { customer: true, currentAppointment: true },
-            orderBy: { createdAt: 'desc' },
-          });
+          const entries = await this.waitlist.list(status);
           return {
             status: 'success',
             message: `נמצאו ${entries.length} רשומות ברשימת ההמתנה.`,
@@ -121,10 +114,7 @@ export class WaitlistAssistantTools implements AssistantToolSet {
         'מציע להסיר לקוח/ה מרשימת ההמתנה למועד מוקדם יותר. לעולם לא מסיר מיד — רק מציג הצעה לאישור.',
         z.object({ waitlistEntryId: z.string() }),
         async ({ waitlistEntryId }) => {
-          const entry = await this.prisma.waitlistEntry.findUniqueOrThrow({
-            where: { id: waitlistEntryId },
-            include: { customer: true },
-          });
+          const entry = await this.waitlist.withCustomer(waitlistEntryId);
           const name = entry.customer.name || 'לקוח';
           return {
             summary: `הסרה מרשימת ההמתנה — ${name}`,
@@ -187,10 +177,7 @@ export class WaitlistAssistantTools implements AssistantToolSet {
 
     if (toolName === 'offer_waitlist_slot') {
       const { waitlistEntryId } = args as { waitlistEntryId: string };
-      const entry = await this.prisma.waitlistEntry.findUniqueOrThrow({
-        where: { id: waitlistEntryId },
-        include: { customer: true, offeredAppointment: true },
-      });
+      const entry = await this.waitlist.withCustomerAndOffer(waitlistEntryId);
       if (!entry.customer.phone) throw new Error(NO_PHONE);
       if (!entry.offeredAppointment)
         throw new Error('המשבצת המוצעת כבר אינה זמינה.');
@@ -211,10 +198,7 @@ export class WaitlistAssistantTools implements AssistantToolSet {
     waitlistEntryId: string,
     customerAccepted: boolean,
   ) {
-    const entry = await this.prisma.waitlistEntry.findUniqueOrThrow({
-      where: { id: waitlistEntryId },
-      include: { customer: true, offeredAppointment: true },
-    });
+    const entry = await this.waitlist.withCustomerAndOffer(waitlistEntryId);
     const customerName = entry.customer.name || 'לקוח';
     const offered = entry.offeredAppointment;
 

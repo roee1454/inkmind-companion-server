@@ -5,6 +5,7 @@ import {
 } from '../../platform/common/auth/auth-user.js';
 import { domainError } from '../../platform/common/errors/domain-error.js';
 import { toCanonicalE164Phone } from '../../platform/common/phone/phone.js';
+import { toYmd } from '../../platform/common/time/date-utils.js';
 import { Prisma, type Customer } from '../../generated/prisma/client.js';
 import { EventsService } from '../../platform/events/events.service.js';
 import { isUniqueViolation } from '../../platform/prisma/prisma-errors.js';
@@ -152,6 +153,18 @@ export class CustomersService {
       .catch(rethrowPhoneTaken);
     this.events.emit({ type: 'customer.updated', customerId: id });
     return (await this.toDtos([row]))[0]!;
+  }
+
+  /** A dated note goes on top of the customer's notes, so the newest reads first. */
+  async addNote(customerId: string, note: string, now: Date): Promise<void> {
+    const customer = await this.prisma.customer.findUniqueOrThrow({
+      where: { id: customerId },
+    });
+    const entry = `[${toYmd(now)}] ${note}`;
+    await this.prisma.customer.update({
+      where: { id: customerId },
+      data: { notes: customer.notes ? `${entry}\n\n${customer.notes}` : entry },
+    });
   }
 
   private visibleTo(actor: AuthUser): Prisma.CustomerWhereInput {

@@ -1,31 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
-import { toYmd } from '../../../platform/common/time/date-utils.js';
-import { minutesToTimeString } from '../../../platform/common/time/time-intervals.js';
 import { PaymentMethod } from '../../../generated/prisma/enums.js';
-import { PrismaService } from '../../../platform/prisma/prisma.service.js';
-import {
-  writeTool,
-  type AssistantToolContext,
-  type AssistantToolSet,
-} from '../assistant-tool.js';
-import { APPOINTMENT_STATUS_LABELS } from '../assistant-labels.js';
-import type { McpActionDiff } from '../assistant.types.js';
+import { AssistantCalendarReads } from '../assistant-calendar-reads.service.js';
+import { AssistantCustomerReads } from '../assistant-customer-reads.service.js';
+import { writeTool } from '../assistant-tool.tools.js';
+import type {
+  AssistantToolContext,
+  AssistantToolSet,
+} from '../assistant-tool.rules.js';
+import { APPOINTMENT_STATUS_LABELS } from '../assistant-labels.rules.js';
+import type { McpActionDiff } from '../assistant.rules.js';
 import { CalendarCommitsService } from './calendar-commits.service.js';
+import {
+  closeSessionDiff,
+  dateTimeLabel,
+  EXCEPTION_DIFF_ROW,
+} from './calendar-diffs.rules.js';
 
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
-
-const EXCEPTION_DIFF_ROW = {
-  label: 'שימו לב',
-  before: '—',
-  after:
-    'מחוץ לשעות הפעילות הרגילות / ביום סגור — נקבע כהחרגה חד-פעמית לאחר אישור בעל/ת התור',
-};
-
-const dateTimeLabel = (d: Date) =>
-  `${toYmd(d)} ${minutesToTimeString(d.getHours() * 60 + d.getMinutes())}`;
 
 /**
  * The calendar's write tools. Everything goes through the same services the Companion uses
@@ -44,7 +38,8 @@ export class CalendarAssistantTools implements AssistantToolSet {
   ]);
 
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly reads: AssistantCalendarReads,
+    private readonly customers: AssistantCustomerReads,
     private readonly commits: CalendarCommitsService,
   ) {}
 
@@ -65,10 +60,8 @@ export class CalendarAssistantTools implements AssistantToolSet {
             .describe('אישור חריגה חד-פעמית מחוץ לשעות הפעילות הרגילות'),
         }),
         async ({ appointmentId, newDate, newTimeSlot, allowException }) => {
-          const appointment = await this.prisma.appointment.findUniqueOrThrow({
-            where: { id: appointmentId },
-            include: { customer: true },
-          });
+          const appointment =
+            await this.reads.appointmentWithCustomer(appointmentId);
           const availability = await this.commits.assertSlot(
             appointment.staffId,
             newDate,
@@ -100,10 +93,8 @@ export class CalendarAssistantTools implements AssistantToolSet {
           reason: z.string().optional().describe('סיבת הביטול (אופציונלי)'),
         }),
         async ({ appointmentId, reason }) => {
-          const appointment = await this.prisma.appointment.findUniqueOrThrow({
-            where: { id: appointmentId },
-            include: { customer: true },
-          });
+          const appointment =
+            await this.reads.appointmentWithCustomer(appointmentId);
           return {
             summary: `ביטול תור — ${appointment.customer.name || 'לקוח'}`,
             rows: [
@@ -156,9 +147,7 @@ export class CalendarAssistantTools implements AssistantToolSet {
           status,
           allowException,
         }) => {
-          const customer = await this.prisma.customer.findUniqueOrThrow({
-            where: { id: customerId },
-          });
+          const customer = await this.customers.customer(customerId);
           const availability = await this.commits.assertSlot(
             staffId,
             date,
@@ -190,10 +179,8 @@ export class CalendarAssistantTools implements AssistantToolSet {
           status: z.enum(['confirmed', 'no_show', 'cancelled', 'completed']),
         }),
         async ({ appointmentId, status }) => {
-          const appointment = await this.prisma.appointment.findUniqueOrThrow({
-            where: { id: appointmentId },
-            include: { customer: true },
-          });
+          const appointment =
+            await this.reads.appointmentWithCustomer(appointmentId);
           this.commits.assertNotSessionCompletion(appointment, status);
           const name = appointment.customer.name || 'לקוח';
           return {
@@ -231,9 +218,7 @@ export class CalendarAssistantTools implements AssistantToolSet {
             .describe('סיבת החסימה (למשל: מילואים, סידורים, ישיבה)'),
         }),
         async ({ staffId, date, timeSlot, durationHours, reason }) => {
-          const staff = await this.prisma.staff.findUniqueOrThrow({
-            where: { id: staffId },
-          });
+          const staff = await this.reads.staff(staffId);
           return {
             summary: `חסימת זמן — ${staff.name || 'אמן/ית'}`,
             rows: [
@@ -287,12 +272,9 @@ export class CalendarAssistantTools implements AssistantToolSet {
           payments = [],
           completesProject = false,
         }) =>
-          this.closeSessionDiff(
-            appointmentId,
-            finalPrice,
-            chargeWaived,
-            payments,
-            completesProject,
+          closeSessionDiff(
+            await this.reads.appointmentWithCustomerAndProject(appointmentId),
+            { finalPrice, chargeWaived, payments, completesProject },
           ),
       ),
     };
@@ -304,60 +286,5 @@ export class CalendarAssistantTools implements AssistantToolSet {
     actor: AuthUser,
   ): Promise<string> {
     return this.commits.commit(toolName, args, actor);
-  }
-
-  private async closeSessionDiff(
-    appointmentId: string,
-    finalPrice: number | undefined,
-    chargeWaived: boolean | undefined,
-    payments: Array<{ method: string; amount: number }>,
-    completesProject: boolean,
-  ): Promise<McpActionDiff> {
-    const appointment = await this.prisma.appointment.findUniqueOrThrow({
-      where: { id: appointmentId },
-      include: { customer: true, project: true },
-    });
-    if (appointment.status === 'completed') throw new Error('הסשן כבר סגור.');
-    if (appointment.status === 'cancelled')
-      throw new Error('אי אפשר לסגור תור שבוטל.');
-    if (appointment.kind === 'consultation')
-      throw new Error(
-        'פגישת ייעוץ לא נסגרת בסגירת סשן — מעדכנים סטטוס להושלם.',
-      );
-    if (!chargeWaived && !(finalPrice && finalPrice > 0))
-      throw new Error(
-        'יש לציין מחיר סופי לתור או לסמן ללא חיוב (chargeWaived: true).',
-      );
-
-    const rows = [
-      {
-        label: 'תור',
-        before: `${dateTimeLabel(appointment.startTime)} (${appointment.status})`,
-        after: 'הושלם (סגור)',
-      },
-      {
-        label: 'מחיר סופי',
-        before: '—',
-        after: chargeWaived ? 'ללא חיוב (0 ₪)' : `₪${finalPrice}`,
-      },
-      {
-        label: 'תשלומים שהתקבלו',
-        before: '—',
-        after:
-          payments.length > 0
-            ? payments.map((p) => `₪${p.amount} ב-${p.method}`).join(', ')
-            : 'ללא תשלום נוסף',
-      },
-    ];
-    if (completesProject)
-      rows.push({
-        label: 'סיום פרויקט',
-        before: 'פעיל',
-        after: 'הפרויקט יושלם',
-      });
-    return {
-      summary: `סגירת סשן — ${appointment.customer.name || 'לקוח ללא שם'} (${appointment.project?.title || 'פרויקט'})`,
-      rows,
-    };
   }
 }

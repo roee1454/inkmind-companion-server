@@ -2,7 +2,7 @@ import type { Appointment } from '../../../generated/prisma/client.js';
 import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
 import type { PaymentMethod } from '../../../generated/prisma/enums.js';
-import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { AssistantCalendarReads } from '../assistant-calendar-reads.service.js';
 import { AppointmentsService } from '../../../domain/appointments/appointments.service.js';
 import { CloseSessionService } from '../../../domain/appointments/close-session.service.js';
 import { TimeBlocksService } from '../../../domain/time-blocks/time-blocks.service.js';
@@ -28,7 +28,7 @@ export const instant = (date: string, timeSlot: string): string => {
 @Injectable()
 export class CalendarCommitsService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly reads: AssistantCalendarReads,
     private readonly availability: AppointmentAvailabilityService,
     private readonly appointments: AppointmentsService,
     private readonly closing: CloseSessionService,
@@ -47,9 +47,7 @@ export class CalendarCommitsService {
         newTimeSlot: string;
         allowException?: boolean;
       };
-      const appointment = await this.prisma.appointment.findUniqueOrThrow({
-        where: { id: appointmentId },
-      });
+      const appointment = await this.reads.appointment(appointmentId);
       const availability = await this.assertSlot(
         appointment.staffId,
         newDate,
@@ -130,9 +128,7 @@ export class CalendarCommitsService {
         appointmentId: string;
         status: 'confirmed' | 'no_show' | 'cancelled' | 'completed';
       };
-      const appointment = await this.prisma.appointment.findUniqueOrThrow({
-        where: { id: appointmentId },
-      });
+      const appointment = await this.reads.appointment(appointmentId);
       this.assertNotSessionCompletion(appointment, status);
       await this.appointments.update(
         appointmentId,

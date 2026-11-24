@@ -7,25 +7,22 @@ import {
   PaymentMethod,
   PaymentStatus,
 } from '../../../generated/prisma/enums.js';
-import { PrismaService } from '../../../platform/prisma/prisma.service.js';
-import { readTool, type AssistantToolSet } from '../assistant-tool.js';
+import { AssistantCalendarReads } from '../assistant-calendar-reads.service.js';
+import { AssistantMoneyReads } from '../assistant-money-reads.service.js';
+import { readTool } from '../assistant-tool.tools.js';
+import type { AssistantToolSet } from '../assistant-tool.rules.js';
 
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-
-const dayRange = (fromDate?: string, toDate?: string) =>
-  fromDate && toDate
-    ? {
-        gte: new Date(`${fromDate}T00:00:00`),
-        lte: new Date(`${toDate}T23:59:59`),
-      }
-    : undefined;
 
 /** Read-only: payments are recorded through the booking and close-out flows, never by the assistant. */
 @Injectable()
 export class PaymentsAssistantTools implements AssistantToolSet {
   readonly writeTools: ReadonlySet<string> = new Set();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly calendar: AssistantCalendarReads,
+    private readonly money: AssistantMoneyReads,
+  ) {}
 
   build() {
     return {
@@ -36,16 +33,10 @@ export class PaymentsAssistantTools implements AssistantToolSet {
           toDate: ymd.optional().describe('תאריך סיום YYYY-MM-DD'),
         }),
         async ({ fromDate, toDate }) => {
-          const records = await this.prisma.appointment.findMany({
-            where: {
-              status: { in: ['pending', 'confirmed'] },
-              startTime: dayRange(fromDate, toDate),
-              // No verified deposit in the ledger: this is what `deposit_paid = false` meant.
-              payments: { none: { kind: 'deposit', status: 'verified' } },
-            },
-            include: { customer: true, project: true },
-            orderBy: { startTime: 'asc' },
-          });
+          const records = await this.calendar.withoutVerifiedDeposit(
+            fromDate,
+            toDate,
+          );
           const items = records.map((item) => ({
             appointmentId: item.id,
             customerName: item.customer.name || 'לקוח ללא שם',
@@ -92,15 +83,12 @@ export class PaymentsAssistantTools implements AssistantToolSet {
           method = 'all',
           status = 'verified',
         }) => {
-          const rows = await this.prisma.payment.findMany({
-            where: {
-              status: status === 'all' ? undefined : status,
-              kind: kind === 'all' ? undefined : kind,
-              method: method === 'all' ? undefined : method,
-              receivedAt: dayRange(fromDate, toDate),
-            },
-            include: { project: { include: { customer: true } } },
-            orderBy: { receivedAt: { sort: 'desc', nulls: 'last' } },
+          const rows = await this.money.ledger({
+            fromDate,
+            toDate,
+            kind: kind === 'all' ? undefined : kind,
+            method: method === 'all' ? undefined : method,
+            status: status === 'all' ? undefined : status,
           });
           let totalCollected = 0;
           let totalRefunded = 0;

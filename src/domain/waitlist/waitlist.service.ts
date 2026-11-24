@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import type { AppointmentSource } from '../../generated/prisma/enums.js';
+import type {
+  AppointmentSource,
+  WaitlistStatus,
+} from '../../generated/prisma/enums.js';
 import {
   PrismaService,
   type Tx,
@@ -18,6 +21,42 @@ export interface NewWaitlistEntry {
 @Injectable()
 export class WaitlistService {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Newest first, optionally one status; each with the customer and the appointment they hold. */
+  list(status?: WaitlistStatus) {
+    return this.prisma.waitlistEntry.findMany({
+      where: { status },
+      include: { customer: true, currentAppointment: true },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  withCustomer(id: string) {
+    return this.prisma.waitlistEntry.findUniqueOrThrow({
+      where: { id },
+      include: { customer: true },
+    });
+  }
+
+  withCustomerAndOffer(id: string) {
+    return this.prisma.waitlistEntry.findUniqueOrThrow({
+      where: { id },
+      include: { customer: true, offeredAppointment: true },
+    });
+  }
+
+  /** Entries still watching with no offer in flight that would take a slot of this artist, oldest first. */
+  watchingForArtist(staffId: string) {
+    return this.prisma.waitlistEntry.findMany({
+      where: {
+        status: 'watching',
+        offeredAppointmentId: null,
+        OR: [{ preferredStaffId: null }, { preferredStaffId: staffId }],
+      },
+      include: { currentAppointment: true, customer: true },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
 
   async add(entry: NewWaitlistEntry): Promise<void> {
     await this.prisma.waitlistEntry.create({

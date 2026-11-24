@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../platform/common/auth/auth-user.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { recordTransition } from '../../platform/history/history.js';
+import { ConversationsService } from '../../domain/conversations/conversations.service.js';
 import { CustomerMessenger } from '../../domain/whatsapp/customer-messenger.service.js';
 import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
+import { AssistantConversationReads } from './assistant-conversation-reads.service.js';
+import { AssistantCustomerReads } from './assistant-customer-reads.service.js';
 
 export const NO_PHONE = 'ללקוח/ה הזה/ו אין מספר טלפון שמור.';
 const WINDOW_MESSAGE =
@@ -14,7 +15,9 @@ const FAILED_PREFIX = 'שליחת ההודעה נכשלה';
 @Injectable()
 export class AssistantMessageSender {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly customers: AssistantCustomerReads,
+    private readonly conversationReads: AssistantConversationReads,
+    private readonly conversations: ConversationsService,
     private readonly messenger: CustomerMessenger,
     private readonly gateway: WhatsAppGateway,
   ) {}
@@ -24,14 +27,9 @@ export class AssistantMessageSender {
    * accepted the send, so a refused message leaves no empty conversation behind.
    */
   async send(customerId: string, text: string, actor: AuthUser) {
-    const customer = await this.prisma.customer.findUniqueOrThrow({
-      where: { id: customerId },
-    });
+    const customer = await this.customers.customer(customerId);
     if (!customer.phone) throw new Error(NO_PHONE);
-    const existing = await this.prisma.conversation.findUnique({
-      where: { customerId },
-      include: { customer: true },
-    });
+    const existing = await this.conversationReads.find({ customerId });
     const options = {
       senderType: 'staff' as const,
       senderStaffId: actor.id,
@@ -50,24 +48,13 @@ export class AssistantMessageSender {
     } catch (error) {
       throw this.messenger.failure(error, WINDOW_MESSAGE, FAILED_PREFIX);
     }
-    const conversation = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.conversation.create({
-        data: {
-          customerId,
-          state: 'COLLECTING_INFO',
-          status: 'staff_handling',
-          lastMessageAt: new Date(),
-        },
-      });
-      await recordTransition(tx, {
-        entity: 'conversations',
-        entityId: created.id,
-        from: null,
-        to: 'COLLECTING_INFO',
-        actor: 'staff',
-        reason: 'mcp_started_conversation',
-      });
-      return created;
+    const conversation = await this.conversations.startForCustomer({
+      customerId,
+      state: 'COLLECTING_INFO',
+      reason: 'mcp_started_conversation',
+      now: new Date(),
+      status: 'staff_handling',
+      actor: 'staff',
     });
     await this.messenger.store(conversation.id, wamid, text, 'text', options);
   }
