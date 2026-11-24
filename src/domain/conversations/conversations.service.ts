@@ -43,6 +43,10 @@ export class ConversationsService {
     state: ConversationState;
     reason: string;
     now: Date;
+    /** Who answers: unset leaves the database default (the bot). */
+    status?: Conversation['status'];
+    /** Who opened it; the lifecycle (the system) unless staff did. */
+    actor?: 'system' | 'staff';
   }): Promise<Conversation> {
     return this.prisma.$transaction(async (tx) => {
       const created = await tx.conversation.create({
@@ -50,6 +54,7 @@ export class ConversationsService {
           customerId: input.customerId,
           state: input.state,
           lastMessageAt: input.now,
+          ...(input.status ? { status: input.status } : {}),
         },
       });
       await recordTransition(tx, {
@@ -57,7 +62,7 @@ export class ConversationsService {
         entityId: created.id,
         from: null,
         to: input.state,
-        actor: 'system',
+        actor: input.actor ?? 'system',
         reason: input.reason,
       });
       return created;
@@ -117,6 +122,30 @@ export class ConversationsService {
     await this.prisma.conversation.update({
       where: { id: conversationId },
       data: { whatsappWindowExpiresAt: expiresAt },
+    });
+  }
+
+  /** Staff gave the conversation back to the bot: the staff call is over. */
+  async handBackToBot(conversationId: string): Promise<void> {
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: {
+        status: 'bot_active',
+        isStaffCalled: false,
+        staffCallReason: null,
+      },
+    });
+  }
+
+  /** A template opened a conversation that already existed: who answers, and when it last moved. */
+  setStatusAndTouch(
+    conversationId: string,
+    status: Conversation['status'],
+    now: Date,
+  ): Promise<Conversation> {
+    return this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: { status, lastMessageAt: now },
     });
   }
 

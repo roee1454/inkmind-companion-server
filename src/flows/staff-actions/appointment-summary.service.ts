@@ -1,10 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { messageMediaPath } from '../../domain/conversations/messages.service.js';
-import { domainError } from '../../platform/common/errors/domain-error.js';
+import {
+  MessagesService,
+  messageMediaPath,
+} from '../../domain/conversations/messages.service.js';
 import { toYmd, minutesToTime } from '../../platform/common/time/date-utils.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { Appointment } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
+import { AppointmentsService } from '../../domain/appointments/appointments.service.js';
 import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
 import { isHealthDeclarationValid } from '../../domain/customers/health-declaration.rules.js';
 import { SettingsService } from '../../domain/settings/settings.service.js';
@@ -19,6 +22,8 @@ export class AppointmentSummaryService {
     private readonly messenger: CustomerMessenger,
     private readonly active: ActiveAppointmentService,
     private readonly settings: SettingsService,
+    private readonly messages: MessagesService,
+    private readonly appointments: AppointmentsService,
   ) {}
 
   /** The full payload behind the one-click actions: which appointment is being priced or approved. */
@@ -117,40 +122,20 @@ export class AppointmentSummaryService {
     messageId: string,
     category: 'inspiration' | 'verification' | null,
   ): Promise<void> {
-    const message = await this.prisma.message
-      .update({
-        where: { id: messageId },
-        data: { mediaCategory: category },
-        include: { conversation: true },
-      })
-      .catch(() => {
-        throw domainError(404, 'message_not_found', 'ההודעה לא נמצאה.');
-      });
+    const message = await this.messages.setMediaCategory(messageId, category);
     if (!message.mediaKey) return;
     const appointment = await this.active
       .forBot(message.conversation.customerId)
       .catch(() => null);
     if (!appointment) return;
     const url = messageMediaPath(message.id);
-    if (category === 'verification') {
-      await this.prisma.appointment
-        .update({
-          where: { id: appointment.id },
-          data: { paymentReceiptUrl: url },
-        })
+    if (category === 'verification')
+      await this.appointments
+        .attachMedia(appointment.id, 'receipt', url)
         .catch(() => null);
-    } else if (category === 'inspiration') {
-      const current = Array.isArray(appointment.referenceImages)
-        ? (appointment.referenceImages as string[])
-        : [];
-      if (!current.includes(url)) {
-        await this.prisma.appointment
-          .update({
-            where: { id: appointment.id },
-            data: { referenceImages: [...current, url] },
-          })
-          .catch(() => null);
-      }
-    }
+    else if (category === 'inspiration')
+      await this.appointments
+        .attachMedia(appointment.id, 'reference', url)
+        .catch(() => null);
   }
 }

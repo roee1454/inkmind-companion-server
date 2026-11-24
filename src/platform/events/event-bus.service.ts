@@ -9,6 +9,12 @@ export interface AppEvents {
   'staff.deactivated': { staffId: string };
   'staff.password-set': { staffId: string };
   'appointment.changed': { appointmentId: string };
+  /** Staff handed the conversation back and asked for the bot's turn now, whether or not the customer wrote. */
+  'bot.turn-requested': {
+    conversationId: string;
+    customerId: string;
+    force: boolean;
+  };
   /** A customer's message was stored; `botShouldAnswer` says the conversation is the bot's, not staff's. */
   'message.received': {
     conversationId: string;

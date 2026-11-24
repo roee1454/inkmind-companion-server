@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { EventBus } from '../../platform/events/event-bus.service.js';
 import { generateText, stepCountIs } from 'ai';
 import { toYmd, minutesToTime } from '../../platform/common/time/date-utils.js';
 import type { Message } from '../../generated/prisma/client.js';
@@ -71,7 +72,7 @@ const toHistoryRecord = (m: Message) => ({
  * reply. Ported from `run-bot-turn.server.ts` (`runBotTurnInner`).
  */
 @Injectable()
-export class BotTurnService extends BotTurnRunner {
+export class BotTurnService extends BotTurnRunner implements OnModuleInit {
   private readonly logger = new Logger(BotTurnService.name);
 
   constructor(
@@ -85,8 +86,21 @@ export class BotTurnService extends BotTurnRunner {
     private readonly escalator: Escalator,
     private readonly cancellation: TurnRegistry,
     private readonly messages: MessagesService,
+    private readonly bus: EventBus,
   ) {
     super();
+  }
+
+  /** Staff handed a conversation back and asked for the bot's turn now: it runs in the background, as the resume request does not wait for it. */
+  onModuleInit(): void {
+    this.bus.on(
+      'bot.turn-requested',
+      ({ conversationId, customerId, force }) => {
+        void this.runLocked(conversationId, customerId, { force }).catch(
+          (error) => this.logger.error('bot turn on resume failed', error),
+        );
+      },
+    );
   }
 
   abort(conversationId: string): void {

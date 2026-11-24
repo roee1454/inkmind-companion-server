@@ -1,17 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { AuthUser } from '../../platform/common/auth/auth-user.js';
 import { domainError } from '../../platform/common/errors/domain-error.js';
-import {
-  toCanonicalE164Phone,
-  formatPhoneForDisplay,
-} from '../../platform/common/phone/phone.js';
+import { toCanonicalE164Phone } from '../../platform/common/phone/phone.js';
 import type { Message } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { recordTransition } from '../../platform/history/history.js';
 import {
   WhatsAppApiError,
   type TemplateComponent,
 } from '../../integrations/whatsapp/whatsapp.client.js';
+import { CustomerIntakeService } from '../../domain/customers/customer-intake.service.js';
 import { ConversationsService } from '../../domain/conversations/conversations.service.js';
 import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
 import type {
@@ -40,6 +37,7 @@ export class TemplateActionsService {
     private readonly gateway: WhatsAppGateway,
     private readonly messenger: CustomerMessenger,
     private readonly conversations: ConversationsService,
+    private readonly intake: CustomerIntakeService,
   ) {}
 
   async listTemplates(): Promise<TemplatesDto> {
@@ -119,23 +117,10 @@ export class TemplateActionsService {
       const phone = toCanonicalE164Phone(dto.phone);
       if (!phone || phone.length < 8)
         throw domainError(400, 'invalid_phone', 'מספר טלפון לא תקין.');
-      customer = await this.prisma.customer.findUnique({ where: { phone } });
-      const name = dto.customerName?.trim();
-      if (!customer) {
-        customer = await this.prisma.customer.create({
-          data: { phone, name: name || formatPhoneForDisplay(phone) },
-        });
-      } else if (
-        name &&
-        (!customer.name ||
-          customer.name === formatPhoneForDisplay(phone) ||
-          customer.name === phone)
-      ) {
-        customer = await this.prisma.customer.update({
-          where: { id: customer.id },
-          data: { name },
-        });
-      }
+      customer = await this.intake.findOrCreateByPhone(
+        phone,
+        dto.customerName?.trim(),
+      );
     }
     if (!customer.phone)
       throw domainError(
@@ -145,35 +130,21 @@ export class TemplateActionsService {
       );
 
     const now = new Date();
-    let conversation = await this.prisma.conversation.findUnique({
-      where: { customerId: customer.id },
-    });
-    if (!conversation) {
-      conversation = await this.prisma.$transaction(async (tx) => {
-        const created = await tx.conversation.create({
-          data: {
-            customerId: customer.id,
-            status: dto.initialStatus,
-            state: 'COLLECTING_INFO',
-            lastMessageAt: now,
-          },
-        });
-        await recordTransition(tx, {
-          entity: 'conversations',
-          entityId: created.id,
-          from: null,
-          to: 'COLLECTING_INFO',
-          actor: 'staff',
+    const existing = await this.conversations.findByCustomer(customer.id);
+    const conversation = existing
+      ? await this.conversations.setStatusAndTouch(
+          existing.id,
+          dto.initialStatus,
+          now,
+        )
+      : await this.conversations.startForCustomer({
+          customerId: customer.id,
+          state: 'COLLECTING_INFO',
           reason: 'template_started_conversation',
+          now,
+          status: dto.initialStatus,
+          actor: 'staff',
         });
-        return created;
-      });
-    } else {
-      conversation = await this.prisma.conversation.update({
-        where: { id: conversation.id },
-        data: { status: dto.initialStatus, lastMessageAt: now },
-      });
-    }
     const message = await this.executeSendTemplate(
       { ...conversation, customer },
       staff,

@@ -153,6 +153,17 @@ export class AppointmentsService {
     }
   }
 
+  /** Staff confirmed the customer's health declaration for the appointment. */
+  async markHealthDeclarationSigned(
+    appointmentId: string,
+    at: Date,
+  ): Promise<void> {
+    await this.prisma.appointment.update({
+      where: { id: appointmentId },
+      data: { healthDeclarationSigned: true, healthDeclarationDate: at },
+    });
+  }
+
   /** A lifecycle message went out for the appointment: remembered so it never goes out twice. */
   async recordLifecycleSent(
     appointmentId: string,

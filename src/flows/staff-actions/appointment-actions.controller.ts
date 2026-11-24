@@ -4,6 +4,7 @@ import { ZodResponse } from 'nestjs-zod';
 import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
 import { SendPriceQuoteDto } from './appointment-actions.dto.js';
 import { OkDto } from './conversation-actions.dto.js';
+import { BookingActionsService } from './booking-actions.service.js';
 import { QuoteActionsService } from './quote-actions.service.js';
 
 /** Appointment steps that talk to the customer. */
@@ -12,7 +13,10 @@ import { QuoteActionsService } from './quote-actions.service.js';
 @ApiProblems(401, 404)
 @Controller('appointments')
 export class AppointmentActionsController {
-  constructor(private readonly quotes: QuoteActionsService) {}
+  constructor(
+    private readonly quotes: QuoteActionsService,
+    private readonly booking: BookingActionsService,
+  ) {}
 
   @Post(':id/price-quote')
   @HttpCode(200)
@@ -39,7 +43,7 @@ export class AppointmentActionsController {
   })
   @ZodResponse({ status: 200, type: OkDto })
   async confirmSlot(@Param('id') id: string): Promise<OkDto> {
-    await this.quotes.confirmSlot(id);
+    await this.booking.confirmSlot(id);
     return { ok: true };
   }
 }

@@ -6,6 +6,7 @@ import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
 import { attribution } from '../../platform/history/attribution.js';
 import { AppointmentWriter } from '../../domain/appointments/appointment-writer.service.js';
+import { ConversationsService } from '../../domain/conversations/conversations.service.js';
 import { TurnRegistry } from '../../domain/conversations/turn-registry.service.js';
 import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
 import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
@@ -21,8 +22,7 @@ import {
 const WINDOW_CLOSED_SUMMARY =
   'חלון 24 השעות של וואטסאפ נסגר — אי אפשר לשלוח את הודעת הסיכום עד שהלקוח יכתוב שוב. אפשר להתקשר אליו או להמתין להודעה ממנו.';
 
-/** What a staff member can do to a conversation, beyond reading it. Ported from the old `messages.ts` actions. */
-/** Staff actions on the booking funnel: deposit, receipt, manual confirmation, cancellation. */
+/** Staff actions on the booking funnel: deposit, receipt, manual confirmation, locking a slot, cancellation. */
 @Injectable()
 export class BookingActionsService {
   private readonly logger = new Logger(BookingActionsService.name);
@@ -35,6 +35,7 @@ export class BookingActionsService {
     private readonly cancellation: TurnRegistry,
     private readonly writer: AppointmentWriter,
     private readonly active: ActiveAppointmentService,
+    private readonly conversations: ConversationsService,
   ) {}
 
   /**
@@ -97,14 +98,7 @@ export class BookingActionsService {
     await this.messenger.sendText(conversation, RECEIPT_UNREADABLE_MESSAGE, {
       senderType: 'ai_bot',
     });
-    await this.prisma.conversation.update({
-      where: { id: conversationId },
-      data: {
-        status: 'bot_active',
-        isStaffCalled: false,
-        staffCallReason: null,
-      },
-    });
+    await this.conversations.handBackToBot(conversationId);
   }
 
   /** Manual override: locks the appointment and moves the conversation to AWAITING_APPOINTMENT. */
@@ -193,6 +187,40 @@ export class BookingActionsService {
             `failed to send the cancellation message: ${String(error)}`,
           ),
         );
+    }
+  }
+
+  /** Locks the slot by hand: the appointment is confirmed and the waiting conversation moves on. */
+  async confirmSlot(appointmentId: string): Promise<void> {
+    const appointment = await this.prisma.appointment.findUnique({
+      where: { id: appointmentId },
+    });
+    if (!appointment)
+      throw domainError(404, 'appointment_not_found', 'תור לא נמצא.');
+    const conversation = await this.prisma.conversation.findUnique({
+      where: { customerId: appointment.customerId },
+    });
+    if (conversation) this.cancellation.cancelPending(conversation.id);
+
+    await this.prisma.$transaction((tx) =>
+      this.writer.update(
+        tx,
+        appointmentId,
+        { status: 'confirmed', slotConfirmed: true },
+        attribution('staff', 'confirm_slot'),
+      ),
+    );
+    await this.writer.announceChanged(appointmentId);
+    if (conversation) {
+      await this.machine.transition(conversation.id, 'AWAITING_APPOINTMENT', {
+        actor: 'staff',
+        reason: 'confirmSlot_staff_final_lock',
+        extra: {
+          status: 'bot_active',
+          isStaffCalled: false,
+          staffCallReason: null,
+        },
+      });
     }
   }
 }

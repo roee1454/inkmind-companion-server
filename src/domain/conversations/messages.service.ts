@@ -1,3 +1,4 @@
+import { domainError } from '../../platform/common/errors/domain-error.js';
 import { advancesStatus } from './message-status.rules.js';
 import { Injectable } from '@nestjs/common';
 import type { Message, Prisma } from '../../generated/prisma/client.js';
@@ -54,6 +55,22 @@ export class MessagesService {
     private readonly prisma: PrismaService,
     private readonly events: EventsService,
   ) {}
+
+  /** Staff tagged a file as an inspiration image or a payment receipt. 404 when the message is gone. */
+  async setMediaCategory(
+    messageId: string,
+    category: 'inspiration' | 'verification' | null,
+  ) {
+    return this.prisma.message
+      .update({
+        where: { id: messageId },
+        data: { mediaCategory: category },
+        include: { conversation: true },
+      })
+      .catch(() => {
+        throw domainError(404, 'message_not_found', 'ההודעה לא נמצאה.');
+      });
+  }
 
   /** A delivery status from Meta for a message we sent; one that arrives out of order keeps the more advanced status. */
   async recordDeliveryStatus(

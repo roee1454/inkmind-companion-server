@@ -5,6 +5,8 @@ import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
 import { attribution } from '../../platform/history/attribution.js';
 import { AppointmentWriter } from '../../domain/appointments/appointment-writer.service.js';
+import { AppointmentsService } from '../../domain/appointments/appointments.service.js';
+import { CustomerHealthService } from '../../domain/customers/customer-health.service.js';
 import { TurnRegistry } from '../../domain/conversations/turn-registry.service.js';
 import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
 import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
@@ -32,6 +34,8 @@ export class HealthDeclarationActionsService {
     private readonly writer: AppointmentWriter,
     private readonly active: ActiveAppointmentService,
     private readonly settings: SettingsService,
+    private readonly customerHealth: CustomerHealthService,
+    private readonly appointments: AppointmentsService,
   ) {}
 
   /** Staff confirmed the customer's health declaration: a free sketch is booked, anything else goes on to the deposit. */
@@ -41,19 +45,13 @@ export class HealthDeclarationActionsService {
     this.messenger.phoneOf(conversation);
     const now = new Date();
 
-    await this.prisma.customer.update({
-      where: { id: conversation.customerId },
-      data: { healthDeclarationSigned: true, healthDeclarationDate: now },
-    });
+    await this.customerHealth.markSigned(conversation.customerId, now);
     const appointment = await this.active
       .forBot(conversation.customerId)
       .catch(() => null);
     if (appointment) {
-      await this.prisma.appointment
-        .update({
-          where: { id: appointment.id },
-          data: { healthDeclarationSigned: true, healthDeclarationDate: now },
-        })
+      await this.appointments
+        .markHealthDeclarationSigned(appointment.id, now)
         .catch(() => null);
     }
 

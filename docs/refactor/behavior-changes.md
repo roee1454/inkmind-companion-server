@@ -125,6 +125,7 @@ Differences from the text above:
 - "Emitted once, in `appointments`": the flows still call the writer in their own transactions, so each of them calls `announceChanged` after its commit. They become methods on `AppointmentsService` that announce by themselves as each flow moves in step 6.
 - `appointment.slot-freed` carries the slot (staff, start, duration), not only an id: a cancel that also moves the appointment would otherwise free the wrong time.
 - `message.received` was not done in step 5; step 6 did it with the `whatsapp-webhook` flow (see its page). `BotTurnRunner` stays until `flows/bot` takes the turn queue and worker.
+- A fourth event, `bot.turn-requested`, was added in step 6 for the staff-actions flow (see its page): handing a conversation back with "run a turn now" called the bot directly.
 - No retry sweep exists for `push_failed` (only the retry button and the next change), and none was added. The window the spec worries about is not new: `push` already ran after the commit, in the request, and was best effort. Say if you want a sweep; it is a new job.
 
 **Status:** approved (2026-11-24); `appointment.changed` and `appointment.slot-freed` done, `message.received` done with the webhook flow in step 6.

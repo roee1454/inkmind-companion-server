@@ -3,7 +3,6 @@ import { WaitlistModule } from '../../domain/waitlist/waitlist.module.js';
 import { AnthropicModule } from '../../integrations/anthropic/anthropic.module.js';
 import { AppointmentsModule } from '../../domain/appointments/appointments.module.js';
 import { BotModule } from '../bot/bot.module.js';
-import { ConversationActionsModule } from '../conversation-actions/conversation-actions.module.js';
 import { CustomersModule } from '../../domain/customers/customers.module.js';
 import { PaymentsModule } from '../../domain/payments/payments.module.js';
 import { ProjectsModule } from '../../domain/projects/projects.module.js';
@@ -36,7 +35,6 @@ import { WaitlistMatcherService } from './waitlist-matcher.service.js';
     AnthropicModule,
     AppointmentsModule,
     BotModule,
-    ConversationActionsModule,
     CustomersModule,
     PaymentsModule,
     ProjectsModule,

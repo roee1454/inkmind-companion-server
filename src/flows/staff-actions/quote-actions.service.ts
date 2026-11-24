@@ -280,38 +280,4 @@ export class QuoteActionsService {
       });
     }
   }
-
-  /** Locks the slot by hand: the appointment is confirmed and the waiting conversation moves on. */
-  async confirmSlot(appointmentId: string): Promise<void> {
-    const appointment = await this.prisma.appointment.findUnique({
-      where: { id: appointmentId },
-    });
-    if (!appointment)
-      throw domainError(404, 'appointment_not_found', 'תור לא נמצא.');
-    const conversation = await this.prisma.conversation.findUnique({
-      where: { customerId: appointment.customerId },
-    });
-    if (conversation) this.cancellation.cancelPending(conversation.id);
-
-    await this.prisma.$transaction((tx) =>
-      this.writer.update(
-        tx,
-        appointmentId,
-        { status: 'confirmed', slotConfirmed: true },
-        attribution('staff', 'confirm_slot'),
-      ),
-    );
-    await this.writer.announceChanged(appointmentId);
-    if (conversation) {
-      await this.machine.transition(conversation.id, 'AWAITING_APPOINTMENT', {
-        actor: 'staff',
-        reason: 'confirmSlot_staff_final_lock',
-        extra: {
-          status: 'bot_active',
-          isStaffCalled: false,
-          staffCallReason: null,
-        },
-      });
-    }
-  }
 }

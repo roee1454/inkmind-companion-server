@@ -41,3 +41,11 @@ Imports that break the order once files sit where this spec places them. Each on
 ## Behavior changes
 
 BC-003, BC-005
+
+## Done, and what differs from the plan above
+
+- Step 6g moved the flow to `src/flows/staff-actions` (`staff-actions.module.ts`; the controllers keep their class names, so routes, tags, operation ids and `openapi.json` are unchanged). The module imports no other flow: not `bot`, not `health-declaration`, not Google sync, and `assistant` no longer imports it (it used nothing from it).
+- A new event, `bot.turn-requested` (`conversationId`, `customerId`, `force`), replaces the one remaining call into the bot: handing a conversation back with "run a turn now" used to call `BotTurnService.runLocked`. The spec did not list it. It is the same mechanism as the three events of BC-003 (the flow does not import the bot, the bot listens); `BotTurnService` subscribes and runs the turn in the background, as the request did not wait for it before.
+- `quote-actions.service.ts` (317 lines) is 280: `confirmSlot` (locking a slot by hand) belongs with the other manual confirmations and moved to `BookingActionsService`; the appointment controller calls it from there.
+- The writes are owner methods: `ConversationsService.handBackToBot`, `.setStatusAndTouch` and `.startForCustomer` (now with an optional status and actor), `CustomerIntakeService.findOrCreateByPhone`, `CustomerHealthService.markSigned`, `AppointmentsService.markHealthDeclarationSigned`, `MessagesService.setMediaCategory` (the 404 stays), and the media filing reuses `AppointmentsService.attachMedia`.
+- A comment carried an old ticket code (`HITL-6`); removed.

@@ -32,6 +32,14 @@ export class CustomerHealthService {
       : null;
   }
 
+  /** Staff confirmed the declaration the customer sent. */
+  async markSigned(customerId: string, at: Date): Promise<void> {
+    await this.prisma.customer.update({
+      where: { id: customerId },
+      data: { healthDeclarationSigned: true, healthDeclarationDate: at },
+    });
+  }
+
   /** The customer sent a photo of the signed declaration instead of filling the form. */
   async fileSignedPhoto(
     customerId: string,

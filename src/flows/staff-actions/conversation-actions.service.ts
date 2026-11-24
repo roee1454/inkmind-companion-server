@@ -4,11 +4,11 @@ import type { AuthUser } from '../../platform/common/auth/auth-user.js';
 import { domainError } from '../../platform/common/errors/domain-error.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { MessageType } from '../../generated/prisma/enums.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
+import { conversationLock } from '../../platform/common/concurrency/keyed-lock.js';
+import { EventBus } from '../../platform/events/event-bus.service.js';
 import { ObjectStorage } from '../../platform/storage/object-storage.js';
 import { stampStaffInstruction } from '../../domain/conversations/staff-instruction.rules.js';
 import { WhatsAppApiError } from '../../integrations/whatsapp/whatsapp.client.js';
-import { BotTurnService } from '../bot/bot-turn.service.js';
 import { TurnRegistry } from '../../domain/conversations/turn-registry.service.js';
 import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
 import { ConversationsService } from '../../domain/conversations/conversations.service.js';
@@ -26,12 +26,11 @@ export class ConversationActionsService {
   private readonly logger = new Logger(ConversationActionsService.name);
 
   constructor(
-    private readonly prisma: PrismaService,
     private readonly gateway: WhatsAppGateway,
     private readonly messenger: CustomerMessenger,
     private readonly machine: ConversationStateService,
     private readonly cancellation: TurnRegistry,
-    private readonly bot: BotTurnService,
+    private readonly bus: EventBus,
     private readonly conversations: ConversationsService,
     private readonly storage: ObjectStorage,
   ) {}
@@ -115,24 +114,16 @@ export class ConversationActionsService {
       },
       mediaKey,
     );
-    await this.prisma.conversation.update({
-      where: { id: conversation.id },
-      data: { status: 'staff_handling' },
-    });
+    await this.conversations.handOffToStaff(conversation.id);
     return this.conversations.toMessageDto(message);
   }
 
-  /** Explicit takeover (HITL-6): silences the bot without sending a message. */
+  /** Explicit takeover: silences the bot without sending a message. */
   async takeOver(conversationId: string): Promise<void> {
     this.cancellation.cancelPending(conversationId);
-    await this.prisma.conversation
-      .update({
-        where: { id: conversationId },
-        data: { status: 'staff_handling' },
-      })
-      .catch(() => {
-        throw domainError(404, 'conversation_not_found', 'השיחה לא נמצאה.');
-      });
+    await this.conversations.handOffToStaff(conversationId).catch(() => {
+      throw domainError(404, 'conversation_not_found', 'השיחה לא נמצאה.');
+    });
   }
 
   cancelBotTurn(conversationId: string): void {
@@ -166,28 +157,18 @@ export class ConversationActionsService {
         { senderType: 'staff', senderStaffId: staff.id },
       );
     }
-    await this.prisma.conversation.update({
-      where: { id: conversationId },
-      data: {
-        status: 'bot_active',
-        isStaffCalled: false,
-        staffCallReason: null,
-      },
-    });
-    if (dto.triggerTurn) {
-      void this.bot
-        .runLocked(conversation.id, conversation.customerId, { force: true })
-        .catch((error) =>
-          this.logger.error('bot turn on resume failed', error),
-        );
-    }
+    await this.conversations.handBackToBot(conversationId);
+    if (dto.triggerTurn)
+      await this.bus.publish('bot.turn-requested', {
+        conversationId: conversation.id,
+        customerId: conversation.customerId,
+        force: true,
+      });
   }
 
   /** Starts the bot's conversation with this customer over: NEW, nothing collected, no project attached. */
   async resetBot(conversationId: string): Promise<void> {
     this.cancellation.cancelPending(conversationId);
-    const { conversationLock } =
-      await import('../../platform/common/concurrency/keyed-lock.js');
     await conversationLock.runExclusive(conversationId, () =>
       this.machine.transition(conversationId, 'NEW', {
         actor: 'staff',

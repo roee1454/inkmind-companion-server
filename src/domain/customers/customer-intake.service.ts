@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { formatPhoneForDisplay } from '../../platform/common/phone/phone.js';
 import { sanitizeClientName } from '../../platform/common/text/sanitization.js';
 import type { Customer } from '../../generated/prisma/client.js';
 import { isUniqueViolation } from '../../platform/prisma/prisma-errors.js';
@@ -56,6 +57,31 @@ export class CustomerIntakeService {
       if (!isUniqueViolation(error)) throw error;
       return this.prisma.customer.findUniqueOrThrow({ where: { phone } });
     }
+  }
+
+  /**
+   * The customer staff name by phone, created when there is none. A name staff typed replaces one that
+   * is only the phone number.
+   */
+  async findOrCreateByPhone(phone: string, name?: string): Promise<Customer> {
+    const existing = await this.prisma.customer.findUnique({
+      where: { phone },
+    });
+    if (!existing)
+      return this.prisma.customer.create({
+        data: { phone, name: name || formatPhoneForDisplay(phone) },
+      });
+    if (
+      name &&
+      (!existing.name ||
+        existing.name === formatPhoneForDisplay(phone) ||
+        existing.name === phone)
+    )
+      return this.prisma.customer.update({
+        where: { id: existing.id },
+        data: { name },
+      });
+    return existing;
   }
 
   /** A name the customer introduced themselves with, unless it is a staff member's. Returns the name now on the record. */
