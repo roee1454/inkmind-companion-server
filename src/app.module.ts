@@ -16,7 +16,8 @@ import { StorageModule } from './platform/storage/storage.module.js';
 import { EventsModule } from './platform/events/events.module.js';
 import { EventsApiModule } from './platform/events/events-api.module.js';
 import { ConversationActionsModule } from './modules/conversation-actions/conversation-actions.module.js';
-import { WhatsAppWebhookModule } from './modules/whatsapp/whatsapp-webhook.module.js';
+import { ConversationTurnsModule } from './modules/conversation-turns/conversation-turns.module.js';
+import { WhatsAppWebhookModule } from './flows/whatsapp-webhook/whatsapp-webhook.module.js';
 import { ViewsModule } from './domain/views/views.module.js';
 import { ConversationsModule } from './domain/conversations/conversations.module.js';
 import { CustomersModule } from './domain/customers/customers.module.js';
@@ -63,6 +64,7 @@ import { WellKnownModule } from './platform/well-known/well-known.module.js';
     ViewsModule,
     GoogleSyncModule,
     WhatsAppWebhookModule,
+    ConversationTurnsModule,
     ConversationActionsModule,
     EventsApiModule,
     TimeBlocksModule,

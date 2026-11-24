@@ -39,3 +39,11 @@ Imports that break the order once files sit where this spec places them. Each on
 ## Behavior changes
 
 BC-003, BC-005
+
+## Done, and what differs from the plan above
+
+- Step 6f moved the flow to `src/flows/whatsapp-webhook`. The route is unchanged (the controller is excluded from the OpenAPI document, as before), so `openapi.json` did not change.
+- BC-003's third event is done: after a message is stored, `InboundMessageService` publishes `message.received` (`conversationId`, `customerId`, `wamid`, `botShouldAnswer`) and no longer imports the turn queue, the scheduler or the runner. `botShouldAnswer` is the webhook's own decision (the conversation is the bot's and no staff action is pending); the listener, `InboundTurnService`, aborts a running turn and schedules the debounced one, as the webhook did. It lives in `modules/conversation-turns` for now and becomes part of `flows/bot` when that flow moves, which is also when `BotTurnRunner` is deleted: the queue worker there still needs it.
+- The service (424 lines) is 168. The media half is `inbound-media.service.ts`; the `Customer`, `Conversation`, `Message` and `Appointment` writes are owner methods: `CustomerIntakeService.findOrCreate` and `.learnName` (new, in `customers`), `CustomerHealthService.fileSignedPhoto`, `ConversationsService.findOrCreateForCustomer`, `.setWhatsappWindow`, `.handOffToStaff`, `.reactivateBot`, `.setBotTurnPhase`, `MessagesService.recordDeliveryStatus`, and `AppointmentsService.attachMedia`. The status ranking moved down to `conversations` (`message-status.rules.ts`) with its test.
+- The signature check is `webhook-signature.guard.ts` (`createHmac` is not allowed in a `*.rules.ts`); it logs and answers 403 exactly as the controller did, before the body is read.
+- The module imports neither `bot` nor `conversation-turns`; `app.module.ts` imports `ConversationTurnsModule` directly for now, because the webhook used to pull it in.

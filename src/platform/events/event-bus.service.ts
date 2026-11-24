@@ -9,6 +9,13 @@ export interface AppEvents {
   'staff.deactivated': { staffId: string };
   'staff.password-set': { staffId: string };
   'appointment.changed': { appointmentId: string };
+  /** A customer's message was stored; `botShouldAnswer` says the conversation is the bot's, not staff's. */
+  'message.received': {
+    conversationId: string;
+    customerId: string;
+    wamid: string;
+    botShouldAnswer: boolean;
+  };
   /** Carries the slot because the row may already describe another time (a cancel that also moved it). */
   'appointment.slot-freed': {
     appointmentId: string;

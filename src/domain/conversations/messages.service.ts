@@ -1,3 +1,4 @@
+import { advancesStatus } from './message-status.rules.js';
 import { Injectable } from '@nestjs/common';
 import type { Message, Prisma } from '../../generated/prisma/client.js';
 import { EventsService } from '../../platform/events/events.service.js';
@@ -53,6 +54,28 @@ export class MessagesService {
     private readonly prisma: PrismaService,
     private readonly events: EventsService,
   ) {}
+
+  /** A delivery status from Meta for a message we sent; one that arrives out of order keeps the more advanced status. */
+  async recordDeliveryStatus(
+    whatsappMessageId: string,
+    update: {
+      status: 'sent' | 'delivered' | 'read' | 'failed';
+      errorDetail?: string;
+    },
+  ): Promise<void> {
+    const message = await this.prisma.message.findUnique({
+      where: { whatsappMessageId },
+    });
+    // A message we never stored (sent before this system existed) has nothing to update.
+    if (!message || !advancesStatus(message.status, update.status)) return;
+    await this.prisma.message.update({
+      where: { id: message.id },
+      data: {
+        status: update.status,
+        ...(update.errorDetail ? { errorDetail: update.errorDetail } : {}),
+      },
+    });
+  }
 
   /** Files the inspiration images a customer sent under the appointment they were sent for; ones already filed stay. */
   async attachToAppointment(

@@ -3,7 +3,6 @@ import {
   extensionFor,
   extractIntroducedName,
   notificationPreview,
-  STATUS_RANK,
   unixSecondsToDate,
 } from './inbound-media.rules.js';
 
@@ -57,14 +56,6 @@ describe('Deterministic media classification (inspiration vs. verification)', ()
     expect(
       determineMediaCategory('image', 'WANTS_TO_BOOK', 'העברתי את המקדמה'),
     ).toBe('verification');
-  });
-});
-
-describe('status ranking', () => {
-  it('lets a failure outrank every later delivery status', () => {
-    expect(STATUS_RANK.failed).toBeGreaterThan(STATUS_RANK.read);
-    expect(STATUS_RANK.read).toBeGreaterThan(STATUS_RANK.delivered);
-    expect(STATUS_RANK.delivered).toBeGreaterThan(STATUS_RANK.sent);
   });
 });
 

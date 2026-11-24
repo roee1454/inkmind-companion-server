@@ -1,3 +1,4 @@
+import { isUniqueViolation } from '../../platform/prisma/prisma-errors.js';
 import { Injectable } from '@nestjs/common';
 import { domainError } from '../../platform/common/errors/domain-error.js';
 import type { Conversation, Message } from '../../generated/prisma/client.js';
@@ -77,6 +78,70 @@ export class ConversationsService {
           stalledNudgeAt: at.toISOString(),
         },
       },
+    });
+  }
+
+  /** The customer's conversation, opened (in `NEW`, with the bot or staff answering by the studio's AI setting) when this is their first message. */
+  async findOrCreateForCustomer(input: {
+    customerId: string;
+    now: Date;
+    windowExpiresAt: Date;
+    aiEnabled: boolean;
+  }): Promise<Conversation> {
+    const existing = await this.findByCustomer(input.customerId);
+    if (existing) return existing;
+    try {
+      return await this.prisma.conversation.create({
+        data: {
+          customerId: input.customerId,
+          status: input.aiEnabled ? 'bot_active' : 'staff_handling',
+          state: 'NEW',
+          lastMessageAt: input.now,
+          whatsappWindowExpiresAt: input.windowExpiresAt,
+        },
+      });
+    } catch (error) {
+      // Two first messages of one new customer raced: the other one created it.
+      if (!isUniqueViolation(error)) throw error;
+      return this.prisma.conversation.findUniqueOrThrow({
+        where: { customerId: input.customerId },
+      });
+    }
+  }
+
+  /** The customer wrote: the 24-hour reply window of WhatsApp restarts. */
+  async setWhatsappWindow(
+    conversationId: string,
+    expiresAt: Date,
+  ): Promise<void> {
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: { whatsappWindowExpiresAt: expiresAt },
+    });
+  }
+
+  async handOffToStaff(conversationId: string): Promise<void> {
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: { status: 'staff_handling' },
+    });
+  }
+
+  async reactivateBot(conversationId: string): Promise<void> {
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: { status: 'bot_active' },
+    });
+  }
+
+  /** What the app shows while the bot's turn waits for more messages (`cooldown`) or runs (`typing`). */
+  async setBotTurnPhase(
+    conversationId: string,
+    botTurnPhase: 'cooldown' | 'typing',
+  ): Promise<void> {
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: { botTurnPhase },
     });
   }
 

@@ -7,12 +7,10 @@ const strip = (file) => file.replace(/\.spec\.ts$/, '.ts');
 
 // Single files that go somewhere other than their folder says.
 const FILES = {
-  'src/modules/whatsapp/whatsapp-webhook.module.ts': 'flows/whatsapp-webhook',
 };
 
 // First match wins.
 const PREFIXES = [
-  ['src/modules/whatsapp/webhook/', 'flows/whatsapp-webhook'],
   ['src/integrations/ai/', 'flows/bot'],
   ['src/modules/assistant/', 'flows/assistant'],
   ['src/modules/bot/', 'flows/bot'],

@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { isValidSignature } from './webhook-signature.js';
+import { isValidSignature } from './webhook-signature.guard.js';
 
 const APP_SECRET = 'test-app-secret';
 

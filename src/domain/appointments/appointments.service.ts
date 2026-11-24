@@ -121,6 +121,38 @@ export class AppointmentsService {
     return { projectId };
   }
 
+  /** A file the customer sent, kept on the appointment it is about: a payment receipt, a health declaration photo or a reference image. */
+  async attachMedia(
+    appointmentId: string,
+    target: 'receipt' | 'health_declaration' | 'reference',
+    url: string,
+  ): Promise<void> {
+    if (target === 'receipt') {
+      await this.prisma.appointment.update({
+        where: { id: appointmentId },
+        data: { paymentReceiptUrl: url },
+      });
+    } else if (target === 'health_declaration') {
+      await this.prisma.appointment.update({
+        where: { id: appointmentId },
+        data: { healthDeclarationUrl: url },
+      });
+    } else {
+      const row = await this.prisma.appointment.findUniqueOrThrow({
+        where: { id: appointmentId },
+        select: { referenceImages: true },
+      });
+      const current = Array.isArray(row.referenceImages)
+        ? (row.referenceImages as string[])
+        : [];
+      if (!current.includes(url))
+        await this.prisma.appointment.update({
+          where: { id: appointmentId },
+          data: { referenceImages: [...current, url] },
+        });
+    }
+  }
+
   /** A lifecycle message went out for the appointment: remembered so it never goes out twice. */
   async recordLifecycleSent(
     appointmentId: string,

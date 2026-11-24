@@ -1,15 +1,4 @@
-import type { ConversationState } from '../../../generated/prisma/enums.js';
-
-/**
- * Rank used to ignore out-of-order status webhooks (a `read` may arrive before its `delivered`).
- * `failed` outranks everything so a failure is never overwritten.
- */
-export const STATUS_RANK: Record<string, number> = {
-  sent: 1,
-  delivered: 2,
-  read: 3,
-  failed: 99,
-};
+import type { ConversationState } from '../../generated/prisma/enums.js';
 
 /**
  * Media classification: the funnel state is the primary signal. In AWAIT_PAYMENT (or for a document, or

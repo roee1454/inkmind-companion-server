@@ -4,6 +4,7 @@ import { SpeechToText } from '../../integrations/audio/groq-whisper.service.js';
 import { BotModule } from '../bot/bot.module.js';
 import { WhatsAppModule } from '../../domain/whatsapp/whatsapp.module.js';
 import { ConversationTurnQueue } from './conversation-turn.queue.js';
+import { InboundTurnService } from './inbound-turn.service.js';
 import { ConversationTurnWorker } from './conversation-turn.worker.js';
 
 /**
@@ -12,7 +13,11 @@ import { ConversationTurnWorker } from './conversation-turn.worker.js';
  */
 @Module({
   imports: [ConversationsModule, WhatsAppModule, BotModule],
-  providers: [SpeechToText, ConversationTurnQueue, ConversationTurnWorker],
-  exports: [ConversationTurnQueue],
+  providers: [
+    SpeechToText,
+    ConversationTurnQueue,
+    ConversationTurnWorker,
+    InboundTurnService,
+  ],
 })
 export class ConversationTurnsModule {}

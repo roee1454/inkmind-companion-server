@@ -6,6 +6,7 @@ import {
   Post,
   Query,
   Req,
+  UseGuards,
   BadRequestException,
   Header,
 } from '@nestjs/common';
@@ -13,12 +14,12 @@ import { ApiExcludeController } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { Logger } from '@nestjs/common';
-import { Public } from '../../../platform/common/auth/public.decorator.js';
-import { parseWebhookPayload } from '../../../integrations/whatsapp/webhook-parser.js';
-import { WhatsAppConfig } from '../../../domain/whatsapp/whatsapp-config.service.js';
-import { WhatsAppErrorLog } from '../../../domain/whatsapp/whatsapp-error-log.service.js';
+import { Public } from '../../platform/common/auth/public.decorator.js';
+import { parseWebhookPayload } from '../../integrations/whatsapp/webhook-parser.js';
+import { WhatsAppConfig } from '../../domain/whatsapp/whatsapp-config.service.js';
+import { WhatsAppErrorLog } from '../../domain/whatsapp/whatsapp-error-log.service.js';
 import { InboundMessageService } from './inbound-message.service.js';
-import { isValidSignature } from './webhook-signature.js';
+import { WebhookSignatureGuard } from './webhook-signature.guard.js';
 
 /**
  * Meta's WhatsApp Cloud API webhook: a stable public URL called by an external system, so it is not
@@ -59,27 +60,12 @@ export class WhatsAppWebhookController {
    */
   @Post()
   @HttpCode(200)
+  @UseGuards(WebhookSignatureGuard)
   @Header('Content-Type', 'text/plain')
   async receive(
     @Req() request: Request & { rawBody?: Buffer },
   ): Promise<string> {
     const raw = request.rawBody ?? Buffer.from('');
-    const signature = request.headers['x-hub-signature-256'];
-    const appSecret = this.config.settings()?.appSecret ?? '';
-    if (
-      !isValidSignature(
-        raw,
-        Array.isArray(signature) ? signature[0] : signature,
-        appSecret,
-      )
-    ) {
-      await this.errors.log(
-        'webhook_signature',
-        'Rejected inbound webhook: invalid or missing X-Hub-Signature-256.',
-      );
-      throw new ForbiddenException('Forbidden');
-    }
-
     let payload: unknown;
     try {
       payload = JSON.parse(raw.toString('utf8'));
