@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { domainError } from '../../platform/common/errors/domain-error.js';
 import type { Message } from '../../generated/prisma/client.js';
 import { EventsService } from '../../platform/events/events.service.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
+import {
+  PrismaService,
+  type Tx,
+} from '../../platform/prisma/prisma.service.js';
 import { ObjectStorage } from '../../platform/storage/object-storage.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import type {
@@ -25,6 +28,11 @@ export class ConversationsService {
     private readonly notifications: NotificationsService,
     private readonly events: EventsService,
   ) {}
+
+  /** Deletes the conversation with its messages (the database cascades them), inside the caller's transaction. */
+  async remove(tx: Tx, conversationId: string): Promise<void> {
+    await tx.conversation.delete({ where: { id: conversationId } });
+  }
 
   /** The project the bot is booking for. */
   async setActiveProject(

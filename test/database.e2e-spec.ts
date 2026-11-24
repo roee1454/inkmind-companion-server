@@ -1,4 +1,4 @@
-import { DatabaseService } from '../src/modules/database/database.service.js';
+import { DataDeletionService } from '../src/flows/data-deletion/data-deletion.service.js';
 import {
   makeAppointment,
   makeConversation,
@@ -325,7 +325,7 @@ describe('Database: deleting records (e2e)', () => {
       });
       // The pre-check runs with a "now" that no longer sees the appointment as upcoming; the
       // transaction's own check uses the same clock here, so only the real clock proves the rule.
-      const database = t.app.get(DatabaseService);
+      const database = t.app.get(DataDeletionService);
       const actor = {
         id: owner.staff.id,
         role: 'owner' as const,

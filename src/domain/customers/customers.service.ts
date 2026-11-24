@@ -8,7 +8,10 @@ import { toCanonicalE164Phone } from '../../platform/common/phone/phone.js';
 import { Prisma, type Customer } from '../../generated/prisma/client.js';
 import { EventsService } from '../../platform/events/events.service.js';
 import { isUniqueViolation } from '../../platform/prisma/prisma-errors.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
+import {
+  PrismaService,
+  type Tx,
+} from '../../platform/prisma/prisma.service.js';
 import { CustomerLifecycleService } from './customer-lifecycle.service.js';
 import type {
   CustomerDto,
@@ -40,6 +43,11 @@ const blank = (value: string | null | undefined): string | null =>
 
 @Injectable()
 export class CustomersService {
+  /** Deletes the customer; the database cascades their rows. The caller runs the appointment rules first, inside the same transaction. */
+  async remove(tx: Tx, customerId: string): Promise<void> {
+    await tx.customer.delete({ where: { id: customerId } });
+  }
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly lifecycle: CustomerLifecycleService,

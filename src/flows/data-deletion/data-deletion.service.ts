@@ -11,22 +11,23 @@ import {
   PrismaService,
   type Tx,
 } from '../../platform/prisma/prisma.service.js';
+import { ConversationsService } from '../../domain/conversations/conversations.service.js';
+import { CustomersService } from '../../domain/customers/customers.service.js';
 import { AppointmentWriter } from '../../domain/appointments/appointment-writer.service.js';
 import type {
   DeleteBlocker,
   DeleteImpactItem,
   DeleteImpactResult,
   DeleteResult,
-} from './database.dto.js';
+} from './data-deletion.dto.js';
 import { impactCountSql, planDeleteImpact } from './relation-graph.rules.js';
 import {
-  activeAppointments,
-  findBlockers,
   restrictedBlockers,
   type DeleteCollection,
   type DeleteTarget,
-} from './delete-blockers.js';
-import { findDeleteTarget } from './delete-target.finder.js';
+} from './delete-blockers.rules.js';
+import { DeleteBlockersService } from './delete-blockers.service.js';
+import { DeleteTargetService } from './delete-target.service.js';
 import { RelationSchemaService } from './relation-schema.service.js';
 
 /** Bookkeeping tables that never belong in a delete preview. */
@@ -47,14 +48,18 @@ class DeleteBlockedError extends Error {
  * preview covers them too.
  */
 @Injectable()
-export class DatabaseService {
-  private readonly logger = new Logger(DatabaseService.name);
+export class DataDeletionService {
+  private readonly logger = new Logger(DataDeletionService.name);
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly outbox: OutboxService,
     private readonly relations: RelationSchemaService,
     private readonly writer: AppointmentWriter,
+    private readonly customers: CustomersService,
+    private readonly conversations: ConversationsService,
+    private readonly blockers: DeleteBlockersService,
+    private readonly targets: DeleteTargetService,
     private readonly events: EventsService,
   ) {}
 
@@ -63,12 +68,12 @@ export class DatabaseService {
     actor: AuthUser,
     now = new Date(),
   ): Promise<DeleteImpactResult> {
-    const found = await findDeleteTarget(this.prisma, target);
+    const found = await this.targets.find(target);
     if (!found) return { status: 'not_found' };
     if (!this.canDelete(actor, target.collection, found.staffId))
       return { status: 'forbidden' };
     const items = await this.countImpact(this.prisma, target);
-    const blockers = await findBlockers(
+    const blockers = await this.blockers.find(
       this.prisma,
       actor,
       target,
@@ -90,7 +95,7 @@ export class DatabaseService {
     actor: AuthUser,
     now = new Date(),
   ): Promise<DeleteResult> {
-    const found = await findDeleteTarget(this.prisma, target);
+    const found = await this.targets.find(target);
     if (!found) return { status: 'not_found' };
     if (!this.canDelete(actor, target.collection, found.staffId))
       return { status: 'forbidden' };
@@ -99,7 +104,13 @@ export class DatabaseService {
     // also covers the race where an appointment is booked between this check and the delete.
     const impact = await this.countImpact(this.prisma, target);
     const [blocker] = [
-      ...(await findBlockers(this.prisma, actor, target, found.role, now)),
+      ...(await this.blockers.find(
+        this.prisma,
+        actor,
+        target,
+        found.role,
+        now,
+      )),
       ...restrictedBlockers(impact),
     ];
     if (blocker) return { status: 'blocked', blocker };
@@ -126,7 +137,6 @@ export class DatabaseService {
       }
       throw error;
     }
-    // P4 (bot): a bot turn still generating for this conversation or customer is aborted before the delete.
     // The outbox rows queued above (Google events to remove) are drained now; the runner retries what fails.
     await this.outbox.drain().catch(() => null);
     this.events.emit({ type: 'customer.updated', customerId: target.id });
@@ -137,7 +147,7 @@ export class DatabaseService {
     if (target.collection === 'appointments') {
       await this.writer.remove(tx, target.id);
     } else if (target.collection === 'customers') {
-      const active = await activeAppointments(tx, target.id, now);
+      const active = await this.blockers.activeAppointments(tx, target.id, now);
       if (active.length > 0)
         throw new DeleteBlockedError({
           code: 'active_appointments',
@@ -149,9 +159,9 @@ export class DatabaseService {
         where: { customerId: target.id },
       });
       await this.writer.prepareDelete(tx, appointments);
-      await tx.customer.delete({ where: { id: target.id } });
+      await this.customers.remove(tx, target.id);
     } else if (target.collection === 'conversations') {
-      await tx.conversation.delete({ where: { id: target.id } });
+      await this.conversations.remove(tx, target.id);
     }
   }
 

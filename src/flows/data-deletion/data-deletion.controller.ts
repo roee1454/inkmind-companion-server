@@ -9,19 +9,20 @@ import {
   DeleteResultDto,
   DeleteTargetDto,
   ImpactTargetDto,
-} from './database.dto.js';
-import type { DeleteImpactResult, DeleteResult } from './database.dto.js';
-import { DatabaseService } from './database.service.js';
+} from './data-deletion.dto.js';
+import type { DeleteImpactResult, DeleteResult } from './data-deletion.dto.js';
+import { DataDeletionService } from './data-deletion.service.js';
 
 @ApiTags('database')
 @ApiBearerAuth()
 @ApiProblems(401)
 @Controller('database')
-export class DatabaseController {
-  constructor(private readonly database: DatabaseService) {}
+export class DataDeletionController {
+  constructor(private readonly deletion: DataDeletionService) {}
 
   @Get('delete-impact')
   @ApiOperation({
+    operationId: 'DatabaseController_impact',
     summary: 'What deleting a record would take with it, and what blocks it',
     description:
       'Derived from the database foreign keys. Always answers 200: `status` says whether the record exists and may be deleted by the caller.',
@@ -31,12 +32,13 @@ export class DatabaseController {
     @Query() query: ImpactTargetDto,
     @CurrentUser() actor: AuthUser,
   ): Promise<DeleteImpactResult> {
-    return this.database.impact(query, actor);
+    return this.deletion.impact(query, actor);
   }
 
   @Post('delete')
   @HttpCode(200)
   @ApiOperation({
+    operationId: 'DatabaseController_delete',
     summary:
       'Delete a customer, appointment or conversation with everything that belongs to it',
     description:
@@ -47,6 +49,6 @@ export class DatabaseController {
     @Body() body: DeleteTargetDto,
     @CurrentUser() actor: AuthUser,
   ): Promise<DeleteResult> {
-    return this.database.delete(body, actor);
+    return this.deletion.delete(body, actor);
   }
 }

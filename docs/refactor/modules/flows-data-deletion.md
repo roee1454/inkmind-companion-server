@@ -36,3 +36,6 @@ BC-005, BC-007
 ## Done, and what differs from the plan above
 
 - `DeletionLog` is owned by `platform/history` (`recordDeletion`), because `staff` writes it too and `DatabaseService` does not delete staff. This flow calls `recordDeletion` and owns no table.
+- Step 6c moved the flow to `src/flows/data-deletion` (`data-deletion.module/controller/service/dto`). The controller class is `DataDeletionController`; it pins the old operation ids (`DatabaseController_impact`, `DatabaseController_delete`) and keeps the `database` tag and the two routes, so `openapi.json` did not change. The e2e test only changed the service it fetches.
+- `delete-blockers.ts` held the pure `restrictedBlockers` and two queries. The pure part is `delete-blockers.rules.ts` (with the target types); the queries are `DeleteBlockersService`, since a `*.rules.ts` may not read the database. `delete-target.finder.ts` became `DeleteTargetService`.
+- The two direct deletes are `CustomersService.remove(tx, id)` and `ConversationsService.remove(tx, id)`; the flow still runs `AppointmentWriter.prepareDelete` before a customer's delete, in the same transaction. The flow writes no table of its own (`recordDeletion` is `platform/history`).

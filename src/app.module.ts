@@ -20,7 +20,7 @@ import { WhatsAppWebhookModule } from './modules/whatsapp/whatsapp-webhook.modul
 import { ViewsModule } from './domain/views/views.module.js';
 import { ConversationsModule } from './domain/conversations/conversations.module.js';
 import { CustomersModule } from './domain/customers/customers.module.js';
-import { DatabaseModule } from './modules/database/database.module.js';
+import { DataDeletionModule } from './flows/data-deletion/data-deletion.module.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { LifecycleModule } from './modules/lifecycle/lifecycle.module.js';
 import { HealthDeclarationModule } from './modules/health-declaration/health-declaration.module.js';
@@ -58,7 +58,7 @@ import { WellKnownModule } from './platform/well-known/well-known.module.js';
     ProjectsModule,
     AppointmentsModule,
     PaymentsModule,
-    DatabaseModule,
+    DataDeletionModule,
     ConversationsModule,
     ViewsModule,
     GoogleSyncModule,
