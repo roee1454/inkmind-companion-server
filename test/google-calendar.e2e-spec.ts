@@ -1,7 +1,7 @@
 import { AppointmentAvailabilityService } from '../src/domain/appointments/appointment-availability.service.js';
 import { OutboxService } from '../src/platform/outbox/outbox.service.js';
 import { signOAuthState } from '../src/integrations/google-calendar/google-oauth-state.js';
-import { GoogleOutboxHandler } from '../src/modules/google-calendar/google-outbox.handler.js';
+import { GoogleOutboxWorker } from '../src/flows/google-sync/google-outbox.worker.js';
 import {
   makeAppointment,
   makeCustomer,
@@ -491,7 +491,7 @@ describe('Google Calendar (e2e)', () => {
     });
 
     it('treats a disconnected artist, a bad payload and an unknown kind as settled', async () => {
-      const handler = t.app.get(GoogleOutboxHandler);
+      const handler = t.app.get(GoogleOutboxWorker);
       expect(
         await handler.deleteEvent({
           appointmentId: 'x',

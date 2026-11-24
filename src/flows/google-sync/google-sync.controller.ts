@@ -19,12 +19,10 @@ import { ZodResponse } from 'nestjs-zod';
 import { type AuthUser } from '../../platform/common/auth/auth-user.js';
 import { CurrentUser } from '../../platform/common/auth/current-user.decorator.js';
 import { Public } from '../../platform/common/auth/public.decorator.js';
-import { domainError } from '../../platform/common/errors/domain-error.js';
 import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
 import type { Env } from '../../platform/config/env.schema.js';
 import { AppLinksService } from '../../platform/links/app-links.service.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { GoogleSyncResultDto } from './google-calendar.dto.js';
+import { GoogleSyncResultDto } from './google-sync.dto.js';
 import { GoogleCalendarApi } from '../../integrations/google-calendar/google-calendar.api.js';
 import { GoogleCredentialsService } from '../../domain/staff/google-credentials.service.js';
 import { verifyOAuthState } from '../../integrations/google-calendar/google-oauth-state.js';
@@ -41,7 +39,6 @@ export class GoogleCalendarController {
     private readonly credentials: GoogleCredentialsService,
     private readonly sync: GoogleSyncService,
     private readonly links: AppLinksService,
-    private readonly prisma: PrismaService,
   ) {}
 
   private secret(): string {
@@ -110,17 +107,7 @@ export class GoogleCalendarController {
   })
   @ApiProblems(404)
   @ZodResponse({ status: 200, type: GoogleSyncResultDto })
-  async retry(@Param('id') id: string): Promise<GoogleSyncResultDto> {
-    if (!(await this.prisma.appointment.count({ where: { id } })))
-      throw domainError(404, 'appointment_not_found', 'התור לא נמצא.');
-    await this.sync.push(id);
-    const row = await this.prisma.appointment.findUniqueOrThrow({
-      where: { id },
-      select: { googleSyncStatus: true },
-    });
-    return {
-      ok: row.googleSyncStatus === 'synced',
-      syncStatus: row.googleSyncStatus,
-    };
+  retry(@Param('id') id: string): Promise<GoogleSyncResultDto> {
+    return this.sync.retry(id);
   }
 }

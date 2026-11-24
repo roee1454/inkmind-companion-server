@@ -12,7 +12,6 @@ const FILES = {
 
 // First match wins.
 const PREFIXES = [
-  ['src/modules/google-calendar/', 'flows/google-sync'],
   ['src/modules/whatsapp/webhook/', 'flows/whatsapp-webhook'],
   ['src/integrations/ai/', 'flows/bot'],
   ['src/modules/assistant/', 'flows/assistant'],

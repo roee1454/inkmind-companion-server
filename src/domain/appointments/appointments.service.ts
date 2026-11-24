@@ -12,6 +12,7 @@ import {
   formatStudioTime,
 } from '../../platform/common/time/studio-time.js';
 import type { Prisma } from '../../generated/prisma/client.js';
+import type { GoogleSyncStatus } from '../../generated/prisma/enums.js';
 import { EventsService } from '../../platform/events/events.service.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -114,6 +115,20 @@ export class AppointmentsService {
     });
     this.events.emit({ type: 'appointment.updated', appointmentId });
     return { projectId };
+  }
+
+  /** What the Google sync learned: the event it made (or removed) and whether the push worked. */
+  async recordGoogleSync(
+    appointmentId: string,
+    result: {
+      googleSyncStatus: GoogleSyncStatus | null;
+      googleEventId?: string | null;
+    },
+  ): Promise<void> {
+    await this.prisma.appointment.update({
+      where: { id: appointmentId },
+      data: result,
+    });
   }
 
   async list(query: AppointmentsQueryDto): Promise<AppointmentDto[]> {

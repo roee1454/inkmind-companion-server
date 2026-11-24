@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { AppointmentsModule } from '../../domain/appointments/appointments.module.js';
 import { BotModule } from '../bot/bot.module.js';
 import { ConversationsModule } from '../../domain/conversations/conversations.module.js';
-import { GoogleCalendarModule } from '../google-calendar/google-calendar.module.js';
 import { SettingsModule } from '../../domain/settings/settings.module.js';
 import { WhatsAppModule } from '../../domain/whatsapp/whatsapp.module.js';
 import { AppointmentActionsController } from './appointment-actions.controller.js';
@@ -20,7 +19,6 @@ import { TemplateActionsService } from './template-actions.service.js';
 
 @Module({
   imports: [
-    GoogleCalendarModule,
     AppointmentsModule,
     BotModule,
     ConversationsModule,

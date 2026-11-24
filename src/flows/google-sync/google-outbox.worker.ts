@@ -15,7 +15,7 @@ const payloadSchema = z.object({
 
 /** Deleting an appointment removes its Google event, after the delete committed. Idempotent: Google's 404 and 410 count as done. */
 @Injectable()
-export class GoogleOutboxHandler implements OnModuleInit {
+export class GoogleOutboxWorker implements OnModuleInit {
   constructor(
     private readonly outbox: OutboxService,
     private readonly credentials: GoogleCredentialsService,

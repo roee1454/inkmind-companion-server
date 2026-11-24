@@ -12,7 +12,6 @@ import { AgentStatusController } from './agent-status.controller.js';
 import { AgentStatusService } from './agent-status.service.js';
 import { BotTurnService } from './bot-turn.service.js';
 import { Escalator } from './escalator.service.js';
-import { GoogleCalendarModule } from '../google-calendar/google-calendar.module.js';
 import { AnthropicModule } from '../../integrations/anthropic/anthropic.module.js';
 import { ProjectPromptContextLoader } from './project-prompt-context.service.js';
 import { StudioAgentConfigService } from './studio-agent-config.service.js';
@@ -28,7 +27,6 @@ import { BotToolsFactory } from './tools/bot-tools.factory.js';
     WaitlistModule,
     AnthropicModule,
     AppointmentsModule,
-    GoogleCalendarModule,
     ClosuresModule,
     ConversationsModule,
     PaymentsModule,

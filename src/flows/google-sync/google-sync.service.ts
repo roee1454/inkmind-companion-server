@@ -1,52 +1,20 @@
+import type { GoogleSyncStatus } from '../../generated/prisma/enums.js';
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
-import type {
-  Appointment,
-  Customer,
-  Payment,
-  Staff,
-} from '../../generated/prisma/client.js';
+import {
+  FALLBACK_NAME,
+  buildEventInput,
+  type SyncedAppointmentRow as Row,
+} from './google-event.mapper.js';
 import { EventBus } from '../../platform/events/event-bus.service.js';
+import { domainError } from '../../platform/common/errors/domain-error.js';
+import { AppointmentsService } from '../../domain/appointments/appointments.service.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { NotificationsService } from '../../domain/notifications/notifications.service.js';
-import {
-  GoogleCalendarApi,
-  type CalendarEventInput,
-} from '../../integrations/google-calendar/google-calendar.api.js';
+import { GoogleCalendarApi } from '../../integrations/google-calendar/google-calendar.api.js';
 import {
   GoogleCredentialsService,
   NotConnectedError,
 } from '../../domain/staff/google-credentials.service.js';
-
-type Row = Appointment & {
-  customer: Customer;
-  payments: Pick<Payment, 'id'>[];
-  staff: Staff | null;
-};
-
-const FALLBACK_NAME = 'לקוח';
-
-/** What the artist sees in their calendar. */
-export function buildEventInput(a: Row): CalendarEventInput {
-  const name = a.customer.name || a.customerNameOverride || FALLBACK_NAME;
-  const phone = a.customer.phone || a.customerPhoneOverride;
-  const durationMinutes = a.durationMinutes || 120;
-  const price = a.priceMax ?? a.priceMin;
-  const lines = [
-    phone ? `טלפון: ${phone}` : null,
-    a.tattooDescription ? `תיאור: ${a.tattooDescription}` : null,
-    price != null ? `מחיר: ${price} ₪` : null,
-    `משך: ${durationMinutes / 60} שעות`,
-    a.notes ? `הערות: ${a.notes}` : null,
-  ].filter((l): l is string => l !== null);
-  return {
-    title: `${name} — ${a.kind === 'consultation' ? 'פגישת סקיצה / ייעוץ' : 'תור קעקוע'}`,
-    startsAt: a.startTime.toISOString(),
-    endsAt: new Date(
-      a.startTime.getTime() + durationMinutes * 60_000,
-    ).toISOString(),
-    description: lines.join('\n'),
-  };
-}
 
 /**
  * Keeps the artist's Google calendar in step with the appointment: a confirmed appointment whose
@@ -63,6 +31,7 @@ export class GoogleSyncService implements OnModuleInit {
     private readonly credentials: GoogleCredentialsService,
     private readonly api: GoogleCalendarApi,
     private readonly notifications: NotificationsService,
+    private readonly appointments: AppointmentsService,
     private readonly bus: EventBus,
   ) {}
 
@@ -99,6 +68,25 @@ export class GoogleSyncService implements OnModuleInit {
     }
   }
 
+  /** The manual retry: pushes once more and reports how it ended. */
+  async retry(
+    appointmentId: string,
+  ): Promise<{ ok: boolean; syncStatus: GoogleSyncStatus | null }> {
+    if (
+      !(await this.prisma.appointment.count({ where: { id: appointmentId } }))
+    )
+      throw domainError(404, 'appointment_not_found', 'התור לא נמצא.');
+    await this.push(appointmentId);
+    const row = await this.prisma.appointment.findUniqueOrThrow({
+      where: { id: appointmentId },
+      select: { googleSyncStatus: true },
+    });
+    return {
+      ok: row.googleSyncStatus === 'synced',
+      syncStatus: row.googleSyncStatus,
+    };
+  }
+
   private async upsertEvent(a: Row, staffId: string): Promise<void> {
     const input = buildEventInput(a);
     try {
@@ -113,9 +101,9 @@ export class GoogleSyncService implements OnModuleInit {
         }
       }
       eventId ??= await this.api.insertEvent(accessToken, calendarId, input);
-      await this.prisma.appointment.update({
-        where: { id: a.id },
-        data: { googleEventId: eventId, googleSyncStatus: 'synced' },
+      await this.appointments.recordGoogleSync(a.id, {
+        googleEventId: eventId,
+        googleSyncStatus: 'synced',
       });
     } catch (error) {
       await this.failed(a, error);
@@ -125,11 +113,8 @@ export class GoogleSyncService implements OnModuleInit {
   /** The failure is visible on the appointment and to staff, not only in a log. */
   private async failed(a: Row, error: unknown): Promise<void> {
     this.logger.error(`Google sync of ${a.id} failed: ${String(error)}`);
-    await this.prisma.appointment
-      .update({
-        where: { id: a.id },
-        data: { googleSyncStatus: 'push_failed' },
-      })
+    await this.appointments
+      .recordGoogleSync(a.id, { googleSyncStatus: 'push_failed' })
       .catch(() => null);
     const who = a.customer.name || a.customerNameOverride || FALLBACK_NAME;
     const notConnected =
@@ -161,9 +146,9 @@ export class GoogleSyncService implements OnModuleInit {
         `deleting the Google event of ${a.id} failed: ${String(error)}`,
       );
     }
-    await this.prisma.appointment.update({
-      where: { id: a.id },
-      data: { googleEventId: null, googleSyncStatus: null },
+    await this.appointments.recordGoogleSync(a.id, {
+      googleEventId: null,
+      googleSyncStatus: null,
     });
   }
 
@@ -199,9 +184,9 @@ export class GoogleSyncService implements OnModuleInit {
           `removing the Google event of ${row.id} on disconnect failed: ${String(error)}`,
         );
       }
-      await this.prisma.appointment.update({
-        where: { id: row.id },
-        data: { googleEventId: null, googleSyncStatus: null },
+      await this.appointments.recordGoogleSync(row.id, {
+        googleEventId: null,
+        googleSyncStatus: null,
       });
     }
   }
