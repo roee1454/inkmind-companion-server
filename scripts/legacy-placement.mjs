@@ -10,11 +10,7 @@ const FILES = {
 };
 
 // First match wins.
-const PREFIXES = [
-  ['src/integrations/ai/', 'flows/bot'],
-  ['src/modules/bot/', 'flows/bot'],
-  ['src/modules/conversation-turns/', 'flows/bot'],
-];
+const PREFIXES = [];
 
 /** `domain/<m>`, `flows/<m>`, `platform/<part>`, `integrations/<m>` or `bootstrap`. */
 export function placementOf(file) {

@@ -16,11 +16,11 @@
 
 Imports that break the order once files sit where this spec places them. Each one is fixed by an item in "Moves and deletions" (a pure rule moving down, a method on the owner, or an event):
 
-| File | Imports | Rule broken |
-|---|---|---|
-| `bot/bot.module.ts` | `google-calendar/google-calendar.module.ts` | flow imports a flow |
-| `bot/tools/bot-tools.factory.ts` | `google-calendar/google-sync.service.ts` | flow imports a flow |
-| `bot/tools/tool-context.ts` | `google-calendar/google-sync.service.ts` | flow imports a flow |
+| File                             | Imports                                     | Rule broken         |
+| -------------------------------- | ------------------------------------------- | ------------------- |
+| `bot/bot.module.ts`              | `google-calendar/google-calendar.module.ts` | flow imports a flow |
+| `bot/tools/bot-tools.factory.ts` | `google-calendar/google-sync.service.ts`    | flow imports a flow |
+| `bot/tools/tool-context.ts`      | `google-calendar/google-sync.service.ts`    | flow imports a flow |
 
 ## Proposed
 
@@ -36,16 +36,31 @@ Imports that break the order once files sit where this spec places them. Each on
 
 ## Moves and deletions
 
-| Item | Type |
-|---|---|
-| `bot-appointments.service` leaves for `appointments`; `inquiry-project.service` for `projects`; `ModelProvider` for `integrations/anthropic` | preserving |
-| `google-busy.port.ts` and `BotTurnRunner` deleted: the webhook no longer calls the bot; it emits an event and the bot listens | BC-003 |
+| Item                                                                                                                                                                                                    | Type       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `bot-appointments.service` leaves for `appointments`; `inquiry-project.service` for `projects`; `ModelProvider` for `integrations/anthropic`                                                            | preserving |
+| `google-busy.port.ts` and `BotTurnRunner` deleted: the webhook no longer calls the bot; it emits an event and the bot listens                                                                           | BC-003     |
 | `platform/common/concurrency/debounce-scheduler.spec.ts` imports the bot's `INBOUND_MESSAGE_DEBOUNCE_MS`; when the turn files move it must use a constant of its own, or `platform-is-the-bottom` fails | preserving |
-| `TurnStateModule` deleted (done in step 3): the debounce scheduler and the turn registry both live in `conversations`, see its page | preserving |
-| The 5 `*.tools.ts` files and the turn worker that use Prisma call domain services instead (the assistant has 10 more, see its page) | BC-005 |
-| Studio knowledge leaves `integrations/ai` (state prompts, fact guards, address text, settings config) and lands here | preserving |
-| All other `bot` writes to `Conversation` (5), `Project`, `WaitlistEntry`, `Message` go through the owners | BC-005 |
+| `TurnStateModule` deleted (done in step 3): the debounce scheduler and the turn registry both live in `conversations`, see its page                                                                     | preserving |
+| The 5 `*.tools.ts` files and the turn worker that use Prisma call domain services instead (the assistant has 10 more, see its page)                                                                     | BC-005     |
+| Studio knowledge leaves `integrations/ai` (state prompts, fact guards, address text, settings config) and lands here                                                                                    | preserving |
+| All other `bot` writes to `Conversation` (5), `Project`, `WaitlistEntry`, `Message` go through the owners                                                                                               | BC-005     |
 
 ## Behavior changes
 
 BC-003, BC-005
+
+## Done, and what differs from the plan above
+
+- `modules/bot`, `modules/conversation-turns` and `integrations/ai` are gone; everything is in `flows/bot` and `BotModule` is the only module (the turn queue, worker and `message.received` listener are part of it, and `app.module.ts` imports it).
+- `BotTurnRunner` and `TurnStateModule` are deleted: `BotTurnTrigger` listens to `message.received` (debounce, queue) and to `bot.turn-requested` (run now) and calls `BotTurnService` directly. The old `InboundTurnService` and the listener in `BotTurnService` are one file.
+- `bot-turn.service.ts` (415 lines) is split by responsibility: `BotTurnLoader` (what a turn reads), `bot-turn-prompt.rules.ts` (what the model is told), `BotGeneration` (the model call and the tool gating per step), `BotTurnDelivery` (the stale check, the send, marking the message answered), and `bot-turn.rules.ts` (the debounce, the gates and the stale check as pure functions). `BotTurnService.run` keeps the order of the steps.
+- No tool and no worker uses Prisma. Writes go through owners: `ConversationsService.escalate` (the five escalation writes, including the escalator), `markProcessed`, `setBotTurnPhase(id, null)`, `find`, `MessagesService.setTranscript`. A tool that must move the appointment and the conversation together calls `ctx.inTransaction`, which the tool set implements; the tools never see `PrismaService`.
+- Reads are two flow-local services (`BotConversationReads`, `BotStudioReads`), as in the assistant flow, plus `WaitlistService.watchingFor`. `booking-scope.finder.ts` became methods of `BotStudioReads`.
+- Pure files got role suffixes: the prompts, the datetime resolver, `fact-guards`, `booking-scope`, `bot-config` and the history and reply cleanup are `*.rules.ts`. `escalation.ts` is a function of `escalator.service.ts` (it reads the AI SDK and Prisma error classes, so it cannot be a rule). `deterministic-send` and the tool context are one file, `tools/bot-tool.tools.ts`.
+- `creation.tools.ts` (331 lines) lost `confirm_booking_final` to `confirmation.tools.ts` and the hold-request derivation to `booking-scope.rules.ts` (`resolveBookingType`, `holdDurationHours`, `holdKind`, `holdDescription`, with new unit tests).
+- `BotToolsFactory` is now `BotToolsService`: rule 13 flags the name `Factory`, and the only test helper that names it changed its import and the identifier.
+- `debounce-scheduler.spec.ts` has a constant of its own; the bot's 10 seconds is asserted in `bot-turn.rules.spec.ts`.
+- The files are flat in `flows/bot` (plus `prompts/`, `datetime/`, `tools/`), not in a `turn/` folder: the turn files are prefixed `bot-turn`, and the page's scheduler is `BotTurnScheduler` in `conversations`.
+- Class names that tests resolve or that name routes (`BotTurnService`, `StudioAgentConfigService`, `ProjectPromptContextLoader`, `ConversationTurnQueue`, `AgentStatusController`, `AgentStatusService` and the status DTOs) are unchanged, so `openapi.json` is byte-identical. The glossary's "agent" is still in those names and in the `agent-timing` log tag; renaming them is a route-visible change for a later BC.
+- Still over 300 lines: `datetime/date-resolution-engine.rules.ts` (482, pure; not split because nothing in the page asks for it).

@@ -163,14 +163,48 @@ export class ConversationsService {
     });
   }
 
-  /** What the app shows while the bot's turn waits for more messages (`cooldown`) or runs (`typing`). */
+  /** What the app shows while the bot's turn waits for more messages (`cooldown`) or runs (`typing`); null once it is over. */
   async setBotTurnPhase(
     conversationId: string,
-    botTurnPhase: 'cooldown' | 'typing',
+    botTurnPhase: 'cooldown' | 'typing' | null,
   ): Promise<void> {
     await this.prisma.conversation.update({
       where: { id: conversationId },
       data: { botTurnPhase },
+    });
+  }
+
+  /** The bot called staff, or a turn failed: a person answers from here, and `reason` says why. */
+  async escalate(
+    conversationId: string,
+    reason: string,
+    activeProjectId?: string,
+  ): Promise<void> {
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: {
+        status: 'escalated',
+        isStaffCalled: true,
+        staffCallReason: reason,
+        ...(activeProjectId ? { activeProjectId } : {}),
+      },
+    });
+  }
+
+  /** The newest inbound message the bot has answered, so a repeated turn for it is skipped. */
+  async markProcessed(
+    conversationId: string,
+    messageId: string,
+  ): Promise<void> {
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: { lastProcessedMessageId: messageId },
+    });
+  }
+
+  find(conversationId: string): Promise<Conversation | null> {
+    return this.prisma.conversation.findUnique({
+      where: { id: conversationId },
     });
   }
 

@@ -1,10 +1,10 @@
-import { BotToolsFactory } from '../../src/modules/bot/tools/bot-tools.factory.js';
-import { StudioAgentConfigService } from '../../src/modules/bot/studio-agent-config.service.js';
+import { BotToolsService } from '../../src/flows/bot/bot-tools.service.js';
+import { StudioAgentConfigService } from '../../src/flows/bot/bot-config.service.js';
 import type { TestApp } from './test-app.js';
 
 /** Calls one of the bot's tools directly, the way a model turn would, over the real services and database. */
 export function botTools(t: TestApp) {
-  const factory = t.app.get(BotToolsFactory);
+  const factory = t.app.get(BotToolsService);
   const config = t.app.get(StudioAgentConfigService);
   return {
     async run(

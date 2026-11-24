@@ -56,6 +56,11 @@ export class MessagesService {
     private readonly events: EventsService,
   ) {}
 
+  /** The text of a voice note, once transcribed. */
+  async setTranscript(id: string, body: string): Promise<void> {
+    await this.prisma.message.update({ where: { id }, data: { body } });
+  }
+
   /** Staff tagged a file as an inspiration image or a payment receipt. 404 when the message is gone. */
   async setMediaCategory(
     messageId: string,

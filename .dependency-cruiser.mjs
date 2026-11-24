@@ -55,7 +55,7 @@ export default {
     },
     ...enforced(
       'integrations-know-no-studio',
-      'integrations/ are vendor clients: they import no domain or flow (rulebook 1). integrations/ai is bot logic until it is dissolved.',
+      'integrations/ are vendor clients: they import no domain or flow (rulebook 1).',
       { path: '^src/integrations/' },
       { path: '^src/(domain|flows)/' },
     ),

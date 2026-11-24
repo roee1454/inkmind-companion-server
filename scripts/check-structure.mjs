@@ -396,7 +396,7 @@ function measure() {
   ).length;
   const noSuffix = found('role-suffix').length;
   const rows = [
-    ['Modules in src/modules', 31, fs.readdirSync('src/modules').length],
+    ['Modules in src/modules', 31, fs.existsSync('src/modules') ? fs.readdirSync('src/modules').length : 0],
     ["Mutual import pairs between today's domain modules", 7, mutual.length],
     ['Write calls into a table another module owns', 85, writes.length],
     ["Reads of another module's table", 175, reads],

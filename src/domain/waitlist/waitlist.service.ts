@@ -45,6 +45,13 @@ export class WaitlistService {
     });
   }
 
+  /** The customer's open request to be moved up from this appointment, if any. */
+  watchingFor(customerId: string, currentAppointmentId: string) {
+    return this.prisma.waitlistEntry.findFirst({
+      where: { customerId, currentAppointmentId, status: 'watching' },
+    });
+  }
+
   /** Entries still watching with no offer in flight that would take a slot of this artist, oldest first. */
   watchingForArtist(staffId: string) {
     return this.prisma.waitlistEntry.findMany({
