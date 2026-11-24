@@ -1,0 +1,23 @@
+### google-calendar
+
+### Try again to push an appointment to the artist’s Google calendar
+POST {{host}}/appointments/{{appointmentId}}/google-sync
+Authorization: Bearer {{token}}
+
+### Who has connected a Google calendar
+GET {{host}}/google-calendar/connections
+Authorization: Bearer {{token}}
+
+### Google OAuth callback (registered in Google Cloud Console; not for the app to call)
+GET {{host}}/google-calendar/oauth/callback?code=&state=&error=
+Authorization: Bearer {{token}}
+
+### Disconnect: the events the studio made leave the calendar and the grant is revoked
+DELETE {{host}}/staff/{{staffId}}/google-calendar
+Authorization: Bearer {{token}}
+
+### Start connecting a Google calendar
+# Returns the Google consent URL for the app to open in the browser. 503 while Google is not configured on the server.
+POST {{host}}/staff/{{staffId}}/google-calendar/connect
+Authorization: Bearer {{token}}
+

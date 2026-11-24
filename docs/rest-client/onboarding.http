@@ -1,0 +1,22 @@
+### onboarding
+
+### checklist
+GET {{host}}/onboarding/checklist
+Authorization: Bearer {{token}}
+
+### dismiss card
+POST {{host}}/onboarding/checklist/dismiss
+Authorization: Bearer {{token}}
+
+### dismiss item
+POST {{host}}/onboarding/checklist/items/{{itemId}}/dismiss
+Authorization: Bearer {{token}}
+
+### complete
+POST {{host}}/onboarding/complete
+Authorization: Bearer {{token}}
+
+### gaps
+GET {{host}}/onboarding/gaps
+Authorization: Bearer {{token}}
+

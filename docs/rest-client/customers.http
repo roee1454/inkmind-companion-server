@@ -1,0 +1,33 @@
+### customers
+
+### Customers the signed-in member may see (admins: all; artists: their own conversations and appointments)
+# optional query: q, sort, updatedSince, limit, cursor
+GET {{host}}/customers
+Authorization: Bearer {{token}}
+
+### create
+# optional fields: name, email, source, isVip, healthDeclarationSigned, healthDeclarationDate, healthDeclarationUrl, allergies, medicalNotes, healthDeclarationAnswers
+POST {{host}}/customers
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "phone": "0501234567"
+}
+
+### get
+GET {{host}}/customers/{{customerId}}
+Authorization: Bearer {{token}}
+
+### update
+# optional fields: phone, name, email, source, isVip, healthDeclarationSigned, healthDeclarationDate, healthDeclarationUrl, allergies, medicalNotes, healthDeclarationAnswers
+PATCH {{host}}/customers/{{customerId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### The customer card: the customer's projects and money
+GET {{host}}/customers/{{customerId}}/overview
+Authorization: Bearer {{token}}
+

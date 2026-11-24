@@ -1,0 +1,61 @@
+### assistant
+
+### Open or close editing of a proposed action, optionally replacing its arguments
+# optional fields: args
+PATCH {{host}}/assistant/actions/{{actionId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "editing": false
+}
+
+### Approve and run a proposed action, as the person approving
+# The undo window is five minutes. When the change itself fails (the slot is taken) the action stays pending and the problem says why.
+POST {{host}}/assistant/actions/{{actionId}}/approve
+Authorization: Bearer {{token}}
+
+### Dismiss a proposed action
+POST {{host}}/assistant/actions/{{actionId}}/cancel
+Authorization: Bearer {{token}}
+
+### Take back an action within its undo window
+# Marks it cancelled; there is no inverse mutation (a sent message cannot be unsent).
+POST {{host}}/assistant/actions/{{actionId}}/undo
+Authorization: Bearer {{token}}
+
+### The signed-in person's assistant chats, latest first
+GET {{host}}/assistant/conversations
+Authorization: Bearer {{token}}
+
+### Start a chat
+# Only the latest 30 chats are kept; older ones are deleted with their messages.
+POST {{host}}/assistant/conversations
+Authorization: Bearer {{token}}
+
+### Actions waiting for approval across all of the person’s chats
+GET {{host}}/assistant/conversations/pending-actions-count
+Authorization: Bearer {{token}}
+
+### Delete a chat with its messages and actions
+DELETE {{host}}/assistant/conversations/{{conversationId}}
+Authorization: Bearer {{token}}
+
+### A chat with its messages and actions, oldest first
+GET {{host}}/assistant/conversations/{{conversationId}}
+Authorization: Bearer {{token}}
+
+### Say something to the assistant
+# Returns its answer and the actions it proposed. Nothing is changed until an action is approved.
+POST {{host}}/assistant/conversations/{{conversationId}}/messages
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "text": "string"
+}
+
+### Mark the chat as read
+POST {{host}}/assistant/conversations/{{conversationId}}/read
+Authorization: Bearer {{token}}
+

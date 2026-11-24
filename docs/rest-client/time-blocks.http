@@ -1,0 +1,24 @@
+### time-blocks
+
+### Blocked time, soonest first; filter by artist and by overlap with a range
+# optional query: staffId, from, to
+GET {{host}}/time-blocks
+Authorization: Bearer {{token}}
+
+### Block an artist’s time (reserve duty, vacation, a meeting)
+# Slots inside it stop being offered. Appointments already there are not moved: `conflictingAppointments` counts them.
+# optional fields: reason
+POST {{host}}/time-blocks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "staffId": "string",
+  "startTime": "2026-12-01T10:00:00.000Z",
+  "endTime": "2026-12-01T10:00:00.000Z"
+}
+
+### remove
+DELETE {{host}}/time-blocks/{{timeBlockId}}
+Authorization: Bearer {{token}}
+

@@ -1,0 +1,18 @@
+### database
+
+### Delete a customer, appointment or conversation with everything that belongs to it
+# Always answers 200 with a typed `status`; a refusal carries its `blocker`. Staff members are deleted through `DELETE /staff/{id}`.
+POST {{host}}/database/delete
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "collection": "customers",
+  "id": "string"
+}
+
+### What deleting a record would take with it, and what blocks it
+# Derived from the database foreign keys. Always answers 200: `status` says whether the record exists and may be deleted by the caller.
+GET {{host}}/database/delete-impact?collection=&id=
+Authorization: Bearer {{token}}
+

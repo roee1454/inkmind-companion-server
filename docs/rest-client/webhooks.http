@@ -1,0 +1,9 @@
+### webhooks
+
+### Liveness ping for the form script
+GET {{host}}/webhooks/health-declaration
+
+### A submitted health declaration
+# Header `x-webhook-secret`, `x-health-webhook-secret` or `Authorization: Bearer`. Any shape of form answers is accepted; the name and phone fields are found by their labels.
+POST {{host}}/webhooks/health-declaration
+

@@ -1,0 +1,98 @@
+### conversation-actions
+
+### Tag a message's file as an inspiration image or a receipt
+PATCH {{host}}/conversations/messages/{{messageId}}/media-category
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "category": "inspiration"
+}
+
+### Open a conversation with a customer through an approved template
+# An existing customer or a phone number (a customer is created when there is none). The way to write first, outside the 24-hour window.
+# optional fields: languageCode, parameters, renderedBody, customerId, phone, customerName, initialStatus
+POST {{host}}/conversations/start-with-template
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "templateName": "string"
+}
+
+### The appointment behind the pricing and deposit cards
+# What is being priced or approved, so staff never approves blind.
+GET {{host}}/conversations/{{conversationId}}/active-appointment
+Authorization: Bearer {{token}}
+
+### Confirm the appointment by hand and tell the customer
+POST {{host}}/conversations/{{conversationId}}/booking/confirm
+Authorization: Bearer {{token}}
+
+### Stop a pending or running bot turn, leaving the conversation as it is
+POST {{host}}/conversations/{{conversationId}}/cancel-bot-turn
+Authorization: Bearer {{token}}
+
+### Confirm a cancellation the customer asked for
+# Cancels the appointment, reopens booking (COLLECTING_INFO) and tells the customer.
+# optional fields: appointmentId
+POST {{host}}/conversations/{{conversationId}}/cancellation/confirm
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### Confirm the deposit was received
+# Records the deposit, confirms the appointment, sends the customer the booking summary and moves the conversation to AWAITING_APPOINTMENT.
+POST {{host}}/conversations/{{conversationId}}/deposit/confirm
+Authorization: Bearer {{token}}
+
+### Confirm the health declaration
+# A free sketch is booked; anything else goes on to the deposit step.
+POST {{host}}/conversations/{{conversationId}}/health-declaration/confirm
+Authorization: Bearer {{token}}
+
+### Send the health declaration link again
+POST {{host}}/conversations/{{conversationId}}/health-declaration/resend
+Authorization: Bearer {{token}}
+
+### Send a staff message (text or a file) and take the conversation over
+# Cancels a pending bot turn and sets the conversation to staff handling. 409 `whatsapp_window_closed` after 24 hours without a customer message: use a template.
+# optional fields: body, replyToWamid, mediaData
+POST {{host}}/conversations/{{conversationId}}/messages
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### The payment screenshot was unreadable: ask for a new one
+POST {{host}}/conversations/{{conversationId}}/receipt/reject
+Authorization: Bearer {{token}}
+
+### Start the bot's conversation with this customer over (state NEW, nothing collected)
+POST {{host}}/conversations/{{conversationId}}/reset-bot
+Authorization: Bearer {{token}}
+
+### Hand the conversation back to the bot
+# Optionally with an instruction only the bot sees, and optionally running a turn now (needs the 24-hour window open).
+# optional fields: instruction, triggerTurn
+POST {{host}}/conversations/{{conversationId}}/resume-bot
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### Silence the bot without sending a message
+POST {{host}}/conversations/{{conversationId}}/take-over
+Authorization: Bearer {{token}}
+
+### Send an approved WhatsApp template to the conversation
+# optional fields: languageCode, parameters, renderedBody
+POST {{host}}/conversations/{{conversationId}}/template
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "templateName": "string"
+}
+

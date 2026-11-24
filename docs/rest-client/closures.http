@@ -1,0 +1,58 @@
+### closures
+
+### list
+GET {{host}}/closures
+Authorization: Bearer {{token}}
+
+### Set one reason on several closures
+PATCH {{host}}/closures
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "ids": [
+    "string"
+  ],
+  "reason": "string"
+}
+
+### create
+# optional fields: reason, isRecurring, source
+POST {{host}}/closures
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "date": "string"
+}
+
+### Create many closures in one transaction; ones that already exist are skipped
+POST {{host}}/closures/batch
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "items": [
+    {
+      "date": "string"
+    }
+  ]
+}
+
+### Jewish holidays for the next ten years (Hebcal.com, CC BY: credit it where shown)
+# optional query: includeMinor
+GET {{host}}/closures/holidays
+Authorization: Bearer {{token}}
+
+### remove
+DELETE {{host}}/closures/{{closureId}}
+Authorization: Bearer {{token}}
+
+### update
+# optional fields: date, reason
+PATCH {{host}}/closures/{{closureId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+

@@ -1,0 +1,48 @@
+### projects
+
+### Split an appointment out into a new project of its own
+POST {{host}}/projects/from-appointment/{{appointmentId}}
+Authorization: Bearer {{token}}
+
+### A customer's projects that are neither completed nor lost
+GET {{host}}/projects/open?customerId=
+Authorization: Bearer {{token}}
+
+### The leads board: every project the viewer may see, plus customers who never asked to book
+GET {{host}}/projects/pipeline
+Authorization: Bearer {{token}}
+
+### details
+GET {{host}}/projects/{{projectId}}
+Authorization: Bearer {{token}}
+
+### Name, quote and session estimate; the stage stays
+# optional fields: title, quoteMin, quoteMax, estimatedSessions
+PATCH {{host}}/projects/{{projectId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### File an appointment under this project (it must be the customer's)
+PUT {{host}}/projects/{{projectId}}/appointments/{{appointmentId}}
+Authorization: Bearer {{token}}
+
+### Mark the project completed by hand (closing its last session does this too)
+POST {{host}}/projects/{{projectId}}/complete
+Authorization: Bearer {{token}}
+
+### Mark the project as lost, with a reason
+# optional fields: note
+POST {{host}}/projects/{{projectId}}/lost
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "reason": "price"
+}
+
+### Undo "lost" or "completed"
+POST {{host}}/projects/{{projectId}}/reopen
+Authorization: Bearer {{token}}
+

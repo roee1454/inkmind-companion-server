@@ -1,0 +1,25 @@
+### payments
+
+### Close a tattoo session: final price (or no charge) and the payments taken, in one step
+# The only way a session or touch-up becomes completed. Returns the project finance after closing.
+# optional fields: note
+POST {{host}}/appointments/{{appointmentId}}/close-session
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "finalPrice": 1,
+  "chargeWaived": false,
+  "payments": [
+    {
+      "method": "bit",
+      "amount": 1
+    }
+  ],
+  "completesProject": false
+}
+
+### A project's appointments, payments and balance
+GET {{host}}/projects/{{projectId}}/finance
+Authorization: Bearer {{token}}
+

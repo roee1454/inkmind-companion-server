@@ -1,0 +1,6 @@
+### leads
+
+### The whole board at once (not paged: it is drawn as columns)
+GET {{host}}/leads
+Authorization: Bearer {{token}}
+

@@ -1,0 +1,25 @@
+### devices
+
+### register
+# optional fields: p256dh, auth, userAgent
+POST {{host}}/devices
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "platform": "web_push",
+  "token": "string"
+}
+
+### test
+POST {{host}}/devices/test
+Authorization: Bearer {{token}}
+
+### vapid key
+GET {{host}}/devices/vapid-key
+Authorization: Bearer {{token}}
+
+### unregister
+DELETE {{host}}/devices/{{deviceId}}
+Authorization: Bearer {{token}}
+

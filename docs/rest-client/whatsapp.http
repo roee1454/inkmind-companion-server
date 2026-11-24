@@ -1,0 +1,22 @@
+### whatsapp
+
+### status
+GET {{host}}/whatsapp/connection-status
+Authorization: Bearer {{token}}
+
+### error log
+GET {{host}}/whatsapp/error-log
+Authorization: Bearer {{token}}
+
+### settings
+GET {{host}}/whatsapp/settings
+Authorization: Bearer {{token}}
+
+### Approved Meta templates (the studio's own, not Meta samples)
+GET {{host}}/whatsapp/templates
+Authorization: Bearer {{token}}
+
+### test connection
+POST {{host}}/whatsapp/test-connection
+Authorization: Bearer {{token}}
+

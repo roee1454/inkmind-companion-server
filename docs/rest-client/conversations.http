@@ -1,0 +1,28 @@
+### conversations
+
+### list
+GET {{host}}/conversations
+Authorization: Bearer {{token}}
+
+### unseen count
+GET {{host}}/conversations/unseen-count
+Authorization: Bearer {{token}}
+
+### messages
+# optional query: limit, before
+GET {{host}}/conversations/{{conversationId}}/messages
+Authorization: Bearer {{token}}
+
+### The customer's active piece, for the conversation header
+# The open project with the soonest upcoming appointment, else the one whose stage moved last; null when there is none.
+GET {{host}}/conversations/{{conversationId}}/project
+Authorization: Bearer {{token}}
+
+### seen
+POST {{host}}/conversations/{{conversationId}}/seen
+Authorization: Bearer {{token}}
+
+### media
+GET {{host}}/messages/{{messageId}}/media
+Authorization: Bearer {{token}}
+

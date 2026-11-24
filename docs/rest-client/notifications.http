@@ -1,0 +1,32 @@
+### notifications
+
+### list
+# optional query: kind, limit, cursor
+GET {{host}}/notifications
+Authorization: Bearer {{token}}
+
+### Delete: some by id, all of one kind, or everything (`{"all": true}`). Exactly one selector is required.
+# optional fields: ids, kind, all
+POST {{host}}/notifications/delete
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### Mark read: some by id, all of one kind, or everything (`{"all": true}`). Exactly one selector is required.
+# optional fields: ids, kind, all
+POST {{host}}/notifications/read
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### unread count
+# optional query: kind
+GET {{host}}/notifications/unread-count
+Authorization: Bearer {{token}}
+
+### remove one
+DELETE {{host}}/notifications/{{notificationId}}
+Authorization: Bearer {{token}}
+

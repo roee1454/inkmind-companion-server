@@ -1,0 +1,30 @@
+### faq
+
+### list
+GET {{host}}/faq
+Authorization: Bearer {{token}}
+
+### create
+POST {{host}}/faq
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "question": "string",
+  "answer": "string"
+}
+
+### remove
+DELETE {{host}}/faq/{{faqId}}
+Authorization: Bearer {{token}}
+
+### update
+PUT {{host}}/faq/{{faqId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "question": "string",
+  "answer": "string"
+}
+

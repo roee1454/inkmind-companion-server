@@ -1,0 +1,62 @@
+### staff
+
+### list
+GET {{host}}/staff
+Authorization: Bearer {{token}}
+
+### create
+# optional fields: role
+POST {{host}}/staff
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "string",
+  "email": "{{email}}"
+}
+
+### remove
+DELETE {{host}}/staff/{{staffId}}
+Authorization: Bearer {{token}}
+
+### get
+GET {{host}}/staff/{{staffId}}
+Authorization: Bearer {{token}}
+
+### update
+# optional fields: name, email, phone, role, active, portfolioUrl, bio, workHours
+PATCH {{host}}/staff/{{staffId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### remove avatar
+DELETE {{host}}/staff/{{staffId}}/avatar
+Authorization: Bearer {{token}}
+
+### set avatar
+PUT {{host}}/staff/{{staffId}}/avatar
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="file"; filename="file.png"
+Content-Type: image/png
+
+< ./file.png
+--boundary--
+
+### resend invite
+POST {{host}}/staff/{{staffId}}/invite
+Authorization: Bearer {{token}}
+
+### set password
+PUT {{host}}/staff/{{staffId}}/password
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "password": "{{password}}"
+}
+

@@ -1,0 +1,82 @@
+### settings
+
+### get
+GET {{host}}/settings/ai
+Authorization: Bearer {{token}}
+
+### update
+# optional fields: aiEnabled, temperature, maxTokens, systemInstructions
+PATCH {{host}}/settings/ai
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### The studio policies the bot follows on its next turn
+GET {{host}}/settings/ai/active-policies
+Authorization: Bearer {{token}}
+
+### Check that the model answers, with the values on screen
+# A real call to the model: a few tokens.
+# optional fields: maxTokens
+POST {{host}}/settings/ai/test-connection
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "temperature": 1
+}
+
+### get
+GET {{host}}/settings/policy
+Authorization: Bearer {{token}}
+
+### update
+# optional fields: paymentInstructions, reviewLink, cancellationCutoffHours, healthDeclarationFormUrl, healthDeclarationValidityMonths, depositRequired, depositAmount
+PATCH {{host}}/settings/policy
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### get
+GET {{host}}/settings/project-policy
+Authorization: Bearer {{token}}
+
+### update
+# optional fields: touchUpPolicy, touchUpFreeDays, depositApplication, depositPerSession, healingPeriodDays, consultationFollowupDays, consultationLostAfterDays, inquiryLostAfterDays, dormantAfterMonths, postProjectFeedback, easyReviewLink
+PATCH {{host}}/settings/project-policy
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### get
+GET {{host}}/settings/studio
+Authorization: Bearer {{token}}
+
+### update
+PATCH {{host}}/settings/studio
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "studioName": "string"
+}
+
+### remove logo
+DELETE {{host}}/settings/studio/logo
+Authorization: Bearer {{token}}
+
+### set logo
+PUT {{host}}/settings/studio/logo
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="file"; filename="file.png"
+Content-Type: image/png
+
+< ./file.png
+--boundary--
+

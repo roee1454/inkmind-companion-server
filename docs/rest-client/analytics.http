@@ -1,0 +1,8 @@
+### analytics
+
+### Leads, sources, funnel, artists, styles and health for a time range
+# Owners and admins see the whole studio; an artist sees only their own appointments.
+# optional query: timeRange
+GET {{host}}/analytics/studio
+Authorization: Bearer {{token}}
+

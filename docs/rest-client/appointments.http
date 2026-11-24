@@ -1,0 +1,48 @@
+### appointments
+
+### Appointments, latest start first; optionally a time range
+# optional query: from, to, staffId, customerId, projectId
+GET {{host}}/appointments
+Authorization: Bearer {{token}}
+
+### Book an appointment for a customer; a project is created unless one of the customer is given
+# optional fields: projectId, staffId, durationMinutes, kind, tattooDescription, priceMin, priceMax, depositAmount, status, depositPaid, notes, allowException, leadName, leadPhone
+POST {{host}}/appointments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "customerId": "string",
+  "startTime": "2026-12-01T10:00:00.000Z"
+}
+
+### get
+GET {{host}}/appointments/{{appointmentId}}
+Authorization: Bearer {{token}}
+
+### Edit, move or change the status of an appointment
+# A status change is stamped and logged; a moved appointment is logged as a reschedule. A session completes only through `POST /payments/close-session` (it needs its final price).
+# optional fields: customerId, staffId, startTime, durationMinutes, kind, tattooDescription, priceMin, priceMax, depositAmount, status, depositPaid, notes, allowException, leadName, leadPhone, healthDeclarationSigned, healthDeclarationDate, healthDeclarationFileUrl
+PATCH {{host}}/appointments/{{appointmentId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### Lock the slot by hand: confirm the appointment and move the waiting conversation on
+POST {{host}}/appointments/{{appointmentId}}/confirm-slot
+Authorization: Bearer {{token}}
+
+### Price an appointment and send the customer the quote
+# Saves the price, deposit and optional new slot, sends the quote on WhatsApp, records it on the project and moves the conversation to the next step. Nothing is saved or sent when a check fails.
+# optional fields: durationMinutes, date, timeSlot, estimatedSessions
+POST {{host}}/appointments/{{appointmentId}}/price-quote
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "priceMinIls": 1,
+  "priceMaxIls": 1,
+  "depositAmount": 1
+}
+

@@ -1,0 +1,86 @@
+### auth. Run `login` first: it stores the token for every other file.
+
+### bootstrap
+POST {{host}}/auth/bootstrap
+Content-Type: application/json
+
+{
+  "name": "string",
+  "email": "{{email}}",
+  "phone": "0501234567",
+  "password": "{{password}}"
+}
+
+> {% client.global.set("token", response.body.accessToken); %}
+
+### bootstrap status
+GET {{host}}/auth/bootstrap-status
+
+### accept invite
+POST {{host}}/auth/invite/accept
+Content-Type: application/json
+
+{
+  "token": "string",
+  "password": "{{password}}",
+  "phone": "0501234567"
+}
+
+### verify invite
+POST {{host}}/auth/invite/verify
+Content-Type: application/json
+
+{
+  "token": "string"
+}
+
+### login
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+> {% client.global.set("token", response.body.accessToken); client.global.set("refreshToken", response.body.refreshToken); %}
+
+### logout
+POST {{host}}/auth/logout
+Content-Type: application/json
+
+{
+  "refreshToken": "string"
+}
+
+### me
+GET {{host}}/auth/me
+Authorization: Bearer {{token}}
+
+### confirm password reset
+POST {{host}}/auth/password-reset/confirm
+Content-Type: application/json
+
+{
+  "token": "string",
+  "password": "{{password}}"
+}
+
+### Always answers 204, whether or not the email has an account
+POST {{host}}/auth/password-reset/request
+Content-Type: application/json
+
+{
+  "email": "{{email}}"
+}
+
+### Spend a refresh token for a new pair. Each refresh token works once.
+POST {{host}}/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "string"
+}
+
+> {% client.global.set("token", response.body.accessToken); client.global.set("refreshToken", response.body.refreshToken); %}
+

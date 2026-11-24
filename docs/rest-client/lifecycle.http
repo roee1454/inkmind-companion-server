@@ -1,0 +1,8 @@
+### lifecycle
+
+### Run the lifecycle tick now (it also runs every 15 minutes by itself)
+# With dryRun=true nothing is sent or written and the plan is returned: what the tick would do at `now`.
+# optional query: dryRun, now
+POST {{host}}/lifecycle/tick
+Authorization: Bearer {{token}}
+
