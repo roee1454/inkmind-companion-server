@@ -3,10 +3,10 @@ import { toYmd } from '../../platform/common/time/date-utils.js';
 import { minutesToTimeString } from '../../platform/common/time/time-intervals.js';
 import { WaitlistService } from '../../domain/waitlist/waitlist.service.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { FreedSlotRelay } from '../scheduling/freed-slot.relay.js';
-import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
+import { EventBus } from '../../platform/events/event-bus.service.js';
 import { AssistantActionStore } from './assistant-action-store.service.js';
 import type { McpActionDiff } from './assistant.types.js';
+import { AppointmentAvailabilityService } from '../../domain/appointments/appointment-availability.service.js';
 
 export interface FreedAppointment {
   id: string;
@@ -31,15 +31,17 @@ const slotLabel = (d: Date) =>
 export class WaitlistMatcherService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly bookings: BotAppointmentsService,
+    private readonly availability: AppointmentAvailabilityService,
     private readonly actions: AssistantActionStore,
-    private readonly relay: FreedSlotRelay,
+    private readonly bus: EventBus,
     private readonly waitlist: WaitlistService,
   ) {}
 
-  /** Cancellations in the calendar and by the bot reach the matcher through the relay. */
+  /** Cancellations in the calendar and by the bot reach the matcher as an event. */
   onModuleInit(): void {
-    this.relay.onFreed((slot) => this.matchFreedSlot(slot));
+    this.bus.on('appointment.slot-freed', ({ appointmentId, ...slot }) =>
+      this.matchFreedSlot({ id: appointmentId, ...slot }),
+    );
   }
 
   /** Best `watching` entry for a freed slot, or null. Entries with an offer in flight are skipped, so two freed slots close together are never both proposed to one candidate. */
@@ -78,7 +80,7 @@ export class WaitlistMatcherService implements OnModuleInit {
     const candidate = await this.candidate({ ...freed, staffId });
     if (!candidate) return;
 
-    const availability = await this.bookings.checkAvailability({
+    const availability = await this.availability.checkAvailability({
       staffId,
       date: toYmd(freed.startTime),
       timeSlot: minutesToTimeString(

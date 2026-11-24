@@ -160,7 +160,7 @@ describe('Payments (e2e)', () => {
       email: 'noa@studio.test',
     });
     const customer = await makeCustomer(t);
-    const consultation = await session(customer.id, { type: 'sketch' });
+    const consultation = await session(customer.id, { kind: 'consultation' });
     expect(
       (await close(consultation.id, { finalPrice: 100 }).expect(400)).body.code,
     ).toBe('consultation_not_closable');

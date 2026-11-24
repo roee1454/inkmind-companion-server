@@ -2,7 +2,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { ConversationState } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { kindOf } from '../../domain/conversations/appointment-kind.rules.js';
 import {
   canTransition,
   toConversationState,
@@ -362,7 +361,7 @@ export class LifecycleProjectsService {
         orderBy: { startTime: 'asc' },
         include: { customer: true },
       })
-    ).filter((a) => kindOf(a) !== 'consultation');
+    ).filter((a) => a.kind !== 'consultation');
     if (unclosed.length === 0) return 0;
 
     const lines = unclosed

@@ -8573,8 +8573,7 @@
             "type": "string"
           },
           "projectId": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "kind": {
             "type": "string",
@@ -8665,13 +8664,6 @@
           "staffId": {
             "type": "string",
             "nullable": true
-          },
-          "type": {
-            "type": "string",
-            "enum": [
-              "tattoo",
-              "sketch"
-            ]
           },
           "startTime": {
             "type": "string",
@@ -8826,7 +8818,6 @@
           "customerId",
           "chatId",
           "staffId",
-          "type",
           "startTime",
           "durationMinutes",
           "status",
@@ -9323,14 +9314,8 @@
             "minimum": 5,
             "maximum": 1440
           },
-          "type": {
-            "type": "string",
-            "enum": [
-              "tattoo",
-              "sketch"
-            ]
-          },
           "kind": {
+            "default": "session",
             "type": "string",
             "enum": [
               "consultation",
@@ -13767,13 +13752,6 @@
             "type": "integer",
             "minimum": 5,
             "maximum": 1440
-          },
-          "type": {
-            "type": "string",
-            "enum": [
-              "tattoo",
-              "sketch"
-            ]
           },
           "kind": {
             "type": "string",

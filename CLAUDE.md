@@ -34,7 +34,7 @@ NestJS 12 (ESM, `nodenext`, relative imports end in `.js`) · PostgreSQL 17 · P
 prisma/schema/            database schema, one file per domain (see map below); snake_case tables, camelCase columns
 prisma/migrations/        generated SQL + hand-written invariants migration
 openapi.json              generated contract, committed
-src/domain/              moved so far: closures, faq, time-blocks, waitlist, staff, notifications (with devices), settings, conversations (with the state machine), auth, whatsapp, projects, customers, payments, views (project chip and customer overview); tier table in docs/refactor/README.md
+src/domain/              moved so far: closures, faq, time-blocks, waitlist, staff, notifications (with devices), settings, conversations (with the state machine), auth, whatsapp, projects, customers, payments, appointments, views (project chip, customer overview, leads, analytics); tier table in docs/refactor/README.md
 src/platform/            prisma (and the `Tx` type), config (Zod env), storage, mail, links, events (SSE bus and the typed event bus), outbox, history (the only writer of state transitions and the deletion log), health, well-known, and `common/` (auth guards, problem+json filter, errors, time, crypto, phone, text, pagination)
 src/integrations/        vendor clients: whatsapp, anthropic, google-calendar, hebcal, audio (Groq), web-push; `ai/` is bot logic still to be dissolved into flows/bot
 src/modules/<domain>/     controller, service, dto (Zod), events, *.spec.ts, README.md (legacy, to be deleted)
@@ -44,7 +44,7 @@ docs/refactor/, docs/adr/ the primary documentation (see above); other files in 
 This is today's layout. The target layout (`platform/`, `integrations/`, `domain/`, `flows/`) is in `docs/refactor/README.md`. Before adding a module or a file, apply the "where does new code go" test in `docs/refactor/rulebook.md`.
 
 ### Still in `src/modules/` (today's layout)
-`analytics`, `leads`, `appointments`, `bot`, `assistant`, `conversation-actions`, `conversation-turns`, `database`, `google-calendar`, `health-declaration`, `lifecycle`, `onboarding`, `scheduling` (the freed-slot relay, until BC-003) and `whatsapp` (the webhook). Their READMEs describe today's behavior and are scheduled for deletion; the page for each module in `docs/refactor/modules/` is the one to read before changing it.
+`bot`, `assistant`, `conversation-actions`, `conversation-turns`, `database`, `google-calendar` (sync and its routes), `health-declaration`, `lifecycle`, `onboarding` and `whatsapp` (the webhook). Their READMEs describe today's behavior and are scheduled for deletion; the page for each module in `docs/refactor/modules/` is the one to read before changing it.
 
 ### Schema map (`prisma/schema/`)
 Prisma merges every `*.prisma` file in the folder; models and enums reference each other across files. Enums live next to the model that owns them. A new model goes in the file of its domain (or a new file named after the module).
@@ -78,7 +78,7 @@ Prisma merges every `*.prisma` file in the folder; models and enums reference ea
 ## Invariants (single writer each)
 The rulebook makes this universal: every table has one owning module and only it writes the table (rule 6). The list below is today's set, with today's class names; owners and names change as `docs/refactor/modules/` is applied. Each lives in one service, runs inside `prisma.$transaction`, and is covered by a test. Never write these columns from anywhere else.
 - `Conversation.state` → `ConversationStateMachine.transition()` only; writes `StateTransition` (APPLIED, or REJECTED outside the transaction).
-- `Appointment.status`, its stamps (`confirmedAt`, `completedAt`, `cancelledAt`, `cancelledBy`), the reschedule log, the project of an appointment and the deposit ledger mirror → `AppointmentWriter` (appointments are created, changed and deleted only through it).
+- `Appointment.status`, its stamps (`confirmedAt`, `completedAt`, `cancelledAt`, `cancelledBy`), the reschedule log, the project of an appointment and the deposit ledger mirror → `AppointmentWriter` (appointments are created, changed and deleted only through it; after the commit the caller runs `announceChanged`, and `announceFreed` for a cancel).
 - `Project.stage` is derived by `ProjectStageService`; nobody sets it directly.
 - A completed session or touch-up needs `finalPrice` or `chargeWaived` (also a DB CHECK; consultations are exempt). Payments are voided, never deleted. A session completes only through `PaymentsService.closeSession`.
 - Deleting a customer with active appointments is rejected (`DatabaseService`, checked again inside the transaction); a delete runs the appointment rules (waitlist release, Google outbox row) for every appointment it removes. Demoting, deactivating or deleting the last active owner is rejected (`StaffService`, row-locked; implemented and tested).

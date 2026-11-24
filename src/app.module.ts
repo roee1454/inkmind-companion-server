@@ -7,8 +7,7 @@ import { AppConfigModule } from './platform/config/app-config.module.js';
 import { PrismaModule } from './platform/prisma/prisma.module.js';
 import { AppMailModule } from './platform/mail/app-mail.module.js';
 import { LinksModule } from './platform/links/links.module.js';
-import { FreedSlotModule } from './modules/scheduling/freed-slot.relay.js';
-import { AppointmentsModule } from './modules/appointments/appointments.module.js';
+import { AppointmentsModule } from './domain/appointments/appointments.module.js';
 import { PaymentsModule } from './domain/payments/payments.module.js';
 import { ProjectsModule } from './domain/projects/projects.module.js';
 import { AuthModule } from './domain/auth/auth.module.js';
@@ -21,11 +20,9 @@ import { ViewsModule } from './domain/views/views.module.js';
 import { ConversationsModule } from './domain/conversations/conversations.module.js';
 import { CustomersModule } from './domain/customers/customers.module.js';
 import { DatabaseModule } from './modules/database/database.module.js';
-import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { LifecycleModule } from './modules/lifecycle/lifecycle.module.js';
 import { HealthDeclarationModule } from './modules/health-declaration/health-declaration.module.js';
-import { LeadsModule } from './modules/leads/leads.module.js';
 import { ClosuresModule } from './domain/closures/closures.module.js';
 import { FaqModule } from './domain/faq/faq.module.js';
 import { NotificationsModule } from './domain/notifications/notifications.module.js';
@@ -40,7 +37,6 @@ import { WellKnownModule } from './platform/well-known/well-known.module.js';
   imports: [
     AppConfigModule,
     CryptoModule,
-    FreedSlotModule,
     PrismaModule,
     LinksModule,
     AppMailModule,
@@ -55,10 +51,8 @@ import { WellKnownModule } from './platform/well-known/well-known.module.js';
     FaqModule,
     ClosuresModule,
     CustomersModule,
-    AnalyticsModule,
     AssistantModule,
     HealthDeclarationModule,
-    LeadsModule,
     LifecycleModule,
     ProjectsModule,
     AppointmentsModule,

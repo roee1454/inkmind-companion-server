@@ -16,13 +16,12 @@ import type {
   Prisma,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
+import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
 import { attribution } from '../../platform/history/attribution.js';
-import { AppointmentWriter } from '../appointments/appointment.writer.js';
+import { AppointmentWriter } from '../../domain/appointments/appointment-writer.service.js';
 import { TurnRegistry } from '../../domain/conversations/turn-registry.service.js';
 import { CustomerMessenger } from '../../domain/whatsapp/customer-messenger.service.js';
 import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
-import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
 import {
   extractSourceFromSurveyAnswer,
   isSurveySourceQuestion,
@@ -72,7 +71,6 @@ export class HealthDeclarationWebhookService {
     private readonly active: ActiveAppointmentService,
     private readonly settings: SettingsService,
     private readonly notifications: NotificationsService,
-    private readonly googleSync: GoogleSyncService,
   ) {}
 
   /** Looks the customer up across the phone formats a form can hold, then by exact name. */
@@ -239,7 +237,7 @@ export class HealthDeclarationWebhookService {
     payload: NormalizedHealthPayload,
   ) {
     const isFreeSketch =
-      appointment.type === 'sketch' &&
+      appointment.kind === 'consultation' &&
       !(appointment.depositAmount && appointment.depositAmount > 0);
     let current = appointment;
     if (isFreeSketch) {
@@ -330,7 +328,7 @@ export class HealthDeclarationWebhookService {
         where: { id: conversation.id },
         data: { lastMessageAt: new Date() },
       });
-      if (isFreeSketch) await this.googleSync.push(appointment.id);
+      if (isFreeSketch) await this.writer.announceChanged(appointment.id);
       return { channel: 'whatsapp', type: 'free_text', success: true };
     } catch (error) {
       this.logger.error(
@@ -373,7 +371,7 @@ export class HealthDeclarationWebhookService {
     const depositAmount =
       appointment.depositAmount ?? settings.depositAmount ?? 100;
     const durationLabel =
-      appointment.type === 'sketch'
+      appointment.kind === 'consultation'
         ? 'עד שעה'
         : formatDurationHebrew(appointment.durationMinutes || 120);
     const { priceMin, priceMax } = appointment;

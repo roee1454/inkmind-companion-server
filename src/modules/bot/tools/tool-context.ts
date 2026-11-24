@@ -5,26 +5,28 @@ import type { ConversationState } from '../../../generated/prisma/enums.js';
 import type { WhatsAppClient } from '../../../integrations/whatsapp/whatsapp.client.js';
 import type { StudioAgentRuntimeConfig } from '../../../integrations/ai/studio-agent-config.js';
 import type { PrismaService } from '../../../platform/prisma/prisma.service.js';
-import type { AppointmentWriter } from '../../appointments/appointment.writer.js';
+import type { AppointmentWriter } from '../../../domain/appointments/appointment-writer.service.js';
 import type { MessagesService } from '../../../domain/conversations/messages.service.js';
 import type { NotificationsService } from '../../../domain/notifications/notifications.service.js';
 import type { ProjectPolicyService } from '../../../domain/settings/project-policy/project-policy.service.js';
 import type { ProjectsService } from '../../../domain/projects/projects.service.js';
 import type { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
-import type { BotAppointmentsService } from '../bot-appointments.service.js';
-import type { GoogleSyncService } from '../../google-calendar/google-sync.service.js';
+import type { ActiveAppointmentService } from '../../../domain/appointments/active-appointment.service.js';
+import type { AppointmentAvailabilityService } from '../../../domain/appointments/appointment-availability.service.js';
+import type { AppointmentHoldsService } from '../../../domain/appointments/appointment-holds.service.js';
 import type { InquiryProjectService } from '../../../domain/projects/inquiry-project.service.js';
 
 /** The Nest services a bot tool may use. Injected once; every turn builds its tools over them. */
 export interface BotToolServices {
   prisma: PrismaService;
-  bookings: BotAppointmentsService;
+  availability: AppointmentAvailabilityService;
+  holds: AppointmentHoldsService;
+  active: ActiveAppointmentService;
   inquiry: InquiryProjectService;
   projectPolicy: ProjectPolicyService;
   notifications: NotificationsService;
   messages: MessagesService;
   writer: AppointmentWriter;
-  googleSync: GoogleSyncService;
   waitlist: WaitlistService;
   projects: ProjectsService;
 }

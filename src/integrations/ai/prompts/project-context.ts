@@ -5,7 +5,7 @@ import type {
 } from '../../../domain/projects/balance.rules.js';
 import type { ProjectStage } from '../../../generated/prisma/enums.js';
 import { PROJECT_STAGE_LABELS } from '../../../domain/projects/project-labels.rules.js';
-import { healingGapLabel } from '../../../modules/appointments/price-quote-message.js';
+import { healingGapLabel } from '../../../domain/appointments/price-quote.rules.js';
 import type {
   DepositApplication,
   TouchUpRule,

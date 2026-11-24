@@ -5,7 +5,6 @@ import { toYmd } from '../../../platform/common/time/date-utils.js';
 import { minutesToTimeString } from '../../../platform/common/time/time-intervals.js';
 import { WaitlistStatus } from '../../../generated/prisma/enums.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
-import { BotAppointmentsService } from '../../bot/bot-appointments.service.js';
 import {
   AssistantMessageSender,
   NO_PHONE,
@@ -19,6 +18,7 @@ import {
 import type { McpActionDiff } from '../assistant.types.js';
 import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { WaitlistMatcherService } from '../waitlist-matcher.service.js';
+import { ActiveAppointmentService } from '../../../domain/appointments/active-appointment.service.js';
 
 const WAITLIST_STATUS_LABELS: Record<string, string> = {
   watching: 'ממתין/ה למשבצת מוקדמת',
@@ -44,7 +44,7 @@ export class WaitlistAssistantTools implements AssistantToolSet {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly bookings: BotAppointmentsService,
+    private readonly active: ActiveAppointmentService,
     private readonly sender: AssistantMessageSender,
     private readonly matcher: WaitlistMatcherService,
     private readonly waitlist: WaitlistService,
@@ -72,7 +72,7 @@ export class WaitlistAssistantTools implements AssistantToolSet {
           const customer = await this.prisma.customer.findUniqueOrThrow({
             where: { id: customerId },
           });
-          const active = await this.bookings.activeAppointment(customerId);
+          const active = await this.active.forBot(customerId);
           if (!active)
             throw new Error(
               'ללקוח/ה הזה/ו אין תור פעיל כרגע — אי אפשר להוסיף לרשימת המתנה למועד מוקדם יותר.',
@@ -167,7 +167,7 @@ export class WaitlistAssistantTools implements AssistantToolSet {
         preferredStaffId?: string;
         notBefore?: string;
       };
-      const active = await this.bookings.activeAppointment(customerId);
+      const active = await this.active.forBot(customerId);
       if (!active) throw new Error('ללקוח/ה הזה/ו אין תור פעיל כרגע.');
       await this.waitlist.add({
         customerId,

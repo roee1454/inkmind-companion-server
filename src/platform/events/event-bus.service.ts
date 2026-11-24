@@ -8,6 +8,14 @@ import { Injectable, Logger } from '@nestjs/common';
 export interface AppEvents {
   'staff.deactivated': { staffId: string };
   'staff.password-set': { staffId: string };
+  'appointment.changed': { appointmentId: string };
+  /** Carries the slot because the row may already describe another time (a cancel that also moved it). */
+  'appointment.slot-freed': {
+    appointmentId: string;
+    staffId: string | null;
+    startTime: Date;
+    durationMinutes: number;
+  };
 }
 
 type Listener = (payload: unknown) => Promise<void> | void;

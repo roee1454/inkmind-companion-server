@@ -1,3 +1,4 @@
+import type { AppointmentKind } from '../../generated/prisma/enums.js';
 import {
   HEBREW_DAYS_LONG,
   formatDurationHebrew,
@@ -16,7 +17,7 @@ const LOCATION_LINE = `📍 איפה: ${STUDIO_LOCATION_TEXT}`;
 export interface AppointmentFacts {
   startTime: Date;
   staffName: string | null;
-  type: string;
+  kind: AppointmentKind;
   durationMinutes: number;
   depositAmount: number | null;
   priceMin: number | null;
@@ -24,8 +25,8 @@ export interface AppointmentFacts {
   tattooDescription: string | null;
 }
 
-export const isSketchAppointment = (a: Pick<AppointmentFacts, 'type'>) =>
-  a.type === 'sketch';
+export const isSketchAppointment = (a: Pick<AppointmentFacts, 'kind'>) =>
+  a.kind === 'consultation';
 
 const whenOf = (start: Date) => ({
   dayName: HEBREW_DAYS_LONG[start.getDay()] || 'יום א׳',

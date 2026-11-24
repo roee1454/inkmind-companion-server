@@ -1,10 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { ConversationState } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { AppointmentWriter } from '../appointments/appointment.writer.js';
+import { AppointmentWriter } from '../../domain/appointments/appointment-writer.service.js';
 import { attribution } from '../../platform/history/attribution.js';
-import { kindOf } from '../../domain/conversations/appointment-kind.rules.js';
-import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
 import { ConversationAdvanceService } from '../../domain/conversations/conversation-advance.service.js';
 import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
 import { ProjectPolicyService } from '../../domain/settings/project-policy/project-policy.service.js';
@@ -17,6 +15,7 @@ import { healingCheckMessage } from './lifecycle-messages.js';
 import { healingCheckDue } from './lifecycle-rules.js';
 import { effect, type LifecycleRunOptions } from './lifecycle-run.js';
 import { triggerSent } from './triggers.js';
+import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 export const STALE_PENDING_HOURS = 48;
@@ -44,7 +43,7 @@ export class LifecycleAppointmentsService {
     private readonly prisma: PrismaService,
     private readonly queue: LifecycleQueue,
     private readonly writer: AppointmentWriter,
-    private readonly bookings: BotAppointmentsService,
+    private readonly active: ActiveAppointmentService,
     private readonly advance: ConversationAdvanceService,
     private readonly machine: ConversationStateService,
     private readonly policy: ProjectPolicyService,
@@ -95,7 +94,7 @@ export class LifecycleAppointmentsService {
     const rows = await this.reminderCandidates(now, 60, 84, 'reminder_3d');
     for (const apt of rows) {
       const artistName = apt.staff?.name || 'הסטודיו';
-      const typeLabel = apt.type === 'sketch' ? 'לפגישת סקיצה' : 'לקעקוע';
+      const typeLabel = apt.kind === 'consultation' ? 'לפגישת סקיצה' : 'לקעקוע';
       const when = whenOf(apt.startTime, timezone);
       const name = apt.customer.name || '';
       await this.dispatch(options, {
@@ -141,7 +140,7 @@ export class LifecycleAppointmentsService {
     const rows = await this.reminderCandidates(now, 18, 30, 'reminder_1d');
     for (const apt of rows) {
       const artistName = apt.staff?.name || 'הסטודיו';
-      const typeLabel = apt.type === 'sketch' ? 'לפגישת סקיצה' : 'לקעקוע';
+      const typeLabel = apt.kind === 'consultation' ? 'לפגישת סקיצה' : 'לקעקוע';
       const { timeStr } = whenOf(apt.startTime, timezone);
       await this.dispatch(options, {
         customerId: apt.customerId,
@@ -284,7 +283,7 @@ export class LifecycleAppointmentsService {
     });
     let count = 0;
     for (const apt of rows) {
-      const consultation = kindOf(apt) === 'consultation';
+      const consultation = apt.kind === 'consultation';
       if (consultation) {
         await effect(
           options,
@@ -351,7 +350,7 @@ export class LifecycleAppointmentsService {
         options,
         { kind: 'cancel_stale_pending', appointmentId: apt.id },
         () =>
-          this.bookings.cancel(apt, {
+          this.active.cancel(apt, {
             actor: 'system',
             reason: 'hold_expired_48h',
             cancelledBy: 'system',

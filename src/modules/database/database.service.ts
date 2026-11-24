@@ -11,7 +11,7 @@ import {
   PrismaService,
   type Tx,
 } from '../../platform/prisma/prisma.service.js';
-import { AppointmentWriter } from '../appointments/appointment.writer.js';
+import { AppointmentWriter } from '../../domain/appointments/appointment-writer.service.js';
 import type {
   DeleteBlocker,
   DeleteImpactItem,

@@ -1,4 +1,4 @@
-import { BotAppointmentsService } from '../src/modules/bot/bot-appointments.service.js';
+import { AppointmentAvailabilityService } from '../src/domain/appointments/appointment-availability.service.js';
 import { OutboxService } from '../src/platform/outbox/outbox.service.js';
 import { signOAuthState } from '../src/integrations/google-calendar/google-oauth-state.js';
 import { GoogleOutboxHandler } from '../src/modules/google-calendar/google-outbox.handler.js';
@@ -228,7 +228,7 @@ describe('Google Calendar (e2e)', () => {
       const unpaid = await booked();
       const pending = await booked({ status: 'pending', depositAmount: 0 });
       const noStaff = await booked({ staffId: null, depositAmount: 0 });
-      const free = await booked({ depositAmount: 0, type: 'sketch' });
+      const free = await booked({ depositAmount: 0, kind: 'consultation' });
       for (const x of [unpaid, pending, noStaff, free]) await push(x.id);
       expect((await reload(unpaid.id)).googleEventId).toBeNull();
       expect((await reload(pending.id)).googleEventId).toBeNull();
@@ -387,7 +387,7 @@ describe('Google Calendar (e2e)', () => {
 
   describe('the artist’s own Google events block the slot (bug 24)', () => {
     const check = (timeSlot: string) =>
-      t.app.get(BotAppointmentsService).checkAvailability({
+      t.app.get(AppointmentAvailabilityService).checkAvailability({
         staffId: artist.staff.id,
         date: ymd(inDays(5)),
         timeSlot,

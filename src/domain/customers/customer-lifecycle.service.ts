@@ -27,7 +27,6 @@ export class CustomerLifecycleService {
 
     const sessionDatesByProject = new Map<string, string[]>();
     for (const session of sessions) {
-      if (!session.projectId) continue;
       const dates = sessionDatesByProject.get(session.projectId) ?? [];
       dates.push(session.startTime.toISOString());
       sessionDatesByProject.set(session.projectId, dates);

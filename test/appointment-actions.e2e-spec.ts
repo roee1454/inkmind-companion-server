@@ -45,7 +45,7 @@ describe('Appointment actions (e2e)', () => {
     options: {
       signed?: boolean;
       state?: string;
-      type?: 'tattoo' | 'sketch';
+      kind?: 'session' | 'consultation';
       window?: Date;
     } = {},
   ) => {
@@ -65,9 +65,9 @@ describe('Appointment actions (e2e)', () => {
       projectId: project.id,
       staffId: owner.staff.id,
       status: 'pending',
-      type: options.type ?? 'tattoo',
+      kind: options.kind ?? 'session',
       startTime: inDays(6),
-      durationMinutes: options.type === 'sketch' ? 30 : 180,
+      durationMinutes: options.kind === 'consultation' ? 30 : 180,
     });
     return { customer, project, conversation, appointment };
   };
@@ -136,7 +136,7 @@ describe('Appointment actions (e2e)', () => {
   it('books a free consultation for a customer with a valid declaration, without recording a price quote', async () => {
     const { appointment, project, conversation } = await booking({
       signed: true,
-      type: 'sketch',
+      kind: 'consultation',
     });
     await quote(appointment.id, {
       priceMinIls: 0,

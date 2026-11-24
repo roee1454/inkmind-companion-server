@@ -50,7 +50,11 @@ The `conversations` module imports `kindOf` from `appointments` only because of 
 
 **Alternative.** Keep `type` in responses as a computed field for one release so the client does not break, then remove it.
 
-**Status:** approved (2026-11-24).
+**Done (step 5).** Migration `20261124120000_appointment_kind_and_project_required`: `NOTICE`s the number of rows where `type` and `kind` disagree (`kind` wins, so a `touch_up` stays one), backfills a null `kind` from `type`, makes `kind` `NOT NULL`, drops `type` and the enum. The notices show in `psql` or the Postgres log, not in the `prisma migrate` output. The price CHECK (`appointments_completed_has_price`) is enforced on every UPDATE, even for rows it never validated, so a legacy completed session without a price would have aborted the backfill; the migration drops the check for the backfill, counts those rows in a notice, leaves them as they are, and re-adds the check as `NOT VALID`, as it was. Checked on a scratch database with rows of every shape (sketch/tattoo with null kind, a touch-up marked sketch, a completed unpriced row with and without a project).
+
+`type` is gone from `AppointmentDto`, the create and update bodies and `openapi.json`. `kind` on create defaults to `session` (what an omitted `type` meant). `kindOf`, `syncKindAndType` and `appointment-kind.rules.ts` are deleted; every reader checks `kind === 'consultation'`. The bot's `collect_tattoo_info` tool keeps its model-facing `type` input (the prompts are verbatim) and `creation.tools.ts` maps it to a kind: `touch_up` when the booking scope says so, else `sketch` is `consultation`, else `session`. `createPendingHold` takes a required `kind`.
+
+**Status:** approved (2026-11-24), done.
 
 ---
 
@@ -73,7 +77,9 @@ export async function ensureProject(tx, ...)   // creates a project when none is
 
 **Touches.** Schema and migration (rows with a null `projectId` must be found first; the migration creates a project for each); `openapi.json` (`projectId` stops being nullable); a few null checks.
 
-**Status:** approved (2026-11-24).
+**Done (step 5).** Same migration as BC-001: each appointment without a project gets a project of its own (title from its description, its customer and artist), then `projectId` is `NOT NULL`. Those projects start at stage `inquiry`; `ProjectStageService` re-derives it on the project's next change, which the migration does not do. Removed the null branches in the appointment mapper, `moveToProject`, the list context, `closeSession`, the deposit ledger, the project positions rule, the project read model, the customer lifecycle and the quote action. `AppointmentDto.projectId` is not nullable. `makeAppointment` in the e2e helpers now creates a project when the test names none, as the writer does.
+
+**Status:** approved (2026-11-24), done.
 
 ---
 
@@ -113,7 +119,15 @@ The bus extends `platform/events`; no new dependency. Listeners are awaited (not
 
 **Touches.** Timing: a reaction now runs after the commit. A crash between commit and listener loses that reaction. Google already has `pending` and `push_failed` sync statuses; the plan is to confirm a retry sweep covers them, and add one if not. The e2e tests `google-calendar`, `conversation-calendar-sync` and `bot-turn` are the ones to watch.
 
-**Status:** approved (2026-11-24).
+**Done in step 5: two of the three events.** `appointment.changed` and `appointment.slot-freed` are on the typed bus (`platform/events`). `AppointmentWriter.announceChanged(id)` and `announceFreed(before)` publish them; the callers run them after their transaction commits, in the place each `googleSync.push` or `freedSlots.freed` call used to be (the eight call sites now call `announceChanged`). `GoogleSyncService` subscribes to the first (it moves to `flows/google-sync` in step 6), `WaitlistMatcherService` to the second. Deleted: `FreedSlotRelay`, `FreedSlotModule`, `GoogleBusyPort`, and the appointments module's import of Google sync.
+
+Differences from the text above:
+- "Emitted once, in `appointments`": the flows still call the writer in their own transactions, so each of them calls `announceChanged` after its commit. They become methods on `AppointmentsService` that announce by themselves as each flow moves in step 6.
+- `appointment.slot-freed` carries the slot (staff, start, duration), not only an id: a cancel that also moves the appointment would otherwise free the wrong time.
+- `message.received` is not done here. It decouples the webhook from the bot's queue, which are both flows that move in step 6; `BotTurnRunner` stays until then. It does not touch appointments.
+- No retry sweep exists for `push_failed` (only the retry button and the next change), and none was added. The window the spec worries about is not new: `push` already ran after the commit, in the request, and was best effort. Say if you want a sweep; it is a new job.
+
+**Status:** approved (2026-11-24); `appointment.changed` and `appointment.slot-freed` done, `message.received` moves to step 6.
 
 ---
 
@@ -133,6 +147,8 @@ The bus extends `platform/events`; no new dependency. Listeners are awaited (not
 **Why.** `payments` and `projects` can no longer be called by `appointments` and also call it; `customers` and `conversations` stop importing higher modules.
 
 **Touches.** Nothing in the contract if the tag is kept. The operation id is derived from the controller class name (`ConversationsController_project`), so a moved handler pins its old id with `@ApiOperation({ operationId })`. Done for the project chip, the two Google calendar routes that moved to `staff`, the customer overview, `close-session`, and the two routes that move an appointment between projects (`attach`, `split`; the second table row below also moves `PUT /projects/:id/appointments/:appointmentId`, which the table did not list). If you would rather the tag follows the new owner, `openapi.json` changes (operation grouping) and the Kotlin client will regroup those calls.
+
+Step 5 moved the last two: the leads board (`GET /leads`) and analytics (`GET /analytics/studio`) now live in `views`, with their controller class names, so their operation ids and tags did not change.
 
 **Status:** approved (2026-11-24).
 

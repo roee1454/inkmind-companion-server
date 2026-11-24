@@ -28,14 +28,12 @@ import {
   applyFactGuards,
   toConversationFacts,
 } from '../../integrations/ai/tools/fact-guards.js';
-import { kindOf } from '../../domain/conversations/appointment-kind.rules.js';
 import { conversationLock } from '../../platform/common/concurrency/keyed-lock.js';
 import { toConversationState } from '../../domain/conversations/conversation-state.rules.js';
 import { BotTurnRunner } from '../conversation-turns/bot-turn-runner.js';
 import { MessagesService } from '../../domain/conversations/messages.service.js';
 import { isHealthDeclarationValid } from '../../domain/customers/health-declaration.rules.js';
 import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
-import { BotAppointmentsService } from './bot-appointments.service.js';
 import { classifyBotTurnError } from './escalation.js';
 import { Escalator } from './escalator.service.js';
 import { ModelProvider } from '../../integrations/anthropic/model-provider.client.js';
@@ -46,6 +44,7 @@ import {
   type BotToolsContext,
 } from './tools/bot-tools.factory.js';
 import { TurnRegistry } from '../../domain/conversations/turn-registry.service.js';
+import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
 
 const HISTORY_MESSAGE_LIMIT = 35;
 const MAX_TOOL_STEPS = 5;
@@ -79,7 +78,7 @@ export class BotTurnService extends BotTurnRunner {
     private readonly prisma: PrismaService,
     private readonly studioConfig: StudioAgentConfigService,
     private readonly gateway: WhatsAppGateway,
-    private readonly bookings: BotAppointmentsService,
+    private readonly active: ActiveAppointmentService,
     private readonly projectContext: ProjectPromptContextLoader,
     private readonly tools: BotToolsFactory,
     private readonly models: ModelProvider,
@@ -135,8 +134,8 @@ export class BotTurnService extends BotTurnRunner {
             take: HISTORY_MESSAGE_LIMIT,
           })
           .then((rows) => rows.reverse()),
-        this.bookings.activeAppointments(customerId),
-        this.bookings.pastCustomerInfo(customerId),
+        this.active.activeAppointments(customerId),
+        this.active.pastCustomerInfo(customerId),
       ]);
       const tLoaded = Date.now();
 
@@ -180,7 +179,7 @@ export class BotTurnService extends BotTurnRunner {
           a.startTime.getHours() * 60 + a.startTime.getMinutes(),
         ),
         artistName: a.staff?.name,
-        kind: kindOf(a),
+        kind: a.kind,
         tattooDescription: a.tattooDescription || undefined,
         status: a.status || undefined,
       }));

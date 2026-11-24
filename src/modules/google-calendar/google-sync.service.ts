@@ -1,10 +1,11 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type {
   Appointment,
   Customer,
   Payment,
   Staff,
 } from '../../generated/prisma/client.js';
+import { EventBus } from '../../platform/events/event-bus.service.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { NotificationsService } from '../../domain/notifications/notifications.service.js';
 import {
@@ -38,7 +39,7 @@ export function buildEventInput(a: Row): CalendarEventInput {
     a.notes ? `הערות: ${a.notes}` : null,
   ].filter((l): l is string => l !== null);
   return {
-    title: `${name} — ${a.type === 'sketch' ? 'פגישת סקיצה / ייעוץ' : 'תור קעקוע'}`,
+    title: `${name} — ${a.kind === 'consultation' ? 'פגישת סקיצה / ייעוץ' : 'תור קעקוע'}`,
     startsAt: a.startTime.toISOString(),
     endsAt: new Date(
       a.startTime.getTime() + durationMinutes * 60_000,
@@ -54,7 +55,7 @@ export function buildEventInput(a: Row): CalendarEventInput {
  * button or the next change tries again.
  */
 @Injectable()
-export class GoogleSyncService {
+export class GoogleSyncService implements OnModuleInit {
   private readonly logger = new Logger(GoogleSyncService.name);
 
   constructor(
@@ -62,7 +63,14 @@ export class GoogleSyncService {
     private readonly credentials: GoogleCredentialsService,
     private readonly api: GoogleCalendarApi,
     private readonly notifications: NotificationsService,
+    private readonly bus: EventBus,
   ) {}
+
+  onModuleInit(): void {
+    this.bus.on('appointment.changed', ({ appointmentId }) =>
+      this.push(appointmentId),
+    );
+  }
 
   async push(appointmentId: string): Promise<void> {
     try {
@@ -114,7 +122,7 @@ export class GoogleSyncService {
     }
   }
 
-  /** Bug 27: the failure is visible on the appointment and to staff, not only in a log. */
+  /** The failure is visible on the appointment and to staff, not only in a log. */
   private async failed(a: Row, error: unknown): Promise<void> {
     this.logger.error(`Google sync of ${a.id} failed: ${String(error)}`);
     await this.prisma.appointment

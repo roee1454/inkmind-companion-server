@@ -59,7 +59,6 @@ describe('Appointments (e2e)', () => {
       expect(appointment).toMatchObject({
         projectId: projects[0].id,
         kind: 'session',
-        type: 'tattoo',
         status: 'pending',
         source: 'staff_manual',
         durationMinutes: 120,
@@ -74,12 +73,44 @@ describe('Appointments (e2e)', () => {
       ]);
     });
 
+    it('books a session by default and carries the kind alone: the response has no type', async () => {
+      const customer = await makeCustomer(t);
+      const session = await book({
+        customerId: customer.id,
+        startTime: hoursFromNow(30),
+      });
+      expect(session.kind).toBe('session');
+      expect(session).not.toHaveProperty('type');
+
+      const consultation = await book({
+        customerId: customer.id,
+        startTime: hoursFromNow(60),
+        kind: 'consultation',
+      });
+      expect(consultation.kind).toBe('consultation');
+    });
+
+    it('keeps a touch-up a touch-up through a later edit, and a kind change sticks', async () => {
+      const customer = await makeCustomer(t);
+      const touchUp = await book({
+        customerId: customer.id,
+        startTime: hoursFromNow(30),
+        kind: 'touch_up',
+      });
+      const edited = await patch(touchUp.id, { notes: 'x' }).expect(200);
+      expect(edited.body.kind).toBe('touch_up');
+      expect(
+        (await patch(touchUp.id, { kind: 'consultation' }).expect(200)).body
+          .kind,
+      ).toBe('consultation');
+    });
+
     it('keeps a follow-up session in the project of its consultation', async () => {
       const customer = await makeCustomer(t);
       const consultation = await book({
         customerId: customer.id,
         startTime: hoursFromNow(-48),
-        type: 'sketch',
+        kind: 'consultation',
         status: 'completed',
       });
       const session = await book({
@@ -151,7 +182,7 @@ describe('Appointments (e2e)', () => {
         customerId: customer.id,
         startTime: hoursFromNow(-100),
         status: 'completed',
-        type: 'sketch',
+        kind: 'consultation',
       });
     });
 
@@ -257,7 +288,7 @@ describe('Appointments (e2e)', () => {
       const consultation = await book({
         customerId: customer.id,
         startTime: hoursFromNow(-3),
-        type: 'sketch',
+        kind: 'consultation',
         status: 'confirmed',
       });
       await patch(consultation.id, { status: 'completed' }).expect(200);
@@ -418,7 +449,7 @@ describe('Appointments (e2e)', () => {
       const consultation = await book({
         customerId: customer.id,
         startTime: '2026-09-01T10:00:00Z',
-        type: 'sketch',
+        kind: 'consultation',
         status: 'completed',
       });
       await book({

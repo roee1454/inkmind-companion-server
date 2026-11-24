@@ -1,12 +1,12 @@
+import type { Appointment } from '../../../generated/prisma/client.js';
 import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
 import type { PaymentMethod } from '../../../generated/prisma/enums.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
-import { kindOf } from '../../../domain/conversations/appointment-kind.rules.js';
-import { AppointmentsService } from '../../appointments/appointments.service.js';
-import { BotAppointmentsService } from '../../bot/bot-appointments.service.js';
-import { CloseSessionService } from '../../appointments/close-session.service.js';
+import { AppointmentsService } from '../../../domain/appointments/appointments.service.js';
+import { CloseSessionService } from '../../../domain/appointments/close-session.service.js';
 import { TimeBlocksService } from '../../../domain/time-blocks/time-blocks.service.js';
+import { AppointmentAvailabilityService } from '../../../domain/appointments/appointment-availability.service.js';
 
 /** Outside the artist's hours or on a closed day: the owner may knowingly book it as an exception. */
 const EXCEPTION_BYPASSABLE_REASONS = new Set([
@@ -29,7 +29,7 @@ export const instant = (date: string, timeSlot: string): string => {
 export class CalendarCommitsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly bookings: BotAppointmentsService,
+    private readonly availability: AppointmentAvailabilityService,
     private readonly appointments: AppointmentsService,
     private readonly closing: CloseSessionService,
     private readonly blocks: TimeBlocksService,
@@ -117,6 +117,7 @@ export class CalendarCommitsService {
         staffId,
         startTime: instant(date, timeSlot),
         durationMinutes,
+        kind: 'session',
         status,
         tattooDescription: tattooDescription || undefined,
         allowException: !availability.available,
@@ -208,7 +209,7 @@ export class CalendarCommitsService {
     allowException: boolean | undefined,
     suffix: string,
   ) {
-    const availability = await this.bookings.checkAvailability({
+    const availability = await this.availability.checkAvailability({
       staffId: staffId ?? '',
       date,
       timeSlot,
@@ -225,10 +226,10 @@ export class CalendarCommitsService {
   }
 
   assertNotSessionCompletion(
-    appointment: Parameters<typeof kindOf>[0],
+    appointment: Pick<Appointment, 'kind'>,
     status: string,
   ): void {
-    if (status === 'completed' && kindOf(appointment) !== 'consultation')
+    if (status === 'completed' && appointment.kind !== 'consultation')
       throw new Error(
         'לא ניתן לסמן סשן קעקוע כהושלם בעדכון סטטוס רגיל. יש להשתמש בכלי close_session כדי להזין מחיר סופי ותקבולים.',
       );

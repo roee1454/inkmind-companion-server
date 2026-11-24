@@ -1,4 +1,4 @@
-import { BotAppointmentsService } from '../src/modules/bot/bot-appointments.service.js';
+import { AppointmentHoldsService } from '../src/domain/appointments/appointment-holds.service.js';
 import {
   INQUIRY_TITLE,
   InquiryProjectService,
@@ -31,13 +31,13 @@ describe('Bot bookings inside projects (e2e)', () => {
   let t: TestApp;
   let owner: SessionBody;
   let inquiry: InquiryProjectService;
-  let bookings: BotAppointmentsService;
+  let holds: AppointmentHoldsService;
   const bot = () => botTools(t);
 
   beforeAll(async () => {
     t = await createTestApp();
     inquiry = t.app.get(InquiryProjectService);
-    bookings = t.app.get(BotAppointmentsService);
+    holds = t.app.get(AppointmentHoldsService);
   });
   beforeEach(async () => {
     await resetDatabase(t);
@@ -281,7 +281,7 @@ describe('Bot bookings inside projects (e2e)', () => {
           customerId: customer.id,
           staffId: owner.staff.id,
           startTime: inDays(30).toISOString(),
-          type: 'tattoo',
+          kind: 'session',
           allowException: true,
         })
         .expect(201);
@@ -317,12 +317,13 @@ describe('Bot bookings inside projects (e2e)', () => {
       const customer = await makeCustomer(t);
       const conv = await makeConversation(t, customer.id);
       const hold = (days: number) =>
-        bookings.createPendingHold({
+        holds.createPendingHold({
           customerId: customer.id,
           staffId: owner.staff.id,
           date: ymd(inDays(days)),
           timeSlot: '10:00',
           durationHours: 2,
+          kind: 'session',
           tattooDescription: 'ורד',
           allowException: true,
         });
@@ -354,6 +355,7 @@ describe('Bot bookings inside projects (e2e)', () => {
       await makeAppointment(t, customer.id, {
         projectId: project.id,
         status: 'completed',
+        chargeWaived: true,
         startTime: hoursFromNow(-30),
       });
       const conv = await conversationIn(
@@ -381,13 +383,13 @@ describe('Bot bookings inside projects (e2e)', () => {
         customerId: customer.id,
       });
       expect((await reload(conv.id)).activeProjectId).toBe(projectId);
-      const hold = await bookings.createPendingHold({
+      const hold = await holds.createPendingHold({
         customerId: customer.id,
         staffId: owner.staff.id,
         date: ymd(inDays(42)),
         timeSlot: '10:00',
         durationHours: 0.5,
-        type: 'sketch',
+        kind: 'consultation',
         tattooDescription: 'פגישת סקיצה: נמר על היד',
         allowException: true,
       });

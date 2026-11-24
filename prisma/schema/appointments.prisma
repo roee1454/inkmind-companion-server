@@ -8,11 +8,6 @@ enum AppointmentStatus {
   no_show
 }
 
-enum AppointmentType {
-  tattoo
-  sketch
-}
-
 enum AppointmentKind {
   consultation
   session
@@ -40,12 +35,11 @@ model Appointment {
   id                       String             @id @default(cuid(2))
   customerId               String
   staffId                  String?
-  projectId                String?
+  projectId                String
   startTime                DateTime           @db.Timestamptz
   durationMinutes          Int?
   status                   AppointmentStatus  @default(pending)
-  type                     AppointmentType    @default(tattoo)
-  kind                     AppointmentKind?
+  kind                     AppointmentKind
   source                   AppointmentSource?
   slotConfirmed            Boolean            @default(false)
   isException              Boolean            @default(false)
@@ -80,7 +74,7 @@ model Appointment {
 
   customer        Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
   staff           Staff?          @relation(fields: [staffId], references: [id], onDelete: SetNull)
-  project         Project?        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project         Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
   messages        Message[]
   payments        Payment[]
   waitlistCurrent WaitlistEntry[] @relation("WaitlistCurrent")

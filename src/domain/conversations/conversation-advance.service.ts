@@ -4,7 +4,6 @@ import type {
   Conversation,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { kindOf } from './appointment-kind.rules.js';
 import { ConversationStateService } from './conversation-state.service.js';
 import type { StateActor } from './conversation-state.rules.js';
 
@@ -26,7 +25,7 @@ export interface ConversationAdvance {
 
 type AppointmentRef = Pick<
   Appointment,
-  'id' | 'customerId' | 'projectId' | 'kind' | 'type'
+  'id' | 'customerId' | 'projectId' | 'kind'
 >;
 
 /**
@@ -113,7 +112,7 @@ export class ConversationAdvanceService {
       (await this.hasOtherUpcoming(appointment, options.upcomingAfter))
     )
       return null;
-    if (kindOf(appointment) === 'consultation')
+    if (appointment.kind === 'consultation')
       return {
         conversationId: conversation.id,
         to: 'WANTS_TO_BOOK',
@@ -178,7 +177,7 @@ export class ConversationAdvanceService {
       }
       // A finished session waits for its close-out; a finished consultation hands the conversation
       // back to the bot to book the tattoo.
-      if (kindOf(appointment) !== 'consultation') return;
+      if (appointment.kind !== 'consultation') return;
       const advance = await this.plan(appointment, {
         upcomingAfter: now,
         reason: 'sketch_completed_loop_to_tattoo',

@@ -14,7 +14,7 @@ import type {
   ParsedInboundMessage,
   WhatsAppInboundEvent,
 } from '../../../integrations/whatsapp/whatsapp.types.js';
-import { ActiveAppointmentService } from '../../appointments/active-appointment.service.js';
+import { ActiveAppointmentService } from '../../../domain/appointments/active-appointment.service.js';
 import { INBOUND_MESSAGE_DEBOUNCE_MS } from '../../conversation-turns/turn-timing.js';
 import { BotTurnRunner } from '../../conversation-turns/bot-turn-runner.js';
 import { BotTurnScheduler } from '../../../domain/conversations/turn-registry.service.js';

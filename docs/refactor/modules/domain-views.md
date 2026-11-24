@@ -38,3 +38,6 @@ BC-004
 - `views` exists since step 3 with only `project-chip.controller.ts` (calls `ProjectReadService` directly until `projects` moves). The leads, analytics and customer-overview views join it in step 5.
 
 - Step 4 added `customer-overview.controller.ts`, `.service`, `.dto`, `.rules` (moved from `customers`). Leads and analytics join in step 5.
+
+- Step 5 added `leads.*` and `analytics.*`. `analytics-range.ts` and `tattoo-styles.ts` became `*.rules.ts`; `analytics.types.ts` (interfaces only) moved into `analytics-summary.rules.ts`. The two old modules are deleted and `ViewsModule` registers all four views. Controller class names are unchanged, so operation ids and tags are too. The `views-never-write` check passes.
+- `analytics` counted sketches with `type === 'sketch'`; it counts `kind === 'consultation'` (BC-001).

@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { AppointmentsModule } from '../appointments/appointments.module.js';
+import { AppointmentsModule } from '../../domain/appointments/appointments.module.js';
 import { BotModule } from '../bot/bot.module.js';
 import { ConversationsModule } from '../../domain/conversations/conversations.module.js';
 import { GoogleCalendarModule } from '../google-calendar/google-calendar.module.js';

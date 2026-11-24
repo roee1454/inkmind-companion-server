@@ -1,4 +1,4 @@
-import { BotAppointmentsService } from '../src/modules/bot/bot-appointments.service.js';
+import { AppointmentAvailabilityService } from '../src/domain/appointments/appointment-availability.service.js';
 import { makeAppointment, makeCustomer } from './helpers/factories.js';
 import { assistantFor, inDays, openAllWeek, ymd } from './helpers/assistant.js';
 import {
@@ -14,11 +14,11 @@ import {
 describe('Time blocks (e2e)', () => {
   let t: TestApp;
   let owner: SessionBody;
-  let bookings: BotAppointmentsService;
+  let availability: AppointmentAvailabilityService;
 
   beforeAll(async () => {
     t = await createTestApp();
-    bookings = t.app.get(BotAppointmentsService);
+    availability = t.app.get(AppointmentAvailabilityService);
   });
   beforeEach(async () => {
     await resetDatabase(t);
@@ -143,7 +143,7 @@ describe('Time blocks (e2e)', () => {
 
   describe('availability', () => {
     const check = (days: number, timeSlot: string, durationHours = 2) =>
-      bookings.checkAvailability({
+      availability.checkAvailability({
         staffId: owner.staff.id,
         date: ymd(inDays(days)),
         timeSlot,
@@ -160,7 +160,7 @@ describe('Time blocks (e2e)', () => {
       const ok = await check(5, '15:00');
       expect(ok.available).toBe(true);
       const day = (
-        await bookings.availableSlots({
+        await availability.availableSlots({
           staffId: owner.staff.id,
           fromDate: ymd(inDays(5)),
           days: 1,
@@ -179,14 +179,14 @@ describe('Time blocks (e2e)', () => {
       for (const d of [5, 6, 7])
         expect((await check(d, '10:00')).available, `day ${d}`).toBe(false);
       expect((await check(8, '10:00')).available).toBe(true);
-      const free = await bookings.availableSlots({
+      const free = await availability.availableSlots({
         staffId: owner.staff.id,
         fromDate: ymd(inDays(5)),
         days: 4,
         durationHours: 2,
       });
       expect(free.availableDays.map((d) => d.date)).toEqual([ymd(inDays(8))]);
-      const schedule = await bookings.artistSchedule({
+      const schedule = await availability.artistSchedule({
         staffId: owner.staff.id,
         fromDate: ymd(inDays(5)),
         days: 4,
@@ -207,7 +207,7 @@ describe('Time blocks (e2e)', () => {
         data: { workHours: openAllWeek() },
       });
       await block(owner, mine(5, '09:00', 5, '20:00')).expect(201);
-      const res = await bookings.checkAvailability({
+      const res = await availability.checkAvailability({
         staffId: other.staff.id,
         date: ymd(inDays(5)),
         timeSlot: '12:00',

@@ -53,3 +53,13 @@ Imports that break the order once files sit where this spec places them. Each on
 ## Behavior changes
 
 BC-001, BC-002, BC-003, BC-004, BC-005
+
+## Done, and what differs from the plan above
+
+- Step 5 moved everything in: the controllers (appointments, `close-session`, the two project routes), the writer (`appointment-writer.service.ts`; the file was `appointment.writer.ts`, and `writer` is not a role suffix), the mapper, the rules, `active-appointment.service.ts`, and Google busy time (`google-busy.service.ts` and its rules; the abstract `GoogleBusyPort` is gone, nothing varies across that seam).
+- `bot/bot-appointments.service.ts` (865 lines) is split by reason to change: `appointment-availability.service.ts` (check a slot, list free slots, the artist's schedule; 453 lines, over the 300 warning, the pure parts are already in `slots.rules.ts`), `appointment-holds.service.ts` (`createPendingHold`), and the rest went to `active-appointment.service.ts` (`activeAppointments`, `pastCustomerInfo`, `cancel`; the alias `activeAppointment` was deleted, callers use `forBot`). The hold's two writes into other tables are now `ConversationsService.setActiveProject` and `MessagesService.attachToAppointment`.
+- `appointment-cleanup.ts` is a private method of the writer: it only held the Google outbox row, the waitlist half was already `WaitlistService.releaseFor`.
+- `price-quote-message.ts` is `price-quote.rules.ts` here, not in `whatsapp`: it has two users (the bot's prompt context and the quote action) but imports the payments wording, and `whatsapp` (tier 3) may not import `payments` (tier 5). Flows may import any domain module, so it stays.
+- BC-001 and BC-002 are done (`type` and `kindOf` gone, `kind` and `projectId` required). BC-003 is done for `appointment.changed` and `appointment.slot-freed`; the appointments module no longer imports Google sync or the assistant (the `GoogleCalendarModule` import is gone too). The details and the one open question (no retry sweep) are in `behavior-changes.md`.
+- Still written from outside: `Appointment` by `google-sync` (`googleEventId`, sync status), the webhook, health-declaration, lifecycle and staff-actions. Each becomes an `AppointmentsService` method when its flow moves.
+- `appointments.service.ts` is 332 lines (warning); `moveToProject` is the candidate to leave when the staff-actions flow moves.

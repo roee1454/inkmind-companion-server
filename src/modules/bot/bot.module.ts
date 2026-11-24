@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ProjectsModule } from '../../domain/projects/projects.module.js';
 import { WaitlistModule } from '../../domain/waitlist/waitlist.module.js';
-import { AppointmentsModule } from '../appointments/appointments.module.js';
+import { AppointmentsModule } from '../../domain/appointments/appointments.module.js';
 import { ClosuresModule } from '../../domain/closures/closures.module.js';
 import { BotTurnRunner } from '../conversation-turns/bot-turn-runner.js';
 import { ConversationsModule } from '../../domain/conversations/conversations.module.js';
@@ -10,11 +10,8 @@ import { SettingsModule } from '../../domain/settings/settings.module.js';
 import { WhatsAppModule } from '../../domain/whatsapp/whatsapp.module.js';
 import { AgentStatusController } from './agent-status.controller.js';
 import { AgentStatusService } from './agent-status.service.js';
-import { BotAppointmentsService } from './bot-appointments.service.js';
 import { BotTurnService } from './bot-turn.service.js';
 import { Escalator } from './escalator.service.js';
-import { GoogleBusyPort } from './google-busy.port.js';
-import { GoogleBusyService } from '../google-calendar/google-busy.service.js';
 import { GoogleCalendarModule } from '../google-calendar/google-calendar.module.js';
 import { AnthropicModule } from '../../integrations/anthropic/anthropic.module.js';
 import { ProjectPromptContextLoader } from './project-prompt-context.service.js';
@@ -43,13 +40,11 @@ import { BotToolsFactory } from './tools/bot-tools.factory.js';
     AgentStatusService,
     StudioAgentConfigService,
     ProjectPromptContextLoader,
-    BotAppointmentsService,
     BotToolsFactory,
     Escalator,
-    { provide: GoogleBusyPort, useExisting: GoogleBusyService },
     BotTurnService,
     { provide: BotTurnRunner, useExisting: BotTurnService },
   ],
-  exports: [BotTurnRunner, BotTurnService, BotAppointmentsService],
+  exports: [BotTurnRunner, BotTurnService],
 })
 export class BotModule {}

@@ -8,9 +8,8 @@ import {
 } from '../../platform/common/time/date-utils.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { attribution } from '../../platform/history/attribution.js';
-import { AppointmentWriter } from '../appointments/appointment.writer.js';
-import { buildPriceQuoteMessages } from '../appointments/price-quote-message.js';
-import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
+import { AppointmentWriter } from '../../domain/appointments/appointment-writer.service.js';
+import { buildPriceQuoteMessages } from '../../domain/appointments/price-quote.rules.js';
 import { TurnRegistry } from '../../domain/conversations/turn-registry.service.js';
 import {
   canTransition,
@@ -22,11 +21,11 @@ import { ProjectsService } from '../../domain/projects/projects.service.js';
 import { customerCancellationPolicyText } from '../../domain/settings/policy/cancellation-policy.rules.js';
 import { ProjectPolicyService } from '../../domain/settings/project-policy/project-policy.service.js';
 import { SettingsService } from '../../domain/settings/settings.service.js';
-import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
 import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
 import type { SendPriceQuoteDto } from './appointment-actions.dto.js';
 import { CustomerMessenger } from '../../domain/whatsapp/customer-messenger.service.js';
 import { quoteTargetState } from './price-quote.rules.js';
+import { AppointmentAvailabilityService } from '../../domain/appointments/appointment-availability.service.js';
 
 const BLOCK_REASONS: Record<string, string> = {
   date_in_past: 'המועד החדש כבר עבר.',
@@ -46,8 +45,7 @@ export class QuoteActionsService {
     private readonly machine: ConversationStateService,
     private readonly cancellation: TurnRegistry,
     private readonly writer: AppointmentWriter,
-    private readonly bookings: BotAppointmentsService,
-    private readonly googleSync: GoogleSyncService,
+    private readonly availability: AppointmentAvailabilityService,
     private readonly settings: SettingsService,
     private readonly projectPolicy: ProjectPolicyService,
     private readonly projects: ProjectsService,
@@ -87,7 +85,7 @@ export class QuoteActionsService {
 
     let start = appointment.startTime;
     if (dto.date && dto.timeSlot) {
-      const availability = await this.bookings.checkAvailability({
+      const availability = await this.availability.checkAvailability({
         staffId: appointment.staffId ?? '',
         date: dto.date,
         timeSlot: dto.timeSlot,
@@ -108,7 +106,7 @@ export class QuoteActionsService {
       start = new Date(y, m - 1, d, hh, mm);
     }
 
-    const isSketch = appointment.type === 'sketch';
+    const isSketch = appointment.kind === 'consultation';
     const durationMinutes =
       dto.durationMinutes ??
       (appointment.durationMinutes || (isSketch ? 30 : 120));
@@ -172,7 +170,6 @@ export class QuoteActionsService {
         tx,
         appointmentId,
         {
-          ...(isSketch ? { type: 'sketch' } : {}),
           priceMin: isSketch ? null : dto.priceMinIls,
           priceMax: isSketch ? null : dto.priceMaxIls,
           depositAmount: dto.depositAmount,
@@ -236,7 +233,7 @@ export class QuoteActionsService {
 
     // The quote belongs to the project (it moves the funnel to "quoted"), recorded only once the message went out.
     // A consultation's details are not a price quote.
-    if (!isSketch && appointment.projectId) {
+    if (!isSketch) {
       await this.projects
         .recordQuote(
           appointment.projectId,
@@ -264,7 +261,7 @@ export class QuoteActionsService {
             attribution('staff', 'free_sketch_quote_confirmed'),
           ),
         );
-        await this.googleSync.push(appointmentId);
+        await this.writer.announceChanged(appointmentId);
       }
       await this.machine.transition(conversation.id, target.state, {
         actor: 'staff',
@@ -304,7 +301,7 @@ export class QuoteActionsService {
         attribution('staff', 'confirm_slot'),
       ),
     );
-    await this.googleSync.push(appointmentId);
+    await this.writer.announceChanged(appointmentId);
     if (conversation) {
       await this.machine.transition(conversation.id, 'AWAITING_APPOINTMENT', {
         actor: 'staff',

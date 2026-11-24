@@ -57,14 +57,12 @@ describe('computeProjectPositions', () => {
     expect(positions.get('cancelled')?.sessionNumber).toBeNull();
   });
 
-  it('keeps projects apart and skips appointments without one', () => {
+  it('keeps projects apart', () => {
     const positions = computeProjectPositions([
       ref('a', { projectId: 'p1' }),
       ref('b', { projectId: 'p2' }),
-      ref('loose', { projectId: null }),
     ]);
     expect(positions.get('a')?.sessionCount).toBe(1);
     expect(positions.get('b')?.sessionCount).toBe(1);
-    expect(positions.has('loose')).toBe(false);
   });
 });

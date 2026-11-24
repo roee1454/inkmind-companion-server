@@ -6,10 +6,10 @@ import {
   timeStringToMinutes,
 } from '../../../platform/common/time/time-intervals.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
-import { BotAppointmentsService } from '../../bot/bot-appointments.service.js';
 import { parseWorkHours } from '../../../domain/staff/staff.rules.js';
 import { readTool, type AssistantToolSet } from '../assistant-tool.js';
 import { APPOINTMENT_STATUS_LABELS, KIND_LABELS } from '../assistant-labels.js';
+import { AppointmentAvailabilityService } from '../../../domain/appointments/appointment-availability.service.js';
 
 const DAY_NAMES = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -23,7 +23,7 @@ export class CalendarReadAssistantTools implements AssistantToolSet {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly bookings: BotAppointmentsService,
+    private readonly availability: AppointmentAvailabilityService,
   ) {}
 
   build() {
@@ -100,7 +100,7 @@ export class CalendarReadAssistantTools implements AssistantToolSet {
         }),
         async ({ staffId, fromDate, days }) => {
           const [schedule, staff] = await Promise.all([
-            this.bookings.artistSchedule({ staffId, fromDate, days }),
+            this.availability.artistSchedule({ staffId, fromDate, days }),
             this.prisma.staff.findUnique({
               where: { id: staffId },
               select: { workHours: true },

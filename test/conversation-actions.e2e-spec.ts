@@ -215,7 +215,7 @@ describe('Staff conversation actions (e2e)', () => {
       const appointment = await makeAppointment(t, customer.id, {
         staffId: staff.id,
         status: 'pending',
-        type: 'tattoo',
+        kind: 'session',
         startTime: inDays(5),
         durationMinutes: 180,
         depositAmount: 200,
@@ -354,7 +354,7 @@ describe('Staff conversation actions (e2e)', () => {
       const sketch = await makeAppointment(t, customer.id, {
         staffId: owner.staff.id,
         status: 'pending',
-        type: 'sketch',
+        kind: 'consultation',
         startTime: inDays(4),
         durationMinutes: 30,
       });

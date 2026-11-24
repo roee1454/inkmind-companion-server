@@ -48,7 +48,6 @@ export class DepositLedgerService {
     paid: boolean | undefined,
     now: Date = new Date(),
   ): Promise<void> {
-    if (!appointment.projectId) return;
     const verified = await this.verifiedDeposits(tx, appointment.id);
     const amount = appointment.depositAmount ?? 0;
 

@@ -6,7 +6,6 @@ import {
   toLedgerAppointment,
   toLedgerPayment,
 } from './project-ledger.mapper.js';
-import { kindOf } from '../conversations/appointment-kind.rules.js';
 import {
   buildPipeline,
   type PipelineData,
@@ -83,7 +82,7 @@ export class PipelineService {
         a.projectId
           ? [
               {
-                ...toLedgerAppointment({ ...a, kind: kindOf(a) }),
+                ...toLedgerAppointment(a),
                 project: a.projectId,
                 staff: a.staffId,
               },

@@ -5,7 +5,7 @@ import type {
 
 export interface ProjectAppointmentRef {
   id: string;
-  projectId: string | null;
+  projectId: string;
   kind: AppointmentKind;
   status: AppointmentStatus;
   startTime: string;
@@ -30,7 +30,6 @@ export function computeProjectPositions(
 ): Map<string, ProjectPosition> {
   const byProject = new Map<string, ProjectAppointmentRef[]>();
   for (const appointment of appointments) {
-    if (!appointment.projectId) continue;
     const group = byProject.get(appointment.projectId) ?? [];
     group.push(appointment);
     byProject.set(appointment.projectId, group);

@@ -5,7 +5,7 @@ import { toYmd, minutesToTime } from '../../platform/common/time/date-utils.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { Appointment } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
+import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
 import { isHealthDeclarationValid } from '../../domain/customers/health-declaration.rules.js';
 import { SettingsService } from '../../domain/settings/settings.service.js';
 import type { AppointmentSummaryResultDto } from './conversation-actions.dto.js';
@@ -35,7 +35,7 @@ export class AppointmentSummaryService {
         const sketch = await this.prisma.appointment.findFirst({
           where: {
             customerId: customer.id,
-            type: 'sketch',
+            kind: 'consultation',
             status: 'completed',
           },
           orderBy: { updatedAt: 'desc' },
@@ -73,7 +73,7 @@ export class AppointmentSummaryService {
     customerHealthValid: boolean | null,
     pastSketch: boolean,
   ) {
-    const isSketch = a.type === 'sketch';
+    const isSketch = a.kind === 'consultation';
     const answers = (a.healthDeclarationAnswers ??
       customer?.healthDeclarationAnswers ??
       null) as Record<string, unknown> | null;

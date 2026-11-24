@@ -20,10 +20,34 @@ describe('Database invariants (e2e)', () => {
 
   const customer = () =>
     t.prisma.customer.create({ data: { phone: '0501234567' } });
+  const projectOf = async (customerId: string) =>
+    (await t.prisma.project.create({ data: { customerId } })).id;
+
+  it('an appointment always has a kind and a project, and has no second type field', async () => {
+    const c = await customer();
+    const project = await t.prisma.project.create({
+      data: { customerId: c.id },
+    });
+    const insert = (kind: string | null, projectId: string | null) =>
+      t.prisma
+        .$executeRaw`INSERT INTO appointments (id, "customerId", "projectId", kind, "startTime", "updatedAt")
+        VALUES (${`a-${Math.random()}`}, ${c.id}, ${projectId}, ${kind}::"AppointmentKind", now(), now())`;
+    await expect(insert(null, project.id)).rejects.toThrow();
+    await expect(insert('session', null)).rejects.toThrow();
+    await insert('session', project.id);
+    const columns = await t.prisma.$queryRaw<
+      { column_name: string }[]
+    >`SELECT column_name FROM information_schema.columns WHERE table_name = 'appointments'`;
+    expect(columns.map((x) => x.column_name)).not.toContain('type');
+  });
 
   it('a completed session or touch-up needs a final price or an explicit waiver', async () => {
     const c = await customer();
-    const base = { customerId: c.id, startTime: new Date() };
+    const base = {
+      customerId: c.id,
+      projectId: await projectOf(c.id),
+      startTime: new Date(),
+    };
     for (const kind of ['session', 'touch_up'] as const) {
       await expect(
         t.prisma.appointment.create({
@@ -63,6 +87,7 @@ describe('Database invariants (e2e)', () => {
     await t.prisma.appointment.create({
       data: {
         customerId: c.id,
+        projectId: await projectOf(c.id),
         startTime: new Date(),
         kind: 'consultation',
         status: 'completed',

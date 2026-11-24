@@ -54,6 +54,17 @@ export class MessagesService {
     private readonly events: EventsService,
   ) {}
 
+  /** Files the inspiration images a customer sent under the appointment they were sent for; ones already filed stay. */
+  async attachToAppointment(
+    messageIds: string[],
+    appointmentId: string,
+  ): Promise<void> {
+    await this.prisma.message.updateMany({
+      where: { id: { in: messageIds }, appointmentId: null },
+      data: { appointmentId },
+    });
+  }
+
   /**
    * Stores a message and updates its conversation in one transaction. A message with a WhatsApp id that
    * already exists (the webhook delivers retries) is not stored twice: `created` is false and the

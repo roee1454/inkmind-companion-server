@@ -43,11 +43,20 @@ export const makeProject = (
   data: Partial<Prisma.ProjectUncheckedCreateInput> = {},
 ) => t.prisma.project.create({ data: { customerId, ...data } });
 
-export const makeAppointment = (
+/** An appointment is always in a project: one of its own unless the test names it. */
+export const makeAppointment = async (
   t: TestApp,
   customerId: string,
   data: Partial<Prisma.AppointmentUncheckedCreateInput> = {},
-) =>
-  t.prisma.appointment.create({
-    data: { customerId, startTime: new Date(), ...data },
+) => {
+  const projectId = data.projectId ?? (await makeProject(t, customerId)).id;
+  return t.prisma.appointment.create({
+    data: {
+      customerId,
+      startTime: new Date(),
+      kind: 'session',
+      ...data,
+      projectId,
+    },
   });
+};

@@ -11,7 +11,7 @@ const start = new Date(2026, 6, 22, 14, 0);
 const tattoo: AppointmentFacts = {
   startTime: start,
   staffName: 'דור',
-  type: 'tattoo',
+  kind: 'session',
   durationMinutes: 180,
   depositAmount: 200,
   priceMin: 800,
@@ -34,7 +34,7 @@ describe('depositConfirmedMessage', () => {
     ).toContain('₪900 (');
     const sketch = depositConfirmedMessage({
       ...tattoo,
-      type: 'sketch',
+      kind: 'consultation',
       durationMinutes: 30,
     });
     expect(sketch).toContain('מקדמה ששולמה: ₪200 (תקוזז מעלות הקעקוע)');
@@ -60,7 +60,7 @@ describe('healthConfirmedMessages', () => {
 
   it('leaves the price out for a sketch and the payment details out when there are none', () => {
     const [summary, payment] = healthConfirmedMessages({
-      appointment: { ...tattoo, type: 'sketch' },
+      appointment: { ...tattoo, kind: 'consultation' },
       depositAmount: 100,
       paymentInstructions: null,
       cancellationPolicyText: 'x',

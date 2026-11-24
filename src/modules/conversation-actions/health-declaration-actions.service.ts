@@ -2,9 +2,9 @@ import { Injectable, Logger } from '@nestjs/common';
 import { domainError } from '../../platform/common/errors/domain-error.js';
 import type { Appointment } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
+import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
 import { attribution } from '../../platform/history/attribution.js';
-import { AppointmentWriter } from '../appointments/appointment.writer.js';
+import { AppointmentWriter } from '../../domain/appointments/appointment-writer.service.js';
 import { TurnRegistry } from '../../domain/conversations/turn-registry.service.js';
 import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
 import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
@@ -58,7 +58,7 @@ export class HealthDeclarationActionsService {
     }
 
     const isSketch =
-      appointment?.type === 'sketch' ||
+      appointment?.kind === 'consultation' ||
       /סקיצה|ייעוץ/i.test(appointment?.tattooDescription ?? '') ||
       appointment?.durationMinutes === 45;
     const hasDeposit = (appointment?.depositAmount ?? 0) > 0;
@@ -161,7 +161,7 @@ function factsOf(
   return {
     startTime: a.startTime,
     staffName: a.staff?.name ?? null,
-    type: a.type,
+    kind: a.kind,
     durationMinutes: a.durationMinutes ?? 0,
     depositAmount: a.depositAmount,
     priceMin: a.priceMin,

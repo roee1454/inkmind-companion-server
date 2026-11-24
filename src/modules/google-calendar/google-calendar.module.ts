@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { OutboxModule } from '../../platform/outbox/outbox.module.js';
-import { GoogleBusyService } from './google-busy.service.js';
 import { GoogleCalendarApiModule } from '../../integrations/google-calendar/google-calendar-api.module.js';
 import { StaffModule } from '../../domain/staff/staff.module.js';
 import { GoogleCalendarController } from './google-calendar.controller.js';
@@ -11,7 +10,7 @@ import { GoogleSyncService } from './google-sync.service.js';
 @Module({
   imports: [GoogleCalendarApiModule, OutboxModule, StaffModule],
   controllers: [GoogleCalendarController],
-  providers: [GoogleSyncService, GoogleBusyService, GoogleOutboxHandler],
-  exports: [GoogleSyncService, GoogleBusyService],
+  providers: [GoogleSyncService, GoogleOutboxHandler],
+  exports: [GoogleSyncService],
 })
 export class GoogleCalendarModule {}

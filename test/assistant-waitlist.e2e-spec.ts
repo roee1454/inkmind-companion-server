@@ -1,4 +1,4 @@
-import { BotAppointmentsService } from '../src/modules/bot/bot-appointments.service.js';
+import { ActiveAppointmentService } from '../src/domain/appointments/active-appointment.service.js';
 import { WhatsAppApiError } from '../src/integrations/whatsapp/whatsapp.client.js';
 import {
   makeAppointment,
@@ -510,7 +510,7 @@ describe('Assistant waitlist (e2e)', () => {
     it('the bot replacing a hold, or cancelling one, frees it for the waitlist too', async () => {
       const { customer: waiting } = await scenario();
       const holder = await makeCustomer(t, { name: 'מחזיק' });
-      const bookings = t.app.get(BotAppointmentsService);
+      const active = t.app.get(ActiveAppointmentService);
       const hold = await makeAppointment(t, holder.id, {
         staffId: owner.staff.id,
         status: 'pending',
@@ -521,7 +521,7 @@ describe('Assistant waitlist (e2e)', () => {
         where: { customerId: { not: holder.id }, status: 'cancelled' },
         data: { status: 'confirmed', startTime: at(1, '10:00') },
       });
-      await bookings.cancel(hold, { actor: 'bot', reason: 'request_cancel' });
+      await active.cancel(hold, { actor: 'bot', reason: 'request_cancel' });
       expect(await t.prisma.mcpConversation.count()).toBe(1);
       expect(waiting.id).toBeTruthy();
     });

@@ -226,7 +226,6 @@ describe('Bot turn (e2e, scripted model)', () => {
     expect(holds).toMatchObject([
       {
         status: 'pending',
-        type: 'sketch',
         kind: 'consultation',
         source: 'ai_bot',
         staffId: staff.id,

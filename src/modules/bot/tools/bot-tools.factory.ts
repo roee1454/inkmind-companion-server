@@ -6,14 +6,15 @@ import type { ConversationState } from '../../../generated/prisma/enums.js';
 import type { WhatsAppClient } from '../../../integrations/whatsapp/whatsapp.client.js';
 import type { StudioAgentRuntimeConfig } from '../../../integrations/ai/studio-agent-config.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
-import { AppointmentWriter } from '../../appointments/appointment.writer.js';
-import { GoogleSyncService } from '../../google-calendar/google-sync.service.js';
+import { AppointmentWriter } from '../../../domain/appointments/appointment-writer.service.js';
 import { ConversationStateService } from '../../../domain/conversations/conversation-state.service.js';
 import { MessagesService } from '../../../domain/conversations/messages.service.js';
 import { conversationLink } from '../../../domain/notifications/notifications.rules.js';
 import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
 import { ProjectPolicyService } from '../../../domain/settings/project-policy/project-policy.service.js';
-import { BotAppointmentsService } from '../bot-appointments.service.js';
+import { ActiveAppointmentService } from '../../../domain/appointments/active-appointment.service.js';
+import { AppointmentAvailabilityService } from '../../../domain/appointments/appointment-availability.service.js';
+import { AppointmentHoldsService } from '../../../domain/appointments/appointment-holds.service.js';
 import { InquiryProjectService } from '../../../domain/projects/inquiry-project.service.js';
 import { buildArtistTools } from './artist.tools.js';
 import { buildAvailabilityTools } from './availability.tools.js';
@@ -47,13 +48,14 @@ export class BotToolsFactory {
   constructor(
     private readonly prisma: PrismaService,
     private readonly machine: ConversationStateService,
-    private readonly bookings: BotAppointmentsService,
+    private readonly availability: AppointmentAvailabilityService,
+    private readonly holds: AppointmentHoldsService,
+    private readonly active: ActiveAppointmentService,
     private readonly inquiry: InquiryProjectService,
     private readonly projectPolicy: ProjectPolicyService,
     private readonly notifications: NotificationsService,
     private readonly messages: MessagesService,
     private readonly writer: AppointmentWriter,
-    private readonly googleSync: GoogleSyncService,
     private readonly waitlist: WaitlistService,
     private readonly projects: ProjectsService,
   ) {}
@@ -136,13 +138,14 @@ export class BotToolsFactory {
     const factoryCtx: ToolFactoryContext = {
       services: {
         prisma: this.prisma,
-        bookings: this.bookings,
+        availability: this.availability,
+        holds: this.holds,
+        active: this.active,
         inquiry: this.inquiry,
         projectPolicy: this.projectPolicy,
         notifications: this.notifications,
         messages: this.messages,
         writer: this.writer,
-        googleSync: this.googleSync,
         waitlist: this.waitlist,
         projects: this.projects,
       },

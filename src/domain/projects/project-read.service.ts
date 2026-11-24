@@ -3,7 +3,6 @@ import type { AuthUser } from '../../platform/common/auth/auth-user.js';
 import { domainError } from '../../platform/common/errors/domain-error.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { toLedgerAppointment } from './project-ledger.mapper.js';
-import { kindOf } from '../conversations/appointment-kind.rules.js';
 import { computeProjectPositions } from './project-position.rules.js';
 import { pickActiveProject } from './active-project.rules.js';
 import { PipelineService } from './pipeline.service.js';
@@ -106,10 +105,10 @@ export class ProjectReadService {
       })),
       attachable: elsewhere.map((a) => ({
         id: a.id,
-        kind: kindOf(a),
+        kind: a.kind,
         status: a.status,
         startTime: a.startTime.toISOString(),
-        projectTitle: (a.projectId && titles.get(a.projectId)) || 'ללא פרויקט',
+        projectTitle: titles.get(a.projectId) || 'ללא פרויקט',
       })),
       primaryStaffId: project.primaryStaffId,
       reschedules: await this.reschedules(appointments.map((a) => a.id)),

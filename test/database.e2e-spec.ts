@@ -629,7 +629,7 @@ describe('Database: deleting records (e2e)', () => {
           .set(bearer(owner))
           .send({
             customerId: customer.id,
-            type: 'sketch',
+            kind: 'consultation',
             startTime: hoursFromNow(-48).toISOString(),
             status: 'completed',
           })

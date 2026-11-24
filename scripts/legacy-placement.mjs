@@ -7,21 +7,14 @@ const strip = (file) => file.replace(/\.spec\.ts$/, '.ts');
 
 // Single files that go somewhere other than their folder says.
 const FILES = {
-  'src/modules/bot/bot-appointments.service.ts': 'domain/appointments',
-  'src/modules/bot/google-busy.port.ts': 'domain/appointments',
   'src/modules/whatsapp/whatsapp-webhook.module.ts': 'flows/whatsapp-webhook',
 };
 
 // First match wins.
 const PREFIXES = [
-  ['src/modules/google-calendar/google-busy.', 'domain/appointments'],
   ['src/modules/google-calendar/', 'flows/google-sync'],
   ['src/modules/whatsapp/webhook/', 'flows/whatsapp-webhook'],
   ['src/integrations/ai/', 'flows/bot'],
-  ['src/modules/analytics/', 'domain/views'],
-  ['src/modules/leads/', 'domain/views'],
-  ['src/modules/appointments/', 'domain/appointments'],
-  ['src/modules/scheduling/', 'domain/appointments'],
   ['src/modules/assistant/', 'flows/assistant'],
   ['src/modules/bot/', 'flows/bot'],
   ['src/modules/conversation-turns/', 'flows/bot'],

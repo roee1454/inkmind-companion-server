@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { WaitlistModule } from '../../domain/waitlist/waitlist.module.js';
 import { AnthropicModule } from '../../integrations/anthropic/anthropic.module.js';
-import { AppointmentsModule } from '../appointments/appointments.module.js';
+import { AppointmentsModule } from '../../domain/appointments/appointments.module.js';
 import { BotModule } from '../bot/bot.module.js';
 import { ConversationActionsModule } from '../conversation-actions/conversation-actions.module.js';
 import { CustomersModule } from '../../domain/customers/customers.module.js';

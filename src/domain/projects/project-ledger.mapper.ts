@@ -1,5 +1,4 @@
 import type { Appointment, Payment } from '../../generated/prisma/client.js';
-import { kindOf } from '../conversations/appointment-kind.rules.js';
 import type { LedgerAppointment, LedgerPayment } from './balance.rules.js';
 
 export type SiblingAppointment = Pick<
@@ -7,7 +6,6 @@ export type SiblingAppointment = Pick<
   | 'id'
   | 'projectId'
   | 'kind'
-  | 'type'
   | 'status'
   | 'startTime'
   | 'finalPrice'
@@ -18,7 +16,7 @@ export const toLedgerAppointment = (
   a: SiblingAppointment,
 ): LedgerAppointment => ({
   id: a.id,
-  kind: kindOf(a),
+  kind: a.kind,
   status: a.status,
   startTime: a.startTime.toISOString(),
   finalPrice: a.finalPrice && a.finalPrice > 0 ? a.finalPrice : null,

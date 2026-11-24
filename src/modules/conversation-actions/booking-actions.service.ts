@@ -3,13 +3,11 @@ import { domainError } from '../../platform/common/errors/domain-error.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { Appointment } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { ActiveAppointmentService } from '../appointments/active-appointment.service.js';
+import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
 import { attribution } from '../../platform/history/attribution.js';
-import { AppointmentWriter } from '../appointments/appointment.writer.js';
-import { BotAppointmentsService } from '../bot/bot-appointments.service.js';
+import { AppointmentWriter } from '../../domain/appointments/appointment-writer.service.js';
 import { TurnRegistry } from '../../domain/conversations/turn-registry.service.js';
 import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
-import { GoogleSyncService } from '../google-calendar/google-sync.service.js';
 import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
 import { CustomerMessenger } from '../../domain/whatsapp/customer-messenger.service.js';
 import {
@@ -37,8 +35,6 @@ export class BookingActionsService {
     private readonly cancellation: TurnRegistry,
     private readonly writer: AppointmentWriter,
     private readonly active: ActiveAppointmentService,
-    private readonly bookings: BotAppointmentsService,
-    private readonly googleSync: GoogleSyncService,
   ) {}
 
   /**
@@ -68,7 +64,7 @@ export class BookingActionsService {
         { depositPaid: true },
       ),
     );
-    await this.googleSync.push(appointment.id);
+    await this.writer.announceChanged(appointment.id);
 
     const body = depositConfirmedMessage(factsOf(appointment));
     const message = await this.messenger.sendText(conversation, body, {
@@ -131,7 +127,7 @@ export class BookingActionsService {
         attribution('staff', 'manual_final_booking_confirm'),
       ),
     );
-    await this.googleSync.push(appointment.id);
+    await this.writer.announceChanged(appointment.id);
     if (this.gateway.isConfigured()) {
       await this.messenger
         .sendText(conversation, MANUAL_CONFIRM_MESSAGE, {
@@ -170,7 +166,7 @@ export class BookingActionsService {
         'לא נמצא תור פעיל לביטול.',
       );
 
-    await this.bookings.cancel(appointment, {
+    await this.active.cancel(appointment, {
       actor: 'staff',
       reason: 'staff_confirmed_cancel_request',
       cancelledBy: 'customer',
@@ -207,7 +203,7 @@ function factsOf(
   return {
     startTime: a.startTime,
     staffName: a.staff?.name ?? null,
-    type: a.type,
+    kind: a.kind,
     durationMinutes: a.durationMinutes ?? 0,
     depositAmount: a.depositAmount,
     priceMin: a.priceMin,

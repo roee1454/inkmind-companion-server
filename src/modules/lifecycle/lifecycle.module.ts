@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { SettingsModule } from '../../domain/settings/settings.module.js';
-import { AppointmentsModule } from '../appointments/appointments.module.js';
+import { AppointmentsModule } from '../../domain/appointments/appointments.module.js';
 import { BotModule } from '../bot/bot.module.js';
 import { ConversationsModule } from '../../domain/conversations/conversations.module.js';
 import { ProjectsModule } from '../../domain/projects/projects.module.js';
