@@ -21,7 +21,6 @@ const PREFIXES = [
   ['src/modules/database/', 'flows/data-deletion'],
   ['src/modules/health-declaration/', 'flows/health-declaration'],
   ['src/modules/lifecycle/', 'flows/lifecycle'],
-  ['src/modules/onboarding/', 'flows/onboarding'],
 ];
 
 /** `domain/<m>`, `flows/<m>`, `platform/<part>`, `integrations/<m>` or `bootstrap`. */

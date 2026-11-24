@@ -29,3 +29,8 @@ No import breaks the order once the moves below are done.
 ## Behavior changes
 
 BC-005
+
+## Done, and what differs from the plan above
+
+- Step 6b moved the flow to `src/flows/onboarding` unchanged (controller, dto, rules, service, module); the routes, tags and operation ids are as before.
+- The checklist's locked read-modify-write was the last direct `Settings` access in the flow (`$transaction`, `SELECT … FOR UPDATE`, `tx.settings`). It is now `SettingsService.changeSetupChecklist(change)`, which replaces `setSetupChecklist(tx, …)`; the flow passes a function built from its own `parseChecklist` and `dismiss*` rules. The flow no longer imports Prisma.

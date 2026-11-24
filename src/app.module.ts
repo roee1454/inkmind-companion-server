@@ -27,7 +27,7 @@ import { HealthDeclarationModule } from './modules/health-declaration/health-dec
 import { ClosuresModule } from './domain/closures/closures.module.js';
 import { FaqModule } from './domain/faq/faq.module.js';
 import { NotificationsModule } from './domain/notifications/notifications.module.js';
-import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
+import { OnboardingModule } from './flows/onboarding/onboarding.module.js';
 import { SettingsModule } from './domain/settings/settings.module.js';
 import { HealthModule } from './platform/health/health.module.js';
 import { StaffModule } from './domain/staff/staff.module.js';

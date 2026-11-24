@@ -35,11 +35,27 @@ export class SettingsService {
     }
   }
 
-  /** The setup checklist, written inside the caller's transaction that holds the row lock. */
-  async setSetupChecklist(tx: Tx, value: Prisma.InputJsonValue): Promise<void> {
-    await tx.settings.update({
-      where: { singleton: true },
-      data: { setupChecklist: value },
+  /**
+   * Read-modify-write of the setup checklist under a row lock, so two simultaneous changes both
+   * survive. `change` receives the stored JSON and returns the whole new value, which it parses
+   * itself (a JSON column is read only through a Zod schema).
+   */
+  async changeSetupChecklist<T extends object>(
+    change: (stored: Prisma.JsonValue) => T,
+  ): Promise<T> {
+    await this.get();
+    return this.prisma.$transaction(async (tx: Tx) => {
+      await tx.$queryRaw`SELECT id FROM "settings" WHERE singleton = true FOR UPDATE`;
+      const row = await tx.settings.findUniqueOrThrow({
+        where: { singleton: true },
+        select: { setupChecklist: true },
+      });
+      const next = change(row.setupChecklist);
+      await tx.settings.update({
+        where: { singleton: true },
+        data: { setupChecklist: next as unknown as Prisma.InputJsonValue },
+      });
+      return next;
     });
   }
 

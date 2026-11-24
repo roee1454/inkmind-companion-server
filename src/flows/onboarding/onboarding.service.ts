@@ -1,8 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../platform/common/auth/auth-user.js';
 import { domainError } from '../../platform/common/errors/domain-error.js';
-import type { Prisma } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { SettingsService } from '../../domain/settings/settings.service.js';
 import { StaffService } from '../../domain/staff/staff.service.js';
 import type { ChecklistDto, OnboardingGapDto } from './onboarding.dto.js';
@@ -19,7 +17,6 @@ import {
 @Injectable()
 export class OnboardingService {
   constructor(
-    private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
     private readonly staff: StaffService,
   ) {}
@@ -60,23 +57,11 @@ export class OnboardingService {
     return this.mutate(dismissCard);
   }
 
-  /** Read-modify-write under a row lock, so two simultaneous dismissals both survive. */
-  private async mutate(
+  private mutate(
     change: (checklist: Checklist) => Checklist,
   ): Promise<Checklist> {
-    await this.settings.get();
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "settings" WHERE singleton = true FOR UPDATE`;
-      const row = await tx.settings.findUniqueOrThrow({
-        where: { singleton: true },
-        select: { setupChecklist: true },
-      });
-      const next = change(parseChecklist(row.setupChecklist));
-      await this.settings.setSetupChecklist(
-        tx,
-        next as unknown as Prisma.InputJsonValue,
-      );
-      return next;
-    });
+    return this.settings.changeSetupChecklist((stored) =>
+      change(parseChecklist(stored)),
+    );
   }
 }
