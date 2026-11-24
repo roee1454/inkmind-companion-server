@@ -1,15 +1,14 @@
 #!/usr/bin/env node
 // The checks of docs/refactor/rulebook.md that dependency-cruiser cannot do (rules 4, 5, 6, 8, 10,
 // 12, 13, 14, 15, 16). A file already in platform/, domain/ or flows/ fails the build on a
-// violation; a file still in the old layout is reported as a legacy warning (scripts/layers.mjs).
-//   node scripts/check-structure.mjs            errors in full, legacy warnings counted
-//   node scripts/check-structure.mjs --verbose  also list every legacy warning
+// violation.
+//   node scripts/check-structure.mjs            errors in full, warnings counted
+//   node scripts/check-structure.mjs --verbose  also list every warning
 //   node scripts/check-structure.mjs --measure  compare today's code with the numbers in docs/refactor/README.md
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DOMAIN_TIERS, isLegacy } from './layers.mjs';
-import { layerOf, placementOf } from './legacy-placement.mjs';
+import { DOMAIN_TIERS, layerOf, placementOf } from './layers.mjs';
 
 // Rule 6 and 8: the one module that may create, update or delete each table. A new table is added here.
 const OWNERS = {
@@ -86,7 +85,6 @@ const files = walk('src').map((file) => {
     file,
     text,
     spec: file.endsWith('.spec.ts'),
-    legacy: isLegacy(file),
     place: placementOf(file),
   };
 });
@@ -156,7 +154,7 @@ const at = (f, line, message) => ({
   file: f.file,
   line,
   message,
-  level: f.legacy ? 'warn' : 'error',
+  level: f.warnOnly ? 'warn' : 'error',
 });
 
 check('one-writer-per-table', 'rules 6, 8, 9', () => {
@@ -230,7 +228,7 @@ check('no-ticket-codes', 'rule 16', () =>
     ...walk('test').map((file) => ({
       file,
       text: fs.readFileSync(file, 'utf8'),
-      legacy: true,
+      warnOnly: true,
     })),
   ].flatMap((f) =>
     comments(f.text).flatMap((c) =>
@@ -247,26 +245,23 @@ check('no-ticket-codes', 'rule 16', () =>
 
 check('module-shape', 'rules 4, 5', () => {
   const dirs = [...new Set(files.map((f) => path.dirname(f.file)))];
-  const roots = dirs.filter((d) =>
-    /^src\/(modules|domain|flows)\/[^/]+$/.test(d),
-  );
+  const roots = dirs.filter((d) => /^src\/(domain|flows)\/[^/]+$/.test(d));
   return roots.flatMap((root) => {
     const inRoot = files.filter((f) => f.file.startsWith(root + '/'));
     const moduleFiles = inRoot.filter((f) => f.file.endsWith('.module.ts'));
-    const level = isLegacy(root + '/x.ts') ? 'warn' : 'error';
     const found = [];
     if (moduleFiles.length !== 1)
       found.push({
         file: root,
         message: `${moduleFiles.length} *.module.ts files, expected exactly one`,
-        level,
+        level: 'error',
       });
     for (const d of dirs.filter(
       (d) =>
         d.startsWith(root + '/') &&
         /(^|\/)(utils|helpers|common|shared)$/.test(d),
     ))
-      found.push({ file: d, message: 'folder name is banned', level });
+      found.push({ file: d, message: 'folder name is banned', level: 'error' });
     return found;
   });
 });
@@ -312,12 +307,6 @@ function report() {
   return failed;
 }
 
-// docs/refactor/README.md measured the order-breaking imports before these pure files move down. The "Today" column
-// falls as areas move; a number below the spec's is progress.
-const BEFORE_THE_MOVES = {
-  'src/modules/payments/balance.rules.ts': 'domain/payments',
-  'src/modules/appointments/project-position.rules.ts': 'domain/appointments',
-};
 // Write calls per owner in the table of BC-005. The figures are the ones in docs/refactor/README.md.
 const SPEC_WRITES = {
   'domain/conversations': 28,
@@ -358,9 +347,8 @@ function measure() {
         .map((d) => [m.source, d.resolved]),
     )
     .filter((e) => !e.some((f) => f.endsWith('.spec.ts')));
-  const placeBefore = (f) => BEFORE_THE_MOVES[f] ?? placementOf(f);
   const breaks = ([from, to]) => {
-    const [a, b] = [placeBefore(from), placeBefore(to)];
+    const [a, b] = [placementOf(from), placementOf(to)];
     const [la, lb] = [layerOf(a), layerOf(b)];
     if (a === b || la === 'bootstrap') return false;
     if (lb === 'flows') return true;
@@ -373,10 +361,7 @@ function measure() {
     );
   };
   const folder = (f) => {
-    const name = f.match(/^src\/modules\/([^/]+)\//)?.[1];
-    return name && layerOf(placementOf(`src/modules/${name}/x.ts`)) === 'domain'
-      ? name
-      : undefined;
+    return f.match(/^src\/domain\/([^/]+)\//)?.[1];
   };
   const pairs = new Set(
     edges
@@ -396,7 +381,11 @@ function measure() {
   ).length;
   const noSuffix = found('role-suffix').length;
   const rows = [
-    ['Modules in src/modules', 31, fs.existsSync('src/modules') ? fs.readdirSync('src/modules').length : 0],
+    [
+      'Modules in src/modules',
+      31,
+      fs.existsSync('src/modules') ? fs.readdirSync('src/modules').length : 0,
+    ],
     ["Mutual import pairs between today's domain modules", 7, mutual.length],
     ['Write calls into a table another module owns', 85, writes.length],
     ["Reads of another module's table", 175, reads],

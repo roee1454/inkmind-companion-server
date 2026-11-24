@@ -118,4 +118,6 @@ Bottom-up, one commit per group, each passing the full gate (`typecheck`, `lint`
 6. Flows, one at a time.
 7. Cleanup: delete the `pragmatic-refactor` skill and `audit-modules.mjs`, `scripts/legacy-placement.mjs` and the legacy severities of the checks (`LEGACY_PATH` in `scripts/layers.mjs`), the 24 module READMEs, reduce `CLAUDE.md` to a pointer plus commands.
 
+Done: all seven steps are applied. The module READMEs went with each module's move; `CLAUDE.md` keeps the pointers, the commands and the conventions that neither the code nor the config shows; the checks fail on any violation, in every folder.
+
 The older docs in `docs/` are left alone until this spec is approved.

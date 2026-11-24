@@ -1,7 +1,5 @@
 // Rules 1, 2 and 11 of docs/refactor/rulebook.md. The layer and tier table is scripts/layers.mjs.
-// Code still in the old folders (LEGACY_PATH) is reported as a warning; once a file is in
-// platform/, domain/ or flows/ the same rules fail the build.
-import { DOMAIN_TIERS, LEGACY_PATH } from './scripts/layers.mjs';
+import { DOMAIN_TIERS } from './scripts/layers.mjs';
 
 const modulesAtOrAbove = (tier) =>
   Object.entries(DOMAIN_TIERS)
@@ -20,28 +18,13 @@ const tierRules = Object.entries(DOMAIN_TIERS).map(([name, tier]) => ({
   },
 }));
 
-// A rule that is an error for moved code and a warning for code still in the old folders.
-const enforced = (name, comment, from, to) => {
-  const inLegacy = from.path
-    ? `^(?=(?:${LEGACY_PATH})).*(?:${from.path})`
-    : LEGACY_PATH;
-  return [
-    {
-      name,
-      comment,
-      severity: 'error',
-      from: { ...from, pathNot: LEGACY_PATH },
-      to,
-    },
-    {
-      name: `${name}-legacy`,
-      comment,
-      severity: 'warn',
-      from: { path: inLegacy },
-      to,
-    },
-  ];
-};
+const rule = (name, comment, from, to) => ({
+  name,
+  comment,
+  severity: 'error',
+  from,
+  to,
+});
 
 export default {
   forbidden: [
@@ -53,7 +36,7 @@ export default {
       from: { path: '^src/platform/' },
       to: { path: '^src/(domain|flows)/' },
     },
-    ...enforced(
+    rule(
       'integrations-know-no-studio',
       'integrations/ are vendor clients: they import no domain or flow (rulebook 1).',
       { path: '^src/integrations/' },
@@ -75,13 +58,13 @@ export default {
       to: { path: '^src/flows/([^/]+)/', pathNot: '^src/flows/$1/' },
     },
     ...tierRules,
-    ...enforced(
+    rule(
       'no-circular',
       'No cycles (rulebook 2). Fix by moving the shared code down, not by an indirection (rulebook 13).',
       {},
       { circular: true },
     ),
-    ...enforced(
+    rule(
       'rules-are-pure',
       '*.rules.ts has no Nest, Prisma, network or file imports; zod is the one package it may use (rulebook 11).',
       { path: '\\.rules\\.ts$' },
@@ -99,7 +82,7 @@ export default {
         pathNot: '/node_modules/zod/',
       },
     ),
-    ...enforced(
+    rule(
       'rules-import-only-pure-code',
       '*.rules.ts imports no service, controller, client or other Nest-bound file, no Prisma client, and no error or HTTP plumbing (rulebook 11).',
       { path: '\\.rules\\.ts$' },
