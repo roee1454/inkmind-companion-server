@@ -138,6 +138,19 @@ export class ActiveAppointmentService {
     return found ? (await this.withDeposit([found]))[0] : null;
   }
 
+  /** The customer's active booking, else their latest appointment that is not cancelled: what a health declaration is about. */
+  async forHealthDeclaration(
+    customerId: string,
+  ): Promise<(Appointment & { staff: Staff | null }) | null> {
+    const active = await this.forBot(customerId).catch(() => null);
+    if (active) return active;
+    return this.prisma.appointment.findFirst({
+      where: { customerId, status: { not: 'cancelled' } },
+      orderBy: { startTime: 'desc' },
+      include: { staff: true },
+    });
+  }
+
   /** Marks which appointments have a verified deposit in the payments ledger. */
   async withDeposit<T extends { id: string }>(
     rows: T[],

@@ -18,7 +18,6 @@ const PREFIXES = [
   ['src/modules/bot/', 'flows/bot'],
   ['src/modules/conversation-turns/', 'flows/bot'],
   ['src/modules/conversation-actions/', 'flows/staff-actions'],
-  ['src/modules/health-declaration/', 'flows/health-declaration'],
   ['src/modules/lifecycle/', 'flows/lifecycle'],
 ];
 

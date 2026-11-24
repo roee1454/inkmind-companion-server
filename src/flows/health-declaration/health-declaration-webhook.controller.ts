@@ -1,28 +1,29 @@
-import { Body, Controller, Get, Headers, HttpCode, Post } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Public } from '../../platform/common/auth/public.decorator.js';
 import { domainError } from '../../platform/common/errors/domain-error.js';
 import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
-import type { Env } from '../../platform/config/env.schema.js';
 import {
   HealthDeclarationWebhookService,
   type HealthDeclarationResult,
 } from './health-declaration-webhook.service.js';
-import {
-  healthDeclarationInputSchema,
-  isValidHealthWebhookSecret,
-} from './health-submission.js';
+import { healthDeclarationInputSchema } from './health-submission.rules.js';
+import { HealthWebhookSecretGuard } from './health-webhook-secret.guard.js';
 
-/** The Google Form's webhook. Not a staff endpoint: it is secured by a shared secret instead of a session. */
+/** The Google Form's webhook; the guard checks the shared secret. */
 @ApiTags('webhooks')
 @Public()
 @Controller('webhooks/health-declaration')
 export class HealthDeclarationWebhookController {
-  constructor(
-    private readonly config: ConfigService<Env, true>,
-    private readonly service: HealthDeclarationWebhookService,
-  ) {}
+  constructor(private readonly service: HealthDeclarationWebhookService) {}
 
   @Get()
   @ApiOperation({ summary: 'Liveness ping for the form script' })
@@ -32,6 +33,7 @@ export class HealthDeclarationWebhookController {
 
   @Post()
   @HttpCode(200)
+  @UseGuards(HealthWebhookSecretGuard)
   @ApiOperation({
     summary: 'A submitted health declaration',
     description:
@@ -40,27 +42,11 @@ export class HealthDeclarationWebhookController {
   @ApiProblems(400, 401)
   async submit(
     @Body() body: unknown,
-    @Headers('x-webhook-secret') secretA?: string,
-    @Headers('x-health-webhook-secret') secretB?: string,
-    @Headers('authorization') authorization?: string,
+    // The guard reads the secret; these stay in the signature only so the contract lists them as before.
+    @Headers('x-webhook-secret') _secretA?: string,
+    @Headers('x-health-webhook-secret') _secretB?: string,
+    @Headers('authorization') _authorization?: string,
   ): Promise<{ ok: true } & HealthDeclarationResult> {
-    const secret =
-      secretA || secretB || authorization?.replace(/^Bearer\s+/i, '') || null;
-    const production =
-      this.config.get('NODE_ENV', { infer: true }) === 'production';
-    if (
-      !isValidHealthWebhookSecret(
-        secret,
-        this.config.get('HEALTH_DECLARATION_WEBHOOK_SECRET', { infer: true }) ??
-          '',
-        production,
-      )
-    )
-      throw domainError(
-        401,
-        'invalid_webhook_secret',
-        'Unauthorized: Invalid or missing webhook secret',
-      );
     const parsed = healthDeclarationInputSchema.safeParse(body);
     if (!parsed.success)
       throw domainError(

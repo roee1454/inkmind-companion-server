@@ -36,7 +36,7 @@ prisma/migrations/        generated SQL + hand-written invariants migration
 openapi.json              generated contract, committed
 src/domain/              moved so far: closures, faq, time-blocks, waitlist, staff, notifications (with devices), settings, conversations (with the state machine), auth, whatsapp, projects, customers, payments, appointments, views (project chip, customer overview, leads, analytics); tier table in docs/refactor/README.md
 src/platform/            prisma (and the `Tx` type), config (Zod env), storage, mail, links, events (SSE bus and the typed event bus), outbox, history (the only writer of state transitions and the deletion log), health, well-known, and `common/` (auth guards, problem+json filter, errors, time, crypto, phone, text, pagination)
-src/flows/               moved so far: google-sync, onboarding, data-deletion; the rest still in src/modules/ below
+src/flows/               moved so far: google-sync, onboarding, data-deletion, health-declaration; the rest still in src/modules/ below
 src/integrations/        vendor clients: whatsapp, anthropic, google-calendar, hebcal, audio (Groq), web-push; `ai/` is bot logic still to be dissolved into flows/bot
 src/modules/<domain>/     controller, service, dto (Zod), events, *.spec.ts, README.md (legacy, to be deleted)
 test/                     e2e tests (*.e2e-spec.ts)
@@ -45,7 +45,7 @@ docs/refactor/, docs/adr/ the primary documentation (see above); other files in 
 This is today's layout. The target layout (`platform/`, `integrations/`, `domain/`, `flows/`) is in `docs/refactor/README.md`. Before adding a module or a file, apply the "where does new code go" test in `docs/refactor/rulebook.md`.
 
 ### Still in `src/modules/` (today's layout)
-`bot`, `assistant`, `conversation-actions`, `conversation-turns`, `health-declaration`, `lifecycle` and `whatsapp` (the webhook). Their READMEs describe today's behavior and are scheduled for deletion; the page for each module in `docs/refactor/modules/` is the one to read before changing it.
+`bot`, `assistant`, `conversation-actions`, `conversation-turns`, `lifecycle` and `whatsapp` (the webhook). Their READMEs describe today's behavior and are scheduled for deletion; the page for each module in `docs/refactor/modules/` is the one to read before changing it.
 
 ### Schema map (`prisma/schema/`)
 Prisma merges every `*.prisma` file in the folder; models and enums reference each other across files. Enums live next to the model that owns them. A new model goes in the file of its domain (or a new file named after the module).

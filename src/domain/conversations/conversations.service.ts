@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { domainError } from '../../platform/common/errors/domain-error.js';
-import type { Message } from '../../generated/prisma/client.js';
+import type { Conversation, Message } from '../../generated/prisma/client.js';
 import { EventsService } from '../../platform/events/events.service.js';
 import {
   PrismaService,
@@ -32,6 +32,18 @@ export class ConversationsService {
   /** Deletes the conversation with its messages (the database cascades them), inside the caller's transaction. */
   async remove(tx: Tx, conversationId: string): Promise<void> {
     await tx.conversation.delete({ where: { id: conversationId } });
+  }
+
+  findByCustomer(customerId: string): Promise<Conversation | null> {
+    return this.prisma.conversation.findUnique({ where: { customerId } });
+  }
+
+  /** Stamps the conversation as just messaged. */
+  async touchLastMessage(conversationId: string): Promise<void> {
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: { lastMessageAt: new Date() },
+    });
   }
 
   /** The project the bot is booking for. */

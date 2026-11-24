@@ -1,8 +1,7 @@
 import { Module } from '@nestjs/common';
-import { ConversationsModule } from '../../domain/conversations/conversations.module.js';
 import { AppointmentsModule } from '../../domain/appointments/appointments.module.js';
-import { BotModule } from '../bot/bot.module.js';
-import { ConversationActionsModule } from '../conversation-actions/conversation-actions.module.js';
+import { ConversationsModule } from '../../domain/conversations/conversations.module.js';
+import { CustomersModule } from '../../domain/customers/customers.module.js';
 import { SettingsModule } from '../../domain/settings/settings.module.js';
 import { WhatsAppModule } from '../../domain/whatsapp/whatsapp.module.js';
 import { HealthDeclarationWebhookController } from './health-declaration-webhook.controller.js';
@@ -11,9 +10,8 @@ import { HealthDeclarationWebhookService } from './health-declaration-webhook.se
 @Module({
   imports: [
     AppointmentsModule,
-    BotModule,
-    ConversationActionsModule,
     ConversationsModule,
+    CustomersModule,
     SettingsModule,
     WhatsAppModule,
   ],

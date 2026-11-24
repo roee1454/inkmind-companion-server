@@ -11,7 +11,7 @@ import {
   formatStudioDate,
   formatStudioTime,
 } from '../../platform/common/time/studio-time.js';
-import type { Prisma } from '../../generated/prisma/client.js';
+import type { Appointment, Prisma } from '../../generated/prisma/client.js';
 import type { GoogleSyncStatus } from '../../generated/prisma/enums.js';
 import { EventsService } from '../../platform/events/events.service.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
@@ -115,6 +115,40 @@ export class AppointmentsService {
     });
     this.events.emit({ type: 'appointment.updated', appointmentId });
     return { projectId };
+  }
+
+  /** The declaration the customer filled in, kept on the appointment it is about. */
+  recordHealthDeclaration(
+    appointmentId: string,
+    declaration: {
+      signedAt: Date;
+      url: string | null;
+      answers: Prisma.InputJsonValue;
+    },
+  ) {
+    return this.prisma.appointment.update({
+      where: { id: appointmentId },
+      data: {
+        healthDeclarationSigned: true,
+        healthDeclarationDate: declaration.signedAt,
+        healthDeclarationUrl: declaration.url,
+        healthDeclarationAnswers: declaration.answers,
+      },
+      include: { staff: true },
+    });
+  }
+
+  /** A free consultation needs no deposit, so a signed declaration confirms it. */
+  async confirmFreeConsultation(appointmentId: string): Promise<Appointment> {
+    const { after } = await this.prisma.$transaction((tx) =>
+      this.writer.update(
+        tx,
+        appointmentId,
+        { status: 'confirmed', slotConfirmed: true },
+        attribution('system', 'health_declaration_free_sketch'),
+      ),
+    );
+    return after;
   }
 
   /** What the Google sync learned: the event it made (or removed) and whether the push worked. */

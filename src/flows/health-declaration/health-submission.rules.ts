@@ -1,23 +1,4 @@
-import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-
-/**
- * Whether the shared secret matches, in constant time. With no secret configured everything passes
- * (development); `requireSecret` turns that off for production, where an open webhook would let anyone
- * write medical notes onto customers.
- */
-export function isValidHealthWebhookSecret(
-  headerValue: string | null,
-  expected: string,
-  requireSecret = false,
-): boolean {
-  if (!expected) return !requireSecret;
-  if (!headerValue) return false;
-  const expectedBuf = Buffer.from(expected);
-  const actualBuf = Buffer.from(headerValue);
-  if (expectedBuf.length !== actualBuf.length) return false;
-  return timingSafeEqual(expectedBuf, actualBuf);
-}
 
 function extractField(
   record: Record<string, unknown>,

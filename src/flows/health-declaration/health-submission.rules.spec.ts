@@ -3,40 +3,10 @@ import {
   extractPhoneCandidates,
   toCanonicalE164Phone,
 } from '../../platform/common/phone/phone.js';
-import {
-  healthDeclarationInputSchema,
-  isValidHealthWebhookSecret,
-} from './health-submission.js';
+import { healthDeclarationInputSchema } from './health-submission.rules.js';
 
 /** Ported from health-declaration.test.ts (secret, phones, payload parsing). */
 describe('the health declaration submission', () => {
-  describe('Secret Verification (Constant-Time)', () => {
-    it('accepts exact match', () => {
-      expect(
-        isValidHealthWebhookSecret('test-secret-123', 'test-secret-123'),
-      ).toBe(true);
-    });
-
-    it('rejects wrong secret', () => {
-      expect(
-        isValidHealthWebhookSecret('wrong-secret', 'test-secret-123'),
-      ).toBe(false);
-    });
-
-    it('rejects null or empty secret', () => {
-      expect(isValidHealthWebhookSecret(null, 'test-secret-123')).toBe(false);
-      expect(isValidHealthWebhookSecret('', 'test-secret-123')).toBe(false);
-    });
-
-    it('allows any request if no webhook secret is configured in env', () => {
-      expect(isValidHealthWebhookSecret(null, '')).toBe(true);
-      expect(isValidHealthWebhookSecret('', '')).toBe(true);
-      expect(isValidHealthWebhookSecret('anything', '')).toBe(true);
-      // Production never runs open.
-      expect(isValidHealthWebhookSecret(null, '', true)).toBe(false);
-    });
-  });
-
   describe('Phone Normalization & Candidate Generation', () => {
     it('extracts Israeli local mobile candidates correctly', () => {
       const candidates = extractPhoneCandidates('050-123-4567');

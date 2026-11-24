@@ -1,3 +1,19 @@
+import type { CustomerSource } from './customer-source.rules.js';
+
+/** What a submitted health declaration says about the customer, as the form gave it. */
+export interface HealthDeclarationFiling {
+  name: string;
+  /** As typed in the form: any format. */
+  phone: string;
+  notes: string;
+  allergies: string | null;
+  formUrl: string | null;
+  submittedAt: Date;
+  answers: unknown;
+  /** The marketing source the survey answers name, when they do. */
+  source: CustomerSource | null;
+}
+
 export const DEFAULT_HEALTH_DECLARATION_VALIDITY_MONTHS = 6;
 export const HEALTH_DECLARATION_VALIDITY_DAYS = 180;
 
