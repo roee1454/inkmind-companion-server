@@ -29,8 +29,7 @@ export class PaymentsService {
       }),
       this.policy.resolved(),
     ]);
-    if (!project)
-      throw domainError(404, 'project_not_found', 'הפרויקט לא נמצא.');
+    if (!project) throw domainError('project_not_found', 'הפרויקט לא נמצא.');
     const ledgerAppointments = appointments.map(toLedgerAppointment);
     const ledgerPayments = payments.map(toLedgerPayment);
     return {

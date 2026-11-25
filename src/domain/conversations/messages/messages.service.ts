@@ -73,7 +73,7 @@ export class MessagesService {
         include: { conversation: true },
       })
       .catch(() => {
-        throw domainError(404, 'message_not_found', 'ההודעה לא נמצאה.');
+        throw domainError('message_not_found');
       });
   }
 

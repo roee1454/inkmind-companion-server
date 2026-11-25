@@ -21,7 +21,7 @@ export class RolesGuard implements CanActivate {
       .switchToHttp()
       .getRequest<Request & { user?: AuthUser }>();
     if (!user || !roles.includes(user.role)) {
-      throw domainError(403, 'forbidden', 'אין לך הרשאה לבצע פעולה זו.');
+      throw domainError('forbidden');
     }
     return true;
   }

@@ -133,11 +133,7 @@ export class HealthDeclarationActionsService {
     const formUrl =
       (await this.settings.get()).healthDeclarationFormUrl?.trim() || '';
     if (!formUrl) {
-      throw domainError(
-        409,
-        'health_declaration_url_missing',
-        'טרם הוגדר קישור לטופס הצהרת בריאות בהגדרות הסטודיו (הגדרות מדיניות ותפעול).',
-      );
+      throw domainError('health_declaration_url_missing');
     }
     if (this.gateway.isConfigured()) {
       await this.messenger

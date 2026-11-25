@@ -70,8 +70,7 @@ export class TokenService implements OnModuleInit {
     refreshToken: string,
     userAgent?: string,
   ): Promise<{ staffId: string; tokens: IssuedTokens }> {
-    const invalid = () =>
-      domainError(401, 'refresh_invalid', 'ההתחברות פגה. יש להתחבר מחדש.');
+    const invalid = () => domainError('refresh_invalid');
     const row = await this.prisma.refreshToken.findUnique({
       where: { tokenHash: hashToken(refreshToken) },
     });

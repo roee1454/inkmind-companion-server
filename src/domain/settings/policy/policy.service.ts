@@ -28,11 +28,7 @@ export class PolicyService {
       depositRequired &&
       !(typeof depositAmount === 'number' && depositAmount > 0)
     ) {
-      throw domainError(
-        400,
-        'deposit_amount_required',
-        'נא להזין סכום מקדמה תקין (גדול מ-0).',
-      );
+      throw domainError('deposit_amount_required');
     }
     const row = await this.settings.update({
       paymentInstructions:

@@ -8,7 +8,7 @@ const toDto = (row: {
   question: string;
   answer: string;
 }): FaqDto => ({ id: row.id, question: row.question, answer: row.answer });
-const notFound = () => domainError(404, 'faq_not_found', 'השאלה לא נמצאה.');
+const notFound = () => domainError('faq_not_found');
 
 /** The studio's frequently asked questions. The bot answers from these. */
 @Injectable()

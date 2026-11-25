@@ -12,8 +12,7 @@ import type {
   ProjectDetailsDto,
 } from './projects.dto.js';
 
-const notFound = () =>
-  domainError(404, 'project_not_found', 'הפרויקט כבר לא קיים. רעננו את הדף.');
+const notFound = () => domainError('project_not_found');
 
 /** Reads of projects: the panel, the open list, the active piece of a conversation, the lifecycle input. */
 @Injectable()
@@ -46,8 +45,7 @@ export class ProjectReadService {
       where: { id: conversationId },
       select: { customerId: true },
     });
-    if (!conversation)
-      throw domainError(404, 'conversation_not_found', 'השיחה לא נמצאה.');
+    if (!conversation) throw domainError('conversation_not_found');
     const { projects } = await this.pipeline.load(actor, {
       customerId: conversation.customerId,
     });

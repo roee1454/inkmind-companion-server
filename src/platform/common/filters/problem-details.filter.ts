@@ -9,9 +9,10 @@ import {
 import type { Request, Response } from 'express';
 import { ZodValidationException } from 'nestjs-zod';
 import type { ZodError } from 'zod';
+import { ERRORS, type ErrorCode } from '../errors/error-catalogue.js';
 import type { ProblemDetails } from '../http/problem-details.dto.js';
 
-const STATUS_CODES: Record<number, string> = {
+const STATUS_CODES: Record<number, ErrorCode> = {
   400: 'bad_request',
   401: 'unauthorized',
   403: 'forbidden',
@@ -32,6 +33,10 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const response = http.getResponse<Response>();
     const problem = this.toProblem(exception, request.originalUrl);
 
+    // The code only, so a search over the logs counts one error and carries no customer data.
+    this.logger.log(
+      `${request.method} ${request.path} ${problem.status} ${problem.code}`,
+    );
     if (problem.status >= 500) {
       this.logger.error(
         `${request.method} ${request.originalUrl}`,
@@ -69,8 +74,9 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       const code =
         typeof body === 'object' &&
         'code' in body &&
-        typeof body.code === 'string'
-          ? body.code
+        typeof body.code === 'string' &&
+        body.code in ERRORS
+          ? (body.code as ErrorCode)
           : (STATUS_CODES[status] ?? 'error');
       return {
         type: 'about:blank',

@@ -38,14 +38,14 @@ export class JwtAuthGuard implements CanActivate {
       .getRequest<Request & { user?: AuthUser }>();
     const [scheme, token] = (request.headers.authorization ?? '').split(' ');
     if (scheme !== 'Bearer' || !token) {
-      throw domainError(401, 'unauthorized', 'נדרשת התחברות.');
+      throw domainError('unauthorized');
     }
 
     let payload: AccessTokenPayload;
     try {
       payload = await this.jwt.verifyAsync<AccessTokenPayload>(token);
     } catch {
-      throw domainError(401, 'token_invalid', 'ההתחברות פגה. יש להתחבר מחדש.');
+      throw domainError('token_invalid');
     }
 
     const staff = await this.prisma.staff.findUnique({
@@ -53,7 +53,7 @@ export class JwtAuthGuard implements CanActivate {
       select: { id: true, role: true, name: true, email: true, active: true },
     });
     if (!staff?.active) {
-      throw domainError(401, 'account_inactive', 'החשבון אינו פעיל.');
+      throw domainError('account_inactive');
     }
     request.user = {
       id: staff.id,

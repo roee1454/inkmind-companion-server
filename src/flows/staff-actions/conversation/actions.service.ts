@@ -81,8 +81,7 @@ export class ConversationActionsService {
         mediaKey = `messages/${wamid}/${dto.mediaData.filename}`;
         await this.storage.put(mediaKey, bytes, dto.mediaData.mimeType);
       } else {
-        if (!dto.body.trim())
-          throw domainError(400, 'empty_message', 'גוף ההודעה ריק.');
+        if (!dto.body.trim()) throw domainError('empty_message');
         ({ wamid } = await client.sendText({
           to,
           body: dto.body,
@@ -122,7 +121,7 @@ export class ConversationActionsService {
   async takeOver(conversationId: string): Promise<void> {
     this.cancellation.cancelPending(conversationId);
     await this.conversations.handOffToStaff(conversationId).catch(() => {
-      throw domainError(404, 'conversation_not_found', 'השיחה לא נמצאה.');
+      throw domainError('conversation_not_found');
     });
   }
 
@@ -143,11 +142,7 @@ export class ConversationActionsService {
       conversation.whatsappWindowExpiresAt &&
       conversation.whatsappWindowExpiresAt.getTime() < Date.now();
     if (dto.triggerTurn && expired) {
-      throw domainError(
-        409,
-        'whatsapp_window_closed',
-        'חלון 24 השעות של וואטסאפ נסגר — אי אפשר לשלוח מענה יזום של הבוט עד שהלקוח ישלח הודעה חדשה.',
-      );
+      throw domainError('whatsapp_window_closed');
     }
     const instruction = dto.instruction.trim();
     if (instruction) {

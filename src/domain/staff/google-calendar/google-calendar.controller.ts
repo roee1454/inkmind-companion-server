@@ -57,12 +57,7 @@ export class StaffGoogleCalendarController {
     @Param('staffId') staffId: string,
   ): ConnectResultDto {
     this.credentials.assertCanManage(actor, staffId);
-    if (!this.api.isConfigured())
-      throw domainError(
-        503,
-        'google_not_configured',
-        'חיבור יומן גוגל עדיין לא הוגדר בשרת.',
-      );
+    if (!this.api.isConfigured()) throw domainError('google_not_configured');
     return {
       authUrl: this.api.authUrl(
         signOAuthState(staffId, this.config.get('JWT_SECRET', { infer: true })),

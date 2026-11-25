@@ -22,7 +22,7 @@ Single-tenant tattoo studio API: WhatsApp conversations with an AI booking bot (
 
 ## Conventions the code does not show
 - **Zod at every boundary.** DTOs are `createZodDto(schema)`; no `class-validator`, no `any`. JSON columns are read and written only through a Zod schema.
-- **Errors** are `application/problem+json` with a stable machine `code`: throw `domainError(status, code, hebrewMessage)`; never hand-build a body.
+- **Errors** are `application/problem+json` with a stable machine `code`: add the code with its status and Hebrew message to `src/platform/common/errors/error-catalogue.ts` and throw `domainError('code')` (a second argument replaces the message where a site has its own text); never hand-build a body. `check:structure` fails on a code that is unlisted or unreferenced.
 - **Routes** are protected by the global `JwtAuthGuard` unless `@Public()`. Controllers carry `@ApiBearerAuth()` and `@ApiProblems(...)` so the generated client knows the errors.
 - **Env** only through `ConfigService<Env, true>`; add a variable to `src/platform/config/env.schema.ts` and `.env.example` together.
 - **Time and money:** timestamps are UTC `timestamptz`, the studio timezone is `Settings.timezone`; money is whole currency units (`Int`).

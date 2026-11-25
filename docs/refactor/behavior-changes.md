@@ -14,6 +14,10 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-006 | Staff deactivation revokes tokens through an event | timing, security-sensitive | approved |
 | BC-010 | `openapi.json` names the local server, port 3000 | `servers` in the document | approved |
 | BC-011 | Taking over or cancelling a bot turn clears `botTurnPhase` | stored field, inbox display | approved (2026-11-25) |
+| BC-012 | Every server error code lives in one catalogue; `ProblemDetailsDto.code` becomes an enum | `openapi.json` (one enum), error logging | approved (2026-11-25) |
+| BC-013 | Web clients get the refresh token as an `httpOnly` cookie | auth routes, CORS, cookies | approved (2026-11-25) |
+| BC-014 | FCM sender for devices registered with platform `fcm` | outbound push | approved (2026-11-25) |
+| BC-015 | Minimum app version: below it every route answers 426 `app_update_required` | all routes (old apps only) | proposed |
 | BC-007 | Delete preview with explicit per-entity counts | internal | deferred |
 | BC-008 | Derive the conversation state instead of storing it | model | deferred, out of scope |
 | BC-009 | `openapi.json` lists paths and schemas in alphabetical order | `openapi.json` order only | approved (2026-11-24, paths; schemas added, see the entry) |
@@ -253,6 +257,58 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** A stored field and what the inbox shows; no route, schema or timing change.
 
 **Status:** approved and applied.
+
+---
+
+## BC-012: One error catalogue
+
+**Problem.** `domainError(status, code, message)` repeats the status and the Hebrew text at 116 call sites in 46 files, 71 distinct codes. Finding where an error is thrown, counting it in logs or editing a text means a search over the whole tree, and nothing lists the codes the app can receive (`ProblemDetailsDto.code` is a plain string, so the generated client has no `ErrorCode`).
+
+**Proposed.** `src/platform/common/errors/error-catalogue.ts` maps every code to `{ status, message }`. `domainError(code, message?)` takes the status from the catalogue; the optional `message` replaces the default where a site has a specific text or builds one from values (15 codes have several texts today, 15 sites interpolate). Every message that reaches a caller stays byte-identical. `check:structure` fails on a code that is used but not catalogued and on a code that is catalogued but referenced nowhere. `ProblemDetailsFilter` logs `method path status code` for every problem it renders (never a body). `ProblemDetailsDto.code` becomes an enum of the catalogue, so `openapi.json` gains one enum and the Kotlin client an `ErrorCode`.
+
+**Why.** One list of what can go wrong, typed at the throw site, visible to the app. The app reads `code` as a string and maps it with an `Unknown` fallback, so a code added later does not break older apps.
+
+**Touches.** `openapi.json`: the `code` property of `ProblemDetailsDto` (string to enum). No route, status, code value or message text changes.
+
+**Status:** approved (2026-11-25).
+
+---
+
+## BC-013: Refresh token as a cookie for web
+
+**Problem.** The web target has no Keystore or Keychain; a refresh token in `sessionStorage` is readable by any script on the page.
+
+**Proposed.** `POST /auth/login` and `POST /auth/refresh` accept a web mode (`X-Client: web`). In that mode the refresh token is set as an `httpOnly`, `Secure` (off on `localhost`), `SameSite=Strict` cookie on `/v1/auth`, and the body carries no refresh token; `refresh` and `logout` read the cookie. Refresh in web mode requires the `X-Client: web` header, which a cross-site form cannot send (CSRF). CORS allows credentials for the exact `WEB_ORIGIN`. Mobile clients keep the refresh token in the response body and are unchanged.
+
+**Why.** The access token stays in memory and the long-lived secret is out of reach of page scripts. It needs the web app and the API on the same site, which the production domain allows.
+
+**Touches.** Auth routes and their documented responses (the refresh token field is absent in web mode), CORS configuration, one env variable (`WEB_ORIGIN`).
+
+**Status:** approved (2026-11-25).
+
+---
+
+## BC-014: FCM sender
+
+**Problem.** `DeviceToken.platform` already allows `fcm` and `apns`, but `PushService` sends only to `web_push`; the other platforms are skipped with a comment that they arrive with the native apps.
+
+**Proposed.** `integrations/fcm` sends through the Firebase Cloud Messaging HTTP v1 API with a service account (`FCM_SERVICE_ACCOUNT_JSON`, `FCM_PROJECT_ID`, both optional: unset means FCM devices are skipped, like web push without VAPID). `PushService` calls it for devices with platform `fcm`; the app registers its FCM token for Android and iOS (iOS reaches APNs through Firebase), so `apns` stays unused. A token Firebase reports as unregistered is deleted.
+
+**Touches.** Outbound push only: pushes start reaching `fcm` devices. No schema or route change.
+
+**Status:** approved (2026-11-25).
+
+---
+
+## BC-015: Minimum app version
+
+**Problem.** The contract is frozen for the current app only; an installed app cannot be told to update.
+
+**Proposed.** The app sends `X-App-Version`. When it is lower than `MIN_APP_VERSION`, every route except `/health` answers 426 with code `app_update_required` and the app shows an update screen. Unset means no minimum.
+
+**Touches.** Every route, for old apps only. Implemented just before the first public release.
+
+**Status:** proposed.
 
 ---
 

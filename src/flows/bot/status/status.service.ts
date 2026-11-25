@@ -71,7 +71,6 @@ export class AgentStatusService {
       return { sample: result.text.trim() };
     } catch (error) {
       throw domainError(
-        502,
         'ai_connection_failed',
         `בדיקת החיבור נכשלה: ${error instanceof Error ? error.message : String(error)}`,
       );

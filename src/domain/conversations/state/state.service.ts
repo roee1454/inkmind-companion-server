@@ -95,15 +95,13 @@ export class ConversationStateService {
       where: { id: conversationId },
       select: { state: true },
     });
-    if (!conversation)
-      throw domainError(404, 'conversation_not_found', 'השיחה לא נמצאה.');
+    if (!conversation) throw domainError('conversation_not_found');
     const from = toConversationState(conversation.state);
 
     const legal = from === to || TRANSITIONS[from].includes(to);
     if (!legal && !canTransition(from, to, options.actor)) {
       await this.reject(conversationId, from, to, options);
       throw domainError(
-        409,
         'invalid_state_transition',
         `מעבר מצב שיחה לא חוקי: ${from} → ${to}`,
       );

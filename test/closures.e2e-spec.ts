@@ -198,11 +198,7 @@ describe('Studio closures (e2e)', () => {
 
     it('reports a Hebcal outage as 502 instead of failing the request', async () => {
       t.hebcal.fetchHolidays = async () => {
-        throw domainError(
-          502,
-          'hebcal_unavailable',
-          'שירות החגים אינו זמין כרגע.',
-        );
+        throw domainError('hebcal_unavailable', 'שירות החגים אינו זמין כרגע.');
       };
       expect(
         (

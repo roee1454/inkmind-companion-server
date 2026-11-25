@@ -50,8 +50,7 @@ const INCLUDE = {
   staff: { select: { name: true } },
 } satisfies Prisma.AppointmentInclude;
 
-const notFound = () =>
-  domainError(404, 'appointment_not_found', 'התור לא נמצא.');
+const notFound = () => domainError('appointment_not_found');
 
 @Injectable()
 export class AppointmentsService {
@@ -82,7 +81,6 @@ export class AppointmentsService {
     });
     if (!appointment)
       throw domainError(
-        404,
         'appointment_not_found',
         'התור כבר לא קיים. רעננו את הדף.',
       );
@@ -90,11 +88,7 @@ export class AppointmentsService {
     if (target !== 'new') {
       const project = await this.projects.loadManaged(target, actor);
       if (project.customerId !== appointment.customerId)
-        throw domainError(
-          400,
-          'project_customer_mismatch',
-          'אפשר להעביר תור רק לפרויקט של אותו לקוח.',
-        );
+        throw domainError('project_customer_mismatch');
     }
 
     const projectId = await this.prisma.$transaction(async (tx) => {
@@ -265,8 +259,7 @@ export class AppointmentsService {
     const customer = await this.prisma.customer.findUnique({
       where: { id: dto.customerId },
     });
-    if (!customer)
-      throw domainError(404, 'customer_not_found', 'הלקוח לא נמצא.');
+    if (!customer) throw domainError('customer_not_found');
     await this.assertStaffExists(dto.staffId);
     const startTime = new Date(dto.startTime);
     const created = await this.prisma.$transaction((tx) =>
@@ -324,10 +317,9 @@ export class AppointmentsService {
       current.staffId &&
       current.staffId !== actor.id
     )
-      throw domainError(403, 'forbidden', 'אין הרשאה לעדכן תור של מקעקע אחר.');
+      throw domainError('forbidden', 'אין הרשאה לעדכן תור של מקעקע אחר.');
     if (dto.status && !canChangeAppointmentStatus(current.status, dto.status))
       throw domainError(
-        409,
         'status_change_not_allowed',
         `לא ניתן לשנות תור מ"${STATUS_LABELS[current.status]}" ל"${STATUS_LABELS[dto.status]}". תור שהתקיים לא מבוטל (זה החזר כספי), ותור שבוטל לא מסומן כמתקיים — אפשר להחזיר אותו לסטטוס ממתין או מאושר.`,
       );
@@ -407,8 +399,7 @@ export class AppointmentsService {
   private async assertStaffExists(staffId: string | null | undefined) {
     if (!staffId) return;
     const found = await this.prisma.staff.count({ where: { id: staffId } });
-    if (found === 0)
-      throw domainError(404, 'staff_not_found', 'איש הצוות לא נמצא.');
+    if (found === 0) throw domainError('staff_not_found');
   }
 
   private async nameOf(customerId: string): Promise<string> {

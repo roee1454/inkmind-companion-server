@@ -39,7 +39,7 @@ export class GoogleCredentialsService {
   /** An artist manages their own calendar; owners and admins anyone's. */
   assertCanManage(actor: AuthUser, staffId: string): void {
     if (!isAdminRole(actor.role) && actor.id !== staffId)
-      throw domainError(403, 'forbidden', 'אין הרשאה לנהל יומן של עובד אחר.');
+      throw domainError('forbidden', 'אין הרשאה לנהל יומן של עובד אחר.');
   }
 
   async save(staffId: string, tokens: GoogleTokens): Promise<void> {

@@ -46,8 +46,7 @@ export class DevicesService {
     const { count } = await this.prisma.deviceToken.deleteMany({
       where: { id, staffId: actor.id },
     });
-    if (count === 0)
-      throw domainError(404, 'device_not_found', 'המכשיר לא נמצא.');
+    if (count === 0) throw domainError('device_not_found');
   }
 
   async sendTest(staffId: string): Promise<TestPushResultDto> {

@@ -45,11 +45,7 @@ export class HebcalClient {
         (await res.json()) as Parameters<typeof parseHebcalResponse>[0],
       );
     } catch {
-      throw domainError(
-        502,
-        'hebcal_unavailable',
-        'שירות החגים אינו זמין כרגע. נסו שוב מאוחר יותר.',
-      );
+      throw domainError('hebcal_unavailable');
     }
     this.cache.set(key, { at: Date.now(), holidays });
     return holidays;

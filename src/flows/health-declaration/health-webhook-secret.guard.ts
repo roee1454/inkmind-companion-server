@@ -49,11 +49,7 @@ export class HealthWebhookSecretGuard implements CanActivate {
         production,
       )
     )
-      throw domainError(
-        401,
-        'invalid_webhook_secret',
-        'Unauthorized: Invalid or missing webhook secret',
-      );
+      throw domainError('invalid_webhook_secret');
     return true;
   }
 }

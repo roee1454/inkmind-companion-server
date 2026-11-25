@@ -33,7 +33,7 @@ export class ProjectPolicyService {
       ...stripUndefined(dto),
     };
     const problem = validateProjectPolicy(merged);
-    if (problem) throw domainError(400, 'touch_up_days_required', problem);
+    if (problem) throw domainError('touch_up_days_required', problem);
     return toDto(await this.settings.update(merged));
   }
 }

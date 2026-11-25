@@ -23,11 +23,7 @@ export class WhatsAppGateway {
   client(): WhatsAppClient {
     const settings = this.config.settings();
     if (!settings?.phoneNumberId || !settings.accessToken) {
-      throw domainError(
-        409,
-        'whatsapp_not_configured',
-        'WhatsApp לא מוגדר: חסרים משתני הסביבה WHATSAPP_PHONE_NUMBER_ID או WHATSAPP_ACCESS_TOKEN.',
-      );
+      throw domainError('whatsapp_not_configured');
     }
     return createWhatsAppClient({
       phoneNumberId: settings.phoneNumberId,

@@ -102,21 +102,14 @@ export class TemplateActionsService {
       // phone lookup, which would recreate a customer that was deliberately deleted.
       if (!customer)
         throw domainError(
-          404,
           'customer_not_found',
           'הלקוח/ה שנבחר/ה כבר לא קיים/ת במערכת. רשימת הלקוחות רועננה, נא לבחור שוב.',
         );
     }
     if (!customer) {
-      if (!dto.phone)
-        throw domainError(
-          400,
-          'customer_or_phone_required',
-          'יש לבחור לקוח/ה או להזין מספר טלפון.',
-        );
+      if (!dto.phone) throw domainError('customer_or_phone_required');
       const phone = toCanonicalE164Phone(dto.phone);
-      if (!phone || phone.length < 8)
-        throw domainError(400, 'invalid_phone', 'מספר טלפון לא תקין.');
+      if (!phone || phone.length < 8) throw domainError('invalid_phone');
       customer = await this.intake.findOrCreateByPhone(
         phone,
         dto.customerName?.trim(),
@@ -124,7 +117,6 @@ export class TemplateActionsService {
     }
     if (!customer.phone)
       throw domainError(
-        409,
         'conversation_without_phone',
         'ללקוח/ה אין מספר טלפון תקין לשליחת וואטסאפ.',
       );
@@ -184,7 +176,6 @@ export class TemplateActionsService {
       const detail =
         error instanceof WhatsAppApiError ? error.message : String(error);
       throw domainError(
-        502,
         'whatsapp_send_failed',
         `שליחת תבנית וואטסאפ נכשלה: ${detail}`,
       );

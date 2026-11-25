@@ -49,12 +49,7 @@ export class BookingActionsService {
     this.messenger.assertWindowOpen(conversation, WINDOW_CLOSED_SUMMARY);
 
     const appointment = await this.active.forBot(conversation.customerId);
-    if (!appointment)
-      throw domainError(
-        404,
-        'no_active_appointment',
-        'לא נמצא תור פעיל ללקוח הזה לאישור תשלום.',
-      );
+    if (!appointment) throw domainError('no_active_appointment');
 
     await this.prisma.$transaction((tx) =>
       this.writer.update(
@@ -107,11 +102,7 @@ export class BookingActionsService {
     this.messenger.phoneOf(conversation);
     const appointment = await this.active.forBot(conversation.customerId);
     if (!appointment)
-      throw domainError(
-        404,
-        'no_active_appointment',
-        'לא נמצא תור פעיל ללקוח.',
-      );
+      throw domainError('no_active_appointment', 'לא נמצא תור פעיל ללקוח.');
 
     await this.prisma.$transaction((tx) =>
       this.writer.update(
@@ -154,11 +145,7 @@ export class BookingActionsService {
         })
       : await this.active.forBot(conversation.customerId);
     if (!appointment)
-      throw domainError(
-        404,
-        'no_active_appointment',
-        'לא נמצא תור פעיל לביטול.',
-      );
+      throw domainError('no_active_appointment', 'לא נמצא תור פעיל לביטול.');
 
     await this.active.cancel(appointment, {
       actor: 'staff',
@@ -196,7 +183,7 @@ export class BookingActionsService {
       where: { id: appointmentId },
     });
     if (!appointment)
-      throw domainError(404, 'appointment_not_found', 'תור לא נמצא.');
+      throw domainError('appointment_not_found', 'תור לא נמצא.');
     const conversation = await this.prisma.conversation.findUnique({
       where: { customerId: appointment.customerId },
     });

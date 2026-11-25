@@ -38,7 +38,6 @@ export class OnboardingService {
     const [gap] = await this.gaps(user);
     if (gap)
       throw domainError(
-        409,
         'onboarding_incomplete',
         `לא ניתן לסיים עדיין: ${gap.message}`,
       );

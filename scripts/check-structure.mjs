@@ -189,6 +189,60 @@ check('views-never-write', 'rule 15', () =>
     ),
 );
 
+// The catalogue (BC-012) lists every code the API answers with. A code thrown but not listed is a type error
+// already; this also catches casts, and a listed code nothing references any more.
+const CATALOGUE = 'src/platform/common/errors/error-catalogue.ts';
+check('error-codes', 'BC-012', () => {
+  const catalogue = code.find((f) => f.file === CATALOGUE);
+  if (!catalogue)
+    return [
+      {
+        file: CATALOGUE,
+        message: 'the error catalogue is missing',
+        level: 'error',
+      },
+    ];
+  const listed = new Map(
+    [...catalogue.text.matchAll(/^ {2}(\w+): \{\s*status/gm)].map((m) => [
+      m[1],
+      lineAt(catalogue.text, m.index),
+    ]),
+  );
+  const others = code.filter((f) => f !== catalogue);
+  const thrown = others.flatMap((f) =>
+    [...f.text.matchAll(/domainError\(\s*'(\w+)'/g)].map((m) => ({
+      f,
+      code: m[1],
+      index: m.index,
+    })),
+  );
+  const prefixes = others.flatMap((f) =>
+    [...f.text.matchAll(/`(\w+_)\$\{/g)].map((m) => m[1]),
+  );
+  const referenced = (c) =>
+    prefixes.some((p) => c.startsWith(p)) ||
+    others.some((f) => f.text.includes(`'${c}'`));
+  return [
+    ...thrown
+      .filter((t) => !listed.has(t.code))
+      .map((t) =>
+        at(
+          t.f,
+          lineAt(t.f.text, t.index),
+          `code ${t.code} is not in the error catalogue`,
+        ),
+      ),
+    ...[...listed]
+      .filter(([c]) => !referenced(c))
+      .map(([c, line]) => ({
+        file: CATALOGUE,
+        line,
+        message: `code ${c} is listed but nothing references it`,
+        level: 'error',
+      })),
+  ];
+});
+
 // Entry points: controllers, AI tools, workers and the health-declaration webhook service. The whatsapp inbound
 // services also write through Prisma; the spec does not count them as entry points, so neither does this.
 const ENTRY = /\.(controller|tools|worker)\.ts$|webhook[^/]*\.service\.ts$/;

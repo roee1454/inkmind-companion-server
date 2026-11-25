@@ -32,13 +32,8 @@ type CustomerFields = Partial<
   Omit<Prisma.CustomerUncheckedCreateInput, 'id' | 'createdAt' | 'updatedAt'>
 >;
 
-const phoneTaken = () =>
-  domainError(
-    409,
-    'phone_taken',
-    'מספר טלפון כבר קיים במערכת (חייב להיות ייחודי).',
-  );
-const notFound = () => domainError(404, 'customer_not_found', 'הלקוח לא נמצא.');
+const phoneTaken = () => domainError('phone_taken');
+const notFound = () => domainError('customer_not_found');
 const blank = (value: string | null | undefined): string | null =>
   value?.trim() || null;
 
@@ -75,8 +70,7 @@ export class CustomersService {
 
     if (!query.q && query.sort === 'recent') {
       const after = query.cursor ? decodeCursor(query.cursor) : null;
-      if (query.cursor && !after)
-        throw domainError(400, 'invalid_cursor', 'מצביע העמוד אינו תקין.');
+      if (query.cursor && !after) throw domainError('invalid_cursor');
       const rows = await this.prisma.customer.findMany({
         where: after
           ? {
@@ -113,7 +107,7 @@ export class CustomersService {
     const ordered = query.sort === 'name' ? sortByName(matching) : matching;
     const offset = query.cursor ? Number.parseInt(query.cursor, 10) : 0;
     if (!Number.isInteger(offset) || offset < 0)
-      throw domainError(400, 'invalid_cursor', 'מצביע העמוד אינו תקין.');
+      throw domainError('invalid_cursor');
     const page = ordered.slice(offset, offset + query.limit);
     return {
       items: await this.toDtos(page),

@@ -51,7 +51,6 @@ export class CloseSessionService {
       });
       if (!appointment)
         throw domainError(
-          404,
           'appointment_not_found',
           'התור כבר לא קיים. היומן רועננה.',
         );
@@ -60,27 +59,15 @@ export class CloseSessionService {
         appointment.staffId &&
         appointment.staffId !== actor.id
       )
-        throw domainError(
-          403,
-          'forbidden',
-          'אין הרשאה לסגור סשן של מקעקע אחר.',
-        );
+        throw domainError('forbidden', 'אין הרשאה לסגור סשן של מקעקע אחר.');
       if (appointment.kind === 'consultation')
-        throw domainError(
-          400,
-          'consultation_not_closable',
-          'פגישת ייעוץ לא נסגרת עם מחיר סופי — מסמנים אותה כהושלמה.',
-        );
+        throw domainError('consultation_not_closable');
       if (appointment.status === 'completed')
-        throw domainError(409, 'session_already_closed', 'הסשן כבר נסגר.');
+        throw domainError('session_already_closed');
       if (appointment.status === 'cancelled')
-        throw domainError(409, 'session_cancelled', 'אי אפשר לסגור סשן שבוטל.');
+        throw domainError('session_cancelled');
       if (!dto.chargeWaived && !(dto.finalPrice && dto.finalPrice > 0))
-        throw domainError(
-          400,
-          'final_price_required',
-          'יש להזין מחיר סופי, או לסמן "ללא חיוב".',
-        );
+        throw domainError('final_price_required');
       const { projectId } = appointment;
 
       await this.ledger.recordSessionPayments(

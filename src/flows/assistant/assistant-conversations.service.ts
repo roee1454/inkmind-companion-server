@@ -123,12 +123,7 @@ export class AssistantConversationsService {
     const row = await this.prisma.mcpConversation.findFirst({
       where: { id, staffId: actor.id },
     });
-    if (!row)
-      throw domainError(
-        404,
-        'assistant_conversation_not_found',
-        'השיחה לא נמצאה.',
-      );
+    if (!row) throw domainError('assistant_conversation_not_found');
     return row;
   }
 

@@ -26,12 +26,7 @@ export class ProjectStageService {
         status: { in: ['pending', 'confirmed'] },
       },
     });
-    if (active > 0)
-      throw domainError(
-        409,
-        'project_has_active_appointments',
-        'לפרויקט יש תור עתידי פעיל. יש לבטל אותו לפני שמסמנים את הפרויקט כאבוד.',
-      );
+    if (active > 0) throw domainError('project_has_active_appointments');
   }
 
   /** Re-derives each project (deduplicated, missing ones skipped) and stamps and logs a changed stage. */

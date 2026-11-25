@@ -75,7 +75,7 @@ export class GoogleSyncService implements OnModuleInit {
     if (
       !(await this.prisma.appointment.count({ where: { id: appointmentId } }))
     )
-      throw domainError(404, 'appointment_not_found', 'התור לא נמצא.');
+      throw domainError('appointment_not_found');
     await this.push(appointmentId);
     const row = await this.prisma.appointment.findUniqueOrThrow({
       where: { id: appointmentId },

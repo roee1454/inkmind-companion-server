@@ -30,8 +30,7 @@ export class CustomerMessenger {
       where: { id: conversationId },
       include: { customer: true },
     });
-    if (!conversation)
-      throw domainError(404, 'conversation_not_found', 'השיחה לא נמצאה.');
+    if (!conversation) throw domainError('conversation_not_found');
     return conversation;
   }
 
@@ -39,7 +38,6 @@ export class CustomerMessenger {
   phoneOf(conversation: ConversationWithCustomer): string {
     if (!conversation.customer.phone)
       throw domainError(
-        409,
         'conversation_without_phone',
         'לשיחה אין לקוח עם מספר טלפון תקין.',
       );
@@ -53,7 +51,7 @@ export class CustomerMessenger {
   assertWindowOpen(conversation: Conversation, message: string): void {
     const expires = conversation.whatsappWindowExpiresAt;
     if (expires && expires.getTime() < Date.now())
-      throw domainError(409, 'whatsapp_window_closed', message);
+      throw domainError('whatsapp_window_closed', message);
   }
 
   /** The WhatsApp error as a domain error: a closed window and a failed send read differently. */
@@ -62,9 +60,8 @@ export class CustomerMessenger {
       error instanceof WhatsAppApiError &&
       error.code === ERROR_REENGAGEMENT_REQUIRED
     )
-      return domainError(409, 'whatsapp_window_closed', windowMessage);
+      return domainError('whatsapp_window_closed', windowMessage);
     return domainError(
-      502,
       'whatsapp_send_failed',
       error instanceof WhatsAppApiError
         ? `${failedPrefix}: ${error.message}`

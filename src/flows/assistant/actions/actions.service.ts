@@ -30,8 +30,7 @@ export class AssistantActionsService {
       where: { id: actionId, status: { in: ['pending', 'editing'] } },
       data: { status: 'executing' },
     });
-    if (claimed.count === 0)
-      throw domainError(409, 'action_already_handled', 'הפעולה כבר טופלה.');
+    if (claimed.count === 0) throw domainError('action_already_handled');
 
     const args = (action.args as Record<string, unknown> | null) ?? {};
     try {
@@ -67,7 +66,6 @@ export class AssistantActionsService {
       throw error instanceof HttpException
         ? error
         : domainError(
-            422,
             'action_failed',
             error instanceof Error && error.message
               ? error.message
@@ -93,7 +91,7 @@ export class AssistantActionsService {
   ): Promise<McpActionDto> {
     const action = await this.store.loadOwned(actionId, actor);
     if (action.status !== 'pending' && action.status !== 'editing')
-      throw domainError(409, 'action_already_handled', 'הפעולה כבר טופלה.');
+      throw domainError('action_already_handled');
     const row = await this.prisma.mcpAction.update({
       where: { id: actionId },
       data: {
@@ -111,14 +109,9 @@ export class AssistantActionsService {
    */
   async undo(actionId: string, actor: AuthUser): Promise<McpActionDto> {
     const action = await this.store.loadOwned(actionId, actor);
-    if (action.status !== 'done')
-      throw domainError(
-        409,
-        'action_not_undoable',
-        'הפעולה אינה במצב שניתן לבטל.',
-      );
+    if (action.status !== 'done') throw domainError('action_not_undoable');
     if (!action.undoExpiresAt || action.undoExpiresAt.getTime() < Date.now())
-      throw domainError(409, 'undo_window_closed', 'חלון הביטול הסתיים.');
+      throw domainError('undo_window_closed');
     const row = await this.prisma.mcpAction.update({
       where: { id: actionId },
       data: { status: 'cancelled' },

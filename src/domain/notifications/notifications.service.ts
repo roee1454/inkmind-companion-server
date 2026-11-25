@@ -91,8 +91,7 @@ export class NotificationsService {
 
   async list(query: NotificationsQueryDto): Promise<NotificationListDto> {
     const after = query.cursor ? decodeCursor(query.cursor) : null;
-    if (query.cursor && !after)
-      throw domainError(400, 'invalid_cursor', 'מצביע העמוד אינו תקין.');
+    if (query.cursor && !after) throw domainError('invalid_cursor');
     const rows = await this.prisma.notification.findMany({
       where: {
         AND: [
@@ -146,7 +145,7 @@ export class NotificationsService {
 
   async removeOne(id: string): Promise<void> {
     if ((await this.remove({ ids: [id] })) === 0)
-      throw domainError(404, 'notification_not_found', 'ההתראה לא נמצאה.');
+      throw domainError('notification_not_found');
   }
 
   /** Opening or answering a conversation reads its message notifications too, so the WhatsApp tab does not keep listing them. */

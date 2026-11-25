@@ -1,0 +1,202 @@
+/**
+ * Every `code` the API can answer with, its HTTP status, and the Hebrew message sent when the throw site gives
+ * none. A site with a more specific text, or one built from values, passes it to `domainError` as the second
+ * argument. `check:structure` fails on a code that is used here but not listed, and on one that is listed but
+ * referenced nowhere.
+ */
+export const ERRORS = {
+  account_inactive: { status: 401, message: 'החשבון אינו פעיל.' },
+  action_already_handled: { status: 409, message: 'הפעולה כבר טופלה.' },
+  action_failed: { status: 422, message: 'שגיאה בביצוע הפעולה.' },
+  action_not_found: { status: 404, message: 'הפעולה לא נמצאה.' },
+  action_not_undoable: { status: 409, message: 'הפעולה אינה במצב שניתן לבטל.' },
+  ai_connection_failed: { status: 502, message: 'בדיקת החיבור נכשלה.' },
+  already_bootstrapped: { status: 409, message: 'כבר קיים חשבון מנהל.' },
+  appointment_already_confirmed: {
+    status: 409,
+    message:
+      'התור כבר אושר ונסגר ביומן. לא ניתן לשלוח הצעת מחיר ראשונית לתור סגור.',
+  },
+  appointment_not_found: { status: 404, message: 'התור לא נמצא.' },
+  assistant_conversation_not_found: { status: 404, message: 'השיחה לא נמצאה.' },
+  assistant_model_failed: {
+    status: 502,
+    message: 'העוזר לא הצליח לענות כרגע. נסו שוב.',
+  },
+  closure_not_found: { status: 404, message: 'יום הסגירה לא נמצא.' },
+  completion_requires_final_price: {
+    status: 400,
+    message:
+      'כדי לסמן סשן כ"הושלם" יש לסגור אותו עם מחיר סופי — כפתור "סגירת סשן" בחלון התור.',
+  },
+  consultation_not_closable: {
+    status: 400,
+    message: 'פגישת ייעוץ לא נסגרת עם מחיר סופי — מסמנים אותה כהושלמה.',
+  },
+  conversation_not_found: { status: 404, message: 'השיחה לא נמצאה.' },
+  conversation_without_phone: {
+    status: 409,
+    message: 'לתור הזה אין לקוח עם מספר טלפון תקין.',
+  },
+  customer_not_found: { status: 404, message: 'הלקוח לא נמצא.' },
+  customer_or_phone_required: {
+    status: 400,
+    message: 'יש לבחור לקוח/ה או להזין מספר טלפון.',
+  },
+  deposit_amount_required: {
+    status: 400,
+    message: 'נא להזין סכום מקדמה תקין (גדול מ-0).',
+  },
+  device_not_found: { status: 404, message: 'המכשיר לא נמצא.' },
+  email_taken: { status: 409, message: 'כתובת אימייל זו כבר קיימת במערכת.' },
+  empty_message: { status: 400, message: 'גוף ההודעה ריק.' },
+  faq_not_found: { status: 404, message: 'השאלה לא נמצאה.' },
+  file_required: { status: 400, message: 'לא נבחר קובץ.' },
+  file_too_large: { status: 413, message: 'הקובץ גדול מדי (עד 5MB).' },
+  final_price_required: {
+    status: 400,
+    message: 'יש להזין מחיר סופי, או לסמן "ללא חיוב".',
+  },
+  forbidden: { status: 403, message: 'אין לך הרשאה לבצע פעולה זו.' },
+  google_not_configured: {
+    status: 503,
+    message: 'חיבור יומן גוגל עדיין לא הוגדר בשרת.',
+  },
+  health_declaration_url_missing: {
+    status: 409,
+    message:
+      'טרם הוגדר קישור לטופס הצהרת בריאות בהגדרות הסטודיו (הגדרות מדיניות ותפעול).',
+  },
+  hebcal_unavailable: {
+    status: 502,
+    message: 'שירות החגים אינו זמין כרגע. נסו שוב מאוחר יותר.',
+  },
+  invalid_credentials: { status: 401, message: 'אימייל או סיסמה שגויים.' },
+  invalid_cursor: { status: 400, message: 'מצביע העמוד אינו תקין.' },
+  invalid_phone: { status: 400, message: 'מספר טלפון לא תקין.' },
+  invalid_state_transition: {
+    status: 409,
+    message:
+      'השיחה עם הלקוח נמצאת בשלב שלא מאפשר לשלוח הצעת מחיר. ההודעה לא נשלחה. בדקו את השיחה (אפשר לאפס את שיחת הבוט) ונסו שוב.',
+  },
+  invalid_webhook_secret: {
+    status: 401,
+    message: 'Unauthorized: Invalid or missing webhook secret',
+  },
+  invite_already_accepted: {
+    status: 410,
+    message: 'הזמנה זו כבר מומשה בעבר. נא להתחבר עם הסיסמה שנקבעה.',
+  },
+  invite_expired: {
+    status: 410,
+    message: 'פג תוקף ההזמנה. אנא פנה למנהל הסטודיו לקבלת קישור חדש.',
+  },
+  invite_not_found: { status: 404, message: 'הזמנה לא נמצאה או שאינה תקינה.' },
+  invite_not_pending: {
+    status: 409,
+    message: 'ההזמנה כבר מומשה. ניתן לאפס את הסיסמה במקום.',
+  },
+  last_owner: {
+    status: 409,
+    message: 'חייב להישאר לפחות בעלים פעיל אחד בסטודיו.',
+  },
+  media_not_found: { status: 404, message: 'לא נמצא קובץ להודעה.' },
+  message_not_found: { status: 404, message: 'ההודעה לא נמצאה.' },
+  no_active_appointment: {
+    status: 404,
+    message: 'לא נמצא תור פעיל ללקוח הזה לאישור תשלום.',
+  },
+  notification_not_found: { status: 404, message: 'ההתראה לא נמצאה.' },
+  onboarding_incomplete: {
+    status: 409,
+    message: 'לא ניתן לסיים עדיין את ההגדרה.',
+  },
+  phone_taken: {
+    status: 409,
+    message: 'מספר טלפון כבר קיים במערכת (חייב להיות ייחודי).',
+  },
+  price_range_required: {
+    status: 400,
+    message: 'יש להזין טווח מחירים תקין (גבוה מ-0) עבור תור לקעקוע.',
+  },
+  project_already_completed: { status: 409, message: 'הפרויקט כבר הושלם.' },
+  project_already_lost: { status: 409, message: 'הפרויקט כבר מסומן כאבוד.' },
+  project_already_open: { status: 409, message: 'הפרויקט כבר פתוח.' },
+  project_customer_mismatch: {
+    status: 400,
+    message: 'אפשר להעביר תור רק לפרויקט של אותו לקוח.',
+  },
+  project_has_active_appointments: {
+    status: 409,
+    message:
+      'לפרויקט יש תור עתידי פעיל. יש לבטל אותו לפני שמסמנים את הפרויקט כאבוד.',
+  },
+  project_is_lost: {
+    status: 409,
+    message: 'הפרויקט מסומן כאבוד. יש לפתוח אותו מחדש קודם.',
+  },
+  project_not_found: {
+    status: 404,
+    message: 'הפרויקט כבר לא קיים. רעננו את הדף.',
+  },
+  quote_range_invalid: {
+    status: 400,
+    message: 'המחיר המינימלי גבוה מהמקסימלי.',
+  },
+  quote_slot_unavailable: { status: 409, message: 'המשבצת החדשה אינה זמינה.' },
+  refresh_invalid: { status: 401, message: 'ההתחברות פגה. יש להתחבר מחדש.' },
+  reset_token_invalid: {
+    status: 400,
+    message: 'הקישור פג תוקף או שאינו תקין. יש לבקש איפוס סיסמה חדש.',
+  },
+  session_already_closed: { status: 409, message: 'הסשן כבר נסגר.' },
+  session_cancelled: { status: 409, message: 'אי אפשר לסגור סשן שבוטל.' },
+  staff_not_found: { status: 404, message: 'איש הצוות לא נמצא.' },
+  status_change_not_allowed: {
+    status: 409,
+    message: 'לא ניתן לשנות את סטטוס התור.',
+  },
+  time_block_not_found: { status: 404, message: 'החסימה לא נמצאה.' },
+  token_invalid: { status: 401, message: 'ההתחברות פגה. יש להתחבר מחדש.' },
+  touch_up_days_required: {
+    status: 400,
+    message: 'מדיניות הפרויקט אינה תקינה.',
+  },
+  unauthorized: { status: 401, message: 'נדרשת התחברות.' },
+  undo_window_closed: { status: 409, message: 'חלון הביטול הסתיים.' },
+  unsupported_image: {
+    status: 415,
+    message: 'ניתן להעלות תמונות PNG, JPEG או WebP בלבד.',
+  },
+  validation_failed: { status: 400, message: 'הנתונים שנשלחו אינם תקינים.' },
+  whatsapp_connection_failed: {
+    status: 502,
+    message: 'בדיקת החיבור לוואטסאפ נכשלה.',
+  },
+  whatsapp_not_configured: {
+    status: 409,
+    message:
+      'WhatsApp לא מוגדר: חסרים משתני הסביבה WHATSAPP_PHONE_NUMBER_ID או WHATSAPP_ACCESS_TOKEN.',
+  },
+  whatsapp_send_failed: { status: 502, message: 'שליחת הודעת וואטסאפ נכשלה.' },
+  whatsapp_window_closed: {
+    status: 409,
+    message:
+      'חלון 24 השעות של וואטסאפ נסגר — אי אפשר לשלוח מענה יזום של הבוט עד שהלקוח ישלח הודעה חדשה.',
+  },
+  // Rendered by ProblemDetailsFilter for exceptions that carry no code of their own; the message is not sent.
+  bad_request: { status: 400, message: 'הבקשה אינה תקינה.' },
+  conflict: { status: 409, message: 'הפעולה מתנגשת עם המצב הנוכחי.' },
+  error: { status: 500, message: 'אירעה שגיאה.' },
+  internal_error: { status: 500, message: 'אירעה שגיאה בשרת.' },
+  not_found: { status: 404, message: 'המשאב לא נמצא.' },
+  rate_limited: {
+    status: 429,
+    message: 'יותר מדי ניסיונות. נסו שוב מאוחר יותר.',
+  },
+  unprocessable: { status: 422, message: 'לא ניתן לעבד את הבקשה.' },
+} as const satisfies Record<string, { status: number; message: string }>;
+
+export type ErrorCode = keyof typeof ERRORS;
+
+export const ERROR_CODES = Object.keys(ERRORS) as [ErrorCode, ...ErrorCode[]];

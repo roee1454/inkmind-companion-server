@@ -19,8 +19,7 @@ import type {
   SeenResultDto,
 } from './conversations.dto.js';
 
-const notFound = () =>
-  domainError(404, 'conversation_not_found', 'השיחה לא נמצאה.');
+const notFound = () => domainError('conversation_not_found');
 
 /** The inbox and the thread. */
 @Injectable()
@@ -288,7 +287,6 @@ export class ConversationsService {
       });
       if (!anchor)
         throw domainError(
-          400,
           'invalid_cursor',
           'ההודעה שממנה נטען המשך אינה קיימת בשיחה.',
         );

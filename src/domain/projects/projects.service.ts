@@ -33,10 +33,9 @@ interface ProjectSeed {
 const positive = (value: number | null): number | null =>
   value && value > 0 ? value : null;
 
-const notFound = () =>
-  domainError(404, 'project_not_found', 'הפרויקט כבר לא קיים. רעננו את הדף.');
+const notFound = () => domainError('project_not_found');
 const forbidden = () =>
-  domainError(403, 'forbidden', 'אין הרשאה לעדכן פרויקט של מקעקע אחר.');
+  domainError('forbidden', 'אין הרשאה לעדכן פרויקט של מקעקע אחר.');
 
 /**
  * The milestones a project's stage can't infer from its appointments (a quote was sent, the
@@ -59,12 +58,7 @@ export class ProjectsService {
     now = new Date(),
   ): Promise<ProjectDetailsDto> {
     const project = await this.loadManaged(id, actor);
-    if (project.lostAt)
-      throw domainError(
-        409,
-        'project_already_lost',
-        'הפרויקט כבר מסומן כאבוד.',
-      );
+    if (project.lostAt) throw domainError('project_already_lost');
     await this.prisma.$transaction(async (tx) => {
       await this.stage.assertCanBeLost(tx, id, now);
       await tx.project.update({
@@ -89,7 +83,7 @@ export class ProjectsService {
   async reopen(id: string, actor: AuthUser): Promise<ProjectDetailsDto> {
     const project = await this.loadManaged(id, actor);
     if (!project.lostAt && !project.completedAt)
-      throw domainError(409, 'project_already_open', 'הפרויקט כבר פתוח.');
+      throw domainError('project_already_open');
     await this.prisma.$transaction(async (tx) => {
       await tx.project.update({
         where: { id },
@@ -115,14 +109,8 @@ export class ProjectsService {
     now = new Date(),
   ): Promise<ProjectDetailsDto> {
     const project = await this.loadManaged(id, actor);
-    if (project.completedAt)
-      throw domainError(409, 'project_already_completed', 'הפרויקט כבר הושלם.');
-    if (project.lostAt)
-      throw domainError(
-        409,
-        'project_is_lost',
-        'הפרויקט מסומן כאבוד. יש לפתוח אותו מחדש קודם.',
-      );
+    if (project.completedAt) throw domainError('project_already_completed');
+    if (project.lostAt) throw domainError('project_is_lost');
     await this.prisma.$transaction(async (tx) => {
       await tx.project.update({ where: { id }, data: { completedAt: now } });
       await this.stage.refresh(
@@ -177,11 +165,7 @@ export class ProjectsService {
     const quoteMax =
       dto.quoteMax === undefined ? project.quoteMax : dto.quoteMax;
     if (quoteMin !== null && quoteMax !== null && quoteMin > quoteMax)
-      throw domainError(
-        400,
-        'quote_range_invalid',
-        'המחיר המינימלי גבוה מהמקסימלי.',
-      );
+      throw domainError('quote_range_invalid');
     await this.prisma.project.update({
       where: { id },
       data: {
@@ -240,8 +224,7 @@ export class ProjectsService {
     const project = await tx.project.findUnique({
       where: { id: seed.projectId },
     });
-    if (!project)
-      throw domainError(404, 'project_not_found', 'הפרויקט לא נמצא.');
+    if (!project) throw domainError('project_not_found', 'הפרויקט לא נמצא.');
 
     if (project.customerId === seed.customerId) {
       const min = positive(seed.priceMin);
@@ -259,7 +242,6 @@ export class ProjectsService {
     const projectUnchanged = original?.projectId === seed.projectId;
     if (!customerChanged || !projectUnchanged)
       throw domainError(
-        400,
         'project_customer_mismatch',
         'הפרויקט שנבחר שייך ללקוח אחר. יש לבחור את הלקוח של הפרויקט או ליצור תור ללא פרויקט.',
       );

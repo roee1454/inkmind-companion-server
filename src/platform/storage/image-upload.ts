@@ -25,18 +25,11 @@ export async function validateImageUpload(
   file: { buffer: Buffer } | undefined,
   prefix: string,
 ): Promise<ValidImage> {
-  if (!file?.buffer?.length)
-    throw domainError(400, 'file_required', 'לא נבחר קובץ.');
-  if (file.buffer.length > MAX_IMAGE_BYTES)
-    throw domainError(413, 'file_too_large', 'הקובץ גדול מדי (עד 5MB).');
+  if (!file?.buffer?.length) throw domainError('file_required');
+  if (file.buffer.length > MAX_IMAGE_BYTES) throw domainError('file_too_large');
   const detected = await fileTypeFromBuffer(file.buffer);
   const extension = detected ? EXTENSIONS[detected.mime] : undefined;
-  if (!detected || !extension)
-    throw domainError(
-      415,
-      'unsupported_image',
-      'ניתן להעלות תמונות PNG, JPEG או WebP בלבד.',
-    );
+  if (!detected || !extension) throw domainError('unsupported_image');
   const hash = createHash('sha256')
     .update(file.buffer)
     .digest('hex')

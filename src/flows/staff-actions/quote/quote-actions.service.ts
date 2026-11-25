@@ -63,15 +63,9 @@ export class QuoteActionsService {
       where: { id: appointmentId },
       include: { customer: true, staff: true },
     });
-    if (!appointment)
-      throw domainError(404, 'appointment_not_found', 'התור לא נמצא.');
+    if (!appointment) throw domainError('appointment_not_found');
     const customer = appointment.customer;
-    if (!customer.phone)
-      throw domainError(
-        409,
-        'conversation_without_phone',
-        'לתור הזה אין לקוח עם מספר טלפון תקין.',
-      );
+    if (!customer.phone) throw domainError('conversation_without_phone');
 
     const conversation = await this.prisma.conversation.findUnique({
       where: { customerId: customer.id },
@@ -96,7 +90,6 @@ export class QuoteActionsService {
         `${dto.date}|${dto.timeSlot}`;
       if (!availability.available && !isSameSlot) {
         throw domainError(
-          409,
           'quote_slot_unavailable',
           `${BLOCK_REASONS[availability.reason] ?? 'המשבצת החדשה אינה זמינה.'} לשינוי בכל זאת, ערוך את התור דרך היומן.`,
         );
@@ -115,17 +108,9 @@ export class QuoteActionsService {
       appointment.status === 'confirmed' ||
       conversation?.state === 'AWAITING_APPOINTMENT'
     )
-      throw domainError(
-        409,
-        'appointment_already_confirmed',
-        'התור כבר אושר ונסגר ביומן. לא ניתן לשלוח הצעת מחיר ראשונית לתור סגור.',
-      );
+      throw domainError('appointment_already_confirmed');
     if (!isSketch && (!dto.priceMinIls || !dto.priceMaxIls))
-      throw domainError(
-        400,
-        'price_range_required',
-        'יש להזין טווח מחירים תקין (גבוה מ-0) עבור תור לקעקוע.',
-      );
+      throw domainError('price_range_required');
 
     const policy = await this.settings.get();
     const isHealthValid = Boolean(
@@ -138,11 +123,7 @@ export class QuoteActionsService {
     const needsHealthDeclaration = !isHealthValid;
     const healthFormUrl = policy.healthDeclarationFormUrl?.trim() || '';
     if (needsHealthDeclaration && !healthFormUrl)
-      throw domainError(
-        409,
-        'health_declaration_url_missing',
-        'טרם הוגדר קישור לטופס הצהרת בריאות בהגדרות הסטודיו (הגדרות מדיניות ותפעול).',
-      );
+      throw domainError('health_declaration_url_missing');
     if (!this.gateway.isConfigured()) this.gateway.client(); // throws whatsapp_not_configured before anything is saved
 
     // Decided before anything is sent: if the conversation cannot take this step, nothing goes out.
@@ -159,11 +140,7 @@ export class QuoteActionsService {
         'staff',
       )
     )
-      throw domainError(
-        409,
-        'invalid_state_transition',
-        'השיחה עם הלקוח נמצאת בשלב שלא מאפשר לשלוח הצעת מחיר. ההודעה לא נשלחה. בדקו את השיחה (אפשר לאפס את שיחת הבוט) ונסו שוב.',
-      );
+      throw domainError('invalid_state_transition');
 
     await this.prisma.$transaction((tx) =>
       this.writer.update(

@@ -111,13 +111,9 @@ export class StaffService {
   ): Promise<StaffDto> {
     const admin = isAdminRole(actor.role);
     if (!admin && actor.id !== id)
-      throw domainError(403, 'forbidden', 'אין הרשאה לעדכן פרטי איש צוות אחר.');
+      throw domainError('forbidden', 'אין הרשאה לעדכן פרטי איש צוות אחר.');
     if (!admin && (dto.role !== undefined || dto.active !== undefined)) {
-      throw domainError(
-        403,
-        'forbidden',
-        'רק מנהלים יכולים לשנות תפקיד או סטטוס.',
-      );
+      throw domainError('forbidden', 'רק מנהלים יכולים לשנות תפקיד או סטטוס.');
     }
 
     const row = await this.prisma
@@ -162,11 +158,7 @@ export class StaffService {
     const current = await this.prisma.staff.findUnique({ where: { id } });
     if (!current) throw notFound();
     if (current.inviteAcceptedAt || !current.inviteTokenHash) {
-      throw domainError(
-        409,
-        'invite_not_pending',
-        'ההזמנה כבר מומשה. ניתן לאפס את הסיסמה במקום.',
-      );
+      throw domainError('invite_not_pending');
     }
     const token = generateToken();
     await this.prisma.staff.update({
@@ -305,11 +297,7 @@ export class StaffService {
 
   private assertCanEditAvatar(id: string, actor: AuthUser): void {
     if (!isAdminRole(actor.role) && actor.id !== id)
-      throw domainError(
-        403,
-        'forbidden',
-        'אין הרשאה לעדכן תמונה של איש צוות אחר.',
-      );
+      throw domainError('forbidden', 'אין הרשאה לעדכן תמונה של איש צוות אחר.');
   }
 
   private async dto(row: StaffRow): Promise<StaffDto> {
@@ -320,12 +308,10 @@ export class StaffService {
   }
 }
 
-const notFound = () => domainError(404, 'staff_not_found', 'איש צוות לא נמצא.');
+const notFound = () => domainError('staff_not_found', 'איש צוות לא נמצא.');
 
 const rethrowEmailTaken = (error: unknown): never => {
-  throw isUniqueViolation(error)
-    ? domainError(409, 'email_taken', 'כתובת אימייל זו כבר קיימת במערכת.')
-    : error;
+  throw isUniqueViolation(error) ? domainError('email_taken') : error;
 };
 
 /**
@@ -340,10 +326,6 @@ async function assertAnotherActiveOwner(
     { id: string }[]
   >`SELECT id FROM "staff" WHERE role = 'owner' AND active = true FOR UPDATE`;
   if (!owners.some((o) => o.id !== leavingId)) {
-    throw domainError(
-      409,
-      'last_owner',
-      'חייב להישאר לפחות בעלים פעיל אחד בסטודיו.',
-    );
+    throw domainError('last_owner');
   }
 }

@@ -70,11 +70,11 @@ export class TimeBlocksService {
     actor: AuthUser,
   ): Promise<TimeBlockDto> {
     if (!isAdminRole(actor.role) && dto.staffId !== actor.id)
-      throw domainError(403, 'forbidden', 'אפשר לחסום זמן רק ביומן שלך.');
+      throw domainError('forbidden', 'אפשר לחסום זמן רק ביומן שלך.');
     const staff = await this.prisma.staff.findUnique({
       where: { id: dto.staffId },
     });
-    if (!staff) throw domainError(404, 'staff_not_found', 'איש הצוות לא נמצא.');
+    if (!staff) throw domainError('staff_not_found');
     const block = await this.prisma.timeBlock.create({
       data: {
         staffId: dto.staffId,
@@ -89,10 +89,9 @@ export class TimeBlocksService {
 
   async remove(id: string, actor: AuthUser): Promise<void> {
     const block = await this.prisma.timeBlock.findUnique({ where: { id } });
-    if (!block)
-      throw domainError(404, 'time_block_not_found', 'החסימה לא נמצאה.');
+    if (!block) throw domainError('time_block_not_found');
     if (!isAdminRole(actor.role) && block.staffId !== actor.id)
-      throw domainError(403, 'forbidden', 'אפשר להסיר רק חסימה של היומן שלך.');
+      throw domainError('forbidden', 'אפשר להסיר רק חסימה של היומן שלך.');
     await this.prisma.timeBlock.delete({ where: { id } });
   }
 }

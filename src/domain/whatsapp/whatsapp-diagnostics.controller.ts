@@ -55,7 +55,7 @@ export class WhatsAppDiagnosticsController {
       const message =
         'חסרים משתני הסביבה WHATSAPP_PHONE_NUMBER_ID או WHATSAPP_ACCESS_TOKEN.';
       await this.errors.log('test_connection', message);
-      throw domainError(409, 'whatsapp_not_configured', message);
+      throw domainError('whatsapp_not_configured', message);
     }
     try {
       return await this.gateway.client().getPhoneNumberInfo();
@@ -65,7 +65,7 @@ export class WhatsAppDiagnosticsController {
           ? `בדיקת החיבור נכשלה (${error.httpStatus}): ${error.message}`
           : 'בדיקת החיבור נכשלה.';
       await this.errors.log('test_connection', message);
-      throw domainError(502, 'whatsapp_connection_failed', message);
+      throw domainError('whatsapp_connection_failed', message);
     }
   }
 

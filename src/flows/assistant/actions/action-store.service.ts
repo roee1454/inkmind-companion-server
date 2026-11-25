@@ -41,7 +41,7 @@ export class AssistantActionStore {
     const row = await this.prisma.mcpAction.findFirst({
       where: { id: actionId, conversation: { staffId: actor.id } },
     });
-    if (!row) throw domainError(404, 'action_not_found', 'הפעולה לא נמצאה.');
+    if (!row) throw domainError('action_not_found');
     return row;
   }
 }

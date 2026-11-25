@@ -50,7 +50,6 @@ export class HealthDeclarationWebhookController {
     const parsed = healthDeclarationInputSchema.safeParse(body);
     if (!parsed.success)
       throw domainError(
-        400,
         'validation_failed',
         `Validation failed: ${parsed.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`,
       );

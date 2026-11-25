@@ -107,11 +107,7 @@ export class AssistantAgentService {
         maxTokens: SYSTEM_AI_MAX_TOKENS,
       }),
     }).catch(() => {
-      throw domainError(
-        502,
-        'assistant_model_failed',
-        'העוזר לא הצליח לענות כרגע. נסו שוב.',
-      );
+      throw domainError('assistant_model_failed');
     });
 
     const toolCalls: McpToolCallSummary[] = (result.toolCalls || []).map(

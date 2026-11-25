@@ -65,7 +65,7 @@ export class AuthService {
     const staff = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${BOOTSTRAP_LOCK_ID}::bigint)`;
       if ((await tx.staff.count()) > 0)
-        throw domainError(409, 'already_bootstrapped', 'כבר קיים חשבון מנהל.');
+        throw domainError('already_bootstrapped');
       return this.staff.createOwner(tx, {
         name: dto.name,
         email: dto.email,
@@ -88,7 +88,7 @@ export class AuthService {
       password,
     );
     if (!staff || !check.ok || !staff.active) {
-      throw domainError(401, 'invalid_credentials', 'אימייל או סיסמה שגויים.');
+      throw domainError('invalid_credentials');
     }
     if (check.needsRehash) {
       await this.staff.rehashPassword(
@@ -109,7 +109,7 @@ export class AuthService {
     });
     if (!staff?.active) {
       await this.tokens.revokeAllForStaff(staffId);
-      throw domainError(401, 'account_inactive', 'החשבון אינו פעיל.');
+      throw domainError('account_inactive');
     }
     return { ...tokens, staff: toSessionStaff(staff) };
   }
@@ -152,12 +152,7 @@ export class AuthService {
   }
 
   async confirmPasswordReset(dto: PasswordResetConfirmDto): Promise<void> {
-    const invalid = () =>
-      domainError(
-        400,
-        'reset_token_invalid',
-        'הקישור פג תוקף או שאינו תקין. יש לבקש איפוס סיסמה חדש.',
-      );
+    const invalid = () => domainError('reset_token_invalid');
     const row = await this.prisma.passwordResetToken.findUnique({
       where: { tokenHash: hashToken(dto.token) },
     });
@@ -208,18 +203,7 @@ export class AuthService {
   ): Promise<SessionDto> {
     const verdict = await this.verifyInvite(dto.token);
     if (!verdict.valid) {
-      const messages = {
-        not_found: 'הזמנה לא נמצאה או שאינה תקינה.',
-        already_accepted:
-          'הזמנה זו כבר מומשה בעבר. נא להתחבר עם הסיסמה שנקבעה.',
-        expired: 'פג תוקף ההזמנה. אנא פנה למנהל הסטודיו לקבלת קישור חדש.',
-      } as const;
-      const reason = verdict.reason ?? 'not_found';
-      throw domainError(
-        reason === 'not_found' ? 404 : 410,
-        `invite_${reason}`,
-        messages[reason],
-      );
+      throw domainError(`invite_${verdict.reason ?? 'not_found'}` as const);
     }
     const passwordHash = await this.passwords.hash(dto.password);
     // Matching on the hash again makes a concurrent second accept fail instead of overwriting.
@@ -227,12 +211,7 @@ export class AuthService {
       passwordHash,
       phone: dto.phone,
     });
-    if (!claimed)
-      throw domainError(
-        410,
-        'invite_already_accepted',
-        'הזמנה זו כבר מומשה בעבר. נא להתחבר עם הסיסמה שנקבעה.',
-      );
+    if (!claimed) throw domainError('invite_already_accepted');
     const staff = await this.prisma.staff.findUniqueOrThrow({
       where: { id: verdict.staff!.id },
     });

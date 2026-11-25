@@ -35,12 +35,7 @@ export interface WriteOptions {
   now?: Date;
 }
 
-const needsPrice = () =>
-  domainError(
-    400,
-    'completion_requires_final_price',
-    'כדי לסמן סשן כ"הושלם" יש לסגור אותו עם מחיר סופי — כפתור "סגירת סשן" בחלון התור.',
-  );
+const needsPrice = () => domainError('completion_requires_final_price');
 
 /**
  * The one place an appointment is created, changed or deleted. Its rules run on every save, inside
@@ -119,8 +114,7 @@ export class AppointmentWriter {
     // Serialises writers of the same appointment (a double click, two staff, the bot).
     await tx.$queryRaw`SELECT id FROM appointments WHERE id = ${id} FOR UPDATE`;
     const before = await tx.appointment.findUnique({ where: { id } });
-    if (!before)
-      throw domainError(404, 'appointment_not_found', 'התור לא נמצא.');
+    if (!before) throw domainError('appointment_not_found');
 
     // Callers pass `undefined` for "not given"; it must not overwrite what is stored.
     const given = Object.fromEntries(
@@ -184,8 +178,7 @@ export class AppointmentWriter {
   /** Deletes one appointment with the clean-up its rows need (waitlist, Google event, project stage). */
   async remove(tx: Tx, id: string): Promise<Appointment> {
     const appointment = await tx.appointment.findUnique({ where: { id } });
-    if (!appointment)
-      throw domainError(404, 'appointment_not_found', 'התור לא נמצא.');
+    if (!appointment) throw domainError('appointment_not_found');
     await this.prepareDelete(tx, [appointment]);
     await tx.appointment.delete({ where: { id } });
     await this.stage.refresh(tx, [appointment.projectId], {

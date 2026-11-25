@@ -26,8 +26,7 @@ const toDto = (row: StudioClosure): ClosureDto => ({
   source: row.source,
 });
 const dateOf = (value: string): Date => parseDateOnly(value) as Date;
-const notFound = () =>
-  domainError(404, 'closure_not_found', 'יום הסגירה לא נמצא.');
+const notFound = () => domainError('closure_not_found');
 
 @Injectable()
 export class ClosuresService {

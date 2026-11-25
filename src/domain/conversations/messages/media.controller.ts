@@ -27,8 +27,7 @@ export class MessageMediaController {
   })
   async media(@Param('id') id: string) {
     const mediaKey = await this.messages.mediaKeyOf(id);
-    if (!mediaKey)
-      throw domainError(404, 'media_not_found', 'לא נמצא קובץ להודעה.');
+    if (!mediaKey) throw domainError('media_not_found');
     return {
       url: await this.storage.signedUrl(mediaKey),
       statusCode: 302,
