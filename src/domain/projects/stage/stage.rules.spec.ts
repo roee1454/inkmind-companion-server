@@ -1,9 +1,9 @@
-import { ProjectStage } from '../../generated/prisma/enums.js';
+import { ProjectStage } from '../../../generated/prisma/enums.js';
 import {
   deriveProjectStage,
   type ProjectMilestones,
   type StageAppointment,
-} from './project-stage.rules.js';
+} from './stage.rules.js';
 
 const none: ProjectMilestones = {
   lostAt: null,

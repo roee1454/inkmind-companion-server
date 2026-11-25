@@ -1,7 +1,7 @@
 import {
   computeProjectPositions,
   type ProjectAppointmentRef,
-} from './project-position.rules.js';
+} from './position.rules.js';
 
 const ref = (
   id: string,

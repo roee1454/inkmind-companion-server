@@ -7,7 +7,7 @@ import type { ProjectContextSource } from './project-context.rules.js';
 import type {
   LedgerAppointment,
   LedgerPayment,
-} from '../../../domain/projects/balance.rules.js';
+} from '../../../domain/projects/ledger/balance.rules.js';
 
 const now = new Date('2026-10-01T12:00:00');
 

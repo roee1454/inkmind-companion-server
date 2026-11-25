@@ -2,10 +2,10 @@ import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../platform/common/auth/auth-user.js';
 import { domainError } from '../../platform/common/errors/domain-error.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { toLedgerAppointment } from './project-ledger.mapper.js';
-import { computeProjectPositions } from './project-position.rules.js';
-import { pickActiveProject } from './active-project.rules.js';
-import { PipelineService } from './pipeline.service.js';
+import { toLedgerAppointment } from './ledger/ledger.mapper.js';
+import { computeProjectPositions } from './stage/position.rules.js';
+import { pickActiveProject } from './inquiry/active-project.rules.js';
+import { PipelineService } from './pipeline/pipeline.service.js';
 import { canManageProject } from './project-access.rules.js';
 import type {
   OpenProjectsQueryDto,

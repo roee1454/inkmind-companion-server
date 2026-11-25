@@ -1,9 +1,12 @@
-import type { LostReason, ProjectStage } from '../../generated/prisma/enums.js';
+import type {
+  LostReason,
+  ProjectStage,
+} from '../../../generated/prisma/enums.js';
 import {
   computeProjectBalance,
   type LedgerAppointment,
   type LedgerPayment,
-} from './balance.rules.js';
+} from '../ledger/balance.rules.js';
 
 /** One row of the projects pipeline (the leads board). */
 export interface PipelineProject {

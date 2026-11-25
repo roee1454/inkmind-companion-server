@@ -6,7 +6,7 @@ import { WaitlistService } from '../waitlist/waitlist.service.js';
 import { DepositLedgerService } from '../payments/deposit-ledger.service.js';
 import type { Tx } from '../../platform/prisma/prisma.service.js';
 import { recordTransition } from '../../platform/history/history.js';
-import { ProjectStageService } from '../projects/project-stage.service.js';
+import { ProjectStageService } from '../projects/stage/stage.service.js';
 import { ProjectsService } from '../projects/projects.service.js';
 import { EventBus } from '../../platform/events/event-bus.service.js';
 import { enqueueOutbox } from '../../platform/outbox/outbox.service.js';

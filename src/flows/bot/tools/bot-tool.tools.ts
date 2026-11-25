@@ -13,7 +13,7 @@ import type { WaitlistService } from '../../../domain/waitlist/waitlist.service.
 import type { ActiveAppointmentService } from '../../../domain/appointments/active-appointment.service.js';
 import type { AppointmentAvailabilityService } from '../../../domain/appointments/appointment-availability.service.js';
 import type { AppointmentHoldsService } from '../../../domain/appointments/appointment-holds.service.js';
-import type { InquiryProjectService } from '../../../domain/projects/inquiry-project.service.js';
+import type { InquiryProjectService } from '../../../domain/projects/inquiry/inquiry-project.service.js';
 import type { BotConversationReads } from '../bot-conversation-reads.service.js';
 import type { BotStudioReads } from '../bot-studio-reads.service.js';
 

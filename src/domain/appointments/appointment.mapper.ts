@@ -9,16 +9,16 @@ import {
   type LedgerAppointment,
   type LedgerPayment,
   type ProjectBalance,
-} from '../projects/balance.rules.js';
+} from '../projects/ledger/balance.rules.js';
 import {
   computeProjectPositions,
   type ProjectPosition,
-} from '../projects/project-position.rules.js';
+} from '../projects/stage/position.rules.js';
 import {
   toLedgerAppointment,
   toLedgerPayment,
   type SiblingAppointment,
-} from '../projects/project-ledger.mapper.js';
+} from '../projects/ledger/ledger.mapper.js';
 import type { AppointmentDto } from './appointments.dto.js';
 
 export type AppointmentRow = Appointment & {

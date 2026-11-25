@@ -21,7 +21,7 @@ import {
   ProjectDetailsDto,
   UpdateProjectDto,
 } from './projects.dto.js';
-import { PipelineService } from './pipeline.service.js';
+import { PipelineService } from './pipeline/pipeline.service.js';
 import { ProjectReadService } from './project-read.service.js';
 import { ProjectsService } from './projects.service.js';
 

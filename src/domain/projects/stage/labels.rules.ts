@@ -1,4 +1,4 @@
-import type { ProjectStage } from '../../generated/prisma/enums.js';
+import type { ProjectStage } from '../../../generated/prisma/enums.js';
 
 /** A project stage as staff and the bot say it. */
 export const PROJECT_STAGE_LABELS: Record<ProjectStage, string> = {

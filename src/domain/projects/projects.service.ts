@@ -19,7 +19,7 @@ import type {
   ProjectDetailsDto,
   UpdateProjectDto,
 } from './projects.dto.js';
-import { ProjectStageService } from './project-stage.service.js';
+import { ProjectStageService } from './stage/stage.service.js';
 
 interface ProjectSeed {
   customerId: string;

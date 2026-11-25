@@ -57,3 +57,15 @@ BC-004, BC-005
 - The projects module owns every project write (`InquiryProjectService` creates the inquiry project itself; the rest are `ProjectsService`): `create`, `ensureForAppointment` (was `appointment-project.ts`, deleted), `applySessionClosed` (the project half of closing a session), `markLostForNoResponse`, `recordLifecycleSent`, `recordNps`. `InquiryProjectService` moved in and sets the conversation's active project through `ConversationsService.setActiveProject`. `loadManaged` is public so the appointment side can guard a move.
 - `moveAppointment` became `AppointmentsService.moveToProject`; both routes that used it (`PUT /projects/:id/appointments/:appointmentId` and `POST /projects/from-appointment/:appointmentId`) are served by `project-appointments.controller.ts` in the appointments module with their tag and operation ids unchanged (BC-004).
 - `ProjectStageService` is provided by `ProjectsModule`; `scheduling-core.module.ts` is deleted (see the payments page).
+
+## Layout
+
+Files are grouped by concept; the root keeps the module and the project's own files.
+
+```
+projects/      module, service, controller, dto, read.service, access.rules, lifecycle-trigger.rules
+  stage/       stage.service, stage.rules, labels.rules, position.rules
+  pipeline/    pipeline.service, pipeline.rules
+  ledger/      balance.rules, ledger.mapper
+  inquiry/     inquiry-project.service, active-project.rules
+```

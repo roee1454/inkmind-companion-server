@@ -1,4 +1,4 @@
-import type { Appointment, Payment } from '../../generated/prisma/client.js';
+import type { Appointment, Payment } from '../../../generated/prisma/client.js';
 import type { LedgerAppointment, LedgerPayment } from './balance.rules.js';
 
 export type SiblingAppointment = Pick<

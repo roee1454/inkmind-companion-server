@@ -1,4 +1,4 @@
-import type { PipelineProject } from './pipeline.rules.js';
+import type { PipelineProject } from '../pipeline/pipeline.rules.js';
 
 export interface ActiveProject {
   project: PipelineProject;

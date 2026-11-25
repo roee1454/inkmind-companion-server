@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { domainError } from '../../platform/common/errors/domain-error.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { computeProjectBalance } from '../projects/balance.rules.js';
+import { computeProjectBalance } from '../projects/ledger/balance.rules.js';
 import {
   toLedgerAppointment,
   toLedgerPayment,
-} from '../projects/project-ledger.mapper.js';
+} from '../projects/ledger/ledger.mapper.js';
 import { ProjectPolicyService } from '../settings/project-policy/project-policy.service.js';
 import type { ProjectFinanceDto } from './payments.dto.js';
 

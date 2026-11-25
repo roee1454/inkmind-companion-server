@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { domainError } from '../../platform/common/errors/domain-error.js';
-import type { Tx } from '../../platform/prisma/prisma.service.js';
-import { recordTransition } from '../../platform/history/history.js';
-import { deriveProjectStage } from './project-stage.rules.js';
+import { domainError } from '../../../platform/common/errors/domain-error.js';
+import type { Tx } from '../../../platform/prisma/prisma.service.js';
+import { recordTransition } from '../../../platform/history/history.js';
+import { deriveProjectStage } from './stage.rules.js';
 
 /** Who moved the funnel and why, as logged in `state_transitions`. `actor` is null for no one in particular. */
 export interface StageAttribution {

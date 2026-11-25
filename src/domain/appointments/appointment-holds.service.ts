@@ -9,7 +9,7 @@ import {
   MessagesService,
   messageMediaPath,
 } from '../conversations/messages/messages.service.js';
-import { InquiryProjectService } from '../projects/inquiry-project.service.js';
+import { InquiryProjectService } from '../projects/inquiry/inquiry-project.service.js';
 import { ActiveAppointmentService } from './active-appointment.service.js';
 import { AppointmentAvailabilityService } from './appointment-availability.service.js';
 import { AppointmentWriter } from './appointment-writer.service.js';

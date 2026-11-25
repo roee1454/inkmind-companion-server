@@ -1,7 +1,7 @@
 import type {
   AppointmentKind,
   AppointmentStatus,
-} from '../../generated/prisma/enums.js';
+} from '../../../generated/prisma/enums.js';
 
 export interface ProjectAppointmentRef {
   id: string;

@@ -16,7 +16,7 @@ import { ProjectPolicyService } from '../../domain/settings/project-policy/proje
 import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
 import { AppointmentAvailabilityService } from '../../domain/appointments/appointment-availability.service.js';
 import { AppointmentHoldsService } from '../../domain/appointments/appointment-holds.service.js';
-import { InquiryProjectService } from '../../domain/projects/inquiry-project.service.js';
+import { InquiryProjectService } from '../../domain/projects/inquiry/inquiry-project.service.js';
 import { buildArtistTools } from './tools/artist.tools.js';
 import { buildAvailabilityTools } from './tools/availability.tools.js';
 import { buildBaseTools } from './tools/base.tools.js';

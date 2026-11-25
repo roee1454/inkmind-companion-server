@@ -1,6 +1,6 @@
 import { pickActiveProject } from './active-project.rules.js';
-import type { PipelineProject } from './pipeline.rules.js';
-import type { ProjectStage } from '../../generated/prisma/enums.js';
+import type { PipelineProject } from '../pipeline/pipeline.rules.js';
+import type { ProjectStage } from '../../../generated/prisma/enums.js';
 
 function project(
   id: string,

@@ -4,7 +4,7 @@ import type {
   PaymentKind,
   PaymentMethod,
   PaymentStatus,
-} from '../../generated/prisma/enums.js';
+} from '../../../generated/prisma/enums.js';
 
 export interface LedgerPayment {
   id: string;

@@ -2,7 +2,7 @@ import type {
   AppointmentKind,
   AppointmentStatus,
   ProjectStage,
-} from '../../generated/prisma/enums.js';
+} from '../../../generated/prisma/enums.js';
 
 /**
  * The project funnel stage (docs/architecture.md). A project's stage is derived from its own
