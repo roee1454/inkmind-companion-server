@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
+import { FcmClient, FcmTokenGone } from '../../integrations/fcm/fcm.client.js';
 import {
   SubscriptionGone,
   WebPushClient,
@@ -9,7 +10,7 @@ import {
 export interface PushResult {
   sent: number;
   failed: number;
-  /** Devices whose platform has no sender yet (APNs and FCM arrive with the native apps). */
+  /** Devices with no sender: `apns` (the iOS app registers through FCM) and a platform that is not configured. */
   skipped: number;
 }
 
@@ -17,7 +18,8 @@ const NOTHING_SENT: PushResult = { sent: 0, failed: 0, skipped: 0 };
 
 /**
  * Delivers a push to every registered device of one staff member, or of all. A failure never throws:
- * a notification must not fail the action that caused it. Expired Web Push subscriptions are removed.
+ * a notification must not fail the action that caused it. Expired Web Push subscriptions and FCM tokens Firebase no
+ * longer knows are removed.
  */
 @Injectable()
 export class PushService {
@@ -26,6 +28,7 @@ export class PushService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly webPush: WebPushClient,
+    private readonly fcm: FcmClient,
   ) {}
 
   async broadcast(payload: PushPayload, staffId?: string): Promise<PushResult> {
@@ -36,31 +39,20 @@ export class PushService {
       const result = { ...NOTHING_SENT };
       await Promise.all(
         devices.map(async (device) => {
-          if (device.platform !== 'web_push') {
-            result.skipped += 1;
-            return;
-          }
-          if (
-            !this.webPush.isConfigured() ||
-            !device.p256dh ||
-            !device.authKey
-          ) {
+          const send = this.senderFor(device, payload);
+          if (!send) {
             result.skipped += 1;
             return;
           }
           try {
-            await this.webPush.send(
-              {
-                endpoint: device.token,
-                p256dh: device.p256dh,
-                auth: device.authKey,
-              },
-              payload,
-            );
+            await send();
             result.sent += 1;
           } catch (error) {
             result.failed += 1;
-            if (error instanceof SubscriptionGone) {
+            if (
+              error instanceof SubscriptionGone ||
+              error instanceof FcmTokenGone
+            ) {
               await this.prisma.deviceToken.deleteMany({
                 where: { id: device.id },
               });
@@ -79,5 +71,33 @@ export class PushService {
       );
       return { ...NOTHING_SENT };
     }
+  }
+
+  /** What delivers to this device, or undefined when its platform has no sender here. */
+  private senderFor(
+    device: {
+      platform: string;
+      token: string;
+      p256dh: string | null;
+      authKey: string | null;
+    },
+    payload: PushPayload,
+  ): (() => Promise<void>) | undefined {
+    if (device.platform === 'fcm' && this.fcm.isConfigured())
+      return () => this.fcm.send(device.token, payload);
+    if (
+      device.platform === 'web_push' &&
+      this.webPush.isConfigured() &&
+      device.p256dh &&
+      device.authKey
+    ) {
+      const target = {
+        endpoint: device.token,
+        p256dh: device.p256dh,
+        auth: device.authKey,
+      };
+      return () => this.webPush.send(target, payload);
+    }
+    return undefined;
   }
 }

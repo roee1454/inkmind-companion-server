@@ -48,6 +48,10 @@ export const envSchema = z.object({
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().default('mailto:admin@inkmind.io'),
+  /** Push to the Android and iOS apps through Firebase Cloud Messaging (HTTP v1). Both are needed; without them FCM
+   *  devices are skipped silently. `FCM_SERVICE_ACCOUNT_JSON` is the service account key file, as one line of JSON. */
+  FCM_PROJECT_ID: z.string().optional(),
+  FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
 
   /** WhatsApp Cloud API. Without them the bot and the webhook stay off (the webhook answers 403). */
   WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),

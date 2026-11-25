@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { FcmClient } from '../../integrations/fcm/fcm.client.js';
 import { WebPushClient } from '../../integrations/web-push/web-push.client.js';
 import { DevicesController } from './devices/devices.controller.js';
 import { DevicesService } from './devices/devices.service.js';
@@ -10,7 +11,13 @@ import { PushService } from './push.service.js';
 @Global()
 @Module({
   controllers: [NotificationsController, DevicesController],
-  providers: [NotificationsService, DevicesService, PushService, WebPushClient],
+  providers: [
+    NotificationsService,
+    DevicesService,
+    PushService,
+    WebPushClient,
+    FcmClient,
+  ],
   exports: [NotificationsService],
 })
 export class NotificationsModule {}

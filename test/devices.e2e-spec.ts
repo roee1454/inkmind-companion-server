@@ -172,6 +172,36 @@ describe('Devices (e2e)', () => {
     });
   });
 
+  it('pushes to Android and iOS apps through FCM, and forgets a token Firebase rejects', async () => {
+    await register({ platform: 'fcm', token: 'fcm-android' }).expect(200);
+    await register({ platform: 'fcm', token: 'fcm-ios' }).expect(200);
+    await register({ platform: 'fcm', token: 'fcm-old' }).expect(200);
+    t.fcm.gone.add('fcm-old');
+    expect(
+      (await t.http().post('/v1/devices/test').set(bearer(owner)).expect(200))
+        .body,
+    ).toEqual({ sent: 2 });
+    expect(t.fcm.sent.map((s) => s.token).sort()).toEqual([
+      'fcm-android',
+      'fcm-ios',
+    ]);
+    expect(t.fcm.sent[0]!.payload).toMatchObject({ tag: 'test-push' });
+    expect(
+      (await t.prisma.deviceToken.findMany()).map((d) => d.token).sort(),
+    ).toEqual(['fcm-android', 'fcm-ios']);
+  });
+
+  it('skips FCM devices while Firebase is not configured', async () => {
+    await register({ platform: 'fcm', token: 'fcm-android' }).expect(200);
+    t.fcm.configured = false;
+    expect(
+      (await t.http().post('/v1/devices/test').set(bearer(owner)).expect(200))
+        .body,
+    ).toEqual({ sent: 0 });
+    expect(t.fcm.sent).toEqual([]);
+    expect(await t.prisma.deviceToken.count()).toBe(1);
+  });
+
   it('forgets a subscription once the push service says it is gone', async () => {
     await register(web('https://push.test/alive')).expect(200);
     await register(web('https://push.test/expired')).expect(200);

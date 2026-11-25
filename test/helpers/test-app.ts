@@ -8,6 +8,10 @@ import { PrismaService } from '../../src/platform/prisma/prisma.service.js';
 import { ObjectStorage } from '../../src/platform/storage/object-storage.js';
 import { HebcalClient } from '../../src/integrations/hebcal/hebcal.client.js';
 import {
+  FcmClient,
+  FcmTokenGone,
+} from '../../src/integrations/fcm/fcm.client.js';
+import {
   WebPushClient,
   SubscriptionGone,
   type PushPayload,
@@ -44,6 +48,23 @@ export class FakeWebPushClient {
   }
 }
 
+/** FCM without the network: records what would be sent and can simulate a token Firebase no longer knows. */
+export class FakeFcmClient {
+  configured = true;
+  sent: { token: string; payload: PushPayload }[] = [];
+  gone = new Set<string>();
+  isConfigured = () => this.configured;
+  async send(token: string, payload: PushPayload): Promise<void> {
+    if (this.gone.has(token)) throw new FcmTokenGone();
+    this.sent.push({ token, payload });
+  }
+  reset(): void {
+    this.configured = true;
+    this.sent = [];
+    this.gone.clear();
+  }
+}
+
 export interface TestApp {
   app: INestApplication;
   http: () => ReturnType<typeof request>;
@@ -52,6 +73,7 @@ export interface TestApp {
   mail: InMemoryMailTransport;
   storage: InMemoryObjectStorage;
   webPush: FakeWebPushClient;
+  fcm: FakeFcmClient;
   whatsapp: FakeWhatsAppGateway;
   turnQueue: FakeTurnQueue;
   lifecycleQueue: FakeLifecycleQueue;
@@ -66,6 +88,7 @@ export async function createTestApp(): Promise<TestApp> {
   const mail = new InMemoryMailTransport();
   const storage = new InMemoryObjectStorage();
   const webPush = new FakeWebPushClient();
+  const fcm = new FakeFcmClient();
   const whatsapp = new FakeWhatsAppGateway();
   const turnQueue = new FakeTurnQueue();
   const lifecycleQueue = new FakeLifecycleQueue();
@@ -79,6 +102,8 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(storage)
     .overrideProvider(WebPushClient)
     .useValue(webPush)
+    .overrideProvider(FcmClient)
+    .useValue(fcm)
     .overrideProvider(WhatsAppGateway)
     .useValue(whatsapp)
     .overrideProvider(ConversationTurnQueue)
@@ -105,6 +130,7 @@ export async function createTestApp(): Promise<TestApp> {
     mail,
     storage,
     webPush,
+    fcm,
     whatsapp,
     turnQueue,
     lifecycleQueue,
@@ -125,6 +151,7 @@ export async function resetDatabase(t: TestApp): Promise<void> {
   t.mail.clear();
   t.storage.objects.clear();
   t.webPush.reset();
+  t.fcm.reset();
   t.whatsapp.reset();
   t.turnQueue.reset();
   t.models.reset();

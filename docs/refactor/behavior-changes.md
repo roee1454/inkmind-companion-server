@@ -292,11 +292,11 @@ await this.tokens.revokeAllForStaff(id);
 
 **Problem.** `DeviceToken.platform` already allows `fcm` and `apns`, but `PushService` sends only to `web_push`; the other platforms are skipped with a comment that they arrive with the native apps.
 
-**Proposed.** `integrations/fcm` sends through the Firebase Cloud Messaging HTTP v1 API with a service account (`FCM_SERVICE_ACCOUNT_JSON`, `FCM_PROJECT_ID`, both optional: unset means FCM devices are skipped, like web push without VAPID). `PushService` calls it for devices with platform `fcm`; the app registers its FCM token for Android and iOS (iOS reaches APNs through Firebase), so `apns` stays unused. A token Firebase reports as unregistered is deleted.
+**Applied.** `integrations/fcm/fcm.client.ts` sends through the Firebase Cloud Messaging HTTP v1 API. It signs a JWT with the service account, trades it for an access token (cached, one exchange at a time) and posts the message; no SDK. `FCM_PROJECT_ID` and `FCM_SERVICE_ACCOUNT_JSON` are both optional: unset, FCM devices are counted as skipped, like web push without VAPID. `PushService` sends to devices with platform `fcm`; the apps register their FCM token for Android and iOS (iOS reaches APNs through Firebase), so `apns` stays unsent. A token Firebase answers 404 or "registration token" 400 for is deleted.
 
 **Touches.** Outbound push only: pushes start reaching `fcm` devices. No schema or route change.
 
-**Status:** approved (2026-11-25).
+**Status:** approved and applied (2026-11-25).
 
 ---
 

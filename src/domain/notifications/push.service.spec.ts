@@ -2,6 +2,10 @@ import { vi } from 'vitest';
 import type { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { PushService } from './push.service.js';
 import {
+  FcmTokenGone,
+  type FcmClient,
+} from '../../integrations/fcm/fcm.client.js';
+import {
   SubscriptionGone,
   type WebPushClient,
 } from '../../integrations/web-push/web-push.client.js';
@@ -21,6 +25,10 @@ function setup(
     isConfigured: () => boolean;
     send: (...a: unknown[]) => Promise<void>;
   }> = {},
+  fcmSender: Partial<{
+    isConfigured: () => boolean;
+    send: (...a: unknown[]) => Promise<void>;
+  }> = {},
 ) {
   const deleteMany = vi.fn().mockResolvedValue({ count: 1 });
   const findMany = vi.fn().mockResolvedValue(devices);
@@ -32,11 +40,17 @@ function setup(
     send: vi.fn().mockResolvedValue(undefined),
     ...sender,
   } as unknown as WebPushClient;
+  const fcm = {
+    isConfigured: () => false,
+    send: vi.fn().mockResolvedValue(undefined),
+    ...fcmSender,
+  } as unknown as FcmClient;
   return {
-    service: new PushService(prisma, webPush),
+    service: new PushService(prisma, webPush, fcm),
     findMany,
     deleteMany,
     webPush,
+    fcm,
   };
 }
 
@@ -114,13 +128,70 @@ describe('PushService.broadcast', () => {
     expect(deleteMany).toHaveBeenCalledWith({ where: { id: 'gone' } });
   });
 
+  it('sends to FCM devices when Firebase is configured', async () => {
+    const { service, fcm, webPush } = setup(
+      [device({ id: 'f', platform: 'fcm', token: 'fcm-token' })],
+      {},
+      { isConfigured: () => true },
+    );
+    expect(await service.broadcast({ title: 't', body: 'b' })).toEqual({
+      sent: 1,
+      failed: 0,
+      skipped: 0,
+    });
+    expect(fcm.send).toHaveBeenCalledWith('fcm-token', {
+      title: 't',
+      body: 'b',
+    });
+    expect(webPush.send).not.toHaveBeenCalled();
+  });
+
+  it('skips FCM devices while Firebase is not configured, and apns devices always', async () => {
+    const { service, fcm } = setup([
+      device({ id: 'f', platform: 'fcm', token: 'fcm-token' }),
+      device({ id: 'i', platform: 'apns', token: 'apns-token' }),
+    ]);
+    expect(await service.broadcast({ title: 't', body: 'b' })).toEqual({
+      sent: 0,
+      failed: 0,
+      skipped: 2,
+    });
+    expect(fcm.send).not.toHaveBeenCalled();
+  });
+
+  it('deletes an FCM token Firebase no longer knows and keeps the others', async () => {
+    const { service, deleteMany } = setup(
+      [
+        device({ id: 'gone', platform: 'fcm', token: 'old' }),
+        device({ id: 'ok', platform: 'fcm', token: 'new' }),
+      ],
+      {},
+      {
+        isConfigured: () => true,
+        send: vi.fn(async (token: unknown) => {
+          if (token === 'old') throw new FcmTokenGone();
+        }),
+      },
+    );
+    expect(await service.broadcast({ title: 't', body: 'b' })).toEqual({
+      sent: 1,
+      failed: 1,
+      skipped: 0,
+    });
+    expect(deleteMany).toHaveBeenCalledWith({ where: { id: 'gone' } });
+  });
+
   it('never throws, even when the database does', async () => {
     const prisma = {
       deviceToken: {
         findMany: vi.fn().mockRejectedValue(new Error('db down')),
       },
     } as unknown as PrismaService;
-    const service = new PushService(prisma, {} as WebPushClient);
+    const service = new PushService(
+      prisma,
+      {} as WebPushClient,
+      {} as FcmClient,
+    );
     expect(await service.broadcast({ title: 't', body: 'b' })).toEqual({
       sent: 0,
       failed: 0,
