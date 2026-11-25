@@ -1,4 +1,4 @@
-import { BotTurnService } from '../src/flows/bot/bot-turn.service.js';
+import { BotTurnService } from '../src/flows/bot/turn/turn.service.js';
 import { SettingsService } from '../src/domain/settings/settings.service.js';
 import type { ConversationState } from '../src/generated/prisma/enums.js';
 import {

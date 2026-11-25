@@ -1,0 +1,67 @@
+import { Injectable } from '@nestjs/common';
+import type {
+  Conversation,
+  Customer,
+  Message,
+} from '../../../generated/prisma/client.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+
+/** What the bot reads about the conversation it is answering: the row, its customer and its messages. */
+@Injectable()
+export class BotConversationReads {
+  constructor(private readonly prisma: PrismaService) {}
+
+  conversation(id: string): Promise<Conversation> {
+    return this.prisma.conversation.findUniqueOrThrow({ where: { id } });
+  }
+
+  customer(id: string): Promise<Customer> {
+    return this.prisma.customer.findUniqueOrThrow({ where: { id } });
+  }
+
+  /** Oldest first. Only the newest window is loaded: the whole conversation is never needed. */
+  async recentMessages(
+    conversationId: string,
+    limit: number,
+  ): Promise<Message[]> {
+    const rows = await this.prisma.message.findMany({
+      where: { conversationId },
+      orderBy: { timestamp: 'desc' },
+      take: limit,
+    });
+    return rows.reverse();
+  }
+
+  async hasInboundImage(conversationId: string): Promise<boolean> {
+    return (
+      (await this.prisma.message.count({
+        where: { conversationId, direction: 'inbound', type: 'image' },
+      })) > 0
+    );
+  }
+
+  /** The last health declaration notice sent in this conversation, by template or by its wording. */
+  lastHealthDeclarationNotice(conversationId: string): Promise<Message | null> {
+    return this.prisma.message.findFirst({
+      where: {
+        conversationId,
+        direction: 'outbound',
+        OR: [{ type: 'template' }, { body: { contains: 'הצהרת בריאות' } }],
+      },
+      orderBy: { timestamp: 'desc' },
+    });
+  }
+
+  /** Voice notes with a file and no text yet, oldest first. */
+  pendingAudio(conversationId: string): Promise<Message[]> {
+    return this.prisma.message.findMany({
+      where: {
+        conversationId,
+        type: 'audio',
+        body: '',
+        mediaKey: { not: null },
+      },
+      orderBy: { timestamp: 'asc' },
+    });
+  }
+}

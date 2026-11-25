@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import type { ConversationState } from '../../../generated/prisma/enums.js';
 import type { WhatsAppClient } from '../../../integrations/whatsapp/whatsapp.client.js';
-import type { StudioAgentRuntimeConfig } from '../bot-config.rules.js';
+import type { StudioAgentRuntimeConfig } from '../config/config.rules.js';
 import type { AppointmentWriter } from '../../../domain/appointments/appointment-writer.service.js';
 import type { MessagesService } from '../../../domain/conversations/messages/messages.service.js';
 import type { NotificationsService } from '../../../domain/notifications/notifications.service.js';
@@ -14,8 +14,8 @@ import type { ActiveAppointmentService } from '../../../domain/appointments/acti
 import type { AppointmentAvailabilityService } from '../../../domain/appointments/availability/availability.service.js';
 import type { AppointmentHoldsService } from '../../../domain/appointments/availability/holds.service.js';
 import type { InquiryProjectService } from '../../../domain/projects/inquiry/inquiry-project.service.js';
-import type { BotConversationReads } from '../bot-conversation-reads.service.js';
-import type { BotStudioReads } from '../bot-studio-reads.service.js';
+import type { BotConversationReads } from '../reads/conversation-reads.service.js';
+import type { BotStudioReads } from '../reads/studio-reads.service.js';
 
 /** The Nest services a bot tool may use. Injected once; every turn builds its tools over them. */
 export interface BotToolServices {

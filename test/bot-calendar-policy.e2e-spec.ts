@@ -1,8 +1,8 @@
 import { AppointmentAvailabilityService } from '../src/domain/appointments/availability/availability.service.js';
 import { AppointmentHoldsService } from '../src/domain/appointments/availability/holds.service.js';
 import { ActiveAppointmentService } from '../src/domain/appointments/active-appointment.service.js';
-import { BotTurnService } from '../src/flows/bot/bot-turn.service.js';
-import { StudioAgentConfigService } from '../src/flows/bot/bot-config.service.js';
+import { BotTurnService } from '../src/flows/bot/turn/turn.service.js';
+import { StudioAgentConfigService } from '../src/flows/bot/config/config.service.js';
 import { SettingsService } from '../src/domain/settings/settings.service.js';
 import type { ConversationState } from '../src/generated/prisma/enums.js';
 import {

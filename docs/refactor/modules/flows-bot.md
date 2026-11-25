@@ -61,6 +61,27 @@ BC-003, BC-005
 - `creation.tools.ts` (331 lines) lost `confirm_booking_final` to `confirmation.tools.ts` and the hold-request derivation to `booking-scope.rules.ts` (`resolveBookingType`, `holdDurationHours`, `holdKind`, `holdDescription`, with new unit tests).
 - `BotToolsFactory` is now `BotToolsService`: rule 13 flags the name `Factory`, and the only test helper that names it changed its import and the identifier.
 - `debounce-scheduler.spec.ts` has a constant of its own; the bot's 10 seconds is asserted in `bot-turn.rules.spec.ts`.
-- The files are flat in `flows/bot` (plus `prompts/`, `datetime/`, `tools/`), not in a `turn/` folder: the turn files are prefixed `bot-turn`, and the page's scheduler is `BotTurnScheduler` in `conversations`.
+- The files were first flat in `flows/bot` (the turn files prefixed `bot-turn`; the page's scheduler is `BotTurnScheduler` in `conversations`); they are now grouped by pipeline stage, see "Layout".
 - Class names that tests resolve or that name routes (`BotTurnService`, `StudioAgentConfigService`, `ProjectPromptContextLoader`, `ConversationTurnQueue`, `AgentStatusController`, `AgentStatusService` and the status DTOs) are unchanged, so `openapi.json` is byte-identical. The glossary's "agent" is still in those names and in the `agent-timing` log tag; renaming them is a route-visible change for a later BC.
 - Still over 300 lines: `datetime/date-resolution-engine.rules.ts` (482, pure; not split because nothing in the page asks for it).
+
+## Layout
+
+Files are grouped by pipeline stage; the root keeps only the module. Class names did not change; file names lost the `bot-` prefix the folder now gives.
+
+```
+bot/                  bot.module
+  queue/              turn-trigger.service, turn.queue, turn.worker, transcription.service
+  turn/               turn.service, turn.loader, turn.rules, turn-prompt.rules, project-prompt-context.loader, history.rules
+  generation/         generation.service, tools.service, fact-guards.rules, reply.rules
+  delivery/           turn-delivery.service, escalator.service
+  reads/              conversation-reads.service, studio-reads.service
+  config/             config.rules, config.service
+  status/             status.controller, status.dto, status.service
+  tools/              bot-tool.tools, base.tools, artist.tools, support.tools, health-declaration.tools, waitlist.tools
+    booking/          availability.tools, creation.tools, confirmation.tools, cancellation.tools, date.tools, booking-scope.rules
+  prompts/            (unchanged)
+  datetime/           (unchanged)
+```
+
+`tools/base.tools.ts` stays in `tools/`: it holds `start_booking` and `choose_booking_track` but also `send_message`, which is not about booking.

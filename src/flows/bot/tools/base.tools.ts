@@ -5,7 +5,7 @@ import {
   BOOKING_SCOPES,
   defaultBookingScope,
   touchUpTerms,
-} from '../booking-scope.rules.js';
+} from './booking/booking-scope.rules.js';
 import type { ToolFactoryContext } from './bot-tool.tools.js';
 
 /** The resting states a new booking can start from. */

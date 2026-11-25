@@ -9,22 +9,22 @@ import { WaitlistModule } from '../../domain/waitlist/waitlist.module.js';
 import { WhatsAppModule } from '../../domain/whatsapp/whatsapp.module.js';
 import { AnthropicModule } from '../../integrations/anthropic/anthropic.module.js';
 import { SpeechToText } from '../../integrations/audio/groq-whisper.service.js';
-import { AgentStatusController } from './bot-status.controller.js';
-import { AgentStatusService } from './bot-status.service.js';
-import { StudioAgentConfigService } from './bot-config.service.js';
-import { BotConversationReads } from './bot-conversation-reads.service.js';
-import { BotGeneration } from './bot-generation.service.js';
-import { BotStudioReads } from './bot-studio-reads.service.js';
-import { BotToolsService } from './bot-tools.service.js';
-import { BotTranscription } from './bot-transcription.service.js';
-import { BotTurnDelivery } from './bot-turn-delivery.service.js';
-import { BotTurnTrigger } from './bot-turn-trigger.service.js';
-import { ConversationTurnQueue } from './bot-turn.queue.js';
-import { BotTurnLoader } from './bot-turn.loader.js';
-import { BotTurnService } from './bot-turn.service.js';
-import { BotTurnWorker } from './bot-turn.worker.js';
-import { Escalator } from './escalator.service.js';
-import { ProjectPromptContextLoader } from './project-prompt-context.loader.js';
+import { AgentStatusController } from './status/status.controller.js';
+import { AgentStatusService } from './status/status.service.js';
+import { StudioAgentConfigService } from './config/config.service.js';
+import { BotConversationReads } from './reads/conversation-reads.service.js';
+import { BotGeneration } from './generation/generation.service.js';
+import { BotStudioReads } from './reads/studio-reads.service.js';
+import { BotToolsService } from './generation/tools.service.js';
+import { BotTranscription } from './queue/transcription.service.js';
+import { BotTurnDelivery } from './delivery/turn-delivery.service.js';
+import { BotTurnTrigger } from './queue/turn-trigger.service.js';
+import { ConversationTurnQueue } from './queue/turn.queue.js';
+import { BotTurnLoader } from './turn/turn.loader.js';
+import { BotTurnService } from './turn/turn.service.js';
+import { BotTurnWorker } from './queue/turn.worker.js';
+import { Escalator } from './delivery/escalator.service.js';
+import { ProjectPromptContextLoader } from './turn/project-prompt-context.loader.js';
 
 /**
  * The customer-facing WhatsApp bot: it listens for inbound messages, debounces and queues a turn,

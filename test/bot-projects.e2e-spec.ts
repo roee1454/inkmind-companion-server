@@ -3,7 +3,7 @@ import {
   INQUIRY_TITLE,
   InquiryProjectService,
 } from '../src/domain/projects/inquiry/inquiry-project.service.js';
-import { ProjectPromptContextLoader } from '../src/flows/bot/project-prompt-context.loader.js';
+import { ProjectPromptContextLoader } from '../src/flows/bot/turn/project-prompt-context.loader.js';
 import { SettingsService } from '../src/domain/settings/settings.service.js';
 import type { ConversationState } from '../src/generated/prisma/enums.js';
 import {

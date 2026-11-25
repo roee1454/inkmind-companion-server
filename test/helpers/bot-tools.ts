@@ -1,5 +1,5 @@
-import { BotToolsService } from '../../src/flows/bot/bot-tools.service.js';
-import { StudioAgentConfigService } from '../../src/flows/bot/bot-config.service.js';
+import { BotToolsService } from '../../src/flows/bot/generation/tools.service.js';
+import { StudioAgentConfigService } from '../../src/flows/bot/config/config.service.js';
 import type { TestApp } from './test-app.js';
 
 /** Calls one of the bot's tools directly, the way a model turn would, over the real services and database. */
