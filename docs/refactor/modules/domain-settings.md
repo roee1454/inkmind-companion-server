@@ -35,3 +35,15 @@ BC-005
 ## Done, and what differs from the plan above
 
 - `settings.defaults.ts` is `settings.rules.ts`. `onboarding` writes the setup checklist through `SettingsService.setSetupChecklist(tx, value)`; it keeps the row lock and the transaction.
+
+## Layout
+
+Grouped by slice of the one `Settings` row; the root keeps the module and the row's own service and rules.
+
+```
+settings/             module, service, rules
+  studio/             studio.controller, studio.dto, studio-settings.service
+  policy/             policy.controller, policy.dto, policy.service, cancellation-policy.rules
+  project-policy/     project-policy.controller, project-policy.dto, project-policy.service, project-policy.rules
+  ai/                 ai-settings.controller, ai-settings.dto, ai-settings.service
+```

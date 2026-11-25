@@ -1,6 +1,6 @@
 # Modules are flat and layered, not nested by entity ownership
 
-Status: proposed, with the refactor spec in `docs/refactor/`.
+Status: accepted, applied with the refactor in `docs/refactor/`. Refined by [0002](0002-concept-folders-inside-modules.md): "flat" means no nested modules; a large module groups its files into concept folders.
 
 The server is organised as three layers (`platform`, `domain`, `flows`) with `integrations` beside them, dependencies pointing down, and every domain module a flat folder owning at least one table. We considered nesting modules by entity ownership, the way an Instagram `Post` would contain `Like`, `Comment` and `Repost`, and decided against it.
 

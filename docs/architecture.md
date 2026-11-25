@@ -7,20 +7,31 @@ HTTP → global prefix /v1 → throttler → JwtAuthGuard → RolesGuard → Zod
 errors → ProblemDetailsFilter → application/problem+json
 ```
 
-## Modules
-A module owns one domain: its tables, its DTOs, its events, its external calls. It exposes a service to other modules and never reaches into another module's tables with Prisma directly; it calls that module's service.
+## Layers and modules
+Four areas under `src/`, dependencies pointing down only (`flows` → `domain` → `platform`; `integrations` is usable from `domain` and `flows`). The structure, the domain tiers and the rules are in [refactor/README.md](refactor/README.md) and [refactor/rulebook.md](refactor/rulebook.md); `pnpm check:deps` and `pnpm check:structure` enforce them.
 
 ```
-src/modules/<domain>/
-  <domain>.module.ts
-  <domain>.controller.ts      thin: validate, call, return
-  <domain>.service.ts         business rules; owns transactions
-  <domain>.dto.ts             Zod schemas + createZodDto classes (the API contract)
-  <domain>.events.ts          typed domain events it emits
-  *.spec.ts                   unit tests next to the code
-  README.md                   responsibility, owned tables, events emitted, external calls
+src/
+  platform/       prisma, config, storage, mail, event bus, outbox, history, health, auth guards, shared helpers
+  integrations/   whatsapp, anthropic, google-calendar, hebcal, audio, web-push   (vendor clients)
+  domain/         15 modules in tiers; each owns its tables and is their only writer
+  flows/          9 modules that act across domains (bot, assistant, staff-actions, lifecycle, ...)
 ```
-Pure domain math (cancellation policy, working hours, waitlist matching, project stage) lives in `*.rules.ts` files with no Nest or Prisma imports, so it is testable with plain inputs.
+
+A domain module owns its tables, its DTOs and its rules. It exposes a service and never writes another module's tables; it calls the owner's method. Inside a module, the root keeps the `*.module.ts` and the module's own files; everything else sits in a sub-folder named after one concept, and a folder holds at most 10 files (rulebook 4 and 22):
+
+```
+src/domain/conversations/
+  conversations.module.ts
+  conversations.controller.ts   thin: validate, call, return
+  conversations.service.ts      business rules; owns transactions
+  conversations.dto.ts          Zod schemas + createZodDto classes (the API contract)
+  state/                        state.service, state.rules, advance.service, reconciler.service, ...
+  messages/                     messages.service, status.rules, media.controller
+  turns/  staff-attention/
+  *.spec.ts                     unit tests beside the file they test
+```
+Pure domain math (cancellation policy, working hours, project stage) lives in `*.rules.ts` files with no Nest or Prisma imports, so it is testable with plain inputs. A side effect that must follow a commit is a typed event on the platform event bus, never a call from the writer.
 
 ## Data
 - Prisma is the only database access. Raw SQL appears only in migrations (constraints, indexes Prisma cannot express) and `$queryRaw` health checks.
@@ -34,11 +45,11 @@ Pure domain math (cancellation policy, working hours, waitlist matching, project
 
 ## Testing
 - Unit tests (`pnpm test`): services with a fake Prisma, pure rules, env validation. No I/O.
-- E2E (`pnpm test:e2e`): the real `AppModule` against the compose Postgres, through HTTP with supertest. Files run serially because they share one database; each test creates its own data and cleans it up.
+- E2E (`pnpm test:e2e`): the real `AppModule` through HTTP with supertest, against a separate `inkmind_test` database that the run creates, migrates and truncates. Files run serially because they share it.
 - Behavior ported from the old app is ported with its test (see migration plan §12 for per-phase exit criteria).
 
 ## Later
 State machine redesign (derive instead of store, events instead of destinations, one engine): parked in `docs/state-machines.md`, to be picked up after the whole server has been ported.
 
-## Not here yet (by phase)
-P3 appointments, projects, payments · P4 WhatsApp webhook, bot, MCP assistant · P5 jobs, Google Calendar, health declaration · P6 data migration and cutover.
+## Where the rest is written down
+`docs/refactor/` holds the current structure, the rulebook, one page per module and every behavior change (`BC-xxx`). `docs/migration-plan.md`, `docs/parity/` and `docs/runbooks/` describe the migration from the old app and are background only.

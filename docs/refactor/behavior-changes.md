@@ -12,6 +12,8 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-004 | Four routes are served by a different module | internal; API only if tags change | approved |
 | BC-005 | Every table is written only by its owner | transaction wiring, no intended behavior change | approved |
 | BC-006 | Staff deactivation revokes tokens through an event | timing, security-sensitive | approved |
+| BC-010 | `openapi.json` names the local server, port 3000 | `servers` in the document | approved |
+| BC-011 | Taking over or cancelling a bot turn clears `botTurnPhase` | stored field, inbox display | approved (2026-11-25) |
 | BC-007 | Delete preview with explicit per-entity counts | internal | deferred |
 | BC-008 | Derive the conversation state instead of storing it | model | deferred, out of scope |
 | BC-009 | `openapi.json` lists paths and schemas in alphabetical order | `openapi.json` order only | approved (2026-11-24, paths; schemas added, see the entry) |
@@ -229,6 +231,28 @@ await this.tokens.revokeAllForStaff(id);
 **Scope note.** The owner approved sorting paths. Sorting schemas was added in the same commit because their order also follows module order (moving the Google connect controller moved `GoogleConnectionDto_Output` in the file). If you object, remove the schema sort and the second test; the cost is a reordered schema block on each later move.
 
 **Status:** approved (2026-11-24, paths); schemas pending your review.
+
+---
+
+## BC-010: `openapi.json` names the local server
+
+**Problem.** `servers` was an empty list, so a tool that imports the document (Postman, RestPilot, the generated Kotlin client) had no base URL and fell back to its own default.
+
+**Done.** `buildOpenApiDocument` adds `http://localhost:3000`; paths already start with `/v1`, so the full URL is `http://localhost:3000/v1/...`. `openapi.json` gains one `servers` entry and nothing else changes. The port matches `PORT` in `.env.example`: change both if the default port moves. A unit test in `openapi-contract.spec.ts` asserts the entry.
+
+**Status:** approved (2026-11-25, by the owner's request).
+
+---
+
+## BC-011: Taking over or cancelling a bot turn clears `botTurnPhase`
+
+**Problem.** `Conversation.botTurnPhase` ("cooldown" while the 10 s debounce is open, "typing" while the turn runs) is cleared only by the turn worker (`flows/bot/queue/turn.worker.ts`, in its `finally`). `POST /conversations/:id/take-over` and `POST /conversations/:id/cancel-bot-turn` call `TurnRegistry.cancelPending`, which stops the timer and aborts a running turn but never reaches the worker, so the stored phase stays `cooldown` and the inbox keeps showing "waiting for more messages" on a conversation no bot is going to answer. Found by `pnpm dev:flow` (scenario `ai-agent`, a step marked `knownBug`).
+
+**Applied.** `ConversationsService.handOffToStaff` clears the phase together with the status, which covers take-over and a staff message; `ConversationActionsService.cancelBotTurn` clears it after `cancelPending`. The other `cancelPending` callers (quotes, bookings, health declaration) do not hand off and keep today's behaviour. Covered by `test/conversation-actions.e2e-spec.ts` and the `ai-agent` dev-flow step, whose `knownBug` marker is gone.
+
+**Touches.** A stored field and what the inbox shows; no route, schema or timing change.
+
+**Status:** approved and applied.
 
 ---
 

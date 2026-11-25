@@ -2,7 +2,7 @@
 
 Every route of the server as a ready request, in the format of IntelliJ's built-in HTTP Client (`.http` files). The requests come from `openapi.json`, one file per tag, so the names, paths, required fields and query parameters match the contract.
 
-RestPilot: I could not find a plugin of that name to check its import formats. If it imports OpenAPI, point it at `openapi.json` in the repo root (`pnpm openapi:export` rebuilds it). If it reads `.http` files, open this folder.
+RestPilot (IntelliJ plugin) does not read `.http` files: it imports Postman collections, OpenAPI documents or cURL commands. Import `openapi.json` from the repo root (`pnpm openapi:export` rebuilds it) to get the same routes; the server runs at `http://localhost:3000/v1` and protected routes need the bearer token from `login`. The `.http` files here are for IntelliJ's built-in HTTP Client.
 
 ## Setup (once)
 

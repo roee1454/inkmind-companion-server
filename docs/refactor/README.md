@@ -1,6 +1,6 @@
 # Refactor spec
 
-Status: **approved by the owner on 2026-11-24** (BC-001 to BC-006 approved, BC-007 and BC-008 deferred; `dependency-cruiser` approved as a dev dependency). Implementation is starting; until a module's turn comes, its code has not moved. Everything here was derived from the code, not from the older docs in `docs/`, which this spec does not use.
+Status: **applied** on branch `refactor/mattpocks`. Approved by the owner on 2026-11-24 (BC-001 to BC-006 and BC-009 applied; BC-007 and BC-008 deferred; `dependency-cruiser` is a dev dependency). Every module page keeps its plan and its "Done" notes; the file names in a page's "Today" and "Proposed" sections are the names at the time of that move, and its "Layout" section (where a module has one) is the current tree. Everything here was derived from the code, not from the older docs in `docs/`.
 
 Goal: simplicity, so the owner can understand the code again, and a structure an agent can follow without inventing files, abstractions or folders.
 
@@ -43,22 +43,23 @@ Module pages: domain
 
 Nothing marked `BC-xxx` is applied until its status in `behavior-changes.md` says `approved`. Moves marked `preserving` change no behavior and need no approval beyond this spec, but each commit is reviewed.
 
-## What is wrong today (measured)
+## What was wrong, and where it stands (measured)
 
-| Measure | Today |
-|---|---|
-| Modules in `src/modules` | 31, plus `integrations/` and `infra/` |
-| Import pairs that call each other (mutual) between domain modules | 7, inside one cluster: appointments, projects, payments, scheduling, conversation-state |
-| Workarounds that exist only to hide those cycles | `scheduling-core` module, `FreedSlotRelay`, `GoogleBusyPort`, `BotTurnRunner`, `TurnStateModule` |
-| Write calls (`create`, `update`, `delete`...) into a table another module owns | 85 |
-| Reads of another module's table | 175 |
-| Imports that break the proposed order if files are placed where this spec puts them | 53: the 51 in the module pages, plus `projects.module` and `payments.module` importing the `scheduling-core` module that is deleted (all resolved by the moves) |
-| Entry points (controller, AI tool, worker, webhook) that use Prisma | 20 |
-| Source files without a role suffix in modules | 59 (61 until `google-busy.port.ts` and `freed-slot.relay.ts` are deleted) |
-| Source files over 300 lines | 12 (largest: `bot-appointments.service.ts`, 865) |
-| `integrations/ai` | 2,642 lines of bot logic labeled as an integration |
+| Measure | Before | Now |
+|---|---|---|
+| Modules in `src/modules` | 31, plus `integrations/` and `infra/` | 0: `platform`, `integrations`, `domain` (15), `flows` (9) |
+| Import pairs that call each other (mutual) between domain modules | 7, inside one cluster: appointments, projects, payments, scheduling, conversation-state | 0 |
+| Workarounds that exist only to hide those cycles | `scheduling-core` module, `FreedSlotRelay`, `GoogleBusyPort`, `BotTurnRunner`, `TurnStateModule` | deleted |
+| Write calls (`create`, `update`, `delete`...) into a table another module owns | 85 | 0 |
+| Reads of another module's table | 175 | 131 |
+| Imports that break the proposed order | 53 | 0 |
+| Entry points (controller, AI tool, worker, webhook) that use Prisma | 20 | 0 |
+| Source files without a role suffix | 61 | 0 |
+| Source files over 300 lines | 12 (largest: `bot-appointments.service.ts`, 865) | 7 (warnings, none over 500) |
+| Files directly in the largest folder | 25 (`bot`) | 10 (`domain/appointments`), enforced by rule 22 |
+| `integrations/ai` | 2,642 lines of bot logic labeled as an integration | dissolved into `flows/bot` and `integrations/anthropic` |
 
-`node scripts/check-structure.mjs --measure` reproduces these numbers. It counts every call site, including the ones written over several lines, which the first count by hand missed (writes 67 to 85, reads 171 to 175).
+`node scripts/check-structure.mjs --measure` reproduces the "Now" column. It counts every call site, including the ones written over several lines.
 
 Most "cycles" are not service loops. They are pure code in the wrong module (a DTO schema, a mapper, a balance rule) imported by a module that sits below its owner. Moving that code down removes them.
 
@@ -110,18 +111,18 @@ One rule from the earlier plan is relaxed: the table owner map the single-writer
 In: structure, rules, moves, the changes listed in `behavior-changes.md`.
 Out: redesigning the conversation state machine (BC-008, listed only), any change to what the bot says or decides.
 
-## Order of work after approval
+## Order of work
 
-Bottom-up, one commit per group, each passing the full gate (`typecheck`, `lint`, `test`, `test:e2e`, `openapi:check`, the boundary checks), with a stop for review after each:
+Bottom-up, one commit per group, each passing the full gate (`typecheck`, `lint`, `test`, `test:e2e`, `openapi:check`, the boundary checks):
 
-1. Checks and gate (`verify.mjs` extended, `dependency-cruiser` after you approve installing it).
+1. Checks and gate (`verify.mjs` extended, `dependency-cruiser`).
 2. `platform/` and `integrations/` (renames and the new `history`).
 3. T0 to T2 domain.
 4. T3 to T5 domain.
 5. `appointments` (the largest move), then `views`.
 6. Flows, one at a time.
-7. Cleanup: delete the `pragmatic-refactor` skill and `audit-modules.mjs`, `scripts/legacy-placement.mjs` and the legacy severities of the checks (`LEGACY_PATH` in `scripts/layers.mjs`), the 24 module READMEs, reduce `CLAUDE.md` to a pointer plus commands.
+7. Cleanup: the `pragmatic-refactor` skill, `audit-modules.mjs`, `scripts/legacy-placement.mjs`, the legacy severities of the checks, the 24 module READMEs and most of `CLAUDE.md` went away; `CLAUDE.md` keeps the pointers, the commands and the conventions that neither the code nor the config shows.
+8. Folders by concept: every module over 10 files, plus `notifications` and `staff`, was regrouped in one commit per module, then rule 22 made the limit a check. Only imports and paths changed, in tests too; `openapi.json` is unchanged.
 
-Done: all seven steps are applied. The module READMEs went with each module's move; `CLAUDE.md` keeps the pointers, the commands and the conventions that neither the code nor the config shows; the checks fail on any violation, in every folder.
+The checks fail on any violation, in every folder.
 
-The older docs in `docs/` are left alone until this spec is approved.

@@ -1,6 +1,6 @@
 # Platform and integrations
 
-Two areas that are not modules. Same idea as the module pages: today vs proposed.
+Two areas that are not modules. Same idea as the module pages: today vs proposed. Status: applied. The "Today" column is the layout before the move, and every "(done)" in "Proposed" is in the code; `src/platform/` and `src/integrations/` are the current tree.
 
 ## platform/
 
@@ -41,4 +41,4 @@ Vendor clients. They may not import `domain` or `flows`, and know nothing about 
 | `web-push` | `devices/web-push.sender.ts` | Moved here as `web-push.client.ts`; the class is now `WebPushClient` (done) |
 | `ai` | 2,642 lines: bot prompts, state prompts, fact guards, a Hebrew date resolver, the studio's address text, a config built from `Settings` that imports `modules/settings` | Dissolved. Studio knowledge goes to `flows/bot`; the two shared pieces go to `domain/whatsapp` (deterministic templates) and `domain/conversations` (staff-instruction tag) |
 
-Open item: `integrations/ai/engine/history.ts` (217 lines) imports the staff-instruction tag and the prompts index, so it is bot logic and moves to `flows/bot`. The assistant imports one file from `engine`; the move step checks whether that part is vendor-neutral and, if so, moves it to `integrations/anthropic` instead.
+Resolved: `integrations/ai/engine/history.ts` imports the staff-instruction tag and the prompts index, so it is bot logic and moved to `flows/bot/turn/history.rules.ts`. `integrations/ai` no longer exists.

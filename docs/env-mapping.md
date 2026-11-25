@@ -1,7 +1,7 @@
 # Environment variables: old app to new server
 
 Source of truth for the old side: `InkmindHITM/.env.example`, every `process.env.*` read in `src/` and `pocketbase/pb_hooks/`, and the compose files. Checked 2026-11-23.
-The new side is `src/infra/config/env.schema.ts` (validated at boot). A variable moves into the schema in the phase that first reads it, because a required variable that nothing reads only blocks startup.
+The new side is `src/platform/config/env.schema.ts` (validated at boot). A variable moves into the schema in the phase that first reads it, because a required variable that nothing reads only blocks startup.
 
 ## Already in the schema (P0 to P3)
 

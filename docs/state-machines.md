@@ -90,6 +90,6 @@ Event sourcing (the append-only `StateTransition` log is enough), an XState depe
 
 ## 5. Risks and open questions
 - Some derivation rules depend on conversational intent (customer said "never mind") that no fact records. Those need a small stored marker; find them in the shadow run.
-- The bot's tools call `transition()` with a destination and a prose reason. Moving them to events touches every tool in `src/integrations/ai/tools`, and the model sees tool results, so wording changes must be tested against `docs/customer-agent-redesign/reference-conversations.md`.
+- The bot's tools call `transition()` with a destination and a prose reason. Moving them to events touches every tool in `src/flows/bot/tools`, and the model sees tool results, so wording changes must be tested against `docs/customer-agent-redesign/reference-conversations.md`.
 - `AWAIT_PAYMENT` after a staff re-quote and similar "go back" edges are the least regular part of the table; they will need explicit events, not a generic "back".
 - Decide whether a rejected event should also notify staff in every case (today it does for conversations only).

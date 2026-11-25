@@ -15,6 +15,7 @@ Single-tenant tattoo studio API: WhatsApp conversations with an AI booking bot (
 - `pnpm start:dev` runs on `PORT` (3000); Swagger UI at `/docs`, API under `/v1`.
 - `pnpm verify` is the full gate and the definition of done (needs `pnpm db:up`). `pnpm verify:quick` skips e2e and the OpenAPI steps: inner loop only. `--allow-openapi-change` is for a commit with an approved BC.
 - `pnpm test` unit tests (no database). `pnpm test:e2e` runs through HTTP against a separate `inkmind_test` database, created, migrated and truncated automatically (`RUN_S3_TESTS=1` adds the real S3 client test).
+- `pnpm dev:flow` runs journeys through HTTP against a real server on a throwaway database (`inkmind_flow`, port 3100; WhatsApp and the model are fakes inside the runner): the check to run after a change, between `verify:quick` and `verify`, and the way to put the system in a state to look at (`--until`, `--from`, `--stop-at`, `--keep`). A new case is a file in `scripts/dev-flow/scenarios/`; read its README first.
 - `pnpm check:deps` (layers, tiers, cycles, pure `*.rules.ts`) and `pnpm check:structure` (one writer per table, role suffixes, entry points, size, ticket codes) run alone; `node scripts/check-structure.mjs --measure` prints the numbers of the refactor README.
 - `pnpm db:migrate` creates and applies a migration after editing `prisma/schema/` (`pnpm db:generate` if the client looks stale).
 - `pnpm openapi:export` rewrites `openapi.json`; commit it with every controller or DTO change. `pnpm client:kotlin` generates the Kotlin client (needs Docker).
