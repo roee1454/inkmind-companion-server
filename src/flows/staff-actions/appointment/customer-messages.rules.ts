@@ -1,10 +1,10 @@
-import type { AppointmentKind } from '../../generated/prisma/enums.js';
+import type { AppointmentKind } from '../../../generated/prisma/enums.js';
 import {
   HEBREW_DAYS_LONG,
   formatDurationHebrew,
   minutesToTime,
-} from '../../platform/common/time/date-utils.js';
-import { STUDIO_LOCATION_TEXT } from '../../domain/whatsapp/customer-text.rules.js';
+} from '../../../platform/common/time/date-utils.js';
+import { STUDIO_LOCATION_TEXT } from '../../../domain/whatsapp/customer-text.rules.js';
 
 /**
  * The fixed WhatsApp texts staff actions send on the studio's behalf. Deterministic on purpose: the model

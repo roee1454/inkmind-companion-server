@@ -9,13 +9,13 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
-import type { AuthUser } from '../../platform/common/auth/auth-user.js';
-import { CurrentUser } from '../../platform/common/auth/current-user.decorator.js';
-import { AdminOnly } from '../../platform/common/auth/roles.decorator.js';
-import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
-import { MessageDto } from '../../domain/conversations/conversations.dto.js';
-import { AppointmentSummaryService } from './appointment-summary.service.js';
-import { BookingActionsService } from './booking-actions.service.js';
+import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
+import { CurrentUser } from '../../../platform/common/auth/current-user.decorator.js';
+import { AdminOnly } from '../../../platform/common/auth/roles.decorator.js';
+import { ApiProblems } from '../../../platform/common/http/api-problems.decorator.js';
+import { MessageDto } from '../../../domain/conversations/conversations.dto.js';
+import { AppointmentSummaryService } from './summary.service.js';
+import { BookingActionsService } from '../appointment/booking-actions.service.js';
 import {
   AppointmentSummaryResultDto,
   ConfirmCancellationDto,
@@ -28,10 +28,10 @@ import {
   StartWithTemplateDto,
   StartWithTemplateResultDto,
   TemplatesDto,
-} from './conversation-actions.dto.js';
-import { ConversationActionsService } from './conversation-actions.service.js';
-import { HealthDeclarationActionsService } from './health-declaration-actions.service.js';
-import { TemplateActionsService } from './template-actions.service.js';
+} from './actions.dto.js';
+import { ConversationActionsService } from './actions.service.js';
+import { HealthDeclarationActionsService } from '../appointment/health-declaration-actions.service.js';
+import { TemplateActionsService } from '../templates/template-actions.service.js';
 
 const OK: OkDto = { ok: true };
 

@@ -1,16 +1,16 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { domainError } from '../../platform/common/errors/domain-error.js';
-import { Prisma } from '../../generated/prisma/client.js';
-import type { Appointment } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
-import { attribution } from '../../platform/history/attribution.js';
-import { AppointmentWriter } from '../../domain/appointments/appointment-writer.service.js';
-import { ConversationsService } from '../../domain/conversations/conversations.service.js';
-import { TurnRegistry } from '../../domain/conversations/turns/registry.service.js';
-import { ConversationStateService } from '../../domain/conversations/state/state.service.js';
-import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
-import { CustomerMessenger } from '../../domain/whatsapp/customer-messenger.service.js';
+import { domainError } from '../../../platform/common/errors/domain-error.js';
+import { Prisma } from '../../../generated/prisma/client.js';
+import type { Appointment } from '../../../generated/prisma/client.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { ActiveAppointmentService } from '../../../domain/appointments/active-appointment.service.js';
+import { attribution } from '../../../platform/history/attribution.js';
+import { AppointmentWriter } from '../../../domain/appointments/appointment-writer.service.js';
+import { ConversationsService } from '../../../domain/conversations/conversations.service.js';
+import { TurnRegistry } from '../../../domain/conversations/turns/registry.service.js';
+import { ConversationStateService } from '../../../domain/conversations/state/state.service.js';
+import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.service.js';
+import { CustomerMessenger } from '../../../domain/whatsapp/customer-messenger.service.js';
 import {
   CANCELLATION_CONFIRMED_MESSAGE,
   MANUAL_CONFIRM_MESSAGE,

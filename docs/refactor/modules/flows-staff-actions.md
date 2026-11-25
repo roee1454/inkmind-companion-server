@@ -49,3 +49,15 @@ BC-003, BC-005
 - `quote-actions.service.ts` (317 lines) is 280: `confirmSlot` (locking a slot by hand) belongs with the other manual confirmations and moved to `BookingActionsService`; the appointment controller calls it from there.
 - The writes are owner methods: `ConversationsService.handBackToBot`, `.setStatusAndTouch` and `.startForCustomer` (now with an optional status and actor), `CustomerIntakeService.findOrCreateByPhone`, `CustomerHealthService.markSigned`, `AppointmentsService.markHealthDeclarationSigned`, `MessagesService.setMediaCategory` (the 404 stays), and the media filing reuses `AppointmentsService.attachMedia`.
 - A comment carried an old ticket code (`HITL-6`); removed.
+
+## Layout
+
+Files are grouped by concept; the root keeps only the module. `customer-messages.rules` sits in `appointment/` because its only users are the booking and health-declaration actions; `summary.service` sits in `conversation/` because the conversation controller is its user.
+
+```
+staff-actions/        staff-actions.module
+  appointment/        actions.controller, actions.dto, booking-actions.service, health-declaration-actions.service, customer-messages.rules
+  conversation/       actions.controller, actions.dto, actions.service, summary.service
+  quote/              quote-actions.service, price-quote.rules
+  templates/          template-actions.service, templates.rules
+```

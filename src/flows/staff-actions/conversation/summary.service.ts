@@ -2,17 +2,20 @@ import { Injectable } from '@nestjs/common';
 import {
   MessagesService,
   messageMediaPath,
-} from '../../domain/conversations/messages/messages.service.js';
-import { toYmd, minutesToTime } from '../../platform/common/time/date-utils.js';
-import { Prisma } from '../../generated/prisma/client.js';
-import type { Appointment } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { AppointmentsService } from '../../domain/appointments/appointments.service.js';
-import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
-import { isHealthDeclarationValid } from '../../domain/customers/health/health-declaration.rules.js';
-import { SettingsService } from '../../domain/settings/settings.service.js';
-import type { AppointmentSummaryResultDto } from './conversation-actions.dto.js';
-import { CustomerMessenger } from '../../domain/whatsapp/customer-messenger.service.js';
+} from '../../../domain/conversations/messages/messages.service.js';
+import {
+  toYmd,
+  minutesToTime,
+} from '../../../platform/common/time/date-utils.js';
+import { Prisma } from '../../../generated/prisma/client.js';
+import type { Appointment } from '../../../generated/prisma/client.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { AppointmentsService } from '../../../domain/appointments/appointments.service.js';
+import { ActiveAppointmentService } from '../../../domain/appointments/active-appointment.service.js';
+import { isHealthDeclarationValid } from '../../../domain/customers/health/health-declaration.rules.js';
+import { SettingsService } from '../../../domain/settings/settings.service.js';
+import type { AppointmentSummaryResultDto } from './actions.dto.js';
+import { CustomerMessenger } from '../../../domain/whatsapp/customer-messenger.service.js';
 
 /** The appointment behind the thread's one-click actions, and tagging a message's file. */
 @Injectable()

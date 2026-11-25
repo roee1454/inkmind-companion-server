@@ -1,26 +1,26 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { AuthUser } from '../../platform/common/auth/auth-user.js';
-import { domainError } from '../../platform/common/errors/domain-error.js';
-import { toCanonicalE164Phone } from '../../platform/common/phone/phone.js';
-import type { Message } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
+import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
+import { domainError } from '../../../platform/common/errors/domain-error.js';
+import { toCanonicalE164Phone } from '../../../platform/common/phone/phone.js';
+import type { Message } from '../../../generated/prisma/client.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import {
   WhatsAppApiError,
   type TemplateComponent,
-} from '../../integrations/whatsapp/whatsapp.client.js';
-import { CustomerIntakeService } from '../../domain/customers/intake/intake.service.js';
-import { ConversationsService } from '../../domain/conversations/conversations.service.js';
-import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
+} from '../../../integrations/whatsapp/whatsapp.client.js';
+import { CustomerIntakeService } from '../../../domain/customers/intake/intake.service.js';
+import { ConversationsService } from '../../../domain/conversations/conversations.service.js';
+import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.service.js';
 import type {
   SendTemplateDto,
   StartWithTemplateDto,
   StartWithTemplateResultDto,
   TemplatesDto,
-} from './conversation-actions.dto.js';
+} from '../conversation/actions.dto.js';
 import {
   CustomerMessenger,
   type ConversationWithCustomer,
-} from '../../domain/whatsapp/customer-messenger.service.js';
+} from '../../../domain/whatsapp/customer-messenger.service.js';
 import {
   KNOWN_TEMPLATE_METADATA,
   parseTemplateParameters,

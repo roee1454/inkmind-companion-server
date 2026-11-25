@@ -1,11 +1,11 @@
 import { Body, Controller, HttpCode, Param, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
-import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
-import { SendPriceQuoteDto } from './appointment-actions.dto.js';
-import { OkDto } from './conversation-actions.dto.js';
+import { ApiProblems } from '../../../platform/common/http/api-problems.decorator.js';
+import { SendPriceQuoteDto } from './actions.dto.js';
+import { OkDto } from '../conversation/actions.dto.js';
 import { BookingActionsService } from './booking-actions.service.js';
-import { QuoteActionsService } from './quote-actions.service.js';
+import { QuoteActionsService } from '../quote/quote-actions.service.js';
 
 /** Appointment steps that talk to the customer. */
 @ApiTags('appointments')

@@ -1,31 +1,31 @@
 import { Injectable } from '@nestjs/common';
-import { domainError } from '../../platform/common/errors/domain-error.js';
+import { domainError } from '../../../platform/common/errors/domain-error.js';
 import {
   HEBREW_DAYS_LONG,
   formatDurationHebrew,
   minutesToTime,
   toYmd,
-} from '../../platform/common/time/date-utils.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { attribution } from '../../platform/history/attribution.js';
-import { AppointmentWriter } from '../../domain/appointments/appointment-writer.service.js';
-import { buildPriceQuoteMessages } from '../../domain/appointments/price-quote.rules.js';
-import { TurnRegistry } from '../../domain/conversations/turns/registry.service.js';
+} from '../../../platform/common/time/date-utils.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { attribution } from '../../../platform/history/attribution.js';
+import { AppointmentWriter } from '../../../domain/appointments/appointment-writer.service.js';
+import { buildPriceQuoteMessages } from '../../../domain/appointments/price-quote.rules.js';
+import { TurnRegistry } from '../../../domain/conversations/turns/registry.service.js';
 import {
   canTransition,
   toConversationState,
-} from '../../domain/conversations/state/state.rules.js';
-import { ConversationStateService } from '../../domain/conversations/state/state.service.js';
-import { isHealthDeclarationValid } from '../../domain/customers/health/health-declaration.rules.js';
-import { ProjectsService } from '../../domain/projects/projects.service.js';
-import { customerCancellationPolicyText } from '../../domain/settings/policy/cancellation-policy.rules.js';
-import { ProjectPolicyService } from '../../domain/settings/project-policy/project-policy.service.js';
-import { SettingsService } from '../../domain/settings/settings.service.js';
-import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
-import type { SendPriceQuoteDto } from './appointment-actions.dto.js';
-import { CustomerMessenger } from '../../domain/whatsapp/customer-messenger.service.js';
+} from '../../../domain/conversations/state/state.rules.js';
+import { ConversationStateService } from '../../../domain/conversations/state/state.service.js';
+import { isHealthDeclarationValid } from '../../../domain/customers/health/health-declaration.rules.js';
+import { ProjectsService } from '../../../domain/projects/projects.service.js';
+import { customerCancellationPolicyText } from '../../../domain/settings/policy/cancellation-policy.rules.js';
+import { ProjectPolicyService } from '../../../domain/settings/project-policy/project-policy.service.js';
+import { SettingsService } from '../../../domain/settings/settings.service.js';
+import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.service.js';
+import type { SendPriceQuoteDto } from '../appointment/actions.dto.js';
+import { CustomerMessenger } from '../../../domain/whatsapp/customer-messenger.service.js';
 import { quoteTargetState } from './price-quote.rules.js';
-import { AppointmentAvailabilityService } from '../../domain/appointments/availability/availability.service.js';
+import { AppointmentAvailabilityService } from '../../../domain/appointments/availability/availability.service.js';
 
 const BLOCK_REASONS: Record<string, string> = {
   date_in_past: 'המועד החדש כבר עבר.',

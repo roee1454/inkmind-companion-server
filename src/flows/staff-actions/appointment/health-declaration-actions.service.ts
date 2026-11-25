@@ -1,18 +1,18 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { domainError } from '../../platform/common/errors/domain-error.js';
-import type { Appointment } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
-import { attribution } from '../../platform/history/attribution.js';
-import { AppointmentWriter } from '../../domain/appointments/appointment-writer.service.js';
-import { AppointmentsService } from '../../domain/appointments/appointments.service.js';
-import { CustomerHealthService } from '../../domain/customers/health/health.service.js';
-import { TurnRegistry } from '../../domain/conversations/turns/registry.service.js';
-import { ConversationStateService } from '../../domain/conversations/state/state.service.js';
-import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
-import { customerCancellationPolicyText } from '../../domain/settings/policy/cancellation-policy.rules.js';
-import { SettingsService } from '../../domain/settings/settings.service.js';
-import { CustomerMessenger } from '../../domain/whatsapp/customer-messenger.service.js';
+import { domainError } from '../../../platform/common/errors/domain-error.js';
+import type { Appointment } from '../../../generated/prisma/client.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { ActiveAppointmentService } from '../../../domain/appointments/active-appointment.service.js';
+import { attribution } from '../../../platform/history/attribution.js';
+import { AppointmentWriter } from '../../../domain/appointments/appointment-writer.service.js';
+import { AppointmentsService } from '../../../domain/appointments/appointments.service.js';
+import { CustomerHealthService } from '../../../domain/customers/health/health.service.js';
+import { TurnRegistry } from '../../../domain/conversations/turns/registry.service.js';
+import { ConversationStateService } from '../../../domain/conversations/state/state.service.js';
+import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.service.js';
+import { customerCancellationPolicyText } from '../../../domain/settings/policy/cancellation-policy.rules.js';
+import { SettingsService } from '../../../domain/settings/settings.service.js';
+import { CustomerMessenger } from '../../../domain/whatsapp/customer-messenger.service.js';
 import {
   FREE_SKETCH_CONFIRMED_MESSAGE,
   healthConfirmedMessages,

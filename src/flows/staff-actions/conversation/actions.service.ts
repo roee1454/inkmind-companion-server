@@ -1,24 +1,24 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import type { AuthUser } from '../../platform/common/auth/auth-user.js';
-import { domainError } from '../../platform/common/errors/domain-error.js';
-import { Prisma } from '../../generated/prisma/client.js';
-import type { MessageType } from '../../generated/prisma/enums.js';
-import { conversationLock } from '../../platform/common/concurrency/keyed-lock.js';
-import { EventBus } from '../../platform/events/event-bus.service.js';
-import { ObjectStorage } from '../../platform/storage/object-storage.js';
-import { stampStaffInstruction } from '../../domain/conversations/staff-attention/staff-instruction.rules.js';
-import { WhatsAppApiError } from '../../integrations/whatsapp/whatsapp.client.js';
-import { TurnRegistry } from '../../domain/conversations/turns/registry.service.js';
-import { ConversationStateService } from '../../domain/conversations/state/state.service.js';
-import { ConversationsService } from '../../domain/conversations/conversations.service.js';
-import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
+import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
+import { domainError } from '../../../platform/common/errors/domain-error.js';
+import { Prisma } from '../../../generated/prisma/client.js';
+import type { MessageType } from '../../../generated/prisma/enums.js';
+import { conversationLock } from '../../../platform/common/concurrency/keyed-lock.js';
+import { EventBus } from '../../../platform/events/event-bus.service.js';
+import { ObjectStorage } from '../../../platform/storage/object-storage.js';
+import { stampStaffInstruction } from '../../../domain/conversations/staff-attention/staff-instruction.rules.js';
+import { WhatsAppApiError } from '../../../integrations/whatsapp/whatsapp.client.js';
+import { TurnRegistry } from '../../../domain/conversations/turns/registry.service.js';
+import { ConversationStateService } from '../../../domain/conversations/state/state.service.js';
+import { ConversationsService } from '../../../domain/conversations/conversations.service.js';
+import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.service.js';
 import type {
   ConnectionStatusDto,
   ResumeBotDto,
   SendMessageDto,
-} from './conversation-actions.dto.js';
-import { CustomerMessenger } from '../../domain/whatsapp/customer-messenger.service.js';
+} from './actions.dto.js';
+import { CustomerMessenger } from '../../../domain/whatsapp/customer-messenger.service.js';
 
 /** Staff takeover, messages and bot hand-back for a conversation. */
 @Injectable()
