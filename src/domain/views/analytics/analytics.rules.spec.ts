@@ -1,8 +1,5 @@
 import { buildStudioAnalytics } from './analytics.rules.js';
-import {
-  getEndDateForRange,
-  getStartDateForRange,
-} from './analytics-range.rules.js';
+import { getEndDateForRange, getStartDateForRange } from './range.rules.js';
 
 const d = (iso: string) => new Date(iso);
 

@@ -4,8 +4,8 @@ import {
   PaymentKind,
   PaymentMethod,
   PaymentStatus,
-} from '../../generated/prisma/enums.js';
-import { pipelineProjectSchema } from '../projects/projects.dto.js';
+} from '../../../generated/prisma/enums.js';
+import { pipelineProjectSchema } from '../../projects/projects.dto.js';
 
 export const customerOverviewSchema = z.object({
   conversationId: z.string().nullable(),

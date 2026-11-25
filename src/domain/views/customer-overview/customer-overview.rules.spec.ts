@@ -1,4 +1,4 @@
-import type { PipelineProject } from '../projects/pipeline/pipeline.rules.js';
+import type { PipelineProject } from '../../projects/pipeline/pipeline.rules.js';
 import {
   buildCustomerOverview,
   type OverviewPayment,

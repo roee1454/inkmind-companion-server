@@ -1,5 +1,5 @@
-import type { LedgerPayment } from '../projects/ledger/balance.rules.js';
-import type { PipelineProject } from '../projects/pipeline/pipeline.rules.js';
+import type { LedgerPayment } from '../../projects/ledger/balance.rules.js';
+import type { PipelineProject } from '../../projects/pipeline/pipeline.rules.js';
 
 export interface OverviewPayment extends LedgerPayment {
   project: string;

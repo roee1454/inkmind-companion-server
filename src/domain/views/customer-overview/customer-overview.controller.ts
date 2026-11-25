@@ -1,9 +1,9 @@
 import { Controller, Get, Param } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
-import type { AuthUser } from '../../platform/common/auth/auth-user.js';
-import { CurrentUser } from '../../platform/common/auth/current-user.decorator.js';
-import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
+import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
+import { CurrentUser } from '../../../platform/common/auth/current-user.decorator.js';
+import { ApiProblems } from '../../../platform/common/http/api-problems.decorator.js';
 import { CustomerOverviewDto } from './customer-overview.dto.js';
 import { CustomerOverviewService } from './customer-overview.service.js';
 

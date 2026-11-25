@@ -1,9 +1,9 @@
-import type { CustomerSource } from '../customers/intake/source.rules.js';
+import type { CustomerSource } from '../../customers/intake/source.rules.js';
 import {
   getEndDateForRange,
   getStartDateForRange,
   type AnalyticsTimeRange,
-} from './analytics-range.rules.js';
+} from './range.rules.js';
 import {
   CANONICAL_SOURCES,
   artistStats,
@@ -18,7 +18,7 @@ import {
   type AnalyticsStaff,
   type AnalyticsSummary,
   type Tally,
-} from './analytics-summary.rules.js';
+} from './summary.rules.js';
 import { detectTattooStyle } from './tattoo-styles.rules.js';
 
 /** Conversation states that mean a price was (or is about to be) quoted. */

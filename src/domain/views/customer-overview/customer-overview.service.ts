@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import type { AuthUser } from '../../platform/common/auth/auth-user.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { toLedgerPayment } from '../projects/ledger/ledger.mapper.js';
-import { PipelineService } from '../projects/pipeline/pipeline.service.js';
+import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { toLedgerPayment } from '../../projects/ledger/ledger.mapper.js';
+import { PipelineService } from '../../projects/pipeline/pipeline.service.js';
 import type { CustomerOverviewDto } from './customer-overview.dto.js';
 import { buildCustomerOverview } from './customer-overview.rules.js';
-import { CustomersService } from '../customers/customers.service.js';
+import { CustomersService } from '../../customers/customers.service.js';
 
 /**
  * One customer's slice of the pipeline plus their payments. It reuses the pipeline on purpose: the

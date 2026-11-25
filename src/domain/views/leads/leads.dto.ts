@@ -1,6 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
-import { ConversationState } from '../../generated/prisma/enums.js';
+import { ConversationState } from '../../../generated/prisma/enums.js';
 
 export const leadSchema = z.object({
   /** The customer's id. */

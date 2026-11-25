@@ -41,3 +41,15 @@ BC-004
 
 - Step 5 added `leads.*` and `analytics.*`. `analytics-range.ts` and `tattoo-styles.ts` became `*.rules.ts`; `analytics.types.ts` (interfaces only) moved into `analytics-summary.rules.ts`. The two old modules are deleted and `ViewsModule` registers all four views. Controller class names are unchanged, so operation ids and tags are too. The `views-never-write` check passes.
 - `analytics` counted sketches with `type === 'sketch'`; it counts `kind === 'consultation'` (BC-001).
+
+## Layout
+
+One folder per view; the root keeps only the module.
+
+```
+views/                views.module
+  analytics/          analytics.controller, analytics.dto, analytics.service, analytics.rules, range.rules, summary.rules, tattoo-styles.rules
+  customer-overview/  customer-overview.controller, .dto, .service, .rules
+  leads/              leads.controller, leads.dto, leads.service
+  project-chip/       project-chip.controller
+```

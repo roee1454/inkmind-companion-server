@@ -1,7 +1,7 @@
-import { SOURCE_LABELS } from '../customers/intake/source.rules.js';
-import type { AppointmentKind } from '../../generated/prisma/enums.js';
-import type { CustomerSource } from '../customers/intake/source.rules.js';
-import type { AnalyticsTimeRange } from './analytics-range.rules.js';
+import { SOURCE_LABELS } from '../../customers/intake/source.rules.js';
+import type { AppointmentKind } from '../../../generated/prisma/enums.js';
+import type { CustomerSource } from '../../customers/intake/source.rules.js';
+import type { AnalyticsTimeRange } from './range.rules.js';
 
 export interface SourceBreakdownItem {
   source: CustomerSource;
