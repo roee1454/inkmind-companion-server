@@ -16,7 +16,7 @@ One line per rule. The right column says what enforces it. `review` means a pers
 | 1 | `flows` -> `domain` -> `platform`. `integrations` is usable from `domain` and `flows` and imports neither. Nothing imports a flow. | `dependency-cruiser` |
 | 2 | A domain module imports only from lower tiers (table in the README). No cycles. This covers pure rules, DTOs, mappers and types too, no exemptions. | `dependency-cruiser` |
 | 3 | Every domain module owns at least one table, except `views`. Anything that owns none is a flow, a platform piece, or a view. | review |
-| 4 | A module is one folder with one `*.module.ts`. Sub-folders only group files. No nested modules. | check script |
+| 4 | A module is one folder with one `*.module.ts`. Sub-folders only group files, each named after one concept (`state/`, `intake/`), never after a role (`services/`, `rules/`). No nested modules. | check script |
 | 5 | No `utils`, `helpers`, `common` or `shared` folders inside a module. | check script |
 
 ## Data
@@ -45,6 +45,7 @@ One line per rule. The right column says what enforces it. `review` means a pers
 |---|---|---|
 | 16 | Comment only the non-obvious why. No narration of the next line, no restating a name, no ticket codes from the old repo (`PERF-5`, `Bug 24`). | check script for ticket codes, review for the rest |
 | 17 | A customer-facing template stays next to the single flow that sends it. One used by two or more flows lives in `domain/whatsapp`. | review |
+| 22 | At most 10 files sit directly in a folder under `domain/`, `flows/`, `platform/` or `integrations/` (specs not counted): over 10 warns, over 20 fails. The root of a module keeps its `*.module.ts` and the module's own service, controller, DTO and rules; the rest goes into concept sub-folders, and a file there drops the folder name from its own (`state/state.service.ts`). | check script |
 
 ## Contract and tests
 

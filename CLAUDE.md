@@ -30,6 +30,7 @@ Single-tenant tattoo studio API: WhatsApp conversations with an AI booking bot (
 - **Single writers** (rulebook 6, 8): `ConversationStateService.transition` moves `Conversation.state`; `AppointmentWriter` owns appointment status and its stamps (the caller runs `announceChanged` after the commit); `ProjectStageService` derives `Project.stage`; a session completes only through `CloseSessionService` and needs `finalPrice` or `chargeWaived`; payments are voided, never deleted; the last active owner cannot be demoted, deactivated or deleted.
 - **Customer-facing WhatsApp text is Hebrew**; keep prompts and templates verbatim.
 - **Comments** hold only the non-obvious why. A refactor commit changes a test file only in imports and paths (rulebook 19).
+- **Folders hold at most 10 files** (specs not counted; check:structure, rulebook 22). The root of a module keeps the module file and its own service, controller, DTO and rules; other files go in a sub-folder named after one concept, never a role.
 - A change that makes old code obsolete deletes it in the same commit.
 
 ## Gotchas

@@ -68,7 +68,7 @@ Most "cycles" are not service loops. They are pure code in the wrong module (a D
 src/
   platform/       prisma, config, storage, mail, event bus, outbox, history, health, auth guards, shared helpers
   integrations/   whatsapp, anthropic, google-calendar, hebcal, audio, web-push   (vendor clients, no studio knowledge)
-  domain/         15 flat modules in tiers
+  domain/         15 modules in tiers, files grouped by concept
   flows/          9 modules that act across domain modules
 ```
 
@@ -86,6 +86,10 @@ Dependencies point down only: `flows` -> `domain` -> `platform`, with `integrati
 | T5 | `customers`, `payments` |
 | T6 | `appointments` |
 | T7 | `views` |
+
+### Inside a module
+
+The root keeps the `*.module.ts` and the module's own service, controller, DTO and rules. Every other file sits in a sub-folder named after one concept (`conversations/state/`, `customers/intake/`). At most 10 files sit directly in a folder (rulebook 22). Each module page in `modules/` shows its layout.
 
 ### Flows
 

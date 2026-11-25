@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The checks of docs/refactor/rulebook.md that dependency-cruiser cannot do (rules 4, 5, 6, 8, 10,
-// 12, 13, 14, 15, 16). A file already in platform/, domain/ or flows/ fails the build on a
+// 12, 13, 14, 15, 16, 22). A file already in platform/, domain/ or flows/ fails the build on a
 // violation.
 //   node scripts/check-structure.mjs            errors in full, warnings counted
 //   node scripts/check-structure.mjs --verbose  also list every warning
@@ -221,6 +221,37 @@ check('file-size', 'rule 14', () =>
     return [];
   }),
 );
+
+// Rule 22: files that sit directly in one folder, specs excluded. Sub-folders count on their own.
+const FOLDER_WARN = 10;
+const FOLDER_FAIL = 20;
+check('folder-size', 'rule 22', () => {
+  const perFolder = new Map();
+  for (const f of code) {
+    if (!/^src\/(domain|flows|platform|integrations)\//.test(f.file)) continue;
+    const dir = path.dirname(f.file);
+    perFolder.set(dir, (perFolder.get(dir) ?? 0) + 1);
+  }
+  return [...perFolder].flatMap(([dir, n]) => {
+    if (n > FOLDER_FAIL)
+      return [
+        {
+          file: dir,
+          message: `${n} files directly in the folder, the limit is ${FOLDER_FAIL}; group them in sub-folders by concept`,
+          level: 'error',
+        },
+      ];
+    if (n > FOLDER_WARN)
+      return [
+        {
+          file: dir,
+          message: `${n} files directly in the folder, over ${FOLDER_WARN}`,
+          level: 'warn',
+        },
+      ];
+    return [];
+  });
+});
 
 check('no-ticket-codes', 'rule 16', () =>
   [
