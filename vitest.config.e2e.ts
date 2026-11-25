@@ -18,6 +18,7 @@ export default defineConfig({
       WHATSAPP_APP_SECRET: 'app-secret-test',
       WHATSAPP_BUSINESS_ACCOUNT_ID: 'WABA_TEST',
       HEALTH_DECLARATION_WEBHOOK_SECRET: 'health-secret-test',
+      WEB_ORIGIN: 'http://localhost:8080',
       ANTHROPIC_API_KEY: '',
       GROQ_API_KEY: '',
     },

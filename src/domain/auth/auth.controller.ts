@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Headers, HttpCode, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Post,
+  Res,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   ApiBearerAuth,
   ApiNoContentResponse,
@@ -6,7 +15,10 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import type { Response } from 'express';
 import { ZodResponse } from 'nestjs-zod';
+import { domainError } from '../../platform/common/errors/domain-error.js';
+import type { Env } from '../../platform/config/env.schema.js';
 import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
 import type { AuthUser } from '../../platform/common/auth/auth-user.js';
 import { CurrentUser } from '../../platform/common/auth/current-user.decorator.js';
@@ -25,6 +37,13 @@ import {
   SessionStaffDto,
 } from './auth.dto.js';
 import { AuthService } from './auth.service.js';
+import { REFRESH_TOKEN_TTL_MS } from './token.service.js';
+import {
+  REFRESH_COOKIE,
+  isWebClient,
+  readRefreshCookie,
+  refreshCookieOptions,
+} from './web-session.rules.js';
 
 /** Credential endpoints are limited per client address; the limit is off in tests. */
 const STRICT = { default: { limit: 10, ttl: 60_000 } };
@@ -32,7 +51,49 @@ const STRICT = { default: { limit: 10, ttl: 60_000 } };
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  private readonly webMode: boolean;
+  private readonly cookie: ReturnType<typeof refreshCookieOptions>;
+
+  constructor(
+    private readonly auth: AuthService,
+    config: ConfigService<Env, true>,
+  ) {
+    const webOrigin = config.get('WEB_ORIGIN', { infer: true });
+    this.webMode = webOrigin !== undefined;
+    this.cookie = refreshCookieOptions(webOrigin);
+  }
+
+  /** A web client (`X-Client: web`) gets the refresh token as a cookie and never in the body. */
+  private isWeb(client: string | undefined): boolean {
+    return this.webMode && isWebClient(client);
+  }
+
+  private deliver(
+    session: SessionDto,
+    web: boolean,
+    res: Response,
+  ): SessionDto {
+    if (!web) return session;
+    const { refreshToken, ...rest } = session;
+    if (refreshToken)
+      res.cookie(REFRESH_COOKIE, refreshToken, {
+        ...this.cookie,
+        maxAge: REFRESH_TOKEN_TTL_MS,
+      });
+    return rest;
+  }
+
+  /** The cookie for a web client, the body for everyone else. */
+  private refreshTokenOf(
+    web: boolean,
+    body: RefreshDto,
+    cookieHeader: string | undefined,
+  ): string {
+    const token = web ? readRefreshCookie(cookieHeader) : body.refreshToken;
+    if (!token)
+      throw domainError(web ? 'refresh_invalid' : 'refresh_token_required');
+    return token;
+  }
 
   @Public()
   @Get('bootstrap-status')
@@ -54,11 +115,17 @@ export class AuthController {
     type: SessionDto,
     description: 'First owner created and signed in',
   })
-  bootstrap(
+  async bootstrap(
     @Body() dto: BootstrapDto,
-    @Headers('user-agent') userAgent?: string,
+    @Headers('user-agent') userAgent: string | undefined,
+    @Headers('x-client') client: string | undefined,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<SessionDto> {
-    return this.auth.bootstrap(dto, userAgent);
+    return this.deliver(
+      await this.auth.bootstrap(dto, userAgent),
+      this.isWeb(client),
+      res,
+    );
   }
 
   @ApiProblems(400, 401, 429)
@@ -71,11 +138,17 @@ export class AuthController {
     type: SessionDto,
     description: 'Access and refresh tokens',
   })
-  login(
+  async login(
     @Body() dto: LoginDto,
-    @Headers('user-agent') userAgent?: string,
+    @Headers('user-agent') userAgent: string | undefined,
+    @Headers('x-client') client: string | undefined,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<SessionDto> {
-    return this.auth.login(dto.email, dto.password, userAgent);
+    return this.deliver(
+      await this.auth.login(dto.email, dto.password, userAgent),
+      this.isWeb(client),
+      res,
+    );
   }
 
   @ApiProblems(401)
@@ -85,17 +158,27 @@ export class AuthController {
   @ApiOperation({
     summary:
       'Spend a refresh token for a new pair. Each refresh token works once.',
+    description:
+      'A web client sends `X-Client: web` and an empty object: the token travels in the `httpOnly` cookie and the response carries no `refreshToken`.',
   })
   @ZodResponse({
     status: 200,
     type: SessionDto,
     description: 'New access and refresh tokens',
   })
-  refresh(
+  async refresh(
     @Body() dto: RefreshDto,
-    @Headers('user-agent') userAgent?: string,
+    @Headers('user-agent') userAgent: string | undefined,
+    @Headers('x-client') client: string | undefined,
+    @Headers('cookie') cookie: string | undefined,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<SessionDto> {
-    return this.auth.refresh(dto.refreshToken, userAgent);
+    const web = this.isWeb(client);
+    return this.deliver(
+      await this.auth.refresh(this.refreshTokenOf(web, dto, cookie), userAgent),
+      web,
+      res,
+    );
   }
 
   @Public()
@@ -104,8 +187,16 @@ export class AuthController {
   @ApiNoContentResponse({
     description: 'Session ended (also when the token was unknown)',
   })
-  async logout(@Body() dto: RefreshDto): Promise<void> {
-    await this.auth.logout(dto.refreshToken);
+  async logout(
+    @Body() dto: RefreshDto,
+    @Headers('x-client') client: string | undefined,
+    @Headers('cookie') cookie: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    const web = this.isWeb(client);
+    const token = this.refreshTokenOf(web, dto, cookie);
+    if (web) res.clearCookie(REFRESH_COOKIE, this.cookie);
+    await this.auth.logout(token);
   }
 
   @ApiProblems(401)
@@ -174,10 +265,16 @@ export class AuthController {
     type: SessionDto,
     description: 'Invite accepted; the new member is signed in',
   })
-  acceptInvite(
+  async acceptInvite(
     @Body() dto: InviteAcceptDto,
-    @Headers('user-agent') userAgent?: string,
+    @Headers('user-agent') userAgent: string | undefined,
+    @Headers('x-client') client: string | undefined,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<SessionDto> {
-    return this.auth.acceptInvite(dto, userAgent);
+    return this.deliver(
+      await this.auth.acceptInvite(dto, userAgent),
+      this.isWeb(client),
+      res,
+    );
   }
 }

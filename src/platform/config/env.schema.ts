@@ -8,6 +8,9 @@ export const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   TZ: z.string().default('UTC'),
   APP_URL: z.url(),
+  /** The web app's origin. Set, the API allows it with credentials (CORS) and web clients get the refresh token as a
+   *  cookie; unset, there is no CORS and no web mode. */
+  WEB_ORIGIN: z.url().optional(),
 
   DATABASE_URL: z.string().min(1),
   REDIS_URL: z.string().min(1),

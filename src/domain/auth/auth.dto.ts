@@ -24,7 +24,8 @@ export const sessionStaffSchema = z.object({
 
 export const sessionSchema = z.object({
   accessToken: z.string(),
-  refreshToken: z.string(),
+  /** Absent when the request carried `X-Client: web`: that client gets the refresh token as an `httpOnly` cookie. */
+  refreshToken: z.string().optional(),
   /** Seconds until `accessToken` expires. */
   expiresIn: z.number().int(),
   staff: sessionStaffSchema,
@@ -43,7 +44,10 @@ export const loginSchema = z.object({
   email,
   password: z.string().min(1).max(200),
 });
-export const refreshSchema = z.object({ refreshToken: z.string().min(1) });
+/** Web clients send an empty object: the cookie carries the token. */
+export const refreshSchema = z.object({
+  refreshToken: z.string().min(1).optional(),
+});
 export const passwordResetRequestSchema = z.object({ email });
 export const passwordResetConfirmSchema = z.object({
   token: z.string().min(1),

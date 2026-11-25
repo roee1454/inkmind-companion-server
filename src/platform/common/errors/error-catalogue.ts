@@ -144,6 +144,10 @@ export const ERRORS = {
     message: 'המחיר המינימלי גבוה מהמקסימלי.',
   },
   quote_slot_unavailable: { status: 409, message: 'המשבצת החדשה אינה זמינה.' },
+  refresh_token_required: {
+    status: 400,
+    message: 'חסר אסימון רענון.',
+  },
   refresh_invalid: { status: 401, message: 'ההתחברות פגה. יש להתחבר מחדש.' },
   reset_token_invalid: {
     status: 400,

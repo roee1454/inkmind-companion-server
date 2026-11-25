@@ -11,7 +11,7 @@ import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import type { AccessTokenPayload } from '../../platform/common/auth/jwt-auth.guard.js';
 
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
-const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** A token rotated this recently is a concurrent retry (flaky network), not theft. */
 const REUSE_GRACE_MS = 10_000;
 

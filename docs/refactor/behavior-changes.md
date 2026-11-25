@@ -278,13 +278,13 @@ await this.tokens.revokeAllForStaff(id);
 
 **Problem.** The web target has no Keystore or Keychain; a refresh token in `sessionStorage` is readable by any script on the page.
 
-**Proposed.** `POST /auth/login` and `POST /auth/refresh` accept a web mode (`X-Client: web`). In that mode the refresh token is set as an `httpOnly`, `Secure` (off on `localhost`), `SameSite=Strict` cookie on `/v1/auth`, and the body carries no refresh token; `refresh` and `logout` read the cookie. Refresh in web mode requires the `X-Client: web` header, which a cross-site form cannot send (CSRF). CORS allows credentials for the exact `WEB_ORIGIN`. Mobile clients keep the refresh token in the response body and are unchanged.
+**Applied.** With `WEB_ORIGIN` set, a request carrying `X-Client: web` to `bootstrap`, `login`, `invite/accept`, `refresh` or `logout` is in web mode. The refresh token is set as the `inkmind_rt` cookie (`httpOnly`, `SameSite=Strict`, path `/v1/auth`, `Secure` when the origin is https, 30 days like the token) and `SessionDto.refreshToken` is absent from the body. `refresh` and `logout` read the cookie in web mode and send an empty object as the body. Without the header the cookie is never read, so a cross-site form cannot spend it, and a missing token answers `refresh_token_required` (400); a web client with no cookie gets `refresh_invalid` (401). CORS allows exactly `WEB_ORIGIN`, with credentials and the `X-Client` header. Mobile clients are unchanged: the token is in the body and no cookie is set.
 
 **Why.** The access token stays in memory and the long-lived secret is out of reach of page scripts. It needs the web app and the API on the same site, which the production domain allows.
 
-**Touches.** Auth routes and their documented responses (the refresh token field is absent in web mode), CORS configuration, one env variable (`WEB_ORIGIN`).
+**Touches.** `openapi.json`: `SessionDto.refreshToken` and `RefreshDto.refreshToken` become optional. Auth routes in web mode, CORS, one optional env variable (`WEB_ORIGIN`). A side effect: `bootstrap`, `login`, `refresh` and `invite/accept` no longer list a `user-agent` header parameter (the document marked it required, so the generated client asked callers for it; the server only ever read it for the session label).
 
-**Status:** approved (2026-11-25).
+**Status:** approved and applied (2026-11-25).
 
 ---
 

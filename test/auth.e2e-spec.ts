@@ -358,4 +358,120 @@ describe('Auth (e2e)', () => {
         .expect(400);
     });
   });
+  describe('web clients (refresh token as a cookie)', () => {
+    const WEB_ORIGIN = 'http://localhost:8080';
+    const setCookie = (res: { headers: Record<string, unknown> }) =>
+      ((res.headers['set-cookie'] as string[] | undefined) ?? []).find((c) =>
+        c.startsWith('inkmind_rt='),
+      );
+    const tokenIn = (cookie: string) => cookie.split(';')[0]!;
+    const webLogin = async () => {
+      await bootstrapOwner(t);
+      return t
+        .http()
+        .post('/v1/auth/login')
+        .set('X-Client', 'web')
+        .send({ email: OWNER.email, password: OWNER.password })
+        .expect(200);
+    };
+
+    it('sets an httpOnly strict cookie on the auth routes and keeps the token out of the body', async () => {
+      const res = await webLogin();
+      const cookie = setCookie(res)!;
+      expect(cookie).toContain('HttpOnly');
+      expect(cookie).toContain('SameSite=Strict');
+      expect(cookie).toContain('Path=/v1/auth');
+      expect(cookie).not.toContain('Secure');
+      expect(res.body.accessToken).toEqual(expect.any(String));
+      expect(res.body).not.toHaveProperty('refreshToken');
+    });
+
+    it('refreshes from the cookie alone and rotates it', async () => {
+      const first = setCookie(await webLogin())!;
+      const res = await t
+        .http()
+        .post('/v1/auth/refresh')
+        .set('X-Client', 'web')
+        .set('Cookie', tokenIn(first))
+        .send({})
+        .expect(200);
+      expect(res.body).not.toHaveProperty('refreshToken');
+      const second = setCookie(res)!;
+      expect(tokenIn(second)).not.toBe(tokenIn(first));
+      await t.http().get('/v1/auth/me').set(bearer(res.body)).expect(200);
+    });
+
+    it('never reads the cookie without the web header, so a cross-site form cannot spend it', async () => {
+      const cookie = setCookie(await webLogin())!;
+      const res = await t
+        .http()
+        .post('/v1/auth/refresh')
+        .set('Cookie', tokenIn(cookie))
+        .send({})
+        .expect(400);
+      expect(res.body.code).toBe('refresh_token_required');
+    });
+
+    it('answers 401 when a web client has no cookie', async () => {
+      const res = await t
+        .http()
+        .post('/v1/auth/refresh')
+        .set('X-Client', 'web')
+        .send({})
+        .expect(401);
+      expect(res.body.code).toBe('refresh_invalid');
+    });
+
+    it('logout clears the cookie and ends the session', async () => {
+      const cookie = setCookie(await webLogin())!;
+      const res = await t
+        .http()
+        .post('/v1/auth/logout')
+        .set('X-Client', 'web')
+        .set('Cookie', tokenIn(cookie))
+        .send({})
+        .expect(204);
+      expect(setCookie(res)).toMatch(/inkmind_rt=;.*Expires=Thu, 01 Jan 1970/);
+      await t
+        .http()
+        .post('/v1/auth/refresh')
+        .set('X-Client', 'web')
+        .set('Cookie', tokenIn(cookie))
+        .send({})
+        .expect(401);
+    });
+
+    it('leaves mobile clients as they were: the token is in the body and there is no cookie', async () => {
+      await bootstrapOwner(t);
+      const res = await t
+        .http()
+        .post('/v1/auth/login')
+        .send({ email: OWNER.email, password: OWNER.password })
+        .expect(200);
+      expect(res.body.refreshToken).toEqual(expect.any(String));
+      expect(setCookie(res)).toBeUndefined();
+    });
+
+    it('allows only the web origin, with credentials', async () => {
+      const allowed = await t
+        .http()
+        .options('/v1/auth/refresh')
+        .set('Origin', WEB_ORIGIN)
+        .set('Access-Control-Request-Method', 'POST')
+        .set('Access-Control-Request-Headers', 'x-client,content-type');
+      expect(allowed.headers['access-control-allow-origin']).toBe(WEB_ORIGIN);
+      expect(allowed.headers['access-control-allow-credentials']).toBe('true');
+      expect(allowed.headers['access-control-allow-headers']).toMatch(
+        /X-Client/i,
+      );
+      const other = await t
+        .http()
+        .options('/v1/auth/refresh')
+        .set('Origin', 'https://evil.example')
+        .set('Access-Control-Request-Method', 'POST');
+      expect(other.headers['access-control-allow-origin']).not.toBe(
+        'https://evil.example',
+      );
+    });
+  });
 });

@@ -1319,16 +1319,7 @@
     "/v1/auth/bootstrap": {
       "post": {
         "operationId": "AuthController_bootstrap",
-        "parameters": [
-          {
-            "name": "user-agent",
-            "required": true,
-            "in": "header",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -1410,16 +1401,7 @@
     "/v1/auth/invite/accept": {
       "post": {
         "operationId": "AuthController_acceptInvite",
-        "parameters": [
-          {
-            "name": "user-agent",
-            "required": true,
-            "in": "header",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -1541,16 +1523,7 @@
     "/v1/auth/login": {
       "post": {
         "operationId": "AuthController_login",
-        "parameters": [
-          {
-            "name": "user-agent",
-            "required": true,
-            "in": "header",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -1759,17 +1732,9 @@
     },
     "/v1/auth/refresh": {
       "post": {
+        "description": "A web client sends `X-Client: web` and an empty object: the token travels in the `httpOnly` cookie and the response carries no `refreshToken`.",
         "operationId": "AuthController_refresh",
-        "parameters": [
-          {
-            "name": "user-agent",
-            "required": true,
-            "in": "header",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -12034,6 +11999,7 @@
               "project_not_found",
               "quote_range_invalid",
               "quote_slot_unavailable",
+              "refresh_token_required",
               "refresh_invalid",
               "reset_token_invalid",
               "session_already_closed",
@@ -12696,10 +12662,7 @@
             "type": "string",
             "minLength": 1
           }
-        },
-        "required": [
-          "refreshToken"
-        ]
+        }
       },
       "RegisterDeviceDto": {
         "type": "object",
@@ -13120,7 +13083,6 @@
         },
         "required": [
           "accessToken",
-          "refreshToken",
           "expiresIn",
           "staff"
         ],
