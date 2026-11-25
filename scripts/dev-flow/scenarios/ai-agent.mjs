@@ -1,0 +1,117 @@
+import { defineScenario } from '../lib/scenario.mjs';
+
+// The customer bot: off by default, answers once switched on, steps aside when staff take over.
+// The model and WhatsApp are the local fakes, so every reply is scripted and every send is captured.
+export default defineScenario({
+  name: 'ai-agent',
+  needs: ['customers'],
+  order: 30,
+  describe: 'AI off → on → a lead writes → bot answers → staff take over → bot silent → resume',
+  steps: {
+    'the AI is off on a new studio and a lead who writes gets no answer': async ({ ok, assert, state, model, whatsapp, fixtures, customerWrites }) => {
+      assert.equal((await ok('GET', '/settings/ai')).aiEnabled, false);
+      model.reset();
+      await customerWrites({ from: fixtures.lead.phone, name: fixtures.lead.name, text: fixtures.lead.firstMessage });
+      const conv = (await ok('GET', '/conversations')).find((c) => c.customerPhone.includes(fixtures.lead.phone));
+      assert.ok(conv, 'the inbound message opens a conversation');
+      assert.equal(conv.status, 'staff_handling', 'with the AI off a new conversation goes to staff');
+      assert.equal(conv.botTurnPhase, null, 'no bot turn is scheduled while the AI is off');
+      assert.equal(conv.lastMessagePreview, fixtures.lead.firstMessage);
+      assert.equal(model.calls.length, 0);
+      assert.equal(whatsapp.sent.length, 0);
+      state.leadConversationId = conv.id;
+      state.leadPhone = fixtures.lead.phone;
+    },
+
+    'an unsigned or wrongly signed webhook is refused': async ({ fails, fixtures, secrets }) => {
+      const { inboundPayload, signPayload } = await import('../lib/helpers.mjs');
+      const payload = inboundPayload({ id: 'wamid.forged', from: fixtures.lead.phone, text: 'forged' });
+      await fails('POST', '/webhooks/whatsapp', { as: null, body: payload }, 403);
+      const bad = signPayload(payload, `${secrets.appSecret}-wrong`);
+      await fails('POST', '/webhooks/whatsapp', { as: null, raw: bad.raw, headers: { 'x-hub-signature-256': bad.signature } }, 403);
+    },
+
+    'switching the AI on does not take conversations that staff already hold': async ({ ok, assert, state }) => {
+      await ok('PATCH', '/settings/ai', { body: { aiEnabled: true } });
+      assert.equal((await ok('GET', '/settings/ai')).aiEnabled, true);
+      assert.equal((await ok('GET', '/conversations')).find((c) => c.id === state.leadConversationId).status, 'staff_handling');
+    },
+
+    'handing the lead to the bot makes it answer the waiting message at once': async ({ ok, assert, state, model, whatsapp, fixtures, waitFor }) => {
+      model.reset();
+      whatsapp.clear();
+      model.script({ text: fixtures.botReplies.greeting });
+      await ok('POST', `/conversations/${state.leadConversationId}/resume-bot`, { body: {} }); // triggerTurn defaults to true
+      const sent = await waitFor('the bot reply on WhatsApp', () => whatsapp.sent.length > 0 && whatsapp.sent);
+      assert.equal(sent[0].body, fixtures.botReplies.greeting);
+      assert.ok(sent[0].to.includes(fixtures.lead.phone));
+      assert.equal((await ok('GET', '/conversations')).find((c) => c.id === state.leadConversationId).status, 'bot_active');
+    },
+
+    'the lead writes again: the debounce opens, the typing indicator shows, the bot answers': async ({ ok, assert, state, model, whatsapp, fixtures, customerWrites, waitFor }) => {
+      model.reset();
+      whatsapp.clear();
+      model.script({ text: fixtures.botReplies.price });
+      await customerWrites({ from: fixtures.lead.phone, text: 'כן, מעוניין. אפשר מחיר?' });
+      assert.equal((await ok('GET', '/conversations')).find((c) => c.id === state.leadConversationId).botTurnPhase, 'cooldown', 'the 10 s inbound debounce is open');
+      const sent = await waitFor('the bot reply on WhatsApp', () => whatsapp.sent.length > 0 && whatsapp.sent, { timeoutMs: 40_000 });
+      assert.equal(sent[0].body, fixtures.botReplies.price);
+      assert.ok(whatsapp.receipts.some((r) => r.typing), 'the customer saw the typing indicator before the reply');
+      assert.equal(model.calls.length, 1);
+      assert.ok(model.calls[0].messages.length >= 1, 'the model got the conversation history');
+    },
+
+    'the reply is in the thread as the bot, and the conversation shows it': async ({ ok, assert, state, fixtures, waitFor }) => {
+      const thread = await waitFor('the bot message in the thread', async () => {
+        const t = await ok('GET', `/conversations/${state.leadConversationId}/messages`);
+        return t.messages.some((m) => m.senderType === 'ai_bot' && m.body === fixtures.botReplies.price) && t;
+      });
+      assert.ok(thread.messages.some((m) => m.senderType === 'customer' && m.body === fixtures.lead.firstMessage));
+      const conv = (await ok('GET', '/conversations')).find((c) => c.id === state.leadConversationId);
+      assert.equal(conv.lastMessageSender, 'ai_bot');
+    },
+
+    'a redelivered webhook does not duplicate the customer message': async ({ ok, assert, state, fixtures, customerWrites }) => {
+      const id = await customerWrites({ from: fixtures.lead.phone, text: 'הודעה אחת' });
+      await customerWrites({ from: fixtures.lead.phone, text: 'הודעה אחת', id });
+      const t = await ok('GET', `/conversations/${state.leadConversationId}/messages`);
+      assert.equal(t.messages.filter((m) => m.body === 'הודעה אחת').length, 1);
+      await ok('POST', `/conversations/${state.leadConversationId}/cancel-bot-turn`, { body: {} }, [200, 201, 204]);
+    },
+
+    'staff take over: the pending turn is cancelled and nothing is sent': async ({ ok, assert, state, model, whatsapp, fixtures, customerWrites }) => {
+      await ok('POST', `/conversations/${state.leadConversationId}/take-over`, { body: {} }, [200, 201, 204]);
+      model.reset();
+      whatsapp.clear();
+      await customerWrites({ from: fixtures.lead.phone, text: 'מישהו שם?' });
+      assert.equal((await ok('GET', '/conversations')).find((c) => c.id === state.leadConversationId).status, 'staff_handling');
+      // A turn that was pending would fire after the 10 s debounce: wait it out.
+      await new Promise((r) => setTimeout(r, 11_000));
+      assert.equal(model.calls.length, 0, 'the model was never asked');
+      assert.equal(whatsapp.sent.length, 0, 'nothing was sent to the customer');
+    },
+
+    'the inbox stops showing "waiting for more messages" once staff took over': async ({ ok, assert, state }) => {
+      assert.equal((await ok('GET', '/conversations')).find((c) => c.id === state.leadConversationId).botTurnPhase, null);
+    },
+
+    'a staff message goes out on WhatsApp and is stored as staff': async ({ ok, assert, state, whatsapp }) => {
+      await ok('POST', `/conversations/${state.leadConversationId}/messages`, { body: { body: 'היי, כאן דנה מהסטודיו. אשמח לעזור.' } });
+      assert.equal(whatsapp.sent.length, 1);
+      assert.equal(whatsapp.sent[0].body, 'היי, כאן דנה מהסטודיו. אשמח לעזור.');
+      const t = await ok('GET', `/conversations/${state.leadConversationId}/messages`);
+      assert.ok(t.messages.some((m) => m.senderType === 'staff'));
+    },
+
+    'resuming the bot without a turn hands the conversation back; the next message is answered': async ({ ok, assert, state, model, whatsapp, fixtures, customerWrites, waitFor }) => {
+      await ok('POST', `/conversations/${state.leadConversationId}/resume-bot`, { body: { triggerTurn: false } });
+      assert.equal((await ok('GET', '/conversations')).find((c) => c.id === state.leadConversationId).status, 'bot_active');
+      model.reset();
+      whatsapp.clear();
+      model.script({ text: fixtures.botReplies.afterTakeover });
+      await customerWrites({ from: state.leadPhone, text: 'חזרתי' });
+      const sent = await waitFor('the bot answering again', () => whatsapp.sent.length > 0 && whatsapp.sent, { timeoutMs: 40_000 });
+      assert.equal(sent[0].body, fixtures.botReplies.afterTakeover);
+    },
+  },
+});

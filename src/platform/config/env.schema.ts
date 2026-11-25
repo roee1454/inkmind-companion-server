@@ -53,6 +53,8 @@ export const envSchema = z.object({
   /** Signs every inbound webhook (X-Hub-Signature-256); without it nothing inbound is accepted. */
   WHATSAPP_APP_SECRET: z.string().optional(),
   WHATSAPP_BUSINESS_ACCOUNT_ID: z.string().optional(),
+  /** Base URL of the Graph API; unset means Meta's. Only `pnpm dev:flow` sets it, to a local fake. */
+  WHATSAPP_GRAPH_URL: z.url().optional(),
 
   /** The customer bot and the studio assistant. Without a key an AI turn fails and staff is told. */
   ANTHROPIC_API_KEY: z.string().optional(),

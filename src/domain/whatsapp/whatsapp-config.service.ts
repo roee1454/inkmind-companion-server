@@ -31,4 +31,9 @@ export class WhatsAppConfig {
     };
     return Object.values(settings).some(Boolean) ? settings : null;
   }
+
+  /** `undefined` means Meta's own Graph API. */
+  graphUrl(): string | undefined {
+    return this.config.get('WHATSAPP_GRAPH_URL', { infer: true });
+  }
 }

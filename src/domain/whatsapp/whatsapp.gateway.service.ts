@@ -33,6 +33,7 @@ export class WhatsAppGateway {
       phoneNumberId: settings.phoneNumberId,
       accessToken: settings.accessToken,
       businessAccountId: settings.businessAccountId || undefined,
+      graphUrl: this.config.graphUrl(),
     });
   }
 }

@@ -129,6 +129,7 @@ export function createWhatsAppClient(
   creds: WhatsAppCredentials,
   options?: WhatsAppClientOptions,
 ) {
+  const graphBase = creds.graphUrl ?? GRAPH_BASE;
   const authHeader = { Authorization: `Bearer ${creds.accessToken}` };
   const retryDelays = options?.retryDelays ?? DEFAULT_RETRY_DELAYS;
 
@@ -139,7 +140,7 @@ export function createWhatsAppClient(
     for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
       try {
         const res = await fetch(
-          `${GRAPH_BASE}/${creds.phoneNumberId}/messages`,
+          `${graphBase}/${creds.phoneNumberId}/messages`,
           {
             method: 'POST',
             headers: { ...authHeader, 'Content-Type': 'application/json' },
@@ -216,7 +217,7 @@ export function createWhatsAppClient(
     },
 
     async markRead(wamid: string): Promise<void> {
-      const res = await fetch(`${GRAPH_BASE}/${creds.phoneNumberId}/messages`, {
+      const res = await fetch(`${graphBase}/${creds.phoneNumberId}/messages`, {
         method: 'POST',
         headers: { ...authHeader, 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -234,7 +235,7 @@ export function createWhatsAppClient(
      *  which covers this app's debounce-plus-model-turn window. Only call when a reply
      *  is actually coming — Meta flags indicator-without-reply as bad UX. */
     async sendTypingIndicator(wamid: string): Promise<void> {
-      const res = await fetch(`${GRAPH_BASE}/${creds.phoneNumberId}/messages`, {
+      const res = await fetch(`${graphBase}/${creds.phoneNumberId}/messages`, {
         method: 'POST',
         headers: { ...authHeader, 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -256,7 +257,7 @@ export function createWhatsAppClient(
       form.append('messaging_product', 'whatsapp');
       form.append('type', mimeType);
       form.append('file', file, 'upload');
-      const res = await fetch(`${GRAPH_BASE}/${creds.phoneNumberId}/media`, {
+      const res = await fetch(`${graphBase}/${creds.phoneNumberId}/media`, {
         method: 'POST',
         headers: authHeader,
         body: form,
@@ -270,7 +271,7 @@ export function createWhatsAppClient(
     async getMediaUrl(
       mediaId: string,
     ): Promise<{ url: string; mimeType: string | null }> {
-      const res = await fetch(`${GRAPH_BASE}/${mediaId}`, {
+      const res = await fetch(`${graphBase}/${mediaId}`, {
         headers: authHeader,
       });
       if (!res.ok) await throwGraphError(res);
@@ -288,7 +289,7 @@ export function createWhatsAppClient(
     /** Cheap read-only call used by "test connection" to validate credentials. */
     async getPhoneNumberInfo(): Promise<PhoneNumberInfo> {
       const res = await fetch(
-        `${GRAPH_BASE}/${creds.phoneNumberId}?fields=display_phone_number,verified_name`,
+        `${graphBase}/${creds.phoneNumberId}?fields=display_phone_number,verified_name`,
         { headers: authHeader },
       );
       if (!res.ok) await throwGraphError(res);
@@ -313,7 +314,7 @@ export function createWhatsAppClient(
         );
       }
       const res = await fetch(
-        `${GRAPH_BASE}/${wabaId}/message_templates?status=APPROVED&limit=100`,
+        `${graphBase}/${wabaId}/message_templates?status=APPROVED&limit=100`,
         {
           headers: authHeader,
         },

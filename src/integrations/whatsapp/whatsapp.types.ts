@@ -169,6 +169,8 @@ export interface WhatsAppCredentials {
   phoneNumberId: string;
   accessToken: string;
   businessAccountId?: string;
+  /** Overrides Meta's Graph API base URL. */
+  graphUrl?: string;
 }
 
 // --- Meta WhatsApp Business Management API types ---
