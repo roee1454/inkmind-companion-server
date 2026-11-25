@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { AuthUser } from '../../platform/common/auth/auth-user.js';
-import { ConversationsService } from '../../domain/conversations/conversations.service.js';
-import { CustomerMessenger } from '../../domain/whatsapp/customer-messenger.service.js';
-import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
-import { AssistantConversationReads } from './assistant-conversation-reads.service.js';
-import { AssistantCustomerReads } from './assistant-customer-reads.service.js';
+import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
+import { ConversationsService } from '../../../domain/conversations/conversations.service.js';
+import { CustomerMessenger } from '../../../domain/whatsapp/customer-messenger.service.js';
+import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.service.js';
+import { AssistantConversationReads } from '../reads/conversation-reads.service.js';
+import { AssistantCustomerReads } from '../reads/customer-reads.service.js';
 
 export const NO_PHONE = 'ללקוח/ה הזה/ו אין מספר טלפון שמור.';
 const WINDOW_MESSAGE =

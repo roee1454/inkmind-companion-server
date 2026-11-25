@@ -2,8 +2,8 @@ import { rankItem } from '@tanstack/match-sorter-utils';
 import { tool } from 'ai';
 import type { Tool } from 'ai';
 import type { z } from 'zod';
-import type { McpActionDiff } from './assistant.rules.js';
-import type { AssistantToolContext } from './assistant-tool.rules.js';
+import type { McpActionDiff } from '../assistant.rules.js';
+import type { AssistantToolContext } from './tool.rules.js';
 
 /**
  * Ranks items by fuzzy name match (tolerant of typos and partial input, unlike a plain substring

@@ -50,3 +50,18 @@ BC-003, BC-005
 - The two remaining writes outside the owner went through owners: `CustomersService.addNote` (the note goes on top, dated) and `ConversationsService.startForCustomer`, which opens the conversation and writes the transition (the sender passes `status: staff_handling`, `actor: staff`).
 - The business-summary arithmetic is a rule now (`business-summary.rules.ts`), and the close-session preview is `tools/calendar-diffs.rules.ts`. That split took `calendar.tools.ts` from 363 to 290 lines.
 - Files got role suffixes: `assistant-labels.rules`, `assistant-prompts.rules`, `assistant.rules` (the diff and tool-call types), `assistant-tool.rules` (tool contracts), `assistant-tool.tools` (`readTool`, `writeTool`, the fuzzy name match), `assistant.mapper`, `assistant-tool-registry.service`.
+
+## Layout
+
+Files are grouped by concept; the root keeps the module, the controller and the conversation's own files. Class names are unchanged.
+
+```
+assistant/            module, controller, dto, mapper, rules, assistant-conversations.service
+  agent/              agent.service, tool-registry.service, tool.rules, tool.tools, prompts.rules, labels.rules
+  actions/            actions.service, action-store.service, message-sender.service
+  reads/              calendar-reads.service, conversation-reads.service, customer-reads.service,
+                      money-reads.service, business-summary.rules
+  tools/              analytics, conversation-read, customers, messaging, payments, projects, staff,
+                      waitlist (.tools), waitlist-matcher.service
+    calendar/         calendar.tools, calendar-read.tools, calendar-commits.service, calendar-diffs.rules
+```

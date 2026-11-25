@@ -13,7 +13,7 @@ import { ZodResponse } from 'nestjs-zod';
 import type { AuthUser } from '../../platform/common/auth/auth-user.js';
 import { CurrentUser } from '../../platform/common/auth/current-user.decorator.js';
 import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
-import { AssistantActionsService } from './assistant-actions.service.js';
+import { AssistantActionsService } from './actions/actions.service.js';
 import { AssistantConversationsService } from './assistant-conversations.service.js';
 import {
   EditMcpActionDto,

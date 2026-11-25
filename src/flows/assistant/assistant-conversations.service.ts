@@ -3,8 +3,8 @@ import type { AuthUser } from '../../platform/common/auth/auth-user.js';
 import { domainError } from '../../platform/common/errors/domain-error.js';
 import type { McpConversation } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { toActionDto } from './assistant-action-store.service.js';
-import { AssistantAgentService } from './assistant-agent.service.js';
+import { toActionDto } from './actions/action-store.service.js';
+import { AssistantAgentService } from './agent/agent.service.js';
 import {
   NEW_CONVERSATION_TITLE,
   toConversationDto,

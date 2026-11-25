@@ -1,8 +1,8 @@
 import type { AuthUser } from '../../src/platform/common/auth/auth-user.js';
-import { AssistantActionsService } from '../../src/flows/assistant/assistant-actions.service.js';
-import type { AssistantProposal } from '../../src/flows/assistant/assistant-tool.rules.js';
-import { AssistantToolRegistry } from '../../src/flows/assistant/assistant-tool-registry.service.js';
-import { WaitlistMatcherService } from '../../src/flows/assistant/waitlist-matcher.service.js';
+import { AssistantActionsService } from '../../src/flows/assistant/actions/actions.service.js';
+import type { AssistantProposal } from '../../src/flows/assistant/agent/tool.rules.js';
+import { AssistantToolRegistry } from '../../src/flows/assistant/agent/tool-registry.service.js';
+import { WaitlistMatcherService } from '../../src/flows/assistant/tools/waitlist-matcher.service.js';
 import type { SessionBody, TestApp } from './test-app.js';
 
 export const actorOf = (session: SessionBody): AuthUser => ({

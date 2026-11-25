@@ -1,15 +1,12 @@
 import { HttpException, Injectable } from '@nestjs/common';
-import type { Prisma } from '../../generated/prisma/client.js';
-import type { AuthUser } from '../../platform/common/auth/auth-user.js';
-import { domainError } from '../../platform/common/errors/domain-error.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import {
-  AssistantActionStore,
-  toActionDto,
-} from './assistant-action-store.service.js';
-import { AssistantToolRegistry } from './assistant-tool-registry.service.js';
-import type { McpActionDto } from './assistant.dto.js';
-import type { McpActionDiff } from './assistant.rules.js';
+import type { Prisma } from '../../../generated/prisma/client.js';
+import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
+import { domainError } from '../../../platform/common/errors/domain-error.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { AssistantActionStore, toActionDto } from './action-store.service.js';
+import { AssistantToolRegistry } from '../agent/tool-registry.service.js';
+import type { McpActionDto } from '../assistant.dto.js';
+import type { McpActionDiff } from '../assistant.rules.js';
 
 const UNDO_WINDOW_MS = 5 * 60 * 1000;
 

@@ -1,6 +1,6 @@
 import type { Tool } from 'ai';
-import type { AuthUser } from '../../platform/common/auth/auth-user.js';
-import type { McpActionDiff } from './assistant.rules.js';
+import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
+import type { McpActionDiff } from '../assistant.rules.js';
 
 export interface AssistantProposal {
   toolName: string;

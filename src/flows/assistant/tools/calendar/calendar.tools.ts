@@ -1,16 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
-import { PaymentMethod } from '../../../generated/prisma/enums.js';
-import { AssistantCalendarReads } from '../assistant-calendar-reads.service.js';
-import { AssistantCustomerReads } from '../assistant-customer-reads.service.js';
-import { writeTool } from '../assistant-tool.tools.js';
+import type { AuthUser } from '../../../../platform/common/auth/auth-user.js';
+import { PaymentMethod } from '../../../../generated/prisma/enums.js';
+import { AssistantCalendarReads } from '../../reads/calendar-reads.service.js';
+import { AssistantCustomerReads } from '../../reads/customer-reads.service.js';
+import { writeTool } from '../../agent/tool.tools.js';
 import type {
   AssistantToolContext,
   AssistantToolSet,
-} from '../assistant-tool.rules.js';
-import { APPOINTMENT_STATUS_LABELS } from '../assistant-labels.rules.js';
-import type { McpActionDiff } from '../assistant.rules.js';
+} from '../../agent/tool.rules.js';
+import { APPOINTMENT_STATUS_LABELS } from '../../agent/labels.rules.js';
+import type { McpActionDiff } from '../../assistant.rules.js';
 import { CalendarCommitsService } from './calendar-commits.service.js';
 import {
   closeSessionDiff,

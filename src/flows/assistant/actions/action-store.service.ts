@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { AuthUser } from '../../platform/common/auth/auth-user.js';
-import { domainError } from '../../platform/common/errors/domain-error.js';
-import type { McpAction, Prisma } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import type { McpActionDto } from './assistant.dto.js';
-import type { McpActionDiff } from './assistant.rules.js';
+import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
+import { domainError } from '../../../platform/common/errors/domain-error.js';
+import type { McpAction, Prisma } from '../../../generated/prisma/client.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import type { McpActionDto } from '../assistant.dto.js';
+import type { McpActionDiff } from '../assistant.rules.js';
 
 type Db = Pick<Prisma.TransactionClient, 'mcpAction'>;
 

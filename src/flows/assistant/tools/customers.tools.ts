@@ -5,17 +5,17 @@ import { minutesToTimeString } from '../../../platform/common/time/time-interval
 import { CustomersService } from '../../../domain/customers/customers.service.js';
 import { conversationStateLabel } from '../../../domain/conversations/staff-attention/staff-attention.rules.js';
 import { PROJECT_STAGE_LABELS } from '../../../domain/projects/stage/labels.rules.js';
-import { AssistantCustomerReads } from '../assistant-customer-reads.service.js';
-import { readTool, writeTool } from '../assistant-tool.tools.js';
+import { AssistantCustomerReads } from '../reads/customer-reads.service.js';
+import { readTool, writeTool } from '../agent/tool.tools.js';
 import type {
   AssistantToolContext,
   AssistantToolSet,
-} from '../assistant-tool.rules.js';
+} from '../agent/tool.rules.js';
 import type { McpActionDiff } from '../assistant.rules.js';
 import {
   CUSTOMER_LIFECYCLE_LABELS,
   KIND_LABELS,
-} from '../assistant-labels.rules.js';
+} from '../agent/labels.rules.js';
 
 @Injectable()
 export class CustomersAssistantTools implements AssistantToolSet {

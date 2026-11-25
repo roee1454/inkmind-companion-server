@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildAssistantSystemPrompt } from './assistant-prompts.rules.js';
+import { buildAssistantSystemPrompt } from './prompts.rules.js';
 
 // Mirrors the convention in `src/integrations/ai/prompts.test.ts` — pure string-builder tests
 // guarding against accidental deletion of specific rules/domains during a future prompt edit.

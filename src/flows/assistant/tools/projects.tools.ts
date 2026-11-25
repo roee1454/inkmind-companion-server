@@ -8,14 +8,14 @@ import { PipelineService } from '../../../domain/projects/pipeline/pipeline.serv
 import { PROJECT_STAGE_LABELS } from '../../../domain/projects/stage/labels.rules.js';
 import { ProjectReadService } from '../../../domain/projects/project-read.service.js';
 import { ProjectsService } from '../../../domain/projects/projects.service.js';
-import { AssistantCustomerReads } from '../assistant-customer-reads.service.js';
-import { readTool, writeTool } from '../assistant-tool.tools.js';
+import { AssistantCustomerReads } from '../reads/customer-reads.service.js';
+import { readTool, writeTool } from '../agent/tool.tools.js';
 import {
   phoneMatches,
   type AssistantToolContext,
   type AssistantToolSet,
-} from '../assistant-tool.rules.js';
-import { KIND_LABELS, LOST_REASON_LABELS } from '../assistant-labels.rules.js';
+} from '../agent/tool.rules.js';
+import { KIND_LABELS, LOST_REASON_LABELS } from '../agent/labels.rules.js';
 import type { McpActionDiff } from '../assistant.rules.js';
 
 const stageLabel = (stage: string) =>

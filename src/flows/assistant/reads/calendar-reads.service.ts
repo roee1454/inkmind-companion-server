@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { dayRange } from './assistant-tool.rules.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { dayRange } from '../agent/tool.rules.js';
 
 /** What the calendar tools read: appointments, the people on them, and the artists' hours. */
 @Injectable()

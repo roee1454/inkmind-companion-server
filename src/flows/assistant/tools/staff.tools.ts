@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { parseWorkHours } from '../../../domain/staff/staff.rules.js';
-import { AssistantCalendarReads } from '../assistant-calendar-reads.service.js';
-import { fuzzySearchByName, readTool } from '../assistant-tool.tools.js';
-import type { AssistantToolSet } from '../assistant-tool.rules.js';
+import { AssistantCalendarReads } from '../reads/calendar-reads.service.js';
+import { fuzzySearchByName, readTool } from '../agent/tool.tools.js';
+import type { AssistantToolSet } from '../agent/tool.rules.js';
 
 const ROLE_LABELS: Record<string, string> = {
   owner: 'בעלים',

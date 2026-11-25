@@ -1,4 +1,4 @@
-import type { CustomerLifecycle } from '../../domain/customers/lifecycle/lifecycle.rules.js';
+import type { CustomerLifecycle } from '../../../domain/customers/lifecycle/lifecycle.rules.js';
 
 /** Hebrew labels the assistant says to staff (the Companion keeps its own copies for its screens). */
 export const CUSTOMER_LIFECYCLE_LABELS: Record<CustomerLifecycle, string> = {

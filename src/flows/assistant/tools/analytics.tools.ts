@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { AssistantMoneyReads } from '../assistant-money-reads.service.js';
-import { readTool } from '../assistant-tool.tools.js';
-import type { AssistantToolSet } from '../assistant-tool.rules.js';
+import { AssistantMoneyReads } from '../reads/money-reads.service.js';
+import { readTool } from '../agent/tool.tools.js';
+import type { AssistantToolSet } from '../agent/tool.rules.js';
 
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 

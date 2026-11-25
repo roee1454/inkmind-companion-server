@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import type { ConversationState } from '../../generated/prisma/enums.js';
-import type { Conversation, Prisma } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
+import type { ConversationState } from '../../../generated/prisma/enums.js';
+import type { Conversation, Prisma } from '../../../generated/prisma/client.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 
 /** What the conversation tools read: WhatsApp chats, their messages and who is waiting. */
 @Injectable()

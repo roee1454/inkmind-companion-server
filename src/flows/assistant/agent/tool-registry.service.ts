@@ -1,20 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import type { Tool } from 'ai';
-import type { AuthUser } from '../../platform/common/auth/auth-user.js';
-import type {
-  AssistantToolContext,
-  AssistantToolSet,
-} from './assistant-tool.rules.js';
-import { AnalyticsAssistantTools } from './tools/analytics.tools.js';
-import { CalendarAssistantTools } from './tools/calendar.tools.js';
-import { CalendarReadAssistantTools } from './tools/calendar-read.tools.js';
-import { ConversationReadAssistantTools } from './tools/conversation-read.tools.js';
-import { CustomersAssistantTools } from './tools/customers.tools.js';
-import { MessagingAssistantTools } from './tools/messaging.tools.js';
-import { PaymentsAssistantTools } from './tools/payments.tools.js';
-import { ProjectsAssistantTools } from './tools/projects.tools.js';
-import { StaffAssistantTools } from './tools/staff.tools.js';
-import { WaitlistAssistantTools } from './tools/waitlist.tools.js';
+import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
+import type { AssistantToolContext, AssistantToolSet } from './tool.rules.js';
+import { AnalyticsAssistantTools } from '../tools/analytics.tools.js';
+import { CalendarAssistantTools } from '../tools/calendar/calendar.tools.js';
+import { CalendarReadAssistantTools } from '../tools/calendar/calendar-read.tools.js';
+import { ConversationReadAssistantTools } from '../tools/conversation-read.tools.js';
+import { CustomersAssistantTools } from '../tools/customers.tools.js';
+import { MessagingAssistantTools } from '../tools/messaging.tools.js';
+import { PaymentsAssistantTools } from '../tools/payments.tools.js';
+import { ProjectsAssistantTools } from '../tools/projects.tools.js';
+import { StaffAssistantTools } from '../tools/staff.tools.js';
+import { WaitlistAssistantTools } from '../tools/waitlist.tools.js';
 
 /**
  * Every tool the assistant has, and the single chokepoint for approval: nothing else decides whether

@@ -4,13 +4,13 @@ import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
 import {
   AssistantMessageSender,
   NO_PHONE,
-} from '../assistant-message-sender.service.js';
-import { AssistantCustomerReads } from '../assistant-customer-reads.service.js';
-import { writeTool } from '../assistant-tool.tools.js';
+} from '../actions/message-sender.service.js';
+import { AssistantCustomerReads } from '../reads/customer-reads.service.js';
+import { writeTool } from '../agent/tool.tools.js';
 import type {
   AssistantToolContext,
   AssistantToolSet,
-} from '../assistant-tool.rules.js';
+} from '../agent/tool.rules.js';
 import type { McpActionDiff } from '../assistant.rules.js';
 
 /** Outbound WhatsApp from the assistant: every send is proposed first and only goes out on approval. */

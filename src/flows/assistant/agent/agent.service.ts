@@ -1,27 +1,27 @@
 import { Injectable } from '@nestjs/common';
 import { generateText, stepCountIs } from 'ai';
 import type { ModelMessage } from 'ai';
-import type { AuthUser } from '../../platform/common/auth/auth-user.js';
-import { KeyedLock } from '../../platform/common/concurrency/keyed-lock.js';
-import { domainError } from '../../platform/common/errors/domain-error.js';
-import type { Prisma } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { coalesceHistory } from '../../integrations/anthropic/coalesce-history.js';
+import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
+import { KeyedLock } from '../../../platform/common/concurrency/keyed-lock.js';
+import { domainError } from '../../../platform/common/errors/domain-error.js';
+import type { Prisma } from '../../../generated/prisma/client.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { coalesceHistory } from '../../../integrations/anthropic/coalesce-history.js';
 import {
   SYSTEM_AI_MAX_TOKENS,
   SYSTEM_AI_MODEL,
-} from '../../integrations/anthropic/defaults.js';
-import { buildGenerationParams } from '../../integrations/anthropic/generation-params.js';
-import { ModelProvider } from '../../integrations/anthropic/model-provider.client.js';
-import { SettingsService } from '../../domain/settings/settings.service.js';
-import { AssistantCalendarReads } from './assistant-calendar-reads.service.js';
-import { AssistantActionStore } from './assistant-action-store.service.js';
-import { toMessageDto } from './assistant.mapper.js';
-import { buildAssistantSystemPrompt } from './assistant-prompts.rules.js';
-import { AssistantToolRegistry } from './assistant-tool-registry.service.js';
-import type { AssistantProposal } from './assistant-tool.rules.js';
-import type { McpActionDto, McpMessageDto } from './assistant.dto.js';
-import type { JsonValue, McpToolCallSummary } from './assistant.rules.js';
+} from '../../../integrations/anthropic/defaults.js';
+import { buildGenerationParams } from '../../../integrations/anthropic/generation-params.js';
+import { ModelProvider } from '../../../integrations/anthropic/model-provider.client.js';
+import { SettingsService } from '../../../domain/settings/settings.service.js';
+import { AssistantCalendarReads } from '../reads/calendar-reads.service.js';
+import { AssistantActionStore } from '../actions/action-store.service.js';
+import { toMessageDto } from '../assistant.mapper.js';
+import { buildAssistantSystemPrompt } from './prompts.rules.js';
+import { AssistantToolRegistry } from './tool-registry.service.js';
+import type { AssistantProposal } from './tool.rules.js';
+import type { McpActionDto, McpMessageDto } from '../assistant.dto.js';
+import type { JsonValue, McpToolCallSummary } from '../assistant.rules.js';
 
 const HISTORY_LIMIT = 20;
 const MAX_TOOL_STEPS = 6;

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { CustomerLifecycleService } from '../../domain/customers/lifecycle/lifecycle.service.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { CustomerLifecycleService } from '../../../domain/customers/lifecycle/lifecycle.service.js';
 
 /** What the customer and project tools read about one person: the file on them, and their projects. */
 @Injectable()

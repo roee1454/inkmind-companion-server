@@ -5,9 +5,9 @@ import {
   attentionLabel,
   conversationStateLabel,
 } from '../../../domain/conversations/staff-attention/staff-attention.rules.js';
-import { AssistantConversationReads } from '../assistant-conversation-reads.service.js';
-import { readTool } from '../assistant-tool.tools.js';
-import type { AssistantToolSet } from '../assistant-tool.rules.js';
+import { AssistantConversationReads } from '../reads/conversation-reads.service.js';
+import { readTool } from '../agent/tool.tools.js';
+import type { AssistantToolSet } from '../agent/tool.rules.js';
 
 /** Reading WhatsApp conversations: what was said, who is waiting, and whether the 24 h window is open. */
 @Injectable()

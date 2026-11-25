@@ -7,16 +7,16 @@ import { WaitlistStatus } from '../../../generated/prisma/enums.js';
 import {
   AssistantMessageSender,
   NO_PHONE,
-} from '../assistant-message-sender.service.js';
-import { AssistantCustomerReads } from '../assistant-customer-reads.service.js';
-import { readTool, writeTool } from '../assistant-tool.tools.js';
+} from '../actions/message-sender.service.js';
+import { AssistantCustomerReads } from '../reads/customer-reads.service.js';
+import { readTool, writeTool } from '../agent/tool.tools.js';
 import type {
   AssistantToolContext,
   AssistantToolSet,
-} from '../assistant-tool.rules.js';
+} from '../agent/tool.rules.js';
 import type { McpActionDiff } from '../assistant.rules.js';
 import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
-import { WaitlistMatcherService } from '../waitlist-matcher.service.js';
+import { WaitlistMatcherService } from './waitlist-matcher.service.js';
 import { ActiveAppointmentService } from '../../../domain/appointments/active-appointment.service.js';
 
 const WAITLIST_STATUS_LABELS: Record<string, string> = {

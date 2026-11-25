@@ -376,7 +376,7 @@ describe('Assistant projects, messaging and approval routing (e2e)', () => {
 
     it('every tool the prompt names exists', async () => {
       const { buildAssistantSystemPrompt } =
-        await import('../src/flows/assistant/assistant-prompts.rules.js');
+        await import('../src/flows/assistant/agent/prompts.rules.js');
       const { registry, actor } = assistantFor(t, owner);
       const names = new Set([
         ...Object.keys(registry.build({ actor, proposals: [] })),

@@ -1,19 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { toYmd } from '../../../platform/common/time/date-utils.js';
+import { toYmd } from '../../../../platform/common/time/date-utils.js';
 import {
   minutesToTimeString,
   timeStringToMinutes,
-} from '../../../platform/common/time/time-intervals.js';
-import { parseWorkHours } from '../../../domain/staff/staff.rules.js';
-import { AssistantCalendarReads } from '../assistant-calendar-reads.service.js';
-import { readTool } from '../assistant-tool.tools.js';
-import type { AssistantToolSet } from '../assistant-tool.rules.js';
+} from '../../../../platform/common/time/time-intervals.js';
+import { parseWorkHours } from '../../../../domain/staff/staff.rules.js';
+import { AssistantCalendarReads } from '../../reads/calendar-reads.service.js';
+import { readTool } from '../../agent/tool.tools.js';
+import type { AssistantToolSet } from '../../agent/tool.rules.js';
 import {
   APPOINTMENT_STATUS_LABELS,
   KIND_LABELS,
-} from '../assistant-labels.rules.js';
-import { AppointmentAvailabilityService } from '../../../domain/appointments/availability/availability.service.js';
+} from '../../agent/labels.rules.js';
+import { AppointmentAvailabilityService } from '../../../../domain/appointments/availability/availability.service.js';
 
 const DAY_NAMES = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);

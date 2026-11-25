@@ -1,7 +1,7 @@
-import type { Appointment } from '../../../generated/prisma/client.js';
-import { toYmd } from '../../../platform/common/time/date-utils.js';
-import { minutesToTimeString } from '../../../platform/common/time/time-intervals.js';
-import type { McpActionDiff } from '../assistant.rules.js';
+import type { Appointment } from '../../../../generated/prisma/client.js';
+import { toYmd } from '../../../../platform/common/time/date-utils.js';
+import { minutesToTimeString } from '../../../../platform/common/time/time-intervals.js';
+import type { McpActionDiff } from '../../assistant.rules.js';
 
 export const EXCEPTION_DIFF_ROW = {
   label: 'שימו לב',

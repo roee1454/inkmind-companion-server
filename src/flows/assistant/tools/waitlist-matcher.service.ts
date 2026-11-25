@@ -1,12 +1,12 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { toYmd } from '../../platform/common/time/date-utils.js';
-import { minutesToTimeString } from '../../platform/common/time/time-intervals.js';
-import { WaitlistService } from '../../domain/waitlist/waitlist.service.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { EventBus } from '../../platform/events/event-bus.service.js';
-import { AssistantActionStore } from './assistant-action-store.service.js';
-import type { McpActionDiff } from './assistant.rules.js';
-import { AppointmentAvailabilityService } from '../../domain/appointments/availability/availability.service.js';
+import { toYmd } from '../../../platform/common/time/date-utils.js';
+import { minutesToTimeString } from '../../../platform/common/time/time-intervals.js';
+import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { EventBus } from '../../../platform/events/event-bus.service.js';
+import { AssistantActionStore } from '../actions/action-store.service.js';
+import type { McpActionDiff } from '../assistant.rules.js';
+import { AppointmentAvailabilityService } from '../../../domain/appointments/availability/availability.service.js';
 
 export interface FreedAppointment {
   id: string;
