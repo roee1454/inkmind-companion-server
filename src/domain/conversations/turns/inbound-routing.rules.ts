@@ -1,7 +1,7 @@
 import type {
   AppointmentKind,
   ConversationState,
-} from '../../generated/prisma/enums.js';
+} from '../../../generated/prisma/enums.js';
 
 /**
  * What an incoming customer message does to a conversation that finished its last booking,

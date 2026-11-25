@@ -2,10 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import type {
   Appointment,
   Conversation,
-} from '../../generated/prisma/client.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { ConversationStateService } from './conversation-state.service.js';
-import type { StateActor } from './conversation-state.rules.js';
+} from '../../../generated/prisma/client.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { ConversationStateService } from './state.service.js';
+import type { StateActor } from './state.rules.js';
 
 /**
  * Where the conversation goes once an appointment is over: a finished consultation reopens booking

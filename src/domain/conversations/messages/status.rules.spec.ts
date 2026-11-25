@@ -1,4 +1,4 @@
-import { STATUS_RANK, advancesStatus } from './message-status.rules.js';
+import { STATUS_RANK, advancesStatus } from './status.rules.js';
 
 describe('status ranking', () => {
   it('lets a failure outrank every later delivery status', () => {

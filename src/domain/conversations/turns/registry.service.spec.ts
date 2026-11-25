@@ -1,6 +1,6 @@
-import { DebounceScheduler } from '../../platform/common/concurrency/debounce-scheduler.js';
-import { BotTurnScheduler } from './turn-registry.service.js';
-import { TurnRegistry } from './turn-registry.service.js';
+import { DebounceScheduler } from '../../../platform/common/concurrency/debounce-scheduler.js';
+import { BotTurnScheduler } from './registry.service.js';
+import { TurnRegistry } from './registry.service.js';
 
 const botTurnScheduler: DebounceScheduler = new BotTurnScheduler();
 const cancellation = new TurnRegistry(botTurnScheduler);

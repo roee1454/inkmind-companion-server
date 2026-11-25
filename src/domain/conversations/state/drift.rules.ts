@@ -1,5 +1,5 @@
-import type { ConversationState } from '../../generated/prisma/enums.js';
-import type { InboundFacts } from './inbound-routing.rules.js';
+import type { ConversationState } from '../../../generated/prisma/enums.js';
+import type { InboundFacts } from '../turns/inbound-routing.rules.js';
 
 /**
  * A conversation whose dialogue state contradicts the facts — a hold deleted by staff in the

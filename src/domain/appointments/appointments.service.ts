@@ -21,8 +21,8 @@ import { EventsService } from '../../platform/events/events.service.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { SettingsService } from '../settings/settings.service.js';
-import { ConversationAdvanceService } from '../conversations/conversation-advance.service.js';
-import { ConversationReconciler } from '../conversations/conversation-reconciler.service.js';
+import { ConversationAdvanceService } from '../conversations/state/advance.service.js';
+import { ConversationReconciler } from '../conversations/state/reconciler.service.js';
 import {
   buildProjectContext,
   toAppointmentDto,

@@ -9,11 +9,11 @@ import type {
   ConversationState,
 } from '../../generated/prisma/enums.js';
 import { minutesToTime, toYmd } from '../../platform/common/time/date-utils.js';
-import { toConversationState } from '../../domain/conversations/conversation-state.rules.js';
+import { toConversationState } from '../../domain/conversations/state/state.rules.js';
 import {
   extractCleanStaffInstruction,
   isVerifiedStaffInstruction,
-} from '../../domain/conversations/staff-instruction.rules.js';
+} from '../../domain/conversations/staff-attention/staff-instruction.rules.js';
 import { isHealthDeclarationValid } from '../../domain/customers/health-declaration.rules.js';
 import {
   applyAnthropicCaching,

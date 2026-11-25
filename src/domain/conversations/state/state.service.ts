@@ -1,17 +1,17 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { domainError } from '../../platform/common/errors/domain-error.js';
-import type { Prisma } from '../../generated/prisma/client.js';
-import type { ConversationState } from '../../generated/prisma/enums.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { recordTransition } from '../../platform/history/history.js';
-import { conversationLink } from '../notifications/notifications.rules.js';
-import { NotificationsService } from '../notifications/notifications.service.js';
+import { domainError } from '../../../platform/common/errors/domain-error.js';
+import type { Prisma } from '../../../generated/prisma/client.js';
+import type { ConversationState } from '../../../generated/prisma/enums.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { recordTransition } from '../../../platform/history/history.js';
+import { conversationLink } from '../../notifications/notifications.rules.js';
+import { NotificationsService } from '../../notifications/notifications.service.js';
 import {
   canTransition,
   toConversationState,
   TRANSITIONS,
   type StateActor,
-} from './conversation-state.rules.js';
+} from './state.rules.js';
 
 export interface TransitionOptions {
   actor: StateActor;

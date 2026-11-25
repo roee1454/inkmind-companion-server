@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { WhatsAppClient } from '../../integrations/whatsapp/whatsapp.client.js';
 import { ConversationsService } from '../../domain/conversations/conversations.service.js';
-import { MessagesService } from '../../domain/conversations/messages.service.js';
+import { MessagesService } from '../../domain/conversations/messages/messages.service.js';
 import { mayStillSend } from './bot-turn.rules.js';
 import type { BotToolsContext } from './bot-tools.service.js';
 

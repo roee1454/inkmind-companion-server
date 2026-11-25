@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConversationsService } from '../../domain/conversations/conversations.service.js';
-import { TurnRegistry } from '../../domain/conversations/turn-registry.service.js';
+import { TurnRegistry } from '../../domain/conversations/turns/registry.service.js';
 import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
 import { SYSTEM_AI_MODEL } from '../../integrations/anthropic/defaults.js';
 import { BotGeneration } from './bot-generation.service.js';

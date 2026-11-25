@@ -7,8 +7,8 @@ import { domainError } from '../../platform/common/errors/domain-error.js';
 import { EventsService } from '../../platform/events/events.service.js';
 import { attribution } from '../../platform/history/attribution.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { ConversationAdvanceService } from '../conversations/conversation-advance.service.js';
-import { ConversationReconciler } from '../conversations/conversation-reconciler.service.js';
+import { ConversationAdvanceService } from '../conversations/state/advance.service.js';
+import { ConversationReconciler } from '../conversations/state/reconciler.service.js';
 import { DepositLedgerService } from '../payments/deposit-ledger.service.js';
 import type {
   CloseSessionDto,

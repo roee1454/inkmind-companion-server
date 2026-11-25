@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { SettingsService } from '../src/domain/settings/settings.service.js';
-import { BotTurnScheduler } from '../src/domain/conversations/turn-registry.service.js';
+import { BotTurnScheduler } from '../src/domain/conversations/turns/registry.service.js';
 import {
   makeConversation,
   makeCustomer,

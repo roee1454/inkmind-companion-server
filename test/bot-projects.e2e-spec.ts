@@ -364,7 +364,7 @@ describe('Bot bookings inside projects (e2e)', () => {
         project.id,
       );
       const { ConversationStateService } =
-        await import('../src/domain/conversations/conversation-state.service.js');
+        await import('../src/domain/conversations/state/state.service.js');
       await t.app
         .get(ConversationStateService)
         .transition(conv.id, 'COMPLETED', { actor: 'system', reason: 'test' });

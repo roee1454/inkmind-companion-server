@@ -4,7 +4,7 @@ import { ConversationState } from '../../../generated/prisma/enums.js';
 import {
   attentionLabel,
   conversationStateLabel,
-} from '../../../domain/conversations/staff-attention.rules.js';
+} from '../../../domain/conversations/staff-attention/staff-attention.rules.js';
 import { AssistantConversationReads } from '../assistant-conversation-reads.service.js';
 import { readTool } from '../assistant-tool.tools.js';
 import type { AssistantToolSet } from '../assistant-tool.rules.js';

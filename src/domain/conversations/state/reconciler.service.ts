@@ -1,19 +1,19 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { Conversation } from '../../generated/prisma/client.js';
-import type { ConversationState } from '../../generated/prisma/enums.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { conversationStateLabel } from './staff-attention.rules.js';
-import { conversationLink } from '../notifications/notifications.rules.js';
-import { NotificationsService } from '../notifications/notifications.service.js';
-import { ConversationFactsLoader } from './conversation-facts.loader.js';
-import { toConversationState } from './conversation-state.rules.js';
-import { ConversationStateService } from './conversation-state.service.js';
+import type { Conversation } from '../../../generated/prisma/client.js';
+import type { ConversationState } from '../../../generated/prisma/enums.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { conversationStateLabel } from '../staff-attention/staff-attention.rules.js';
+import { conversationLink } from '../../notifications/notifications.rules.js';
+import { NotificationsService } from '../../notifications/notifications.service.js';
+import { ConversationFactsLoader } from '../conversation-facts.loader.js';
+import { toConversationState } from './state.rules.js';
+import { ConversationStateService } from './state.service.js';
 import {
   RECONCILED_STATES,
   detectStateDrift,
   type DriftCorrection,
   type DriftFacts,
-} from './state-drift.rules.js';
+} from './drift.rules.js';
 
 /** One conversation to correct, as the lifecycle tick plans it (see state-drift.rules.ts). */
 export interface ReconcileAction extends DriftCorrection {

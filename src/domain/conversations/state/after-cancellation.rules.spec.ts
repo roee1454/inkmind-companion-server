@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { stateAfterCancellation } from './after-cancellation.rules.js';
-import { canTransition } from './conversation-state.rules.js';
+import { canTransition } from './state.rules.js';
 
 describe('stateAfterCancellation', () => {
   it('sends a flow whose own hold was cancelled back to collecting details', () => {

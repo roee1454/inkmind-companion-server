@@ -1,11 +1,11 @@
-import { domainError } from '../../platform/common/errors/domain-error.js';
-import { advancesStatus } from './message-status.rules.js';
+import { domainError } from '../../../platform/common/errors/domain-error.js';
+import { advancesStatus } from './status.rules.js';
 import { Injectable } from '@nestjs/common';
-import type { Message, Prisma } from '../../generated/prisma/client.js';
-import { EventsService } from '../../platform/events/events.service.js';
-import { isUniqueViolation } from '../../platform/prisma/prisma-errors.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { previewOf } from './conversation-preview.rules.js';
+import type { Message, Prisma } from '../../../generated/prisma/client.js';
+import { EventsService } from '../../../platform/events/events.service.js';
+import { isUniqueViolation } from '../../../platform/prisma/prisma-errors.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { previewOf } from '../conversation-preview.rules.js';
 
 /** Where a stored media file is served (a stable, authenticated link; the file itself sits in private storage). */
 export const messageMediaPath = (messageId: string) =>

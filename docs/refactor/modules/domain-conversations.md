@@ -59,3 +59,15 @@ BC-001, BC-004, BC-005, BC-008
 - `messageMediaPath` moved into `messages.service.ts`; `message-media.controller` no longer uses Prisma.
 - `kindOf` now lives here (`appointment-kind.rules.ts`), so `conversations` no longer imports the appointment mapper. It is temporary: BC-001 (step 5) deletes `Appointment.type` and this file.
 - The 28 writes into `Conversation` and `Message` from other modules are not converted yet. They are in files of the flows and of `appointments`, and each moves in its own step; the owner methods are added then.
+
+## Layout
+
+Files are grouped by concept; the root keeps the module and the conversation's own files.
+
+```
+conversations/        module, service, controller, dto, preview.rules, facts.loader
+  state/              state.service, state.rules, advance.service, reconciler.service, drift.rules, after-cancellation.rules
+  messages/           messages.service, status.rules, media.controller
+  turns/              registry.service, inbound-routing.rules
+  staff-attention/    staff-attention.rules, staff-instruction.rules
+```

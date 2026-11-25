@@ -8,7 +8,7 @@ import { ConversationsService } from '../conversations/conversations.service.js'
 import {
   MessagesService,
   messageMediaPath,
-} from '../conversations/messages.service.js';
+} from '../conversations/messages/messages.service.js';
 import { InquiryProjectService } from '../projects/inquiry-project.service.js';
 import { ActiveAppointmentService } from './active-appointment.service.js';
 import { AppointmentAvailabilityService } from './appointment-availability.service.js';

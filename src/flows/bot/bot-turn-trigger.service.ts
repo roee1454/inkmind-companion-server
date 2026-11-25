@@ -5,7 +5,7 @@ import { ConversationsService } from '../../domain/conversations/conversations.s
 import {
   BotTurnScheduler,
   TurnRegistry,
-} from '../../domain/conversations/turn-registry.service.js';
+} from '../../domain/conversations/turns/registry.service.js';
 import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
 import { ConversationTurnQueue } from './bot-turn.queue.js';
 import { INBOUND_MESSAGE_DEBOUNCE_MS } from './bot-turn.rules.js';

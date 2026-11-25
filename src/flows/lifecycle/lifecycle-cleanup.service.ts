@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { ConversationState } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
-import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
+import { ConversationStateService } from '../../domain/conversations/state/state.service.js';
 import { NotificationsService } from '../../domain/notifications/notifications.service.js';
 import { ProjectsService } from '../../domain/projects/projects.service.js';
 import type { ProjectPolicy } from '../../domain/settings/project-policy/project-policy.rules.js';

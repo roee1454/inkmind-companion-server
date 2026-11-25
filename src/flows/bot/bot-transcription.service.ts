@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SpeechToText } from '../../integrations/audio/groq-whisper.service.js';
-import { MessagesService } from '../../domain/conversations/messages.service.js';
+import { MessagesService } from '../../domain/conversations/messages/messages.service.js';
 import { ObjectStorage } from '../../platform/storage/object-storage.js';
 import { BotConversationReads } from './bot-conversation-reads.service.js';
 

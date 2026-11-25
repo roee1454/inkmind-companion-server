@@ -7,7 +7,7 @@ import { AppointmentsService } from '../../domain/appointments/appointments.serv
 import {
   MessagesService,
   messageMediaPath,
-} from '../../domain/conversations/messages.service.js';
+} from '../../domain/conversations/messages/messages.service.js';
 import { CustomerHealthService } from '../../domain/customers/customer-health.service.js';
 import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
 import { extensionFor } from './inbound-media.rules.js';

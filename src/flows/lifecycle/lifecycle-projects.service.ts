@@ -3,8 +3,8 @@ import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import {
   canTransition,
   toConversationState,
-} from '../../domain/conversations/conversation-state.rules.js';
-import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
+} from '../../domain/conversations/state/state.rules.js';
+import { ConversationStateService } from '../../domain/conversations/state/state.service.js';
 import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
 import type { ProjectPolicy } from '../../domain/settings/project-policy/project-policy.rules.js';
 import { ProjectPolicyService } from '../../domain/settings/project-policy/project-policy.service.js';

@@ -9,9 +9,9 @@ import type {
 import type { Customer } from '../../generated/prisma/client.js';
 import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
 import { ConversationsService } from '../../domain/conversations/conversations.service.js';
-import { advancesStatus } from '../../domain/conversations/message-status.rules.js';
-import { MessagesService } from '../../domain/conversations/messages.service.js';
-import { hasStaffActionButtons } from '../../domain/conversations/staff-attention.rules.js';
+import { advancesStatus } from '../../domain/conversations/messages/status.rules.js';
+import { MessagesService } from '../../domain/conversations/messages/messages.service.js';
+import { hasStaffActionButtons } from '../../domain/conversations/staff-attention/staff-attention.rules.js';
 import { CustomerIntakeService } from '../../domain/customers/customer-intake.service.js';
 import { NotificationsService } from '../../domain/notifications/notifications.service.js';
 import { SettingsService } from '../../domain/settings/settings.service.js';

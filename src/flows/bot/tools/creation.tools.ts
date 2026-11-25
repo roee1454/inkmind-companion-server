@@ -10,7 +10,7 @@ import {
   type BookingScope,
   type TouchUpTerms,
 } from '../booking-scope.rules.js';
-import { canTransition } from '../../../domain/conversations/conversation-state.rules.js';
+import { canTransition } from '../../../domain/conversations/state/state.rules.js';
 import { conversationLink } from '../../../domain/notifications/notifications.rules.js';
 import {
   sendDeterministicMessage,

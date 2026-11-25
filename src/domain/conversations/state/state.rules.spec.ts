@@ -2,8 +2,8 @@ import {
   canTransition,
   toConversationState,
   TRANSITIONS,
-} from './conversation-state.rules.js';
-import type { ConversationState } from '../../generated/prisma/enums.js';
+} from './state.rules.js';
+import type { ConversationState } from '../../../generated/prisma/enums.js';
 
 describe('TRANSITIONS table', () => {
   it('covers every conversation state', () => {

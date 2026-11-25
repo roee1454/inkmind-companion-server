@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   MessagesService,
   messageMediaPath,
-} from '../../domain/conversations/messages.service.js';
+} from '../../domain/conversations/messages/messages.service.js';
 import { toYmd, minutesToTime } from '../../platform/common/time/date-utils.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { Appointment } from '../../generated/prisma/client.js';

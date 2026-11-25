@@ -1,6 +1,6 @@
 import type { Conversation, Message } from '../../generated/prisma/client.js';
 import type { ConversationState } from '../../generated/prisma/enums.js';
-import { toConversationState } from '../../domain/conversations/conversation-state.rules.js';
+import { toConversationState } from '../../domain/conversations/state/state.rules.js';
 
 /**
  * Quiet time after a customer's last message before the bot answers, so a burst (several lines, a few

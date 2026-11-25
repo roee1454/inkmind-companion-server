@@ -1,13 +1,13 @@
 import { Module } from '@nestjs/common';
-import { ConversationAdvanceService } from './conversation-advance.service.js';
+import { ConversationAdvanceService } from './state/advance.service.js';
 import { ConversationFactsLoader } from './conversation-facts.loader.js';
-import { ConversationReconciler } from './conversation-reconciler.service.js';
-import { ConversationStateService } from './conversation-state.service.js';
+import { ConversationReconciler } from './state/reconciler.service.js';
+import { ConversationStateService } from './state/state.service.js';
 import { ConversationsController } from './conversations.controller.js';
 import { ConversationsService } from './conversations.service.js';
-import { MessageMediaController } from './message-media.controller.js';
-import { MessagesService } from './messages.service.js';
-import { BotTurnScheduler, TurnRegistry } from './turn-registry.service.js';
+import { MessageMediaController } from './messages/media.controller.js';
+import { MessagesService } from './messages/messages.service.js';
+import { BotTurnScheduler, TurnRegistry } from './turns/registry.service.js';
 
 const SHARED = [
   ConversationsService,

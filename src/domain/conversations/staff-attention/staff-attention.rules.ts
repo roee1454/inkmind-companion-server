@@ -1,7 +1,7 @@
 /**
  * Canonical Hebrew labels for the bot's dialogue states and staff call reasons, and who has to act.
  */
-import type { ConversationState } from '../../generated/prisma/enums.js';
+import type { ConversationState } from '../../../generated/prisma/enums.js';
 
 /** The bot's dialogue state (conversations.state), as staff read it. */
 export const CONVERSATION_STATE_LABELS: Record<ConversationState, string> = {

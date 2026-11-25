@@ -3,8 +3,8 @@ import type { ConversationState } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { AppointmentWriter } from '../../domain/appointments/appointment-writer.service.js';
 import { attribution } from '../../platform/history/attribution.js';
-import { ConversationAdvanceService } from '../../domain/conversations/conversation-advance.service.js';
-import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
+import { ConversationAdvanceService } from '../../domain/conversations/state/advance.service.js';
+import { ConversationStateService } from '../../domain/conversations/state/state.service.js';
 import { LifecycleQueue } from './lifecycle-message.queue.js';
 import {
   effect,

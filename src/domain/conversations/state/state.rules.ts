@@ -1,4 +1,4 @@
-import type { ConversationState } from '../../generated/prisma/enums.js';
+import type { ConversationState } from '../../../generated/prisma/enums.js';
 
 /**
  * The booking-funnel table: which `state` a conversation may move to from each state. The `status`

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { toYmd } from '../../../platform/common/time/date-utils.js';
 import { attribution } from '../../../platform/history/attribution.js';
-import { canTransition } from '../../../domain/conversations/conversation-state.rules.js';
+import { canTransition } from '../../../domain/conversations/state/state.rules.js';
 import { DETERMINISTIC_TEMPLATES } from '../../../domain/whatsapp/customer-text.rules.js';
 import { isHoldReadyToConfirm } from '../fact-guards.rules.js';
 import {

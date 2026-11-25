@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { detectStateDrift, DRIFT_GRACE_MINUTES } from './state-drift.rules.js';
-import type { DriftFacts } from './state-drift.rules.js';
-import { canTransition } from './conversation-state.rules.js';
-import type { ConversationState } from '../../generated/prisma/enums.js';
+import { detectStateDrift, DRIFT_GRACE_MINUTES } from './drift.rules.js';
+import type { DriftFacts } from './drift.rules.js';
+import { canTransition } from './state.rules.js';
+import type { ConversationState } from '../../../generated/prisma/enums.js';
 
 const now = new Date('2026-09-25T12:00:00Z');
 const tomorrow = '2026-09-26T12:00:00Z';

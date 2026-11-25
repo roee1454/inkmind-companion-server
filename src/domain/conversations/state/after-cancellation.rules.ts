@@ -1,4 +1,4 @@
-import type { ConversationState } from '../../generated/prisma/enums.js';
+import type { ConversationState } from '../../../generated/prisma/enums.js';
 
 /** A booking flow waiting on its own hold: pricing, health notice, payment, final confirmation. */
 const HOLD_FLOW_STATES: ConversationState[] = [

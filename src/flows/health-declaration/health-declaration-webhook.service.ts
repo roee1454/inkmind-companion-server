@@ -8,9 +8,9 @@ import type {
 import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
 import { AppointmentWriter } from '../../domain/appointments/appointment-writer.service.js';
 import { AppointmentsService } from '../../domain/appointments/appointments.service.js';
-import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
+import { ConversationStateService } from '../../domain/conversations/state/state.service.js';
 import { ConversationsService } from '../../domain/conversations/conversations.service.js';
-import { TurnRegistry } from '../../domain/conversations/turn-registry.service.js';
+import { TurnRegistry } from '../../domain/conversations/turns/registry.service.js';
 import { CustomerHealthService } from '../../domain/customers/customer-health.service.js';
 import { conversationLink } from '../../domain/notifications/notifications.rules.js';
 import { NotificationsService } from '../../domain/notifications/notifications.service.js';

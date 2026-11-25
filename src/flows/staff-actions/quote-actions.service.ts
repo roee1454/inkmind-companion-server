@@ -10,12 +10,12 @@ import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { attribution } from '../../platform/history/attribution.js';
 import { AppointmentWriter } from '../../domain/appointments/appointment-writer.service.js';
 import { buildPriceQuoteMessages } from '../../domain/appointments/price-quote.rules.js';
-import { TurnRegistry } from '../../domain/conversations/turn-registry.service.js';
+import { TurnRegistry } from '../../domain/conversations/turns/registry.service.js';
 import {
   canTransition,
   toConversationState,
-} from '../../domain/conversations/conversation-state.rules.js';
-import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
+} from '../../domain/conversations/state/state.rules.js';
+import { ConversationStateService } from '../../domain/conversations/state/state.service.js';
 import { isHealthDeclarationValid } from '../../domain/customers/health-declaration.rules.js';
 import { ProjectsService } from '../../domain/projects/projects.service.js';
 import { customerCancellationPolicyText } from '../../domain/settings/policy/cancellation-policy.rules.js';

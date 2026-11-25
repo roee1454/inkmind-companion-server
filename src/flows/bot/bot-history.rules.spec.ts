@@ -11,7 +11,7 @@ import {
   isVerifiedStaffInstruction,
   extractCleanStaffInstruction,
   STAFF_INSTRUCTION_SECRET_MARKER,
-} from '../../domain/conversations/staff-instruction.rules.js';
+} from '../../domain/conversations/staff-attention/staff-instruction.rules.js';
 import { formatDurationHebrew } from '../../platform/common/time/date-utils.js';
 import type { ModelMessage } from 'ai';
 

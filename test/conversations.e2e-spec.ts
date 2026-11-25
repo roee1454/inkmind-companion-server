@@ -1,6 +1,6 @@
 import { EventsService } from '../src/platform/events/events.service.js';
 import type { DomainEvent } from '../src/platform/events/domain-event.js';
-import { MessagesService } from '../src/domain/conversations/messages.service.js';
+import { MessagesService } from '../src/domain/conversations/messages/messages.service.js';
 import { NotificationsService } from '../src/domain/notifications/notifications.service.js';
 import {
   makeConversation,

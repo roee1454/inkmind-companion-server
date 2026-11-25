@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { toYmd } from '../../../platform/common/time/date-utils.js';
 import { minutesToTimeString } from '../../../platform/common/time/time-intervals.js';
 import { CustomersService } from '../../../domain/customers/customers.service.js';
-import { conversationStateLabel } from '../../../domain/conversations/staff-attention.rules.js';
+import { conversationStateLabel } from '../../../domain/conversations/staff-attention/staff-attention.rules.js';
 import { PROJECT_STAGE_LABELS } from '../../../domain/projects/project-labels.rules.js';
 import { AssistantCustomerReads } from '../assistant-customer-reads.service.js';
 import { readTool, writeTool } from '../assistant-tool.tools.js';

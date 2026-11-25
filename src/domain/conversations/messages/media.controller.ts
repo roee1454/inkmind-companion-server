@@ -1,8 +1,8 @@
 import { Controller, Get, Param, Redirect } from '@nestjs/common';
 import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { domainError } from '../../platform/common/errors/domain-error.js';
-import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
-import { ObjectStorage } from '../../platform/storage/object-storage.js';
+import { domainError } from '../../../platform/common/errors/domain-error.js';
+import { ApiProblems } from '../../../platform/common/http/api-problems.decorator.js';
+import { ObjectStorage } from '../../../platform/storage/object-storage.js';
 import { MessagesService } from './messages.service.js';
 
 /**

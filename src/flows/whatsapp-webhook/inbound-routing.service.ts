@@ -2,13 +2,13 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Prisma, type Conversation } from '../../generated/prisma/client.js';
 import { ConversationsService } from '../../domain/conversations/conversations.service.js';
 import { ConversationFactsLoader } from '../../domain/conversations/conversation-facts.loader.js';
-import { ConversationStateService } from '../../domain/conversations/conversation-state.service.js';
-import { toConversationState } from '../../domain/conversations/conversation-state.rules.js';
+import { ConversationStateService } from '../../domain/conversations/state/state.service.js';
+import { toConversationState } from '../../domain/conversations/state/state.rules.js';
 import {
   resolveInboundRouting,
   type InboundFacts,
   type InboundRouting,
-} from '../../domain/conversations/inbound-routing.rules.js';
+} from '../../domain/conversations/turns/inbound-routing.rules.js';
 
 /**
  * What a customer's message does to a conversation that finished its last booking: loads the facts,

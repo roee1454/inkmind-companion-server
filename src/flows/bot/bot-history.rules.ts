@@ -1,7 +1,7 @@
 import type { ModelMessage } from 'ai';
 import { coalesceHistory } from '../../integrations/anthropic/coalesce-history.js';
 import { STAFF_MESSAGE_TAG } from './prompts/prompts.rules.js';
-import { isVerifiedStaffInstruction } from '../../domain/conversations/staff-instruction.rules.js';
+import { isVerifiedStaffInstruction } from '../../domain/conversations/staff-attention/staff-instruction.rules.js';
 
 const MEDIA_TYPE_LABELS: Partial<Record<string, string>> = {
   image: 'תמונה',

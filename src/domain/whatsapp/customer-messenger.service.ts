@@ -11,7 +11,7 @@ import {
   ERROR_REENGAGEMENT_REQUIRED,
   WhatsAppApiError,
 } from '../../integrations/whatsapp/whatsapp.client.js';
-import { MessagesService } from '../conversations/messages.service.js';
+import { MessagesService } from '../conversations/messages/messages.service.js';
 import { WhatsAppGateway } from './whatsapp.gateway.service.js';
 
 export type ConversationWithCustomer = Conversation & { customer: Customer };

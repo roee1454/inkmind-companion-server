@@ -1,5 +1,5 @@
-import { ConversationAdvanceService } from '../src/domain/conversations/conversation-advance.service.js';
-import { ConversationReconciler } from '../src/domain/conversations/conversation-reconciler.service.js';
+import { ConversationAdvanceService } from '../src/domain/conversations/state/advance.service.js';
+import { ConversationReconciler } from '../src/domain/conversations/state/reconciler.service.js';
 import {
   makeAppointment,
   makeConversation,
