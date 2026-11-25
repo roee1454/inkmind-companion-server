@@ -13,6 +13,7 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
       'Single-tenant tattoo studio CRM: conversations, booking, calendar, payments.',
     )
     .setVersion('1.0.0')
+    .addServer('http://localhost:3000')
     .addBearerAuth()
     .build();
   const document = cleanupOpenApiDoc(SwaggerModule.createDocument(app, config));

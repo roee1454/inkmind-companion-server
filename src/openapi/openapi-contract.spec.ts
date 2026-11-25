@@ -5,6 +5,7 @@ const contract = JSON.parse(
 ) as {
   paths: Record<string, unknown>;
   components: { schemas: Record<string, unknown> };
+  servers: { url: string }[];
 };
 
 describe('openapi.json', () => {
@@ -16,5 +17,9 @@ describe('openapi.json', () => {
   it('lists schemas in alphabetical order for the same reason', () => {
     const schemas = Object.keys(contract.components.schemas);
     expect(schemas).toEqual([...schemas].sort());
+  });
+
+  it('names the local server on port 3000 (paths already carry /v1)', () => {
+    expect(contract.servers).toEqual([{ url: 'http://localhost:3000' }]);
   });
 });
