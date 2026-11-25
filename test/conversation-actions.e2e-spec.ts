@@ -136,6 +136,26 @@ describe('Staff conversation actions (e2e)', () => {
       expect(t.whatsapp.sentText).toHaveLength(0);
     });
 
+    it('clears "waiting for more messages" when a turn is cancelled or staff take over', async () => {
+      const cancelled = await open({
+        status: 'bot_active',
+        botTurnPhase: 'cooldown',
+      });
+      await post(
+        `/conversations/${cancelled.conversation.id}/cancel-bot-turn`,
+      ).expect(200);
+      expect((await reload(cancelled.conversation.id)).botTurnPhase).toBeNull();
+
+      const takenOver = await open({
+        status: 'bot_active',
+        botTurnPhase: 'cooldown',
+      });
+      await post(
+        `/conversations/${takenOver.conversation.id}/take-over`,
+      ).expect(200);
+      expect((await reload(takenOver.conversation.id)).botTurnPhase).toBeNull();
+    });
+
     it('answers 404 for a conversation that is not there', async () => {
       await post('/conversations/nope/take-over').expect(404);
       await post('/conversations/nope/messages', { body: 'x' }).expect(404);

@@ -149,10 +149,11 @@ export class ConversationsService {
     });
   }
 
+  /** Staff answer from here, so no bot turn is waiting: the phase goes with it. */
   async handOffToStaff(conversationId: string): Promise<void> {
     await this.prisma.conversation.update({
       where: { id: conversationId },
-      data: { status: 'staff_handling' },
+      data: { status: 'staff_handling', botTurnPhase: null },
     });
   }
 

@@ -111,8 +111,8 @@ export class ConversationActionsController {
       'Stop a pending or running bot turn, leaving the conversation as it is',
   })
   @ZodResponse({ status: 200, type: OkDto })
-  cancelBotTurn(@Param('id') id: string): OkDto {
-    this.actions.cancelBotTurn(id);
+  async cancelBotTurn(@Param('id') id: string): Promise<OkDto> {
+    await this.actions.cancelBotTurn(id);
     return OK;
   }
 

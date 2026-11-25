@@ -126,8 +126,10 @@ export class ConversationActionsService {
     });
   }
 
-  cancelBotTurn(conversationId: string): void {
+  /** Stops the turn that is waiting or running; the timer and the stored phase end together. */
+  async cancelBotTurn(conversationId: string): Promise<void> {
     this.cancellation.cancelPending(conversationId);
+    await this.conversations.setBotTurnPhase(conversationId, null);
   }
 
   /** Hands the conversation back to the bot, optionally with a staff-only instruction, and optionally runs a turn now. */
