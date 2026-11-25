@@ -36,3 +36,10 @@ None.
 ## Done, and what differs from the plan above
 
 - `devices` is folded in: `devices.module.ts` is deleted, its controller, service and `push.service` live here, and `WebPushClient` is provided by this module.
+
+## Layout
+
+```
+notifications/   module, service, controller, dto, rules, push.service
+  devices/       devices.controller, devices.dto, devices.service
+```

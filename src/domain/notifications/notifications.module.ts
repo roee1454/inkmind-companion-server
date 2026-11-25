@@ -1,7 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { WebPushClient } from '../../integrations/web-push/web-push.client.js';
-import { DevicesController } from './devices.controller.js';
-import { DevicesService } from './devices.service.js';
+import { DevicesController } from './devices/devices.controller.js';
+import { DevicesService } from './devices/devices.service.js';
 import { NotificationsController } from './notifications.controller.js';
 import { NotificationsService } from './notifications.service.js';
 import { PushService } from './push.service.js';

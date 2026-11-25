@@ -1,6 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
-import { PushPlatform } from '../../generated/prisma/enums.js';
+import { PushPlatform } from '../../../generated/prisma/enums.js';
 
 export const registerDeviceSchema = z
   .object({
