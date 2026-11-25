@@ -1,15 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConversationReconciler } from '../../domain/conversations/state/reconciler.service.js';
 import { ProjectPolicyService } from '../../domain/settings/project-policy/project-policy.service.js';
-import { LifecycleAppointmentsService } from './lifecycle-appointments.service.js';
+import { LifecycleAppointmentsService } from './checks/appointments.service.js';
 import {
   effect,
   type LifecyclePlannedAction,
   type LifecycleRunOptions,
 } from './lifecycle-run.rules.js';
-import { LifecycleCleanupService } from './lifecycle-cleanup.service.js';
-import { LifecycleProjectsService } from './lifecycle-projects.service.js';
-import { LifecycleRemindersService } from './lifecycle-reminders.service.js';
+import { LifecycleCleanupService } from './checks/cleanup.service.js';
+import { LifecycleProjectsService } from './checks/projects.service.js';
+import { LifecycleRemindersService } from './checks/reminders.service.js';
 
 export interface LifecycleTickResult {
   reminders3d: number;

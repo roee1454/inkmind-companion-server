@@ -2,10 +2,10 @@ import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
-import type { Env } from '../../platform/config/env.schema.js';
+import type { Env } from '../../../platform/config/env.schema.js';
 
-import type { LifecycleMessageJob } from './lifecycle-job.rules.js';
-import { lifecycleJobId } from './lifecycle-job.rules.js';
+import type { LifecycleMessageJob } from './job.rules.js';
+import { lifecycleJobId } from './job.rules.js';
 
 export const LIFECYCLE_MESSAGE_QUEUE = 'lifecycle-message';
 export const LIFECYCLE_TICK_QUEUE = 'lifecycle-tick';

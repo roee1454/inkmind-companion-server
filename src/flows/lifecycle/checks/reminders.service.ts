@@ -1,15 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { triggerSent } from '../../domain/projects/lifecycle-trigger.rules.js';
-import { ProjectPolicyService } from '../../domain/settings/project-policy/project-policy.service.js';
-import { SettingsService } from '../../domain/settings/settings.service.js';
-import { LifecycleQueue } from './lifecycle-message.queue.js';
-import { healingCheckMessage, whenOf } from './lifecycle-messages.rules.js';
-import { healingCheckDue } from './lifecycle.rules.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { triggerSent } from '../../../domain/projects/lifecycle-trigger.rules.js';
+import { ProjectPolicyService } from '../../../domain/settings/project-policy/project-policy.service.js';
+import { SettingsService } from '../../../domain/settings/settings.service.js';
+import { LifecycleQueue } from '../messages/message.queue.js';
+import { healingCheckMessage, whenOf } from '../messages/messages.rules.js';
+import { healingCheckDue } from '../lifecycle.rules.js';
 import {
   dispatchMessage,
   type LifecycleRunOptions,
-} from './lifecycle-run.rules.js';
+} from '../lifecycle-run.rules.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 

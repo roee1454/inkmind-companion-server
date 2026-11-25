@@ -1,15 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { ConversationState } from '../../generated/prisma/enums.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
-import { ConversationStateService } from '../../domain/conversations/state/state.service.js';
-import { NotificationsService } from '../../domain/notifications/notifications.service.js';
-import { ProjectsService } from '../../domain/projects/projects.service.js';
-import type { ProjectPolicy } from '../../domain/settings/project-policy/project-policy.rules.js';
-import { ProjectPolicyService } from '../../domain/settings/project-policy/project-policy.service.js';
-import { SettingsService } from '../../domain/settings/settings.service.js';
-import { staffDigestDue, staleProjectLost } from './lifecycle.rules.js';
-import { effect, type LifecycleRunOptions } from './lifecycle-run.rules.js';
+import type { ConversationState } from '../../../generated/prisma/enums.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { ActiveAppointmentService } from '../../../domain/appointments/active-appointment.service.js';
+import { ConversationStateService } from '../../../domain/conversations/state/state.service.js';
+import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
+import { ProjectsService } from '../../../domain/projects/projects.service.js';
+import type { ProjectPolicy } from '../../../domain/settings/project-policy/project-policy.rules.js';
+import { ProjectPolicyService } from '../../../domain/settings/project-policy/project-policy.service.js';
+import { SettingsService } from '../../../domain/settings/settings.service.js';
+import { staffDigestDue, staleProjectLost } from '../lifecycle.rules.js';
+import { effect, type LifecycleRunOptions } from '../lifecycle-run.rules.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const STAFF_DIGEST_TITLE = 'סשנים שממתינים לסגירה';

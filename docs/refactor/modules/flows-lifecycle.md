@@ -43,3 +43,13 @@ BC-005
 - The two 390-line services are split by the responsibilities already in them: `lifecycle-reminders.service.ts` (the two reminders and the healing check), `lifecycle-cleanup.service.ts` (lost projects and the staff digest), and what stayed in `lifecycle-appointments.service.ts` and `lifecycle-projects.service.ts` is under 190 lines each. The message-sending part of the worker is `lifecycle-delivery.service.ts`; the worker keeps the BullMQ plumbing and delegates `process` to it, so the e2e tests call it as before.
 - The five files without a suffix: `lifecycle-rules` is `lifecycle.rules`, `lifecycle-messages` is `lifecycle-messages.rules` (it also took `whenOf`), `lifecycle-run` is `lifecycle-run.rules` (it also took `dispatchMessage`, the three copies of the queue-or-plan helper), `lifecycle-message.dispatcher` is `lifecycle-message-dispatcher.service`, and `triggers.ts` moved down to `domain/projects/lifecycle-trigger.rules.ts`, because `projects` and `appointments` both record what was sent. The job types left the queue file for `lifecycle-job.rules.ts` to break a cycle (the queue imported the run rules that import its types).
 - The writes: `ProjectsService.recordLifecycleSent(id, trigger, at)` (now reads and builds the JSON itself, which removes the caller's cast noted in step 4), `AppointmentsService.recordLifecycleSent`, `ConversationsService.markStalledNudgeSent` and `.startForCustomer` (the conversation and its first transition, for a customer who has none), and the `hasBooked` read that three places repeated is `ActiveAppointmentService.hasBooked`. The worker no longer imports Prisma.
+
+## Layout
+
+Files are grouped by concept; the root keeps the module, the HTTP surface, the tick and the worker.
+
+```
+lifecycle/            module, controller, service, worker, lifecycle.rules, lifecycle-run.rules
+  checks/             appointments.service, projects.service, reminders.service, cleanup.service
+  messages/           delivery.service, message-dispatcher.service, message.queue, messages.rules, job.rules
+```

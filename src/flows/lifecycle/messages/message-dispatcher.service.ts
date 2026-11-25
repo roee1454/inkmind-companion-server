@@ -1,17 +1,17 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { Customer } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
+import type { Customer } from '../../../generated/prisma/client.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import {
   ERROR_PROXIMITY_TEST_RECIPIENT,
   ERROR_REENGAGEMENT_REQUIRED,
   WhatsAppApiError,
   type TemplateComponent,
-} from '../../integrations/whatsapp/whatsapp.client.js';
-import { ConversationsService } from '../../domain/conversations/conversations.service.js';
-import { MessagesService } from '../../domain/conversations/messages/messages.service.js';
-import { NotificationsService } from '../../domain/notifications/notifications.service.js';
-import { WhatsAppErrorLog } from '../../domain/whatsapp/whatsapp-error-log.service.js';
-import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
+} from '../../../integrations/whatsapp/whatsapp.client.js';
+import { ConversationsService } from '../../../domain/conversations/conversations.service.js';
+import { MessagesService } from '../../../domain/conversations/messages/messages.service.js';
+import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
+import { WhatsAppErrorLog } from '../../../domain/whatsapp/whatsapp-error-log.service.js';
+import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.service.js';
 
 export interface DispatchParams {
   customer: Pick<Customer, 'id' | 'name' | 'phone'>;

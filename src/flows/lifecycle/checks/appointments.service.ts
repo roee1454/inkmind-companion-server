@@ -1,17 +1,17 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { ConversationState } from '../../generated/prisma/enums.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { AppointmentWriter } from '../../domain/appointments/appointment-writer.service.js';
-import { attribution } from '../../platform/history/attribution.js';
-import { ConversationAdvanceService } from '../../domain/conversations/state/advance.service.js';
-import { ConversationStateService } from '../../domain/conversations/state/state.service.js';
-import { LifecycleQueue } from './lifecycle-message.queue.js';
+import type { ConversationState } from '../../../generated/prisma/enums.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { AppointmentWriter } from '../../../domain/appointments/appointment-writer.service.js';
+import { attribution } from '../../../platform/history/attribution.js';
+import { ConversationAdvanceService } from '../../../domain/conversations/state/advance.service.js';
+import { ConversationStateService } from '../../../domain/conversations/state/state.service.js';
+import { LifecycleQueue } from '../messages/message.queue.js';
 import {
   effect,
   type LifecycleRunOptions,
   dispatchMessage,
-} from './lifecycle-run.rules.js';
-import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
+} from '../lifecycle-run.rules.js';
+import { ActiveAppointmentService } from '../../../domain/appointments/active-appointment.service.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 export const STALE_PENDING_HOURS = 48;

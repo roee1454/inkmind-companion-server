@@ -1,4 +1,4 @@
-import type { TemplateComponent } from '../../integrations/whatsapp/whatsapp.client.js';
+import type { TemplateComponent } from '../../../integrations/whatsapp/whatsapp.client.js';
 
 /**
  * The lifecycle's messages to customers, and the Meta template each one falls back to when the

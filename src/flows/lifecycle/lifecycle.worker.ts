@@ -7,13 +7,13 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Worker, type Job } from 'bullmq';
 import type { Env } from '../../platform/config/env.schema.js';
-import { LifecycleDeliveryService } from './lifecycle-delivery.service.js';
-import { type LifecycleMessageJob } from './lifecycle-job.rules.js';
+import { LifecycleDeliveryService } from './messages/delivery.service.js';
+import { type LifecycleMessageJob } from './messages/job.rules.js';
 import {
   LIFECYCLE_MESSAGE_QUEUE,
   LIFECYCLE_TICK_QUEUE,
   LifecycleQueue,
-} from './lifecycle-message.queue.js';
+} from './messages/message.queue.js';
 import { LifecycleService } from './lifecycle.service.js';
 
 /** The tick runs every quarter of an hour; the first one a few seconds after start. */

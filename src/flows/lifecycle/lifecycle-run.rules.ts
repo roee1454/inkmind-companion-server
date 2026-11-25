@@ -1,4 +1,4 @@
-import type { LifecycleMessageJob } from './lifecycle-job.rules.js';
+import type { LifecycleMessageJob } from './messages/job.rules.js';
 
 /**
  * Everything a tick would do, as data. A dry run collects these instead of acting, which is how

@@ -1,8 +1,8 @@
-import type { TemplateComponent } from '../../integrations/whatsapp/whatsapp.client.js';
+import type { TemplateComponent } from '../../../integrations/whatsapp/whatsapp.client.js';
 import type {
   LifecycleTrigger,
   ProjectLifecycleTrigger,
-} from '../../domain/projects/lifecycle-trigger.rules.js';
+} from '../../../domain/projects/lifecycle-trigger.rules.js';
 
 /**
  * What the worker does once the message went out: the bookkeeping that stops it going out twice. A

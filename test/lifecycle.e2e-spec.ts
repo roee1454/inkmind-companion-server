@@ -1,5 +1,5 @@
 import { WhatsAppApiError } from '../src/integrations/whatsapp/whatsapp.client.js';
-import { LifecycleProjectsService } from '../src/flows/lifecycle/lifecycle-projects.service.js';
+import { LifecycleProjectsService } from '../src/flows/lifecycle/checks/projects.service.js';
 import { LifecycleService } from '../src/flows/lifecycle/lifecycle.service.js';
 import { LifecycleWorker } from '../src/flows/lifecycle/lifecycle.worker.js';
 import { SettingsService } from '../src/domain/settings/settings.service.js';

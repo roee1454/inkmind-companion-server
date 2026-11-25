@@ -1,30 +1,30 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import {
   canTransition,
   toConversationState,
-} from '../../domain/conversations/state/state.rules.js';
-import { ConversationStateService } from '../../domain/conversations/state/state.service.js';
-import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
-import type { ProjectPolicy } from '../../domain/settings/project-policy/project-policy.rules.js';
-import { ProjectPolicyService } from '../../domain/settings/project-policy/project-policy.service.js';
-import { SettingsService } from '../../domain/settings/settings.service.js';
-import { LifecycleQueue } from './lifecycle-message.queue.js';
+} from '../../../domain/conversations/state/state.rules.js';
+import { ConversationStateService } from '../../../domain/conversations/state/state.service.js';
+import { ActiveAppointmentService } from '../../../domain/appointments/active-appointment.service.js';
+import type { ProjectPolicy } from '../../../domain/settings/project-policy/project-policy.rules.js';
+import { ProjectPolicyService } from '../../../domain/settings/project-policy/project-policy.service.js';
+import { SettingsService } from '../../../domain/settings/settings.service.js';
+import { LifecycleQueue } from '../messages/message.queue.js';
 import {
   consultationFollowupMessage,
   npsRequestMessage,
   reviewRequestMessage,
-} from './lifecycle-messages.rules.js';
+} from '../messages/messages.rules.js';
 import {
   FEEDBACK_MAX_AGE_DAYS,
   consultationFollowupDue,
   feedbackDue,
-} from './lifecycle.rules.js';
+} from '../lifecycle.rules.js';
 import {
   dispatchMessage,
   type LifecycleRunOptions,
-} from './lifecycle-run.rules.js';
-import { triggerSent } from '../../domain/projects/lifecycle-trigger.rules.js';
+} from '../lifecycle-run.rules.js';
+import { triggerSent } from '../../../domain/projects/lifecycle-trigger.rules.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

@@ -20,7 +20,7 @@ import { FakeTurnQueue, FakeWhatsAppGateway } from './fake-whatsapp.js';
 import { FakeLifecycleQueue } from './fake-lifecycle-queue.js';
 import { FakeGoogleCalendarApi } from './fake-google.js';
 import { GoogleCalendarApi } from '../../src/integrations/google-calendar/google-calendar.api.js';
-import { LifecycleQueue } from '../../src/flows/lifecycle/lifecycle-message.queue.js';
+import { LifecycleQueue } from '../../src/flows/lifecycle/messages/message.queue.js';
 import { ScriptedModels } from './scripted-model.js';
 import { InMemoryObjectStorage } from './in-memory-object-storage.js';
 

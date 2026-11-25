@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { conversationLock } from '../../platform/common/concurrency/keyed-lock.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { AppointmentsService } from '../../domain/appointments/appointments.service.js';
-import { ConversationsService } from '../../domain/conversations/conversations.service.js';
-import { ProjectsService } from '../../domain/projects/projects.service.js';
-import { LifecycleMessageDispatcher } from './lifecycle-message-dispatcher.service.js';
-import type { LifecycleMessageJob } from './lifecycle-job.rules.js';
-import { LifecycleProjectsService } from './lifecycle-projects.service.js';
+import { conversationLock } from '../../../platform/common/concurrency/keyed-lock.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { AppointmentsService } from '../../../domain/appointments/appointments.service.js';
+import { ConversationsService } from '../../../domain/conversations/conversations.service.js';
+import { ProjectsService } from '../../../domain/projects/projects.service.js';
+import { LifecycleMessageDispatcher } from './message-dispatcher.service.js';
+import type { LifecycleMessageJob } from './job.rules.js';
+import { LifecycleProjectsService } from '../checks/projects.service.js';
 
 /** Sends one queued lifecycle message and records that it went out. */
 @Injectable()
