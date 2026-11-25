@@ -8,7 +8,7 @@ import {
   MessagesService,
   messageMediaPath,
 } from '../../domain/conversations/messages/messages.service.js';
-import { CustomerHealthService } from '../../domain/customers/customer-health.service.js';
+import { CustomerHealthService } from '../../domain/customers/health/health.service.js';
 import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
 import { extensionFor } from './inbound-media.rules.js';
 

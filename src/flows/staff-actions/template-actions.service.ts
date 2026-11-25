@@ -8,7 +8,7 @@ import {
   WhatsAppApiError,
   type TemplateComponent,
 } from '../../integrations/whatsapp/whatsapp.client.js';
-import { CustomerIntakeService } from '../../domain/customers/customer-intake.service.js';
+import { CustomerIntakeService } from '../../domain/customers/intake/intake.service.js';
 import { ConversationsService } from '../../domain/conversations/conversations.service.js';
 import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
 import type {

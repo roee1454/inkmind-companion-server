@@ -1,8 +1,8 @@
 import type {
   RawMessage,
   RawReferral,
-} from '../../integrations/whatsapp/whatsapp.types.js';
-import type { CustomerSource } from './customer-source.rules.js';
+} from '../../../integrations/whatsapp/whatsapp.types.js';
+import type { CustomerSource } from './source.rules.js';
 
 export interface AttributionResult {
   source: CustomerSource;

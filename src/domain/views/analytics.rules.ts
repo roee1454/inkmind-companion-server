@@ -1,4 +1,4 @@
-import type { CustomerSource } from '../customers/customer-source.rules.js';
+import type { CustomerSource } from '../customers/intake/source.rules.js';
 import {
   getEndDateForRange,
   getStartDateForRange,

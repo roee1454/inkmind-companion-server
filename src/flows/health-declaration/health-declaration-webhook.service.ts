@@ -11,7 +11,7 @@ import { AppointmentsService } from '../../domain/appointments/appointments.serv
 import { ConversationStateService } from '../../domain/conversations/state/state.service.js';
 import { ConversationsService } from '../../domain/conversations/conversations.service.js';
 import { TurnRegistry } from '../../domain/conversations/turns/registry.service.js';
-import { CustomerHealthService } from '../../domain/customers/customer-health.service.js';
+import { CustomerHealthService } from '../../domain/customers/health/health.service.js';
 import { conversationLink } from '../../domain/notifications/notifications.rules.js';
 import { NotificationsService } from '../../domain/notifications/notifications.service.js';
 import { SettingsService } from '../../domain/settings/settings.service.js';

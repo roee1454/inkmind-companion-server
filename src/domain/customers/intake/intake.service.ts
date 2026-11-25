@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { formatPhoneForDisplay } from '../../platform/common/phone/phone.js';
-import { sanitizeClientName } from '../../platform/common/text/sanitization.js';
-import type { Customer } from '../../generated/prisma/client.js';
-import { isUniqueViolation } from '../../platform/prisma/prisma-errors.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import type { RawReferral } from '../../integrations/whatsapp/whatsapp.types.js';
+import { formatPhoneForDisplay } from '../../../platform/common/phone/phone.js';
+import { sanitizeClientName } from '../../../platform/common/text/sanitization.js';
+import type { Customer } from '../../../generated/prisma/client.js';
+import { isUniqueViolation } from '../../../platform/prisma/prisma-errors.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import type { RawReferral } from '../../../integrations/whatsapp/whatsapp.types.js';
 import { detectCustomerSource } from './attribution.rules.js';
 
 /** What a customer's first and later WhatsApp messages tell us about them. */

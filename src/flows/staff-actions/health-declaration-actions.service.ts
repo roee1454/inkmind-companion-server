@@ -6,7 +6,7 @@ import { ActiveAppointmentService } from '../../domain/appointments/active-appoi
 import { attribution } from '../../platform/history/attribution.js';
 import { AppointmentWriter } from '../../domain/appointments/appointment-writer.service.js';
 import { AppointmentsService } from '../../domain/appointments/appointments.service.js';
-import { CustomerHealthService } from '../../domain/customers/customer-health.service.js';
+import { CustomerHealthService } from '../../domain/customers/health/health.service.js';
 import { TurnRegistry } from '../../domain/conversations/turns/registry.service.js';
 import { ConversationStateService } from '../../domain/conversations/state/state.service.js';
 import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';

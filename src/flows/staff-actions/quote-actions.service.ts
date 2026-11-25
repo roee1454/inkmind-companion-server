@@ -16,7 +16,7 @@ import {
   toConversationState,
 } from '../../domain/conversations/state/state.rules.js';
 import { ConversationStateService } from '../../domain/conversations/state/state.service.js';
-import { isHealthDeclarationValid } from '../../domain/customers/health-declaration.rules.js';
+import { isHealthDeclarationValid } from '../../domain/customers/health/health-declaration.rules.js';
 import { ProjectsService } from '../../domain/projects/projects.service.js';
 import { customerCancellationPolicyText } from '../../domain/settings/policy/cancellation-policy.rules.js';
 import { ProjectPolicyService } from '../../domain/settings/project-policy/project-policy.service.js';

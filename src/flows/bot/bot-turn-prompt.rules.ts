@@ -14,7 +14,7 @@ import {
   extractCleanStaffInstruction,
   isVerifiedStaffInstruction,
 } from '../../domain/conversations/staff-attention/staff-instruction.rules.js';
-import { isHealthDeclarationValid } from '../../domain/customers/health-declaration.rules.js';
+import { isHealthDeclarationValid } from '../../domain/customers/health/health-declaration.rules.js';
 import {
   applyAnthropicCaching,
   buildHistory,

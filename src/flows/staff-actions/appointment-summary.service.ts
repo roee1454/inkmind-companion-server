@@ -9,7 +9,7 @@ import type { Appointment } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { AppointmentsService } from '../../domain/appointments/appointments.service.js';
 import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
-import { isHealthDeclarationValid } from '../../domain/customers/health-declaration.rules.js';
+import { isHealthDeclarationValid } from '../../domain/customers/health/health-declaration.rules.js';
 import { SettingsService } from '../../domain/settings/settings.service.js';
 import type { AppointmentSummaryResultDto } from './conversation-actions.dto.js';
 import { CustomerMessenger } from '../../domain/whatsapp/customer-messenger.service.js';

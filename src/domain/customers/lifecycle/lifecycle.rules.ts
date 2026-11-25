@@ -1,4 +1,4 @@
-import type { ProjectStage } from '../../generated/prisma/enums.js';
+import type { ProjectStage } from '../../../generated/prisma/enums.js';
 
 // Copied from the old src/features/customers/utils/lifecycle.ts. Only the types and the import
 // changed; the UI label and colour tables (CUSTOMER_LIFECYCLE_LABELS/ROLE) belong to the Companion.

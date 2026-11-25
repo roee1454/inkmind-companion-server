@@ -13,7 +13,7 @@ import {
   PrismaService,
   type Tx,
 } from '../../platform/prisma/prisma.service.js';
-import { CustomerLifecycleService } from './customer-lifecycle.service.js';
+import { CustomerLifecycleService } from './lifecycle/lifecycle.service.js';
 import type {
   CustomerDto,
   CustomerListDto,
@@ -26,7 +26,7 @@ import {
   encodeCursor,
 } from '../../platform/common/pagination/cursor.js';
 import { matchesCustomerSearch, sortByName } from './customers.rules.js';
-import type { CustomerLifecycle } from './customer-lifecycle.rules.js';
+import type { CustomerLifecycle } from './lifecycle/lifecycle.rules.js';
 
 type CustomerFields = Partial<
   Omit<Prisma.CustomerUncheckedCreateInput, 'id' | 'createdAt' | 'updatedAt'>

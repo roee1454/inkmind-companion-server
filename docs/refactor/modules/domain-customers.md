@@ -47,3 +47,14 @@ BC-004, BC-005
 
 - `customer-overview.*` moved to `views` with `customer-overview.controller.ts` (`GET /customers/:id/overview`, tag `customers`, operation id pinned; BC-004). `validity.ts` is `health-declaration.rules.ts`, `customer-source.ts` is `customer-source.rules.ts`.
 - The 11 writes into `Customer` from the flows are not converted yet; each moves with its flow (step 6), as for `Conversation`.
+
+## Layout
+
+Files are grouped by concept; the root keeps the module and the customer's own files.
+
+```
+customers/       module, service, controller, dto, customers.rules
+  intake/        intake.service, source.rules, attribution.rules
+  lifecycle/     lifecycle.service, lifecycle.rules
+  health/        health.service, health-declaration.rules
+```

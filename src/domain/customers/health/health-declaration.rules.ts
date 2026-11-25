@@ -1,4 +1,4 @@
-import type { CustomerSource } from './customer-source.rules.js';
+import type { CustomerSource } from '../intake/source.rules.js';
 
 /** What a submitted health declaration says about the customer, as the form gave it. */
 export interface HealthDeclarationFiling {

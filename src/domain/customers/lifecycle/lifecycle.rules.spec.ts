@@ -1,5 +1,5 @@
-import { deriveCustomerLifecycle } from './customer-lifecycle.rules.js';
-import type { LifecycleProject } from './customer-lifecycle.rules.js';
+import { deriveCustomerLifecycle } from './lifecycle.rules.js';
+import type { LifecycleProject } from './lifecycle.rules.js';
 
 const now = new Date('2026-09-25T12:00:00Z');
 const project = (

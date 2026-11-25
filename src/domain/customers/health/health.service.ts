@@ -2,9 +2,9 @@ import { Injectable } from '@nestjs/common';
 import {
   extractPhoneCandidates,
   toCanonicalE164Phone,
-} from '../../platform/common/phone/phone.js';
-import type { Customer, Prisma } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
+} from '../../../platform/common/phone/phone.js';
+import type { Customer, Prisma } from '../../../generated/prisma/client.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import type { HealthDeclarationFiling } from './health-declaration.rules.js';
 
 /** Sources that only say "we do not know yet": a survey answer may replace them. */

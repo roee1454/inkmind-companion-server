@@ -1,9 +1,9 @@
 import {
   extractSourceFromSurveyAnswer,
   isSurveySourceQuestion,
-} from '../../domain/customers/attribution.rules.js';
-import type { CustomerSource } from '../../domain/customers/customer-source.rules.js';
-import type { HealthDeclarationFiling } from '../../domain/customers/health-declaration.rules.js';
+} from '../../domain/customers/intake/attribution.rules.js';
+import type { CustomerSource } from '../../domain/customers/intake/source.rules.js';
+import type { HealthDeclarationFiling } from '../../domain/customers/health/health-declaration.rules.js';
 import type { NormalizedHealthPayload } from './health-submission.rules.js';
 
 function surveySource(payload: NormalizedHealthPayload): CustomerSource | null {

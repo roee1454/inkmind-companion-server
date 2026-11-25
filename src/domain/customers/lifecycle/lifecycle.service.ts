@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { ProjectReadService } from '../projects/project-read.service.js';
-import { ProjectPolicyService } from '../settings/project-policy/project-policy.service.js';
+import { ProjectReadService } from '../../projects/project-read.service.js';
+import { ProjectPolicyService } from '../../settings/project-policy/project-policy.service.js';
 import {
   deriveCustomerLifecycle,
   type CustomerLifecycle,
   type LifecycleProject,
-} from './customer-lifecycle.rules.js';
+} from './lifecycle.rules.js';
 
 /** Customers' lifecycle, derived from their projects and completed sessions on every read. */
 @Injectable()

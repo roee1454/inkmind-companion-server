@@ -5,7 +5,7 @@ import {
   isSurveySourceQuestion,
   extractSourceFromSurveyAnswer,
 } from './attribution.rules.js';
-import type { RawReferral } from '../../integrations/whatsapp/whatsapp.types.js';
+import type { RawReferral } from '../../../integrations/whatsapp/whatsapp.types.js';
 
 describe('Analytics Attribution Engine', () => {
   describe('detectSourceFromText', () => {
