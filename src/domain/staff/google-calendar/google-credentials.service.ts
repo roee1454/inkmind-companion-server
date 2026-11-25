@@ -3,16 +3,16 @@ import { ConfigService } from '@nestjs/config';
 import {
   isAdminRole,
   type AuthUser,
-} from '../../platform/common/auth/auth-user.js';
-import { domainError } from '../../platform/common/errors/domain-error.js';
-import { SecretBox } from '../../platform/common/crypto/secret-box.js';
-import type { Env } from '../../platform/config/env.schema.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
+} from '../../../platform/common/auth/auth-user.js';
+import { domainError } from '../../../platform/common/errors/domain-error.js';
+import { SecretBox } from '../../../platform/common/crypto/secret-box.js';
+import type { Env } from '../../../platform/config/env.schema.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import {
   GOOGLE_SCOPES,
   GoogleCalendarApi,
   type GoogleTokens,
-} from '../../integrations/google-calendar/google-calendar.api.js';
+} from '../../../integrations/google-calendar/google-calendar.api.js';
 
 export class NotConnectedError extends Error {
   constructor() {

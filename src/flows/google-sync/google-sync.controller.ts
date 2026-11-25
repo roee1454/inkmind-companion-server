@@ -24,7 +24,7 @@ import type { Env } from '../../platform/config/env.schema.js';
 import { AppLinksService } from '../../platform/links/app-links.service.js';
 import { GoogleSyncResultDto } from './google-sync.dto.js';
 import { GoogleCalendarApi } from '../../integrations/google-calendar/google-calendar.api.js';
-import { GoogleCredentialsService } from '../../domain/staff/google-credentials.service.js';
+import { GoogleCredentialsService } from '../../domain/staff/google-calendar/google-credentials.service.js';
 import { verifyOAuthState } from '../../integrations/google-calendar/google-oauth-state.js';
 import { GoogleSyncService } from './google-sync.service.js';
 

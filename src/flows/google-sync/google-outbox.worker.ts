@@ -5,7 +5,7 @@ import {
   type OutboxOutcome,
 } from '../../platform/outbox/outbox.service.js';
 import { GoogleCalendarApi } from '../../integrations/google-calendar/google-calendar.api.js';
-import { GoogleCredentialsService } from '../../domain/staff/google-credentials.service.js';
+import { GoogleCredentialsService } from '../../domain/staff/google-calendar/google-credentials.service.js';
 
 const payloadSchema = z.object({
   appointmentId: z.string(),

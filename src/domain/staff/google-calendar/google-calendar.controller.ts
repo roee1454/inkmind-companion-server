@@ -2,18 +2,18 @@ import { Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
-import { type AuthUser } from '../../platform/common/auth/auth-user.js';
-import { CurrentUser } from '../../platform/common/auth/current-user.decorator.js';
-import { domainError } from '../../platform/common/errors/domain-error.js';
-import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
-import type { Env } from '../../platform/config/env.schema.js';
-import { GoogleCalendarApi } from '../../integrations/google-calendar/google-calendar.api.js';
-import { signOAuthState } from '../../integrations/google-calendar/google-oauth-state.js';
+import { type AuthUser } from '../../../platform/common/auth/auth-user.js';
+import { CurrentUser } from '../../../platform/common/auth/current-user.decorator.js';
+import { domainError } from '../../../platform/common/errors/domain-error.js';
+import { ApiProblems } from '../../../platform/common/http/api-problems.decorator.js';
+import type { Env } from '../../../platform/config/env.schema.js';
+import { GoogleCalendarApi } from '../../../integrations/google-calendar/google-calendar.api.js';
+import { signOAuthState } from '../../../integrations/google-calendar/google-oauth-state.js';
 import { GoogleCredentialsService } from './google-credentials.service.js';
 import {
   ConnectResultDto,
   GoogleConnectionDto,
-} from './staff-google-calendar.dto.js';
+} from './google-calendar.dto.js';
 
 @ApiTags('google-calendar')
 @ApiBearerAuth()

@@ -14,7 +14,7 @@ import { GoogleCalendarApi } from '../../integrations/google-calendar/google-cal
 import {
   GoogleCredentialsService,
   NotConnectedError,
-} from '../../domain/staff/google-credentials.service.js';
+} from '../../domain/staff/google-calendar/google-credentials.service.js';
 
 /**
  * Keeps the artist's Google calendar in step with the appointment: a confirmed appointment whose
