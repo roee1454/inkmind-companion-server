@@ -1,4 +1,4 @@
-import { AppointmentHoldsService } from '../src/domain/appointments/appointment-holds.service.js';
+import { AppointmentHoldsService } from '../src/domain/appointments/availability/holds.service.js';
 import {
   INQUIRY_TITLE,
   InquiryProjectService,

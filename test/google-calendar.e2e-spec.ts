@@ -1,4 +1,4 @@
-import { AppointmentAvailabilityService } from '../src/domain/appointments/appointment-availability.service.js';
+import { AppointmentAvailabilityService } from '../src/domain/appointments/availability/availability.service.js';
 import { OutboxService } from '../src/platform/outbox/outbox.service.js';
 import { signOAuthState } from '../src/integrations/google-calendar/google-oauth-state.js';
 import { GoogleOutboxWorker } from '../src/flows/google-sync/google-outbox.worker.js';

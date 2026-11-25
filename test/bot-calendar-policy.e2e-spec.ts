@@ -1,5 +1,5 @@
-import { AppointmentAvailabilityService } from '../src/domain/appointments/appointment-availability.service.js';
-import { AppointmentHoldsService } from '../src/domain/appointments/appointment-holds.service.js';
+import { AppointmentAvailabilityService } from '../src/domain/appointments/availability/availability.service.js';
+import { AppointmentHoldsService } from '../src/domain/appointments/availability/holds.service.js';
 import { ActiveAppointmentService } from '../src/domain/appointments/active-appointment.service.js';
 import { BotTurnService } from '../src/flows/bot/bot-turn.service.js';
 import { StudioAgentConfigService } from '../src/flows/bot/bot-config.service.js';

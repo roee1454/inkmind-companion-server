@@ -2,14 +2,17 @@ import {
   addDays,
   minutesToTime,
   toYmd,
-} from '../../platform/common/time/date-utils.js';
+} from '../../../platform/common/time/date-utils.js';
 import {
   calculateFreeIntervals,
   findFittingSlots,
   timeStringToMinutes,
   type TimeInterval,
-} from '../../platform/common/time/time-intervals.js';
-import type { Appointment, TimeBlock } from '../../generated/prisma/client.js';
+} from '../../../platform/common/time/time-intervals.js';
+import type {
+  Appointment,
+  TimeBlock,
+} from '../../../generated/prisma/client.js';
 
 export const DAYS_HEBREW = [
   'ראשון',

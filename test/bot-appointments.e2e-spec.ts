@@ -1,4 +1,4 @@
-import { AppointmentAvailabilityService } from '../src/domain/appointments/appointment-availability.service.js';
+import { AppointmentAvailabilityService } from '../src/domain/appointments/availability/availability.service.js';
 import { makeAppointment, makeCustomer } from './helpers/factories.js';
 import { ymd } from './helpers/assistant.js';
 import {

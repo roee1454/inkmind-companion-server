@@ -1,18 +1,18 @@
 import { Injectable } from '@nestjs/common';
-import type { AppointmentKind } from '../../generated/prisma/enums.js';
-import { bookingLock } from '../../platform/common/concurrency/keyed-lock.js';
-import { attribution } from '../../platform/history/attribution.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { ClosuresService } from '../closures/closures.service.js';
-import { ConversationsService } from '../conversations/conversations.service.js';
+import type { AppointmentKind } from '../../../generated/prisma/enums.js';
+import { bookingLock } from '../../../platform/common/concurrency/keyed-lock.js';
+import { attribution } from '../../../platform/history/attribution.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { ClosuresService } from '../../closures/closures.service.js';
+import { ConversationsService } from '../../conversations/conversations.service.js';
 import {
   MessagesService,
   messageMediaPath,
-} from '../conversations/messages/messages.service.js';
-import { InquiryProjectService } from '../projects/inquiry/inquiry-project.service.js';
-import { ActiveAppointmentService } from './active-appointment.service.js';
-import { AppointmentAvailabilityService } from './appointment-availability.service.js';
-import { AppointmentWriter } from './appointment-writer.service.js';
+} from '../../conversations/messages/messages.service.js';
+import { InquiryProjectService } from '../../projects/inquiry/inquiry-project.service.js';
+import { ActiveAppointmentService } from '../active-appointment.service.js';
+import { AppointmentAvailabilityService } from './availability.service.js';
+import { AppointmentWriter } from '../appointment-writer.service.js';
 import { slotIsInPast, slotToRange } from './slots.rules.js';
 
 export interface CreatePendingHoldInput {

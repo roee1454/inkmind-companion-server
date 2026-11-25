@@ -25,7 +25,7 @@ import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.
 import type { SendPriceQuoteDto } from './appointment-actions.dto.js';
 import { CustomerMessenger } from '../../domain/whatsapp/customer-messenger.service.js';
 import { quoteTargetState } from './price-quote.rules.js';
-import { AppointmentAvailabilityService } from '../../domain/appointments/appointment-availability.service.js';
+import { AppointmentAvailabilityService } from '../../domain/appointments/availability/availability.service.js';
 
 const BLOCK_REASONS: Record<string, string> = {
   date_in_past: 'המועד החדש כבר עבר.',

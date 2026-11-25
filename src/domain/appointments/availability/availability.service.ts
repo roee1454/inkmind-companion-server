@@ -4,16 +4,16 @@ import {
   fromYmd,
   minutesToTime,
   toYmd,
-} from '../../platform/common/time/date-utils.js';
+} from '../../../platform/common/time/date-utils.js';
 import {
   calculateFreeIntervals,
   checkSlotAvailability,
   timeStringToMinutes,
   type TimeInterval,
-} from '../../platform/common/time/time-intervals.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { ClosuresService } from '../closures/closures.service.js';
-import { parseWorkHours } from '../staff/staff.rules.js';
+} from '../../../platform/common/time/time-intervals.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { ClosuresService } from '../../closures/closures.service.js';
+import { parseWorkHours } from '../../staff/staff.rules.js';
 import { GoogleBusyService } from './google-busy.service.js';
 import {
   DAYS_HEBREW,

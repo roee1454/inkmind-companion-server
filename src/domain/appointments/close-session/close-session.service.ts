@@ -2,21 +2,21 @@ import { Injectable } from '@nestjs/common';
 import {
   isAdminRole,
   type AuthUser,
-} from '../../platform/common/auth/auth-user.js';
-import { domainError } from '../../platform/common/errors/domain-error.js';
-import { EventsService } from '../../platform/events/events.service.js';
-import { attribution } from '../../platform/history/attribution.js';
-import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import { ConversationAdvanceService } from '../conversations/state/advance.service.js';
-import { ConversationReconciler } from '../conversations/state/reconciler.service.js';
-import { DepositLedgerService } from '../payments/deposit-ledger.service.js';
+} from '../../../platform/common/auth/auth-user.js';
+import { domainError } from '../../../platform/common/errors/domain-error.js';
+import { EventsService } from '../../../platform/events/events.service.js';
+import { attribution } from '../../../platform/history/attribution.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { ConversationAdvanceService } from '../../conversations/state/advance.service.js';
+import { ConversationReconciler } from '../../conversations/state/reconciler.service.js';
+import { DepositLedgerService } from '../../payments/deposit-ledger.service.js';
 import type {
   CloseSessionDto,
   ProjectFinanceDto,
-} from '../payments/payments.dto.js';
-import { PaymentsService } from '../payments/payments.service.js';
-import { ProjectsService } from '../projects/projects.service.js';
-import { AppointmentWriter } from './appointment-writer.service.js';
+} from '../../payments/payments.dto.js';
+import { PaymentsService } from '../../payments/payments.service.js';
+import { ProjectsService } from '../../projects/projects.service.js';
+import { AppointmentWriter } from '../appointment-writer.service.js';
 
 @Injectable()
 export class CloseSessionService {

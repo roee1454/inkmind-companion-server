@@ -6,7 +6,7 @@ import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { EventBus } from '../../platform/events/event-bus.service.js';
 import { AssistantActionStore } from './assistant-action-store.service.js';
 import type { McpActionDiff } from './assistant.rules.js';
-import { AppointmentAvailabilityService } from '../../domain/appointments/appointment-availability.service.js';
+import { AppointmentAvailabilityService } from '../../domain/appointments/availability/availability.service.js';
 
 export interface FreedAppointment {
   id: string;

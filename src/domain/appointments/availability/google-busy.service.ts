@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import type { TimeInterval } from '../../platform/common/time/time-intervals.js';
+import type { TimeInterval } from '../../../platform/common/time/time-intervals.js';
 import {
   GoogleCalendarApi,
   type GoogleEvent,
-} from '../../integrations/google-calendar/google-calendar.api.js';
+} from '../../../integrations/google-calendar/google-calendar.api.js';
 import { busyIntervalsForDay } from './google-busy.rules.js';
-import { GoogleCredentialsService } from '../staff/google-credentials.service.js';
+import { GoogleCredentialsService } from '../../staff/google-credentials.service.js';
 
 /** The artist's personal Google events as busy time. Any failure reads as "nothing busy": availability must never break. */
 @Injectable()

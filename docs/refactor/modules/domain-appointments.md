@@ -63,3 +63,13 @@ BC-001, BC-002, BC-003, BC-004, BC-005
 - BC-001 and BC-002 are done (`type` and `kindOf` gone, `kind` and `projectId` required). BC-003 is done for `appointment.changed` and `appointment.slot-freed`; the appointments module no longer imports Google sync or the assistant (the `GoogleCalendarModule` import is gone too). The details and the one open question (no retry sweep) are in `behavior-changes.md`.
 - Still written from outside: `Appointment` by `google-sync` (`googleEventId`, sync status), the webhook, health-declaration, lifecycle and staff-actions. Each becomes an `AppointmentsService` method when its flow moves.
 - `appointments.service.ts` is 332 lines (warning); `moveToProject` is the candidate to leave when the staff-actions flow moves.
+
+## Layout
+
+Files are grouped by concept; the root keeps the module and the appointment's own files. `price-quote.rules` stays at the root: it is built for the staff quote action and the bot prompt, not by the close-session code.
+
+```
+appointments/      module, service, controller, dto, mapper, rules, writer.service, active-appointment.service, project-appointments.controller, price-quote.rules
+  availability/    availability.service, slots.rules, google-busy.service, google-busy.rules, holds.service
+  close-session/   close-session.service, close-session.controller
+```

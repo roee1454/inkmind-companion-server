@@ -13,7 +13,7 @@ import {
   APPOINTMENT_STATUS_LABELS,
   KIND_LABELS,
 } from '../assistant-labels.rules.js';
-import { AppointmentAvailabilityService } from '../../../domain/appointments/appointment-availability.service.js';
+import { AppointmentAvailabilityService } from '../../../domain/appointments/availability/availability.service.js';
 
 const DAY_NAMES = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);

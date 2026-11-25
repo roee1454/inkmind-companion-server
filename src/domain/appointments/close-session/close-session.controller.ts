@@ -1,13 +1,13 @@
 import { Body, Controller, HttpCode, Param, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
-import type { AuthUser } from '../../platform/common/auth/auth-user.js';
-import { CurrentUser } from '../../platform/common/auth/current-user.decorator.js';
-import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
+import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
+import { CurrentUser } from '../../../platform/common/auth/current-user.decorator.js';
+import { ApiProblems } from '../../../platform/common/http/api-problems.decorator.js';
 import {
   CloseSessionDto,
   ProjectFinanceDto,
-} from '../payments/payments.dto.js';
+} from '../../payments/payments.dto.js';
 import { CloseSessionService } from './close-session.service.js';
 
 @ApiTags('payments')

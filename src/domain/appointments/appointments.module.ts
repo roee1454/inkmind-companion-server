@@ -9,14 +9,14 @@ import { SettingsModule } from '../settings/settings.module.js';
 import { StaffModule } from '../staff/staff.module.js';
 import { WaitlistModule } from '../waitlist/waitlist.module.js';
 import { ActiveAppointmentService } from './active-appointment.service.js';
-import { AppointmentAvailabilityService } from './appointment-availability.service.js';
-import { AppointmentHoldsService } from './appointment-holds.service.js';
+import { AppointmentAvailabilityService } from './availability/availability.service.js';
+import { AppointmentHoldsService } from './availability/holds.service.js';
 import { AppointmentWriter } from './appointment-writer.service.js';
 import { AppointmentsController } from './appointments.controller.js';
 import { AppointmentsService } from './appointments.service.js';
-import { CloseSessionController } from './close-session.controller.js';
-import { CloseSessionService } from './close-session.service.js';
-import { GoogleBusyService } from './google-busy.service.js';
+import { CloseSessionController } from './close-session/close-session.controller.js';
+import { CloseSessionService } from './close-session/close-session.service.js';
+import { GoogleBusyService } from './availability/google-busy.service.js';
 import { ProjectAppointmentsController } from './project-appointments.controller.js';
 
 @Module({

@@ -4,9 +4,9 @@ import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
 import type { PaymentMethod } from '../../../generated/prisma/enums.js';
 import { AssistantCalendarReads } from '../assistant-calendar-reads.service.js';
 import { AppointmentsService } from '../../../domain/appointments/appointments.service.js';
-import { CloseSessionService } from '../../../domain/appointments/close-session.service.js';
+import { CloseSessionService } from '../../../domain/appointments/close-session/close-session.service.js';
 import { TimeBlocksService } from '../../../domain/time-blocks/time-blocks.service.js';
-import { AppointmentAvailabilityService } from '../../../domain/appointments/appointment-availability.service.js';
+import { AppointmentAvailabilityService } from '../../../domain/appointments/availability/availability.service.js';
 
 /** Outside the artist's hours or on a closed day: the owner may knowingly book it as an exception. */
 const EXCEPTION_BYPASSABLE_REASONS = new Set([
