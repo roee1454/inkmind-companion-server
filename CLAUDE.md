@@ -1,6 +1,6 @@
 # Inkmind Server
 
-Single-tenant tattoo studio API: WhatsApp conversations with an AI booking bot (human in the loop), appointments and projects, payments ledger, Google Calendar sync, studio settings. Consumed by the Kotlin Multiplatform Companion app (`../shared`, `../androidApp`, `../iosApp`, `../webApp`). One deployment is one studio: no studio id columns.
+Single-tenant tattoo studio API: WhatsApp conversations with an AI booking bot (human in the loop), appointments and projects, payments ledger, Google Calendar sync, studio settings. Consumed by the Flutter Companion app (`../companion`). One deployment is one studio: no studio id columns.
 
 ## Where things are written down
 - `docs/refactor/README.md`: the structure (`platform` → `domain` → `flows`, plus `integrations`), the domain tiers, and what each layer may import.
@@ -18,7 +18,7 @@ Single-tenant tattoo studio API: WhatsApp conversations with an AI booking bot (
 - `pnpm dev:flow` runs journeys through HTTP against a real server on a throwaway database (`inkmind_flow`, port 3100; WhatsApp and the model are fakes inside the runner): the check to run after a change, between `verify:quick` and `verify`, and the way to put the system in a state to look at (`--until`, `--from`, `--stop-at`, `--keep`). A new case is a file in `scripts/dev-flow/scenarios/`; read its README first.
 - `pnpm check:deps` (layers, tiers, cycles, pure `*.rules.ts`) and `pnpm check:structure` (one writer per table, role suffixes, entry points, size, ticket codes) run alone; `node scripts/check-structure.mjs --measure` prints the numbers of the refactor README.
 - `pnpm db:migrate` creates and applies a migration after editing `prisma/schema/` (`pnpm db:generate` if the client looks stale).
-- `pnpm openapi:export` rewrites `openapi.json`; commit it with every controller or DTO change. `pnpm client:kotlin` generates the Kotlin client (needs Docker).
+- `pnpm openapi:export` rewrites `openapi.json`; commit it with every controller or DTO change. `pnpm client:dart` generates the Dart client the Flutter app uses (needs Docker; `DART_OUT=../companion/packages/inkmind_api` copies it in and runs build_runner). `pnpm client:kotlin` is the client of the old Kotlin app.
 
 ## Conventions the code does not show
 - **Zod at every boundary.** DTOs are `createZodDto(schema)`; no `class-validator`, no `any`. JSON columns are read and written only through a Zod schema.

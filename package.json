@@ -35,6 +35,7 @@
     "dev:flow": "node scripts/dev-flow/index.mjs",
     "postinstall": "prisma generate",
     "client:kotlin": "bash scripts/generate-kotlin-client.sh",
+    "client:dart": "bash scripts/generate-dart-client.sh",
     "parity": "node scripts/parity-check.mjs --old ../../InkmindHITM --write"
   },
   "dependencies": {
