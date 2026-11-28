@@ -115,7 +115,7 @@ const STRIPPED = ['GROQ_API_KEY', 'SMTP_HOST', 'SMTP_USERNAME', 'SMTP_PASSWORD',
 
 export const SECRETS = { appSecret: 'flow-app-secret', verifyToken: 'flow-verify', healthSecret: 'flow-health-secret', phoneNumberId: 'flow-phone-id' };
 
-export function serverEnv({ db, port, graphUrl, modelUrl }) {
+export function serverEnv({ db, port, graphUrl, modelUrl, mailDir }) {
   const env = { ...process.env };
   for (const k of STRIPPED) delete env[k];
   return Object.assign(env, {
@@ -133,10 +133,12 @@ export function serverEnv({ db, port, graphUrl, modelUrl }) {
     HEALTH_DECLARATION_WEBHOOK_SECRET: SECRETS.healthSecret,
     ANTHROPIC_API_KEY: 'flow-model-key',
     ANTHROPIC_BASE_URL: modelUrl,
+    // Sign-in codes arrive by mail; the runner reads them from here.
+    MAIL_OUTBOX_DIR: mailDir,
   });
 }
 
-export function createServer({ db, port, graphUrl, modelUrl, logFile }) {
+export function createServer({ db, port, graphUrl, modelUrl, logFile, mailDir }) {
   const base = `http://localhost:${port}/v1`;
   let child = null;
   const server = {
@@ -152,7 +154,7 @@ export function createServer({ db, port, graphUrl, modelUrl, logFile }) {
       const out = createWriteStream(logFile, { flags: 'a' });
       // A directory without `.env`: the app loads it from its working directory and would refill what was stripped.
       child = spawn('node', [join(ROOT, 'dist/main.js')], {
-        env: serverEnv({ db, port, graphUrl, modelUrl }),
+        env: serverEnv({ db, port, graphUrl, modelUrl, mailDir }),
         cwd: mkdtempSync(join(tmpdir(), 'inkmind-flow-')),
         stdio: ['ignore', 'pipe', 'pipe'],
       });

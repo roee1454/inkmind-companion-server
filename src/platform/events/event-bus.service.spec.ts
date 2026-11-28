@@ -32,7 +32,7 @@ describe('EventBus', () => {
 
   it('does nothing for an event nobody listens to', async () => {
     await expect(
-      new EventBus().publish('staff.password-set', { staffId: 's1' }),
+      new EventBus().publish('staff.deactivated', { staffId: 's1' }),
     ).resolves.toBeUndefined();
   });
 });

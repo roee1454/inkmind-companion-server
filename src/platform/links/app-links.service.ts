@@ -18,10 +18,6 @@ export class AppLinksService {
     return `${this.base}/invite?token=${encodeURIComponent(token)}`;
   }
 
-  passwordReset(token: string): string {
-    return `${this.base}/reset-password?token=${encodeURIComponent(token)}`;
-  }
-
   /** Where the browser lands after the Google consent screen: the app's calendar settings, with the outcome. */
   googleCalendarResult(
     result: { ok: true } | { ok: false; error: string },

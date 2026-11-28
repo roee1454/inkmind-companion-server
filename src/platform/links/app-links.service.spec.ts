@@ -13,9 +13,6 @@ describe('AppLinksService', () => {
     expect(links('https://app.inkmind.test/').invite('abc')).toBe(
       'https://app.inkmind.test/invite?token=abc',
     );
-    expect(links('https://app.inkmind.test').passwordReset('abc')).toBe(
-      'https://app.inkmind.test/reset-password?token=abc',
-    );
   });
 
   it('encodes the token', () => {

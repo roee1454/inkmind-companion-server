@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { ProblemDetailsFilter } from './platform/common/filters/problem-details.filter.js';
-import { CryptoModule } from './platform/common/crypto/crypto.module.js';
 import { AppConfigModule } from './platform/config/app-config.module.js';
 import { PrismaModule } from './platform/prisma/prisma.module.js';
 import { AppMailModule } from './platform/mail/app-mail.module.js';
@@ -38,7 +37,6 @@ import { WellKnownModule } from './platform/well-known/well-known.module.js';
 @Module({
   imports: [
     AppConfigModule,
-    CryptoModule,
     PrismaModule,
     LinksModule,
     AppMailModule,

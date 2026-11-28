@@ -25,13 +25,13 @@ import { CurrentUser } from '../../platform/common/auth/current-user.decorator.j
 import { Public } from '../../platform/common/auth/public.decorator.js';
 import {
   BootstrapDto,
+  CodeRequestDto,
+  CodeRequestedDto,
+  CodeVerifyDto,
   BootstrapStatusDto,
   InviteAcceptDto,
   InviteVerifyDto,
   InviteVerifyResultDto,
-  LoginDto,
-  PasswordResetConfirmDto,
-  PasswordResetRequestDto,
   RefreshDto,
   SessionDto,
   SessionStaffDto,
@@ -109,6 +109,24 @@ export class AuthController {
   @ApiProblems(400, 409, 429)
   @Public()
   @Throttle(STRICT)
+  @Post('bootstrap/code')
+  @HttpCode(202)
+  @ApiOperation({
+    summary: 'Mail a code to the address that will own the studio',
+    description: 'Only while no staff account exists.',
+  })
+  @ZodResponse({
+    status: 202,
+    type: CodeRequestedDto,
+    description: 'Code mailed',
+  })
+  requestBootstrapCode(@Body() dto: CodeRequestDto): Promise<CodeRequestedDto> {
+    return this.auth.requestBootstrapCode(dto.email);
+  }
+
+  @ApiProblems(400, 401, 409, 429)
+  @Public()
+  @Throttle(STRICT)
   @Post('bootstrap')
   @ZodResponse({
     status: 201,
@@ -128,24 +146,43 @@ export class AuthController {
     );
   }
 
+  @ApiProblems(400, 429)
+  @Public()
+  @Throttle(STRICT)
+  @Post('code')
+  @HttpCode(202)
+  @ApiOperation({
+    summary: 'Mail a sign-in code',
+    description:
+      'Answers the same for every address, account or not. The code is mailed only to a member who can sign in.',
+  })
+  @ZodResponse({
+    status: 202,
+    type: CodeRequestedDto,
+    description: 'Request accepted',
+  })
+  requestCode(@Body() dto: CodeRequestDto): Promise<CodeRequestedDto> {
+    return this.auth.requestCode(dto.email);
+  }
+
   @ApiProblems(400, 401, 429)
   @Public()
   @Throttle(STRICT)
-  @Post('login')
+  @Post('code/verify')
   @HttpCode(200)
   @ZodResponse({
     status: 200,
     type: SessionDto,
     description: 'Access and refresh tokens',
   })
-  async login(
-    @Body() dto: LoginDto,
+  async verifyCode(
+    @Body() dto: CodeVerifyDto,
     @Headers('user-agent') userAgent: string | undefined,
     @Headers('x-client') client: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ): Promise<SessionDto> {
     return this.deliver(
-      await this.auth.login(dto.email, dto.password, userAgent),
+      await this.auth.verifyCode(dto.email, dto.code, userAgent),
       this.isWeb(client),
       res,
     );
@@ -209,37 +246,6 @@ export class AuthController {
   })
   me(@CurrentUser() user: AuthUser): Promise<SessionStaffDto> {
     return this.auth.me(user);
-  }
-
-  @ApiProblems(400, 429)
-  @Public()
-  @Throttle(STRICT)
-  @Post('password-reset/request')
-  @HttpCode(204)
-  @ApiOperation({
-    summary: 'Always answers 204, whether or not the email has an account',
-  })
-  @ApiNoContentResponse({
-    description: 'A reset mail was sent if the account exists',
-  })
-  async requestPasswordReset(
-    @Body() dto: PasswordResetRequestDto,
-  ): Promise<void> {
-    await this.auth.requestPasswordReset(dto.email);
-  }
-
-  @ApiProblems(400, 429)
-  @Public()
-  @Throttle(STRICT)
-  @Post('password-reset/confirm')
-  @HttpCode(204)
-  @ApiNoContentResponse({
-    description: 'Password changed and every session ended',
-  })
-  async confirmPasswordReset(
-    @Body() dto: PasswordResetConfirmDto,
-  ): Promise<void> {
-    await this.auth.confirmPasswordReset(dto);
   }
 
   @ApiProblems(400, 429)

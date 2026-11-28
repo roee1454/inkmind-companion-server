@@ -175,7 +175,6 @@ describe('Assistant waitlist (e2e)', () => {
       const other = await t.prisma.staff.create({
         data: {
           email: 'other@example.com',
-          passwordHash: 'x',
           name: 'אחר',
           role: 'staff',
         },

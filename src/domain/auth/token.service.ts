@@ -34,13 +34,12 @@ export class TokenService implements OnModuleInit {
     private readonly bus: EventBus,
   ) {}
 
-  /** A deactivated member, or one whose password an admin set, is signed out everywhere. */
+  /** A deactivated member is signed out everywhere. */
   onModuleInit(): void {
     const revoke = async ({ staffId }: { staffId: string }) => {
       await this.revokeAllForStaff(staffId);
     };
     this.bus.on('staff.deactivated', revoke);
-    this.bus.on('staff.password-set', revoke);
   }
 
   async issue(

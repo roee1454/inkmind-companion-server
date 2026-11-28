@@ -50,14 +50,9 @@ export const createStaffResultSchema = inviteResultSchema.extend({
   staff: staffSchema,
 });
 
+/** No `email`: it is the sign-in identity, so it does not change after the account exists (BC-018). */
 export const updateStaffSchema = z.object({
   name: z.string().trim().min(2, 'השם חייב להכיל לפחות 2 תווים').optional(),
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .pipe(z.email('נא להזין אימייל תקין'))
-    .optional(),
   phone: z
     .string()
     .trim()
@@ -80,10 +75,6 @@ export const updateStaffSchema = z.object({
     .optional(),
 });
 
-export const setPasswordSchema = z.object({
-  password: z.string().min(8, 'הסיסמה חייבת להכיל לפחות 8 תווים').max(200),
-});
-
 export class StaffDto extends createZodDto(staffSchema) {}
 export class CreateStaffDto extends createZodDto(createStaffSchema) {}
 export class CreateStaffResultDto extends createZodDto(
@@ -91,4 +82,3 @@ export class CreateStaffResultDto extends createZodDto(
 ) {}
 export class InviteResultDto extends createZodDto(inviteResultSchema) {}
 export class UpdateStaffDto extends createZodDto(updateStaffSchema) {}
-export class SetPasswordDto extends createZodDto(setPasswordSchema) {}

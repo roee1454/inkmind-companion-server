@@ -1,9 +1,8 @@
-import bcrypt from 'bcryptjs';
 import {
   bearer,
   bootstrapOwner,
   createTestApp,
-  loginAs,
+  mailedCode,
   OWNER,
   resetDatabase,
   type TestApp,
@@ -19,6 +18,14 @@ describe('Auth (e2e)', () => {
   afterAll(() => t.close());
 
   describe('bootstrap', () => {
+    const askCode = (email: string) =>
+      t.http().post('/v1/auth/bootstrap/code').send({ email });
+    const create = (email: string, code: string, extra: object = {}) =>
+      t
+        .http()
+        .post('/v1/auth/bootstrap')
+        .send({ ...OWNER, email, code, ...extra });
+
     it('is needed until the first owner exists, then refuses', async () => {
       expect(
         (await t.http().get('/v1/auth/bootstrap-status').expect(200)).body,
@@ -33,21 +40,54 @@ describe('Auth (e2e)', () => {
         (await t.http().get('/v1/auth/bootstrap-status').expect(200)).body,
       ).toEqual({ needsBootstrap: false });
 
-      const again = await t
+      expect((await askCode('other@studio.test').expect(409)).body.code).toBe(
+        'already_bootstrapped',
+      );
+      expect(
+        (await create('other@studio.test', '123456').expect(409)).body.code,
+      ).toBe('already_bootstrapped');
+    });
+
+    it('needs the mailed code: no code, a wrong code and a code for another address all fail', async () => {
+      await askCode(OWNER.email).expect(202);
+      const code = mailedCode(t, OWNER.email);
+      const wrong = code === '000000' ? '111111' : '000000';
+      expect((await create(OWNER.email, wrong).expect(401)).body.code).toBe(
+        'code_invalid',
+      );
+      await askCode('else@studio.test').expect(202);
+      expect(
+        (
+          await create(OWNER.email, mailedCode(t, 'else@studio.test')).expect(
+            401,
+          )
+        ).body.code,
+      ).toBe('code_invalid');
+      expect(await t.prisma.staff.count()).toBe(0);
+      await create(OWNER.email, code).expect(201);
+    });
+
+    it('does not accept a login code as a bootstrap code', async () => {
+      await bootstrapOwner(t);
+      t.mail.clear();
+      await t
         .http()
-        .post('/v1/auth/bootstrap')
-        .send({ ...OWNER, email: 'other@studio.test' })
-        .expect(409);
-      expect(again.body.code).toBe('already_bootstrapped');
+        .post('/v1/auth/code')
+        .send({ email: OWNER.email })
+        .expect(202);
+      const loginCode = mailedCode(t, OWNER.email);
+      await t.prisma.staff.deleteMany();
+      expect((await create(OWNER.email, loginCode).expect(401)).body.code).toBe(
+        'code_invalid',
+      );
     });
 
     it('creates exactly one owner when two requests race', async () => {
+      await askCode(OWNER.email).expect(202);
+      await askCode('second@studio.test').expect(202);
       const results = await Promise.all([
-        t.http().post('/v1/auth/bootstrap').send(OWNER),
-        t
-          .http()
-          .post('/v1/auth/bootstrap')
-          .send({ ...OWNER, email: 'second@studio.test' }),
+        create(OWNER.email, mailedCode(t, OWNER.email)),
+        create('second@studio.test', mailedCode(t, 'second@studio.test')),
       ]);
       expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
       expect(await t.prisma.staff.count()).toBe(1);
@@ -57,50 +97,16 @@ describe('Auth (e2e)', () => {
       const res = await t
         .http()
         .post('/v1/auth/bootstrap')
-        .send({ name: '', email: 'nope', phone: '1', password: 'short' })
+        .send({ name: '', email: 'nope', phone: '1', code: '12' })
         .expect(400);
       expect(res.body.code).toBe('validation_failed');
       expect(
         res.body.errors.map((e: { path: string }) => e.path).sort(),
-      ).toEqual(['email', 'name', 'password', 'phone']);
+      ).toEqual(['code', 'email', 'name', 'phone']);
     });
   });
 
-  describe('login and the guard', () => {
-    it('signs in and serves /auth/me with the access token', async () => {
-      await bootstrapOwner(t);
-      const session = await loginAs(
-        t,
-        OWNER.email.toUpperCase(),
-        OWNER.password,
-      );
-      const me = await t
-        .http()
-        .get('/v1/auth/me')
-        .set(bearer(session))
-        .expect(200);
-      expect(me.body).toMatchObject({ email: OWNER.email, role: 'owner' });
-    });
-
-    it('answers a wrong password and an unknown email identically', async () => {
-      await bootstrapOwner(t);
-      const wrong = await t
-        .http()
-        .post('/v1/auth/login')
-        .send({ email: OWNER.email, password: 'wrong-password' })
-        .expect(401);
-      const unknown = await t
-        .http()
-        .post('/v1/auth/login')
-        .send({ email: 'ghost@studio.test', password: 'wrong-password' })
-        .expect(401);
-      expect(wrong.body).toMatchObject({ code: 'invalid_credentials' });
-      expect({ ...unknown.body, instance: undefined }).toEqual({
-        ...wrong.body,
-        instance: undefined,
-      });
-    });
-
+  describe('the guard', () => {
     it('rejects missing and malformed tokens on protected routes', async () => {
       expect((await t.http().get('/v1/auth/me').expect(401)).body.code).toBe(
         'unauthorized',
@@ -143,24 +149,6 @@ describe('Auth (e2e)', () => {
         .send({ refreshToken: session.refreshToken })
         .expect(401);
       expect(res.body.code).toBe('account_inactive');
-    });
-
-    it('verifies a legacy PocketBase bcrypt hash and upgrades it to argon2', async () => {
-      const legacy = await bcrypt.hash('legacy-password-1', 10);
-      await t.prisma.staff.create({
-        data: {
-          name: 'Old Hand',
-          email: 'old@studio.test',
-          passwordHash: legacy,
-          role: 'staff',
-        },
-      });
-      await loginAs(t, 'old@studio.test', 'legacy-password-1');
-      const row = await t.prisma.staff.findUniqueOrThrow({
-        where: { email: 'old@studio.test' },
-      });
-      expect(row.passwordHash.startsWith('$argon2id$')).toBe(true);
-      await loginAs(t, 'old@studio.test', 'legacy-password-1');
     });
   });
 
@@ -282,82 +270,6 @@ describe('Auth (e2e)', () => {
     });
   });
 
-  describe('password reset', () => {
-    it('answers 204 for unknown emails and sends nothing', async () => {
-      await t
-        .http()
-        .post('/v1/auth/password-reset/request')
-        .send({ email: 'ghost@studio.test' })
-        .expect(204);
-      expect(t.mail.mails).toHaveLength(0);
-    });
-
-    it('mails a single-use link that changes the password and ends every session', async () => {
-      const session = await bootstrapOwner(t);
-      await t
-        .http()
-        .post('/v1/auth/password-reset/request')
-        .send({ email: OWNER.email })
-        .expect(204);
-      const link = t.mail
-        .assertSent({ to: OWNER.email })
-        .link('reset-password');
-      const token = link.searchParams.get('token');
-
-      await t
-        .http()
-        .post('/v1/auth/password-reset/confirm')
-        .send({ token, password: 'brand-new-password' })
-        .expect(204);
-      expect(
-        (
-          await t
-            .http()
-            .post('/v1/auth/password-reset/confirm')
-            .send({ token, password: 'another-password-1' })
-            .expect(400)
-        ).body.code,
-      ).toBe('reset_token_invalid');
-
-      await t
-        .http()
-        .post('/v1/auth/refresh')
-        .send({ refreshToken: session.refreshToken })
-        .expect(401);
-      await t
-        .http()
-        .post('/v1/auth/login')
-        .send({ email: OWNER.email, password: OWNER.password })
-        .expect(401);
-      await loginAs(t, OWNER.email, 'brand-new-password');
-    });
-
-    it('rejects an expired token and a made-up one', async () => {
-      await bootstrapOwner(t);
-      await t
-        .http()
-        .post('/v1/auth/password-reset/request')
-        .send({ email: OWNER.email })
-        .expect(204);
-      const token = t.mail
-        .assertSent({ to: OWNER.email })
-        .link('reset-password')
-        .searchParams.get('token');
-      await t.prisma.passwordResetToken.updateMany({
-        data: { expiresAt: new Date(Date.now() - 1000) },
-      });
-      await t
-        .http()
-        .post('/v1/auth/password-reset/confirm')
-        .send({ token, password: 'brand-new-password' })
-        .expect(400);
-      await t
-        .http()
-        .post('/v1/auth/password-reset/confirm')
-        .send({ token: 'made-up', password: 'brand-new-password' })
-        .expect(400);
-    });
-  });
   describe('web clients (refresh token as a cookie)', () => {
     const WEB_ORIGIN = 'http://localhost:8080';
     const setCookie = (res: { headers: Record<string, unknown> }) =>
@@ -367,11 +279,17 @@ describe('Auth (e2e)', () => {
     const tokenIn = (cookie: string) => cookie.split(';')[0]!;
     const webLogin = async () => {
       await bootstrapOwner(t);
+      t.mail.clear();
+      await t
+        .http()
+        .post('/v1/auth/code')
+        .send({ email: OWNER.email })
+        .expect(202);
       return t
         .http()
-        .post('/v1/auth/login')
+        .post('/v1/auth/code/verify')
         .set('X-Client', 'web')
-        .send({ email: OWNER.email, password: OWNER.password })
+        .send({ email: OWNER.email, code: mailedCode(t, OWNER.email) })
         .expect(200);
     };
 
@@ -443,10 +361,16 @@ describe('Auth (e2e)', () => {
 
     it('leaves mobile clients as they were: the token is in the body and there is no cookie', async () => {
       await bootstrapOwner(t);
+      t.mail.clear();
+      await t
+        .http()
+        .post('/v1/auth/code')
+        .send({ email: OWNER.email })
+        .expect(202);
       const res = await t
         .http()
-        .post('/v1/auth/login')
-        .send({ email: OWNER.email, password: OWNER.password })
+        .post('/v1/auth/code/verify')
+        .send({ email: OWNER.email, code: mailedCode(t, OWNER.email) })
         .expect(200);
       expect(res.body.refreshToken).toEqual(expect.any(String));
       expect(setCookie(res)).toBeUndefined();

@@ -5,15 +5,10 @@ import { Public } from '../common/auth/public.decorator.js';
 import type { Env } from '../config/env.schema.js';
 
 /** Paths the apps open as universal links / app links. Everything else on the host stays in the browser. */
-const LINK_PATHS = [
-  '/invite',
-  '/invite/*',
-  '/reset-password',
-  '/reset-password/*',
-];
+const LINK_PATHS = ['/invite', '/invite/*'];
 
 /**
- * Association files that let iOS and Android open invite and reset links inside the Companion app.
+ * Association files that let iOS and Android open invite links inside the Companion app.
  * Served at the host root (outside `/v1`). Each answers 404 until its variables are set, so nothing
  * is advertised that is not configured. Not part of the API contract.
  */

@@ -2,8 +2,8 @@
 // fictional 555-01xx range, which cannot belong to a real person.
 
 export const users = {
-  owner: { name: 'דנה כהן', email: 'owner@flow.test', phone: '0501234567', password: 'Flow-owner-pass-1' },
-  artist: { name: 'נועה לוי', email: 'artist@flow.test', password: 'Flow-artist-pass-1' },
+  owner: { name: 'דנה כהן', email: 'owner@flow.test', phone: '0501234567' },
+  artist: { name: 'נועה לוי', email: 'artist@flow.test' },
 };
 
 export const studio = {

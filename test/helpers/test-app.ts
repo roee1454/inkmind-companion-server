@@ -175,12 +175,23 @@ export const OWNER = {
   name: 'Dana Owner',
   email: 'owner@studio.test',
   phone: '0501234567',
-  password: 'correct-horse-battery',
 };
 
-/** Creates the first owner through the real endpoint and returns the session. */
-export async function bootstrapOwner(t: TestApp): Promise<SessionBody> {
-  const res = await t.http().post('/v1/auth/bootstrap').send(OWNER).expect(201);
+/** Creates the first owner through the real endpoints (a mailed code proves the address) and returns the session. */
+export async function bootstrapOwner(
+  t: TestApp,
+  owner: { name: string; email: string; phone: string } = OWNER,
+): Promise<SessionBody> {
+  await t
+    .http()
+    .post('/v1/auth/bootstrap/code')
+    .send({ email: owner.email })
+    .expect(202);
+  const res = await t
+    .http()
+    .post('/v1/auth/bootstrap')
+    .send({ ...owner, code: mailedCode(t, owner.email) })
+    .expect(201);
   return res.body as SessionBody;
 }
 
@@ -188,16 +199,24 @@ export const bearer = (session: { accessToken: string }) => ({
   Authorization: `Bearer ${session.accessToken}`,
 });
 
-/** Signs in a member by email and password. */
-export async function loginAs(
+/** The 6-digit code in the newest mail sent to `email`. */
+export function mailedCode(t: TestApp, email: string): string {
+  const mail = t.mail.assertSent({ to: email, subject: /קוד ההתחברות/ });
+  const code = /\b(\d{6})\b/.exec(mail.text ?? '')?.[1];
+  if (!code) throw new Error(`No code in the mail to ${email}`);
+  return code;
+}
+
+/** Signs in a member through the code flow: asks for a code, reads it from the mail, verifies it. */
+export async function signInWithCode(
   t: TestApp,
   email: string,
-  password: string,
 ): Promise<SessionBody> {
+  await t.http().post('/v1/auth/code').send({ email }).expect(202);
   const res = await t
     .http()
-    .post('/v1/auth/login')
-    .send({ email, password })
+    .post('/v1/auth/code/verify')
+    .send({ email, code: mailedCode(t, email) })
     .expect(200);
   return res.body as SessionBody;
 }
@@ -210,7 +229,6 @@ export async function addMember(
     name: string;
     email: string;
     role?: 'owner' | 'admin' | 'staff';
-    password?: string;
   },
 ): Promise<SessionBody> {
   const created = await t
@@ -227,11 +245,7 @@ export async function addMember(
   const accepted = await t
     .http()
     .post('/v1/auth/invite/accept')
-    .send({
-      token,
-      password: member.password ?? 'member-password-1',
-      phone: '0509999999',
-    })
+    .send({ token, phone: '0509999999' })
     .expect(201);
   return accepted.body as SessionBody;
 }

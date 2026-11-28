@@ -1,29 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import { domainError } from '../../platform/common/errors/domain-error.js';
-import {
-  generateToken,
-  hashToken,
-} from '../../platform/common/crypto/token.util.js';
+import { hashToken } from '../../platform/common/crypto/token.util.js';
 import {
   isAdminRole,
   type AuthUser,
 } from '../../platform/common/auth/auth-user.js';
-import { AppLinksService } from '../../platform/links/app-links.service.js';
 import { MailService } from '../../platform/mail/mail.service.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import type {
   BootstrapDto,
+  CodeRequestedDto,
   InviteAcceptDto,
   InviteVerifyResultDto,
-  PasswordResetConfirmDto,
   SessionDto,
   SessionStaffDto,
 } from './auth.dto.js';
-import { PasswordService } from '../../platform/common/crypto/password.service.js';
 import { StaffService } from '../staff/staff.service.js';
 import { TokenService } from './token.service.js';
+import { LoginCodeService } from './login-code/login-code.service.js';
+import { LOGIN_CODE_TTL_MS, canSignIn } from './login-code/login-code.rules.js';
 
-const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
 /** Serializes bootstrap so two simultaneous requests cannot both create the first owner. */
 const BOOTSTRAP_LOCK_ID = 7_305_001;
 
@@ -49,19 +45,36 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly staff: StaffService,
-    private readonly passwords: PasswordService,
     private readonly tokens: TokenService,
+    private readonly codes: LoginCodeService,
     private readonly mail: MailService,
-    private readonly links: AppLinksService,
   ) {}
 
   async needsBootstrap(): Promise<boolean> {
     return (await this.prisma.staff.count()) === 0;
   }
 
-  /** Creates the first account (an owner) and signs it in. Only possible while no staff exists. */
+  /** Mails a code to the address that will own the studio. Only possible while no staff exists. */
+  async requestBootstrapCode(email: string): Promise<CodeRequestedDto> {
+    if (!(await this.needsBootstrap()))
+      throw domainError('already_bootstrapped');
+    const { code, resendAfterSeconds } = await this.codes.issue(
+      email,
+      'bootstrap',
+    );
+    await this.mail.sendLoginCode(email, {
+      name: '',
+      code,
+      validMinutes: LOGIN_CODE_TTL_MS / 60_000,
+    });
+    return { resendAfterSeconds };
+  }
+
+  /** Creates the first account (an owner) once the code proves the address, and signs it in. */
   async bootstrap(dto: BootstrapDto, userAgent?: string): Promise<SessionDto> {
-    const passwordHash = await this.passwords.hash(dto.password);
+    if (!(await this.needsBootstrap()))
+      throw domainError('already_bootstrapped');
+    await this.codes.verify(dto.email, 'bootstrap', dto.code);
     const staff = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${BOOTSTRAP_LOCK_ID}::bigint)`;
       if ((await tx.staff.count()) > 0)
@@ -70,32 +83,34 @@ export class AuthService {
         name: dto.name,
         email: dto.email,
         phone: dto.phone,
-        passwordHash,
       });
     });
     return this.session(staff, userAgent);
   }
 
-  async login(
+  /** Answers the same for every address; the code is mailed only to a member who can sign in. */
+  async requestCode(email: string): Promise<CodeRequestedDto> {
+    const staff = await this.prisma.staff.findUnique({ where: { email } });
+    const { code, resendAfterSeconds } = await this.codes.issue(email, 'login');
+    if (staff && canSignIn(staff)) {
+      await this.mail.sendLoginCode(staff.email, {
+        name: staff.name,
+        code,
+        validMinutes: LOGIN_CODE_TTL_MS / 60_000,
+      });
+    }
+    return { resendAfterSeconds };
+  }
+
+  async verifyCode(
     email: string,
-    password: string,
+    code: string,
     userAgent?: string,
   ): Promise<SessionDto> {
+    await this.codes.verify(email, 'login', code);
     const staff = await this.prisma.staff.findUnique({ where: { email } });
-    // Always verify something, so an unknown email costs the same time as a wrong password.
-    const check = await this.passwords.verify(
-      staff?.passwordHash ?? (await this.passwords.dummyHash()),
-      password,
-    );
-    if (!staff || !check.ok || !staff.active) {
-      throw domainError('invalid_credentials');
-    }
-    if (check.needsRehash) {
-      await this.staff.rehashPassword(
-        staff.id,
-        await this.passwords.hash(password),
-      );
-    }
+    // A code is only ever mailed to a member who can sign in; this catches one deactivated since.
+    if (!staff || !canSignIn(staff)) throw domainError('account_inactive');
     return this.session(staff, userAgent);
   }
 
@@ -123,55 +138,6 @@ export class AuthService {
       where: { id: user.id },
     });
     return toSessionStaff(staff);
-  }
-
-  /** Never reveals whether the email belongs to an account; always resolves. */
-  async requestPasswordReset(email: string): Promise<void> {
-    const staff = await this.prisma.staff.findUnique({ where: { email } });
-    const invitePending =
-      staff?.inviteTokenHash != null && staff.inviteAcceptedAt == null;
-    if (!staff || !staff.active || invitePending) return;
-
-    const token = generateToken();
-    await this.prisma.$transaction([
-      this.prisma.passwordResetToken.deleteMany({
-        where: { staffId: staff.id, usedAt: null },
-      }),
-      this.prisma.passwordResetToken.create({
-        data: {
-          staffId: staff.id,
-          tokenHash: hashToken(token),
-          expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS),
-        },
-      }),
-    ]);
-    await this.mail.sendPasswordReset(staff.email, {
-      name: staff.name,
-      resetUrl: this.links.passwordReset(token),
-    });
-  }
-
-  async confirmPasswordReset(dto: PasswordResetConfirmDto): Promise<void> {
-    const invalid = () => domainError('reset_token_invalid');
-    const row = await this.prisma.passwordResetToken.findUnique({
-      where: { tokenHash: hashToken(dto.token) },
-    });
-    if (!row || row.usedAt || row.expiresAt.getTime() < Date.now())
-      throw invalid();
-
-    const passwordHash = await this.passwords.hash(dto.password);
-    const spent = await this.prisma.$transaction(async (tx) => {
-      const claimed = await tx.passwordResetToken.updateMany({
-        where: { id: row.id, usedAt: null },
-        data: { usedAt: new Date() },
-      });
-      if (claimed.count !== 1) return false;
-      await this.staff.setPasswordHash(tx, row.staffId, passwordHash);
-      return true;
-    });
-    if (!spent) throw invalid();
-    // A reset means the old password may be compromised: end every session.
-    await this.tokens.revokeAllForStaff(row.staffId);
   }
 
   async verifyInvite(token: string): Promise<InviteVerifyResultDto> {
@@ -205,10 +171,8 @@ export class AuthService {
     if (!verdict.valid) {
       throw domainError(`invite_${verdict.reason ?? 'not_found'}` as const);
     }
-    const passwordHash = await this.passwords.hash(dto.password);
     // Matching on the hash again makes a concurrent second accept fail instead of overwriting.
     const claimed = await this.staff.claimInvite(hashToken(dto.token), {
-      passwordHash,
       phone: dto.phone,
     });
     if (!claimed) throw domainError('invite_already_accepted');

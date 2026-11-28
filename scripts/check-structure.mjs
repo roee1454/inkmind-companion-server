@@ -15,7 +15,7 @@ const OWNERS = {
   Staff: 'domain/staff',
   GoogleCredential: 'domain/staff',
   RefreshToken: 'domain/auth',
-  PasswordResetToken: 'domain/auth',
+  LoginCode: 'domain/auth',
   DeviceToken: 'domain/notifications',
   Notification: 'domain/notifications',
   Settings: 'domain/settings',

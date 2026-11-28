@@ -31,4 +31,34 @@ describe('validateEnv', () => {
     const { DATABASE_URL: _omit, ...rest } = valid;
     expect(() => validateEnv(rest)).toThrow(/DATABASE_URL/);
   });
+
+  describe('mail in production', () => {
+    const smtp = {
+      SMTP_HOST: 'smtp.test',
+      SMTP_USERNAME: 'u',
+      SMTP_PASSWORD: 'p',
+      SMTP_FROM_ADDRESS: 'no-reply@studio.test',
+    };
+
+    it('refuses to boot without SMTP settings, naming each missing one', () => {
+      expect(() => validateEnv({ ...valid, NODE_ENV: 'production' })).toThrow(
+        /SMTP_HOST[\s\S]*SMTP_USERNAME[\s\S]*SMTP_PASSWORD[\s\S]*SMTP_FROM_ADDRESS/,
+      );
+    });
+
+    it('boots with them, and refuses the file outbox', () => {
+      const prod = { ...valid, ...smtp, NODE_ENV: 'production' };
+      expect(validateEnv(prod).SMTP_HOST).toBe('smtp.test');
+      expect(() =>
+        validateEnv({ ...prod, MAIL_OUTBOX_DIR: '/tmp/outbox' }),
+      ).toThrow(/MAIL_OUTBOX_DIR/);
+    });
+
+    it('keeps mail optional in development and test', () => {
+      for (const NODE_ENV of ['development', 'test'])
+        expect(() =>
+          validateEnv({ ...valid, NODE_ENV, MAIL_OUTBOX_DIR: '/tmp/o' }),
+        ).not.toThrow();
+    });
+  });
 });

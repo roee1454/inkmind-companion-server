@@ -103,10 +103,9 @@ describe('Bot calendar policy (e2e)', () => {
     });
     await t.prisma.staff.createMany({
       data: [
-        { email: 'a@example.com', passwordHash: 'x', name: '', role: 'staff' },
+        { email: 'a@example.com', name: '', role: 'staff' },
         {
           email: 'b@example.com',
-          passwordHash: 'x',
           name: '   ',
           role: 'staff',
         },

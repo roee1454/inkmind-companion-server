@@ -1,6 +1,15 @@
-### auth. Run `login` first: it stores the token for every other file.
+### auth. Run `request code` then `verify code` first: the second stores the token for every other file.
+### The code arrives by mail; without SMTP the server logs the mail (or writes it to MAIL_OUTBOX_DIR). Put it in `code` of the private env file.
 
-### bootstrap
+### bootstrap: mail a code to the address that will own the studio
+POST {{host}}/auth/bootstrap/code
+Content-Type: application/json
+
+{
+  "email": "{{email}}"
+}
+
+### bootstrap: create the first owner with that code
 POST {{host}}/auth/bootstrap
 Content-Type: application/json
 
@@ -8,7 +17,7 @@ Content-Type: application/json
   "name": "string",
   "email": "{{email}}",
   "phone": "0501234567",
-  "password": "{{password}}"
+  "code": "{{code}}"
 }
 
 > {% client.global.set("token", response.body.accessToken); %}
@@ -22,7 +31,6 @@ Content-Type: application/json
 
 {
   "token": "string",
-  "password": "{{password}}",
   "phone": "0501234567"
 }
 
@@ -34,13 +42,21 @@ Content-Type: application/json
   "token": "string"
 }
 
-### login
-POST {{host}}/auth/login
+### request code: mail a sign-in code (always answers 202)
+POST {{host}}/auth/code
+Content-Type: application/json
+
+{
+  "email": "{{email}}"
+}
+
+### verify code: sign in
+POST {{host}}/auth/code/verify
 Content-Type: application/json
 
 {
   "email": "{{email}}",
-  "password": "{{password}}"
+  "code": "{{code}}"
 }
 
 > {% client.global.set("token", response.body.accessToken); client.global.set("refreshToken", response.body.refreshToken); %}
@@ -56,23 +72,6 @@ Content-Type: application/json
 ### me
 GET {{host}}/auth/me
 Authorization: Bearer {{token}}
-
-### confirm password reset
-POST {{host}}/auth/password-reset/confirm
-Content-Type: application/json
-
-{
-  "token": "string",
-  "password": "{{password}}"
-}
-
-### Always answers 204, whether or not the email has an account
-POST {{host}}/auth/password-reset/request
-Content-Type: application/json
-
-{
-  "email": "{{email}}"
-}
 
 ### Spend a refresh token for a new pair. Each refresh token works once.
 POST {{host}}/auth/refresh

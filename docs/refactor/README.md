@@ -13,6 +13,7 @@ Goal: simplicity, so the owner can understand the code again, and a structure an
 | [platform-and-integrations.md](platform-and-integrations.md) | The two areas that are not modules. |
 | [behavior-changes.md](behavior-changes.md) | Every change in behavior, schema, route or timing. Each waits for approval. |
 | [../adr/0001-flat-layered-modules.md](../adr/0001-flat-layered-modules.md) | Why modules are flat and layered, not an ownership tree. |
+| [../adr/0003-sign-in-by-emailed-code.md](../adr/0003-sign-in-by-emailed-code.md) | Why staff sign in with an emailed code, not a password. |
 | [../../GLOSSARY.md](../../GLOSSARY.md) | The domain terms that were settled. |
 
 Module pages: domain

@@ -21,7 +21,6 @@ import {
   type Tx,
 } from '../../platform/prisma/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
-import { PasswordService } from '../../platform/common/crypto/password.service.js';
 import type {
   CreateStaffDto,
   CreateStaffResultDto,
@@ -60,7 +59,6 @@ export function toStaffDto(row: StaffRow, avatarUrl: string | null): StaffDto {
 export class StaffService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly passwords: PasswordService,
     private readonly mail: MailService,
     private readonly links: AppLinksService,
     private readonly storage: ObjectStorage,
@@ -79,17 +77,15 @@ export class StaffService {
     return this.dto(row);
   }
 
-  /** Creates an account with a random unusable password and mails an invite; the member sets their own on accepting. */
+  /** Creates an account and mails an invite; the member gives their phone on accepting. */
   async create(dto: CreateStaffDto): Promise<CreateStaffResultDto> {
     const token = generateToken();
-    const passwordHash = await this.passwords.hash(generateToken());
     const row = await this.prisma.staff
       .create({
         data: {
           name: dto.name,
           email: dto.email,
           role: dto.role,
-          passwordHash,
           inviteTokenHash: hashToken(token),
           inviteTokenExpiresAt: new Date(Date.now() + INVITE_TTL_MS),
         },
@@ -116,44 +112,41 @@ export class StaffService {
       throw domainError('forbidden', 'רק מנהלים יכולים לשנות תפקיד או סטטוס.');
     }
 
-    const row = await this.prisma
-      .$transaction(async (tx) => {
-        const current = await tx.staff.findUnique({ where: { id } });
-        if (!current) throw notFound();
-        const nextRole = dto.role ?? current.role;
-        const nextActive = dto.active ?? current.active;
-        if (
-          current.role === 'owner' &&
-          current.active &&
-          (nextRole !== 'owner' || !nextActive)
-        ) {
-          await assertAnotherActiveOwner(tx, id);
-        }
-        return tx.staff.update({
-          where: { id },
-          data: {
-            name: dto.name,
-            email: dto.email,
-            phone: dto.phone,
-            role: dto.role,
-            active: dto.active,
-            portfolioUrl:
-              dto.portfolioUrl === undefined
-                ? undefined
-                : normalizeUrl(dto.portfolioUrl),
-            bio: dto.bio === undefined ? undefined : dto.bio || null,
-            workHours: dto.workHours,
-          },
-        });
-      })
-      .catch(rethrowEmailTaken);
+    const row = await this.prisma.$transaction(async (tx) => {
+      const current = await tx.staff.findUnique({ where: { id } });
+      if (!current) throw notFound();
+      const nextRole = dto.role ?? current.role;
+      const nextActive = dto.active ?? current.active;
+      if (
+        current.role === 'owner' &&
+        current.active &&
+        (nextRole !== 'owner' || !nextActive)
+      ) {
+        await assertAnotherActiveOwner(tx, id);
+      }
+      return tx.staff.update({
+        where: { id },
+        data: {
+          name: dto.name,
+          phone: dto.phone,
+          role: dto.role,
+          active: dto.active,
+          portfolioUrl:
+            dto.portfolioUrl === undefined
+              ? undefined
+              : normalizeUrl(dto.portfolioUrl),
+          bio: dto.bio === undefined ? undefined : dto.bio || null,
+          workHours: dto.workHours,
+        },
+      });
+    });
     if (dto.active === false)
       await this.bus.publish('staff.deactivated', { staffId: id });
     this.changed(id);
     return this.dto(row);
   }
 
-  /** New invite link for a member who has not accepted yet. After acceptance, use a password reset instead. */
+  /** New invite link for a member who has not accepted yet. After acceptance the member signs in with a code. */
   async resendInvite(id: string): Promise<InviteResultDto> {
     const current = await this.prisma.staff.findUnique({ where: { id } });
     if (!current) throw notFound();
@@ -176,17 +169,6 @@ export class StaffService {
         inviteUrl,
       }),
     };
-  }
-
-  /** An admin sets a member's password directly. Ends all of that member's sessions. */
-  async setPassword(id: string, password: string): Promise<void> {
-    const exists = await this.prisma.staff.count({ where: { id } });
-    if (!exists) throw notFound();
-    await this.prisma.staff.update({
-      where: { id },
-      data: { passwordHash: await this.passwords.hash(password) },
-    });
-    await this.bus.publish('staff.password-set', { staffId: id });
   }
 
   /** Admins may set anyone's picture; members their own. The previous file is removed once the new one is saved. */
@@ -251,7 +233,6 @@ export class StaffService {
       name: string;
       email: string;
       phone: string;
-      passwordHash: string;
     },
   ) {
     return tx.staff.create({
@@ -259,24 +240,10 @@ export class StaffService {
     });
   }
 
-  /** Stores a new hash of the same password (an old hash format upgraded at login). */
-  async rehashPassword(id: string, passwordHash: string): Promise<void> {
-    await this.prisma.staff.update({ where: { id }, data: { passwordHash } });
-  }
-
-  /** A password reset, inside the transaction that spends the reset token. */
-  async setPasswordHash(
-    tx: Tx,
-    id: string,
-    passwordHash: string,
-  ): Promise<void> {
-    await tx.staff.update({ where: { id }, data: { passwordHash } });
-  }
-
   /** Accepts an invite. False when it was already accepted, so two concurrent accepts cannot both win. */
   async claimInvite(
     inviteTokenHash: string,
-    input: { passwordHash: string; phone: string },
+    input: { phone: string },
   ): Promise<boolean> {
     const claimed = await this.prisma.staff.updateMany({
       where: { inviteTokenHash, inviteAcceptedAt: null },

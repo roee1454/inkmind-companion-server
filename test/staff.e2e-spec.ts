@@ -4,7 +4,7 @@ import {
   bearer,
   bootstrapOwner,
   createTestApp,
-  loginAs,
+  signInWithCode,
   resetDatabase,
   type SessionBody,
   type TestApp,
@@ -27,7 +27,7 @@ describe('Staff (e2e)', () => {
     t.http().post('/v1/staff').set(bearer(as)).send(body);
 
   describe('inviting', () => {
-    it('creates an unusable account, mails the invite, and lets the invitee set a password', async () => {
+    it('creates an unusable account, mails the invite, and lets the invitee accept it with a phone number', async () => {
       const created = await createStaff({
         name: 'Noa Artist',
         email: 'Noa@Studio.test',
@@ -47,12 +47,14 @@ describe('Staff (e2e)', () => {
       const token = mail.link('invite').searchParams.get('token');
       expect(created.body.inviteUrl).toContain(String(token));
 
-      // Not usable before acceptance, whatever the password.
+      // Not usable before acceptance: no code is mailed to a pending invite.
+      t.mail.clear();
       await t
         .http()
-        .post('/v1/auth/login')
-        .send({ email: 'noa@studio.test', password: 'anything-at-all' })
-        .expect(401);
+        .post('/v1/auth/code')
+        .send({ email: 'noa@studio.test' })
+        .expect(202);
+      expect(t.mail.mails).toHaveLength(0);
 
       expect(
         (
@@ -66,7 +68,7 @@ describe('Staff (e2e)', () => {
       const accepted = await t
         .http()
         .post('/v1/auth/invite/accept')
-        .send({ token, password: 'noa-password-1', phone: '0501112223' })
+        .send({ token, phone: '0501112223' })
         .expect(201);
       expect(accepted.body.staff).toMatchObject({
         role: 'staff',
@@ -87,7 +89,10 @@ describe('Staff (e2e)', () => {
       expect(
         list.body.find((s: { email: string }) => s.email === 'noa@studio.test'),
       ).toMatchObject({ invitePending: false, inviteExpiresAt: null });
-      await loginAs(t, 'noa@studio.test', 'noa-password-1');
+      // The pending-invite request above left a code row, which would hold back a second request for a minute.
+      await t.prisma.loginCode.deleteMany();
+      t.mail.clear();
+      await signInWithCode(t, 'noa@studio.test');
     });
 
     it('rejects an expired invite and lets an admin send a fresh link, which replaces the old one', async () => {
@@ -114,11 +119,7 @@ describe('Staff (e2e)', () => {
       await t
         .http()
         .post('/v1/auth/invite/accept')
-        .send({
-          token: oldToken,
-          password: 'noa-password-1',
-          phone: '0501112223',
-        })
+        .send({ token: oldToken, phone: '0501112223' })
         .expect(410);
 
       const resent = await t
@@ -140,11 +141,7 @@ describe('Staff (e2e)', () => {
       await t
         .http()
         .post('/v1/auth/invite/accept')
-        .send({
-          token: newToken,
-          password: 'noa-password-1',
-          phone: '0501112223',
-        })
+        .send({ token: newToken, phone: '0501112223' })
         .expect(201);
     });
 
@@ -190,7 +187,7 @@ describe('Staff (e2e)', () => {
   });
 
   describe('authorization', () => {
-    it('lets only admins create, set passwords and delete', async () => {
+    it('lets only admins create and delete', async () => {
       const artist = await addMember(t, owner, {
         name: 'Noa Artist',
         email: 'noa@studio.test',
@@ -200,12 +197,6 @@ describe('Staff (e2e)', () => {
         { name: 'Third Person', email: 'third@studio.test' },
         artist,
       ).expect(403);
-      await t
-        .http()
-        .put(`/v1/staff/${owner.staff.id}/password`)
-        .set(bearer(artist))
-        .send({ password: 'hijacked-password' })
-        .expect(403);
       await t
         .http()
         .delete(`/v1/staff/${owner.staff.id}`)
@@ -448,7 +439,7 @@ describe('Staff (e2e)', () => {
   });
 
   describe('lifecycle', () => {
-    it('ends a member’s sessions when they are deactivated or their password is set', async () => {
+    it('ends a member’s sessions when they are deactivated, and a reactivated member signs in with a code', async () => {
       const artist = await addMember(t, owner, {
         name: 'Noa Artist',
         email: 'noa@studio.test',
@@ -464,11 +455,13 @@ describe('Staff (e2e)', () => {
         .post('/v1/auth/refresh')
         .send({ refreshToken: artist.refreshToken })
         .expect(401);
+      t.mail.clear();
       await t
         .http()
-        .post('/v1/auth/login')
-        .send({ email: 'noa@studio.test', password: 'member-password-1' })
-        .expect(401);
+        .post('/v1/auth/code')
+        .send({ email: 'noa@studio.test' })
+        .expect(202);
+      expect(t.mail.mails).toHaveLength(0);
 
       await t
         .http()
@@ -476,13 +469,9 @@ describe('Staff (e2e)', () => {
         .set(bearer(owner))
         .send({ active: true })
         .expect(200);
-      await t
-        .http()
-        .put(`/v1/staff/${artist.staff.id}/password`)
-        .set(bearer(owner))
-        .send({ password: 'set-by-admin-1' })
-        .expect(204);
-      await loginAs(t, 'noa@studio.test', 'set-by-admin-1');
+      // The first request above left a code row; age it past the resend wait.
+      await t.prisma.loginCode.deleteMany();
+      await signInWithCode(t, 'noa@studio.test');
     });
 
     it('keeps a deactivated member’s old sessions ended after they are reactivated', async () => {
@@ -497,24 +486,6 @@ describe('Staff (e2e)', () => {
           .set(bearer(owner))
           .send({ active })
           .expect(200);
-      await t
-        .http()
-        .post('/v1/auth/refresh')
-        .send({ refreshToken: artist.refreshToken })
-        .expect(401);
-    });
-
-    it('ends a member’s old sessions when an admin sets their password', async () => {
-      const artist = await addMember(t, owner, {
-        name: 'Noa Artist',
-        email: 'noa@studio.test',
-      });
-      await t
-        .http()
-        .put(`/v1/staff/${artist.staff.id}/password`)
-        .set(bearer(owner))
-        .send({ password: 'set-by-admin-1' })
-        .expect(204);
       await t
         .http()
         .post('/v1/auth/refresh')

@@ -42,7 +42,7 @@ Imports that break the order once files sit where this spec places them. Each on
 
 ## Behavior changes
 
-BC-005, BC-006
+BC-005, BC-006, BC-018, BC-019
 
 ## Done, and what differs from the plan above
 
@@ -58,3 +58,4 @@ BC-005, BC-006
 staff/             module, service, controller, dto, rules
   google-calendar/ google-credentials.service, google-calendar.controller, google-calendar.dto
 ```
+- BC-018 and BC-019: `email` is not in `UpdateStaffDto` (it is the sign-in identity); `createOwner` and `claimInvite` take no password; `setPassword`, `rehashPassword`, `setPasswordHash`, `PUT /staff/:id/password` and the `staff.password-set` event are gone.

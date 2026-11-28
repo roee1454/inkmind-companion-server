@@ -1351,6 +1351,16 @@
               }
             }
           },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
           "409": {
             "description": "Conflicts with the current state (duplicate, last owner, ...)",
             "content": {
@@ -1388,6 +1398,183 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BootstrapStatusDto_Output"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/bootstrap/code": {
+      "post": {
+        "description": "Only while no staff account exists.",
+        "operationId": "AuthController_requestBootstrapCode",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Code mailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeRequestedDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts; try again later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mail a code to the address that will own the studio",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/code": {
+      "post": {
+        "description": "Answers the same for every address, account or not. The code is mailed only to a member who can sign in.",
+        "operationId": "AuthController_requestCode",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Request accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeRequestedDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts; try again later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mail a sign-in code",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/code/verify": {
+      "post": {
+        "operationId": "AuthController_verifyCode",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeVerifyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Access and refresh tokens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts; try again later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -1520,67 +1707,6 @@
         ]
       }
     },
-    "/v1/auth/login": {
-      "post": {
-        "operationId": "AuthController_login",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LoginDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Access and refresh tokens",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SessionDto_Output"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed or the request is malformed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many attempts; try again later",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "auth"
-        ]
-      }
-    },
     "/v1/auth/logout": {
       "post": {
         "operationId": "AuthController_logout",
@@ -1636,95 +1762,6 @@
             "bearer": []
           }
         ],
-        "tags": [
-          "auth"
-        ]
-      }
-    },
-    "/v1/auth/password-reset/confirm": {
-      "post": {
-        "operationId": "AuthController_confirmPasswordReset",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PasswordResetConfirmDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Password changed and every session ended"
-          },
-          "400": {
-            "description": "Validation failed or the request is malformed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many attempts; try again later",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "auth"
-        ]
-      }
-    },
-    "/v1/auth/password-reset/request": {
-      "post": {
-        "operationId": "AuthController_requestPasswordReset",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PasswordResetRequestDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "A reset mail was sent if the account exists"
-          },
-          "400": {
-            "description": "Validation failed or the request is malformed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many attempts; try again later",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Always answers 204, whether or not the email has an account",
         "tags": [
           "auth"
         ]
@@ -7228,84 +7265,6 @@
         ]
       }
     },
-    "/v1/staff/{id}/password": {
-      "put": {
-        "operationId": "StaffController_setPassword",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetPasswordDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Password set; all of the member’s sessions ended"
-          },
-          "400": {
-            "description": "Validation failed or the request is malformed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The signed-in member is not allowed to do this",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The thing asked for does not exist",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "staff"
-        ]
-      }
-    },
     "/v1/staff/{staffId}/google-calendar": {
       "delete": {
         "operationId": "GoogleCalendarController_disconnect",
@@ -8972,17 +8931,16 @@
             "type": "string",
             "minLength": 9
           },
-          "password": {
+          "code": {
             "type": "string",
-            "minLength": 8,
-            "maxLength": 200
+            "pattern": "^\\d{6}$"
           }
         },
         "required": [
           "name",
           "email",
           "phone",
-          "password"
+          "code"
         ]
       },
       "BootstrapStatusDto_Output": {
@@ -9114,6 +9072,47 @@
           "source"
         ],
         "additionalProperties": false
+      },
+      "CodeRequestDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "CodeRequestedDto_Output": {
+        "type": "object",
+        "properties": {
+          "resendAfterSeconds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "resendAfterSeconds"
+        ],
+        "additionalProperties": false
+      },
+      "CodeVerifyDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          }
+        },
+        "required": [
+          "email",
+          "code"
+        ]
       },
       "ConfirmCancellationDto": {
         "type": "object",
@@ -10671,11 +10670,6 @@
             "type": "string",
             "minLength": 1
           },
-          "password": {
-            "type": "string",
-            "minLength": 8,
-            "maxLength": 200
-          },
           "phone": {
             "type": "string",
             "minLength": 9
@@ -10683,7 +10677,6 @@
         },
         "required": [
           "token",
-          "password",
           "phone"
         ]
       },
@@ -10829,23 +10822,6 @@
           "updatedAt"
         ],
         "additionalProperties": false
-      },
-      "LoginDto": {
-        "type": "object",
-        "properties": {
-          "email": {
-            "type": "string"
-          },
-          "password": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          }
-        },
-        "required": [
-          "email",
-          "password"
-        ]
       },
       "MarkLostDto": {
         "type": "object",
@@ -11642,35 +11618,6 @@
         ],
         "additionalProperties": false
       },
-      "PasswordResetConfirmDto": {
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": "string",
-            "minLength": 1
-          },
-          "password": {
-            "type": "string",
-            "minLength": 8,
-            "maxLength": 200
-          }
-        },
-        "required": [
-          "token",
-          "password"
-        ]
-      },
-      "PasswordResetRequestDto": {
-        "type": "object",
-        "properties": {
-          "email": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "email"
-        ]
-      },
       "PendingActionsCountDto_Output": {
         "type": "object",
         "properties": {
@@ -11956,6 +11903,8 @@
               "assistant_model_failed",
               "closure_not_found",
               "completion_requires_final_price",
+              "code_invalid",
+              "code_rate_limited",
               "consultation_not_closable",
               "conversation_not_found",
               "conversation_without_phone",
@@ -11973,7 +11922,6 @@
               "google_not_configured",
               "health_declaration_url_missing",
               "hebcal_unavailable",
-              "invalid_credentials",
               "invalid_cursor",
               "invalid_phone",
               "invalid_state_transition",
@@ -12001,7 +11949,6 @@
               "quote_slot_unavailable",
               "refresh_token_required",
               "refresh_invalid",
-              "reset_token_invalid",
               "session_already_closed",
               "session_cancelled",
               "staff_not_found",
@@ -13143,19 +13090,6 @@
           "category"
         ]
       },
-      "SetPasswordDto": {
-        "type": "object",
-        "properties": {
-          "password": {
-            "type": "string",
-            "minLength": 8,
-            "maxLength": 200
-          }
-        },
-        "required": [
-          "password"
-        ]
-      },
       "StaffDto_Output": {
         "type": "object",
         "properties": {
@@ -14164,9 +14098,6 @@
           "name": {
             "type": "string",
             "minLength": 2
-          },
-          "email": {
-            "type": "string"
           },
           "phone": {
             "type": "string",

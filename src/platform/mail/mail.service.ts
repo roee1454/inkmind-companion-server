@@ -1,9 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Mailer } from '@nestjs/mail';
 import {
-  passwordResetMail,
-  type PasswordResetMailParams,
-} from './templates/password-reset.mail.js';
+  loginCodeMail,
+  type LoginCodeMailParams,
+} from './templates/login-code.mail.js';
 import {
   staffInviteMail,
   type StaffInviteMailParams,
@@ -12,7 +12,7 @@ import {
 /**
  * The only place that sends mail. It wraps `@nestjs/mail` (pre-1.0) so a change of library stays
  * local, and it never throws: a failed delivery is logged and reported as `false`, because the
- * flows that send mail (invite, reset) must not fail when SMTP is down.
+ * flows that send mail (invite, login code) must not fail when SMTP is down.
  */
 @Injectable()
 export class MailService {
@@ -26,12 +26,9 @@ export class MailService {
     );
   }
 
-  sendPasswordReset(
-    to: string,
-    params: PasswordResetMailParams,
-  ): Promise<boolean> {
-    return this.deliver('password reset', () =>
-      this.mailer.send({ to, ...passwordResetMail(params) }),
+  sendLoginCode(to: string, params: LoginCodeMailParams): Promise<boolean> {
+    return this.deliver('login code', () =>
+      this.mailer.send({ to, ...loginCodeMail(params) }),
     );
   }
 

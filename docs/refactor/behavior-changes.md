@@ -18,6 +18,10 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-013 | Web clients get the refresh token as an `httpOnly` cookie | auth routes, CORS, cookies | approved (2026-11-25) |
 | BC-014 | FCM sender for devices registered with platform `fcm` | outbound push | approved (2026-11-25) |
 | BC-015 | Minimum app version: below it every route answers 426 `app_update_required` | all routes (old apps only) | proposed |
+| BC-016 | The setup checklist lists the fundamentals: `bot` and `health_form` are added, `links_bio` is removed | `openapi.json` (one enum), onboarding checklist | proposed |
+| BC-017 | Staff sign in with a code sent by email (`login_codes`, two new routes) | auth routes, schema, mail, errors | applied (2026-11-28) |
+| BC-018 | The first owner and an invited member are created without a password; a staff email is read-only | `bootstrap` and `invite/accept` bodies, staff update body | applied (2026-11-28) |
+| BC-019 | Passwords are removed: login, reset and set-password routes, `passwordHash`, `password_reset_tokens`, hashing libraries | routes, schema (destructive), dependencies | applied (2026-11-28) |
 | BC-007 | Delete preview with explicit per-entity counts | internal | deferred |
 | BC-008 | Derive the conversation state instead of storing it | model | deferred, out of scope |
 | BC-009 | `openapi.json` lists paths and schemas in alphabetical order | `openapi.json` order only | approved (2026-11-24, paths; schemas added, see the entry) |
@@ -309,6 +313,75 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** Every route, for old apps only. Implemented just before the first public release.
 
 **Status:** proposed.
+
+---
+
+## BC-016: The setup checklist lists the fundamentals
+
+**Problem.** `CHECKLIST_ITEM_IDS` in `src/flows/onboarding/onboarding.rules.ts` lists `whatsapp`, `google_calendar`, `deposit_method`, `team`, `closures`, `links_bio`, `faq`. Two things a studio cannot run without are missing: the booking bot is off until someone turns it on (`Settings.aiEnabled`, and it needs WhatsApp first), and the health declaration form link (`Settings.healthDeclarationFormUrl`) that every client must sign. `links_bio` (review links) is not needed for the business to work.
+
+**Proposed.** Add `bot` and `health_form` to `CHECKLIST_ITEM_IDS`, remove `links_bio`. The app groups the card as essentials (`whatsapp`, `deposit_method`, `bot`, `health_form`, `closures`) and recommended (`google_calendar`, `team`, `faq`); the server keeps only the ids and the dismissals. Stored dismissals of a removed id are already ignored by `parseChecklist`.
+
+**Why.** The card should only ask for what stops the business from working. The wizard stays at four required steps (studio name is a hardcoded default, the phone is collected at bootstrap), so `findOnboardingGaps` does not change.
+
+**Touches.** `openapi.json` (the item id enum in `ChecklistDto` and `ChecklistItemParamDto`), the onboarding flow's rules, DTO and spec. No schema change: the checklist is a JSON column.
+
+**Status:** proposed. Approved in chat on 2026-11-26 as part of the onboarding plan; implement when the onboarding screens are built in the app.
+
+---
+
+## BC-017: Sign in with a code sent by email
+
+**Problem.** `AuthService.login` (`src/domain/auth/auth.service.ts`) proves identity with a password. Keeping that safe takes a hashing service, a reset flow (two routes, a mail, `password_reset_tokens`) and an admin route that sets another member's password (`PUT /staff/:id/password`). Staff forget passwords; every one of those paths is something to attack and to test. The decision and its alternatives are in [ADR 0003](../adr/0003-sign-in-by-emailed-code.md).
+
+**Proposed.**
+- Table `login_codes` (owner: `domain/auth`): `id`, `email` (not a foreign key, so the first owner can use it before a `Staff` row exists), `purpose` (`login` or `bootstrap`), `codeHash`, `expiresAt`, `attempts` (default 0), `consumedAt`, `createdAt`; index on `(email, purpose, createdAt)`.
+- `POST /auth/code` `{ email }` answers 202 `{ resendAfterSeconds }` for every address. A code is created and mailed only when the account exists, is active and has accepted its invite.
+- `POST /auth/code/verify` `{ email, code }` answers the same `SessionDto` as `login` does today. It is in web mode like the other session routes (BC-013).
+- A code is 6 digits from `crypto.randomInt`, valid 10 minutes, usable once, dead after 5 wrong attempts. A new code voids the earlier ones for that email and purpose. At most one code per 60 seconds and 5 per hour per email, counted from the table, so the limits survive a restart. The credential routes keep their per-address throttle. Wrong, expired, used and unknown-email all answer `code_invalid` (401); the send limits answer `code_rate_limited` (429). Both go in the error catalogue with Hebrew messages.
+- Codes are stored as HMAC-SHA256 under a key derived from `JWT_SECRET`, compared in constant time. A plain hash of a 6-digit number can be reversed from a leaked table in seconds.
+- Mail: a Hebrew template with the code and its lifetime, `MailService.sendLoginCode`. A failed send is logged and the route still answers 202.
+- Env: in `NODE_ENV=production` the server refuses to boot without the `SMTP_*` settings. `MAIL_OUTBOX_DIR` (optional, refused in production) also writes each mail as a JSON file, which the dev-flow runner and the app's live tests read. No fixed or default code exists in any mode.
+
+**Why.** The code proves control of the mailbox, which a reset link already had to prove. Sessions after sign-in are unchanged (15-minute access token, single-use refresh token, BC-013 cookie), so everyone already signed in stays signed in.
+
+**Touches.** `openapi.json` (two routes, two DTOs, two error codes), `prisma/schema/identity.prisma` and one migration, the mail templates, `env.schema.ts` and `.env.example`, `check-structure.mjs` (owner of `LoginCode`), the e2e helpers and the dev-flow login. `login` stays until BC-019.
+
+**Status:** approved and applied (2026-11-28). The mail outbox (`MAIL_OUTBOX_DIR`) is a `FileOutboxClient` in `platform/mail`.
+
+---
+
+## BC-018: First owner and invites without a password
+
+**Problem.** `bootstrap` takes a password, and the first caller to reach an empty server becomes the owner without proving any email. `invite/accept` takes a password the member chooses. `UpdateStaffDto` accepts any `email`; once the email is the only credential, a typo locks that member out.
+
+**Proposed.**
+- `POST /auth/bootstrap/code` `{ email }` answers 202 and mails a `bootstrap` code, only while no staff exists (otherwise `already_bootstrapped`).
+- `POST /auth/bootstrap` takes `{ name, email, phone, code }` instead of a password. The owner is created, inside the existing advisory-locked transaction, only when the code for that email verifies.
+- `POST /auth/invite/accept` takes `{ token, phone }`. Holding the invite link proves the mailbox, so no code is asked.
+- `email` leaves `UpdateStaffDto`. Changing an email, with a code sent to the new address, is a later change.
+
+**Why.** The first owner proves the mailbox they will sign in with, and nobody can be locked out by editing their own address.
+
+**Touches.** `openapi.json` (three request bodies, one new route, the staff update body), the auth and staff services, the app's setup, invite and member-edit screens.
+
+**Status:** approved and applied (2026-11-28). `email` also left `UpdateStaffDto`'s `PATCH /staff/:id` handling, so the unique-email catch there is gone.
+
+---
+
+## BC-019: Remove passwords
+
+**Problem.** After BC-017 and BC-018 nothing reads a password, but the column, the reset table, the routes and the libraries remain, and each is something to keep correct.
+
+**Proposed.** Delete `POST /auth/login`, `POST /auth/password-reset/request`, `POST /auth/password-reset/confirm`, `PUT /staff/:id/password`, the password-reset mail, `PasswordService`, the `staff.password-set` event and its `TokenService` listener, and the `@node-rs/argon2` and `bcryptjs` dependencies. A separate, last migration drops `staff.passwordHash` and the `password_reset_tokens` table. Error codes `invalid_credentials` and `reset_token_invalid` leave the catalogue in the same commit (`check:structure` fails on an unused code). Deactivating a member still revokes their tokens (BC-006, `staff.deactivated`).
+
+**Why.** One way in, not two.
+
+**Touches.** `openapi.json` (four routes removed), schema (destructive: stored hashes are lost and cannot be restored), `package.json`, `test/db-invariants.e2e-spec.ts`, the app's login, forgot and reset screens and the `/reset-password` app link.
+
+**One-way door.** After the migration there is no password to fall back to. It lands in its own commit, after the code sign-in has run on the real studio.
+
+**Status:** approved and applied (2026-11-28), in its own migration (`drop_passwords`). The approval asked for it after the code sign-in had run on the real studio; the owner asked for the whole feature in one pass, so it ran on the development database only.
 
 ---
 

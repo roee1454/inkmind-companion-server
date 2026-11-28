@@ -18,11 +18,13 @@ export default defineScenario({
       assert.equal((await ok('GET', '/auth/bootstrap-status', { as: null })).needsBootstrap, true);
     },
 
-    'bootstrap creates the owner and signs them in': async ({ ok, assert, setToken, state, fixtures }) => {
+    'bootstrap mails a code, and the code creates the owner and signs them in': async ({ ok, fails, assert, setToken, state, fixtures, mailedCode }) => {
       const { owner } = fixtures.users;
+      await ok('POST', '/auth/bootstrap/code', { as: null, body: { email: owner.email } }, 202);
+      await fails('POST', '/auth/bootstrap', { as: null, body: { name: owner.name, email: owner.email, phone: owner.phone, code: '000000' } }, 401);
       const s = await ok('POST', '/auth/bootstrap', {
         as: null,
-        body: { name: owner.name, email: owner.email, phone: owner.phone, password: owner.password },
+        body: { name: owner.name, email: owner.email, phone: owner.phone, code: mailedCode(owner.email) },
       });
       assert.equal(s.staff.role, 'owner');
       setToken('owner', s.accessToken);
@@ -33,13 +35,13 @@ export default defineScenario({
     'bootstrap is closed afterwards': async ({ ok, fails, assert, fixtures }) => {
       assert.equal((await ok('GET', '/auth/bootstrap-status', { as: null })).needsBootstrap, false);
       const { owner } = fixtures.users;
-      await fails('POST', '/auth/bootstrap', { as: null, body: { name: 'x', email: owner.email, phone: owner.phone, password: owner.password } }, 409);
+      await fails('POST', '/auth/bootstrap/code', { as: null, body: { email: owner.email } }, 409);
     },
 
-    'login works, a wrong password does not, and tokens refresh': async ({ ok, fails, assert, fixtures, state, setToken }) => {
+    'signing in with a code works, a wrong code does not, and tokens refresh': async ({ ok, fails, assert, fixtures, state, setToken, signIn }) => {
       const { owner } = fixtures.users;
-      assert.ok((await ok('POST', '/auth/login', { as: null, body: { email: owner.email, password: owner.password } })).accessToken);
-      await fails('POST', '/auth/login', { as: null, body: { email: owner.email, password: 'wrong-password-1' } }, 401);
+      assert.ok((await signIn('owner')).accessToken);
+      await fails('POST', '/auth/code/verify', { as: null, body: { email: owner.email, code: '000000' } }, 401);
       assert.equal((await ok('GET', '/auth/me')).id, state.ownerId);
       const r = await ok('POST', '/auth/refresh', { as: null, body: { refreshToken: state.ownerRefresh } });
       setToken('owner', r.accessToken);
@@ -71,11 +73,13 @@ export default defineScenario({
       for (const path of ['/settings/project-policy', '/settings/ai', '/settings/ai/active-policies']) await ok('GET', path);
     },
 
-    'an artist joins the team and signs in': async ({ ok, assert, state, fixtures }) => {
+    'an artist joins the team through the invite link': async ({ ok, assert, state, fixtures, setToken }) => {
       const { artist } = fixtures.users;
       const created = await ok('POST', '/staff', { body: { name: artist.name, email: artist.email } });
       state.artistId = created.staff.id;
-      await ok('PUT', `/staff/${state.artistId}/password`, { body: { password: artist.password } }, 204);
+      const token = new URL(created.inviteUrl).searchParams.get('token');
+      const joined = await ok('POST', '/auth/invite/accept', { as: null, body: { token, phone: '0507654321' } }, 201);
+      setToken('artist', joined.accessToken);
       await ok('PATCH', `/staff/${state.artistId}`, { body: { phone: '0507654321', workHours: fixtures.studio.workHours } });
       assert.ok(await ok('GET', '/auth/me', { as: 'artist' }));
       assert.ok((await ok('GET', '/staff')).some((s) => s.id === state.artistId));

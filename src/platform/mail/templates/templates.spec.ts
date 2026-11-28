@@ -1,4 +1,4 @@
-import { passwordResetMail } from './password-reset.mail.js';
+import { loginCodeMail } from './login-code.mail.js';
 import { staffInviteMail } from './staff-invite.mail.js';
 
 describe('mail templates', () => {
@@ -19,13 +19,19 @@ describe('mail templates', () => {
       staffInviteMail({ name: '  ', inviteUrl: 'https://x.test' }).text,
     ).toContain('שלום איש צוות');
     expect(
-      passwordResetMail({ name: '', resetUrl: 'https://x.test' }).text,
+      loginCodeMail({ name: '', code: '123456', validMinutes: 10 }).text,
     ).toContain('שלום משתמש');
   });
 
-  it('states the reset link is single use and short lived', () => {
-    expect(
-      passwordResetMail({ name: 'Dana', resetUrl: 'https://x.test' }).text,
-    ).toContain('שעה אחת');
+  it('shows the code in the text, the subject and the HTML, with its lifetime', () => {
+    const mail = loginCodeMail({
+      name: 'Dana',
+      code: '042917',
+      validMinutes: 10,
+    });
+    expect(mail.subject).toContain('042917');
+    expect(mail.text).toContain('042917');
+    expect(String(mail.html)).toContain('042917');
+    expect(mail.text).toContain('10 דקות');
   });
 });

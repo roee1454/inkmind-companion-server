@@ -28,7 +28,6 @@ import {
   CreateStaffDto,
   CreateStaffResultDto,
   InviteResultDto,
-  SetPasswordDto,
   StaffDto,
   UpdateStaffDto,
 } from './staff.dto.js';
@@ -137,20 +136,6 @@ export class StaffController {
   })
   resendInvite(@Param('id') id: string): Promise<InviteResultDto> {
     return this.staff.resendInvite(id);
-  }
-
-  @ApiProblems(400, 404)
-  @AdminOnly()
-  @Put(':id/password')
-  @HttpCode(204)
-  @ApiNoContentResponse({
-    description: 'Password set; all of the member’s sessions ended',
-  })
-  async setPassword(
-    @Param('id') id: string,
-    @Body() dto: SetPasswordDto,
-  ): Promise<void> {
-    await this.staff.setPassword(id, dto.password);
   }
 
   @ApiProblems(404, 409)

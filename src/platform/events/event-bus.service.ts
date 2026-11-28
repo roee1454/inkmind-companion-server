@@ -7,7 +7,6 @@ import { Injectable, Logger } from '@nestjs/common';
  */
 export interface AppEvents {
   'staff.deactivated': { staffId: string };
-  'staff.password-set': { staffId: string };
   'appointment.changed': { appointmentId: string };
   /** Staff handed the conversation back and asked for the bot's turn now, whether or not the customer wrote. */
   'bot.turn-requested': {

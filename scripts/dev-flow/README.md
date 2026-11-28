@@ -30,13 +30,13 @@ pnpm dev:flow --clean                      # drop every database the flow made
 
 ## What is real and what is fake
 
-The server is the compiled app (`dist/`) on port 3100 (`FLOW_PORT`), on the database `inkmind_flow` (dropped and recreated each run; never your dev database) and Redis database 9. It starts without SMTP, Google, VAPID and Groq. WhatsApp and the model are **fakes running inside the runner**: the server's `WHATSAPP_GRAPH_URL` and `ANTHROPIC_BASE_URL` point at them, so every outbound message is captured (`ctx.whatsapp.sent`) and every model answer is scripted (`ctx.model.script`). Nothing leaves the machine.
+The server is the compiled app (`dist/`) on port 3100 (`FLOW_PORT`), on the database `inkmind_flow` (dropped and recreated each run; never your dev database) and Redis database 9. It starts without SMTP, Google, VAPID and Groq. Mail goes to `/tmp/dev-flow/runs/<time>/mail/` as JSON files (`MAIL_OUTBOX_DIR`), which is where sign-in codes are read: `ctx.signIn(role)` does what the app does (ask for a code, read it, verify it) and `ctx.mailedCode(email)` returns the newest code mailed to an address. WhatsApp and the model are **fakes running inside the runner**: the server's `WHATSAPP_GRAPH_URL` and `ANTHROPIC_BASE_URL` point at them, so every outbound message is captured (`ctx.whatsapp.sent`) and every model answer is scripted (`ctx.model.script`). Nothing leaves the machine.
 
 ## When a step fails
 
 The runner prints the failing request and response, the server log lines from that step, and where to replay it. Each run writes `/tmp/dev-flow/runs/<time>/` (also `/tmp/dev-flow/latest`) with:
 
-- `http.log` and `http-client.env.json`: every request as an IntelliJ HTTP Client request, headed `### scenario / step`. Open it, run `login`, and re-run from the step you want.
+- `http.log` and `http-client.env.json`: every request as an IntelliJ HTTP Client request, headed `### scenario / step`. Open it and re-run from the step you want; the tokens in it come from the sign-in requests (a code is only valid for 10 minutes, so request a fresh one first).
 - `server.log`: the server's output, including how the process ended.
 
 A snapshot of the database is saved after every passing scenario (`inkmind_flow_snap_<scenario>`); `--from` restores one. A snapshot is stale, and refused, once the migrations, the runner or a scenario that ran before it changes.

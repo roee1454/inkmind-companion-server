@@ -51,12 +51,3 @@ Content-Type: image/png
 POST {{host}}/staff/{{staffId}}/invite
 Authorization: Bearer {{token}}
 
-### set password
-PUT {{host}}/staff/{{staffId}}/password
-Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{
-  "password": "{{password}}"
-}
-

@@ -64,6 +64,7 @@ rmSync(join(WORK_DIR, 'latest'), { force: true });
 symlinkSync(runDir, join(WORK_DIR, 'latest'));
 const logFile = join(runDir, 'server.log');
 const httpLog = join(runDir, 'http.log');
+const mailDir = join(runDir, 'mail');
 
 const strip = (s) => String(s).replace(/\u001b\[[0-9;]*m/g, '');
 const clip = (v, n = 600) => {
@@ -95,7 +96,7 @@ try {
     build();
   }
   fakes = await startFakes({ graphPort: FAKE_PORT, modelPort: FAKE_PORT + 1 });
-  server = createServer({ db, port: PORT, graphUrl: fakes.graphUrl, modelUrl: fakes.modelUrl, logFile });
+  server = createServer({ db, port: PORT, graphUrl: fakes.graphUrl, modelUrl: fakes.modelUrl, logFile, mailDir });
 
   // ---------------------------------------------------------------- database: fresh, or restored from a snapshot
   let state = {};
@@ -116,7 +117,7 @@ try {
   await server.start();
   writeHttpEnv(join(runDir, 'http-client.env.json'), server.base);
 
-  const http = createHttp({ base: server.base, logFile: httpLog });
+  const http = createHttp({ base: server.base, logFile: httpLog, mailDir });
   const ctx = {
     ...http,
     ...helpers(http),
@@ -193,7 +194,7 @@ try {
   if (keep) {
     console.log(`${failed ? 'FAILED' : 'Done'}: ${passed} passed, ${failed} failed. Left running${paused ? ` (paused before "${stopAt}")` : ''}:`);
     console.log(`  API       ${server.base}   (Swagger: http://localhost:${PORT}/docs)`);
-    console.log(`  login     ${fixtures.users.owner.email} / ${fixtures.users.owner.password}`);
+    console.log(`  sign in   ${fixtures.users.owner.email}: ask for a code in the app, then read it with  cat ${mailDir}/*.json`);
     console.log(`  requests  ${httpLog} (+ http-client.env.json beside it): open in IntelliJ and run from the step you want`);
     console.log('  WhatsApp  messages the server sends are kept by the fake in this process, so they appear nowhere else');
     console.log('  Ctrl+C to stop.');

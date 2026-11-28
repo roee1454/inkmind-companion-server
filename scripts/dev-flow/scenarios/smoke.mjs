@@ -45,11 +45,10 @@ export default defineScenario({
       await fails('GET', `/customers/${fresh.id}`, {}, 404);
     },
 
-    'deactivating an artist revokes their tokens': async ({ ok, fails, state, fixtures, api, assert }) => {
-      const login = await api('POST', '/auth/login', { as: null, body: { email: fixtures.users.artist.email, password: fixtures.users.artist.password } });
-      assert.equal(login.status, 200);
+    'deactivating an artist revokes their tokens': async ({ ok, fails, state, signIn }) => {
+      const session = await signIn('artist');
       await ok('PATCH', `/staff/${state.artistId}`, { body: { active: false } });
-      await fails('POST', '/auth/refresh', { as: null, body: { refreshToken: login.body.refreshToken } }, 401);
+      await fails('POST', '/auth/refresh', { as: null, body: { refreshToken: session.refreshToken } }, 401);
     },
   },
 });

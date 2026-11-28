@@ -8,6 +8,7 @@ import { RolesGuard } from '../../platform/common/auth/roles.guard.js';
 import type { Env } from '../../platform/config/env.schema.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { LoginCodeService } from './login-code/login-code.service.js';
 import { StaffModule } from '../staff/staff.module.js';
 import { TokenService, ACCESS_TOKEN_TTL_SECONDS } from './token.service.js';
 
@@ -36,6 +37,7 @@ import { TokenService, ACCESS_TOKEN_TTL_SECONDS } from './token.service.js';
   controllers: [AuthController],
   providers: [
     AuthService,
+    LoginCodeService,
     TokenService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },

@@ -29,6 +29,14 @@ export const ERRORS = {
     message:
       'כדי לסמן סשן כ"הושלם" יש לסגור אותו עם מחיר סופי — כפתור "סגירת סשן" בחלון התור.',
   },
+  code_invalid: {
+    status: 401,
+    message: 'הקוד שגוי או שפג תוקפו. בקשו קוד חדש.',
+  },
+  code_rate_limited: {
+    status: 429,
+    message: 'נשלחו יותר מדי קודים. נסו שוב בעוד כמה דקות.',
+  },
   consultation_not_closable: {
     status: 400,
     message: 'פגישת ייעוץ לא נסגרת עם מחיר סופי — מסמנים אותה כהושלמה.',
@@ -71,7 +79,6 @@ export const ERRORS = {
     status: 502,
     message: 'שירות החגים אינו זמין כרגע. נסו שוב מאוחר יותר.',
   },
-  invalid_credentials: { status: 401, message: 'אימייל או סיסמה שגויים.' },
   invalid_cursor: { status: 400, message: 'מצביע העמוד אינו תקין.' },
   invalid_phone: { status: 400, message: 'מספר טלפון לא תקין.' },
   invalid_state_transition: {
@@ -149,10 +156,6 @@ export const ERRORS = {
     message: 'חסר אסימון רענון.',
   },
   refresh_invalid: { status: 401, message: 'ההתחברות פגה. יש להתחבר מחדש.' },
-  reset_token_invalid: {
-    status: 400,
-    message: 'הקישור פג תוקף או שאינו תקין. יש לבקש איפוס סיסמה חדש.',
-  },
   session_already_closed: { status: 409, message: 'הסשן כבר נסגר.' },
   session_cancelled: { status: 409, message: 'אי אפשר לסגור סשן שבוטל.' },
   staff_not_found: { status: 404, message: 'איש הצוות לא נמצא.' },
