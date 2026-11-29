@@ -83,7 +83,6 @@ export const envSchema = z
     SMTP_USERNAME: z.string().optional(),
     SMTP_PASSWORD: z.string().optional(),
     SMTP_FROM_ADDRESS: z.string().optional(),
-    SMTP_FROM_NAME: z.string().default('Inkmind CRM'),
     /** Development and tests: each mail is also written here as a JSON file, so a runner can read a sign-in code.
      *  Refused in production. */
     MAIL_OUTBOX_DIR: z.string().min(1).optional(),

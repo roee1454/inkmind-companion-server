@@ -1,3 +1,4 @@
+import { pngImage } from './helpers/images.js';
 import {
   addMember,
   bearer,
@@ -40,6 +41,40 @@ describe('Sign in with a code (e2e)', () => {
       .expect(200);
     expect(me.body).toMatchObject({ email: OWNER.email, role: 'owner' });
     expect(session.refreshToken).toEqual(expect.any(String));
+  });
+
+  describe('the code mail', () => {
+    const codeMail = async () => {
+      t.mail.clear();
+      await ask(OWNER.email).expect(202);
+      return t.mail.assertSent({ to: OWNER.email, subject: /קוד ההתחברות/ });
+    };
+
+    it('is sent by INKMIND, right-to-left, with the app logo inline and the automatic-mail notice', async () => {
+      await bootstrapOwner(t);
+      const mail = await codeMail();
+      expect(mail.from.name).toBe('INKMIND');
+      expect(String(mail.html)).toContain('dir="rtl"');
+      expect(String(mail.html)).toContain('src="cid:logo"');
+      expect(mail.text).toContain('הודעה זו נשלחה אוטומטית');
+      expect(mail.attachments).toMatchObject([
+        { cid: 'logo', disposition: 'inline', contentType: 'image/png' },
+      ]);
+    });
+
+    it("carries the studio's own logo once it uploaded one", async () => {
+      const owner = await bootstrapOwner(t);
+      const logo = pngImage(7);
+      await t
+        .http()
+        .put('/v1/settings/studio/logo')
+        .set(bearer(owner))
+        .attach('file', logo, 'logo.png')
+        .expect(200);
+      const mail = await codeMail();
+      expect(mail.attachments).toHaveLength(1);
+      expect(Buffer.from(mail.attachments[0].content).equals(logo)).toBe(true);
+    });
   });
 
   it('works once: the same code does not sign in twice', async () => {

@@ -385,6 +385,24 @@ await this.tokens.revokeAllForStaff(id);
 
 ---
 
+## BC-020: Mail sender, logo and footer
+
+**Problem.** Mail left as `Inkmind CRM` (a setting, `SMTP_FROM_NAME`), with the name as text in the header, no logo, and a footer that named the product rather than the server it came from. Inboxes show the sender name first, so it should not vary by deployment.
+
+**Proposed.**
+- The sender name is always `INKMIND`; `SMTP_FROM_NAME` is removed from the env schema and `.env.example`.
+- Every mail carries a logo as an inline part (`cid:logo`): the studio's own when it uploaded one (`Settings.logoKey`), the app's otherwise (a dark-ink copy of the Companion launch logo, kept in `platform/mail/branding/app-logo.ts`). A logo that cannot be read, or whose type mail clients cannot show, falls back to the app logo; sending never fails because of it.
+- Every mail ends with "הודעה זו נשלחה אוטומטית מ-`SMTP_HOST`" (without the host when `SMTP_HOST` is unset, in development). It replaces the per-template "sent automatically from Inkmind CRM" sentences.
+- Right-to-left is set on the body and on every table and cell, not only on `<html>`, because several clients ignore the latter; raw links and the host stay left-to-right inside it.
+
+**Why.** One recognisable sender, the studio's identity in the message, and a visible statement of where an automatic message comes from.
+
+**Touches.** `platform/mail`, `ObjectStorage` (new `get`), `.env.example`, `env.schema.ts`. No route, schema or `openapi.json` change. A deployment that sets `SMTP_FROM_NAME` has the variable ignored.
+
+**Status:** approved and applied (2026-11-29).
+
+---
+
 ## BC-007: Delete preview with explicit per-entity counts
 
 **Problem.** The delete preview reads the database's foreign keys at runtime to compute what would be removed: `relation-graph.rules.ts` (120 lines) and `relation-schema.service.ts` (48), for four entity types.

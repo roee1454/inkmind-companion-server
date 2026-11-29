@@ -1,12 +1,40 @@
 import { html, type SafeHtml } from '@nestjs/mail';
+import { MAIL_LOGO_CID } from '../branding/mail-logo.service.js';
 
-/** Shared Hebrew RTL shell for transactional mail. Interpolated values are escaped by `html`. */
-export function mailLayout(params: {
-  title: string;
-  heading: string;
-  body: SafeHtml;
-  footer: string;
-}): SafeHtml {
+/** What the service knows about this send and a template cannot: the host the mail leaves from (unset in development). */
+export interface MailContext {
+  sourceHost?: string;
+}
+
+/** The sender name every mail carries, in the header as well as in `From`. */
+export const MAIL_BRAND_NAME = 'INKMIND';
+
+/** The one-line notice that closes every mail, in the plain-text part as well. */
+export function automaticNotice({ sourceHost }: MailContext): string {
+  return sourceHost
+    ? `הודעה זו נשלחה אוטומטית מ-${sourceHost}.`
+    : 'הודעה זו נשלחה אוטומטית.';
+}
+
+function automaticNoticeHtml({ sourceHost }: MailContext): SafeHtml {
+  return sourceHost
+    ? html`הודעה זו נשלחה אוטומטית מ-<span dir="ltr">${sourceHost}</span>.`
+    : html`הודעה זו נשלחה אוטומטית.`;
+}
+
+/**
+ * Shared Hebrew RTL shell for transactional mail. Interpolated values are escaped by `html`. `dir` and
+ * `text-align` are repeated on the body and the cells because several clients ignore the one on `<html>`.
+ */
+export function mailLayout(
+  params: {
+    title: string;
+    heading: string;
+    body: SafeHtml;
+    footer: string;
+  },
+  context: MailContext,
+): SafeHtml {
   return html`<!DOCTYPE html>
     <html lang="he" dir="rtl">
       <head>
@@ -15,10 +43,12 @@ export function mailLayout(params: {
         <title>${params.title}</title>
       </head>
       <body
-        style="margin:0;padding:0;background-color:#f7f7f8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"
+        dir="rtl"
+        style="margin:0;padding:0;background-color:#f7f7f8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;direction:rtl;text-align:right;"
       >
         <table
           role="presentation"
+          dir="rtl"
           width="100%"
           border="0"
           cellspacing="0"
@@ -29,23 +59,49 @@ export function mailLayout(params: {
             <td align="center">
               <table
                 role="presentation"
+                dir="rtl"
                 width="100%"
                 border="0"
                 cellspacing="0"
                 cellpadding="0"
-                style="max-width:520px;background-color:#ffffff;border-radius:16px;"
+                style="max-width:520px;background-color:#ffffff;border-radius:16px;direction:rtl;text-align:right;"
               >
                 <tr>
                   <td
-                    style="padding:28px 32px 20px 32px;border-bottom:1px solid #f0f0f2;"
+                    align="right"
+                    style="padding:24px 32px 20px 32px;border-bottom:1px solid #f0f0f2;text-align:right;"
                   >
-                    <span style="font-size:18px;font-weight:800;color:#111113;"
-                      >Inkmind CRM</span
+                    <table
+                      role="presentation"
+                      dir="rtl"
+                      border="0"
+                      cellspacing="0"
+                      cellpadding="0"
                     >
+                      <tr>
+                        <td style="padding-left:12px;vertical-align:middle;">
+                          <img
+                            src="cid:${MAIL_LOGO_CID}"
+                            alt="${MAIL_BRAND_NAME}"
+                            height="48"
+                            style="display:block;height:48px;width:auto;border:0;"
+                          />
+                        </td>
+                        <td style="vertical-align:middle;">
+                          <span
+                            style="font-size:18px;font-weight:800;letter-spacing:1px;color:#111113;"
+                            >${MAIL_BRAND_NAME}</span
+                          >
+                        </td>
+                      </tr>
+                    </table>
                   </td>
                 </tr>
                 <tr>
-                  <td style="padding:32px 32px 28px 32px;">
+                  <td
+                    align="right"
+                    style="padding:32px 32px 28px 32px;text-align:right;"
+                  >
                     <h1
                       style="margin:0 0 16px 0;font-size:22px;font-weight:800;color:#111113;line-height:1.3;"
                     >
@@ -56,12 +112,18 @@ export function mailLayout(params: {
                 </tr>
                 <tr>
                   <td
-                    style="padding:20px 32px 24px 32px;background-color:#fafafb;border-top:1px solid #f0f0f2;"
+                    align="right"
+                    style="padding:20px 32px 24px 32px;background-color:#fafafb;border-top:1px solid #f0f0f2;text-align:right;"
                   >
+                    <p
+                      style="margin:0 0 6px 0;font-size:12px;line-height:1.5;color:#8e8e93;"
+                    >
+                      ${params.footer}
+                    </p>
                     <p
                       style="margin:0;font-size:12px;line-height:1.5;color:#8e8e93;"
                     >
-                      ${params.footer}
+                      ${automaticNoticeHtml(context)}
                     </p>
                   </td>
                 </tr>
@@ -97,7 +159,10 @@ export function linkBlock(label: string, url: string): SafeHtml {
     <p style="margin:0 0 8px 0;font-size:13px;line-height:1.5;color:#8e8e93;">
       אם הכפתור אינו נפתח, העתק והדבק את הקישור הבא בדפדפן:
     </p>
-    <p style="margin:0;font-size:13px;line-height:1.5;word-break:break-all;">
+    <p
+      dir="ltr"
+      style="margin:0;font-size:13px;line-height:1.5;word-break:break-all;text-align:right;"
+    >
       <a href="${url}" style="color:#2563eb;text-decoration:underline;"
         >${url}</a
       >

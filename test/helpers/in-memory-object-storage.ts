@@ -8,6 +8,12 @@ export class InMemoryObjectStorage extends ObjectStorage {
     this.objects.set(key, { body, contentType });
   }
 
+  async get(
+    key: string,
+  ): Promise<{ body: Buffer; contentType: string } | null> {
+    return this.objects.get(key) ?? null;
+  }
+
   async delete(key: string): Promise<void> {
     this.objects.delete(key);
   }

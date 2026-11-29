@@ -4,6 +4,10 @@
  */
 export abstract class ObjectStorage {
   abstract put(key: string, body: Buffer, contentType: string): Promise<void>;
+  /** The object's bytes, or `null` when the key does not exist. */
+  abstract get(
+    key: string,
+  ): Promise<{ body: Buffer; contentType: string } | null>;
   abstract delete(key: string): Promise<void>;
   /** A time-limited GET link. The object stays private; the link is the only way to read it. */
   abstract signedUrl(key: string, ttlSeconds?: number): Promise<string>;
