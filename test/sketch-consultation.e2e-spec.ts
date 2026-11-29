@@ -4,7 +4,7 @@ import {
   makeCustomer,
   makeProject,
 } from './helpers/factories.js';
-import { inDays } from './helpers/assistant.js';
+import { inDays } from './helpers/dates.js';
 import {
   bearer,
   bootstrapOwner,

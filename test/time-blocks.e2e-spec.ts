@@ -1,6 +1,6 @@
 import { AppointmentAvailabilityService } from '../src/domain/appointments/availability/availability.service.js';
 import { makeAppointment, makeCustomer } from './helpers/factories.js';
-import { assistantFor, inDays, openAllWeek, ymd } from './helpers/assistant.js';
+import { inDays, openAllWeek, ymd } from './helpers/dates.js';
 import {
   addMember,
   bearer,
@@ -214,42 +214,6 @@ describe('Time blocks (e2e)', () => {
         durationHours: 2,
       });
       expect(res.available).toBe(true);
-    });
-  });
-
-  describe('the assistant tool (cluster8 bug 51, without a made-up customer)', () => {
-    it('proposes, then blocks on approval as the approver, and says when appointments are inside', async () => {
-      const customer = await makeCustomer(t);
-      await makeAppointment(t, customer.id, {
-        staffId: owner.staff.id,
-        status: 'confirmed',
-        startTime: at(5, '11:00'),
-      });
-      const tools = assistantFor(t, owner);
-      const args = {
-        staffId: owner.staff.id,
-        date: ymd(inDays(5)),
-        timeSlot: '10:00',
-        durationHours: 4,
-        reason: 'מילואים',
-      };
-      expect((await tools.call('block_artist_time', args)).status).toBe(
-        'pending_approval',
-      );
-      expect(tools.proposals[0]!.diff.summary).toContain(owner.staff.name);
-      expect(await t.prisma.timeBlock.count()).toBe(0);
-      const message = await tools.registry.commit(
-        'block_artist_time',
-        args,
-        tools.actor,
-      );
-      expect(message).toContain('יש 1 תורים קיימים');
-      expect(await t.prisma.timeBlock.findFirstOrThrow()).toMatchObject({
-        staffId: owner.staff.id,
-        reason: 'מילואים',
-        createdById: owner.staff.id,
-      });
-      expect(await t.prisma.appointment.count()).toBe(1);
     });
   });
 });

@@ -33,7 +33,6 @@ Module pages: domain
 [appointments](modules/domain-appointments.md),
 [views](modules/domain-views.md). Flows:
 [bot](modules/flows-bot.md),
-[assistant](modules/flows-assistant.md),
 [staff-actions](modules/flows-staff-actions.md),
 [lifecycle](modules/flows-lifecycle.md),
 [health-declaration](modules/flows-health-declaration.md),
@@ -95,13 +94,13 @@ The root keeps the `*.module.ts` and the module's own service, controller, DTO a
 
 ### Flows
 
-`bot`, `assistant`, `staff-actions`, `lifecycle`, `health-declaration`, `whatsapp-webhook`, `data-deletion`, `onboarding`, `google-sync`.
+`bot`, `staff-actions`, `lifecycle`, `health-declaration`, `whatsapp-webhook`, `data-deletion`, `onboarding`, `google-sync`.
 
 ## Where this spec differs from what was discussed
 
 Three places where reading the code forced a change from the earlier conversation. Each is flagged so it can be rejected.
 
-1. **`waitlist` matching stays in `flows/assistant`.** The module `waitlist` owns the table, the status rules and the release-on-delete rule. The matcher that offers a freed slot creates assistant approvals, so it cannot live below the assistant. It is triggered by an event (BC-003). The earlier plan put the matcher in `waitlist`.
+1. **`waitlist` matching stayed in `flows/assistant`, which is now parked (BC-021, `docs/parked/mcp-assistant.md`); nothing offers a freed slot to the waitlist until it returns.** The module `waitlist` owns the table, the status rules and the release-on-delete rule. The matcher that offers a freed slot creates assistant approvals, so it cannot live below the assistant. It is triggered by an event (BC-003). The earlier plan put the matcher in `waitlist`.
 2. **`auth` sits at T2, above `staff`, not at T0.** `auth` creates and updates staff rows, so it must be able to import `staff`. `staff` revokes tokens through an event instead (BC-006).
 3. **`customers` sits at T5, above `projects`.** The customer list and detail include a lifecycle derived from projects. Only the overview moves to `views`.
 

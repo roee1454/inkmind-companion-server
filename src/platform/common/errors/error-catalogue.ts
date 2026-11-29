@@ -6,10 +6,6 @@
  */
 export const ERRORS = {
   account_inactive: { status: 401, message: 'החשבון אינו פעיל.' },
-  action_already_handled: { status: 409, message: 'הפעולה כבר טופלה.' },
-  action_failed: { status: 422, message: 'שגיאה בביצוע הפעולה.' },
-  action_not_found: { status: 404, message: 'הפעולה לא נמצאה.' },
-  action_not_undoable: { status: 409, message: 'הפעולה אינה במצב שניתן לבטל.' },
   ai_connection_failed: { status: 502, message: 'בדיקת החיבור נכשלה.' },
   already_bootstrapped: { status: 409, message: 'כבר קיים חשבון מנהל.' },
   appointment_already_confirmed: {
@@ -18,11 +14,6 @@ export const ERRORS = {
       'התור כבר אושר ונסגר ביומן. לא ניתן לשלוח הצעת מחיר ראשונית לתור סגור.',
   },
   appointment_not_found: { status: 404, message: 'התור לא נמצא.' },
-  assistant_conversation_not_found: { status: 404, message: 'השיחה לא נמצאה.' },
-  assistant_model_failed: {
-    status: 502,
-    message: 'העוזר לא הצליח לענות כרגע. נסו שוב.',
-  },
   closure_not_found: { status: 404, message: 'יום הסגירה לא נמצא.' },
   completion_requires_final_price: {
     status: 400,
@@ -170,7 +161,6 @@ export const ERRORS = {
     message: 'מדיניות הפרויקט אינה תקינה.',
   },
   unauthorized: { status: 401, message: 'נדרשת התחברות.' },
-  undo_window_closed: { status: 409, message: 'חלון הביטול הסתיים.' },
   unsupported_image: {
     status: 415,
     message: 'ניתן להעלות תמונות PNG, JPEG או WebP בלבד.',

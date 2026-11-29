@@ -44,7 +44,6 @@ model Staff {
   sentMessages          Message[]
   verifiedPayments      Payment[]
   preferredWaitlist     WaitlistEntry[]
-  mcpConversations      McpConversation[]
   timeBlocks            TimeBlock[]          @relation("StaffTimeBlocks")
   createdTimeBlocks     TimeBlock[]          @relation("TimeBlockCreator")
   deletionLogs          DeletionLog[]

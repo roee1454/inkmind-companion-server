@@ -403,6 +403,29 @@ await this.tokens.revokeAllForStaff(id);
 
 ---
 
+## BC-021: Park the staff assistant (MCP)
+
+**Problem.** The studio's internal AI assistant (`flows/assistant`, 33 files, about 3,600 lines, five end-to-end test files, three tables) is the second-largest area of the server and is not needed for the first release. It made the system harder to hold in one head, and it was the only user of the `mcp_*` tables.
+
+**Proposed.** Remove it from the build, keep it recoverable.
+
+- Delete `src/flows/assistant`, its five `test/assistant*.e2e-spec.ts` files and `test/helpers/assistant.ts`, `prisma/schema/assistant.prisma`, and the Staff relation to it.
+- A migration (`park_mcp_assistant`) drops `mcp_conversations`, `mcp_messages`, `mcp_actions` and the enums `McpChannel`, `McpRole`, `McpActionStatus`. Production has no assistant data (it was never deployed); local development databases lose their test conversations.
+- Remove the routes under `/assistant/**` from `openapi.json`, and the seven error codes only it used (`assistant_conversation_not_found`, `assistant_model_failed`, `action_already_handled`, `action_failed`, `action_not_found`, `action_not_undoable`, `undo_window_closed`).
+- The git tag `parked/mcp-assistant` marks the last commit that contains all of it. `docs/parked/mcp-assistant.md` says how to bring it back.
+
+**Behavior that stops.**
+
+- Staff can no longer talk to the assistant (web or WhatsApp channel) or approve its proposed actions.
+- **Waitlist matching stops.** The matcher lived in the assistant: when `appointment.slot-freed` fires, nobody now offers the slot to waitlisted customers. The event is still published, with no listener.
+- The Companion's "assistant" navigation entry (`/assistant`) has nothing behind it; hide it in the app.
+
+**Touches.** `openapi.json` (the `/assistant/**` paths and their schemas), the schema and a migration, `app.module.ts`, the error catalogue, `scripts/check-structure.mjs`, the dev-flow smoke scenario, the generated Dart client (regenerate with `pnpm client:dart`).
+
+**Status:** approved and applied (2026-11-30).
+
+---
+
 ## BC-007: Delete preview with explicit per-entity counts
 
 **Problem.** The delete preview reads the database's foreign keys at runtime to compute what would be removed: `relation-graph.rules.ts` (120 lines) and `relation-schema.service.ts` (48), for four entity types.

@@ -7,7 +7,7 @@ import {
   makeCustomer,
   makeProject,
 } from './helpers/factories.js';
-import { inDays, openAllWeek, ymd } from './helpers/assistant.js';
+import { inDays, openAllWeek, ymd } from './helpers/dates.js';
 import {
   addMember,
   bearer,

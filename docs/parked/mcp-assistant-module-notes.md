@@ -16,11 +16,11 @@
 
 Imports that break the order once files sit where this spec places them. Each one is fixed by an item in "Moves and deletions" (a pure rule moving down, a method on the owner, or an event):
 
-| File | Imports | Rule broken |
-|---|---|---|
-| `assistant/assistant-agent.service.ts` | `integrations/ai/engine/history.ts` | flow imports a flow |
-| `assistant/assistant.module.ts` | `bot/bot.module.ts` | flow imports a flow |
-| `assistant/assistant.module.ts` | `conversation-actions/conversation-actions.module.ts` | flow imports a flow |
+| File                                   | Imports                                               | Rule broken         |
+| -------------------------------------- | ----------------------------------------------------- | ------------------- |
+| `assistant/assistant-agent.service.ts` | `integrations/ai/engine/history.ts`                   | flow imports a flow |
+| `assistant/assistant.module.ts`        | `bot/bot.module.ts`                                   | flow imports a flow |
+| `assistant/assistant.module.ts`        | `conversation-actions/conversation-actions.module.ts` | flow imports a flow |
 
 ## Proposed
 
@@ -30,13 +30,13 @@ Imports that break the order once files sit where this spec places them. Each on
 
 ## Moves and deletions
 
-| Item | Type |
-|---|---|
-| Stops importing `bot`: the model comes from `integrations/anthropic`, the sender from `whatsapp` | preserving |
-| 10 of 11 tool files stop using Prisma | BC-005 |
-| The matcher is triggered by an event instead of the relay | BC-003 |
-| Direct writes to `WaitlistEntry` (5), `Conversation`, `Customer`, `StateTransition` go through owners | BC-005 |
-| `calendar.tools.ts` (365 lines) is split by the responsibilities already in it | preserving |
+| Item                                                                                                  | Type       |
+| ----------------------------------------------------------------------------------------------------- | ---------- |
+| Stops importing `bot`: the model comes from `integrations/anthropic`, the sender from `whatsapp`      | preserving |
+| 10 of 11 tool files stop using Prisma                                                                 | BC-005     |
+| The matcher is triggered by an event instead of the relay                                             | BC-003     |
+| Direct writes to `WaitlistEntry` (5), `Conversation`, `Customer`, `StateTransition` go through owners | BC-005     |
+| `calendar.tools.ts` (365 lines) is split by the responsibilities already in it                        | preserving |
 
 ## Behavior changes
 

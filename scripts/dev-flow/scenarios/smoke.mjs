@@ -5,7 +5,7 @@ export default defineScenario({
   name: 'smoke',
   needs: ['session'],
   order: 90,
-  describe: 'events, devices, assistant, integrations, health-declaration webhook, deletion rules, staff deactivation',
+  describe: 'events, devices, integrations, health-declaration webhook, deletion rules, staff deactivation',
   steps: {
     'the change stream opens for a signed-in member and not for anyone else': async ({ fails, token, base, assert }) => {
       await fails('GET', '/events', { as: null }, 401);
@@ -19,11 +19,6 @@ export default defineScenario({
     'a device registers and is removed': async ({ ok }) => {
       const d = await ok('POST', '/devices', { body: { platform: 'fcm', token: 'flow-device-token' } });
       await ok('DELETE', `/devices/${d.id}`, {}, [200, 204]);
-    },
-
-    'the staff assistant lists its conversations': async ({ ok }) => {
-      await ok('GET', '/assistant/conversations');
-      await ok('GET', '/assistant/conversations/pending-actions-count');
     },
 
     'the integrations report what is configured': async ({ ok, fails, assert, state }) => {

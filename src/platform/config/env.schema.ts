@@ -64,7 +64,7 @@ export const envSchema = z
     /** Base URL of the Graph API; unset means Meta's. Only `pnpm dev:flow` sets it, to a local fake. */
     WHATSAPP_GRAPH_URL: z.url().optional(),
 
-    /** The customer bot and the studio assistant. Without a key an AI turn fails and staff is told. */
+    /** The customer bot. Without a key an AI turn fails and staff is told. */
     ANTHROPIC_API_KEY: z.string().optional(),
     /** Voice-note transcription (Groq Whisper). Without it voice notes keep an empty body. */
     GROQ_API_KEY: z.string().optional(),

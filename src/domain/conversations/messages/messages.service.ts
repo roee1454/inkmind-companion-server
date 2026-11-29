@@ -36,7 +36,7 @@ export type RecordMessageInput = Pick<
   >;
 
 /**
- * The single writer of messages. Every sender (webhook, bot, staff, assistant, templates) goes through
+ * The single writer of messages. Every sender (webhook, bot, staff, templates) goes through
  * `record`, so none has to remember to refresh the inbox line. This replaces the PocketBase hook
  * `conversation-preview`, and also keeps `lastMessageAt` current, which each old writer set by hand.
  */

@@ -307,7 +307,7 @@ export class AppointmentsService {
     id: string,
     dto: UpdateAppointmentDto,
     actor: AuthUser,
-    /** What the state log records as the reason; the assistant passes its own. */
+    /** What the state log records as the reason. */
     reason = 'staff_edit',
   ): Promise<AppointmentDto> {
     const current = await this.prisma.appointment.findUnique({ where: { id } });

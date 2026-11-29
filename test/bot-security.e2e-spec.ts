@@ -9,7 +9,7 @@ import {
   makeMessage,
   makeProject,
 } from './helpers/factories.js';
-import { inDays, openAllWeek } from './helpers/assistant.js';
+import { inDays, openAllWeek } from './helpers/dates.js';
 import {
   bootstrapOwner,
   createTestApp,

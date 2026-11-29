@@ -9,7 +9,21 @@ import { S3ObjectStorage } from '../src/platform/storage/s3-object-storage.js';
 describe.runIf(process.env.RUN_S3_TESTS === '1')(
   'S3 object storage (RustFS)',
   () => {
-    const env = validateEnv({ ...process.env, NODE_ENV: 'test' });
+    // The compose service's own credentials, not `.env`: the file may point anywhere, and this suite writes objects.
+    const env = validateEnv({
+      NODE_ENV: 'test',
+      APP_URL: 'http://localhost:3000',
+      DATABASE_URL: 'postgresql://inkmind:inkmind@localhost:5442/inkmind',
+      REDIS_URL: 'redis://localhost:6392',
+      JWT_SECRET: 'test-jwt-secret-test-jwt-secret-test-jwt-secret',
+      ENCRYPTION_KEY: 'KYC5b0uAO6OlI6TTiObwGdpQWnVKUBkk7Gb9q6/uP6U=',
+      S3_ENDPOINT: 'http://localhost:9002',
+      S3_REGION: 'us-east-1',
+      S3_BUCKET: 'inkmind-s3-test',
+      S3_ACCESS_KEY: 'inkmind',
+      S3_SECRET_KEY: 'inkmind-dev-secret',
+      S3_FORCE_PATH_STYLE: 'true',
+    });
     const storage = new S3ObjectStorage({
       get: (key: keyof Env) => env[key],
     } as unknown as ConfigService<Env, true>);

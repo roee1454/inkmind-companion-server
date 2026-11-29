@@ -13,7 +13,7 @@ studio-setup → customers → ai-agent → booking → session → smoke
 | `ai-agent` | AI off → on, a lead writes, the bot answers, staff take over, resume |
 | `booking` | appointment, price quote, deposit, confirmation, 3-day reminder |
 | `session` | close the session, payments, project completed, analytics and customer card agree |
-| `smoke` | events, devices, assistant, integrations, deletion rules, staff deactivation |
+| `smoke` | events, devices, integrations, deletion rules, staff deactivation |
 
 ## Commands
 
