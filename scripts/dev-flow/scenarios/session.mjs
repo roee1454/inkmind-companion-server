@@ -5,7 +5,7 @@ export default defineScenario({
   name: 'session',
   needs: ['booking'],
   order: 50,
-  describe: 'close the session → payments → project completed → analytics and customer card agree',
+  describe: 'close the session → payments → project completed → the customer is no longer a lead',
   steps: {
     'closing a session needs a final price or a waiver': ({ fails, state }) =>
       fails('POST', `/appointments/${state.bookingId}/close-session`, { body: { chargeWaived: false, payments: [], completesProject: false } }, 400),
@@ -30,17 +30,6 @@ export default defineScenario({
 
     'a session cannot be closed twice': ({ fails, state }) =>
       fails('POST', `/appointments/${state.bookingId}/close-session`, { body: { finalPrice: 800, chargeWaived: false, payments: [], completesProject: true } }, 409),
-
-    'analytics counts the revenue and the booked customer': async ({ ok, assert }) => {
-      const a = await ok('GET', '/analytics/studio');
-      assert.equal(a.totalRevenueIls, 800);
-      assert.ok(a.totalBookedCustomers >= 1);
-    },
-
-    'the customer card shows the completed project': async ({ ok, assert, state }) => {
-      const o = await ok('GET', `/customers/${state.leadCustomerId}/overview`);
-      assert.ok(o.projects.some((p) => p.projectId === state.bookingProjectId && p.stage === 'completed'));
-    },
 
     'the lead is now a customer with a lifecycle beyond "lead"': async ({ ok, assert, state }) => {
       assert.notEqual((await ok('GET', `/customers/${state.leadCustomerId}`)).lifecycle, 'lead');

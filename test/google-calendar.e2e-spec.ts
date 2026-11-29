@@ -444,52 +444,7 @@ describe('Google Calendar (e2e)', () => {
     });
   });
 
-  describe('the outbox: deleting an appointment removes its event', () => {
-    it('removes the event once the delete committed, and leaves nothing pending', async () => {
-      await connected();
-      const a = await booked({ depositAmount: 0 });
-      await push(a.id);
-      expect(t.google.events.size).toBe(1);
-      await t
-        .http()
-        .post('/v1/database/delete')
-        .set(bearer(owner))
-        .send({ collection: 'appointments', id: a.id })
-        .expect(200);
-      expect(t.google.events.size).toBe(0);
-      expect(await t.prisma.outboxEvent.findFirstOrThrow()).toMatchObject({
-        kind: 'gcal_delete_event',
-        status: 'done',
-        attempts: 1,
-      });
-    });
-
-    it('retries with backoff when Google fails, then gives up for good after the maximum', async () => {
-      await connected();
-      const a = await booked({ depositAmount: 0 });
-      await push(a.id);
-      t.google.fail.delete = new Error('503');
-      await t
-        .http()
-        .post('/v1/database/delete')
-        .set(bearer(owner))
-        .send({ collection: 'appointments', id: a.id })
-        .expect(200);
-      const outbox = t.app.get(OutboxService);
-      let row = await t.prisma.outboxEvent.findFirstOrThrow();
-      expect(row).toMatchObject({
-        status: 'pending',
-        attempts: 1,
-        lastError: '503',
-      });
-      expect(row.availableAt.getTime()).toBeGreaterThan(Date.now() + 30_000);
-      expect(await outbox.drain()).toBe(0); // not due yet
-      for (let i = 0; i < 7; i++)
-        await outbox.drain(new Date(Date.now() + 24 * HOUR * (i + 1)));
-      row = await t.prisma.outboxEvent.findFirstOrThrow();
-      expect(row).toMatchObject({ status: 'failed', attempts: 8 });
-    });
-
+  describe('the outbox: the delete-event handler', () => {
     it('treats a disconnected artist, a bad payload and an unknown kind as settled', async () => {
       const handler = t.app.get(GoogleOutboxWorker);
       expect(

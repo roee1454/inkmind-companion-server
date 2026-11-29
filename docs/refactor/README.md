@@ -37,7 +37,6 @@ Module pages: domain
 [lifecycle](modules/flows-lifecycle.md),
 [health-declaration](modules/flows-health-declaration.md),
 [whatsapp-webhook](modules/flows-whatsapp-webhook.md),
-[data-deletion](modules/flows-data-deletion.md),
 [onboarding](modules/flows-onboarding.md),
 [google-sync](modules/flows-google-sync.md).
 
@@ -94,7 +93,7 @@ The root keeps the `*.module.ts` and the module's own service, controller, DTO a
 
 ### Flows
 
-`bot`, `staff-actions`, `lifecycle`, `health-declaration`, `whatsapp-webhook`, `data-deletion`, `onboarding`, `google-sync`.
+`bot`, `staff-actions`, `lifecycle`, `health-declaration`, `whatsapp-webhook`, `onboarding`, `google-sync`.
 
 ## Where this spec differs from what was discussed
 

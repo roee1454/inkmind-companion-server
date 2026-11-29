@@ -34,13 +34,5 @@ export default defineScenario({
       assert.equal(c.allergies, 'לטקס');
       assert.equal((await ok('GET', `/customers/${state.customers.yossi}`)).isVip, true);
     },
-
-    'analytics counts the leads by source': async ({ ok, assert }) => {
-      const a = await ok('GET', '/analytics/studio');
-      assert.equal(a.totalLeads, 3);
-      const count = (s) => a.sourceBreakdown.find((x) => x.source === s)?.count;
-      assert.equal(count('instagram'), 1);
-      assert.equal(count('tiktok'), 1);
-    },
   },
 });

@@ -5,7 +5,7 @@ export default defineScenario({
   name: 'smoke',
   needs: ['session'],
   order: 90,
-  describe: 'events, devices, integrations, health-declaration webhook, deletion rules, staff deactivation',
+  describe: 'events, devices, integrations, health-declaration webhook, staff deactivation',
   steps: {
     'the change stream opens for a signed-in member and not for anyone else': async ({ fails, token, base, assert }) => {
       await fails('GET', '/events', { as: null }, 401);
@@ -30,15 +30,6 @@ export default defineScenario({
 
     'the health-declaration webhook refuses a form without its secret': ({ fails }) =>
       fails('POST', '/webhooks/health-declaration', { as: null, body: { 'שם מלא': 'x' } }, 401),
-
-    'a customer with payments cannot be deleted, a fresh one can': async ({ ok, fails, assert, state }) => {
-      const blocked = await ok('GET', `/database/delete-impact?collection=customers&id=${state.leadCustomerId}`);
-      assert.ok(blocked.blockers.length >= 1);
-      const fresh = await ok('POST', '/customers', { body: { phone: '+15555550199', name: 'זמני' } });
-      assert.equal((await ok('GET', `/database/delete-impact?collection=customers&id=${fresh.id}`)).blockers.length, 0);
-      await ok('POST', '/database/delete', { body: { collection: 'customers', id: fresh.id } }, [200, 201, 204]);
-      await fails('GET', `/customers/${fresh.id}`, {}, 404);
-    },
 
     'deactivating an artist revokes their tokens': async ({ ok, fails, state, signIn }) => {
       const session = await signIn('artist');

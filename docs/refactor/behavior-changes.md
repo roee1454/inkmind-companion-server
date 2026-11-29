@@ -426,6 +426,37 @@ await this.tokens.revokeAllForStaff(id);
 
 ---
 
+## BC-022: Park the reports (analytics, leads, customer overview)
+
+**Problem.** Three read-only reports in `domain/views` (about 940 lines, three end-to-end test files) that the app has no screens for yet and release 1 does not need. They write nothing and nothing depends on them.
+
+**Proposed.** Remove `GET /analytics/**`, `GET /leads` and `GET /customers/:id/overview` and the code behind them. `domain/views` keeps only the project chip (`GET /conversations/:id/project`). No table, enum or error code changes. The git tag `parked/reports` marks the last commit that has them; `docs/parked/reports.md` says how to restore.
+
+**Behavior that stops.** The studio dashboard numbers (revenue, booked customers, leads by source), the leads list, and the customer overview card (a customer's projects and payments in one response). The customer list and detail are unchanged.
+
+**Touches.** `openapi.json`, `domain/views`, the dev-flow `session` and `customers` scenarios, three e2e files, the generated Dart client (regenerate with `pnpm client:dart`).
+
+**Status:** approved and applied (2026-11-30).
+
+---
+
+## BC-023: Park the data-deletion flow
+
+**Problem.** `flows/data-deletion` (10 files, about 700 lines) is the only API for deleting customers, appointments and conversations with everything attached (impact preview, blockers, cascade). It is a privacy and clean-up tool, not part of the booking loop, and the app has no screen for it.
+
+**Proposed.** Remove `GET /database/delete-impact` and `POST /database/delete` and the flow. The `DeletionLog` table and the helper that writes to it stay (staff deletion still logs). The git tag `parked/data-deletion` marks the last commit that has it; `docs/parked/data-deletion.md` says how to restore.
+
+**Behavior that stops.**
+
+- **There is no way to delete a customer, appointment or conversation through the API.** A privacy request is handled by hand in the database until the flow returns.
+- Appointments are no longer deleted anywhere, so the Google `gcal_delete_event` outbox job has no producer; its handler and retry logic remain, tested directly.
+
+**Touches.** `openapi.json`, `app.module.ts`, the dev-flow `smoke` scenario, `test/database.e2e-spec.ts` (removed), two outbox tests in `test/google-calendar.e2e-spec.ts` (removed), the generated Dart client.
+
+**Status:** approved and applied (2026-11-30).
+
+---
+
 ## BC-007: Delete preview with explicit per-entity counts
 
 **Problem.** The delete preview reads the database's foreign keys at runtime to compute what would be removed: `relation-graph.rules.ts` (120 lines) and `relation-schema.service.ts` (48), for four entity types.
@@ -434,7 +465,7 @@ await this.tokens.revokeAllForStaff(id);
 
 **Why.** Less machinery; but the generic version cannot drift from the schema, hand-written counts can.
 
-**Status:** deferred. The refactor keeps the generic version (decision A); revisit when the file is next reviewed.
+**Status:** deferred. The refactor keeps the generic version (decision A); revisit when the file is next reviewed. Moot while data deletion is parked (BC-023): the code it would change is not in the build.
 
 ---
 

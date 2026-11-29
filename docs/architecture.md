@@ -15,7 +15,7 @@ src/
   platform/       prisma, config, storage, mail, event bus, outbox, history, health, auth guards, shared helpers
   integrations/   whatsapp, anthropic, google-calendar, hebcal, audio, web-push   (vendor clients)
   domain/         15 modules in tiers; each owns its tables and is their only writer
-  flows/          8 modules that act across domains (bot, staff-actions, lifecycle, ...); the staff assistant is parked (docs/parked)
+  flows/          7 modules that act across domains (bot, staff-actions, lifecycle, ...); the staff assistant and data deletion are parked (docs/parked)
 ```
 
 A domain module owns its tables, its DTOs and its rules. It exposes a service and never writes another module's tables; it calls the owner's method. Inside a module, the root keeps the `*.module.ts` and the module's own files; everything else sits in a sub-folder named after one concept, and a folder holds at most 10 files (rulebook 4 and 22):
