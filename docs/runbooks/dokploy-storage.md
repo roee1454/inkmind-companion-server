@@ -1,5 +1,11 @@
 # Object storage on Dokploy (RustFS)
 
+> **Update 2026-11-29.** Production and the Dokploy development environment use a **managed S3-compatible service** (Cloudflare R2,
+> Backblaze B2 or Hetzner Object Storage) instead of the self-hosted RustFS described below: no extra service or public `files.`
+> domain, no code change (only the `S3_*` variables), and the files already live off the VPS, which settles the backup gap this page
+> warns about. RustFS stays in `docker-compose.yml` and CI, where it is what the tests run against. Everything below still applies
+> if the studio ever self-hosts again. See `dokploy-deploy.md`.
+
 Decision (2026-11-22): the studio hosts its own S3-compatible storage on the Dokploy VPS, using **RustFS** (Apache 2.0, 1.0 GA since September 2026). Tested with this server at version **1.0.6**: put, delete, signed GET links, bucket creation. It is also what development and CI run, so what the tests exercise is what production runs. MinIO is not an option: it no longer publishes container images. SeaweedFS was evaluated as the alternative (mature, but needs a mounted credentials file and has an unauthenticated filer port to keep unexposed).
 
 ## Deploy

@@ -18,6 +18,8 @@ export default defineConfig({
       WHATSAPP_APP_SECRET: 'app-secret-test',
       WHATSAPP_BUSINESS_ACCOUNT_ID: 'WABA_TEST',
       HEALTH_DECLARATION_WEBHOOK_SECRET: 'health-secret-test',
+      // Fixed too: tests that assert a link read it from here, and `.env` changes with where the developer's phone connects.
+      APP_URL: 'http://localhost:3000',
       WEB_ORIGIN: 'http://localhost:8080',
       ANTHROPIC_API_KEY: '',
       GROQ_API_KEY: '',

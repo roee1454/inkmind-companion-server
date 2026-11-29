@@ -14,6 +14,8 @@ generator client {
   provider     = "prisma-client"
   output       = "../../src/generated/prisma"
   moduleFormat = "esm"
+  // Explicit: left out, Prisma guesses from tsconfig.json, which a clean checkout or an image build may not have yet.
+  importFileExtension = "js"
 }
 
 datasource db {

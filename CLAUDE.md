@@ -8,11 +8,13 @@ Single-tenant tattoo studio API: WhatsApp conversations with an AI booking bot (
 - `docs/refactor/modules/<area>-<name>.md`: one page per module, plan and "Done" notes. Read the page before changing a module.
 - `docs/refactor/behavior-changes.md`: every change in behavior, schema, route or timing (`BC-xxx`). Apply only entries whose status is `approved`; `BC-007` and `BC-008` stay deferred.
 - `docs/adr/`: decisions that are hard to reverse. `GLOSSARY.md`: the domain words; use them as written.
+- `docs/runbooks/dokploy-deploy.md`: how the API is deployed (the `Dockerfile`, the dev and production projects, their variables and branches).
 - `docs/architecture.md`, `docs/migration-plan.md`, `docs/state-machines.md`, `docs/env-mapping.md`, `docs/parity/` and `docs/runbooks/` describe the migration from the old app (`~/Projects/InkmindHITM`) and are background only. Ask the owner before relying on the old repo.
 
 ## Commands
 - `pnpm db:up` starts Postgres (**5442**), Redis (**6392**) and an S3-compatible store (RustFS, **9002**, console 9003) in Docker.
 - `pnpm start:dev` runs on `PORT` (3000); Swagger UI at `/docs`, API under `/v1`.
+- `pnpm start:dev:tailscale` is `start:dev` with `.env.tailscale` layered over `.env` (copy `.env.tailscale.example`): `APP_URL` and the Google redirect URI become the tailnet address, so a phone, at home or away, can sign in with Google and open the links in mail. Values set in the environment win over `.env`, so the file only needs what differs.
 - `pnpm verify` is the full gate and the definition of done (needs `pnpm db:up`). `pnpm verify:quick` skips e2e and the OpenAPI steps: inner loop only. `--allow-openapi-change` is for a commit with an approved BC.
 - `pnpm test` unit tests (no database). `pnpm test:e2e` runs through HTTP against a separate `inkmind_test` database, created, migrated and truncated automatically (`RUN_S3_TESTS=1` adds the real S3 client test).
 - `pnpm dev:flow` runs journeys through HTTP against a real server on a throwaway database (`inkmind_flow`, port 3100; WhatsApp and the model are fakes inside the runner): the check to run after a change, between `verify:quick` and `verify`, and the way to put the system in a state to look at (`--until`, `--from`, `--stop-at`, `--keep`). A new case is a file in `scripts/dev-flow/scenarios/`; read its README first.

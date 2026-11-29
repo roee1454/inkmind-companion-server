@@ -1,0 +1,16 @@
+.git
+.github
+node_modules
+dist
+build
+coverage
+test
+docs
+scripts
+.env
+.env.*
+!.env.example
+src/generated
+*.tsbuildinfo
+*.md
+docker-compose.yml
