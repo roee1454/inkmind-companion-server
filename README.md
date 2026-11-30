@@ -1,6 +1,6 @@
 # Product spec (interactive)
 
-Open `index.html` in a browser (it needs no server and no network). Hebrew, right to left, in the Companion app's design system (tokens from `../../../companion/lib/theme`); the text is set in Assistant for reading, the app's Playpen Sans Hebrew appears only on the design page (fonts are in `fonts/`, both OFL). Two views: **לקוח** (what the system does) and **מפתח** (adds code pointers, routes, tables, the technical assessment).
+Open `index.html` in a browser (it needs no server and no network). Hebrew, right to left, in the Companion app's design system (tokens from `../../../companion/lib/theme`); the font is the app's Playpen Sans Hebrew (`fonts/`, OFL). Two views: **לקוח** (what the system does) and **מפתח** (adds code pointers, routes, tables, the technical assessment).
 
 | File | What it holds | Edited by |
 |---|---|---|

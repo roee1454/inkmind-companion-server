@@ -1,13 +1,5 @@
 /* The Companion app's design system, as tokens: lib/theme/palette.dart, app_colors.dart (light and dark),
    app_tokens.dart (space, radii, control sizes) and app_typography.dart. Change a value in the app first. */
-/* The document reads in Assistant (a plain Hebrew text face). The app's own face, Playpen Sans Hebrew, is kept
-   for the design-system page, where its type scale is shown as the app sets it. */
-@font-face {
-  font-family: 'Assistant';
-  src: url('fonts/Assistant.ttf') format('truetype');
-  font-weight: 200 800;
-  font-display: swap;
-}
 @font-face {
   font-family: 'Playpen Sans Hebrew';
   src: url('fonts/PlaypenSansHebrew.ttf') format('truetype');
@@ -82,9 +74,9 @@ body {
   margin: 0;
   background: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: 'Assistant', system-ui, sans-serif;
-  font-size: 17px;
-  line-height: 1.55;
+  font-family: 'Playpen Sans Hebrew', system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 [hidden] { display: none !important; }
