@@ -352,10 +352,10 @@ window.SPEC.requirements = [
       tests: ['test/appointments.e2e-spec.ts'] }),
   R('BKG-10', 'booking', 'רשימת המתנה לשעה שהתפנתה',
     'לקוח שהיומן מלא אצלו נרשם, ומקבל הודעה כשמתפנה מקום.',
-    { proposal: ['P7.5'], app: 'none',
-      tech: 'WaitlistEntry עם סטטוסים. אירוע appointment.slot-freed מופעל כשתור מתפנה.',
+    { proposal: ['P7.5'], server: 'partial', app: 'none',
+      tech: 'הרישום עובד (WaitlistEntry ומצב השיחה WAITLIST). ההצעה של שעה שהתפנתה לא: האירוע appointment.slot-freed מתפרסם ואין לו מאזין, ולשירות הרשימה יש פעולות (attachOffer, markOffered, accept, decline) שאין להן קורא. המתאם היחיד (WaitlistMatcherService) חי בתוך עוזר הצוות והוסר בהקפאה BC-021. הסטטוס expired לא נקבע בשום מקום.',
       code: ['src/domain/waitlist/', 'src/flows/bot/tools/waitlist.tools.ts'],
-      notes: 'דור החליט להשאיר את זה.' }),
+      notes: 'דור ביקש להשאיר את הרשימה, אבל בפועל היא כתיבה בלבד. הוחלט להתייחס אליה ב-Q16 (גריל מכונות המצבים).' }),
 
   // ---- Payment
   R('PAY-01', 'payment', 'מקדמה: הנחיות, אסמכתא ואימות אנושי',
