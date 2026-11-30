@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>אפיון מערכת INKMIND</title>
+  <meta name="description" content="מסמך אפיון אינטראקטיבי: סוכן וואטסאפ, תיאום תורים וניהול סטודיו, בנוי על מערכת העיצוב של אפליקציית Companion" />
+  <link rel="stylesheet" href="spec.css" />
+</head>
+<body data-aud="dev">
+  <div class="app">
+    <nav class="nav" id="nav" aria-label="ניווט במסמך"></nav>
+    <div class="main">
+      <header class="topbar">
+        <button class="btn tertiary icon-btn menu-btn" id="menu" aria-label="פתיחת תפריט">☰</button>
+        <div class="grow"><span class="crumb" id="crumb"></span></div>
+        <div class="seg" role="group" aria-label="קהל">
+          <button data-act="aud" data-v="client" aria-pressed="false" aria-label="תצוגת לקוח">לקוח</button>
+          <button data-act="aud" data-v="dev" aria-pressed="true" aria-label="תצוגת מפתח">מפתח</button>
+        </div>
+        <button class="btn tertiary" data-act="search" aria-label="חיפוש">חיפוש <span class="tiny ltr hide-sm">Ctrl K</span></button>
+        <button class="btn tertiary icon-btn" data-act="theme" id="theme" aria-label="מצב כהה או בהיר">◐</button>
+      </header>
+      <main class="content" id="page" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-label="חיפוש במסמך">
+    <div class="palette">
+      <input id="q" type="search" placeholder="חפשו דרישה, נתיב, טבלה, שאלה…" autocomplete="off" />
+      <ul id="results"></ul>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="generated.js"></script>
+  <script src="spec-data.js"></script>
+  <script src="spec-data-flow.js"></script>
+  <script src="spec-data-assess.js"></script>
+  <script src="spec-data-env.js"></script>
+  <script src="spec.js"></script>
+</body>
+</html>
