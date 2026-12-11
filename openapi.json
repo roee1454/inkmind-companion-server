@@ -1420,7 +1420,142 @@
             "bearer": []
           }
         ],
-        "summary": "Jewish holidays for the next ten years (Hebcal.com, CC BY: credit it where shown)",
+        "summary": "The Jewish holidays once each, whatever the year, with whether the studio is closed for them every year (Hebcal.com, CC BY: credit it where shown)",
+        "tags": [
+          "closures"
+        ]
+      }
+    },
+    "/v1/closures/holidays/{key}": {
+      "post": {
+        "operationId": "ClosuresController_closeHoliday",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "pattern": "^[a-z0-9-]{1,60}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HolidayDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "An external service (WhatsApp, Google, ...) refused or failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Close the studio for a holiday every year: one closure per day of the next ten years, and more as years pass. Closing it again adds nothing",
+        "tags": [
+          "closures"
+        ]
+      },
+      "delete": {
+        "operationId": "ClosuresController_openHoliday",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "pattern": "^[a-z0-9-]{1,60}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Stop closing the studio for a holiday: removes its closures in every year",
         "tags": [
           "closures"
         ]
@@ -7883,6 +8018,10 @@
               "manual",
               "hebcal"
             ]
+          },
+          "holidayKey": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -7890,7 +8029,8 @@
           "date",
           "reason",
           "isRecurring",
-          "source"
+          "source",
+          "holidayKey"
         ],
         "additionalProperties": false
       },
@@ -8876,20 +9016,38 @@
       "HolidayDto_Output": {
         "type": "object",
         "properties": {
+          "key": {
+            "type": "string"
+          },
           "title": {
+            "type": "string"
+          },
+          "hebrew": {
             "type": "string"
           },
           "date": {
             "type": "string"
           },
-          "hebrew": {
-            "type": "string"
+          "days": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "minor": {
+            "type": "boolean"
+          },
+          "closed": {
+            "type": "boolean"
           }
         },
         "required": [
+          "key",
           "title",
+          "hebrew",
           "date",
-          "hebrew"
+          "days",
+          "minor",
+          "closed"
         ],
         "additionalProperties": false
       },
@@ -9693,6 +9851,7 @@
               "google_not_configured",
               "health_declaration_url_missing",
               "hebcal_unavailable",
+              "holiday_not_found",
               "invalid_cursor",
               "invalid_phone",
               "invalid_state_transition",
