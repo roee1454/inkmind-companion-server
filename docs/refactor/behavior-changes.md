@@ -457,6 +457,24 @@ await this.tokens.revokeAllForStaff(id);
 
 ---
 
+## BC-024: The projects board says which session is waiting to be closed
+
+**Problem.** `nextAppointmentAt` on a board row looks only ahead. A confirmed session whose start has passed and that nobody closed disappears from the row, and its final price never reaches the ledger. Closing is reachable only from the appointment in the calendar.
+
+**Proposed.** `GET /projects/pipeline` (and the customer card's slice of it) adds `awaitingClose` to each project: the oldest confirmed session or touch-up whose start time is not in the future, as `{ appointmentId, kind, startTime, sessionNumber }`, or `null`. A session counts from the moment it starts, not after it ends.
+
+**Behavior that changes.**
+
+- **A new field, nothing removed.** Old clients ignore it.
+- An artist sees it only for appointments they may close (their own, or unassigned), the same rule as `CloseSessionService`; owners and admins see every one.
+- Pending, no-show and cancelled appointments and consultations never count.
+
+**Touches.** `pipeline.rules.ts`, `projects.dto.ts`, `openapi.json`, the generated Dart client, the app's projects, calendar and close-session screens.
+
+**Status:** approved by the owner and applied (2026-12-11).
+
+---
+
 ## BC-007: Delete preview with explicit per-entity counts
 
 **Problem.** The delete preview reads the database's foreign keys at runtime to compute what would be removed: `relation-graph.rules.ts` (120 lines) and `relation-schema.service.ts` (48), for four entity types.

@@ -45,6 +45,16 @@ export const pipelineProjectSchema = z.object({
   quoteMax: z.number().int().nullable(),
   /** The next pending or confirmed appointment, if any. */
   nextAppointmentAt: z.iso.datetime().nullable(),
+  /** A started session or touch-up nobody has closed yet, if the viewer may close it. */
+  awaitingClose: z
+    .object({
+      appointmentId: z.string(),
+      kind: z.enum(AppointmentKind),
+      startTime: z.iso.datetime(),
+      /** Null for a touch-up. */
+      sessionNumber: z.number().int().nullable(),
+    })
+    .nullable(),
   /** Completed sessions, for "session 2 of ~3" on work in progress. */
   sessionsDone: z.number().int(),
   /** The artist's estimate, entered with the quote. */

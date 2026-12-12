@@ -128,6 +128,7 @@ describe('buildPipeline', () => {
       quoteMin: 4500,
       quoteMax: 6000,
       nextAppointmentAt: '2026-10-05T10:00:00Z',
+      awaitingClose: null,
       sessionsDone: 1,
       estimatedSessions: 3,
       lastSessionAt: '2026-09-10T10:00:00Z',
@@ -142,6 +143,87 @@ describe('buildPipeline', () => {
       lostReason: 'price',
       conversationId: null,
       nextAppointmentAt: null,
+    });
+  });
+
+  describe('awaitingClose', () => {
+    const started: PipelineInput['appointments'][number] = {
+      id: 'a9',
+      project: 'p1',
+      staff: 'artist1',
+      kind: 'session',
+      status: 'confirmed',
+      startTime: '2026-09-25T09:00:00Z',
+      finalPrice: null,
+      chargeWaived: false,
+    };
+    const withStarted = (
+      over: Partial<PipelineInput['appointments'][number]> = {},
+    ) =>
+      input({
+        appointments: [...input().appointments, { ...started, ...over }],
+      });
+    const awaiting = (inp: PipelineInput, viewer = admin) =>
+      buildPipeline(inp, viewer, now).projects[0].awaitingClose;
+
+    it('flags a confirmed session that has started, from the moment it starts', () => {
+      expect(awaiting(withStarted())).toEqual({
+        appointmentId: 'a9',
+        kind: 'session',
+        startTime: '2026-09-25T09:00:00Z',
+        sessionNumber: 2,
+      });
+      expect(
+        awaiting(withStarted({ startTime: '2026-09-25T12:00:00Z' })),
+      ).toMatchObject({
+        appointmentId: 'a9',
+      });
+    });
+
+    it('ignores what is ahead, closed, cancelled, unconfirmed or a consultation', () => {
+      expect(
+        awaiting(withStarted({ startTime: '2026-09-25T12:00:01Z' })),
+      ).toBeNull();
+      for (const status of [
+        'completed',
+        'cancelled',
+        'pending',
+        'no_show',
+      ] as const)
+        expect(awaiting(withStarted({ status }))).toBeNull();
+      expect(awaiting(withStarted({ kind: 'consultation' }))).toBeNull();
+    });
+
+    it('offers a touch-up without a session number and the oldest one first', () => {
+      const both = input({
+        appointments: [
+          ...input().appointments,
+          { ...started, id: 'late', startTime: '2026-09-25T11:00:00Z' },
+          {
+            ...started,
+            id: 'early',
+            kind: 'touch_up',
+            startTime: '2026-09-24T09:00:00Z',
+          },
+        ],
+      });
+      expect(awaiting(both)).toMatchObject({
+        appointmentId: 'early',
+        kind: 'touch_up',
+        sessionNumber: null,
+      });
+    });
+
+    it("hides another artist's session from an artist, as closing it would be refused", () => {
+      const theirs = withStarted({ staff: 'artist2' });
+      expect(awaiting(theirs, { id: 'artist1', role: 'staff' })).toBeNull();
+      expect(awaiting(theirs, admin)).not.toBeNull();
+      expect(
+        awaiting(withStarted({ staff: null }), {
+          id: 'artist1',
+          role: 'staff',
+        }),
+      ).not.toBeNull();
     });
   });
 

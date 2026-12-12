@@ -22,6 +22,7 @@ function project(
     quoteMin: null,
     quoteMax: null,
     nextAppointmentAt: null,
+    awaitingClose: null,
     sessionsDone: 0,
     estimatedSessions: null,
     lastSessionAt: null,

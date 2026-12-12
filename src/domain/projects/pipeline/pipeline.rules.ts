@@ -1,4 +1,5 @@
 import type {
+  AppointmentKind,
   LostReason,
   ProjectStage,
 } from '../../../generated/prisma/enums.js';
@@ -7,6 +8,16 @@ import {
   type LedgerAppointment,
   type LedgerPayment,
 } from '../ledger/balance.rules.js';
+import { computeProjectPositions } from '../stage/position.rules.js';
+
+/** A session or touch-up that has started and still has to be closed with a final price. */
+export interface AwaitingClose {
+  appointmentId: string;
+  kind: AppointmentKind;
+  startTime: string;
+  /** "Session 3": null for a touch-up, which is not counted among the sessions. */
+  sessionNumber: number | null;
+}
 
 /** One row of the projects pipeline (the leads board). */
 export interface PipelineProject {
@@ -25,6 +36,12 @@ export interface PipelineProject {
   quoteMax: number | null;
   /** The next pending/confirmed appointment, if any. */
   nextAppointmentAt: string | null;
+  /**
+   * The oldest confirmed session or touch-up whose start has passed and that nobody has closed, when the viewer may
+   * close it. The next appointment above only looks ahead, so without this an unclosed session drops off the board
+   * and its price never reaches the ledger.
+   */
+  awaitingClose: AwaitingClose | null;
   /** Completed sessions, for "session 2 of ~3" on work in progress. */
   sessionsDone: number;
   /** The artist's estimate, entered with the quote; null when nobody gave one. */
@@ -120,6 +137,15 @@ export function buildPipeline(
   const appointmentsByProject = groupBy(input.appointments, (a) => a.project);
   const paymentsByProject = groupBy(input.payments, (p) => p.project);
   const nowMs = now.getTime();
+  const positions = computeProjectPositions(
+    input.appointments.map((a) => ({
+      id: a.id,
+      projectId: a.project,
+      kind: a.kind,
+      status: a.status,
+      startTime: a.startTime,
+    })),
+  );
 
   const projects: PipelineProject[] = [];
   for (const project of input.projects) {
@@ -138,6 +164,16 @@ export function buildPipeline(
         (a) =>
           (a.status === 'pending' || a.status === 'confirmed') &&
           new Date(a.startTime).getTime() > nowMs,
+      )
+      .sort((a, b) => a.startTime.localeCompare(b.startTime))[0];
+    // Same rule as `CloseSessionService`: an artist closes their own sessions and the unassigned ones.
+    const awaiting = appointments
+      .filter(
+        (a) =>
+          a.status === 'confirmed' &&
+          a.kind !== 'consultation' &&
+          new Date(a.startTime).getTime() <= nowMs &&
+          (isAdmin || !a.staff || a.staff === viewer.id),
       )
       .sort((a, b) => a.startTime.localeCompare(b.startTime))[0];
     const staffId = project.primaryStaff ?? next?.staff ?? null;
@@ -164,6 +200,14 @@ export function buildPipeline(
       quoteMin: project.quoteMin,
       quoteMax: project.quoteMax,
       nextAppointmentAt: next?.startTime ?? null,
+      awaitingClose: awaiting
+        ? {
+            appointmentId: awaiting.id,
+            kind: awaiting.kind,
+            startTime: awaiting.startTime,
+            sessionNumber: positions.get(awaiting.id)?.sessionNumber ?? null,
+          }
+        : null,
       sessionsDone: doneSessions.length,
       estimatedSessions: project.estimatedSessions,
       lastSessionAt: doneSessions[0]?.startTime ?? null,
