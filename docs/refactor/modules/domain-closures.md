@@ -33,3 +33,5 @@ None.
 ## Done, and what differs from the plan above
 
 - Moved; its README is deleted. The narration comments were not stripped in this step (the move commit changes comments only where a check required it).
+
+- BC-025: `holidays.rules.ts` added (a holiday's closing days, the year-free list); closing a holiday by its Hebcal id is `POST`/`DELETE /closures/holidays/:key`.

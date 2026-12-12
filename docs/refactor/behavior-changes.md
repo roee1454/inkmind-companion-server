@@ -22,6 +22,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-017 | Staff sign in with a code sent by email (`login_codes`, two new routes) | auth routes, schema, mail, errors | applied (2026-11-28) |
 | BC-018 | The first owner and an invited member are created without a password; a staff email is read-only | `bootstrap` and `invite/accept` bodies, staff update body | applied (2026-11-28) |
 | BC-019 | Passwords are removed: login, reset and set-password routes, `passwordHash`, `password_reset_tokens`, hashing libraries | routes, schema (destructive), dependencies | applied (2026-11-28) |
+| BC-025 | A Jewish holiday is closed for every year by its Hebcal id: the holiday list is year-free, `POST`/`DELETE /closures/holidays/:key`, `holidayKey` on closures | schema (one nullable column, one unique index), routes, `GET /closures/holidays` response, Hebcal parsing | proposed |
 | BC-007 | Delete preview with explicit per-entity counts | internal | deferred |
 | BC-008 | Derive the conversation state instead of storing it | model | deferred, out of scope |
 | BC-009 | `openapi.json` lists paths and schemas in alphabetical order | `openapi.json` order only | approved (2026-11-24, paths; schemas added, see the entry) |
@@ -472,6 +473,27 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `pipeline.rules.ts`, `projects.dto.ts`, `openapi.json`, the generated Dart client, the app's projects, calendar and close-session screens.
 
 **Status:** approved by the owner and applied (2026-12-11).
+
+---
+
+## BC-025: Close a Jewish holiday for every year, by its Hebcal id
+
+**Problem.** `GET /closures/holidays` returns every day of ten years (`closures.service.ts`, `holidays`) with no id, and the app turns each pick into one closure per date. Nothing links a closure to its holiday, so the studio cannot see which holidays it is closed for, cannot reopen one, and the cover ends after the ten years. `isRecurring` is no help: it matches the same Gregorian month and day, and Hebrew holidays move. The parser also drops Hebcal's "(נדחה)" entries (`hebcal.parse.ts`), which are the day a fast that falls on Shabbat is kept (Tish'a B'Av 2029 and 2032 are missing today).
+
+**Hebcal has no id field.** The only stable id is the page slug in `link`, `<name>-<year>` (`pesach-2027`). Without the year it is the same in every year (checked 2026 to 2035: 20 ids; `purim-katan` and `shushan-purim-katan` only in leap years). The year is the year the holiday starts, so Chanukah days in January carry the December year. One id covers all days of a holiday (`pesach` is the evening, then Pesach I to VIII).
+
+**Proposed.**
+- `studio_closures.holidayKey` (nullable) and `UNIQUE (holidayKey, date)`. Closures made by hand have no key and nothing about them changes; the booking gate (`isClosedOn`, `matchClosureForDate`) is untouched and reads the table only, with no Hebcal call.
+- `GET /closures/holidays` answers one entry per holiday, whatever the year: `key`, `title`, `hebrew`, `date` (first closed day of the next occurrence), `days`, `minor`, `closed`. `title`, `date` and `hebrew` keep their names; `hebrew` is now the name of the holiday, not of one day.
+- `POST /closures/holidays/:key` (admin) creates one closure per closing day of the next ten years, reason = the holiday's Hebrew name, source `hebcal`, idempotent. `DELETE /closures/holidays/:key` (admin) removes them all. The evening before a holiday ("Erev") is not a closing day.
+- The list call keeps closed holidays in step: it adds the years that have entered the ten-year window since (only dates after the last closure, so a day deleted by hand stays deleted), and gives a key to closures the old picker made (a Hebcal date that falls on a holiday). It is the one GET that writes.
+- The parser keeps the "(נדחה)" entries and names them without the marker.
+
+**Why / risk.** Additive: one nullable column and an index, no data changes, no new job and no network in the booking path. Cover does not lapse as long as the closures screen is opened once in ten years. The studio's date is the UTC date. `includeMinor` still decides which minor holidays are listed, but Hebcal is always asked with minor included so a closed minor holiday can be found and reopened. The response of `GET /closures/holidays` changes shape (one row per holiday): the Flutter app of this branch is the only consumer.
+
+**Touches.** `prisma/schema/studio.prisma` and a migration, `domain/closures` (`holidays.rules.ts` new, controller, dto, service), `integrations/hebcal/hebcal.parse.ts`, the error catalogue (`holiday_not_found`), `openapi.json`, the generated Dart client.
+
+**Status:** approved by the owner and merged into `dev` (2026-12-12).
 
 ---
 

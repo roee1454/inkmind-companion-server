@@ -85,8 +85,11 @@ model StudioClosure {
   reason      String?
   isRecurring Boolean       @default(false)
   source      ClosureSource @default(manual)
+  /// Hebcal's year-independent holiday id (the page slug without its year, e.g. `pesach`) on rows made by closing a holiday.
+  holidayKey  String?
   createdAt   DateTime      @default(now()) @db.Timestamptz
 
+  @@unique([holidayKey, date])
   @@index([date])
   @@map("studio_closures")
 }

@@ -23,6 +23,7 @@ import {
   CreateClosureDto,
   CreateClosuresBatchDto,
   HolidayDto,
+  HolidayKeyParamDto,
   HolidaysQueryDto,
   UpdateClosureDto,
   UpdateClosureGroupDto,
@@ -50,11 +51,36 @@ export class ClosuresController {
   @ApiProblems(502)
   @ApiOperation({
     summary:
-      'Jewish holidays for the next ten years (Hebcal.com, CC BY: credit it where shown)',
+      'The Jewish holidays once each, whatever the year, with whether the studio is closed for them every year (Hebcal.com, CC BY: credit it where shown)',
   })
   @ZodResponse({ status: 200, type: [HolidayDto] })
   holidays(@Query() query: HolidaysQueryDto): Promise<HolidayDto[]> {
     return this.closures.holidays(query.includeMinor);
+  }
+
+  @AdminOnly()
+  @ApiProblems(404, 502)
+  @Post('holidays/:key')
+  @ApiOperation({
+    summary:
+      'Close the studio for a holiday every year: one closure per day of the next ten years, and more as years pass. Closing it again adds nothing',
+  })
+  @ZodResponse({ status: 201, type: HolidayDto })
+  closeHoliday(@Param() params: HolidayKeyParamDto): Promise<HolidayDto> {
+    return this.closures.closeHoliday(params.key);
+  }
+
+  @AdminOnly()
+  @ApiProblems(404)
+  @Delete('holidays/:key')
+  @HttpCode(204)
+  @ApiOperation({
+    summary:
+      'Stop closing the studio for a holiday: removes its closures in every year',
+  })
+  @ApiNoContentResponse()
+  async openHoliday(@Param() params: HolidayKeyParamDto): Promise<void> {
+    await this.closures.openHoliday(params.key);
   }
 
   @AdminOnly()

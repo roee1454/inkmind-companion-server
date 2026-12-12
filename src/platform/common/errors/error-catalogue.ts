@@ -70,6 +70,7 @@ export const ERRORS = {
     status: 502,
     message: 'שירות החגים אינו זמין כרגע. נסו שוב מאוחר יותר.',
   },
+  holiday_not_found: { status: 404, message: 'החג לא נמצא.' },
   invalid_cursor: { status: 400, message: 'מצביע העמוד אינו תקין.' },
   invalid_phone: { status: 400, message: 'מספר טלפון לא תקין.' },
   invalid_state_transition: {
