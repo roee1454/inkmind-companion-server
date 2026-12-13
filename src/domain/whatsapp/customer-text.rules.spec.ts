@@ -56,6 +56,23 @@ describe('DETERMINISTIC_TEMPLATES', () => {
     });
   });
 
+  describe('artistsList with one artist', () => {
+    it('presents the artist, with no "which of them" question', () => {
+      const output = DETERMINISTIC_TEMPLATES.artistsList({
+        artists: [
+          {
+            name: 'רואי חיילי',
+            portfolioUrl: 'https://inkmindtattoos.com/roee',
+          },
+        ],
+      });
+      expect(output).toContain('אצל רואי חיילי');
+      expect(output).toContain('https://inkmindtattoos.com/roee');
+      expect(output).not.toContain('עם מי מהם');
+      expect(output).not.toContain('אמנים מעולים');
+    });
+  });
+
   describe('sketchHeld', () => {
     it('sets customer expectation for team review without false finality and excludes studio location line', () => {
       const output = DETERMINISTIC_TEMPLATES.sketchHeld({
@@ -64,10 +81,10 @@ describe('DETERMINISTIC_TEMPLATES', () => {
         timeSlot: '17:00',
       });
 
-      expect(output).toContain('מעולה! שריינתי לך את המשבצת במערכת');
       expect(output).toContain('יום שני ה-5.10 בשעה 17:00 אצל דור חיילי');
-      expect(output).toContain('והעברתי את הפרטים לבדיקת צוות הסטודיו');
-      expect(output).toContain('נחזור אליך כאן בהקדם עם אישור ופרטים לשריון!');
+      expect(output).toContain('והעברתי אותה לאישור צוות הסטודיו');
+      expect(output).toContain('המועד ייסגר רק אחרי האישור');
+      expect(output).not.toContain('שריינתי');
       expect(output).not.toContain(STUDIO_LOCATION_TEXT);
       expect(output).not.toContain('סגור לגמרי, קבענו');
     });

@@ -47,7 +47,7 @@ export function healthDeclarationMessages(
   input: HealthDeclarationMessageInput,
 ): string[] {
   const start = input.startTime;
-  const whenLine = `🗓 מועד: יום ${HEBREW_DAYS_LONG[start.getDay()] || 'ראשון'}, ${start.getDate()}.${start.getMonth() + 1} בשעה ${minutesToTimeString(start.getHours() * 60 + start.getMinutes())}${input.staffName ? ` אצל ${input.staffName}` : ''}`;
+  const whenLine = `🗓 מועד: ${HEBREW_DAYS_LONG[start.getDay()] || 'יום א׳'}, ${start.getDate()}.${start.getMonth() + 1} בשעה ${minutesToTimeString(start.getHours() * 60 + start.getMinutes())}${input.staffName ? ` אצל ${input.staffName}` : ''}`;
   if (input.isFreeSketch)
     return [
       [

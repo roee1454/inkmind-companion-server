@@ -1,5 +1,6 @@
 import { sanitizePromptText } from '../../../platform/common/text/sanitization.js';
 import type { AppointmentKind } from '../../../generated/prisma/enums.js';
+import { formatArtistRoster } from './artist-roster.rules.js';
 import { buildProjectContextBlock } from './project-context.rules.js';
 import type {
   BuildStaticSystemPromptInput,
@@ -200,5 +201,5 @@ export function buildDynamicSystemPrompt(
     input.now ?? new Date(),
   );
 
-  return `<dynamic_context>${buildTemporalReference()}${customerProfile}${bookingInfo}${projectBlock}${tattooDetails}${staffDirectiveBlock}\n</dynamic_context>`;
+  return `<dynamic_context>${buildTemporalReference()}${customerProfile}${formatArtistRoster(input.artists ?? [])}${bookingInfo}${projectBlock}${tattooDetails}${staffDirectiveBlock}\n</dynamic_context>`;
 }

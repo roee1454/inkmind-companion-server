@@ -16,19 +16,23 @@ export function isShortNoticeForDeposit(
   return hoursUntilAppointment < DEPOSIT_NOTICE_HOURS;
 }
 
-function selfCancellationLine(cutoffHours: number): string {
-  return cutoffHours === 0
-    ? 'ביטול עצמאי אפשרי בכל עת.'
-    : `ביטול עצמאי אפשרי עד ${cutoffHours} שעות לפני המועד.`;
-}
-
-/** The policy block included in quote, payment and confirmation messages to customers. */
+/**
+ * The policy block included in quote, payment and confirmation messages to customers. The deposit rule
+ * (one week) and the self-cancellation cutoff are two different clocks, so the lines go by how early the
+ * customer cancels and never put "you may cancel until X" next to "the deposit is lost after Y".
+ */
 export function customerCancellationPolicyText(cutoffHours: number): string {
-  return [
+  const lines = [
     'מדיניות ביטולים:',
-    `• ${selfCancellationLine(cutoffHours)}`,
-    '• ביטול פחות משבוע מראש — המקדמה אינה מוחזרת.',
-  ].join('\n');
+    '• ביטול יותר משבוע לפני התור — המקדמה עוברת לתור חדש או מוחזרת.',
+    '• ביטול פחות משבוע לפני התור — המקדמה אינה מוחזרת.',
+  ];
+  if (cutoffHours > 0) {
+    lines.push(
+      `• ביטול ב-${cutoffHours} השעות האחרונות לפני התור מתבצע מול צוות הסטודיו.`,
+    );
+  }
+  return lines.join('\n');
 }
 
 /** Appended to the bot's tool result whenever a cancelled appointment had a paid deposit. */

@@ -64,6 +64,10 @@ export const DETERMINISTIC_TEMPLATES = {
       const linkPart = a.portfolioUrl ? ` - תיק עבודות: ${a.portfolioUrl}` : '';
       return `${a.name}${linkPart}`;
     });
+    // One artist is not a choice: no "which of them", the booking simply goes to that artist.
+    if (artists.length === 1) {
+      return `הקעקוע יתבצע אצל ${lines[0]} 🖤\n\nאיזה ימים נוחים לך לתאם?`;
+    }
     return `יש לנו אמנים מעולים בסטודיו: 🖤\n\n${lines.join('\n')}\n\nעם מי מהם תרצה לקבוע ואיזה ימים נוחים לך?`;
   },
 
@@ -86,7 +90,7 @@ export const DETERMINISTIC_TEMPLATES = {
       dateYmd,
       timeSlot,
     );
-    return `מעולה! שריינתי לך את המשבצת במערכת (יום ${dayName} ה-${formattedDate} בשעה ${timeSlot} אצל ${artistName}) והעברתי את הפרטים לבדיקת צוות הסטודיו. נחזור אליך כאן בהקדם עם אישור ופרטים לשריון! 🙌`;
+    return `מעולה! רשמתי את הבקשה שלך לפגישת סקיצה (יום ${dayName} ה-${formattedDate} בשעה ${timeSlot} אצל ${artistName}) והעברתי אותה לאישור צוות הסטודיו. המועד ייסגר רק אחרי האישור, ונחזור אליך כאן בהקדם עם עדכון ופרטים לשריון! 🙌`;
   },
 
   tattooHeld: ({
@@ -98,7 +102,7 @@ export const DETERMINISTIC_TEMPLATES = {
       dateYmd,
       timeSlot,
     );
-    return `מעולה! שריינתי לך את המשבצת במערכת (יום ${dayName} ה-${formattedDate} בשעה ${timeSlot} אצל ${artistName}) והעברתי את הפרטים לבדיקת צוות הסטודיו. נחזור אליך כאן בהקדם עם הצעת מחיר ופרטים לשריון! 🖤`;
+    return `מעולה! רשמתי את הבקשה שלך לקעקוע (יום ${dayName} ה-${formattedDate} בשעה ${timeSlot} אצל ${artistName}) והעברתי אותה לאישור צוות הסטודיו. המועד ייסגר רק אחרי האישור, ונחזור אליך כאן בהקדם עם הצעת מחיר ופרטים לשריון! 🖤`;
   },
 
   waitlistJoined: (): string => {

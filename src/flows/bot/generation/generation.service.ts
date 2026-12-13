@@ -21,6 +21,8 @@ export interface BotGenerationResult {
   steps: number;
   inputTokens: number | undefined;
   outputTokens: number | undefined;
+  /** Of the input tokens, those read from the prompt cache (the input total counts every tool step). */
+  cachedInputTokens: number | undefined;
 }
 
 /** Lets the model answer one turn: the prompt, the tools it may call at each step, and when to stop. */
@@ -81,6 +83,7 @@ export class BotGeneration {
       steps: result.steps.length,
       inputTokens: result.usage.inputTokens,
       outputTokens: result.usage.outputTokens,
+      cachedInputTokens: result.usage.inputTokenDetails.cacheReadTokens,
     };
   }
 }

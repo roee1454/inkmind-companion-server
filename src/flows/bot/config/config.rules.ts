@@ -1,4 +1,5 @@
 import type { Settings } from '../../../generated/prisma/client.js';
+import { STUDIO_LOCATION_TEXT } from '../../../domain/whatsapp/customer-text.rules.js';
 import { DEPOSIT_NOTICE_HOURS } from '../../../domain/settings/policy/cancellation-policy.rules.js';
 import {
   SYSTEM_AI_MAX_TOKENS,
@@ -37,14 +38,14 @@ export function formatValiditySummaryHebrew(validityMonths: number): string {
 export function formatCancellationSummaryHebrew(cutoffHours: number): string {
   const cutoffText =
     cutoffHours === 0
-      ? 'הלקוח יכול לבטל עצמאית מולך בכל עת.'
-      : `הלקוח יכול לבטל עצמאית מולך עד ${cutoffHours} שעות לפני מועד התור. ביטול בהתראה קצרה מ-${cutoffHours} שעות אינו מאושר אוטומטית על ידך וחובה להעבירו להחלטת נציג אנושי (call_staff עם הסיבה 'cancel_request').`;
+      ? 'את התור עצמו הלקוח יכול לבטל מולך בכל עת.'
+      : `את התור עצמו הלקוח יכול לבטל מולך עד ${cutoffHours} שעות לפני המועד. ביטול בהתראה קצרה מ-${cutoffHours} שעות אינו מאושר אוטומטית על ידך וחובה להעבירו להחלטת נציג אנושי (call_staff עם הסיבה 'cancel_request').`;
 
   return [
     'מדיניות ביטולים והחזר מקדמות בסטודיו:',
     `1. לפי מדיניות הסטודיו, בביטול פחות משבוע (${DEPOSIT_NOTICE_HOURS} שעות) מראש המקדמה אינה מוחזרת. עם זאת, לעולם אל תקבע/י בעצמך מול הלקוח שהמקדמה חולטה או שלא תוחזר: ההחלטה על החזר היא של נציג הסטודיו, ואת/ה מודיע/ה ללקוח שנציג יחזור אליו בנושא.`,
     '2. בביטול מעל שבוע מראש — המקדמה ניתנת להעברה לתור הבא או החזר לפי הנחיית נציג.',
-    `3. ${cutoffText}`,
+    `3. ${cutoffText} זה נוגע לתור בלבד: המקדמה כפופה לסעיפים 1 ו-2 לפי כמה זמן מראש מבטלים. כשמסבירים ללקוח את המדיניות, סדר את הדברים לפי כמה מוקדם הוא מבטל (מעל שבוע, פחות משבוע, בימים האחרונים) ואל תציג "ביטול עצמאי עד X" לצד "המקדמה אינה מוחזרת" כאילו הם סותרים.`,
   ].join('\n');
 }
 
@@ -127,5 +128,7 @@ ${depositRequiredLine}
 ${config.cancellation.summaryHebrew}
 5. ביקורות ומשוב:
 ${reviewBlock}
+6. כתובת ומיקום הסטודיו: ${STUDIO_LOCATION_TEXT}
+   כשהלקוח שואל איפה הסטודיו, מה הכתובת או איך מגיעים — ענה ישירות במשפט אחד עם הכתובת הזו. אל תחזור על פרטי מקדמה, אישורים או סיכומים שכבר נמסרו, ואל תמציא פרטי כתובת נוספים.
 </studio_operational_policies>`;
 }

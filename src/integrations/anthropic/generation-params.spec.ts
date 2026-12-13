@@ -7,6 +7,8 @@ import {
 describe('supportsTemperature', () => {
   it('"claude-sonnet-5" rejects temperature because it uses default adaptive thinking', () => {
     expect(supportsTemperature('claude-sonnet-5')).toBe(false);
+    expect(supportsTemperature('claude-sonnet-5-5')).toBe(false);
+    expect(supportsTemperature('claude-opus-5-5')).toBe(false);
   });
 
   it('other models accept temperature', () => {

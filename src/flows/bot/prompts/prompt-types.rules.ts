@@ -1,4 +1,5 @@
 import type { AppointmentKind } from '../../../generated/prisma/enums.js';
+import type { RosterArtist } from './artist-roster.rules.js';
 import type { ProjectPromptContext } from './project-context.rules.js';
 
 export type ConversationState =
@@ -67,6 +68,8 @@ export interface BuildDynamicSystemPromptInput {
   healthDeclarationValidityMonths?: number;
   healthDeclarationFormUrl?: string | null;
   activeStaffInstruction?: string | null;
+  /** The active artists with their ids (prompts/artist-roster.rules.ts). */
+  artists?: RosterArtist[];
   /** The project the conversation is about (prompts/project-context.ts); null when there's none. */
   projectContext?: ProjectPromptContext | null;
   /** Injectable for tests; defaults to the current time. */

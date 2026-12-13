@@ -5,6 +5,7 @@ import type {
   Message,
 } from '../../../generated/prisma/client.js';
 import { ActiveAppointmentService } from '../../../domain/appointments/active-appointment.service.js';
+import { BotStudioReads } from '../reads/studio-reads.service.js';
 import { BotConversationReads } from '../reads/conversation-reads.service.js';
 import { StudioAgentConfigService } from '../config/config.service.js';
 import { BOT_HISTORY_LIMIT } from './turn.rules.js';
@@ -20,6 +21,8 @@ export interface BotTurnData {
     ReturnType<ActiveAppointmentService['activeAppointments']>
   >;
   pastInfo: Awaited<ReturnType<ActiveAppointmentService['pastCustomerInfo']>>;
+  /** The active artists: their ids reach the model every turn (prompts/artist-roster.rules.ts). */
+  artists: Array<{ id: string; name: string }>;
 }
 
 /** Reads what one bot turn needs to know, all at once. */
@@ -28,6 +31,7 @@ export class BotTurnLoader {
   constructor(
     private readonly config: StudioAgentConfigService,
     private readonly reads: BotConversationReads,
+    private readonly studio: BotStudioReads,
     private readonly active: ActiveAppointmentService,
   ) {}
 
@@ -39,6 +43,7 @@ export class BotTurnLoader {
       messages,
       activeAppointments,
       pastInfo,
+      artists,
     ] = await Promise.all([
       this.config.get(),
       this.reads.conversation(conversationId),
@@ -46,6 +51,7 @@ export class BotTurnLoader {
       this.reads.recentMessages(conversationId, BOT_HISTORY_LIMIT),
       this.active.activeAppointments(customerId),
       this.active.pastCustomerInfo(customerId),
+      this.studio.activeArtists(),
     ]);
     return {
       settings,
@@ -54,6 +60,7 @@ export class BotTurnLoader {
       messages,
       activeAppointments,
       pastInfo,
+      artists: artists.map(({ id, name }) => ({ id, name })),
     };
   }
 }
