@@ -2,6 +2,7 @@ import { BotTurnService } from '../src/flows/bot/turn/turn.service.js';
 import { SettingsService } from '../src/domain/settings/settings.service.js';
 import type { ConversationState } from '../src/generated/prisma/enums.js';
 import {
+  makeAppointment,
   makeConversation,
   makeCustomer,
   makeMessage,
@@ -113,5 +114,57 @@ describe('Bot tools that move the funnel (e2e)', () => {
     });
     expect(entry.notBefore).not.toBeNull();
     expect(t.whatsapp.sentText).toHaveLength(1);
+  });
+
+  // Nothing matches a waitlist entry to a freed slot (BC-021), so staff must hear of it and nobody is promised a message.
+  it('join_waitlist tells staff and promises the customer no automatic message', async () => {
+    await turn('COLLECTING_INFO', {
+      toolName: 'join_waitlist',
+      input: {
+        staffId: owner.staff.id,
+        preferredDate: '2026-12-15',
+        notes: 'שישי בבוקר עדיף',
+      },
+    });
+    const notification = await t.prisma.notification.findFirstOrThrow({
+      where: { title: 'בקשה לרשימת המתנה' },
+    });
+    expect(notification.message).toContain('שישי בבוקר עדיף');
+    expect(notification.message).toContain('15.12.2026');
+    expect(t.whatsapp.sentText[0]?.body).not.toContain('נשלח לך כאן הודעה');
+    expect(t.whatsapp.sentText[0]?.body).toContain('צוות');
+  });
+
+  it('flag_earlier_preference tells staff which appointment to bring forward, and the model is told not to promise contact', async () => {
+    const customer = await makeCustomer(t, { name: 'דנה' });
+    const conversation = await makeConversation(t, customer.id, {
+      status: 'bot_active',
+      state: 'AWAITING_APPOINTMENT',
+    });
+    await makeAppointment(t, customer.id, {
+      status: 'confirmed',
+      staffId: owner.staff.id,
+      startTime: new Date(Date.now() + 20 * 86_400_000),
+    });
+    await makeMessage(t, conversation.id, {
+      direction: 'inbound',
+      senderType: 'customer',
+      body: 'אם מתפנה משהו מוקדם יותר אשמח להקדים',
+    });
+    t.models.script(
+      { toolCalls: [{ toolName: 'flag_earlier_preference', input: {} }] },
+      { text: 'רשמתי' },
+    );
+    await bot.run(conversation.id, customer.id);
+
+    expect(await t.prisma.waitlistEntry.count()).toBe(1);
+    expect(
+      await t.prisma.notification.count({
+        where: { title: 'בקשה להקדים תור' },
+      }),
+    ).toBe(1);
+    const toolResult = JSON.stringify(t.models.calls[1]?.prompt);
+    expect(toolResult).toContain('אל תבטיח');
+    expect(toolResult).not.toContain('ניצור איתו קשר');
   });
 });

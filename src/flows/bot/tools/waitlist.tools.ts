@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { minutesToTime } from '../../../platform/common/time/date-utils.js';
 import { DETERMINISTIC_TEMPLATES } from '../../../domain/whatsapp/customer-text.rules.js';
 import {
   sendDeterministicMessage,
@@ -7,14 +8,19 @@ import {
 
 /** Local midnight of a `YYYY-MM-DD` date. */
 const startOfDay = (ymd: string) => new Date(`${ymd}T00:00:00`);
+const dottedDate = (ymd: string) => ymd.split('-').reverse().join('.');
 
+/**
+ * Nothing offers a freed slot to the people waiting (BC-021 parked the matcher), so every entry is a
+ * notification for staff to act on, and the customer is never promised that the studio writes first.
+ */
 export function buildWaitlistTools(ctx: ToolFactoryContext) {
-  const { customerId, transitionState, botTool, services } = ctx;
+  const { customerId, transitionState, notifyStaff, botTool, services } = ctx;
   const { active, waitlist } = services;
 
   return {
     flag_earlier_preference: botTool(
-      'מוסיף את הלקוח לרשימת המתנה למשבצת מוקדמת יותר מהתור הקיים שלו. יש להשתמש בכלי זה כשהלקוח מביע רצון למועד מוקדם יותר מהתור שכבר נקבע לו, גם אם כרגע אין משבצת כזו פנויה — אם תתפנה משבצת מתאימה, הצוות ייצור איתו קשר.',
+      'מוסיף את הלקוח לרשימת המתנה למשבצת מוקדמת יותר מהתור הקיים שלו ומעדכן את הצוות. יש להשתמש בכלי זה כשהלקוח מביע רצון למועד מוקדם יותר מהתור שכבר נקבע לו, גם אם כרגע אין משבצת כזו פנויה. אין פנייה אוטומטית ללקוח: הצוות בודק אם מתפנה משבצת.',
       z.object({
         appointmentId: z
           .string()
@@ -56,10 +62,15 @@ export function buildWaitlistTools(ctx: ToolFactoryContext) {
           source: 'ai_bot',
           notBefore: notBefore ? startOfDay(notBefore) : null,
         });
+        const at = appointment.startTime;
+        await notifyStaff(
+          'בקשה להקדים תור',
+          `הלקוח מבקש להקדים את התור שלו (${at.toLocaleDateString('he-IL')} בשעה ${minutesToTime(at.getHours() * 60 + at.getMinutes())} אצל ${appointment.staff?.name || 'המקעקע'})${notBefore ? `, לא לפני ${dottedDate(notBefore)}` : ''}. אין הצעה אוטומטית: אם מתפנה מועד מוקדם יותר, פנו אליו.`,
+        );
         return {
           status: 'success',
           message:
-            'הלקוח נוסף לרשימת ההמתנה למשבצת מוקדמת יותר. הודע/י לו בנימוס שניצור איתו קשר אם תתפנה משבצת מתאימה — אין הבטחה למועד מדויק.',
+            'הבקשה להקדים נרשמה והצוות קיבל עליה התראה. אמור/אמרי ללקוח בקצרה שהעברת לצוות את הבקשה להקדים. אל תבטיח/י שנפנה אליו או שיתפנה מועד מוקדם יותר.',
         };
       },
     ),
@@ -99,6 +110,15 @@ export function buildWaitlistTools(ctx: ToolFactoryContext) {
         } catch (error) {
           console.warn('[join_waitlist] Error creating waitlist entry:', error);
         }
+        const artist = staffId
+          ? (await services.studio.activeArtists()).find(
+              (a) => a.id === staffId,
+            )
+          : undefined;
+        await notifyStaff(
+          'בקשה לרשימת המתנה',
+          `הלקוח ביקש להירשם לרשימת ההמתנה${artist ? ` אצל ${artist.name}` : ''}${preferredDate ? `, מתאריך ${dottedDate(preferredDate)}` : ''}${notes ? `. הערות: ${notes}` : ''}. אין הצעה אוטומטית: אם מתפנה מועד מתאים, פנו אליו.`,
+        );
         await transitionState('WAITLIST', { reason: 'join_waitlist' });
         await sendDeterministicMessage(
           ctx,
@@ -107,7 +127,7 @@ export function buildWaitlistTools(ctx: ToolFactoryContext) {
         return {
           status: 'success',
           message:
-            'הלקוח נרשם בהצלחה לרשימת ההמתנה ומצב השיחה הועבר ל-WAITLIST. הודע לו בחום שנפנה אליו ברגע שיתפנה מועד מתאים עקב ביטול.',
+            'הלקוח נרשם לרשימת ההמתנה, מצב השיחה הועבר ל-WAITLIST והצוות קיבל התראה. אל תבטיח שנפנה אליו ראשונים: אם יתפנה מועד מתאים, הצוות יבדוק ויחזור אליו.',
         };
       },
     ),
