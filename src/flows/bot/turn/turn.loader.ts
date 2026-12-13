@@ -8,6 +8,7 @@ import { ActiveAppointmentService } from '../../../domain/appointments/active-ap
 import { BotStudioReads } from '../reads/studio-reads.service.js';
 import { BotConversationReads } from '../reads/conversation-reads.service.js';
 import { StudioAgentConfigService } from '../config/config.service.js';
+import { FAQ_BLOCK_MAX_ITEMS } from '../faq/faq-block.rules.js';
 import { BOT_HISTORY_LIMIT } from './turn.rules.js';
 import type { StudioAgentRuntimeConfig } from '../config/config.rules.js';
 
@@ -23,6 +24,7 @@ export interface BotTurnData {
   pastInfo: Awaited<ReturnType<ActiveAppointmentService['pastCustomerInfo']>>;
   /** The active artists: their ids reach the model every turn (prompts/artist-roster.rules.ts). */
   artists: Array<{ id: string; name: string }>;
+  faqs: Array<{ question: string; answer: string }>;
 }
 
 /** Reads what one bot turn needs to know, all at once. */
@@ -44,6 +46,7 @@ export class BotTurnLoader {
       activeAppointments,
       pastInfo,
       artists,
+      faqs,
     ] = await Promise.all([
       this.config.get(),
       this.reads.conversation(conversationId),
@@ -52,6 +55,7 @@ export class BotTurnLoader {
       this.active.activeAppointments(customerId),
       this.active.pastCustomerInfo(customerId),
       this.studio.activeArtists(),
+      this.studio.allFaqs(FAQ_BLOCK_MAX_ITEMS),
     ]);
     return {
       settings,
@@ -61,6 +65,7 @@ export class BotTurnLoader {
       activeAppointments,
       pastInfo,
       artists: artists.map(({ id, name }) => ({ id, name })),
+      faqs: faqs.map(({ question, answer }) => ({ question, answer })),
     };
   }
 }

@@ -63,7 +63,7 @@ export function buildStateBlock(
 export function buildSharedPrompt(
   input: Pick<
     BuildStaticSystemPromptInput,
-    'customInstructions' | 'studioPoliciesBlock'
+    'customInstructions' | 'studioPoliciesBlock' | 'faqBlock'
   >,
 ): string {
   const { policies, custom } = sharedParts(input);
@@ -73,11 +73,12 @@ export function buildSharedPrompt(
 function sharedParts({
   customInstructions,
   studioPoliciesBlock,
+  faqBlock,
 }: Pick<
   BuildStaticSystemPromptInput,
-  'customInstructions' | 'studioPoliciesBlock'
+  'customInstructions' | 'studioPoliciesBlock' | 'faqBlock'
 >) {
-  const policies = `${studioPoliciesBlock?.trim() ? `${studioPoliciesBlock.trim()}\n\n` : ''}${buildPriceGuideBlock()}\n\n`;
+  const policies = `${studioPoliciesBlock?.trim() ? `${studioPoliciesBlock.trim()}\n\n` : ''}${buildPriceGuideBlock()}\n\n${faqBlock?.trim() ? `${faqBlock.trim()}\n\n` : ''}`;
   const custom = customInstructions?.trim()
     ? `\n\n<custom_studio_instructions priority="HIGH">\n[הנחיות נוספות מהסטודיו]\n${customInstructions.trim()}\n</custom_studio_instructions>`
     : '';

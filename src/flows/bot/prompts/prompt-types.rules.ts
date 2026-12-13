@@ -38,6 +38,8 @@ export interface BuildStaticSystemPromptInput {
   customInstructions?: string;
   healthDeclarationFormUrl?: string | null;
   studioPoliciesBlock?: string;
+  /** The studio's FAQs (faq/faq-block.rules.ts), in the cached prefix. */
+  faqBlock?: string;
 }
 
 export interface ActiveAppointmentPromptSummary {

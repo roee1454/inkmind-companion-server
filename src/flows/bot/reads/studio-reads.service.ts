@@ -32,6 +32,14 @@ export class BotStudioReads {
     });
   }
 
+  /** All FAQs in a fixed order (oldest first), for the cached prompt prefix. */
+  allFaqs(take: number): Promise<Faq[]> {
+    return this.prisma.faq.findMany({
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take,
+    });
+  }
+
   recentFaqs(take: number): Promise<Faq[]> {
     return this.prisma.faq.findMany({ orderBy: { createdAt: 'desc' }, take });
   }

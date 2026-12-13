@@ -27,6 +27,7 @@ import {
   formatStudioPoliciesForPrompt,
   type StudioAgentRuntimeConfig,
 } from '../config/config.rules.js';
+import { buildFaqBlock } from '../faq/faq-block.rules.js';
 import { toHistoryRecord } from './turn.rules.js';
 import {
   buildDynamicSystemPrompt,
@@ -62,6 +63,7 @@ export interface TurnPromptInput {
   pastInfo: PromptPastInfo;
   projectContext: ProjectPromptContext | null;
   artists: Array<{ id: string; name: string }>;
+  faqs: Array<{ question: string; answer: string }>;
   now: Date;
 }
 
@@ -110,6 +112,7 @@ export function buildTurnPrompt(input: TurnPromptInput): TurnPrompt {
   const staticPrompt = buildSharedPrompt({
     customInstructions: settings.ironRules.customInstructions ?? undefined,
     studioPoliciesBlock: formatStudioPoliciesForPrompt(settings),
+    faqBlock: buildFaqBlock(input.faqs),
   });
   const stateBlock = buildStateBlock({
     state,
