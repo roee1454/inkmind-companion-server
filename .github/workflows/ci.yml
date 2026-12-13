@@ -41,7 +41,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # Variables come from the example file; CI needs shape, not secrets.
-      - run: cp .env.example .env && echo "ENCRYPTION_KEY=$(openssl rand -base64 32)" >> .env
+      - run: cp .env.example .env && sed -i '/=$/d' .env && echo "ENCRYPTION_KEY=$(openssl rand -base64 32)" >> .env
       - run: pnpm prisma validate
       - run: pnpm prisma migrate deploy
       # Fails when prisma/schema changed without a migration.
