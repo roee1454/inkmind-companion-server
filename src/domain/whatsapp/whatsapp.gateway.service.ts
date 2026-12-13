@@ -5,6 +5,7 @@ import {
   type WhatsAppClient,
 } from '../../integrations/whatsapp/whatsapp.client.js';
 import { WhatsAppConfig } from './whatsapp-config.service.js';
+import { skipSimulatedSends } from './simulated.client.js';
 
 /**
  * Where every send to WhatsApp starts. A class of its own (not a function call inside each service) so
@@ -16,20 +17,26 @@ export class WhatsAppGateway {
 
   isConfigured(): boolean {
     const settings = this.config.settings();
-    return Boolean(settings?.phoneNumberId && settings.accessToken);
+    return (
+      this.config.simulationEnabled() ||
+      Boolean(settings?.phoneNumberId && settings.accessToken)
+    );
   }
 
   /** A client for the configured account; 409 when the studio has not set the credentials up. */
   client(): WhatsAppClient {
     const settings = this.config.settings();
-    if (!settings?.phoneNumberId || !settings.accessToken) {
+    const simulated = this.config.simulationEnabled();
+    if (!simulated && (!settings?.phoneNumberId || !settings.accessToken)) {
       throw domainError('whatsapp_not_configured');
     }
-    return createWhatsAppClient({
-      phoneNumberId: settings.phoneNumberId,
-      accessToken: settings.accessToken,
-      businessAccountId: settings.businessAccountId || undefined,
+    const client = createWhatsAppClient({
+      // Simulation without credentials: only sends to simulated numbers work, and they never leave the server.
+      phoneNumberId: settings?.phoneNumberId || 'simulation',
+      accessToken: settings?.accessToken || 'simulation',
+      businessAccountId: settings?.businessAccountId || undefined,
       graphUrl: this.config.graphUrl(),
     });
+    return simulated ? skipSimulatedSends(client) : client;
   }
 }

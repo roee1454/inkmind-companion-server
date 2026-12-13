@@ -24,6 +24,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-019 | Passwords are removed: login, reset and set-password routes, `passwordHash`, `password_reset_tokens`, hashing libraries | routes, schema (destructive), dependencies | applied (2026-11-28) |
 | BC-025 | A Jewish holiday is closed for every year by its Hebcal id: the holiday list is year-free, `POST`/`DELETE /closures/holidays/:key`, `holidayKey` on closures | schema (one nullable column, one unique index), routes, `GET /closures/holidays` response, Hebcal parsing | proposed |
 | BC-026 | An MCP endpoint (`POST /v1/mcp`) and personal access tokens for staff clients: `access_tokens`, three routes (`/access-tokens`), `MCP_ENABLED` | schema (one table), routes, env, errors, dependency | proposed |
+| BC-027 | A simulation endpoint (`/v1/simulation`) to test the bot with simulated customers: `SIMULATION_TOKEN`, sends to `+999…` numbers skipped | routes, env | proposed |
 | BC-007 | Delete preview with explicit per-entity counts | internal | deferred |
 | BC-008 | Derive the conversation state instead of storing it | model | deferred, out of scope |
 | BC-009 | `openapi.json` lists paths and schemas in alphabetical order | `openapi.json` order only | approved (2026-11-24, paths; schemas added, see the entry) |
@@ -511,6 +512,23 @@ await this.tokens.revokeAllForStaff(id);
 **Why / risk.** Additive: one table, three routes, one flag that defaults to off. A leaked token is the main risk: tokens are hashed, can be revoked and can expire, and a deactivated member loses access immediately. Production stays off until the owner turns it on.
 
 **Touches.** `prisma/schema/identity.prisma` and a migration, `domain/auth/access-tokens`, `flows/mcp`, the error catalogue (`access_token_not_found`, `mcp_disabled`), `env.schema.ts`, `openapi.json`.
+
+**Status:** proposed; requested by the owner (2026-12-13).
+
+---
+
+## BC-027: Simulated customers for testing the bot
+
+**Problem.** The bot can only be exercised by writing to the studio's real WhatsApp number, or by `pnpm dev:flow` with a fake model. Neither shows how the real model behaves, against the deployed data, in many kinds of conversation (hesitant, photos only, changes the date, cancels, English).
+
+**Proposed.**
+- `POST /v1/simulation/messages` files an inbound message from a `+999…` number through `InboundMessageService`, the path Meta's webhook uses (debounce, queue, turn, delivery), then waits for the bot's turn to end and returns what it answered, with the conversation's status and state. `GET /v1/simulation/conversations/:phone` returns the whole thread and the appointments the bot made. Both are outside OpenAPI.
+- Off unless `SIMULATION_TOKEN` is set (32+ characters): without it the routes answer 404; with it, callers send it as `X-Simulation-Token`.
+- With the token set, `WhatsAppGateway.client()` answers sends to `+999…` numbers (and typing, read and media calls about `sim.` ids) locally, so nothing reaches Meta, and builds a client even without WhatsApp credentials. Every other number behaves as before.
+
+**Why / risk.** Additive. `+999` is not an assigned country code, so a simulated number cannot be a real customer. The risk is the token being set where real customers write: the runbook keeps it to development. Simulated customers stay in the database like any other; they are named by the caller.
+
+**Touches.** `flows/simulation`, `domain/whatsapp` (gateway, config, simulated client), `env.schema.ts`, `.env.example`.
 
 **Status:** proposed; requested by the owner (2026-12-13).
 

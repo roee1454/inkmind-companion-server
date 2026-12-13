@@ -7,9 +7,12 @@ import { WhatsAppModule } from '../../domain/whatsapp/whatsapp.module.js';
 import { InboundMediaService } from './inbound-media.service.js';
 import { InboundMessageService } from './inbound-message.service.js';
 import { InboundRoutingService } from './inbound-routing.service.js';
+import { SimulationController } from './simulation/simulation.controller.js';
+import { SimulationService } from './simulation/simulation.service.js';
+import { SimulationTokenGuard } from './simulation/simulation-token.guard.js';
 import { WhatsAppWebhookController } from './whatsapp-webhook.controller.js';
 
-/** Meta's webhook: signature, parsing, media, routing a message to its conversation. */
+/** Meta's webhook: signature, parsing, media, routing a message to its conversation; and the simulated customers that use the same path. */
 @Module({
   imports: [
     AppointmentsModule,
@@ -18,11 +21,13 @@ import { WhatsAppWebhookController } from './whatsapp-webhook.controller.js';
     SettingsModule,
     WhatsAppModule,
   ],
-  controllers: [WhatsAppWebhookController],
+  controllers: [WhatsAppWebhookController, SimulationController],
   providers: [
     InboundMessageService,
     InboundMediaService,
     InboundRoutingService,
+    SimulationService,
+    SimulationTokenGuard,
   ],
 })
 export class WhatsAppWebhookModule {}
