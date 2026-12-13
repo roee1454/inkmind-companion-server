@@ -8,6 +8,7 @@ import {
   customerBurst,
   normalizeCustomerText,
 } from './burst.rules.js';
+import { stampStaffInstruction } from '../../../domain/conversations/staff-attention/staff-instruction.rules.js';
 
 describe('normalizeCustomerText', () => {
   it('drops zero-width and bidi marks inside a word', () => {
@@ -84,6 +85,24 @@ describe('customerBurst', () => {
       msg('c', 'תודה'),
     ];
     expect(ids(customerBurst(messages, 'a'))).toEqual(['c']);
+  });
+
+  it('reads past an instruction staff left for the bot: it answers nothing the customer wrote', () => {
+    const instruction = {
+      ...msg('i', stampStaffInstruction('תמשיך איתה לתיאום'), {
+        direction: 'outbound',
+        senderType: 'staff',
+      }),
+      whatsappMessageId: 'internal_staff_1',
+    };
+    const messages = [
+      msg('r', 'היי', { direction: 'outbound' }),
+      msg('a', 'הקעקוע נפוח ויוצאת ממנו מוגלה'),
+      msg('b', 'ואני רוצה גם שרוול מלא'),
+      instruction,
+    ];
+    expect(ids(customerBurst(messages, null))).toEqual(['a', 'b']);
+    expect(ids(customerBurst(messages, 'older'))).toEqual(['a', 'b']);
   });
 
   it('falls back to what came after the last outbound message when the answered one is not in the window', () => {

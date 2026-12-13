@@ -73,6 +73,7 @@ BC-003, BC-005
 - Bug hunt BUG-22: `collect_tattoo_info` and `check_availability` have no `allowException` input; a refused hold (`outside_working_hours` included) is reported to the model from one table (`HOLD_REFUSED`), and a friend's hold refused for the hours is told to the customer like the other misses.
 - Bug hunt BUG-13: the project context names a deposit only while the ledger still credits it (`depositStillCredited`): set against its own session, while that session is ahead; set against the last session, until then; refunds come off, and never more than `balance.credit`. The balance line tells only the credit beyond that deposit.
 - Bug hunt BUG-15: the model's history is in time order. `normalizeMessageOrder` moves only a customer message stamped between the answered message (`lastProcessedMessageId`) and the bot's reply to it behind that reply (WhatsApp stamped it before the reply it never saw); after a stretch staff handled, their answers stay after the questions they answered.
+- Bug hunt BUG-14: a staff instruction (resume with instruction) is the active directive only until the bot replies after it (`pendingStaffInstruction`: no `ai_bot` message after it); later turns neither show it nor force the strong model for it. `customerBurst` reads past an instruction (it answers nothing the customer wrote), so what the customer wrote while staff handled the conversation still reaches the rails after a hand-back with an instruction.
 
 ## Layout
 

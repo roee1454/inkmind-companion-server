@@ -73,8 +73,24 @@ export interface TurnPrompt {
   /** The state block, temporal context, booking snapshot and tattoo info. It rides in the last user message (see below), not in `system`. */
   dynamicPrompt: string;
   history: ModelMessage[];
-  /** The latest instruction staff wrote for the bot, when there is one. */
+  /** The instruction staff wrote for the bot, while the bot has not replied since. */
   activeStaffInstruction: string | null;
+}
+
+/**
+ * The instruction staff left when handing the conversation back, until the bot replies after it. It is
+ * one-shot: a later turn must not read it again as just sent ("cancel her Tuesday", "give her 10% off").
+ */
+function pendingStaffInstruction(
+  records: ReturnType<typeof toHistoryRecord>[],
+): string | null {
+  const latest = records.findLastIndex((m) => isVerifiedStaffInstruction(m));
+  if (latest === -1) return null;
+  const answered = records
+    .slice(latest + 1)
+    .some((m) => m.direction !== 'inbound' && m.sender_type === 'ai_bot');
+  if (answered) return null;
+  return extractCleanStaffInstruction(records[latest]!.body) || null;
 }
 
 /** Adds the turn context to the newest user message as its own text part, marked as not written by the customer. */
@@ -121,12 +137,7 @@ export function buildTurnPrompt(input: TurnPromptInput): TurnPrompt {
   });
 
   const historyRecords = input.messages.map(toHistoryRecord);
-  const latestStaffInstruction = [...historyRecords]
-    .reverse()
-    .find((m) => isVerifiedStaffInstruction(m));
-  const activeStaffInstruction = latestStaffInstruction?.body
-    ? extractCleanStaffInstruction(latestStaffInstruction.body)
-    : null;
+  const activeStaffInstruction = pendingStaffInstruction(historyRecords);
 
   const healthDeclarationDate =
     customer.healthDeclarationDate?.toISOString() ?? null;
