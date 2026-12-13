@@ -28,6 +28,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-028 | Reset buttons for test data on the development deployment: `GET /dev-tools`, `POST /dev-tools/reset` (conversations, customers, appointments, projects, payments), `DEV_TOOLS_ENABLED` | routes, env, errors | proposed |
 | BC-029 | Bot rework stages 2b to 4: FAQ in the cached prompt, deterministic rails, group bookings, a cheap model router | bot behavior, `collect_tattoo_info` input | approved |
 | BC-030 | The simulated customers as MCP tools (dev only) | MCP tools | approved |
+| BC-031 | Bug-hunt P0 fixes: the studio timezone at boot, the appointment a conversation is about, hold expiry from the quote, a file never signs the health declaration | schema (two nullable columns), staff actions, lifecycle, bot | approved |
 | BC-007 | Delete preview with explicit per-entity counts | internal | deferred |
 | BC-008 | Derive the conversation state instead of storing it | model | deferred, out of scope |
 | BC-009 | `openapi.json` lists paths and schemas in alphabetical order | `openapi.json` order only | approved (2026-11-24, paths; schemas added, see the entry) |
@@ -586,6 +587,22 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-031: Bug-hunt P0 fixes (2026-12-13)
+
+**Problem.** A code-level bug hunt on the bot (report in the project files, `bot/bug-hunt-report.md`) found four P0s: `ensureStudioTimezone()` was never called and `TZ` defaulted to UTC; staff actions and escalations acted on the customer's earliest appointment, not the one discussed; the 48 h hold expiry silently cancelled holds that were paid or had a receipt; any media in AWAIT_HEALTH_NOTICE marked the health declaration signed for six months.
+
+**Changed.**
+- `main.ts` calls `ensureStudioTimezone()` first; `TZ` defaults to `Asia/Jerusalem`; the deploy runbook lists it.
+- New nullable `conversations.currentAppointmentId` (FK, ON DELETE SET NULL): written by the bot's own hold, the short-notice cancel and reschedule escalations, and the staff price quote. Staff actions (card, deposit, booking and declaration confirm, media retagging, cancellation confirm without an id) use `ActiveAppointmentService.forStaff`: the recorded appointment while active, else the earliest only when nothing was recorded or one is left, else nothing (404 `no_active_appointment`). A cancellation confirm with an id must name an active appointment of the same customer. `forBot` prefers the recorded appointment. The same commit fixes joint bookings (a friend is never reported held by mistake, gets a per-person message and a staff warning when not held, and a friend's hold is never replaced or reset by the other's) and moves a cancelled next session of a piece under way to PROJECT_IN_PROGRESS instead of COMPLETED.
+- New nullable `appointments.quotedAt`, set by the price quote after its messages went out (backfilled from `updatedAt` for priced pending holds). A hold expires 48 h after `quotedAt`; never when unpriced, with a pending or verified deposit, or with a receipt filed or awaiting verification. Every expiry notifies staff. The conversation returns to COLLECTING_INFO only when it was about that hold and no other hold is pending.
+- No inbound file marks the declaration signed (`fileSignedPhoto` removed). A photo or document in AWAIT_HEALTH_NOTICE is filed as the declaration and staff get a notification to confirm it; voice notes, stickers and videos are references.
+
+**Touches.** Two migrations (`20261213153714_conversation_current_appointment`, `20261213160518_appointment_quoted_at`), `domain/appointments`, `domain/conversations`, `flows/bot` (booking tools), `flows/staff-actions`, `flows/lifecycle`, `flows/whatsapp-webhook`, `platform/common/time`, `openapi.json` (two route descriptions).
+
+**Status:** approved; the owner asked for the P0 fixes only (2026-12-13). The P1 fixes stay on branch `claude/project-thread-h5pfgb`.
+
+---
 
 ## BC-030: Simulated customers as MCP tools
 
