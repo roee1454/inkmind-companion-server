@@ -12,7 +12,7 @@ import { toConversationState } from '../../../domain/conversations/state/state.r
 export const INBOUND_MESSAGE_DEBOUNCE_MS = 10_000;
 
 /** How many of the newest messages the model reads. */
-export const BOT_HISTORY_LIMIT = 35;
+export const BOT_HISTORY_LIMIT = 24;
 
 /**
  * Conversation statuses the bot still turns for. `escalated` keeps a restricted tool set elsewhere (see

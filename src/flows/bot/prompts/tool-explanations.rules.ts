@@ -20,8 +20,6 @@ const TOOL_EXPLANATIONS: Partial<Record<string, string>> = {
     "- 'collect_tattoo_info': קרא לכלי לאחר שהצגת סיכום מלא וקיבלת אישור מפורש מהלקוח על הפרטים. העבר type: 'sketch' לפגישת סקיצה (עד שעה) או type: 'tattoo' לקעקוע ישיר.",
   join_waitlist:
     "- 'join_waitlist': רושם את הלקוח לרשימת ההמתנה ומעביר את השיחה ל-WAITLIST כשאין מועדים פנויים ביומן או לבקשת הלקוח.",
-  answer_faq:
-    "- 'answer_faq': מענה לשאלות כלליות (שעות, מיקום, מדיניות, כאב, טיפול, תשלום). בשאלות מחיר לקעקוע — הסבר שאין מחיר מדויק מראש והמשך בתיאום.",
   choose_booking_track:
     "- 'choose_booking_track': קרא לכלי כשהלקוח בוחר מסלול (סקיצה או סשן ישיר), או כשהוא מוסר פרטים על מועד או רעיון, כדי להעביר את השיחה לשלב איסוף הפרטים (COLLECTING_INFO).",
   call_staff:
@@ -60,17 +58,16 @@ export function getAllowedToolNames(
   if (isEscalated) {
     const tools: string[] = [];
     if (staffCallReason === 'artist_assignment') {
-      tools.push('answer_faq', 'suggest_artists', 'send_message');
+      tools.push('suggest_artists', 'send_message');
     } else if (staffCallReason === 'reschedule_request') {
       tools.push(
         'check_availability',
         'get_available_slots',
         'resolve_date',
-        'answer_faq',
         'send_message',
       );
     } else {
-      tools.push('answer_faq', 'send_message');
+      tools.push('send_message');
     }
     if (hasStaffOverride || state === 'AWAIT_FINAL_CONFIRMATION') {
       if (!tools.includes('confirm_booking_final'))

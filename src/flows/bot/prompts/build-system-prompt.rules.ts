@@ -1,4 +1,5 @@
 import { buildPriceGuideBlock } from './price-guide.rules.js';
+import { buildFaqBlock } from './faq.rules.js';
 import { sanitizePromptText } from '../../../platform/common/text/sanitization.js';
 import type { AppointmentKind } from '../../../generated/prisma/enums.js';
 import { formatArtistRoster } from './artist-roster.rules.js';
@@ -63,7 +64,7 @@ export function buildStateBlock(
 export function buildSharedPrompt(
   input: Pick<
     BuildStaticSystemPromptInput,
-    'customInstructions' | 'studioPoliciesBlock'
+    'customInstructions' | 'studioPoliciesBlock' | 'faqs'
   >,
 ): string {
   const { policies, custom } = sharedParts(input);
@@ -73,11 +74,12 @@ export function buildSharedPrompt(
 function sharedParts({
   customInstructions,
   studioPoliciesBlock,
+  faqs,
 }: Pick<
   BuildStaticSystemPromptInput,
-  'customInstructions' | 'studioPoliciesBlock'
+  'customInstructions' | 'studioPoliciesBlock' | 'faqs'
 >) {
-  const policies = `${studioPoliciesBlock?.trim() ? `${studioPoliciesBlock.trim()}\n\n` : ''}${buildPriceGuideBlock()}\n\n`;
+  const policies = `${studioPoliciesBlock?.trim() ? `${studioPoliciesBlock.trim()}\n\n` : ''}${buildPriceGuideBlock()}\n\n${buildFaqBlock(faqs ?? [])}`;
   const custom = customInstructions?.trim()
     ? `\n\n<custom_studio_instructions priority="HIGH">\n[הנחיות נוספות מהסטודיו]\n${customInstructions.trim()}\n</custom_studio_instructions>`
     : '';

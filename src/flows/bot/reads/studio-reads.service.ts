@@ -18,22 +18,9 @@ export class BotStudioReads {
     return this.prisma.staff.findUnique({ where: { id } });
   }
 
-  /** The words come from model output over raw customer text: they are query parameters, never text in a filter. */
-  faqsMatching(words: string[], take: number): Promise<Faq[]> {
-    return this.prisma.faq.findMany({
-      where: {
-        OR: words.flatMap((w) => [
-          { question: { contains: w, mode: 'insensitive' as const } },
-          { answer: { contains: w, mode: 'insensitive' as const } },
-        ]),
-      },
-      orderBy: { createdAt: 'desc' },
-      take,
-    });
-  }
-
-  recentFaqs(take: number): Promise<Faq[]> {
-    return this.prisma.faq.findMany({ orderBy: { createdAt: 'desc' }, take });
+  /** Every FAQ, oldest first: the order is part of the cached prompt, so it only changes when the studio edits its FAQ. */
+  allFaqs(): Promise<Faq[]> {
+    return this.prisma.faq.findMany({ orderBy: { createdAt: 'asc' } });
   }
 
   project(id: string): Promise<Project | null> {

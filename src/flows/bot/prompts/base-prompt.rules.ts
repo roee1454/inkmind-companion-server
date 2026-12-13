@@ -254,18 +254,18 @@ export const HEBREW_PERSONA_SUFFIX = `
 export const HANDOFF_GENERIC = `
 <handoff_in_progress reason="generic">
 העברת השיחה לנציג אנושי בתהליך (Handoff):
-נציג אנושי מטפל כעת בשיחה. ענה אך ורק על שאלות כלליות באמצעות 'answer_faq' (שעות פעילות, כתובת, מדיניות, הנחיות טיפול). בכל נושא אחר הקשור לסיבת ההעברה, השאר את הטיפול לנציג.
+נציג אנושי מטפל כעת בשיחה. ענה אך ורק על שאלות כלליות מתוך בלוקי המדיניות והשאלות הנפוצות (שעות פעילות, כתובת, מדיניות, הנחיות טיפול). בכל נושא אחר הקשור לסיבת ההעברה, השאר את הטיפול לנציג.
 </handoff_in_progress>`;
 
 export const HANDOFF_ARTIST_ASSIGNMENT = `
 <handoff_in_progress reason="artist_assignment">
 התאמת אמן בטיפול נציג (Handoff):
-השיחה הועברה לצוות לצורך התאמת אמן לסגנון המבוקש. כלים זמינים עבורך בסבב זה: 'answer_faq', 'suggest_artists' ו-'send_message'.
-אם 'suggest_artists' מציג התאמה מובהקת, ציין מי האמן המתאים. בשאלות כלליות היעזר ב-'answer_faq'.
+השיחה הועברה לצוות לצורך התאמת אמן לסגנון המבוקש. כלים זמינים עבורך בסבב זה: 'suggest_artists' ו-'send_message'.
+אם 'suggest_artists' מציג התאמה מובהקת, ציין מי האמן המתאים. בשאלות כלליות ענה מתוך השאלות הנפוצות.
 </handoff_in_progress>`;
 
 export const HANDOFF_RESCHEDULE = `
 <handoff_in_progress reason="reschedule_request">
 שינוי מועד בטיפול נציג (Handoff):
-הלקוח ביקש להזיז תור קיים, ונציג אנושי יאשר את המועד החדש. מותר לך לסייע ללקוח בבדיקת זמינות ומועדים חלופיים באמצעות 'check_availability', 'get_available_slots', 'resolve_date' ו-'answer_faq'. הצע אפשרויות בטבעיות, ללא נעילת מועד עצמאית.
+הלקוח ביקש להזיז תור קיים, ונציג אנושי יאשר את המועד החדש. מותר לך לסייע ללקוח בבדיקת זמינות ומועדים חלופיים באמצעות 'check_availability', 'get_available_slots', ו-'resolve_date'. הצע אפשרויות בטבעיות, ללא נעילת מועד עצמאית.
 </handoff_in_progress>`;

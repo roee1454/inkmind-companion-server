@@ -9,7 +9,6 @@ export const STATE_TOOLS: Record<ConversationState, string[]> = {
     'request_reschedule',
     'request_cancel',
     'flag_earlier_preference',
-    'answer_faq',
     'suggest_artists',
     'check_availability',
     'get_artist_schedule',
@@ -27,7 +26,6 @@ export const STATE_TOOLS: Record<ConversationState, string[]> = {
     'resolve_date',
     'collect_tattoo_info',
     'join_waitlist',
-    'answer_faq',
     'send_message',
     'call_staff',
   ],
@@ -39,7 +37,6 @@ export const STATE_TOOLS: Record<ConversationState, string[]> = {
     'resolve_date',
     'collect_tattoo_info',
     'join_waitlist',
-    'answer_faq',
     'send_message',
     'call_staff',
   ],
@@ -49,28 +46,24 @@ export const STATE_TOOLS: Record<ConversationState, string[]> = {
     'get_available_slots',
     'resolve_date',
     'collect_tattoo_info',
-    'answer_faq',
     'call_staff',
     'send_message',
   ],
   AWAIT_PRICE_OFFER: [
-    'answer_faq',
     'call_staff',
     'request_cancel',
     'send_message',
   ],
   AWAIT_HEALTH_NOTICE: [
-    'answer_faq',
     'call_staff',
     'request_cancel',
     'send_message',
     'send_health_declaration_notice',
   ],
-  AWAIT_PAYMENT: ['call_staff', 'answer_faq', 'request_cancel', 'send_message'],
+  AWAIT_PAYMENT: ['call_staff', 'request_cancel', 'send_message'],
   AWAIT_FINAL_CONFIRMATION: [
     'confirm_booking_final',
     'call_staff',
-    'answer_faq',
     'send_message',
   ],
   AWAITING_APPOINTMENT: [
@@ -78,7 +71,6 @@ export const STATE_TOOLS: Record<ConversationState, string[]> = {
     'request_cancel',
     'flag_earlier_preference',
     'start_booking',
-    'answer_faq',
     'call_staff',
     'send_message',
     'suggest_artists',
@@ -92,7 +84,6 @@ export const STATE_TOOLS: Record<ConversationState, string[]> = {
     'request_reschedule',
     'request_cancel',
     'flag_earlier_preference',
-    'answer_faq',
     'check_availability',
     'get_available_slots',
     'get_artist_schedule',
@@ -103,7 +94,6 @@ export const STATE_TOOLS: Record<ConversationState, string[]> = {
   AWAIT_NPS_SCORE: [
     'record_nps_score',
     'call_staff',
-    'answer_faq',
     'send_message',
   ],
   COMPLETED: [
@@ -111,7 +101,6 @@ export const STATE_TOOLS: Record<ConversationState, string[]> = {
     'request_reschedule',
     'request_cancel',
     'flag_earlier_preference',
-    'answer_faq',
     'suggest_artists',
     'check_availability',
     'get_artist_schedule',
@@ -189,7 +178,7 @@ export const STATE_PROMPTS: Record<
 <workflow_state current="WAITLIST">
 שלב רשימת המתנה (WAITLIST):
 הלקוח נרשם לרשימת ההמתנה כי היומן מלא או שביקש מועד עתידי.
-הסבר בנעימות שהפרטים רשומים ושברגע שיתפנה מועד מתאים (עקב ביטול) נפנה אליו ראשונים. שאלות כלליות? ענה עם 'answer_faq'.
+הסבר בנעימות שהפרטים רשומים ושברגע שיתפנה מועד מתאים (עקב ביטול) נפנה אליו ראשונים. שאלות כלליות? ענה מתוך השאלות הנפוצות.
 </workflow_state>`,
 
   AWAIT_PRICE_OFFER: () => `
@@ -250,7 +239,7 @@ export const STATE_PROMPTS: Record<
 - אם ברשימת התורים מופיע תור עתידי, הסשן הבא כבר נקבע: ענה עליו, אל תציע לקבוע שוב. רוצה להזיז? 'request_reschedule'. לבטל? 'request_cancel'.
 - הלקוח הוא לא ליד חדש. אל תציג לו את הסטודיו מחדש ואל תשאל "סקיצה או קעקוע?".
 - הודעת תודה או חוויה מהסשן? ענה בחום ובקצרה. אל תציע לקבוע תור אם לא ביקש.
-- שאלות על החלמה וטיפול בקעקוע: 'answer_faq'.
+- שאלות על החלמה וטיפול בקעקוע: ענה מתוך השאלות הנפוצות.
 - הלקוח רוצה לקבוע את הסשן הבא? קרא ל-'start_booking' עם scope 'next_session'. הסשן נקבע באותו פרויקט, בלי לשאול על ייעוץ.
 - טאץ'-אפ? 'start_booking' עם scope 'touch_up'. קעקוע חדש ונפרד? scope 'new_project'.
 - שאלות על היקף העבודה, מחיר, מקדמה ויתרה: ענה רק לפי הקשר הפרויקט. מה שלא מופיע שם, הצוות עונה עליו ('call_staff' עם 'unhandled_query').
@@ -268,7 +257,7 @@ export const STATE_PROMPTS: Record<
 <workflow_state current="COMPLETED">
 שלב סיום (COMPLETED):
 התהליך הקודם הושלם.
-שאלה כללית? ענה עם 'answer_faq'.
+שאלה כללית? ענה מתוך השאלות הנפוצות.
 הלקוח רוצה לתאם קעקוע נוסף / תור חדש? קרא ל-'start_booking' כדי להתחיל תהליך תיאום חדש.
 מבקש טאץ'-אפ לקעקוע שעשה בסטודיו? 'start_booking' עם scope 'touch_up'.
 יש לו תור עתידי ברשימת התורים והוא רוצה להזיז או לבטל אותו? 'request_reschedule' או 'request_cancel'.

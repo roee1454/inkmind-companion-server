@@ -38,6 +38,7 @@ export interface BuildStaticSystemPromptInput {
   customInstructions?: string;
   healthDeclarationFormUrl?: string | null;
   studioPoliciesBlock?: string;
+  faqs?: ReadonlyArray<{ question: string; answer: string }>;
 }
 
 export interface ActiveAppointmentPromptSummary {

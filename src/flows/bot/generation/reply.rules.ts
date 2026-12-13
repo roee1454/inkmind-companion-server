@@ -27,7 +27,7 @@ export function cleanBotPunctuation(text: string): string {
 const INTERNAL_TAG = /<\/?[a-z_]{3,}[^>]*>/i;
 const INTERNAL_MARKERS = [
   /\bcall_staff\b/,
-  /\b(?:check_availability|get_available_slots|get_artist_schedule|resolve_date|collect_tattoo_info|choose_booking_track|confirm_booking_final|send_health_declaration_notice|request_cancel|request_reschedule|suggest_artists|answer_faq|start_booking|join_waitlist|record_nps_score|flag_earlier_preference)\b/,
+  /\b(?:check_availability|get_available_slots|get_artist_schedule|resolve_date|collect_tattoo_info|choose_booking_track|confirm_booking_final|send_health_declaration_notice|request_cancel|request_reschedule|suggest_artists|start_booking|join_waitlist|record_nps_score|flag_earlier_preference)\b/,
   /הקשר מערכת/,
   /\btool_?(?:call|result|use)\b/i,
 ];

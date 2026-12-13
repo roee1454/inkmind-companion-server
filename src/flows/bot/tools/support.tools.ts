@@ -18,53 +18,6 @@ export function buildSupportTools(ctx: ToolFactoryContext) {
   const { conversations, studio, projects } = services;
 
   return {
-    answer_faq: botTool(
-      'מחזיר רשימה ממוקדת של שאלות נפוצות (FAQ) מהסטודיו התואמות לנושא השאלה של הלקוח. אין לקרוא לכלי זה עבור מילים משובשות או שגיאות הקלדה (כגון "מה המבצ") שאינן שאלה ממשית.',
-      z.object({
-        query: z
-          .string()
-          .min(1)
-          .describe(
-            'שאילתת חיפוש ממוקדת לפי נושא שאלת הלקוח. העבירו מילת מפתח אחת או שתיים מרכזיות בלבד (למשל: "מחיר", "גיל", "אישור הורים", "טיפול") ולא משפטים ארוכים. איסור מוחלט לנחש מילות מפתח (כמו "מבצע") מתוך שגיאות הקלדה.',
-          ),
-      }),
-      async ({ query }) => {
-        const words = query.split(/\s+/).filter((w) => w.length >= 2);
-        const list =
-          words.length > 0 ? await studio.faqsMatching(words, 5) : [];
-
-        if (list.length === 0) {
-          // Fallback: the 5 most recent FAQs.
-          const recent = await studio.recentFaqs(5);
-          if (recent.length === 0) {
-            return {
-              status: 'not_found',
-              message:
-                'אין שאלות נפוצות מוגדרות במערכת. אם אינך יודע/ת לענות, השתמש/י ב-call_staff.',
-            };
-          }
-          return {
-            status: 'success',
-            message:
-              'לא נמצאה התאמה ישירה לשאילתה. הנה מספר שאלות נפוצות כלליות. בחר/י את הפריט הקרוב ביותר סמנטית לשאלת הלקוח וענה/י בעצמך. אם אין התאמה סבירה, אל תנחש/י — השתמש/י ב-call_staff (סיבה: unhandled_query).',
-            data: recent.map((item) => ({
-              question: item.question,
-              answer: item.answer,
-            })),
-          };
-        }
-        return {
-          status: 'success',
-          message:
-            'הנה השאלות הנפוצות הרלוונטיות ביותר שנמצאו. בחר/י את הפריט הקרוב ביותר סמנטית לשאלת הלקוח וענה/י בעצמך. אם אין התאמה סבירה, אל תנחש/י — השתמש/י ב-call_staff (סיבה: unhandled_query).',
-          data: list.map((item) => ({
-            question: item.question,
-            answer: item.answer,
-          })),
-        };
-      },
-    ),
-
     record_nps_score: botTool(
       'רושם את ציון ה-NPS (1-10) שהלקוח נתן בסוף הפרויקט, ומגיב בהתאם.',
       z.object({ score: z.number().min(1).max(10) }),

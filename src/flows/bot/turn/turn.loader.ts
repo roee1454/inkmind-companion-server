@@ -23,6 +23,8 @@ export interface BotTurnData {
   pastInfo: Awaited<ReturnType<ActiveAppointmentService['pastCustomerInfo']>>;
   /** The active artists: their ids reach the model every turn (prompts/artist-roster.rules.ts). */
   artists: Array<{ id: string; name: string }>;
+  /** The studio's FAQ, oldest first: it rides in the cached prompt. */
+  faqs: Array<{ question: string; answer: string }>;
 }
 
 /** Reads what one bot turn needs to know, all at once. */
@@ -44,6 +46,7 @@ export class BotTurnLoader {
       activeAppointments,
       pastInfo,
       artists,
+      faqs,
     ] = await Promise.all([
       this.config.get(),
       this.reads.conversation(conversationId),
@@ -52,6 +55,7 @@ export class BotTurnLoader {
       this.active.activeAppointments(customerId),
       this.active.pastCustomerInfo(customerId),
       this.studio.activeArtists(),
+      this.studio.allFaqs(),
     ]);
     return {
       settings,
@@ -61,6 +65,7 @@ export class BotTurnLoader {
       activeAppointments,
       pastInfo,
       artists: artists.map(({ id, name }) => ({ id, name })),
+      faqs: faqs.map(({ question, answer }) => ({ question, answer })),
     };
   }
 }

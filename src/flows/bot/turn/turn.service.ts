@@ -129,6 +129,7 @@ export class BotTurnService {
         activeAppointments: data.activeAppointments,
         pastInfo: data.pastInfo,
         artists: data.artists,
+        faqs: data.faqs,
         projectContext: await this.projectContext.load(
           conversation.activeProjectId,
           now,

@@ -237,7 +237,6 @@ describe('5 core architectural test scenarios', () => {
       'artist_assignment',
     );
     expect(artistEscalated).toEqual([
-      'answer_faq',
       'suggest_artists',
       'send_message',
     ]);
@@ -251,7 +250,6 @@ describe('5 core architectural test scenarios', () => {
       'check_availability',
       'get_available_slots',
       'resolve_date',
-      'answer_faq',
       'send_message',
     ]);
 
@@ -260,7 +258,7 @@ describe('5 core architectural test scenarios', () => {
       true,
       'unhandled_query',
     );
-    expect(genericEscalated).toEqual(['answer_faq', 'send_message']);
+    expect(genericEscalated).toEqual(['send_message']);
   });
 });
 
