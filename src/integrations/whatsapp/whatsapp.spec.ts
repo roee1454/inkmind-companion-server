@@ -251,7 +251,8 @@ describe('createWhatsAppClient error mapping', () => {
     await expect(
       client.sendText({ to: '+1', body: 'hi' }),
     ).rejects.toBeInstanceOf(WhatsAppApiError);
-  });
+    // A 500 is retried with backoff, which takes longer than the default 5 s.
+  }, 30_000);
 });
 
 /** Ported from cluster7-whatsapp-media.test.ts (bugs 50, 35, 31). */
