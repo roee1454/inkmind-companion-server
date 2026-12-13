@@ -229,7 +229,7 @@ describe('Bot turn (e2e, scripted model)', () => {
         kind: 'consultation',
         source: 'ai_bot',
         staffId: staff.id,
-        durationMinutes: 30,
+        durationMinutes: 60,
       },
     ]);
     expect(holds[0].projectId).not.toBeNull();

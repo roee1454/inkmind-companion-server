@@ -80,12 +80,14 @@ export function resolveBookingType(
   return requested || (chosen as BookingType | undefined) || 'tattoo';
 }
 
-/** A sketch session is half an hour unless the model asked for something other than the 2-hour default. */
+/** A sketch meeting is told to the customer as "up to an hour", so the calendar holds a full hour whatever the model asks for. */
+export const SKETCH_SESSION_HOURS = 1;
+
 export function holdDurationHours(
   type: BookingType,
   requested: number,
 ): number {
-  return type === 'sketch' && (requested === 2 || !requested) ? 0.5 : requested;
+  return type === 'sketch' ? SKETCH_SESSION_HOURS : requested;
 }
 
 export function holdKind(

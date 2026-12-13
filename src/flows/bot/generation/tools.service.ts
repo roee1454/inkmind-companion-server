@@ -172,6 +172,8 @@ export class BotToolsService {
       waClient: ctx.waClient,
       customerPhone: ctx.customerPhone,
       escalate,
+      setPendingAction: (action) =>
+        this.conversations.setPendingAction(ctx.conversationId, action),
       inTransaction: (fn) => this.prisma.$transaction(fn),
       transitionState,
       notifyStaff,

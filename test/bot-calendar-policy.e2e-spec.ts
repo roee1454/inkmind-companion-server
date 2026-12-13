@@ -220,6 +220,7 @@ describe('Bot calendar policy (e2e)', () => {
       state: ConversationState,
       hoursAhead: number,
       hold: { status: 'pending' | 'confirmed'; deposit?: number },
+      { confirmed = false }: { confirmed?: boolean } = {},
     ) => {
       const customer = await makeCustomer(t, { name: 'דנה' });
       const project = await makeProject(t, customer.id);
@@ -247,7 +248,17 @@ describe('Bot calendar policy (e2e)', () => {
         state,
         tattooInfo: { designDescription: 'דרקון' },
       });
-      const result = await turn(state, 'request_cancel', {}, customer.id);
+      if (confirmed) {
+        // The customer is asked "are you sure?" first, and cancels only by answering in a later message.
+        await turn(state, 'request_cancel', {}, customer.id);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      const result = await turn(
+        state,
+        'request_cancel',
+        confirmed ? { customerConfirmed: true } : {},
+        customer.id,
+      );
       return {
         ...result,
         appointment: await t.prisma.appointment.findUniqueOrThrow({
@@ -295,11 +306,50 @@ describe('Bot calendar policy (e2e)', () => {
       });
     });
 
+    it('a confirmed appointment is not cancelled until the customer has answered "are you sure?"', async () => {
+      const { appointment, seen } = await scenario('AWAITING_APPOINTMENT', 72, {
+        status: 'confirmed',
+        deposit: 200,
+      });
+      expect(appointment.status).toBe('confirmed');
+      expect(seen).toContain('לא בוטל עדיין');
+      expect(seen).toContain('לבטל את התור');
+    });
+
+    it('the bot saying the customer confirmed is not enough: the question and the answer are different messages', async () => {
+      const customer = await makeCustomer(t, { name: 'דנה' });
+      const project = await makeProject(t, customer.id);
+      const appointment = await makeAppointment(t, customer.id, {
+        projectId: project.id,
+        staffId: owner.staff.id,
+        status: 'confirmed',
+        startTime: new Date(Date.now() + 72 * HOUR),
+      });
+      await makeConversation(t, customer.id, {
+        status: 'bot_active',
+        state: 'AWAITING_APPOINTMENT',
+      });
+      await turn(
+        'AWAITING_APPOINTMENT',
+        'request_cancel',
+        { customerConfirmed: true },
+        customer.id,
+      );
+      expect(
+        (
+          await t.prisma.appointment.findUniqueOrThrow({
+            where: { id: appointment.id },
+          })
+        ).status,
+      ).toBe('confirmed');
+    });
+
     it('between the cutoff and a week the customer cancels on their own, and the bot never rules on the deposit', async () => {
       const { appointment, seen, conversation } = await scenario(
         'AWAITING_APPOINTMENT',
         72,
         { status: 'confirmed', deposit: 200 },
+        { confirmed: true },
       );
       expect(appointment.status).toBe('cancelled');
       expect(seen).toContain('התור בוטל בהצלחה');
@@ -313,6 +363,7 @@ describe('Bot calendar policy (e2e)', () => {
         'AWAITING_APPOINTMENT',
         200,
         { status: 'confirmed', deposit: 200 },
+        { confirmed: true },
       );
       expect(appointment.status).toBe('cancelled');
       expect(seen).toContain('התור בוטל בהצלחה');

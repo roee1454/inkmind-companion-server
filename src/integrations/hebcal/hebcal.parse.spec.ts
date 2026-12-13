@@ -48,7 +48,7 @@ describe('holiday names', () => {
   });
 
   it.each([
-    ['Pesach III (CH\'\'M)', 'Pesach'],
+    ["Pesach III (CH''M)", 'Pesach'],
     ['Erev Yom Kippur', 'Yom Kippur'],
     ['Sukkot VII (Hoshana Raba)', 'Sukkot'],
     ['Chanukah: 3 Candles', 'Chanukah'],
@@ -80,15 +80,31 @@ describe('parseHebcalResponse', () => {
       items: [
         item('Erev Pesach', 'ערב פסח', '2027-04-21', 'pesach-2027'),
         item('Pesach I', 'פסח א׳', '2027-04-22', 'pesach-2027'),
-        item("Pesach III (CH''M)", 'פסח ג׳ (חוה״מ)', '2027-04-24', 'pesach-2027'),
+        item(
+          "Pesach III (CH''M)",
+          'פסח ג׳ (חוה״מ)',
+          '2027-04-24',
+          'pesach-2027',
+        ),
         {
           title: 'Parashat Noach',
           date: '2027-10-30',
           hebrew: 'פרשת נח',
           category: 'parashat',
         },
-        item('Rosh Hashana 5788', 'ראש השנה תשפ״ח', '2027-10-02', 'rosh-hashana-2027'),
-        item('Tu BiShvat', 'ט״ו בשבט', '2027-01-23', 'tu-bishvat-2027', 'minor'),
+        item(
+          'Rosh Hashana 5788',
+          'ראש השנה תשפ״ח',
+          '2027-10-02',
+          'rosh-hashana-2027',
+        ),
+        item(
+          'Tu BiShvat',
+          'ט״ו בשבט',
+          '2027-01-23',
+          'tu-bishvat-2027',
+          'minor',
+        ),
       ],
     });
     expect(holidays.map((h) => [h.key, h.name, h.isErev, h.isMinor])).toEqual([
@@ -108,8 +124,18 @@ describe('parseHebcalResponse', () => {
   it('keeps the same key for a holiday across years, even where the page year differs from the date', () => {
     const [december, january] = parseHebcalResponse({
       items: [
-        item('Chanukah: 8 Candles', 'חנוכה: ח׳ נרות', '2027-12-31', 'chanukah-2027'),
-        item('Chanukah: 8th Day', 'חנוכה: יום ח׳', '2028-01-01', 'chanukah-2027'),
+        item(
+          'Chanukah: 8 Candles',
+          'חנוכה: ח׳ נרות',
+          '2027-12-31',
+          'chanukah-2027',
+        ),
+        item(
+          'Chanukah: 8th Day',
+          'חנוכה: יום ח׳',
+          '2028-01-01',
+          'chanukah-2027',
+        ),
       ],
     });
     expect(january!.key).toBe(december!.key);
@@ -118,7 +144,12 @@ describe('parseHebcalResponse', () => {
   it('keeps the fast that moves off Shabbat: that entry is the day it is kept', () => {
     const [observed] = parseHebcalResponse({
       items: [
-        item('Tish’a B’Av (observed)', '(תשעה באב (נדחה', '2029-07-22', 'tisha-bav-2029'),
+        item(
+          'Tish’a B’Av (observed)',
+          '(תשעה באב (נדחה',
+          '2029-07-22',
+          'tisha-bav-2029',
+        ),
       ],
     });
     expect(observed).toMatchObject({

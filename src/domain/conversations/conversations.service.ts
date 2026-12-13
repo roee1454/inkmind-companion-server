@@ -195,6 +195,17 @@ export class ConversationsService {
     });
   }
 
+  /** Remembers a step the customer was asked to confirm, or forgets it (null). */
+  async setPendingAction(
+    conversationId: string,
+    action: Prisma.InputJsonValue | null,
+  ): Promise<void> {
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: { pendingAction: action ?? Prisma.DbNull },
+    });
+  }
+
   /** The newest inbound message the bot has answered, so a repeated turn for it is skipped. */
   async markProcessed(
     conversationId: string,

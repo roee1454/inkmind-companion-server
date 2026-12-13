@@ -15,6 +15,7 @@ import type { ActiveAppointmentService } from '../../../domain/appointments/acti
 import type { AppointmentAvailabilityService } from '../../../domain/appointments/availability/availability.service.js';
 import type { AppointmentHoldsService } from '../../../domain/appointments/availability/holds.service.js';
 import type { InquiryProjectService } from '../../../domain/projects/inquiry/inquiry-project.service.js';
+import type { PendingAction } from './booking/pending-action.rules.js';
 import type { BotConversationReads } from '../reads/conversation-reads.service.js';
 import type { BotStudioReads } from '../reads/studio-reads.service.js';
 
@@ -65,6 +66,8 @@ export interface ToolFactoryContext {
     activeProjectId?: string,
     details?: string,
   ) => Promise<void>;
+  /** Remembers a step the customer was asked to confirm; null forgets it. */
+  setPendingAction: (action: PendingAction | null) => Promise<void>;
   /** Runs `fn` in one database transaction, for a move that must land together with a transition. */
   inTransaction: <T>(
     fn: (tx: Prisma.TransactionClient) => Promise<T>,

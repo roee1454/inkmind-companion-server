@@ -76,6 +76,8 @@ model Conversation {
   staffCallReason         String?
   /// Why the bot called staff, in the bot's words; `reason` guards against showing the text of an earlier call.
   staffCallContext        Json?
+  /// A step the bot asked the customer to confirm and has not executed yet; see `pending-action.rules.ts`.
+  pendingAction           Json?
   lastMessageAt           DateTime?          @db.Timestamptz
   whatsappWindowExpiresAt DateTime?          @db.Timestamptz
   lastProcessedMessageId  String?

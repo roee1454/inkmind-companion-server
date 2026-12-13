@@ -76,8 +76,9 @@ describe('resolveBookingType', () => {
 });
 
 describe('holdDurationHours', () => {
-  it('makes a sketch session half an hour unless the model chose another length', () => {
-    expect(holdDurationHours('sketch', 2)).toBe(0.5);
+  it('holds a sketch meeting for the full hour the customer is told, whatever the model asks for', () => {
+    expect(holdDurationHours('sketch', 2)).toBe(1);
+    expect(holdDurationHours('sketch', 0.5)).toBe(1);
     expect(holdDurationHours('sketch', 1)).toBe(1);
     expect(holdDurationHours('tattoo', 2)).toBe(2);
   });

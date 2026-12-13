@@ -32,6 +32,16 @@ export class BotConversationReads {
     return rows.reverse();
   }
 
+  /** When the customer last wrote, or null if never. */
+  async lastInboundAt(conversationId: string): Promise<Date | null> {
+    const last = await this.prisma.message.findFirst({
+      where: { conversationId, direction: 'inbound' },
+      orderBy: { timestamp: 'desc' },
+      select: { timestamp: true },
+    });
+    return last?.timestamp ?? null;
+  }
+
   async hasInboundImage(conversationId: string): Promise<boolean> {
     return (
       (await this.prisma.message.count({

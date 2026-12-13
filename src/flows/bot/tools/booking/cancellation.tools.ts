@@ -8,6 +8,10 @@ import {
   depositStaffSummary,
 } from '../../../../domain/settings/policy/cancellation-policy.rules.js';
 import type { ToolFactoryContext } from '../bot-tool.tools.js';
+import {
+  cancellationConfirmed,
+  parsePendingAction,
+} from './pending-action.rules.js';
 
 export function buildCancellationTools(ctx: ToolFactoryContext) {
   const {
@@ -105,8 +109,14 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
             'מזהה התור לביטול אם ידוע או אם ללקוח יש מספר תורים פעילים',
           ),
         details: z.string().optional().describe('מה הלקוח אמר לגבי הביטול'),
+        customerConfirmed: z
+          .boolean()
+          .optional()
+          .describe(
+            'true רק אחרי ששאלת את הלקוח "בטוח שאתה רוצה לבטל?" והוא ענה בהודעה חדשה שכן. הכלי בודק את זה בעצמו.',
+          ),
       }),
-      async ({ appointmentId, details }) => {
+      async ({ appointmentId, details, customerConfirmed }) => {
         const active = await appointmentService.activeAppointments(customerId);
         if (active.length === 0) {
           return {
@@ -167,8 +177,32 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
         );
         const dateLabel = appointment.startTime.toLocaleDateString('he-IL');
 
-        // Tier 1: enough notice, the customer may cancel on their own.
+        // Tier 1: enough notice, the customer may cancel on their own, once they have confirmed it.
         if (hoursUntil >= cutoffHours) {
+          const confirmed =
+            customerConfirmed === true &&
+            cancellationConfirmed({
+              pending: parsePendingAction(
+                (await services.conversations.conversation(conversationId))
+                  .pendingAction,
+              ),
+              appointmentId: appointment.id,
+              lastInboundAt:
+                await services.conversations.lastInboundAt(conversationId),
+              now: new Date(),
+            });
+          if (!confirmed) {
+            await ctx.setPendingAction({
+              kind: 'cancel_appointment',
+              appointmentId: appointment.id,
+              askedAt: new Date().toISOString(),
+            });
+            return {
+              status: 'confirmation_needed',
+              message: `לא בוטל עדיין. שאל/י את הלקוח במפורש: "רק לוודא, לבטל את התור ב-${dateLabel}?" וחכה לתשובה שלו. אל תבטל/י לפני שהלקוח עונה בהודעה חדשה, וגם אז קרא/י שוב ל-request_cancel עם customerConfirmed: true. אם הלקוח עונה שלא, אל תקרא/י שוב לכלי.`,
+            };
+          }
+          await ctx.setPendingAction(null);
           await appointmentService.cancel(appointment);
           await notifyStaff(
             'תור בוטל עצמאית על ידי הלקוח',

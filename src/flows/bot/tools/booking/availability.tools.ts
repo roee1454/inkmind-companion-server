@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ToolFactoryContext } from '../bot-tool.tools.js';
+import { holdDurationHours } from './booking-scope.rules.js';
 
 export function buildAvailabilityTools(ctx: ToolFactoryContext) {
   const { conversationState, transitionState, botTool, services } = ctx;
@@ -51,8 +52,10 @@ export function buildAvailabilityTools(ctx: ToolFactoryContext) {
       durationHours?: number;
       type?: 'tattoo' | 'sketch';
     }) => {
-      const effectiveDuration =
-        type === 'sketch' && durationHours === 2 ? 0.5 : durationHours;
+      const effectiveDuration = holdDurationHours(
+        type ?? 'tattoo',
+        durationHours,
+      );
       if (
         conversationState === 'WANTS_TO_BOOK' ||
         conversationState === 'NEW'
@@ -146,8 +149,10 @@ ${daysFormatted}
         type,
         allowException,
       }) => {
-        const effectiveDuration =
-          type === 'sketch' && durationHours === 2 ? 0.5 : durationHours;
+        const effectiveDuration = holdDurationHours(
+          type ?? 'tattoo',
+          durationHours,
+        );
         if (
           conversationState === 'WANTS_TO_BOOK' ||
           conversationState === 'NEW'
