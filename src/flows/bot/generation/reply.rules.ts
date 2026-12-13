@@ -23,3 +23,24 @@ export function cleanBotPunctuation(text: string): string {
     .replace(/[^\S\r\n]{2,}/g, ' ')
     .trim();
 }
+
+const INTERNAL_TAG = /<\/?[a-z_]{3,}[^>]*>/i;
+const INTERNAL_MARKERS = [
+  /\bcall_staff\b/,
+  /\b(?:check_availability|get_available_slots|get_artist_schedule|resolve_date|collect_tattoo_info|choose_booking_track|confirm_booking_final|send_health_declaration_notice|request_cancel|request_reschedule|suggest_artists|answer_faq|start_booking|join_waitlist|record_nps_score|flag_earlier_preference)\b/,
+  /הקשר מערכת/,
+  /\btool_?(?:call|result|use)\b/i,
+];
+
+/**
+ * The reason a reply must not reach a customer, or null when it is fine: it quotes the prompt's XML
+ * tags, a tool name or the system-context marker, which means the model wrote its reasoning or the
+ * instructions into the answer.
+ */
+export function findOutboundLeak(text: string): string | null {
+  if (INTERNAL_TAG.test(text)) return 'xml_tag';
+  for (const marker of INTERNAL_MARKERS) {
+    if (marker.test(text)) return `marker:${marker.source.slice(0, 30)}`;
+  }
+  return null;
+}

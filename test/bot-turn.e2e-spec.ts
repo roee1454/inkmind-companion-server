@@ -318,7 +318,9 @@ describe('Bot turn (e2e, scripted model)', () => {
     expect(
       await t.prisma.notification.count({ where: { type: 'error' } }),
     ).toBe(1);
-    expect(t.whatsapp.sentText).toHaveLength(0);
+    // The customer is told it was passed on, in the language they wrote in.
+    expect(t.whatsapp.sentText).toHaveLength(1);
+    expect(t.whatsapp.sentText[0]?.body).toContain('העברתי אותה לצוות');
   });
 
   it('does not send the reply when staff took over while the model was thinking', async () => {

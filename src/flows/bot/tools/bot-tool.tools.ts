@@ -1,4 +1,5 @@
 import type { Tool } from 'ai';
+import type { CustomerLanguage } from '../../../domain/whatsapp/customer-text.rules.js';
 import type { z } from 'zod';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import type { ConversationState } from '../../../generated/prisma/enums.js';
@@ -42,6 +43,8 @@ export type ConversationFields = Omit<
 export interface ToolFactoryContext {
   services: BotToolServices;
   conversationId: string;
+  /** Language of the customer's latest messages; deterministic texts are sent in it. */
+  customerLanguage: CustomerLanguage;
   customerId: string;
   runtimeConfig?: StudioAgentRuntimeConfig;
   /**

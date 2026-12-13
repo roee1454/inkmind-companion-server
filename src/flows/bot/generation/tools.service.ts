@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { tool } from 'ai';
 import type { z } from 'zod';
 
+import type { CustomerLanguage } from '../../../domain/whatsapp/customer-text.rules.js';
 import type { ConversationState } from '../../../generated/prisma/enums.js';
 import type { WhatsAppClient } from '../../../integrations/whatsapp/whatsapp.client.js';
 import type { StudioAgentRuntimeConfig } from '../config/config.rules.js';
@@ -40,6 +41,7 @@ import type {
 export interface BotToolsContext {
   conversationId: string;
   customerId: string;
+  customerLanguage: CustomerLanguage;
   runtimeConfig?: StudioAgentRuntimeConfig;
   conversationState: ConversationState;
   conversationStatus?: string;
@@ -162,6 +164,7 @@ export class BotToolsService {
       },
       conversationId: ctx.conversationId,
       customerId: ctx.customerId,
+      customerLanguage: ctx.customerLanguage,
       runtimeConfig: ctx.runtimeConfig,
       conversationState: ctx.conversationState,
       waClient: ctx.waClient,

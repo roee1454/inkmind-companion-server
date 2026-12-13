@@ -19,6 +19,7 @@ export function botTools(t: TestApp) {
       const tools = factory.build({
         conversationId,
         customerId,
+        customerLanguage: 'he',
         runtimeConfig: await config.get(),
         conversationState: conversation.state,
         conversationStatus: conversation.status,

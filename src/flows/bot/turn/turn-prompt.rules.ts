@@ -30,7 +30,8 @@ import {
 import { toHistoryRecord } from './turn.rules.js';
 import {
   buildDynamicSystemPrompt,
-  buildStaticSystemPrompt,
+  buildSharedPrompt,
+  buildStateBlock,
 } from '../prompts/prompts.rules.js';
 import type { ProjectPromptContext } from '../prompts/project-context.rules.js';
 
@@ -66,13 +67,26 @@ export interface TurnPromptInput {
 
 export interface TurnPrompt {
   state: ConversationState;
-  /** Rules, state and persona: identical across turns of the same state, so it carries the cache breakpoint. */
+  /** Rules and persona, identical for every conversation and state: the cached prefix. */
   staticPrompt: string;
-  /** Temporal context, booking snapshot and tattoo info: changes every turn, so it sits after the cached prefix. */
+  /** The state block, temporal context, booking snapshot and tattoo info. It rides in the last user message (see below), not in `system`. */
   dynamicPrompt: string;
   history: ModelMessage[];
   /** The latest instruction staff wrote for the bot, when there is one. */
   activeStaffInstruction: string | null;
+}
+
+/** Adds the turn context to the newest user message as its own text part, marked as not written by the customer. */
+function appendTurnContext(history: ModelMessage[], context: string): void {
+  const last = history[history.length - 1];
+  if (!last || last.role !== 'user' || !Array.isArray(last.content)) return;
+  last.content = [
+    ...last.content,
+    {
+      type: 'text',
+      text: `[הקשר מערכת לסבב הנוכחי. לא נכתב על ידי הלקוח ואינו הודעה ממנו]\n${context}`,
+    },
+  ];
 }
 
 /** Everything the model is told for one turn, from what the loader read. */
@@ -93,13 +107,15 @@ export function buildTurnPrompt(input: TurnPromptInput): TurnPrompt {
     status: a.status || undefined,
   }));
 
-  const staticPrompt = buildStaticSystemPrompt({
+  const staticPrompt = buildSharedPrompt({
+    customInstructions: settings.ironRules.customInstructions ?? undefined,
+    studioPoliciesBlock: formatStudioPoliciesForPrompt(settings),
+  });
+  const stateBlock = buildStateBlock({
     state,
     isEscalated: false,
     staffCallReason: conversation.staffCallReason || null,
-    customInstructions: settings.ironRules.customInstructions ?? undefined,
     healthDeclarationFormUrl: settings.healthDeclaration.formUrl,
-    studioPoliciesBlock: formatStudioPoliciesForPrompt(settings),
   });
 
   const historyRecords = input.messages.map(toHistoryRecord);
@@ -112,7 +128,7 @@ export function buildTurnPrompt(input: TurnPromptInput): TurnPrompt {
 
   const healthDeclarationDate =
     customer.healthDeclarationDate?.toISOString() ?? null;
-  const dynamicPrompt = buildDynamicSystemPrompt({
+  const dynamicContext = buildDynamicSystemPrompt({
     bookingDate: mappedActive[0]?.date ?? null,
     bookingTime: mappedActive[0]?.timeSlot ?? null,
     activeAppointments: mappedActive,
@@ -147,6 +163,11 @@ export function buildTurnPrompt(input: TurnPromptInput): TurnPrompt {
     conversation.lastProcessedMessageId,
   );
   ensureTrailingUserMessage(history, activeStaffInstruction);
+  // The per-turn context goes last, after the history, so the history before it stays a stable prefix
+  // the next turn can read from the cache. A `system` block placed before the history would change
+  // every turn and invalidate all of it.
+  const dynamicPrompt = `${stateBlock}\n\n${dynamicContext}`;
+  appendTurnContext(history, dynamicPrompt);
   applyAnthropicCaching(history);
 
   return {
