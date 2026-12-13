@@ -2,36 +2,54 @@ import { SPOKEN_HOURS } from './hebrew-lexicon.rules.js';
 
 export type TimeOfDay = 'morning' | 'noon' | 'afternoon' | 'evening' | 'night';
 
-/**
- * Extracts exact clock hours (HH:MM or 14:00 / שתיים בצהריים) and coarse time-of-day
- * periods from the raw Hebrew string, returning the cleaned date-only string.
- */
-export function extractTimeDetails(raw: string): {
+export interface TimeDetails {
   cleanedExpr: string;
   timeSlot?: string;
   timeOfDay?: TimeOfDay;
   timeLabel?: string;
-} {
+  /** "HH:MM" of a dotted token like "10.11" that was left in place as a date. */
+  dottedTimeCandidate?: string;
+}
+
+const NUMERIC_TIME =
+  /(?<=^|\s)(?:(?:ב|ל)-?\s*|בשעה\s+)?([01]?\d|2[0-3])([:.])([0-5]\d)(?=\s|$)/g;
+
+/**
+ * Extracts exact clock hours (HH:MM or 14:00 / שתיים בצהריים) and coarse time-of-day
+ * periods from the raw Hebrew string, returning the cleaned date-only string.
+ * With `dottedAsTime`, a dotted token that could also be a date ("10.11") is read as a time.
+ */
+export function extractTimeDetails(
+  raw: string,
+  { dottedAsTime = false }: { dottedAsTime?: boolean } = {},
+): TimeDetails {
   let expr = raw.trim();
   let timeSlot: string | undefined;
   let timeOfDay: TimeOfDay | undefined;
   let timeLabel: string | undefined;
+  let dottedTimeCandidate: string | undefined;
 
-  // 1. Exact numeric HH:MM time: e.g. "14:00", "14.30", "ב-14:00", "בשעה 16:30", "ב 11:15"
-  const numericTimeRegex =
-    /(?:^|\s+)(?:(?:ב|ל)-?\s*|בשעה\s+)?([01]?\d|2[0-3])[:.]([0-5]\d)(?:\s+|$)/;
-  const numMatch = expr.match(numericTimeRegex);
-  if (numMatch && numMatch[1] !== undefined && numMatch[2] !== undefined) {
-    const hh = Number(numMatch[1]);
-    const mm = Number(numMatch[2]);
-    timeSlot = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-    expr = expr.replace(numMatch[0], ' ');
+  // 1. Exact numeric time: "14:00", "ב-14:00", "בשעה 16:30", "14.30". "15.12" is also how a
+  // date is written, so a dot whose minutes could be a month needs "בשעה" or `dottedAsTime`.
+  for (const m of expr.matchAll(NUMERIC_TIME)) {
+    const hh = Number(m[1]);
+    const mm = Number(m[3]);
+    const slot = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    const couldBeDate =
+      m[2] === '.' && hh >= 1 && mm >= 1 && mm <= 12 && !m[0].includes('בשעה');
+    if (couldBeDate && !dottedAsTime) {
+      dottedTimeCandidate ??= slot;
+      continue;
+    }
+    timeSlot = slot;
+    expr = `${expr.slice(0, m.index)} ${expr.slice(m.index + m[0].length)}`;
 
     if (hh < 12) timeOfDay = 'morning';
     else if (hh < 15) timeOfDay = 'noon';
     else if (hh < 18) timeOfDay = 'afternoon';
     else if (hh < 22) timeOfDay = 'evening';
     else timeOfDay = 'night';
+    break;
   }
 
   // 2. Numeric hour with period / word: e.g. "ב-2 בצהריים", "ב-4 אחה״צ", "ב-10 בבוקר", "בשמונה בערב"
@@ -156,6 +174,7 @@ export function extractTimeDetails(raw: string): {
     timeSlot,
     timeOfDay,
     timeLabel,
+    ...(dottedTimeCandidate ? { dottedTimeCandidate } : {}),
   };
 }
 

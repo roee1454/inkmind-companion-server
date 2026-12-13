@@ -11,10 +11,12 @@ import {
   DAY_NAMES,
   HEBREW_MONTHS,
   HEBREW_WORD_NUMBERS,
+  WEEKDAY_WORD,
 } from './hebrew-lexicon.rules.js';
 import {
   extractTimeDetails,
   normalize,
+  type TimeDetails,
   type TimeOfDay,
 } from './time-extraction.rules.js';
 
@@ -81,10 +83,26 @@ export function resolveHebrewDateExpression(
   now = new Date(),
 ): DateResolution {
   const today = startOfDay(now);
+  const details = extractTimeDetails(rawExpression);
+  const res = resolveExtracted(details, today);
+  const slot = details.dottedTimeCandidate;
+  if (!slot || res.status === 'ambiguous') return res;
 
-  // 1. Extract exact timeSlot (14:00) and time-of-day period first
-  const { cleanedExpr, timeSlot, timeOfDay, timeLabel } =
-    extractTimeDetails(rawExpression);
+  // A dotted "10.11" was kept as a date. If no date reading exists ("מחר ב-10.10"), it was a time.
+  if (res.status === 'unrecognized') {
+    const loose = extractTimeDetails(rawExpression, { dottedAsTime: true });
+    const asTime = resolveExtracted(loose, today);
+    return asTime.status === 'unrecognized' ? res : asTime;
+  }
+  if (res.timeSlot || WEEKDAY_WORD.test(rawExpression)) return res;
+  const timeNote = `ייתכן שהלקוח התכוון לשעה ${slot} ולא לתאריך. אשר מולו.`;
+  return { ...res, note: res.note ? `${res.note} ${timeNote}` : timeNote };
+}
+
+function resolveExtracted(
+  { cleanedExpr, timeSlot, timeOfDay, timeLabel }: TimeDetails,
+  today: Date,
+): DateResolution {
   const expr = normalize(cleanedExpr);
 
   const wrapResult = (res: DateResolution): DateResolution => {
@@ -230,22 +248,22 @@ export function resolveHebrewDateExpression(
         candidates: [describe(target), describe(lastDayNextMonth)],
       };
     }
-    if (expr.includes('תחילת השבוע') || expr.includes('תחילת שבוע הבא')) {
-      const isNext = expr.includes('הבא');
-      const sunday = addDays(today, -today.getDay() + (isNext ? 7 : 0));
+    const weekPart = expr.match(/(תחילת|אמצע)\s+ה?שבוע(\s+הבא)?/);
+    if (weekPart) {
+      const isStart = weekPart[1] === 'תחילת';
+      const first = addDays(
+        today,
+        -today.getDay() + (isStart ? 0 : 2) + (weekPart[2] ? 7 : 0),
+      );
+      // Late in the week, the days of "this week" have passed: offer next week's.
+      let days = [first, addDays(first, 1)].filter((d) => d >= today);
+      if (days.length === 0) days = [addDays(first, 7), addDays(first, 8)];
       return {
         status: 'ambiguous',
-        message: 'תחילת שבוע היא ימים ראשון או שני — שאל איזה יום מתאים ללקוח.',
-        candidates: [describe(sunday), describe(addDays(sunday, 1))],
-      };
-    }
-    if (expr.includes('אמצע השבוע')) {
-      const tuesday = addDays(today, -today.getDay() + 2);
-      return {
-        status: 'ambiguous',
-        message:
-          'אמצע השבוע כולל ימים שלישי או רביעי — שאל איזה יום מתאים ללקוח.',
-        candidates: [describe(tuesday), describe(addDays(tuesday, 1))],
+        message: isStart
+          ? 'תחילת שבוע היא ימים ראשון או שני — שאל איזה יום מתאים ללקוח.'
+          : 'אמצע השבוע כולל ימים שלישי או רביעי — שאל איזה יום מתאים ללקוח.',
+        candidates: days.map(describe),
       };
     }
   }

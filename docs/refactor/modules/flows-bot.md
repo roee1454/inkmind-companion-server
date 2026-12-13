@@ -63,7 +63,7 @@ BC-003, BC-005
 - `debounce-scheduler.spec.ts` has a constant of its own; the bot's 10 seconds is asserted in `bot-turn.rules.spec.ts`.
 - The files were first flat in `flows/bot` (the turn files prefixed `bot-turn`; the page's scheduler is `BotTurnScheduler` in `conversations`); they are now grouped by pipeline stage, see "Layout".
 - Class names that tests resolve or that name routes (`BotTurnService`, `StudioAgentConfigService`, `ProjectPromptContextLoader`, `ConversationTurnQueue`, `AgentStatusController`, `AgentStatusService` and the status DTOs) are unchanged, so `openapi.json` is byte-identical. The glossary's "agent" is still in those names and in the `agent-timing` log tag; renaming them is a route-visible change for a later BC.
-- Still over 300 lines: `datetime/date-resolution-engine.rules.ts` (482, pure; not split because nothing in the page asks for it).
+- Still over 300 lines: `datetime/date-resolution-engine.rules.ts` (498, pure; not split because nothing in the page asks for it; close to the 500-line limit, so the next addition splits it).
 
 ## Layout
 

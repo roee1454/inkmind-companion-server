@@ -11,6 +11,10 @@ export const DAY_NAMES = [
   'שבת',
 ];
 
+/** A weekday as a word of its own, with the "יום" / "ב" a customer puts before it. */
+export const WEEKDAY_WORD =
+  /(?:^|\s)(?:ב?יום\s+)?ב?(?:ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)(?=\s|$)/;
+
 export const HEBREW_MONTHS: Record<string, number> = {
   ינואר: 1,
   פברואר: 2,
