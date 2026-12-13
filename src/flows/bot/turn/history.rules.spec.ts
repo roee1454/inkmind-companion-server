@@ -79,6 +79,68 @@ describe('normalizeMessageOrder (Race condition & timestamp inversion guard)', (
   });
 });
 
+describe('history order after a stretch staff handled', () => {
+  const textOf = (m: ModelMessage) =>
+    (m.content as Array<{ text: string }>).map((p) => p.text).join('\n');
+  const inbound = (id: string, body: string, type = 'text') => ({
+    id,
+    direction: 'inbound',
+    type,
+    body,
+  });
+  const out = (id: string, body: string, sender_type = 'ai_bot') => ({
+    id,
+    direction: 'outbound',
+    sender_type,
+    body,
+  });
+
+  it('keeps the price question and the receipt before the quote and the deposit confirmation that answered them', () => {
+    const history = buildHistory(
+      [
+        inbound('c1', 'רוצה לקבוע ליום שלישי ב-12, פרפר קטן על היד'),
+        out('b1', 'שלחתי את הבקשה לאישור צוות הסטודיו'),
+        inbound('c2', 'כמה בערך זה יעלה?'),
+        out('q1', 'המחיר לקעקוע: 400-500 ₪. מקדמה: 200 ₪'),
+        inbound('c3', '', 'image'),
+        inbound('c4', 'שילמתי'),
+        out('s1', 'המקדמה התקבלה, התור נקבע ליום שלישי 12:00'),
+        inbound('c5', 'תודה רבה!'),
+      ],
+      'c1',
+    );
+    expect(history.map((m) => m.role)).toEqual([
+      'user',
+      'assistant',
+      'user',
+      'assistant',
+      'user',
+      'assistant',
+      'user',
+    ]);
+    expect(textOf(history.at(-1)!)).toBe('תודה רבה!');
+    expect(textOf(history[2]!)).toBe('כמה בערך זה יעלה?');
+    expect(textOf(history[4]!)).toContain('שילמתי');
+  });
+
+  it('keeps a request staff answered before their answer', () => {
+    const history = buildHistory(
+      [
+        inbound('c1', 'אפשר לדבר עם בן אדם?'),
+        out('b1', 'מעבירה לצוות'),
+        out('s1', 'היי דנה, מה תרצי?', 'staff'),
+        inbound('c2', 'רוצה לקבוע ליום רביעי ב-15:00'),
+        out('s2', 'סגור, קבעתי לך רביעי 15:00', 'staff'),
+        inbound('c3', 'מעולה, ומה הכתובת?'),
+      ],
+      'c1',
+    );
+    expect(textOf(history.at(-1)!)).toBe('מעולה, ומה הכתובת?');
+    expect(textOf(history.at(-2)!)).toContain('קבעתי לך רביעי 15:00');
+    expect(textOf(history.at(-3)!)).toBe('רוצה לקבוע ליום רביעי ב-15:00');
+  });
+});
+
 describe('buildHistory (Media representation & end-to-end history formation)', () => {
   it('formats text, audio, and image messages cleanly without requiring vision models', () => {
     const records = [

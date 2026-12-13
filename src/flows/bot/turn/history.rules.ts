@@ -61,35 +61,47 @@ function mapRecordToMessage(r: Record<string, unknown>): ModelMessage | null {
   return null;
 }
 
-/** Reorders records so that messages that arrived *after* `lastProcessedId` but before
- *  the bot finished its previous turn are moved to the end of the history. This prevents
- *  a race condition where a rapid second message appears in the history between two bot
- *  turns, breaking the user → assistant → user alternation that LLMs require.
+const isBotReply = (r: Record<string, unknown>) =>
+  r.direction !== 'inbound' && r.sender_type === 'ai_bot';
+const isInstruction = (r: Record<string, unknown>) =>
+  r.direction !== 'inbound' && isVerifiedStaffInstruction(r);
+
+/**
+ * The one reorder history needs: a message the customer sent while the bot was answering `lastProcessedId`
+ * can be stamped by WhatsApp before the reply it never saw. Only such messages, between the answered one and
+ * the bot's reply to it, move behind that reply. Everything else stays in time order: after a stretch staff
+ * handled, their answers come after the questions they answered.
  *
- *  Example: [msg1, msg2, bot1] with lastProcessedId="msg1" → [msg1, bot1, msg2] */
+ *  Example: [msg1, msg2, bot1] with lastProcessedId="msg1" → [msg1, bot1, msg2]
+ */
 export function normalizeMessageOrder(
   records: Array<Record<string, unknown>>,
   lastProcessedId?: string | null,
 ): Array<Record<string, unknown>> {
   if (!lastProcessedId || records.length === 0) return records;
-  const lastIdx = records.findIndex((r) => r.id === lastProcessedId);
-  if (lastIdx === -1) return records;
-
-  // Collect inbound messages that arrived after lastProcessedId (they were stored to DB
-  // during the previous generation window and should be treated as the new turn's input).
-  const before = records.slice(0, lastIdx + 1);
-  const after = records.slice(lastIdx + 1);
-  const interleaved = after.filter((r) => r.direction === 'inbound');
-  const replied = after.filter((r) => r.direction !== 'inbound');
-
-  // If there are no unreplied messages, the order is already correct.
-  if (interleaved.length === 0) return records;
-
-  return [...before, ...replied, ...interleaved];
+  const answered = records.findIndex((r) => r.id === lastProcessedId);
+  if (answered === -1) return records;
+  const reply = records.findIndex(
+    (r, i) => i > answered && r.direction !== 'inbound' && !isInstruction(r),
+  );
+  if (reply === -1 || !isBotReply(records[reply]!)) return records;
+  const between = records.slice(answered + 1, reply);
+  const early = between.filter((r) => r.direction === 'inbound');
+  if (early.length === 0) return records;
+  let replyEnd = reply + 1;
+  while (replyEnd < records.length && isBotReply(records[replyEnd]!))
+    replyEnd += 1;
+  return [
+    ...records.slice(0, answered + 1),
+    ...between.filter((r) => r.direction !== 'inbound'),
+    ...records.slice(reply, replyEnd),
+    ...early,
+    ...records.slice(replyEnd),
+  ];
 }
 
 /** Chronological history mapped to AI SDK roles. Accepts an optional `lastProcessedId`
- *  to reorder race-condition messages, then coalesces consecutive same-role turns so the
+ *  to move a message sent while the bot was answering behind that answer, then coalesces consecutive same-role turns so the
  *  Anthropic API never sees adjacent messages with identical roles. */
 export function buildHistory(
   records: Array<Record<string, unknown>>,
