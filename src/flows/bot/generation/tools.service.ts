@@ -86,6 +86,7 @@ export class BotToolsService {
       reason,
       activeProjectId,
       details,
+      appointmentId,
     ) => {
       mirror({ status: 'escalated', staffCallReason: reason });
       await this.conversations.escalate(
@@ -93,6 +94,7 @@ export class BotToolsService {
         reason,
         activeProjectId,
         details,
+        appointmentId,
       );
     };
     const transitionState: ToolFactoryContext['transitionState'] = async (

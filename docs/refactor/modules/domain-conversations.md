@@ -60,6 +60,8 @@ BC-001, BC-004, BC-005, BC-008
 - `kindOf` now lives here (`appointment-kind.rules.ts`), so `conversations` no longer imports the appointment mapper. It is temporary: BC-001 (step 5) deletes `Appointment.type` and this file.
 - The 28 writes into `Conversation` and `Message` from other modules are not converted yet. They are in files of the flows and of `appointments`, and each moves in its own step; the owner methods are added then.
 
+- `Conversation.currentAppointmentId` (bug hunt BUG-03): the appointment the conversation is about now. Written by `escalate` (its new `appointmentId` argument), and as transition `extra` by the bot's hold and the staff price quote. `stateAfterCancellation` now also looks at the other holds left (a joint booking keeps its step) and at whether the cancelled appointment's project is under way (`PROJECT_IN_PROGRESS` instead of `COMPLETED`); `stateAfterStaffCancellation` is the staff variant.
+
 ## Layout
 
 Files are grouped by concept; the root keeps the module and the conversation's own files.

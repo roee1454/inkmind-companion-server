@@ -203,7 +203,7 @@ export class ConversationActionsController {
   @ApiOperation({
     summary: 'Confirm a cancellation the customer asked for',
     description:
-      'Cancels the appointment, reopens booking (COLLECTING_INFO) and tells the customer.',
+      'Cancels the appointment and tells the customer. Booking reopens (COLLECTING_INFO) unless the conversation is about another live booking of the customer, which keeps its step. Without `appointmentId`, the appointment the conversation is about.',
   })
   @ZodResponse({ status: 200, type: OkDto })
   async confirmCancellation(

@@ -47,7 +47,7 @@ export class HealthDeclarationActionsService {
 
     await this.customerHealth.markSigned(conversation.customerId, now);
     const appointment = await this.active
-      .forBot(conversation.customerId)
+      .forStaff(conversation.customerId)
       .catch(() => null);
     if (appointment) {
       await this.appointments

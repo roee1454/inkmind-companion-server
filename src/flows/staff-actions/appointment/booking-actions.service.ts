@@ -9,6 +9,8 @@ import { AppointmentWriter } from '../../../domain/appointments/appointment-writ
 import { ConversationsService } from '../../../domain/conversations/conversations.service.js';
 import { TurnRegistry } from '../../../domain/conversations/turns/registry.service.js';
 import { ConversationStateService } from '../../../domain/conversations/state/state.service.js';
+import { stateAfterStaffCancellation } from '../../../domain/conversations/state/after-cancellation.rules.js';
+import { toConversationState } from '../../../domain/conversations/state/state.rules.js';
 import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.service.js';
 import { CustomerMessenger } from '../../../domain/whatsapp/customer-messenger.service.js';
 import {
@@ -48,7 +50,7 @@ export class BookingActionsService {
     this.messenger.phoneOf(conversation);
     this.messenger.assertWindowOpen(conversation, WINDOW_CLOSED_SUMMARY);
 
-    const appointment = await this.active.forBot(conversation.customerId);
+    const appointment = await this.active.forStaff(conversation.customerId);
     if (!appointment) throw domainError('no_active_appointment');
 
     await this.prisma.$transaction((tx) =>
@@ -100,7 +102,7 @@ export class BookingActionsService {
   async confirmBooking(conversationId: string): Promise<void> {
     const conversation = await this.messenger.load(conversationId);
     this.messenger.phoneOf(conversation);
-    const appointment = await this.active.forBot(conversation.customerId);
+    const appointment = await this.active.forStaff(conversation.customerId);
     if (!appointment)
       throw domainError('no_active_appointment', 'לא נמצא תור פעיל ללקוח.');
 
@@ -133,17 +135,18 @@ export class BookingActionsService {
     });
   }
 
-  /** Staff confirms a cancellation the customer asked for: cancels, reopens booking and tells the customer. */
+  /**
+   * Staff confirms a cancellation the customer asked for: cancels and tells the customer. Booking reopens,
+   * unless the conversation is about another of the customer's bookings, which keeps its step.
+   */
   async confirmCancellation(
     conversationId: string,
     appointmentId?: string,
   ): Promise<void> {
     const conversation = await this.messenger.load(conversationId);
     const appointment = appointmentId
-      ? await this.prisma.appointment.findUnique({
-          where: { id: appointmentId },
-        })
-      : await this.active.forBot(conversation.customerId);
+      ? await this.active.forBot(conversation.customerId, appointmentId)
+      : await this.active.forStaff(conversation.customerId);
     if (!appointment)
       throw domainError('no_active_appointment', 'לא נמצא תור פעיל לביטול.');
 
@@ -152,15 +155,25 @@ export class BookingActionsService {
       reason: 'staff_confirmed_cancel_request',
       cancelledBy: 'customer',
     });
-    await this.machine.transition(conversation.id, 'COLLECTING_INFO', {
+    const others = await this.active.activeAppointments(
+      conversation.customerId,
+    );
+    const next = stateAfterStaffCancellation({
+      state: toConversationState(conversation.state),
+      cancelled: appointment.status === 'pending' ? 'pending' : 'confirmed',
+      otherUpcoming: others.length,
+      otherPending: others.filter((a) => a.status === 'pending').length,
+    });
+    await this.machine.transition(conversation.id, next.state, {
       actor: 'staff',
       reason: 'staffConfirmCancellation',
       extra: {
-        status: 'bot_active',
+        status: next.status,
         isStaffCalled: false,
         staffCallReason: null,
-        tattooInfo: Prisma.DbNull,
-        bookingSessionStartedAt: new Date(),
+        ...(next.reopen
+          ? { tattooInfo: Prisma.DbNull, bookingSessionStartedAt: new Date() }
+          : {}),
       },
     });
     this.cancellation.cancelPending(conversationId);

@@ -41,10 +41,23 @@ export class BotStudioReads {
       : null;
   }
 
-  /** The piece under way, when there is one: the next session belongs to it. */
+  /**
+   * The piece under way, when there is one: the next session belongs to it. When the conversation lost its
+   * project (a closed funnel), the customer's only piece under way; with several, none, so nobody guesses.
+   */
   async nextSessionProject(conversationId: string): Promise<Project | null> {
     const project = await this.activeProject(conversationId);
-    return project && project.stage === 'in_progress' ? project : null;
+    if (project?.stage === 'in_progress') return project;
+    const conversation = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+      select: { customerId: true },
+    });
+    if (!conversation) return null;
+    const underWay = await this.prisma.project.findMany({
+      where: { customerId: conversation.customerId, stage: 'in_progress' },
+      take: 2,
+    });
+    return underWay.length === 1 ? (underWay[0] ?? null) : null;
   }
 
   /** The piece a touch-up is for: the one under way or just finished, else the latest finished one. */

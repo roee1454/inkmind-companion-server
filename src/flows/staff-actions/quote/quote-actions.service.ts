@@ -249,6 +249,7 @@ export class QuoteActionsService {
             target.state === 'AWAIT_PAYMENT' ? 'staff_handling' : 'bot_active',
           isStaffCalled: false,
           staffCallReason: null,
+          currentAppointmentId: appointmentId,
           // The bot's next steps (payment, the next hold) belong to the quoted appointment's project.
           ...(appointment.projectId
             ? { activeProjectId: appointment.projectId }
