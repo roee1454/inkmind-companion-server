@@ -42,8 +42,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Variables come from the example file; CI needs shape, not secrets.
       - run: cp .env.example .env && echo "ENCRYPTION_KEY=$(openssl rand -base64 32)" >> .env
-      # Tests that build their own config read process.env, so export the non-empty values (a developer's shell has them from .env).
-      - run: grep -E '^[A-Z0-9_]+=.+' .env >> "$GITHUB_ENV"
       - run: pnpm prisma validate
       - run: pnpm prisma migrate deploy
       # Fails when prisma/schema changed without a migration.
@@ -54,6 +52,8 @@ jobs:
       - run: pnpm check:structure
       - run: pnpm test
       - run: timeout 60 bash -c 'until curl -s -o /dev/null http://localhost:9002; do sleep 1; done'
-      - run: pnpm test:e2e
+      - run: pnpm test:e2e --exclude test/s3-storage.e2e-spec.ts
+      # This test builds its own config from process.env, so give it the .env values (a developer's shell has them).
+      - run: set -a && . ./.env && set +a && pnpm test:e2e test/s3-storage.e2e-spec.ts
       # Fails when a controller or DTO changed without regenerating the contract.
       - run: pnpm openapi:check
