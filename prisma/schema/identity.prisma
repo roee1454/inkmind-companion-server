@@ -36,6 +36,7 @@ model Staff {
   updatedAt            DateTime  @updatedAt @db.Timestamptz
 
   refreshTokens         RefreshToken[]
+  accessTokens          AccessToken[]
   googleCredential      GoogleCredential?
   deviceTokens          DeviceToken[]
   assignedConversations Conversation[]
@@ -67,6 +68,25 @@ model RefreshToken {
   @@index([staffId])
   @@index([familyId])
   @@map("refresh_tokens")
+}
+
+/// A personal access token for the MCP endpoint: acts as its owner with the owner's role. Only the hash is stored; `prefix`
+/// (the first characters) lets the owner tell tokens apart in a list. Revoked, never deleted, so the list keeps the history.
+model AccessToken {
+  id         String    @id @default(cuid(2))
+  staffId    String
+  name       String
+  prefix     String
+  tokenHash  String    @unique
+  expiresAt  DateTime? @db.Timestamptz
+  lastUsedAt DateTime? @db.Timestamptz
+  revokedAt  DateTime? @db.Timestamptz
+  createdAt  DateTime  @default(now()) @db.Timestamptz
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([staffId])
+  @@map("access_tokens")
 }
 
 /// A one-time code mailed to an address to sign in or to create the first owner. `email` is not a foreign key: the

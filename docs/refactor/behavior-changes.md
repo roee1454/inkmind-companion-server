@@ -23,6 +23,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-018 | The first owner and an invited member are created without a password; a staff email is read-only | `bootstrap` and `invite/accept` bodies, staff update body | applied (2026-11-28) |
 | BC-019 | Passwords are removed: login, reset and set-password routes, `passwordHash`, `password_reset_tokens`, hashing libraries | routes, schema (destructive), dependencies | applied (2026-11-28) |
 | BC-025 | A Jewish holiday is closed for every year by its Hebcal id: the holiday list is year-free, `POST`/`DELETE /closures/holidays/:key`, `holidayKey` on closures | schema (one nullable column, one unique index), routes, `GET /closures/holidays` response, Hebcal parsing | proposed |
+| BC-026 | An MCP endpoint (`POST /v1/mcp`) and personal access tokens for staff clients: `access_tokens`, three routes (`/access-tokens`), `MCP_ENABLED` | schema (one table), routes, env, errors, dependency | proposed |
 | BC-007 | Delete preview with explicit per-entity counts | internal | deferred |
 | BC-008 | Derive the conversation state instead of storing it | model | deferred, out of scope |
 | BC-009 | `openapi.json` lists paths and schemas in alphabetical order | `openapi.json` order only | approved (2026-11-24, paths; schemas added, see the entry) |
@@ -494,6 +495,24 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `prisma/schema/studio.prisma` and a migration, `domain/closures` (`holidays.rules.ts` new, controller, dto, service), `integrations/hebcal/hebcal.parse.ts`, the error catalogue (`holiday_not_found`), `openapi.json`, the generated Dart client.
 
 **Status:** approved by the owner and merged into `dev` (2026-12-12).
+
+---
+
+## BC-026: An MCP endpoint, with personal access tokens
+
+**Problem.** The studio's data can be read and changed only through the Companion app. Developers cannot inspect it with an AI client, and the owner has no way to ask an assistant to look something up or do it for them. The earlier staff assistant (BC-021) was an in-app chat with approvals and stays parked; this is a plain endpoint any MCP client can use.
+
+**Proposed.**
+- `POST /v1/mcp`, the Model Context Protocol over streamable HTTP, stateless (one server and transport per request), built on the official `@modelcontextprotocol/sdk`. `GET` and `DELETE` answer 405. Off unless `MCP_ENABLED=true`; off, it answers 503 `mcp_disabled`.
+- Sign-in by **personal access token**: `access_tokens` (hash only, `prefix` to tell tokens apart, optional expiry, `lastUsedAt`, `revokedAt`). `POST /access-tokens` (owner or admin) returns the token once; `GET /access-tokens` lists the caller's own; `DELETE /access-tokens/:id` revokes. A token acts as its member with the member's role; the staff row is read on every call, so deactivation and role changes apply at once.
+- Tools call the existing domain services with that member as the actor, never the database, so the single-writer rules and the role checks hold. First step is read only: customers, appointments, projects, project finance, time blocks, staff and work hours, closures, studio settings, conversations. Every tool carries the MCP annotations (`readOnlyHint`, `destructiveHint`).
+- Later steps, each its own change: write tools (destructive ones need `confirm: true`), and messages to customers as a draft the person approves before anything is sent. OAuth for claude.ai connectors is possible later.
+
+**Why / risk.** Additive: one table, three routes, one flag that defaults to off. A leaked token is the main risk: tokens are hashed, can be revoked and can expire, and a deactivated member loses access immediately. Production stays off until the owner turns it on.
+
+**Touches.** `prisma/schema/identity.prisma` and a migration, `domain/auth/access-tokens`, `flows/mcp`, the error catalogue (`access_token_not_found`, `mcp_disabled`), `env.schema.ts`, `openapi.json`.
+
+**Status:** proposed; requested by the owner (2026-12-13).
 
 ---
 

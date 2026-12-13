@@ -7,6 +7,8 @@ import { JwtAuthGuard } from '../../platform/common/auth/jwt-auth.guard.js';
 import { RolesGuard } from '../../platform/common/auth/roles.guard.js';
 import type { Env } from '../../platform/config/env.schema.js';
 import { AuthController } from './auth.controller.js';
+import { AccessTokensController } from './access-tokens/access-tokens.controller.js';
+import { AccessTokensService } from './access-tokens/access-tokens.service.js';
 import { AuthService } from './auth.service.js';
 import { LoginCodeService } from './login-code/login-code.service.js';
 import { StaffModule } from '../staff/staff.module.js';
@@ -34,15 +36,16 @@ import { TokenService, ACCESS_TOKEN_TTL_SECONDS } from './token.service.js';
       skipIf: () => process.env.NODE_ENV === 'test',
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, AccessTokensController],
   providers: [
     AuthService,
     LoginCodeService,
     TokenService,
+    AccessTokensService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
-  exports: [TokenService],
+  exports: [TokenService, AccessTokensService],
 })
 export class AuthModule {}

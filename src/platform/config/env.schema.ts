@@ -13,6 +13,12 @@ export const envSchema = z
      *  cookie; unset, there is no CORS and no web mode. */
     WEB_ORIGIN: z.url().optional(),
 
+    /** Switch for the MCP endpoint (`/v1/mcp`). Off, it answers 503, so an environment opts in. */
+    MCP_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
+
     DATABASE_URL: z.string().min(1),
     REDIS_URL: z.string().min(1),
 

@@ -5,6 +5,7 @@
  * referenced nowhere.
  */
 export const ERRORS = {
+  access_token_not_found: { status: 404, message: 'הטוקן לא נמצא.' },
   account_inactive: { status: 401, message: 'החשבון אינו פעיל.' },
   ai_connection_failed: { status: 502, message: 'בדיקת החיבור נכשלה.' },
   already_bootstrapped: { status: 409, message: 'כבר קיים חשבון מנהל.' },
@@ -57,6 +58,7 @@ export const ERRORS = {
     message: 'יש להזין מחיר סופי, או לסמן "ללא חיוב".',
   },
   forbidden: { status: 403, message: 'אין לך הרשאה לבצע פעולה זו.' },
+  mcp_disabled: { status: 503, message: 'שרת ה-MCP כבוי בסביבה זו.' },
   google_not_configured: {
     status: 503,
     message: 'חיבור יומן גוגל עדיין לא הוגדר בשרת.',

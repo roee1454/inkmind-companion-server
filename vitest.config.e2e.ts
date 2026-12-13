@@ -21,6 +21,7 @@ export default defineConfig({
       // Fixed too: tests that assert a link read it from here, and `.env` changes with where the developer's phone connects.
       APP_URL: 'http://localhost:3000',
       WEB_ORIGIN: 'http://localhost:8080',
+      MCP_ENABLED: 'true',
       ANTHROPIC_API_KEY: '',
       GROQ_API_KEY: '',
     },

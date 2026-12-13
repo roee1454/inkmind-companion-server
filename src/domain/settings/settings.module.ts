@@ -23,6 +23,11 @@ import { StudioSettingsService } from './studio/studio-settings.service.js';
     PolicyService,
     ProjectPolicyService,
   ],
-  exports: [SettingsService, ProjectPolicyService, PolicyService],
+  exports: [
+    SettingsService,
+    StudioSettingsService,
+    ProjectPolicyService,
+    PolicyService,
+  ],
 })
 export class SettingsModule {}
