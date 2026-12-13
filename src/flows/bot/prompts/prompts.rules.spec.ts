@@ -236,10 +236,7 @@ describe('5 core architectural test scenarios', () => {
       true,
       'artist_assignment',
     );
-    expect(artistEscalated).toEqual([
-      'suggest_artists',
-      'send_message',
-    ]);
+    expect(artistEscalated).toEqual(['suggest_artists', 'send_message']);
 
     const rescheduleEscalated = getAllowedToolNames(
       'AWAITING_APPOINTMENT',

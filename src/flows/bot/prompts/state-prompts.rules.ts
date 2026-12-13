@@ -49,11 +49,7 @@ export const STATE_TOOLS: Record<ConversationState, string[]> = {
     'call_staff',
     'send_message',
   ],
-  AWAIT_PRICE_OFFER: [
-    'call_staff',
-    'request_cancel',
-    'send_message',
-  ],
+  AWAIT_PRICE_OFFER: ['call_staff', 'request_cancel', 'send_message'],
   AWAIT_HEALTH_NOTICE: [
     'call_staff',
     'request_cancel',
@@ -91,11 +87,7 @@ export const STATE_TOOLS: Record<ConversationState, string[]> = {
     'call_staff',
     'send_message',
   ],
-  AWAIT_NPS_SCORE: [
-    'record_nps_score',
-    'call_staff',
-    'send_message',
-  ],
+  AWAIT_NPS_SCORE: ['record_nps_score', 'call_staff', 'send_message'],
   COMPLETED: [
     'start_booking',
     'request_reschedule',

@@ -124,6 +124,30 @@ export const DETERMINISTIC_TEMPLATES = {
     return 'מצטער לשמוע. אני לא יכול לאבחן, ואם יש חום, אדמומיות שמתפשטת, מוגלה או כאב שמחמיר, חשוב לפנות היום לרופא או למוקד רפואי. העברתי את השיחה לצוות הסטודיו והם יחזרו אליך בהקדם.';
   },
 
+  /** Sent at once for work the bot never prices or books itself (a cover-up, a back, a sleeve, past 20 cm); staff take over. */
+  consultationRequired: (language: CustomerLanguage = 'he'): string => {
+    if (language === 'en') {
+      return 'A piece like this needs a consultation with the artist first, so I cannot give a price or book it here. I passed it to the studio team and they will get back to you soon to set up a meeting.';
+    }
+    return 'עבודה כזאת דורשת פגישת ייעוץ עם המקעקע, אז אני לא יכול לתת עליה מחיר או לקבוע אותה כאן. העברתי את זה לצוות הסטודיו והם יחזרו אליך בקרוב לתיאום פגישה.';
+  },
+
+  /** Sent at once when a customer sends a picture while the deposit is awaited; staff verify the payment. */
+  receiptReceived: (language: CustomerLanguage = 'he'): string => {
+    if (language === 'en') {
+      return 'Got it, thank you! The studio team will verify the payment and update you here.';
+    }
+    return 'קיבלתי, תודה! הצוות יאמת את התשלום ויעדכן אותך כאן.';
+  },
+
+  /** Replaces a bot reply that decided what happens to a deposit: only staff decide that. */
+  depositDecisionByStaff: (language: CustomerLanguage = 'he'): string => {
+    if (language === 'en') {
+      return 'What happens with the deposit is decided by the studio team. I passed your message on and they will get back to you here.';
+    }
+    return 'ההחלטה לגבי המקדמה נקבעת על ידי צוות הסטודיו. העברתי להם את ההודעה והם יחזרו אליך כאן.';
+  },
+
   sketchHeld: ({
     artistName,
     dateYmd,

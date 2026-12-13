@@ -42,6 +42,28 @@ export class BotConversationReads {
     return last?.timestamp ?? null;
   }
 
+  /** What the customer wrote in the current booking session (the newest 40 texts), one block of text. */
+  async inboundText(conversationId: string): Promise<string> {
+    const conversation = await this.prisma.conversation.findUniqueOrThrow({
+      where: { id: conversationId },
+      select: { bookingSessionStartedAt: true },
+    });
+    const rows = await this.prisma.message.findMany({
+      where: {
+        conversationId,
+        direction: 'inbound',
+        type: 'text',
+        ...(conversation.bookingSessionStartedAt
+          ? { timestamp: { gte: conversation.bookingSessionStartedAt } }
+          : {}),
+      },
+      orderBy: { timestamp: 'desc' },
+      take: 40,
+      select: { body: true },
+    });
+    return rows.map((r) => r.body ?? '').join('\n');
+  }
+
   async hasInboundImage(conversationId: string): Promise<boolean> {
     return (
       (await this.prisma.message.count({

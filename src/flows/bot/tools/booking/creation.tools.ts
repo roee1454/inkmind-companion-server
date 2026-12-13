@@ -10,6 +10,10 @@ import {
   type BookingScope,
   type TouchUpTerms,
 } from './booking-scope.rules.js';
+import {
+  BIG_PIECE_LABELS,
+  detectBigPiece,
+} from '../../rails/big-piece.rules.js';
 import { resolveArtistId } from '../../prompts/artist-roster.rules.js';
 import { canTransition } from '../../../../domain/conversations/state/state.rules.js';
 import { conversationLink } from '../../../../domain/notifications/notifications.rules.js';
@@ -121,6 +125,20 @@ export function buildBookingCreationTools(ctx: ToolFactoryContext) {
           TouchUpTerms | undefined;
         const isFollowUp =
           bookingScope === 'next_session' || bookingScope === 'touch_up';
+
+        // A regular session for a cover-up, a back, a sleeve or past 20 cm is never booked by the bot; the
+        // consultation (sketch) meeting is. The customer's words are checked too, not only the model's summary.
+        if (finalType !== 'sketch' && !isFollowUp) {
+          const big = detectBigPiece(
+            `${designDescription} ${placementSpot} ${await conversations.inboundText(conversationId)}`,
+          );
+          if (big) {
+            return {
+              status: 'needs_consultation',
+              message: `זו עבודה שדורשת פגישת ייעוץ (${BIG_PIECE_LABELS[big]}). לא קובעים לה סשן קעקוע ולא נותנים מחיר. הסבר ללקוח בקצרה שנדרשת פגישת ייעוץ עם המקעקע, וקרא/י ל-call_staff עם consultation_alert.`,
+            };
+          }
+        }
 
         const hasImage = () => conversations.hasInboundImage(conversationId);
         let hasInspirationPhoto = false;

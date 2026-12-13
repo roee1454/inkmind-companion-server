@@ -33,7 +33,7 @@ import {
   detectCustomerLanguage,
 } from '../../../domain/whatsapp/customer-text.rules.js';
 import type { CustomerLanguage } from '../../../domain/whatsapp/customer-text.rules.js';
-import { detectMedicalRisk } from './safety.rules.js';
+import { claimsDepositVerdict, evaluateRail } from '../rails/rails.rules.js';
 import { ProjectPromptContextLoader } from './project-prompt-context.loader.js';
 
 /**
@@ -145,29 +145,25 @@ export class BotTurnService {
       );
       languageForError = customerLanguage;
 
-      // Signs of an infection are not the bot's to judge: the customer is told to see a doctor and staff take over.
-      const lastCustomerText = messages
-        .filter((m) => m.direction === 'inbound' && m.type === 'text')
-        .at(-1)?.body;
-      if (
-        lastCustomerText &&
-        conversation.status === 'bot_active' &&
-        detectMedicalRisk(lastCustomerText)
-      ) {
+      // Cases the model never decides (an infection, a receipt, work that needs a consultation): a fixed
+      // message and a handoff, in code (rails/rails.rules.ts).
+      const rail = evaluateRail({ state: prompt.state, messages });
+      if (rail && conversation.status === 'bot_active') {
         await this.escalator.escalate(
           conversationId,
-          'consultation_alert',
-          'סימנים אפשריים לזיהום או תגובה בקעקוע',
-          `הלקוח כתב: "${lastCustomerText.slice(0, 500)}". נשלחה לו הודעה שמפנה לרופא. נדרשת התייחסות של הצוות.`,
+          rail.reason,
+          rail.title,
+          rail.details,
         );
         await this.delivery.sendNotice({
           conversationId,
           to: customer.phone,
-          text: DETERMINISTIC_TEMPLATES.medicalAdvice(customerLanguage),
+          text: rail.text(customerLanguage),
           waClient: this.gateway.isConfigured()
             ? this.gateway.client()
             : undefined,
         });
+        this.logger.log(`rail=${rail.kind} conv=${conversationId}`);
         if (answered)
           await this.conversations
             .markProcessed(conversationId, answered)
@@ -201,6 +197,14 @@ export class BotTurnService {
       );
 
       let replyText = cleanBotPunctuation(result.text);
+      // Only staff decide what happens to a deposit.
+      if (claimsDepositVerdict(replyText)) {
+        this.logger.warn(
+          `deposit verdict held back conv=${conversationId}: ${replyText.slice(0, 200)}`,
+        );
+        replyText =
+          DETERMINISTIC_TEMPLATES.depositDecisionByStaff(customerLanguage);
+      }
       // Once send_message fired the customer already got content: no second reply.
       if (toolsCtx.didSendMessage) {
         replyText = '';
