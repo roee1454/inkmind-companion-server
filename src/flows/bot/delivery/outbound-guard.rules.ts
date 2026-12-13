@@ -6,6 +6,8 @@ import {
   cleanBotPunctuation,
   findOutboundLeak,
 } from '../generation/reply.rules.js';
+import { STAFF_TAG_LOOKALIKE } from '../prompts/prompts.rules.js';
+import { normalizeCustomerText } from '../rails/burst.rules.js';
 
 /** Hebrew has no `\b`: a word starts and ends where no Hebrew letter touches it. */
 const START = '(?<![א-ת])';
@@ -112,6 +114,13 @@ export function stripPhantomPhotoThanks(
   return kept || reply;
 }
 
+/** The bot never writes the staff tag: echoed once, it would read as staff authority on every later turn. */
+function staffTagLeak(text: string): string | null {
+  return STAFF_TAG_LOOKALIKE.test(normalizeCustomerText(text))
+    ? 'staff_tag'
+    : null;
+}
+
 export interface OutboundCheck {
   /** What may go to the customer; empty when nothing may. */
   text: string;
@@ -134,7 +143,7 @@ export function guardOutbound(
     cleanBotPunctuation(raw),
     opts.customerSentImage,
   );
-  const leak = text ? findOutboundLeak(text) : null;
+  const leak = text ? (findOutboundLeak(text) ?? staffTagLeak(text)) : null;
   if (leak) return { text: '', leak, depositVerdict: [] };
   const { kept, removed } = splitOut(text, isDepositVerdict);
   if (removed.length === 0) return { text, leak: null, depositVerdict: [] };

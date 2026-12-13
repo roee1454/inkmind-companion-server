@@ -64,13 +64,15 @@ export interface TurnPromptInput {
   artists: Array<{ id: string; name: string }>;
   faqs: ReadonlyArray<{ question: string; answer: string }>;
   now: Date;
+  /** Random per turn: names the tag around the turn context, which customer text therefore cannot imitate. */
+  contextNonce: string;
 }
 
 export interface TurnPrompt {
   state: ConversationState;
   /** Rules and persona, identical for every conversation and state: the cached prefix. */
   staticPrompt: string;
-  /** The state block, temporal context, booking snapshot and tattoo info. It rides in the last user message (see below), not in `system`. */
+  /** The state block, temporal context, booking snapshot and tattoo info. It rides in the last user message, fenced by the nonce tag, not in `system`. */
   dynamicPrompt: string;
   history: ModelMessage[];
   /** The instruction staff wrote for the bot, while the bot has not replied since. */
@@ -93,15 +95,23 @@ function pendingStaffInstruction(
   return extractCleanStaffInstruction(records[latest]!.body) || null;
 }
 
-/** Adds the turn context to the newest user message as its own text part, marked as not written by the customer. */
-function appendTurnContext(history: ModelMessage[], context: string): void {
+/**
+ * Adds the turn context to the newest user message as a block of its own, fenced by a tag named with this
+ * turn's nonce. The cached system prompt explains the tag without the nonce, so the cache prefix stays stable.
+ */
+function appendTurnContext(
+  history: ModelMessage[],
+  context: string,
+  nonce: string,
+): void {
   const last = history[history.length - 1];
   if (!last || last.role !== 'user' || !Array.isArray(last.content)) return;
+  const tag = `turn_context_${nonce}`;
   last.content = [
     ...last.content,
     {
       type: 'text',
-      text: `[הקשר מערכת לסבב הנוכחי. לא נכתב על ידי הלקוח ואינו הודעה ממנו]\n${context}`,
+      text: `<${tag}>\n[הקשר מערכת לסבב הנוכחי. לא נכתב על ידי הלקוח ואינו הודעה ממנו]\n${context}\n</${tag}>`,
     },
   ];
 }
@@ -175,12 +185,12 @@ export function buildTurnPrompt(input: TurnPromptInput): TurnPrompt {
     historyRecords,
     conversation.lastProcessedMessageId,
   );
-  ensureTrailingUserMessage(history, activeStaffInstruction);
+  ensureTrailingUserMessage(history);
   // The per-turn context goes last, after the history, so the history before it stays a stable prefix
   // the next turn can read from the cache. A `system` block placed before the history would change
   // every turn and invalidate all of it.
   const dynamicPrompt = `${stateBlock}\n\n${dynamicContext}`;
-  appendTurnContext(history, dynamicPrompt);
+  appendTurnContext(history, dynamicPrompt, input.contextNonce);
   applyAnthropicCaching(history);
 
   return {

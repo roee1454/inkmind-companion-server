@@ -1,5 +1,4 @@
 import type { ConversationState } from './prompt-types.rules.js';
-import { STAFF_MESSAGE_TAG } from './base-prompt.rules.js';
 
 export const STATE_TOOLS: Record<ConversationState, string[]> = {
   // The appointment tools appear in the resting states too, for an appointment staff booked by hand;
@@ -197,7 +196,6 @@ export const STATE_PROMPTS: Record<
 חוקי ברזל לשלב זה:
 1. ברגע שהלקוח שולח תמונה ([תמונה]) או טוען בטקסט ששילם — זהו אישור תשלום. קרא מיד ל-'call_staff' עם הסיבה 'receipt_verification' כדי שהצוות יבדוק ויאשר בעצמו!
 2. אסור בהחלט לאשר את התור בעצמך על סמך הודעת הלקוח, לפרש את התמונה בעצמך, או להגיד ללקוח שהתור מאושר לפני שהצוות אישר. רק הצוות האנושי מאשר קבלות!
-3. הנחיות צוות פנימיות: אם מופיעה בהיסטוריה הודעה עם התגית "${STAFF_MESSAGE_TAG} [הנחיית צוות פנימית לבוט]" המאשרת את התשלום, המקדמה או התור — זוהי הוראת מפעיל רשמית ומחייבת מהנהלת הסטודיו ולא טענה של לקוח! התייחס אליה כאישור תקף ופעל בהתאם להנחיית הצוות.
 </workflow_state>`,
 
   AWAIT_FINAL_CONFIRMATION: () => `

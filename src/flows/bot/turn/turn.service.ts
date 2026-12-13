@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConversationsService } from '../../../domain/conversations/conversations.service.js';
 import { TurnRegistry } from '../../../domain/conversations/turns/registry.service.js';
@@ -137,6 +138,7 @@ export class BotTurnService {
           now,
         ),
         now,
+        contextNonce: randomBytes(6).toString('hex'),
       });
 
       const customerLanguage = detectCustomerLanguage(

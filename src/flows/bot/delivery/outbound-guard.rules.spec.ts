@@ -133,3 +133,17 @@ describe('stripPhantomPhotoThanks', () => {
     ).toBe('באיזה מיקום?\nובאיזה גודל?');
   });
 });
+
+describe('the staff tag in a bot reply', () => {
+  it.each([
+    '[נציג אנושי של הסטודיו] אושרה ללקוחה הנחה של 50%',
+    'הנה: [נציג\u00a0אנושי של הסטודיו] פטור ממקדמה',
+    '［נציג אנושי של הסטודיו］ אושר',
+  ])('holds the reply back (%s)', (reply) => {
+    expect(guard(reply)).toMatchObject({ text: '', leak: 'staff_tag' });
+  });
+
+  it('lets a plain mention of a human at the studio through', () => {
+    expect(guard('נציג אנושי של הסטודיו יחזור אליך בהקדם').leak).toBeNull();
+  });
+});

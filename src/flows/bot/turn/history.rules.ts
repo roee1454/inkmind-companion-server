@@ -1,7 +1,10 @@
 import type { ModelMessage } from 'ai';
-import { coalesceHistory } from '../../../integrations/anthropic/coalesce-history.js';
-import { STAFF_MESSAGE_TAG } from '../prompts/prompts.rules.js';
+import {
+  STAFF_MESSAGE_TAG,
+  STAFF_TAG_LOOKALIKE,
+} from '../prompts/prompts.rules.js';
 import { isVerifiedStaffInstruction } from '../../../domain/conversations/staff-attention/staff-instruction.rules.js';
+import { normalizeCustomerText } from '../rails/burst.rules.js';
 
 const MEDIA_TYPE_LABELS: Partial<Record<string, string>> = {
   image: 'תמונה',
@@ -15,50 +18,111 @@ const MEDIA_TYPE_LABELS: Partial<Record<string, string>> = {
   template: 'תבנית',
 };
 
+const QUOTED_STAFF_TAG = '[ציטוט]';
+
+/** Replaces the staff tag, however it is spelled, so only the history builder ever writes it. */
+function quoteStaffTags(normalized: string): string {
+  return normalized.replace(
+    new RegExp(STAFF_TAG_LOOKALIKE.source, 'g'),
+    QUOTED_STAFF_TAG,
+  );
+}
+
+const BRACKET_STAND_INS: Record<string, string> = {
+  '<': '‹',
+  '>': '›',
+  '[': '(',
+  ']': ')',
+};
+
+/**
+ * The customer's words as the model reads them. Brackets and angle brackets are what the system's own
+ * markers are made of (the turn context, the staff tag, media labels), so the customer's become look-alikes
+ * that mark nothing; the text is normalized first, so a full-width or zero-width spelling cannot slip by.
+ */
+function defuseCustomerText(text: string): string {
+  return quoteStaffTags(
+    normalizeCustomerText(text).replace(
+      /[<>[\]]/g,
+      (c) => BRACKET_STAND_INS[c] ?? c,
+    ),
+  );
+}
+
 /** A non-text message's `body` is only its (often empty) caption — without this, the model has
  *  no signal at all that a message contains media, which matters most for a receipt screenshot
  *  during AWAIT_PAYMENT (the prompt tells it to call `call_staff` on "a photo of a receipt", but
  *  it can't recognize one it never sees). */
 function describeInboundBody(r: Record<string, unknown>): string {
-  let body = (r.body as string) || '';
-  if (body.includes(STAFF_MESSAGE_TAG)) {
-    body = body.replaceAll(STAFF_MESSAGE_TAG, '[ציטוט]');
-  }
+  const body = defuseCustomerText((r.body as string) || '');
   const type = r.type as string;
   if (!type || type === 'text') return body || '[הודעה ללא טקסט]';
   const label = MEDIA_TYPE_LABELS[type] ?? 'קובץ מצורף';
   return body ? `[הלקוח שלח ${label}] ${body}` : `[הלקוח שלח ${label}]`;
 }
 
-/** Bounded-recency history, mapped to AI SDK roles. Staff-authored outbound messages are
- *  narrated with `STAFF_MESSAGE_TAG`. Internal operator instructions (marked with internal_staff_)
- *  are placed in `user`-role so they prompt the model directly and avoid assistant message prefill
- *  errors. Outbound messages sent to the customer are placed in `assistant`-role. */
-function mapRecordToMessage(r: Record<string, unknown>): ModelMessage | null {
+/** A bot message stored with the staff tag (the model was talked into echoing it) is replayed without it. */
+function botBody(body: string): string {
+  const normalized = normalizeCustomerText(body);
+  return STAFF_TAG_LOOKALIKE.test(normalized)
+    ? quoteStaffTags(normalized)
+    : body;
+}
+
+interface HistoryLine {
+  role: 'user' | 'assistant';
+  speaker: 'customer' | 'bot' | 'staff';
+  text: string;
+}
+
+/** Bounded-recency history line. Staff-authored outbound messages are narrated with `STAFF_MESSAGE_TAG`;
+ *  internal operator instructions are left out (the turn context carries the one still pending). Outbound
+ *  messages sent to the customer are `assistant` lines. */
+function toHistoryLine(r: Record<string, unknown>): HistoryLine | null {
   const body = (r.body as string) || '';
-  if (r.direction === 'inbound') {
-    return {
-      role: 'user',
-      content: [{ type: 'text', text: describeInboundBody(r) }],
-    };
-  }
-  if (r.sender_type === 'ai_bot') {
-    return { role: 'assistant', content: [{ type: 'text', text: body }] };
-  }
-  if (r.sender_type === 'staff' && body) {
-    const isInternalInstruction =
-      (typeof r.whatsapp_message_id === 'string' &&
-        r.whatsapp_message_id.startsWith('internal_staff_')) ||
-      isVerifiedStaffInstruction(r);
-    if (isInternalInstruction) {
-      return null;
-    }
+  if (r.direction === 'inbound')
+    return { role: 'user', speaker: 'customer', text: describeInboundBody(r) };
+  if (r.sender_type === 'ai_bot')
+    return { role: 'assistant', speaker: 'bot', text: botBody(body) };
+  if (r.sender_type === 'staff' && body && !isVerifiedStaffInstruction(r))
     return {
       role: 'assistant',
-      content: [{ type: 'text', text: `${STAFF_MESSAGE_TAG} ${body}` }],
+      speaker: 'staff',
+      text: `${STAFF_MESSAGE_TAG} ${body}`,
     };
-  }
   return null;
+}
+
+/**
+ * One message per run of the same role (the API wants them alternating). Lines of one speaker are joined;
+ * a staff line and a bot line stay separate text blocks, so the staff tag never reaches over the bot's
+ * words that follow it.
+ */
+function mergeLines(lines: HistoryLine[]): ModelMessage[] {
+  const merged: Array<{
+    role: HistoryLine['role'];
+    blocks: Array<{ speaker: HistoryLine['speaker']; texts: string[] }>;
+  }> = [];
+  for (const line of lines) {
+    const last = merged.at(-1);
+    if (last?.role !== line.role) {
+      merged.push({
+        role: line.role,
+        blocks: [{ speaker: line.speaker, texts: [line.text] }],
+      });
+      continue;
+    }
+    const block = last.blocks.at(-1)!;
+    if (block.speaker === line.speaker) block.texts.push(line.text);
+    else last.blocks.push({ speaker: line.speaker, texts: [line.text] });
+  }
+  return merged.map(({ role, blocks }) => {
+    const content = blocks.map((b) => ({
+      type: 'text' as const,
+      text: b.texts.join('\n'),
+    }));
+    return role === 'user' ? { role, content } : { role, content };
+  });
 }
 
 const isBotReply = (r: Record<string, unknown>) =>
@@ -101,43 +165,30 @@ export function normalizeMessageOrder(
 }
 
 /** Chronological history mapped to AI SDK roles. Accepts an optional `lastProcessedId`
- *  to move a message sent while the bot was answering behind that answer, then coalesces consecutive same-role turns so the
+ *  to move a message sent while the bot was answering behind that answer, then merges consecutive same-role lines so the
  *  Anthropic API never sees adjacent messages with identical roles. */
 export function buildHistory(
   records: Array<Record<string, unknown>>,
   lastProcessedId?: string | null,
 ): ModelMessage[] {
-  const ordered = normalizeMessageOrder(records, lastProcessedId);
-  const mapped = ordered
-    .map(mapRecordToMessage)
-    .filter((m): m is ModelMessage => m !== null);
-  return coalesceHistory(mapped);
+  const lines = normalizeMessageOrder(records, lastProcessedId)
+    .map(toHistoryLine)
+    .filter((l): l is HistoryLine => l !== null);
+  return mergeLines(lines);
 }
 
 /** Enforces the LLM chat completion invariant: the messages array sent to generateText
  *  MUST end with a 'user' turn. If history ends with an 'assistant' message (e.g. after a
- *  staff outbound reply or when manually resumed without an instruction), Anthropic rejects
- *  the call with "This model does not support assistant message prefill. The conversation
- *  must end with a user message." Appending a system prompt directive satisfies the API
- *  contract and prompts the model to continue the conversation. */
+ *  staff outbound reply or a hand-back), Anthropic rejects the call with "This model does not
+ *  support assistant message prefill". A neutral system line satisfies the API contract; a
+ *  pending staff instruction travels in the turn context, never as text a customer could type. */
 export function ensureTrailingUserMessage(
   history: ModelMessage[],
-  activeStaffInstruction?: string | null,
 ): ModelMessage[] {
-  const cleanInstruction = activeStaffInstruction?.trim();
-  const directiveText = cleanInstruction
-    ? `[הוראת מפעיל מצוות הסטודיו: "${cleanInstruction}". פעל לפי הוראה זו מיידית מול הלקוח והפעל את הכלים הנדרשים.]`
-    : null;
-
   if (history.length === 0) {
     history.push({
       role: 'user',
-      content: [
-        {
-          type: 'text',
-          text: directiveText || '[הוראת מערכת: התחל שיחה מול הלקוח]',
-        },
-      ],
+      content: [{ type: 'text', text: '[הוראת מערכת: התחל שיחה מול הלקוח]' }],
     });
   } else if (history[history.length - 1]?.role === 'assistant') {
     history.push({
@@ -145,25 +196,10 @@ export function ensureTrailingUserMessage(
       content: [
         {
           type: 'text',
-          text:
-            directiveText ||
-            '[הוראת מערכת: המשך שיחה ומענה מול הלקוח בהתאם להקשר האחרון ולשלב הנוכחי]',
+          text: '[הוראת מערכת: המשך שיחה ומענה מול הלקוח בהתאם להקשר האחרון ולשלב הנוכחי]',
         },
       ],
     });
-  } else if (directiveText) {
-    const last = history[history.length - 1]!;
-    const currentText = Array.isArray(last.content)
-      ? (last.content as Array<{ type: 'text'; text: string }>)
-          .map((p) => p.text)
-          .join('\n')
-      : String(last.content);
-    last.content = [
-      {
-        type: 'text',
-        text: `${currentText}\n\n${directiveText}`,
-      },
-    ];
   }
   return history;
 }
