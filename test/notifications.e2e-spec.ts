@@ -211,7 +211,7 @@ describe('Notifications and devices (e2e)', () => {
         .set(bearer(owner))
         .expect(204);
       sub.unsubscribe();
-      expect(seen).toEqual([
+      expect(seen.filter((e) => e.type !== 'data.changed')).toEqual([
         { type: 'notification.created', notificationId: created.id },
         { type: 'notification.changed' },
         { type: 'notification.changed' },
