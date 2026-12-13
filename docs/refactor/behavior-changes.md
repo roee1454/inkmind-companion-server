@@ -27,6 +27,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-027 | A simulation endpoint (`/v1/simulation`) to test the bot with simulated customers: `SIMULATION_TOKEN`, sends to `+999…` numbers skipped | routes, env | proposed |
 | BC-028 | Reset buttons for test data on the development deployment: `GET /dev-tools`, `POST /dev-tools/reset` (conversations, customers, appointments, projects, payments), `DEV_TOOLS_ENABLED` | routes, env, errors | proposed |
 | BC-029 | Bot rework stages 2b to 4: FAQ in the cached prompt, deterministic rails, group bookings, a cheap model router | bot behavior, `collect_tattoo_info` input | approved |
+| BC-030 | The simulated customers as MCP tools (dev only) | MCP tools | approved |
 | BC-007 | Delete preview with explicit per-entity counts | internal | deferred |
 | BC-008 | Derive the conversation state instead of storing it | model | deferred, out of scope |
 | BC-009 | `openapi.json` lists paths and schemas in alphabetical order | `openapi.json` order only | approved (2026-11-24, paths; schemas added, see the entry) |
@@ -585,3 +586,13 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-030: Simulated customers as MCP tools
+
+**Problem.** A cloud session cannot reach the dev server over HTTP and has no `SIMULATION_TOKEN`, so it cannot test the bot live. It can reach the Inkmind MCP connector.
+
+**Change.** Three MCP tools wrap `SimulationService`: `simulate_customer_message`, `get_simulated_conversation`, `simulate_staff_confirm_booking`. They exist only where `SIMULATION_TOKEN` is set (dev) and only for owners and admins; numbers must be `+999…`, so nothing reaches a real phone. The WhatsApp webhook flow adds them through a global `McpToolRegistry` in `platform/mcp` (flows may not import each other); `registration.tools.ts` moved there.
+
+**Touches.** `platform/mcp`, `flows/mcp`, `flows/whatsapp-webhook/simulation`, `app.module.ts`.
+
+**Status:** approved; requested by the owner (2026-12-13).

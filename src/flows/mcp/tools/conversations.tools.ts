@@ -3,7 +3,10 @@ import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { messagesQuerySchema } from '../../../domain/conversations/conversations.dto.js';
 import { ConversationsService } from '../../../domain/conversations/conversations.service.js';
-import { defineTool, type McpToolSet } from '../registration.tools.js';
+import {
+  defineTool,
+  type McpToolSet,
+} from '../../../platform/mcp/registration.tools.js';
 
 /** The WhatsApp inbox, read only. Sending is a separate, approved step. */
 @Injectable()

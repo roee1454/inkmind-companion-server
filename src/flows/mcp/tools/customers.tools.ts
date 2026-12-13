@@ -4,7 +4,10 @@ import { z } from 'zod';
 import { CustomersService } from '../../../domain/customers/customers.service.js';
 import { customersQuerySchema } from '../../../domain/customers/customers.dto.js';
 import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
-import { defineTool, type McpToolSet } from '../registration.tools.js';
+import {
+  defineTool,
+  type McpToolSet,
+} from '../../../platform/mcp/registration.tools.js';
 
 @Injectable()
 export class CustomersTools implements McpToolSet {

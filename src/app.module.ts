@@ -6,6 +6,7 @@ import { AppConfigModule } from './platform/config/app-config.module.js';
 import { PrismaModule } from './platform/prisma/prisma.module.js';
 import { AppMailModule } from './platform/mail/app-mail.module.js';
 import { LinksModule } from './platform/links/links.module.js';
+import { McpToolsModule } from './platform/mcp/mcp-tools.module.js';
 import { GoogleSyncModule } from './flows/google-sync/google-sync.module.js';
 import { AppointmentsModule } from './domain/appointments/appointments.module.js';
 import { PaymentsModule } from './domain/payments/payments.module.js';
@@ -39,6 +40,7 @@ import { WellKnownModule } from './platform/well-known/well-known.module.js';
     AppConfigModule,
     PrismaModule,
     LinksModule,
+    McpToolsModule,
     AppMailModule,
     StorageModule,
     EventsModule,

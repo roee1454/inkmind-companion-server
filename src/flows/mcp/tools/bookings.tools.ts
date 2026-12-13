@@ -7,7 +7,10 @@ import { PaymentsService } from '../../../domain/payments/payments.service.js';
 import { openProjectsQuerySchema } from '../../../domain/projects/projects.dto.js';
 import { ProjectReadService } from '../../../domain/projects/project-read.service.js';
 import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
-import { defineTool, type McpToolSet } from '../registration.tools.js';
+import {
+  defineTool,
+  type McpToolSet,
+} from '../../../platform/mcp/registration.tools.js';
 
 /** Appointments, projects and what was paid for them. */
 @Injectable()

@@ -6,7 +6,10 @@ import { StudioSettingsService } from '../../../domain/settings/studio/studio-se
 import { StaffService } from '../../../domain/staff/staff.service.js';
 import { timeBlocksQuerySchema } from '../../../domain/time-blocks/time-blocks.dto.js';
 import { TimeBlocksService } from '../../../domain/time-blocks/time-blocks.service.js';
-import { defineTool, type McpToolSet } from '../registration.tools.js';
+import {
+  defineTool,
+  type McpToolSet,
+} from '../../../platform/mcp/registration.tools.js';
 
 /** The studio itself: who works there and when, what is closed, the studio settings. */
 @Injectable()

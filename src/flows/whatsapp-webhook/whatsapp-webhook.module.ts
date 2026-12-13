@@ -9,10 +9,11 @@ import { InboundMessageService } from './inbound-message.service.js';
 import { InboundRoutingService } from './inbound-routing.service.js';
 import { SimulationController } from './simulation/simulation.controller.js';
 import { SimulationService } from './simulation/simulation.service.js';
+import { SimulationTools } from './simulation/simulation.tools.js';
 import { SimulationTokenGuard } from './simulation/simulation-token.guard.js';
 import { WhatsAppWebhookController } from './whatsapp-webhook.controller.js';
 
-/** Meta's webhook: signature, parsing, media, routing a message to its conversation; and the simulated customers that use the same path. */
+/** Meta's webhook: signature, parsing, media, routing a message to its conversation; and the simulated customers that use the same path (over HTTP and as MCP tools). */
 @Module({
   imports: [
     AppointmentsModule,
@@ -28,6 +29,7 @@ import { WhatsAppWebhookController } from './whatsapp-webhook.controller.js';
     InboundRoutingService,
     SimulationService,
     SimulationTokenGuard,
+    SimulationTools,
   ],
 })
 export class WhatsAppWebhookModule {}
