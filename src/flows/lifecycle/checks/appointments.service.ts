@@ -12,9 +12,17 @@ import {
   dispatchMessage,
 } from '../lifecycle-run.rules.js';
 import { ActiveAppointmentService } from '../../../domain/appointments/active-appointment.service.js';
+import { conversationLink } from '../../../domain/notifications/notifications.rules.js';
+import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
+import { SettingsService } from '../../../domain/settings/settings.service.js';
+import {
+  HOLD_EXPIRY_HOURS,
+  holdExpired,
+  holdExpiredNotice,
+} from '../lifecycle.rules.js';
+import { whenOf } from '../messages/messages.rules.js';
 
 const HOUR_MS = 60 * 60 * 1000;
-export const STALE_PENDING_HOURS = 48;
 
 /** Every step of a booking flow that waits on its hold, the health notice included. */
 const RELEASABLE_STATES: ConversationState[] = [
@@ -42,6 +50,8 @@ export class LifecycleAppointmentsService {
     private readonly active: ActiveAppointmentService,
     private readonly advance: ConversationAdvanceService,
     private readonly machine: ConversationStateService,
+    private readonly settings: SettingsService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** A gentle nudge, once, 20 to 23.5 hours after the customer stopped answering mid-funnel (inside Meta's 24 h window). */
@@ -140,20 +150,54 @@ export class LifecycleAppointmentsService {
   }
 
   /**
-   * A pending appointment still pending 48 hours after it was created stops holding its slot, and a
-   * conversation stuck waiting on it goes back to collecting info.
+   * A quoted hold the customer has not paid for 48 hours after the quote stops holding its slot (see
+   * `holdExpired`). Staff are told, and a conversation waiting on that hold and no other goes back to
+   * collecting info.
    */
   async stalePending(now: Date, options: LifecycleRunOptions): Promise<number> {
-    const stale = await this.prisma.appointment.findMany({
+    const candidates = await this.prisma.appointment.findMany({
       where: {
         status: 'pending',
-        createdAt: {
-          lt: new Date(now.getTime() - STALE_PENDING_HOURS * HOUR_MS),
+        quotedAt: {
+          lte: new Date(now.getTime() - HOLD_EXPIRY_HOURS * HOUR_MS),
         },
       },
-      orderBy: { createdAt: 'asc' },
+      include: {
+        customer: { select: { name: true } },
+        staff: { select: { name: true } },
+        payments: {
+          where: {
+            kind: 'deposit',
+            status: { in: ['pending_verification', 'verified'] },
+          },
+          select: { id: true },
+        },
+      },
+      orderBy: { quotedAt: 'asc' },
     });
-    for (const apt of stale) {
+    if (candidates.length === 0) return 0;
+    const { timezone } = await this.settings.get();
+    let count = 0;
+    for (const apt of candidates) {
+      const conv = await this.prisma.conversation.findUnique({
+        where: { customerId: apt.customerId },
+      });
+      const aboutThis =
+        !!conv &&
+        (conv.currentAppointmentId === null ||
+          conv.currentAppointmentId === apt.id);
+      const expired = holdExpired(
+        {
+          quotedAt: apt.quotedAt,
+          hasDeposit: apt.payments.length > 0,
+          receiptPending:
+            Boolean(apt.paymentReceiptUrl) ||
+            (aboutThis && conv.staffCallReason === 'receipt_verification'),
+        },
+        now,
+      );
+      if (!expired) continue;
+      count++;
       await effect(
         options,
         { kind: 'cancel_stale_pending', appointmentId: apt.id },
@@ -164,10 +208,34 @@ export class LifecycleAppointmentsService {
             cancelledBy: 'system',
           }),
       );
-      const conv = await this.prisma.conversation.findUnique({
-        where: { customerId: apt.customerId },
+      const notice = holdExpiredNotice({
+        customerName: apt.customer.name,
+        kind: apt.kind,
+        when: whenOf(apt.startTime, timezone),
+        staffName: apt.staff?.name ?? null,
       });
-      if (!conv || !RELEASABLE_STATES.includes(conv.state)) continue;
+      await effect(
+        options,
+        { kind: 'notify_hold_expired', appointmentId: apt.id },
+        () =>
+          this.notifications
+            .create({
+              ...notice,
+              type: 'warning',
+              link: conv ? conversationLink(conv.id) : '/calendar',
+            })
+            .catch(() => null),
+      );
+      if (!conv || !aboutThis || !RELEASABLE_STATES.includes(conv.state))
+        continue;
+      const otherHolds = await this.prisma.appointment.count({
+        where: {
+          customerId: apt.customerId,
+          status: 'pending',
+          id: { not: apt.id },
+        },
+      });
+      if (otherHolds > 0) continue;
       const reason = 'stale_pending_appointment_expired_48h';
       await effect(
         options,
@@ -183,6 +251,6 @@ export class LifecycleAppointmentsService {
             .catch(() => null),
       );
     }
-    return stale.length;
+    return count;
   }
 }

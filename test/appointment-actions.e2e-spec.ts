@@ -95,6 +95,14 @@ describe('Appointment actions (e2e)', () => {
         where: { id: appointment.id },
       }),
     ).toMatchObject({ priceMin: 800, priceMax: 1200, depositAmount: 200 });
+    // The hold's 48-hour expiry counts from the quote, not from the hold.
+    expect(
+      (
+        await t.prisma.appointment.findUniqueOrThrow({
+          where: { id: appointment.id },
+        })
+      ).quotedAt,
+    ).not.toBeNull();
     expect(t.whatsapp.sentText.length).toBeGreaterThanOrEqual(1);
     expect(t.whatsapp.sentText.map((m) => m.body).join(' ')).toContain('800');
     const after = await t.prisma.project.findUniqueOrThrow({
@@ -188,12 +196,10 @@ describe('Appointment actions (e2e)', () => {
     const nothingHappened = async (appointmentId: string) => {
       expect(t.whatsapp.sentText).toHaveLength(0);
       expect(
-        (
-          await t.prisma.appointment.findUniqueOrThrow({
-            where: { id: appointmentId },
-          })
-        ).priceMin,
-      ).toBeNull();
+        await t.prisma.appointment.findUniqueOrThrow({
+          where: { id: appointmentId },
+        }),
+      ).toMatchObject({ priceMin: null, quotedAt: null });
     };
 
     it('when the 24-hour window is closed', async () => {

@@ -131,3 +131,39 @@ export function staffDigestDue(
   if (hour < STAFF_DIGEST_HOUR) return false;
   return !lastSentAt || day(new Date(lastSentAt)) !== day(now);
 }
+
+/** How long a quoted hold waits for its deposit. */
+export const HOLD_EXPIRY_HOURS = 48;
+
+/**
+ * A hold stops holding its slot when the customer has not paid 48 hours after staff sent the quote.
+ * The clock never runs while staff are still pricing, and a hold with a deposit in the ledger or a
+ * receipt waiting for staff to check never expires by itself: that is staff's call.
+ */
+export function holdExpired(
+  hold: { quotedAt: Date | null; hasDeposit: boolean; receiptPending: boolean },
+  now: Date,
+): boolean {
+  if (!hold.quotedAt || hold.hasDeposit || hold.receiptPending) return false;
+  return now.getTime() - hold.quotedAt.getTime() >= HOLD_EXPIRY_HOURS * HOUR_MS;
+}
+
+/** What staff read when a hold expired: whose, what and when, and that the customer was not told. */
+export function holdExpiredNotice(input: {
+  customerName: string | null;
+  kind: 'consultation' | 'session' | 'touch_up';
+  when: { dayName: string; dateStr: string; timeStr: string };
+  staffName: string | null;
+}): { title: string; message: string } {
+  const what =
+    input.kind === 'consultation'
+      ? 'לפגישת סקיצה'
+      : input.kind === 'touch_up'
+        ? "לטאץ'-אפ"
+        : 'לקעקוע';
+  const artist = input.staffName ? ` אצל ${input.staffName}` : '';
+  return {
+    title: 'החזקה פגה: לא התקבלה מקדמה',
+    message: `ההחזקה של ${input.customerName || 'לקוח'} ${what} ביום ${input.when.dayName} ${input.when.dateStr} בשעה ${input.when.timeStr}${artist} בוטלה: עברו ${HOLD_EXPIRY_HOURS} שעות מהצעת המחיר בלי מקדמה, והמשבצת התפנתה. ללקוח לא נשלחה הודעה.`,
+  };
+}

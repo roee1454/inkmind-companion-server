@@ -489,19 +489,27 @@ describe('Lifecycle (e2e)', () => {
       expect((await reload(convB.id)).state).toBe('PROJECT_IN_PROGRESS');
     });
 
-    const hold = async (state: ConversationState) => {
-      const customer = await makeCustomer(t);
+    const hold = async (
+      state: ConversationState,
+      extra: Parameters<typeof makeAppointment>[2] = {},
+    ) => {
+      const customer = await makeCustomer(t, { name: 'דנה' });
       const pending = await makeAppointment(t, customer.id, {
         staffId: owner.staff.id,
         status: 'pending',
         startTime: hoursFromNow(200),
-        createdAt: hoursFromNow(-49),
+        createdAt: hoursFromNow(-100),
+        depositAmount: 300,
+        quotedAt: hoursFromNow(-49),
+        ...extra,
       });
       const conv = await conversationIn(state, customer.id);
-      return { pending, conv };
+      return { customer, pending, conv };
     };
+    const statusOf = async (id: string) =>
+      (await t.prisma.appointment.findUniqueOrThrow({ where: { id } })).status;
 
-    it('releases a pending appointment older than 48 hours and sends its conversation back to collecting info', async () => {
+    it('releases a hold unpaid 48 hours after its quote and sends its conversation back to collecting info', async () => {
       const { pending, conv } = await hold('AWAIT_PAYMENT');
       const plan = (await dry(new Date())).plan;
       expect(plan).toEqual(
@@ -536,7 +544,8 @@ describe('Lifecycle (e2e)', () => {
       const young = await makeAppointment(t, (await makeCustomer(t)).id, {
         status: 'pending',
         startTime: hoursFromNow(200),
-        createdAt: hoursFromNow(-47),
+        createdAt: hoursFromNow(-100),
+        quotedAt: hoursFromNow(-47),
       });
       const plan = (await dry(new Date())).plan;
       expect(
@@ -547,6 +556,74 @@ describe('Lifecycle (e2e)', () => {
       ).toBe(false);
       await lifecycle.tick(new Date());
       expect((await reload(conv.id)).state).toBe('COLLECTING_INFO');
+    });
+
+    it('tells staff which hold expired, and that the customer was not told', async () => {
+      const { conv } = await hold('AWAIT_PAYMENT');
+      await lifecycle.tick(new Date());
+      const notice = await t.prisma.notification.findFirstOrThrow({
+        where: { title: 'החזקה פגה: לא התקבלה מקדמה' },
+      });
+      expect(notice).toMatchObject({
+        type: 'warning',
+        link: `/conversations/${conv.id}`,
+      });
+      expect(notice.message).toContain('ההחזקה של דנה לקעקוע');
+      expect(notice.message).toContain('ללקוח לא נשלחה הודעה');
+    });
+
+    it('counts from the quote: a hold priced late, or not priced yet, keeps its slot', async () => {
+      const { pending: pricedLate } = await hold('AWAIT_PAYMENT', {
+        quotedAt: hoursFromNow(-10),
+      });
+      const { pending: unpriced, conv } = await hold('AWAIT_PRICE_OFFER', {
+        depositAmount: null,
+        quotedAt: null,
+      });
+      expect((await lifecycle.tick(new Date())).stalePendingCancelled).toBe(0);
+      expect(await statusOf(pricedLate.id)).toBe('pending');
+      expect(await statusOf(unpriced.id)).toBe('pending');
+      expect((await reload(conv.id)).state).toBe('AWAIT_PRICE_OFFER');
+    });
+
+    it('never expires a hold whose deposit is in the ledger or whose receipt waits for staff', async () => {
+      const { pending: paid } = await hold('AWAIT_PAYMENT');
+      await t.prisma.payment.create({
+        data: {
+          projectId: paid.projectId,
+          appointmentId: paid.id,
+          kind: 'deposit',
+          method: 'bit',
+          amount: 300,
+          status: 'verified',
+        },
+      });
+      const { pending: receipt, conv } = await hold('AWAIT_PAYMENT', {
+        paymentReceiptUrl: '/v1/messages/m1/media',
+      });
+      expect((await lifecycle.tick(new Date())).stalePendingCancelled).toBe(0);
+      expect(await statusOf(paid.id)).toBe('pending');
+      expect(await statusOf(receipt.id)).toBe('pending');
+      expect((await reload(conv.id)).state).toBe('AWAIT_PAYMENT');
+    });
+
+    it('leaves the conversation alone when it is about another booking', async () => {
+      const { customer, pending, conv } = await hold('AWAIT_PAYMENT');
+      const other = await makeAppointment(t, customer.id, {
+        staffId: owner.staff.id,
+        status: 'pending',
+        startTime: hoursFromNow(300),
+        depositAmount: 300,
+        quotedAt: hoursFromNow(-1),
+      });
+      await t.prisma.conversation.update({
+        where: { id: conv.id },
+        data: { currentAppointmentId: other.id },
+      });
+      await lifecycle.tick(new Date());
+      expect(await statusOf(pending.id)).toBe('cancelled');
+      expect(await statusOf(other.id)).toBe('pending');
+      expect((await reload(conv.id)).state).toBe('AWAIT_PAYMENT');
     });
   });
 

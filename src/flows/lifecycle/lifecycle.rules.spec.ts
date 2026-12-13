@@ -3,6 +3,8 @@ import {
   consultationFollowupDue,
   feedbackDue,
   healingCheckDue,
+  holdExpired,
+  holdExpiredNotice,
   staffDigestDue,
   staleProjectLost,
 } from './lifecycle.rules.js';
@@ -136,5 +138,44 @@ describe('triggers', () => {
     expect(withTriggerSent(null, 'feedback', 't')).toEqual([
       { trigger: 'feedback', sent_at: 't' },
     ]);
+  });
+});
+
+describe('holdExpired', () => {
+  const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000);
+  const hold = (quotedHoursAgo: number | null, extra = {}) => ({
+    quotedAt: quotedHoursAgo === null ? null : hoursAgo(quotedHoursAgo),
+    hasDeposit: false,
+    receiptPending: false,
+    ...extra,
+  });
+
+  it('counts 48 hours from the quote, not from the hold', () => {
+    expect(holdExpired(hold(49), now)).toBe(true);
+    expect(holdExpired(hold(47), now)).toBe(false);
+  });
+
+  it('never expires a hold staff have not priced yet', () => {
+    expect(holdExpired(hold(null), now)).toBe(false);
+  });
+
+  it('never expires a hold with a deposit or a receipt waiting for staff', () => {
+    expect(holdExpired(hold(100, { hasDeposit: true }), now)).toBe(false);
+    expect(holdExpired(hold(100, { receiptPending: true }), now)).toBe(false);
+  });
+});
+
+describe('holdExpiredNotice', () => {
+  it('says whose hold, what, when, and that the customer was not told', () => {
+    const { message } = holdExpiredNotice({
+      customerName: 'דנה',
+      kind: 'session',
+      when: { dayName: 'שלישי', dateStr: '15.12.2026', timeStr: '12:00' },
+      staffName: 'רועי',
+    });
+    expect(message).toContain(
+      'ההחזקה של דנה לקעקוע ביום שלישי 15.12.2026 בשעה 12:00 אצל רועי בוטלה',
+    );
+    expect(message).toContain('ללקוח לא נשלחה הודעה');
   });
 });

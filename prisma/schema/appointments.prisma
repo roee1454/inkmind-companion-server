@@ -53,6 +53,8 @@ model Appointment {
   finalPrice               Int?
   chargeWaived             Boolean            @default(false)
   depositAmount            Int?
+  /// When staff last sent the price quote: an unpaid hold expires counting from here, never from its creation.
+  quotedAt                 DateTime?          @db.Timestamptz
   paymentReceiptUrl        String?
   googleEventId            String?
   googleSyncStatus         GoogleSyncStatus?
