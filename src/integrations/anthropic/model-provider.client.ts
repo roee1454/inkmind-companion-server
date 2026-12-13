@@ -2,6 +2,7 @@ import { createAnthropic } from '@ai-sdk/anthropic';
 import type { LanguageModel } from 'ai';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ROUTER_AI_MODEL } from './defaults.js';
 import type { Env } from '../../platform/config/env.schema.js';
 
 /**
@@ -13,6 +14,11 @@ export class ModelProvider {
   private provider: ReturnType<typeof createAnthropic> | null = null;
 
   constructor(private readonly config: ConfigService<Env, true>) {}
+
+  /** The cheap classifier model; a method of its own so a test can script it apart from the answering model. */
+  router(): LanguageModel {
+    return this.instance(ROUTER_AI_MODEL);
+  }
 
   instance(model: string): LanguageModel {
     this.provider ??= createAnthropic({

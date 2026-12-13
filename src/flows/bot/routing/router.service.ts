@@ -42,7 +42,7 @@ export class BotRouter {
     if (forced) return this.complex(forced, 0);
     try {
       const result = await generateText({
-        model: this.models.instance(ROUTER_AI_MODEL),
+        model: this.models.router(),
         system: ROUTER_SYSTEM_PROMPT,
         prompt: buildRouterInput(input.messages, input.state),
         maxOutputTokens: 8,

@@ -450,9 +450,7 @@ describe('Conversations (e2e)', () => {
       const { body } = await get(
         `/conversations/${conversation.id}/messages`,
       ).expect(200);
-      const byId = new Map(
-        body.messages.map((m: { id: string }) => [m.id, m]),
-      );
+      const byId = new Map(body.messages.map((m: { id: string }) => [m.id, m]));
       expect(byId.get(sent.id)).toMatchObject({
         senderStaffId: owner.staff.id,
         senderStaffName: owner.staff.name,

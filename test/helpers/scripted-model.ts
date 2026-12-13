@@ -1,6 +1,5 @@
 import { MockLanguageModelV4 } from 'ai/test';
 import type { LanguageModel } from 'ai';
-import { ROUTER_AI_MODEL } from '../../src/integrations/anthropic/defaults.js';
 
 export type ScriptStep =
   | { text: string }
@@ -54,17 +53,17 @@ export class ScriptedModels {
   /** What the cheap router model answers in tests: `complex`, so the scripted main model does the turn. */
   routerAnswer: 'simple' | 'complex' = 'complex';
 
-  instance = (modelId?: string): LanguageModel => {
-    if (modelId === ROUTER_AI_MODEL) {
-      return new MockLanguageModelV4({
-        doGenerate: async () => ({
-          content: [{ type: 'text' as const, text: this.routerAnswer }],
-          finishReason: { unified: 'stop' as const, raw: undefined },
-          usage: usage(),
-          warnings: [],
-        }),
-      });
-    }
+  router = (): LanguageModel =>
+    new MockLanguageModelV4({
+      doGenerate: async () => ({
+        content: [{ type: 'text' as const, text: this.routerAnswer }],
+        finishReason: { unified: 'stop' as const, raw: undefined },
+        usage: usage(),
+        warnings: [],
+      }),
+    });
+
+  instance = (): LanguageModel => {
     if (!this.model) throw new Error('no model script set for this test');
     return this.model;
   };

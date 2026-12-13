@@ -96,6 +96,77 @@ describe('Bot turn (e2e, scripted model)', () => {
     });
   });
 
+  it('a cover-up request gets the consultation message and staff, with no price and no model call', async () => {
+    const { customer, conversation } = await waiting(
+      { state: 'COLLECTING_INFO' },
+      'אני רוצה קאבר על קעקוע ישן שיש לי על הכתף',
+    );
+    t.models.script({ text: 'זה יעלה ₪1,000' });
+
+    await bot.run(conversation.id, customer.id);
+
+    expect(t.models.calls).toHaveLength(0);
+    expect(t.whatsapp.sentText).toHaveLength(1);
+    expect(t.whatsapp.sentText[0].body).toContain('פגישת ייעוץ');
+    expect(await reload(conversation.id)).toMatchObject({
+      status: 'escalated',
+      staffCallReason: 'consultation_alert',
+    });
+  });
+
+  it('a picture while the deposit is awaited goes to staff for verification', async () => {
+    const customer = await makeCustomer(t, { name: 'דנה' });
+    const conversation = await makeConversation(t, customer.id, {
+      status: 'bot_active',
+      state: 'AWAIT_PAYMENT',
+    });
+    await makeMessage(t, conversation.id, {
+      direction: 'inbound',
+      senderType: 'customer',
+      type: 'image',
+      body: '',
+    });
+    t.models.script({ text: 'לא אמור להישלח' });
+
+    await bot.run(conversation.id, customer.id);
+
+    expect(t.models.calls).toHaveLength(0);
+    expect(await reload(conversation.id)).toMatchObject({
+      status: 'escalated',
+      staffCallReason: 'receipt_verification',
+    });
+  });
+
+  it('a reply that decides the deposit is replaced, because only staff decide that', async () => {
+    const { customer, conversation } = await waiting(
+      { state: 'AWAITING_APPOINTMENT' },
+      'אני רוצה לבטל, מה עם המקדמה?',
+    );
+    t.models.script({ text: 'המקדמה לא תוחזר במקרה כזה' });
+
+    await bot.run(conversation.id, customer.id);
+
+    expect(t.whatsapp.sentText).toHaveLength(1);
+    expect(t.whatsapp.sentText[0].body).not.toContain('לא תוחזר');
+    expect(t.whatsapp.sentText[0].body).toContain('צוות הסטודיו');
+  });
+
+  it('a thank-you in a resting state is routed to the cheap model, a booking question is not', async () => {
+    t.models.routerAnswer = 'simple';
+    const { customer, conversation } = await waiting(
+      { state: 'AWAITING_APPOINTMENT' },
+      'תודה רבה!',
+    );
+    t.models.script({ text: 'בשמחה!' });
+    await bot.run(conversation.id, customer.id);
+    expect(t.whatsapp.sentText.at(-1)?.body).toBe('בשמחה!');
+    // Collecting a booking never reaches the classifier: the strong model answers.
+    const second = await waiting({ state: 'COLLECTING_INFO' }, 'כן');
+    t.models.script({ text: 'מעולה' });
+    await bot.run(second.conversation.id, second.customer.id);
+    expect(t.whatsapp.sentText.at(-1)?.body).toBe('מעולה');
+  });
+
   it('a customer who writes while waiting for staff is told once that the message arrived', async () => {
     const { customer, conversation } = await waiting(
       { status: 'escalated', staffCallReason: 'cancel_request' },
