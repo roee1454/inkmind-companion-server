@@ -141,7 +141,7 @@ export function buildSupportTools(ctx: ToolFactoryContext) {
         await notifyStaff('הבוט ביקש עזרה מהצוות', details);
         const { sent } = await sendDeterministicMessage(
           ctx,
-          DETERMINISTIC_TEMPLATES.staffEscalated(),
+          DETERMINISTIC_TEMPLATES.staffEscalated(ctx.customerLanguage),
         );
         return {
           status: 'success',

@@ -58,6 +58,22 @@ export interface HealthDeclarationTemplateParams {
   formUrl: string;
 }
 
+/** The bot talks Hebrew and English only. */
+export type CustomerLanguage = 'he' | 'en';
+
+/**
+ * The language of the customer's latest messages: Hebrew when any of them has Hebrew letters,
+ * English when they only have Latin letters, Hebrew when there is nothing to tell (the studio's language).
+ */
+export function detectCustomerLanguage(
+  texts: readonly string[],
+): CustomerLanguage {
+  const joined = texts.join(' ');
+  if (/[\u0590-\u05FF]/.test(joined)) return 'he';
+  if (/[A-Za-z]/.test(joined)) return 'en';
+  return 'he';
+}
+
 export const DETERMINISTIC_TEMPLATES = {
   artistsList: ({ artists }: ArtistsListTemplateParams): string => {
     const lines = artists.map((a) => {
@@ -73,8 +89,19 @@ export const DETERMINISTIC_TEMPLATES = {
     return `📝 הצהרת בריאות:\nלפני שנוכל לשריין את התור במערכת, יש למלא הצהרת בריאות קצרה ומאובטחת בקישור הבא:\n${formUrl}\n\nמיד עם מילוי הטופס נמשיך לסגירת התור ביומן! 🙌`;
   },
 
-  staffEscalated: (): string => {
+  staffEscalated: (language: CustomerLanguage = 'he'): string => {
+    if (language === 'en') {
+      return 'I have passed this to the studio team. One of the artists or the studio manager will get back to you here as soon as possible! 🙏';
+    }
     return 'העברתי את השיחה לבדיקת צוות הסטודיו. אחד המקעקעים או מנהל הסטודיו יחזור אליך כאן בהקדם האפשרי! 🙏';
+  },
+
+  /** Sent when the bot could not answer at all: the customer must never be left without a reply. */
+  botUnavailable: (language: CustomerLanguage = 'he'): string => {
+    if (language === 'en') {
+      return 'Thanks for your message! I could not process it right now, so I passed it to the studio team. They will get back to you here soon. 🙏';
+    }
+    return 'תודה על ההודעה! לא הצלחתי לטפל בה כרגע, אז העברתי אותה לצוות הסטודיו והם יחזרו אליך כאן בקרוב. 🙏';
   },
 
   sketchHeld: ({

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DETERMINISTIC_TEMPLATES,
+  detectCustomerLanguage,
   STUDIO_LOCATION_TEXT,
 } from './customer-text.rules.js';
 
@@ -53,6 +54,25 @@ describe('DETERMINISTIC_TEMPLATES', () => {
       expect(output).toContain(
         'אחד המקעקעים או מנהל הסטודיו יחזור אליך כאן בהקדם האפשרי! 🙏',
       );
+    });
+  });
+
+  describe('language', () => {
+    it('detects Hebrew, English, and defaults to Hebrew', () => {
+      expect(detectCustomerLanguage(['hi', 'שלום'])).toBe('he');
+      expect(detectCustomerLanguage(['hello, I want a tattoo'])).toBe('en');
+      expect(detectCustomerLanguage(['👍', '12:30'])).toBe('he');
+      expect(detectCustomerLanguage([])).toBe('he');
+    });
+
+    it('has English handover and unavailable messages', () => {
+      expect(DETERMINISTIC_TEMPLATES.staffEscalated('en')).toContain(
+        'studio team',
+      );
+      expect(DETERMINISTIC_TEMPLATES.botUnavailable('en')).toContain(
+        'studio team',
+      );
+      expect(DETERMINISTIC_TEMPLATES.botUnavailable()).toContain('הסטודיו');
     });
   });
 

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { generateText, stepCountIs } from 'ai';
 import {
+  SYSTEM_AI_EFFORT,
   SYSTEM_AI_MAX_TOKENS,
   SYSTEM_AI_MODEL,
 } from '../../../integrations/anthropic/defaults.js';
@@ -21,6 +22,10 @@ export interface BotGenerationResult {
   steps: number;
   inputTokens: number | undefined;
   outputTokens: number | undefined;
+  cacheReadTokens: number | undefined;
+  cacheWriteTokens: number | undefined;
+  /** One `in/cached/written/out` entry per step, to see where the cache breaks inside a turn. */
+  stepUsage: string;
 }
 
 /** Lets the model answer one turn: the prompt, the tools it may call at each step, and when to stop. */
@@ -70,6 +75,8 @@ export class BotGeneration {
           ) as Array<keyof typeof tools>,
         };
       },
+      // Thinking tokens are billed as output; chat does not need the API default depth.
+      providerOptions: { anthropic: { effort: SYSTEM_AI_EFFORT } },
       abortSignal: input.signal,
       ...buildGenerationParams(SYSTEM_AI_MODEL, {
         temperature: 0,
@@ -79,8 +86,16 @@ export class BotGeneration {
     return {
       text: result.text,
       steps: result.steps.length,
-      inputTokens: result.usage.inputTokens,
-      outputTokens: result.usage.outputTokens,
+      inputTokens: result.totalUsage.inputTokens,
+      outputTokens: result.totalUsage.outputTokens,
+      cacheReadTokens: result.totalUsage.inputTokenDetails.cacheReadTokens,
+      cacheWriteTokens: result.totalUsage.inputTokenDetails.cacheWriteTokens,
+      stepUsage: result.steps
+        .map(
+          (s) =>
+            `${s.usage.inputTokens ?? '?'}/${s.usage.inputTokenDetails.cacheReadTokens ?? '?'}/${s.usage.inputTokenDetails.cacheWriteTokens ?? '?'}/${s.usage.outputTokens ?? '?'}`,
+        )
+        .join(','),
     };
   }
 }

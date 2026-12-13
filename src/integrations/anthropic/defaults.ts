@@ -43,3 +43,9 @@ export const SYSTEM_AI_MODEL: AnthropicSonnetModel = 'claude-sonnet-5-5';
  * Set to null (default) to allow full native output, or a number for testing/benchmarks.
  */
 export const SYSTEM_AI_MAX_TOKENS: number | null = null;
+
+/**
+ * Thinking depth for the bot. Chat turns do not need the API default (`high` on Sonnet); lower it
+ * to `low` only after the simulations show no loss.
+ */
+export const SYSTEM_AI_EFFORT: 'low' | 'medium' | 'high' = 'medium';

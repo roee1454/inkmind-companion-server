@@ -23,6 +23,11 @@ import {
   classifyBotTurnError,
 } from '../delivery/escalator.service.js';
 import { toConversationFacts } from '../generation/fact-guards.rules.js';
+import {
+  DETERMINISTIC_TEMPLATES,
+  detectCustomerLanguage,
+} from '../../../domain/whatsapp/customer-text.rules.js';
+import type { CustomerLanguage } from '../../../domain/whatsapp/customer-text.rules.js';
 import { ProjectPromptContextLoader } from './project-prompt-context.loader.js';
 
 /**
@@ -53,10 +58,13 @@ export class BotTurnService {
     // A fresh controller lets a new inbound message cancel this turn mid-flight.
     const controller = this.registry.register(conversationId);
     const t0 = Date.now();
+    let languageForError: CustomerLanguage = 'he';
+    let customerPhoneForError: string | undefined;
     try {
       const data = await this.loader.load(conversationId, customerId);
       const tLoaded = Date.now();
       const { settings, conversation, customer } = data;
+      customerPhoneForError = customer.phone || undefined;
 
       if (!settings.aiEngine.enabled) return;
       if (!BOT_TURN_STATUSES.has(conversation.status)) return;
@@ -88,9 +96,17 @@ export class BotTurnService {
         now,
       });
 
+      const customerLanguage = detectCustomerLanguage(
+        messages
+          .filter((m) => m.direction === 'inbound' && m.type === 'text')
+          .slice(-3)
+          .map((m) => m.body ?? ''),
+      );
+      languageForError = customerLanguage;
       const toolsCtx: BotToolsContext = {
         conversationId,
         customerId,
+        customerLanguage,
         runtimeConfig: settings,
         conversationState: prompt.state,
         conversationStatus: conversation.status,
@@ -110,7 +126,7 @@ export class BotTurnService {
 
       const tGenerated = Date.now();
       this.logger.log(
-        `agent-timing conv=${conversationId} state=${prompt.state} model=${SYSTEM_AI_MODEL} load=${tLoaded - t0}ms generate=${tGenerated - tLoaded}ms steps=${result.steps} in=${result.inputTokens ?? '?'} out=${result.outputTokens ?? '?'}`,
+        `agent-timing conv=${conversationId} state=${prompt.state} model=${SYSTEM_AI_MODEL} load=${tLoaded - t0}ms generate=${tGenerated - tLoaded}ms steps=${result.steps} in=${result.inputTokens ?? '?'} cached=${result.cacheReadTokens ?? '?'} written=${result.cacheWriteTokens ?? '?'} out=${result.outputTokens ?? '?'} perStep=${result.stepUsage}`,
       );
 
       let replyText = cleanBotPunctuation(result.text);
@@ -150,12 +166,33 @@ export class BotTurnService {
       }
       const message = error instanceof Error ? error.message : String(error);
       const { reason, title } = classifyBotTurnError(error);
+      this.logger.error(
+        `bot turn failed conv=${conversationId} reason=${reason}: ${message}`,
+        error instanceof Error ? error.stack : undefined,
+      );
       await this.escalator.escalate(
         conversationId,
         reason,
         title,
         `שגיאה בעיבוד הודעת הבוט: ${message}`,
       );
+      // The customer must never be left without a reply, even when the model or the database failed.
+      if (customerPhoneForError) {
+        await this.delivery
+          .sendNotice({
+            conversationId,
+            to: customerPhoneForError,
+            text: DETERMINISTIC_TEMPLATES.botUnavailable(languageForError),
+            waClient: this.gateway.isConfigured()
+              ? this.gateway.client()
+              : undefined,
+          })
+          .catch((sendError: unknown) =>
+            this.logger.error(
+              `fallback notice failed conv=${conversationId}: ${String(sendError)}`,
+            ),
+          );
+      }
     } finally {
       this.registry.release(conversationId, controller);
     }

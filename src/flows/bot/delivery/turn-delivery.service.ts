@@ -15,6 +15,31 @@ export class BotTurnDelivery {
     private readonly messages: MessagesService,
   ) {}
 
+  /** Sends a text that does not answer a particular message (a failure notice), stored like any bot message. */
+  async sendNotice(input: {
+    conversationId: string;
+    to: string;
+    text: string;
+    waClient: WhatsAppClient | undefined;
+  }): Promise<void> {
+    if (!input.waClient) return;
+    const { wamid } = await input.waClient.sendText({
+      to: input.to,
+      body: input.text,
+    });
+    await this.messages.record({
+      conversationId: input.conversationId,
+      whatsappMessageId: wamid,
+      direction: 'outbound',
+      senderType: 'ai_bot',
+      type: 'text',
+      body: input.text,
+      status: 'sent',
+      seen: true,
+      timestamp: new Date(),
+    });
+  }
+
   /** Sends `text`, stores it and marks the inbound message answered. False when the reply was dropped. */
   async send(input: {
     conversationId: string;
