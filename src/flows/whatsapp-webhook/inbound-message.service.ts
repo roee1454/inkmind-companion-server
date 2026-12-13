@@ -127,12 +127,7 @@ export class InboundMessageService {
     if (!created) return;
 
     if (message.mediaKey) {
-      await this.media.linkToAppointment(
-        message.id,
-        customer.id,
-        conversation,
-        mediaCategory,
-      );
+      await this.media.linkToAppointment(message, customer.id, conversation);
     }
 
     await this.conversations.setWhatsappWindow(

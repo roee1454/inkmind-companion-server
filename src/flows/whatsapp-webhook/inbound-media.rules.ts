@@ -11,15 +11,39 @@ export function determineMediaCategory(
   caption?: string,
 ): 'inspiration' | 'verification' | null {
   if (type === 'text') return null;
-  const looksLikeReceipt =
-    type === 'document' ||
-    /קבלה|אסמכתא|אסמכתה|שילמתי|העברתי|תשלום|ביט|bit|paybox|פייבוקס/i.test(
-      caption ?? '',
-    );
+  const looksLikeReceipt = type === 'document' || isReceiptCaption(caption);
   if (looksLikeReceipt || (state || 'NEW') === 'AWAIT_PAYMENT') {
     return 'verification';
   }
   return 'inspiration';
+}
+
+function isReceiptCaption(caption?: string | null): boolean {
+  return /קבלה|אסמכתא|אסמכתה|שילמתי|העברתי|תשלום|ביט|bit|paybox|פייבוקס/i.test(
+    caption ?? '',
+  );
+}
+
+export type MediaFilingTarget = 'receipt' | 'health_declaration' | 'reference';
+
+/**
+ * What a customer's file is filed as on the appointment. While the health declaration is awaited a
+ * photo or document may be the signed form, so it is filed as one for staff to check; it never marks
+ * the declaration signed. A voice note, sticker or video is never a declaration.
+ */
+export function mediaFilingTarget(input: {
+  type: string;
+  state: ConversationState | string;
+  category: 'inspiration' | 'verification' | null;
+  caption?: string | null;
+}): MediaFilingTarget {
+  if (
+    input.state === 'AWAIT_HEALTH_NOTICE' &&
+    (input.type === 'image' || input.type === 'document') &&
+    !isReceiptCaption(input.caption)
+  )
+    return 'health_declaration';
+  return input.category === 'verification' ? 'receipt' : 'reference';
 }
 
 export function unixSecondsToDate(timestamp: string): Date {

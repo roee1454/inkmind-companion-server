@@ -2,6 +2,7 @@ import {
   determineMediaCategory,
   extensionFor,
   extractIntroducedName,
+  mediaFilingTarget,
   notificationPreview,
   unixSecondsToDate,
 } from './inbound-media.rules.js';
@@ -56,6 +57,36 @@ describe('Deterministic media classification (inspiration vs. verification)', ()
     expect(
       determineMediaCategory('image', 'WANTS_TO_BOOK', 'העברתי את המקדמה'),
     ).toBe('verification');
+  });
+});
+
+describe('mediaFilingTarget', () => {
+  const filed = (type: string, state: string, caption = '') =>
+    mediaFilingTarget({
+      type,
+      state,
+      category: determineMediaCategory(type, state, caption),
+      caption,
+    });
+
+  it('files a photo or document sent while the health declaration is awaited as the declaration, for staff to check', () => {
+    expect(filed('image', 'AWAIT_HEALTH_NOTICE')).toBe('health_declaration');
+    expect(filed('document', 'AWAIT_HEALTH_NOTICE')).toBe(
+      'health_declaration',
+    );
+  });
+
+  it('never takes a voice note, sticker or video for a declaration', () => {
+    for (const type of ['audio', 'sticker', 'video'])
+      expect(filed(type, 'AWAIT_HEALTH_NOTICE')).toBe('reference');
+  });
+
+  it('keeps a receipt a receipt, in the health step too', () => {
+    expect(filed('image', 'AWAIT_HEALTH_NOTICE', 'העברתי בביט')).toBe(
+      'receipt',
+    );
+    expect(filed('image', 'AWAIT_PAYMENT')).toBe('receipt');
+    expect(filed('image', 'COLLECTING_INFO')).toBe('reference');
   });
 });
 
