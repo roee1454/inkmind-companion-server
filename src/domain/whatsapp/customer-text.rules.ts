@@ -108,6 +108,14 @@ export const DETERMINISTIC_TEMPLATES = {
     return 'תודה על ההודעה! לא הצלחתי לטפל בה כרגע, אז העברתי אותה לצוות הסטודיו והם יחזרו אליך כאן בקרוב. 🙏';
   },
 
+  /** Sent when a customer writes again while their conversation waits for staff; at most once between two staff replies. */
+  waitingForStaff: (language: CustomerLanguage = 'he'): string => {
+    if (language === 'en') {
+      return 'Got your message and added it for the studio team. They will get back to you here soon. 🙏';
+    }
+    return 'קיבלתי את ההודעה והוספתי אותה לשיחה שמחכה לצוות הסטודיו. הם יחזרו אליך כאן בקרוב. 🙏';
+  },
+
   /** Sent at once when a customer describes signs of an infected or reacting tattoo; staff take over from there. */
   medicalAdvice: (language: CustomerLanguage = 'he'): string => {
     if (language === 'en') {

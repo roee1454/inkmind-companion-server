@@ -164,7 +164,7 @@ describe('pricing inquiry policy', () => {
     for (const prompt of [newPrompt, collectingPrompt]) {
       expect(prompt).toContain('<pricing_guidance>');
       expect(prompt).toContain("לעולם אל תקרא ל-'call_staff'");
-      expect(prompt).toContain('אי אפשר לקבוע מחיר מדויק');
+      expect(prompt).toContain('טווחי מחיר כלליים');
       expect(prompt).toContain('טווח');
     }
   });

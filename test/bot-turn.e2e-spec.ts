@@ -96,6 +96,21 @@ describe('Bot turn (e2e, scripted model)', () => {
     });
   });
 
+  it('a customer who writes while waiting for staff is told once that the message arrived', async () => {
+    const { customer, conversation } = await waiting(
+      { status: 'escalated', staffCallReason: 'cancel_request' },
+      'אפשר להקדים את התור לשעה אחת?',
+    );
+    t.models.script({ text: 'לא אמור להישלח' });
+
+    await bot.run(conversation.id, customer.id);
+    await bot.run(conversation.id, customer.id, { force: true });
+
+    expect(t.models.calls).toHaveLength(0);
+    expect(t.whatsapp.sentText).toHaveLength(1);
+    expect(t.whatsapp.sentText[0].body).toContain('הוספתי אותה לשיחה');
+  });
+
   it('does not answer the same inbound message twice, unless forced', async () => {
     const { customer, conversation } = await waiting();
     t.models.script({ text: 'ראשון' }, { text: 'שני' });

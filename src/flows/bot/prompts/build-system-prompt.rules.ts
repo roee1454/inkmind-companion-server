@@ -1,3 +1,4 @@
+import { buildPriceGuideBlock } from './price-guide.rules.js';
 import { sanitizePromptText } from '../../../platform/common/text/sanitization.js';
 import type { AppointmentKind } from '../../../generated/prisma/enums.js';
 import { formatArtistRoster } from './artist-roster.rules.js';
@@ -76,9 +77,7 @@ function sharedParts({
   BuildStaticSystemPromptInput,
   'customInstructions' | 'studioPoliciesBlock'
 >) {
-  const policies = studioPoliciesBlock?.trim()
-    ? `${studioPoliciesBlock.trim()}\n\n`
-    : '';
+  const policies = `${studioPoliciesBlock?.trim() ? `${studioPoliciesBlock.trim()}\n\n` : ''}${buildPriceGuideBlock()}\n\n`;
   const custom = customInstructions?.trim()
     ? `\n\n<custom_studio_instructions priority="HIGH">\n[הנחיות נוספות מהסטודיו]\n${customInstructions.trim()}\n</custom_studio_instructions>`
     : '';

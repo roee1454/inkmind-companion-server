@@ -16,7 +16,9 @@ import {
   isolateBookingSession,
   isRepeatedTurn,
   latestInboundId,
+  shouldAcknowledgeWaiting,
 } from './turn.rules.js';
+import type { Message } from '../../../generated/prisma/client.js';
 import {
   BotToolsService,
   type BotToolsContext,
@@ -54,6 +56,31 @@ export class BotTurnService {
     private readonly gateway: WhatsAppGateway,
   ) {}
 
+  /** The conversation waits for staff and the customer wrote again: tell them it arrived, once. */
+  private async acknowledgeWaiting(input: {
+    conversationId: string;
+    phone: string;
+    messages: Message[];
+  }): Promise<void> {
+    const { conversationId, phone, messages } = input;
+    const language = detectCustomerLanguage(
+      messages
+        .filter((m) => m.direction === 'inbound' && m.type === 'text')
+        .slice(-3)
+        .map((m) => m.body ?? ''),
+    );
+    const texts = (['he', 'en'] as const).map((l) =>
+      DETERMINISTIC_TEMPLATES.waitingForStaff(l),
+    );
+    if (!shouldAcknowledgeWaiting(messages, texts)) return;
+    await this.delivery.sendNotice({
+      conversationId,
+      to: phone,
+      text: DETERMINISTIC_TEMPLATES.waitingForStaff(language),
+      waClient: this.gateway.isConfigured() ? this.gateway.client() : undefined,
+    });
+  }
+
   async run(
     conversationId: string,
     customerId: string,
@@ -71,7 +98,15 @@ export class BotTurnService {
       customerPhoneForError = customer.phone || undefined;
 
       if (!settings.aiEngine.enabled) return;
-      if (!BOT_TURN_STATUSES.has(conversation.status)) return;
+      if (!BOT_TURN_STATUSES.has(conversation.status)) {
+        if (conversation.status === 'escalated')
+          await this.acknowledgeWaiting({
+            conversationId,
+            phone: customer.phone,
+            messages: data.messages,
+          });
+        return;
+      }
 
       const messages = isolateBookingSession(
         data.messages,

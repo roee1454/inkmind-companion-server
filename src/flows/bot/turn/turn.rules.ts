@@ -42,6 +42,20 @@ export function isolateBookingSession(
   return current.length > 0 ? current : messages;
 }
 
+/**
+ * A customer wrote while the conversation waits for staff: say once that the message arrived, then stay quiet
+ * until staff answer. True when the customer wrote last and the last thing the bot said was not already that.
+ */
+export function shouldAcknowledgeWaiting(
+  messages: Pick<Message, 'direction' | 'body'>[],
+  acknowledgements: readonly string[],
+): boolean {
+  const last = messages.at(-1);
+  if (last?.direction !== 'inbound') return false;
+  const lastOutbound = messages.findLast((m) => m.direction === 'outbound');
+  return !lastOutbound || !acknowledgements.includes(lastOutbound.body ?? '');
+}
+
 export function latestInboundId(messages: Message[]): string | undefined {
   const inbound = messages.filter((m) => m.direction === 'inbound');
   return inbound[inbound.length - 1]?.id;
