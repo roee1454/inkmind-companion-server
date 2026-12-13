@@ -3,16 +3,14 @@ import { healthDeclarationMessages } from './health-declaration-messages.rules.j
 
 const input = {
   kind: 'session' as const,
-  isFreeSketch: false,
   // Monday 5 October 2026, 17:00 local
   startTime: new Date(2026, 9, 5, 17, 0),
   staffName: 'רואי',
   durationMinutes: 120,
-  depositAmount: 150,
+  depositDue: 150,
   priceMin: 600,
   priceMax: 800,
   settings: {
-    depositAmount: 150,
     paymentInstructions: null,
     cancellationCutoffHours: 48,
   },
@@ -25,7 +23,8 @@ describe('healthDeclarationMessages', () => {
     expect(summary).not.toContain('יום יום');
     const [sketch] = healthDeclarationMessages({
       ...input,
-      isFreeSketch: true,
+      kind: 'consultation',
+      depositDue: 0,
     });
     expect(sketch).not.toContain('יום יום');
   });
@@ -37,5 +36,14 @@ describe('healthDeclarationMessages', () => {
       'ביטול פחות משבוע לפני התור — המקדמה אינה מוחזרת',
     );
     expect(deposit).not.toContain('ביטול עצמאי אפשרי עד');
+  });
+
+  it('confirms a session without a deposit in one message, never asking for ₪0', () => {
+    const messages = healthDeclarationMessages({ ...input, depositDue: 0 });
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain('התור מאושר ביומן');
+    expect(messages[0]).toContain('₪600–800');
+    expect(messages[0]).not.toContain('מקדמה');
+    expect(messages[0]).not.toContain('₪0');
   });
 });

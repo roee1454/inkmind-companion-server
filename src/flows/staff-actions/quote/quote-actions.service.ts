@@ -235,7 +235,12 @@ export class QuoteActionsService {
             tx,
             appointmentId,
             { status: 'confirmed', slotConfirmed: true },
-            attribution('staff', 'free_sketch_quote_confirmed'),
+            attribution(
+              'staff',
+              isSketch
+                ? 'free_sketch_quote_confirmed'
+                : 'no_deposit_quote_confirmed',
+            ),
           ),
         );
         await this.writer.announceChanged(appointmentId);

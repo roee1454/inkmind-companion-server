@@ -47,4 +47,24 @@ describe('quoteTargetState', () => {
       }).state,
     ).toBe('AWAIT_PAYMENT');
   });
+
+  it('books a session quoted without a deposit as it is: no payment step', () => {
+    expect(
+      quoteTargetState({
+        isSketch: false,
+        hasDeposit: false,
+        isHealthValid: true,
+      }),
+    ).toEqual({
+      state: 'AWAITING_APPOINTMENT',
+      reason: 'sendPriceQuoteToCustomer_no_deposit_confirmed',
+    });
+    expect(
+      quoteTargetState({
+        isSketch: false,
+        hasDeposit: false,
+        isHealthValid: false,
+      }).state,
+    ).toBe('AWAIT_HEALTH_NOTICE');
+  });
 });

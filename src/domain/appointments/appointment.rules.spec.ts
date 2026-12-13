@@ -1,6 +1,7 @@
 import {
   canChangeAppointmentStatus,
   completionNeedsPrice,
+  depositDue,
   statusStamps,
 } from './appointment.rules.js';
 import { attribution } from '../../platform/history/attribution.js';
@@ -165,5 +166,38 @@ describe('statusStamps', () => {
         current: blank,
       }),
     ).toEqual({ statusChangedAt: now });
+  });
+});
+
+describe('depositDue', () => {
+  const required = { depositRequired: true, depositAmount: 300 };
+  const notRequired = { depositRequired: false, depositAmount: 300 };
+
+  it('is the quoted amount, 0 included', () => {
+    expect(depositDue({ kind: 'session', depositAmount: 200 }, required)).toBe(
+      200,
+    );
+    expect(depositDue({ kind: 'session', depositAmount: 0 }, required)).toBe(0);
+  });
+
+  it("falls back to the studio's amount only for an unquoted session of a studio that requires one", () => {
+    expect(
+      depositDue({ kind: 'session', depositAmount: null }, required),
+    ).toBe(300);
+    expect(
+      depositDue({ kind: 'session', depositAmount: null }, notRequired),
+    ).toBe(0);
+    expect(
+      depositDue({ kind: 'consultation', depositAmount: null }, required),
+    ).toBe(0);
+  });
+
+  it('never invents an amount', () => {
+    expect(
+      depositDue(
+        { kind: 'session', depositAmount: null },
+        { depositRequired: true, depositAmount: null },
+      ),
+    ).toBe(0);
   });
 });

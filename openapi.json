@@ -2421,7 +2421,7 @@
     },
     "/v1/conversations/{id}/health-declaration/confirm": {
       "post": {
-        "description": "A free sketch is booked; anything else goes on to the deposit step.",
+        "description": "A booking without a deposit (a free sketch, a session quoted with deposit 0) is booked; anything else goes on to the deposit step. 404 when the conversation has no appointment to act on.",
         "operationId": "ConversationActionsController_confirmHealth",
         "parameters": [
           {

@@ -48,3 +48,4 @@ BC-003, BC-005
 - The module no longer imports `bot` or `conversation-actions` (flows may not import flows); it never used them.
 - `validity.ts` had already moved to `customers` in step 4.
 - Found while moving: `extractMedicalAlerts` and `buildQuestionAnswerList` are used by nothing but their own spec. They were kept as the spec says. Deleting them is the owner's call.
+- Bug hunt BUG-17: no deposit means no payment step. The webhook asks `depositDue` (domain `appointment.rules`: the quoted amount, else the studio's amount for an unquoted session when the studio requires one, else 0); at 0 the booking is confirmed (`AppointmentsService.confirmWithoutDeposit`, formerly `confirmFreeConsultation`) and the conversation moves to AWAITING_APPOINTMENT, for a session as for a free consultation. The invented ₪100 is gone.

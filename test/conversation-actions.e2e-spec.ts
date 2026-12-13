@@ -396,6 +396,55 @@ describe('Staff conversation actions (e2e)', () => {
       });
     });
 
+    it('a session quoted without a deposit is booked straight away, with no payment request', async () => {
+      const { customer, conversation } = await open({
+        state: 'AWAIT_HEALTH_NOTICE',
+      });
+      const session = await makeAppointment(t, customer.id, {
+        staffId: owner.staff.id,
+        status: 'pending',
+        startTime: inDays(4),
+        depositAmount: 0,
+        priceMin: 500,
+        priceMax: 500,
+      });
+      await post(
+        `/conversations/${conversation.id}/health-declaration/confirm`,
+      ).expect(200);
+      expect(
+        (
+          await t.prisma.appointment.findUniqueOrThrow({
+            where: { id: session.id },
+          })
+        ).status,
+      ).toBe('confirmed');
+      expect(t.whatsapp.sentText).toHaveLength(1);
+      expect(t.whatsapp.sentText[0].body).toContain('התור מאושר וסגור ביומן');
+      expect(t.whatsapp.sentText[0].body).not.toContain('₪');
+      expect(await reload(conversation.id)).toMatchObject({
+        state: 'AWAITING_APPOINTMENT',
+        status: 'bot_active',
+      });
+    });
+
+    it('refuses when there is no appointment to act on, and changes nothing', async () => {
+      const { customer, conversation } = await open({
+        state: 'AWAIT_HEALTH_NOTICE',
+      });
+      const res = await post(
+        `/conversations/${conversation.id}/health-declaration/confirm`,
+      ).expect(404);
+      expect(res.body.code).toBe('no_active_appointment');
+      expect(t.whatsapp.sentText).toHaveLength(0);
+      expect(
+        (
+          await t.prisma.customer.findUniqueOrThrow({
+            where: { id: customer.id },
+          })
+        ).healthDeclarationSigned,
+      ).toBe(false);
+    });
+
     it('resends the link, and says when none is configured', async () => {
       const { conversation } = await open({ state: 'AWAIT_HEALTH_NOTICE' });
       await post(

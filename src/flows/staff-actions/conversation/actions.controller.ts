@@ -219,7 +219,7 @@ export class ConversationActionsController {
   @ApiOperation({
     summary: 'Confirm the health declaration',
     description:
-      'A free sketch is booked; anything else goes on to the deposit step.',
+      'A booking without a deposit (a free sketch, a session quoted with deposit 0) is booked; anything else goes on to the deposit step. 404 when the conversation has no appointment to act on.',
   })
   @ZodResponse({ status: 200, type: OkDto })
   async confirmHealth(@Param('id') id: string): Promise<OkDto> {

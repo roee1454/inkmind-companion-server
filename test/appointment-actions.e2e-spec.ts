@@ -165,6 +165,25 @@ describe('Appointment actions (e2e)', () => {
     ).toBeNull();
   });
 
+  it('books a session quoted without a deposit: no payment step, no ₪0', async () => {
+    const { appointment, conversation } = await booking({ signed: true });
+    await quote(appointment.id, { ...body, depositAmount: 0 }).expect(200);
+    expect(
+      await t.prisma.appointment.findUniqueOrThrow({
+        where: { id: appointment.id },
+      }),
+    ).toMatchObject({ status: 'confirmed', slotConfirmed: true });
+    expect(
+      await t.prisma.conversation.findUniqueOrThrow({
+        where: { id: conversation.id },
+      }),
+    ).toMatchObject({ state: 'AWAITING_APPOINTMENT', status: 'bot_active' });
+    const sent = t.whatsapp.sentText.map((m) => m.body).join('\n');
+    expect(sent).toContain('נקבע ביומן');
+    expect(sent).not.toContain('₪0');
+    expect(sent).not.toContain('צילום מסך של האסמכתה');
+  });
+
   describe('refuses before saving or sending anything', () => {
     const nothingHappened = async (appointmentId: string) => {
       expect(t.whatsapp.sentText).toHaveLength(0);

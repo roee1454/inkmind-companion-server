@@ -51,6 +51,7 @@ BC-003, BC-005
 - A comment carried an old ticket code (`HITL-6`); removed.
 
 - Bug hunt BUG-03/BUG-18: an action without an appointment id (the card, deposit, manual confirm, health declaration, media tagging, and a cancellation without an id) acts on `ActiveAppointmentService.forStaff`: the conversation's `currentAppointmentId` while it is active, the earliest active one only when nothing was recorded or one is left, otherwise none (the card is empty and staff use the calendar). A cancellation with an id must name an active appointment of the same customer. Confirming a cancellation keeps the conversation's step when another live booking is what it is about (`stateAfterStaffCancellation`); otherwise booking reopens as before. A price quote records the quoted appointment as the current one.
+- Bug hunt BUG-17: no deposit means no payment step. A price quote with deposit 0 books the appointment straight away for any kind (`quoteTargetState`), and a session quoted without a deposit gets a "booked" message instead of a bare summary. Confirming the health declaration asks `depositDue` (domain `appointment.rules`): 0 confirms the booking (AWAITING_APPOINTMENT, `NO_DEPOSIT_CONFIRMED_MESSAGE` for a session), more asks for exactly that amount; the invented ₪100 is gone. With no appointment to act on, confirming the declaration answers 404 `no_active_appointment` and writes nothing.
 
 ## Layout
 

@@ -92,6 +92,13 @@ export const FREE_SKETCH_CONFIRMED_MESSAGE = [
   'מחכים לראותך בסטודיו.',
 ].join('\n');
 
+/** A booking without a deposit (a session quoted with none): the health declaration closes it. */
+export const NO_DEPOSIT_CONFIRMED_MESSAGE = [
+  'הצהרת הבריאות אושרה במערכת הסטודיו. התור מאושר וסגור ביומן! ✨',
+  LOCATION_LINE,
+  'מחכים לראותך בסטודיו.',
+].join('\n');
+
 /** After the health declaration: the booking summary, then how to pay the deposit. */
 export function healthConfirmedMessages(input: {
   appointment: AppointmentFacts | null;

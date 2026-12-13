@@ -109,3 +109,19 @@ export function statusStamps(input: {
 /** Whether a moved start time is a reschedule worth logging. */
 export const isReschedule = (before: Date, after: Date): boolean =>
   before.getTime() !== after.getTime();
+
+/**
+ * The deposit the customer is asked for: the amount quoted on the appointment; for a session never
+ * quoted, the studio's amount when the studio requires one. 0 means there is no payment step: the
+ * booking is confirmed as it is.
+ */
+export function depositDue(
+  appointment: { kind: AppointmentKind; depositAmount: number | null },
+  studio: { depositRequired: boolean; depositAmount: number | null },
+): number {
+  if (appointment.depositAmount != null)
+    return Math.max(appointment.depositAmount, 0);
+  if (appointment.kind === 'consultation' || !studio.depositRequired) return 0;
+  // A studio that requires a deposit always has an amount (the policy update refuses otherwise).
+  return Math.max(studio.depositAmount ?? 0, 0);
+}

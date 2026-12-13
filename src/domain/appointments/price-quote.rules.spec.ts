@@ -126,6 +126,18 @@ describe('buildPriceQuoteMessage', () => {
     expect(messages[0]).toContain('⏱ משך משוער: עד שעה.');
     expect(messages[0]).toContain('שוהם מרקט קומה מינוס אחת');
   });
+
+  it('confirms a tattoo quoted without a deposit in one message, with no payment line', () => {
+    const messages = buildPriceQuoteMessages(
+      tattoo({ depositAmount: 0, needsHealthDeclaration: false }),
+    );
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain('הצוות אישר את התור לקעקוע והוא נקבע ביומן');
+    expect(messages[0]).toContain('💰 מחיר משוער: ₪1,200–1,500.');
+    expect(messages[0]).toContain('שוהם מרקט קומה מינוס אחת');
+    expect(messages[0]).not.toContain('מקדמה');
+    expect(messages[0]).not.toContain('₪0');
+  });
 });
 
 describe('healingGapLabel', () => {

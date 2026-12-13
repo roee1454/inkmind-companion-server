@@ -6,6 +6,7 @@ import { ActiveAppointmentService } from '../../../domain/appointments/active-ap
 import { attribution } from '../../../platform/history/attribution.js';
 import { AppointmentWriter } from '../../../domain/appointments/appointment-writer.service.js';
 import { AppointmentsService } from '../../../domain/appointments/appointments.service.js';
+import { depositDue } from '../../../domain/appointments/appointment.rules.js';
 import { CustomerHealthService } from '../../../domain/customers/health/health.service.js';
 import { TurnRegistry } from '../../../domain/conversations/turns/registry.service.js';
 import { ConversationStateService } from '../../../domain/conversations/state/state.service.js';
@@ -15,6 +16,7 @@ import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { CustomerMessenger } from '../../../domain/whatsapp/customer-messenger.service.js';
 import {
   FREE_SKETCH_CONFIRMED_MESSAGE,
+  NO_DEPOSIT_CONFIRMED_MESSAGE,
   healthConfirmedMessages,
   healthLinkReminderMessage,
   type AppointmentFacts,
@@ -38,59 +40,63 @@ export class HealthDeclarationActionsService {
     private readonly appointments: AppointmentsService,
   ) {}
 
-  /** Staff confirmed the customer's health declaration: a free sketch is booked, anything else goes on to the deposit. */
+  /**
+   * Staff confirmed the customer's health declaration: a booking without a deposit is confirmed, anything
+   * else goes on to the deposit. Without an appointment to act on nothing is written: staff use the calendar.
+   */
   async confirmHealthDeclaration(conversationId: string): Promise<void> {
     this.cancellation.cancelPending(conversationId);
     const conversation = await this.messenger.load(conversationId);
     this.messenger.phoneOf(conversation);
     const now = new Date();
 
-    await this.customerHealth.markSigned(conversation.customerId, now);
     const appointment = await this.active
       .forStaff(conversation.customerId)
       .catch(() => null);
-    if (appointment) {
-      await this.appointments
-        .markHealthDeclarationSigned(appointment.id, now)
-        .catch(() => null);
-    }
+    if (!appointment)
+      throw domainError(
+        'no_active_appointment',
+        'לא נמצא תור פעיל ללקוח הזה לאישור הצהרת הבריאות.',
+      );
+    await this.customerHealth.markSigned(conversation.customerId, now);
+    await this.appointments
+      .markHealthDeclarationSigned(appointment.id, now)
+      .catch(() => null);
 
-    const isSketch =
-      appointment?.kind === 'consultation' ||
-      /סקיצה|ייעוץ/i.test(appointment?.tattooDescription ?? '') ||
-      appointment?.durationMinutes === 45;
-    const hasDeposit = (appointment?.depositAmount ?? 0) > 0;
-    const isFreeSketch = isSketch && !hasDeposit;
     const settings = await this.settings.get();
-
+    const deposit = depositDue(appointment, settings);
     const messages: string[] = [];
     let target: 'AWAIT_PAYMENT' | 'AWAITING_APPOINTMENT';
     let reason: string;
-    if (isFreeSketch) {
-      messages.push(FREE_SKETCH_CONFIRMED_MESSAGE);
+    if (deposit === 0) {
+      const isSketch = appointment.kind === 'consultation';
+      messages.push(
+        isSketch ? FREE_SKETCH_CONFIRMED_MESSAGE : NO_DEPOSIT_CONFIRMED_MESSAGE,
+      );
       target = 'AWAITING_APPOINTMENT';
-      reason = 'staffConfirmHealthDeclaration_free_sketch';
-      if (appointment) {
-        await this.prisma
-          .$transaction((tx) =>
-            this.writer.update(
-              tx,
-              appointment.id,
-              { status: 'confirmed', slotConfirmed: true },
-              attribution(
-                'staff',
-                'staff_confirmed_health_declaration_free_sketch',
-              ),
+      reason = isSketch
+        ? 'staffConfirmHealthDeclaration_free_sketch'
+        : 'staffConfirmHealthDeclaration_no_deposit';
+      await this.prisma
+        .$transaction((tx) =>
+          this.writer.update(
+            tx,
+            appointment.id,
+            { status: 'confirmed', slotConfirmed: true },
+            attribution(
+              'staff',
+              isSketch
+                ? 'staff_confirmed_health_declaration_free_sketch'
+                : 'staff_confirmed_health_declaration_no_deposit',
             ),
-          )
-          .catch(() => null);
-      }
+          ),
+        )
+        .catch(() => null);
     } else {
       messages.push(
         ...healthConfirmedMessages({
-          appointment: appointment ? factsOf(appointment) : null,
-          depositAmount:
-            appointment?.depositAmount ?? settings.depositAmount ?? 100,
+          appointment: factsOf(appointment),
+          depositAmount: deposit,
           paymentInstructions: settings.paymentInstructions,
           cancellationPolicyText: customerCancellationPolicyText(
             settings.cancellationCutoffHours ?? 48,

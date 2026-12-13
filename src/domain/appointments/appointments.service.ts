@@ -201,14 +201,14 @@ export class AppointmentsService {
     });
   }
 
-  /** A free consultation needs no deposit, so a signed declaration confirms it. */
-  async confirmFreeConsultation(appointmentId: string): Promise<Appointment> {
+  /** A booking without a deposit (a free consultation, a session quoted with none): a signed declaration confirms it. */
+  async confirmWithoutDeposit(appointmentId: string): Promise<Appointment> {
     const { after } = await this.prisma.$transaction((tx) =>
       this.writer.update(
         tx,
         appointmentId,
         { status: 'confirmed', slotConfirmed: true },
-        attribution('system', 'health_declaration_free_sketch'),
+        attribution('system', 'health_declaration_no_deposit'),
       ),
     );
     return after;

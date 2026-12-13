@@ -166,6 +166,21 @@ function tattooMessages(
     return [slotSummary, healthMsg];
   }
 
+  if (!hasDeposit) {
+    const confirmedMessage = [
+      'היי! הצוות אישר את התור לקעקוע והוא נקבע ביומן! ✨',
+      '',
+      whenLine,
+      `⏱ משך משוער: ${input.durationLabel}.`,
+      `💰 מחיר משוער${perSession ? ' לכל מפגש' : ''}: ${range}.`,
+      ...scopeLines(input),
+      STUDIO_LOCATION_LINE,
+      '',
+      'נשלח לך תזכורת מסודרת לפני התור. נתראה בקרוב! 🙌',
+    ].join('\n');
+    return [confirmedMessage];
+  }
+
   const slotSummary = [
     'היי! הנה סיכום הפרטים של פרטי התור לקעקוע: ✨',
     '',
@@ -177,13 +192,7 @@ function tattooMessages(
   ]
     .filter(Boolean)
     .join('\n');
-
-  if (hasDeposit) {
-    const payMsg = paymentMessage(input, 'התור');
-    return [slotSummary, payMsg];
-  }
-
-  return [slotSummary];
+  return [slotSummary, paymentMessage(input, 'התור')];
 }
 
 export function buildPriceQuoteMessages(

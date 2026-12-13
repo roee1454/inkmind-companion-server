@@ -170,6 +170,46 @@ describe('Health declaration webhook (e2e)', () => {
     expect(t.whatsapp.sentText[0]!.body).toContain('עד שעה');
   });
 
+  it('a session quoted without a deposit is booked at once: no ₪0 request, no payment step', async () => {
+    const { appt, conv } = await waiting('AWAIT_HEALTH_NOTICE', {
+      depositAmount: 0,
+    });
+    await submit(form('0501234567')).expect(200);
+    expect(
+      await t.prisma.appointment.findUniqueOrThrow({ where: { id: appt.id } }),
+    ).toMatchObject({ status: 'confirmed', slotConfirmed: true });
+    expect((await reload(conv.id)).state).toBe('AWAITING_APPOINTMENT');
+    expect(t.whatsapp.sentText).toHaveLength(1);
+    expect(t.whatsapp.sentText[0]!.body).toContain('התור מאושר ביומן');
+    expect(t.whatsapp.sentText[0]!.body).not.toContain('₪0');
+  });
+
+  it("an unquoted session asks for the studio's deposit only when the studio requires one, never an invented amount", async () => {
+    const { conv } = await waiting('AWAIT_HEALTH_NOTICE', {
+      depositAmount: null,
+    });
+    await submit(form('0501234567')).expect(200);
+    expect((await reload(conv.id)).state).toBe('AWAITING_APPOINTMENT');
+    expect(t.whatsapp.sentText.map((m) => m.body).join('\n')).not.toContain(
+      '₪100',
+    );
+
+    await resetDatabase(t);
+    await bootstrapOwner(t);
+    await t.app.get(SettingsService).update({
+      paymentInstructions: 'ביט 050-1234567',
+      depositRequired: true,
+      depositAmount: 250,
+    });
+    t.whatsapp.sentText.length = 0;
+    const second = await waiting('AWAIT_HEALTH_NOTICE', {
+      depositAmount: null,
+    });
+    await submit(form('0501234567')).expect(200);
+    expect((await reload(second.conv.id)).state).toBe('AWAIT_PAYMENT');
+    expect(t.whatsapp.sentText[1]!.body).toContain('מקדמה על סך ₪250');
+  });
+
   it('with the 24-hour window closed it never sends, and alerts staff instead (no error 131047)', async () => {
     const { conv } = await waiting(
       'AWAIT_HEALTH_NOTICE',

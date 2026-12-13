@@ -8,6 +8,7 @@ import type {
 import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
 import { AppointmentWriter } from '../../domain/appointments/appointment-writer.service.js';
 import { AppointmentsService } from '../../domain/appointments/appointments.service.js';
+import { depositDue } from '../../domain/appointments/appointment.rules.js';
 import { ConversationStateService } from '../../domain/conversations/state/state.service.js';
 import { ConversationsService } from '../../domain/conversations/conversations.service.js';
 import { TurnRegistry } from '../../domain/conversations/turns/registry.service.js';
@@ -128,19 +129,19 @@ export class HealthDeclarationWebhookService {
     appointment: AppointmentWithStaff,
     payload: NormalizedHealthPayload,
   ) {
-    const isFreeSketch =
-      appointment.kind === 'consultation' &&
-      !(appointment.depositAmount && appointment.depositAmount > 0);
+    const deposit = depositDue(appointment, await this.settings.get());
     let current = appointment;
-    if (isFreeSketch) {
+    if (deposit === 0) {
       current = {
-        ...(await this.appointments.confirmFreeConsultation(appointment.id)),
+        ...(await this.appointments.confirmWithoutDeposit(appointment.id)),
         staff: appointment.staff,
       };
       await this.machine.transition(conversation.id, 'AWAITING_APPOINTMENT', {
         actor: 'system',
         reason:
-          'google_form_health_declaration_submitted_free_sketch_confirmed',
+          appointment.kind === 'consultation'
+            ? 'google_form_health_declaration_submitted_free_sketch_confirmed'
+            : 'google_form_health_declaration_submitted_no_deposit_confirmed',
       });
     } else {
       await this.machine.transition(conversation.id, 'AWAIT_PAYMENT', {
@@ -154,7 +155,7 @@ export class HealthDeclarationWebhookService {
         conversation,
         customer,
         current,
-        isFreeSketch,
+        deposit,
         payload,
       ),
       appointment: current,
@@ -165,7 +166,7 @@ export class HealthDeclarationWebhookService {
     conversation: Conversation,
     customer: Customer,
     appointment: AppointmentWithStaff,
-    isFreeSketch: boolean,
+    deposit: number,
     payload: NormalizedHealthPayload,
   ): Promise<HealthDeclarationResult['messageDelivery']> {
     if (!this.gateway.isConfigured())
@@ -192,11 +193,10 @@ export class HealthDeclarationWebhookService {
 
     const messages = healthDeclarationMessages({
       kind: appointment.kind,
-      isFreeSketch,
       startTime: appointment.startTime,
       staffName: appointment.staff?.name ?? null,
       durationMinutes: appointment.durationMinutes,
-      depositAmount: appointment.depositAmount,
+      depositDue: deposit,
       priceMin: appointment.priceMin,
       priceMax: appointment.priceMax,
       settings: await this.settings.get(),
@@ -206,7 +206,7 @@ export class HealthDeclarationWebhookService {
       for (const body of messages)
         await this.messenger.sendText(loaded, body, { senderType: 'ai_bot' });
       await this.conversations.touchLastMessage(conversation.id);
-      if (isFreeSketch) await this.writer.announceChanged(appointment.id);
+      if (deposit === 0) await this.writer.announceChanged(appointment.id);
       return { channel: 'whatsapp', type: 'free_text', success: true };
     } catch (error) {
       this.logger.error(
