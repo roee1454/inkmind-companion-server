@@ -80,8 +80,8 @@ describe('WebPushClient', () => {
       title: 'הודעה חדשה',
       body: 'שלום',
       url: '/conversations/c1',
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
+      icon: '/icons/Icon-192.png',
+      badge: '/icons/Icon-192.png',
     });
     expect(JSON.parse(body).tag).toMatch(/^inkmind-/);
     expect(options).toEqual({ TTL: 86_400, urgency: 'high' });

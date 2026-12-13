@@ -23,7 +23,7 @@ export interface WebPushTarget {
 /** A subscription the push service no longer accepts (HTTP 404 or 410): the caller deletes it. */
 export class SubscriptionGone extends Error {}
 
-const DEFAULT_ICON = '/icons/icon-192.png';
+const DEFAULT_ICON = '/icons/Icon-192.png';
 const TTL_SECONDS = 24 * 60 * 60;
 
 /** Standard Web Push with VAPID: browsers, and iOS home-screen web apps through Apple's push service. */
