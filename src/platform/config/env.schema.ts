@@ -19,6 +19,11 @@ export const envSchema = z
       .default('false')
       .transform((v) => v === 'true'),
 
+    /** Turns on `/v1/simulation` (a test customer's inbound messages, and sends to `+999…` numbers skipped instead of
+     *  reaching Meta); callers prove it with this value. Unset, the endpoint answers 404. Development only: never set
+     *  it where real customers write. */
+    SIMULATION_TOKEN: z.string().min(32).optional(),
+
     DATABASE_URL: z.string().min(1),
     REDIS_URL: z.string().min(1),
 

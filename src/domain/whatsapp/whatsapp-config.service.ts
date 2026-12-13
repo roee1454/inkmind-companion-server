@@ -36,4 +36,9 @@ export class WhatsAppConfig {
   graphUrl(): string | undefined {
     return this.config.get('WHATSAPP_GRAPH_URL', { infer: true });
   }
+
+  /** Whether `/v1/simulation` is on: sends to simulated numbers are skipped, and an unconfigured account still gets a client. */
+  simulationEnabled(): boolean {
+    return Boolean(this.config.get('SIMULATION_TOKEN', { infer: true }));
+  }
 }
