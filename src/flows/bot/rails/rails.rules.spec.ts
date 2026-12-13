@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { MessageType } from '../../../generated/prisma/enums.js';
-import { claimsDepositVerdict, evaluateRail } from './rails.rules.js';
+import {
+  claimsDepositVerdict,
+  evaluateRail,
+  stripPhantomPhotoThanks,
+} from './rails.rules.js';
 
 const inbound = (body: string, type: MessageType = 'text') => ({
   direction: 'inbound' as const,
@@ -81,5 +85,25 @@ describe('claimsDepositVerdict', () => {
     expect(claimsDepositVerdict('נציג יחזור אליך בנושא המקדמה בהקדם')).toBe(
       false,
     );
+  });
+});
+
+describe('stripPhantomPhotoThanks', () => {
+  it('drops the thanks for a picture that never came, and keeps the rest', () => {
+    expect(
+      stripPhantomPhotoThanks('תודה על התמונה! באיזה מיקום חשבת?', [
+        inbound('שלחתי את התמונה'),
+      ]),
+    ).toBe('באיזה מיקום חשבת?');
+  });
+
+  it('leaves the reply alone when a picture did arrive', () => {
+    const reply = 'תודה על התמונה! באיזה מיקום חשבת?';
+    expect(stripPhantomPhotoThanks(reply, [inbound('', 'image')])).toBe(reply);
+  });
+
+  it('keeps a reply that is only the thanks, rather than send nothing', () => {
+    const reply = 'תודה על התמונה!';
+    expect(stripPhantomPhotoThanks(reply, [inbound('היי')])).toBe(reply);
   });
 });

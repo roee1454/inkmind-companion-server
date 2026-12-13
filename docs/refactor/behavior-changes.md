@@ -26,6 +26,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-026 | An MCP endpoint (`POST /v1/mcp`) and personal access tokens for staff clients: `access_tokens`, three routes (`/access-tokens`), `MCP_ENABLED` | schema (one table), routes, env, errors, dependency | proposed |
 | BC-027 | A simulation endpoint (`/v1/simulation`) to test the bot with simulated customers: `SIMULATION_TOKEN`, sends to `+999…` numbers skipped | routes, env | proposed |
 | BC-028 | Reset buttons for test data on the development deployment: `GET /dev-tools`, `POST /dev-tools/reset` (conversations, customers, appointments, projects, payments), `DEV_TOOLS_ENABLED` | routes, env, errors | proposed |
+| BC-029 | Bot rework stages 2b to 4: FAQ in the cached prompt, deterministic rails, group bookings, a cheap model router | bot behavior, `collect_tattoo_info` input | approved |
 | BC-007 | Delete preview with explicit per-entity counts | internal | deferred |
 | BC-008 | Derive the conversation state instead of storing it | model | deferred, out of scope |
 | BC-009 | `openapi.json` lists paths and schemas in alphabetical order | `openapi.json` order only | approved (2026-11-24, paths; schemas added, see the entry) |
@@ -568,3 +569,19 @@ await this.tokens.revokeAllForStaff(id);
 - `GET /v1/dev-tools` answers `{ enabled }` for any signed-in member. `POST /v1/dev-tools/reset { scope }` (owner or admin) deletes rows with raw `DELETE`: `conversations` (messages, conversations), `appointments`, `payments`, `projects` (with their payments and appointments), `customers` (with everything under them). Staff, settings and closures are never touched. The matching `state_transitions` rows go too.
 - Off unless `DEV_TOOLS_ENABLED=true`; off, the reset answers 403 `dev_tools_disabled`. Only the dev Dokploy project sets it; production leaves it unset. It is a switch of its own because dev runs with `NODE_ENV=production`.
 - Payments are deleted for real here, against the "voided, never deleted" rule: this is test data, and the route exists only where the switch is on. Google Calendar events of deleted appointments are not removed.
+
+---
+
+## BC-029: Bot rework, stages 2b to 4 (FAQ in the prompt, rails in code, a cheap router)
+
+**Problem.** The simulations (2026-12-13) showed the bot pricing or booking work it must not (cover-ups, backs, sleeves), thanking for photos that never arrived, dropping the second person of a joint booking, spending a tool step on every FAQ, and paying the strong model for every "thanks".
+
+**Changed.**
+- The studio FAQ rides in the cached system prompt (`prompts/faq.rules.ts`); `answer_faq` is removed; the history window is 24 messages.
+- Rails answered by code before the model (`rails/`): a cover-up, a full or half back, a sleeve, a full chest or anything past 20 cm gets a fixed consultation message and a staff handoff (`consultation_alert`); any picture or document while the deposit is awaited goes to staff (`receipt_verification`); the infection message moved there. `collect_tattoo_info` refuses a regular session for such work. A reply that decides a deposit is replaced, and a thanks for a photo that never arrived is cut.
+- `collect_tattoo_info` takes `additionalSessions` for people who come along: one pending hold and project each, the first hold is kept.
+- A Haiku 5.5 classifier (`routing/`) answers greetings, thanks and plain questions in resting states with the cheap model; booking states, media, long texts and staff instructions always use Sonnet; any failure uses Sonnet. The log line `agent-timing` carries `route=` and `cost_usd=` (estimate from list prices).
+
+**Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
+
+**Status:** approved (owner, 2026-12-13).

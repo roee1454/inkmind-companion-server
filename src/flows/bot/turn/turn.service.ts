@@ -34,7 +34,11 @@ import {
   detectCustomerLanguage,
 } from '../../../domain/whatsapp/customer-text.rules.js';
 import type { CustomerLanguage } from '../../../domain/whatsapp/customer-text.rules.js';
-import { claimsDepositVerdict, evaluateRail } from '../rails/rails.rules.js';
+import {
+  claimsDepositVerdict,
+  evaluateRail,
+  stripPhantomPhotoThanks,
+} from '../rails/rails.rules.js';
 import { ProjectPromptContextLoader } from './project-prompt-context.loader.js';
 
 /**
@@ -210,6 +214,7 @@ export class BotTurnService {
       );
 
       let replyText = cleanBotPunctuation(result.text);
+      replyText = stripPhantomPhotoThanks(replyText, data.messages);
       // Only staff decide what happens to a deposit.
       if (claimsDepositVerdict(replyText)) {
         this.logger.warn(

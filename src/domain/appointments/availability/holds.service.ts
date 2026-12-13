@@ -24,6 +24,11 @@ export interface CreatePendingHoldInput {
   tattooDescription: string;
   kind: AppointmentKind;
   allowException?: boolean;
+  /**
+   * A second booking in the same conversation, for another person (a friend who comes along): it keeps the
+   * customer's other pending holds and starts a project of its own instead of replacing and joining them.
+   */
+  additional?: boolean;
 }
 
 export interface CreatePendingHoldResult {
@@ -68,6 +73,7 @@ export class AppointmentHoldsService {
       tattooDescription,
       kind,
       allowException = false,
+      additional = false,
     } = input;
     if (slotIsInPast(date, timeSlot, Date.now()))
       return { status: 'date_in_past', appointmentId: null };
@@ -98,9 +104,11 @@ export class AppointmentHoldsService {
         return { status: 'slot_taken' as const, appointmentId: null };
 
       // Any previous pending hold of this customer is replaced.
-      const previousPending = await this.prisma.appointment.findMany({
-        where: { customerId, status: 'pending' },
-      });
+      const previousPending = additional
+        ? []
+        : await this.prisma.appointment.findMany({
+            where: { customerId, status: 'pending' },
+          });
       for (const old of previousPending) {
         await this.active
           .cancel(old, {
@@ -142,8 +150,11 @@ export class AppointmentHoldsService {
 
       // The new hold joins the project the bot is already booking for, or the one of the hold it just
       // replaced; otherwise the writer starts a new project.
-      const projectId =
-        conversation?.activeProjectId || previousPending[0]?.projectId || null;
+      const projectId = additional
+        ? null
+        : conversation?.activeProjectId ||
+          previousPending[0]?.projectId ||
+          null;
       const created = await this.prisma.$transaction((tx) =>
         this.writer.create(
           tx,
@@ -157,13 +168,17 @@ export class AppointmentHoldsService {
             tattooDescription,
             source: 'ai_bot',
             isException: allowException,
-            referenceImages: inspirationImages,
+            referenceImages: additional ? [] : inspirationImages,
           },
           attribution('bot', 'bot_hold'),
         ),
       );
 
-      if (conversation && conversation.activeProjectId !== created.projectId) {
+      if (
+        !additional &&
+        conversation &&
+        conversation.activeProjectId !== created.projectId
+      ) {
         await this.conversations
           .setActiveProject(conversation.id, created.projectId)
           .catch(() => null);
@@ -171,7 +186,7 @@ export class AppointmentHoldsService {
       await this.inquiry
         .title(created.projectId, tattooDescription)
         .catch(() => null);
-      if (inspirationMessageIds.length > 0) {
+      if (!additional && inspirationMessageIds.length > 0) {
         await this.messages
           .attachToAppointment(inspirationMessageIds, created.id)
           .catch(() => null);

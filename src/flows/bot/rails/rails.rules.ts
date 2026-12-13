@@ -104,3 +104,26 @@ const DEPOSIT_VERDICT = new RegExp(
 export function claimsDepositVerdict(reply: string): boolean {
   return DEPOSIT_VERDICT.test(reply);
 }
+
+const PHOTO_THANKS =
+  /(?:תודה|תודה רבה)\s+(?:על\s+)?(?:ה)?(?:תמונה|תמונות|הרפרנס|ההשראה)|(?:קיבלתי|ראיתי)\s+את\s+ה(?:תמונה|תמונות|רפרנס)|ה(?:תמונה|תמונות)\s+(?:התקבל|הגיע)|thanks\s+for\s+(?:the\s+)?(?:photo|picture|image)|got\s+(?:the|your)\s+(?:photo|picture|image)/i;
+
+/**
+ * A reply that thanks the customer for a picture they never sent. The model sometimes reads "I sent the
+ * photo" as if it had arrived. The sentences that claim it are removed; the rest of the reply stays.
+ * Returns the reply unchanged when a picture did arrive, or when nothing would be left.
+ */
+export function stripPhantomPhotoThanks(
+  reply: string,
+  messages: readonly Pick<Message, 'direction' | 'type'>[],
+): string {
+  if (messages.some((m) => m.direction === 'inbound' && m.type === 'image'))
+    return reply;
+  if (!PHOTO_THANKS.test(reply)) return reply;
+  const kept = reply
+    .split(/(?<=[.!?\n])\s+/)
+    .filter((sentence) => !PHOTO_THANKS.test(sentence))
+    .join(' ')
+    .trim();
+  return kept || reply;
+}

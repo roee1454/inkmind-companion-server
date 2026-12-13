@@ -90,6 +90,74 @@ describe('Bot bookings inside projects (e2e)', () => {
       placementSpot: 'יד',
     });
 
+  describe('two people booking together', () => {
+    it('creates a separate pending hold and project for the friend, and keeps the first', async () => {
+      const customer = await makeCustomer(t);
+      const conv = await conversationIn('COLLECTING_INFO', customer.id);
+      const result = await bot().run(
+        conv.id,
+        customer.id,
+        'collect_tattoo_info',
+        {
+          type: 'sketch',
+          staffId: owner.staff.id,
+          date: ymd(inDays(10)),
+          timeSlot: '10:00',
+          additionalSessions: [
+            {
+              personName: 'נועה',
+              type: 'sketch',
+              staffId: owner.staff.id,
+              date: ymd(inDays(10)),
+              timeSlot: '11:00',
+            },
+          ],
+        },
+      );
+      expect(result.status).toBe('success');
+      expect(result.message).toContain('נועה');
+      const holds = await t.prisma.appointment.findMany({
+        where: { customerId: customer.id, status: 'pending' },
+        orderBy: { startTime: 'asc' },
+      });
+      expect(holds).toHaveLength(2);
+      expect(holds[1]?.tattooDescription).toContain('נועה');
+      expect(holds[0]?.projectId).not.toBe(holds[1]?.projectId);
+    });
+
+    it('says which person could not be booked instead of dropping them', async () => {
+      const customer = await makeCustomer(t);
+      const conv = await conversationIn('COLLECTING_INFO', customer.id);
+      const result = await bot().run(
+        conv.id,
+        customer.id,
+        'collect_tattoo_info',
+        {
+          type: 'sketch',
+          staffId: owner.staff.id,
+          date: ymd(inDays(10)),
+          timeSlot: '10:00',
+          additionalSessions: [
+            {
+              personName: 'נועה',
+              type: 'tattoo',
+              designDescription: 'שרוול מלא',
+              staffId: owner.staff.id,
+              date: ymd(inDays(10)),
+              timeSlot: '12:00',
+            },
+          ],
+        },
+      );
+      expect(result.message).toContain('נועה: לא נקבע');
+      expect(
+        await t.prisma.appointment.count({
+          where: { customerId: customer.id, status: 'pending' },
+        }),
+      ).toBe(1);
+    });
+  });
+
   describe('the next session and a touch-up (booking-scope.test.ts)', () => {
     it('goes straight to collecting details and holds the slot in the same project, without asking for a photo', async () => {
       const customer = await makeCustomer(t);
