@@ -2,7 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConversationsService } from '../../../domain/conversations/conversations.service.js';
 import { TurnRegistry } from '../../../domain/conversations/turns/registry.service.js';
 import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.service.js';
-import { SYSTEM_AI_MODEL } from '../../../integrations/anthropic/defaults.js';
+import { estimateCostUsd } from '../../../integrations/anthropic/pricing.rules.js';
+import { BotRouter } from '../routing/router.service.js';
 import { BotGeneration } from '../generation/generation.service.js';
 import {
   cleanBotPunctuation,
@@ -49,6 +50,7 @@ export class BotTurnService {
     private readonly projectContext: ProjectPromptContextLoader,
     private readonly tools: BotToolsService,
     private readonly generation: BotGeneration,
+    private readonly router: BotRouter,
     private readonly delivery: BotTurnDelivery,
     private readonly escalator: Escalator,
     private readonly registry: TurnRegistry,
@@ -183,7 +185,18 @@ export class BotTurnService {
           : undefined,
         customerPhone: customer.phone || undefined,
       };
+      // A greeting or a plain question goes to the cheap model; anything about a booking, money or a mood to the strong one.
+      const decision = await this.router.route(
+        {
+          state: prompt.state,
+          messages,
+          hasStaffInstruction: Boolean(prompt.activeStaffInstruction),
+          escalated: conversation.status === 'escalated',
+        },
+        controller.signal,
+      );
       const result = await this.generation.generate({
+        model: decision.model,
         prompt,
         tools: this.tools.build(toolsCtx),
         toolsCtx,
@@ -193,7 +206,7 @@ export class BotTurnService {
 
       const tGenerated = Date.now();
       this.logger.log(
-        `agent-timing conv=${conversationId} state=${prompt.state} model=${SYSTEM_AI_MODEL} load=${tLoaded - t0}ms generate=${tGenerated - tLoaded}ms steps=${result.steps} in=${result.inputTokens ?? '?'} cached=${result.cacheReadTokens ?? '?'} written=${result.cacheWriteTokens ?? '?'} out=${result.outputTokens ?? '?'} perStep=${result.stepUsage}`,
+        `agent-timing conv=${conversationId} state=${prompt.state} model=${decision.model} route=${decision.route}:${decision.reason} load=${tLoaded - t0}ms generate=${tGenerated - tLoaded}ms steps=${result.steps} in=${result.inputTokens ?? '?'} cached=${result.cacheReadTokens ?? '?'} written=${result.cacheWriteTokens ?? '?'} out=${result.outputTokens ?? '?'} perStep=${result.stepUsage} cost_usd=${((estimateCostUsd(decision.model, result) ?? 0) + decision.costUsd).toFixed(5)}`,
       );
 
       let replyText = cleanBotPunctuation(result.text);

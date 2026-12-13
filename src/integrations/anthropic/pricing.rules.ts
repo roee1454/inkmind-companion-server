@@ -1,0 +1,41 @@
+/** USD per million tokens. Cache writes are the one-hour kind the bot uses (twice the input price). */
+interface ModelPrice {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+}
+
+const PRICES: Record<string, ModelPrice> = {
+  'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 4 },
+  'claude-haiku-5-5': {
+    input: 0.1,
+    output: 0.5,
+    cacheRead: 0.01,
+    cacheWrite: 0.2,
+  },
+};
+
+export interface TokenUsage {
+  /** Total input tokens, cached ones included (the AI SDK's `inputTokens`). */
+  inputTokens: number | undefined;
+  outputTokens: number | undefined;
+  cacheReadTokens: number | undefined;
+  cacheWriteTokens: number | undefined;
+}
+
+/** What a call cost, in USD, or null for a model without a listed price. An estimate for the logs, not an invoice. */
+export function estimateCostUsd(model: string, u: TokenUsage): number | null {
+  const price = PRICES[model];
+  if (!price) return null;
+  const read = u.cacheReadTokens ?? 0;
+  const write = u.cacheWriteTokens ?? 0;
+  const fresh = Math.max((u.inputTokens ?? 0) - read - write, 0);
+  return (
+    (fresh * price.input +
+      read * price.cacheRead +
+      write * price.cacheWrite +
+      (u.outputTokens ?? 0) * price.output) /
+    1_000_000
+  );
+}

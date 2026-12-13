@@ -31,9 +31,10 @@ export class PrismaService
       cb: (e: { query: string }) => void,
     ) => void;
     on('query', ({ query }) => {
-      const m = /^\s*(?:INSERT INTO|UPDATE|DELETE FROM)\s+(?:"[^"]+"\.)?"([^"]+)"/i.exec(
-        query,
-      );
+      const m =
+        /^\s*(?:INSERT INTO|UPDATE|DELETE FROM)\s+(?:"[^"]+"\.)?"([^"]+)"/i.exec(
+          query,
+        );
       if (m) listener(m[1]);
     });
   }

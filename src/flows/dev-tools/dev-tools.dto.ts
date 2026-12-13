@@ -11,7 +11,9 @@ export const DEV_RESET_SCOPES = [
 
 export const devToolsStatusSchema = z.object({ enabled: z.boolean() });
 
-export const devResetInputSchema = z.object({ scope: z.enum(DEV_RESET_SCOPES) });
+export const devResetInputSchema = z.object({
+  scope: z.enum(DEV_RESET_SCOPES),
+});
 
 export const devResetResultSchema = z.object({
   scope: z.enum(DEV_RESET_SCOPES),

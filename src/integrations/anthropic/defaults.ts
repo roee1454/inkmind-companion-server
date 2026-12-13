@@ -49,3 +49,10 @@ export const SYSTEM_AI_MAX_TOKENS: number | null = null;
  * to `low` only after the simulations show no loss.
  */
 export const SYSTEM_AI_EFFORT: 'low' | 'medium' | 'high' = 'medium';
+
+/**
+ * The cheap model that sorts a customer's message into simple or complex (flows/bot/routing), and that
+ * answers the simple ones. Anything it is unsure about, or fails on, goes to `SYSTEM_AI_MODEL`.
+ */
+export const ROUTER_AI_MODEL = 'claude-haiku-5-5';
+export const SIMPLE_TURN_AI_MODEL = 'claude-haiku-5-5';

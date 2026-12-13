@@ -23,6 +23,7 @@ import { ConversationTurnQueue } from './queue/turn.queue.js';
 import { BotTurnLoader } from './turn/turn.loader.js';
 import { BotTurnService } from './turn/turn.service.js';
 import { BotTurnWorker } from './queue/turn.worker.js';
+import { BotRouter } from './routing/router.service.js';
 import { Escalator } from './delivery/escalator.service.js';
 import { ProjectPromptContextLoader } from './turn/project-prompt-context.loader.js';
 
@@ -54,6 +55,7 @@ import { ProjectPromptContextLoader } from './turn/project-prompt-context.loader
     Escalator,
     BotTurnLoader,
     BotGeneration,
+    BotRouter,
     BotTurnDelivery,
     BotTurnService,
     BotTranscription,

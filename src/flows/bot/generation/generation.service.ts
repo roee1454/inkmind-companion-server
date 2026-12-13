@@ -74,11 +74,13 @@ export class BotGeneration {
     toolsCtx: BotToolsContext;
     facts: ConversationFacts;
     signal: AbortSignal;
+    /** The model that answers: the strong one, or the cheap one the router picked. */
+    model: string;
   }): Promise<BotGenerationResult> {
     const { prompt, tools, toolsCtx, facts } = input;
     const staffCallReason = toolsCtx.staffCallReason ?? null;
     const result = await generateText({
-      model: this.models.instance(SYSTEM_AI_MODEL),
+      model: this.models.instance(input.model),
       // One system message that is identical for every conversation, so every customer reads the same
       // cache entry. Customers answer minutes apart, so it lives an hour. The state block and the
       // per-turn context are in the last user message (`TurnPrompt.dynamicPrompt`).
@@ -109,9 +111,13 @@ export class BotGeneration {
         stepCountIs(MAX_TOOL_STEPS)({ steps }) ||
         Boolean(toolsCtx.didSendMessage),
       // Thinking tokens are billed as output; chat does not need the API default depth.
-      providerOptions: { anthropic: { effort: SYSTEM_AI_EFFORT } },
+      providerOptions: {
+        anthropic: {
+          effort: input.model === SYSTEM_AI_MODEL ? SYSTEM_AI_EFFORT : 'low',
+        },
+      },
       abortSignal: input.signal,
-      ...buildGenerationParams(SYSTEM_AI_MODEL, {
+      ...buildGenerationParams(input.model, {
         temperature: 0,
         maxTokens: SYSTEM_AI_MAX_TOKENS,
       }),
