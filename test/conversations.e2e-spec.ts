@@ -421,7 +421,8 @@ describe('Conversations (e2e)', () => {
       });
       await record(conversation.id, { whatsappMessageId: 'wamid.ev' });
       sub.unsubscribe();
-      expect(seen).toEqual([
+      // data.changed (one per table written) has its own test; this one is about the domain events.
+      expect(seen.filter((e) => e.type !== 'data.changed')).toEqual([
         {
           type: 'message.created',
           conversationId: conversation.id,
