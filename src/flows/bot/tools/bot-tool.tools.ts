@@ -60,7 +60,11 @@ export interface ToolFactoryContext {
   didSendMessage?: boolean;
 
   /** Hands the conversation to staff and re-gates the tool set for the rest of the turn. */
-  escalate: (reason: string, activeProjectId?: string) => Promise<void>;
+  escalate: (
+    reason: string,
+    activeProjectId?: string,
+    details?: string,
+  ) => Promise<void>;
   /** Runs `fn` in one database transaction, for a move that must land together with a transition. */
   inTransaction: <T>(
     fn: (tx: Prisma.TransactionClient) => Promise<T>,

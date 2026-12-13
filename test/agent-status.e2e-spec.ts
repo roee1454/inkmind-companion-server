@@ -89,7 +89,8 @@ describe('Agent status (e2e)', () => {
         maxTokens: null,
       }).expect(200);
       expect(body).toEqual({ sample: 'תקין' });
-      expect(t.models.calls[0]?.temperature).toBe(0.7);
+      // The Claude 5 family takes no temperature (generation-params.ts), so none is sent.
+      expect(t.models.calls[0]?.temperature).toBeUndefined();
       expect(JSON.stringify(t.models.calls[0]?.prompt)).toContain(
         'ענה במילה אחת בלבד: תקין',
       );

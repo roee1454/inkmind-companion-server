@@ -85,12 +85,14 @@ export class BotToolsService {
     const escalate: ToolFactoryContext['escalate'] = async (
       reason,
       activeProjectId,
+      details,
     ) => {
       mirror({ status: 'escalated', staffCallReason: reason });
       await this.conversations.escalate(
         ctx.conversationId,
         reason,
         activeProjectId,
+        details,
       );
     };
     const transitionState: ToolFactoryContext['transitionState'] = async (

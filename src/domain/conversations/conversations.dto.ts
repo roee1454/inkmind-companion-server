@@ -21,6 +21,8 @@ export const conversationSchema = z.object({
   /** The booking funnel state; drives the pricing and deposit cards in the thread. */
   state: z.enum(ConversationState),
   staffCallReason: z.string().nullable(),
+  /** Why the bot called staff, for the reason sheet; null when it gave no explanation. */
+  staffCallDetails: z.string().nullable(),
   lastMessageAt: z.iso.datetime().nullable(),
   /** The inbox line: the last message sent to or from the customer. */
   lastMessagePreview: z.string(),

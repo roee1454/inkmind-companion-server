@@ -137,7 +137,7 @@ export function buildSupportTools(ctx: ToolFactoryContext) {
         details: z.string().min(1).describe('הסבר קצר לצוות על הסיבה וההקשר'),
       }),
       async ({ reason, details }) => {
-        await escalate(reason);
+        await escalate(reason, undefined, details);
         await notifyStaff('הבוט ביקש עזרה מהצוות', details);
         const { sent } = await sendDeterministicMessage(
           ctx,

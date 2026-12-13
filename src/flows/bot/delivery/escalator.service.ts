@@ -55,7 +55,9 @@ export class Escalator {
     // Already escalated: skip the notification so staff is not told twice.
     if (conversation?.status === 'escalated') return;
 
-    await this.conversations.escalate(conversationId, reason).catch(() => null);
+    await this.conversations
+      .escalate(conversationId, reason, undefined, details)
+      .catch(() => null);
     await this.notifications
       .create({
         title,

@@ -72,7 +72,11 @@ export function buildBaseTools(ctx: ToolFactoryContext) {
       new Date(),
     );
     if (terms === 'ask_staff') {
-      await escalate('touch_up_request', project.id);
+      await escalate(
+        'touch_up_request',
+        project.id,
+        `הלקוח מבקש טאץ'-אפ ל"${String(project.title)}" ומדיניות הטאץ'-אפ עוד לא הוגדרה.`,
+      );
       await notifyStaff(
         "בקשת טאץ'-אפ",
         `הלקוח מבקש טאץ'-אפ ל"${String(project.title)}". מדיניות הטאץ'-אפ של הסטודיו עוד לא הוגדרה, ולכן הבקשה עברה אליכם.`,

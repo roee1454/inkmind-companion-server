@@ -245,7 +245,7 @@ describe('Bot turn (e2e, scripted model)', () => {
       date: ymd,
       timeSlot: '14:00',
     });
-    expect(t.whatsapp.sentText[0].body).toContain('שריינתי לך את המשבצת');
+    expect(t.whatsapp.sentText[0].body).toContain('לאישור צוות הסטודיו');
     expect(
       await t.prisma.notification.count({
         where: { title: 'בקשת פגישת סקיצה חדשה — ממתינה לאישור' },

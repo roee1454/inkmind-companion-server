@@ -85,7 +85,7 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
             message: `ללקוח יש מספר תורים עתידיים פעילים:\n${summaryOf(active)}\n\nשאל/י את הלקוח לאיזה מהתורים הכוונה כדי שנוכל להעביר את הבקשה המדויקת לצוות.`,
           };
         }
-        await escalate('reschedule_request');
+        await escalate('reschedule_request', undefined, details);
         await notifyStaff('בקשת שינוי מועד', details);
         return {
           status: 'success',
@@ -187,7 +187,7 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
         }
 
         // Tier 2: short notice, a person decides.
-        await escalate('cancel_request');
+        await escalate('cancel_request', undefined, details);
         await notifyStaff(
           `בקשת ביטול תור [דחוף: התראה קצרה - פחות מ-${cutoffHours} שעות!]`,
           `לקוח מבקש לבטל תור מאושר בהתראה קצרה (${dateLabel}). ${depositSummary}.${details ? ` פירוט: ${details}` : ''}`,

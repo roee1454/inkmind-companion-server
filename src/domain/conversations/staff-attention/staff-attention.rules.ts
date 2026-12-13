@@ -34,11 +34,27 @@ export const STAFF_REASON_LABELS: Record<string, string> = {
   unhandled_query: 'שאלה ללא מענה',
   consultation_alert: 'נדרש ייעוץ',
   security_alert: 'התראת אבטחה',
+  no_show: 'לא הגיע לתור',
   touch_up_request: "בקשת טאץ'-אפ",
   system_whatsapp_error: 'תקלת וואטסאפ',
   system_database_error: 'תקלת מערכת',
   system_model_error: 'תקלת מודל AI',
 };
+
+/** The bot's explanation for the current staff call; the one stored for an earlier call is not shown. */
+export function staffCallDetailsOf(conversation: {
+  staffCallReason?: string | null;
+  staffCallContext?: unknown;
+}): string | null {
+  const context = conversation.staffCallContext;
+  if (!context || typeof context !== 'object') return null;
+  const { reason, details } = context as {
+    reason?: unknown;
+    details?: unknown;
+  };
+  if (reason !== conversation.staffCallReason) return null;
+  return typeof details === 'string' && details.trim() ? details : null;
+}
 
 type AttentionFields = {
   state?: string | null;

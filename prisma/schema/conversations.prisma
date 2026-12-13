@@ -74,6 +74,8 @@ model Conversation {
   tattooInfo              Json?
   isStaffCalled           Boolean            @default(false)
   staffCallReason         String?
+  /// Why the bot called staff, in the bot's words; `reason` guards against showing the text of an earlier call.
+  staffCallContext        Json?
   lastMessageAt           DateTime?          @db.Timestamptz
   whatsappWindowExpiresAt DateTime?          @db.Timestamptz
   lastProcessedMessageId  String?

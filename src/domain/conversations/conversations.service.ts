@@ -1,7 +1,9 @@
 import { isUniqueViolation } from '../../platform/prisma/prisma-errors.js';
 import { Injectable } from '@nestjs/common';
 import { domainError } from '../../platform/common/errors/domain-error.js';
+import { Prisma } from '../../generated/prisma/client.js';
 import type { Conversation, Message } from '../../generated/prisma/client.js';
+import { staffCallDetailsOf } from './staff-attention/staff-attention.rules.js';
 import type { ConversationState } from '../../generated/prisma/enums.js';
 import { recordTransition } from '../../platform/history/history.js';
 import { EventsService } from '../../platform/events/events.service.js';
@@ -179,6 +181,7 @@ export class ConversationsService {
     conversationId: string,
     reason: string,
     activeProjectId?: string,
+    details?: string,
   ): Promise<void> {
     await this.prisma.conversation.update({
       where: { id: conversationId },
@@ -186,6 +189,7 @@ export class ConversationsService {
         status: 'escalated',
         isStaffCalled: true,
         staffCallReason: reason,
+        staffCallContext: details ? { reason, details } : Prisma.DbNull,
         ...(activeProjectId ? { activeProjectId } : {}),
       },
     });
@@ -261,6 +265,7 @@ export class ConversationsService {
       status: c.status,
       state: c.state,
       staffCallReason: c.staffCallReason,
+      staffCallDetails: staffCallDetailsOf(c),
       lastMessageAt: c.lastMessageAt?.toISOString() ?? null,
       lastMessagePreview: c.lastMessagePreview ?? '',
       lastMessageSender: c.lastMessageSender,

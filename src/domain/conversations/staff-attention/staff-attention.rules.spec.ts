@@ -4,6 +4,7 @@ import {
   attentionLabel,
   hasStaffActionButtons,
   inboxBucket,
+  staffCallDetailsOf,
 } from './staff-attention.rules.js';
 
 /** Ported from conversations-redesign.test.ts (canonical labels, staff action buttons). */
@@ -63,5 +64,53 @@ describe('staff attention', () => {
     expect(
       inboxBucket({ state: 'COLLECTING_INFO', status: 'bot_active' }),
     ).toBe('bot_active');
+  });
+});
+
+describe('staffCallDetailsOf', () => {
+  it('shows the explanation of the current call only', () => {
+    const context = { reason: 'consultation_alert', details: 'זיהום אפשרי' };
+    expect(
+      staffCallDetailsOf({
+        staffCallReason: 'consultation_alert',
+        staffCallContext: context,
+      }),
+    ).toBe('זיהום אפשרי');
+    expect(
+      staffCallDetailsOf({
+        staffCallReason: 'complaint',
+        staffCallContext: context,
+      }),
+    ).toBeNull();
+    expect(
+      staffCallDetailsOf({
+        staffCallReason: 'complaint',
+        staffCallContext: null,
+      }),
+    ).toBeNull();
+  });
+});
+
+describe('every reason a conversation can be handed over for', () => {
+  it('has a label for staff', () => {
+    const all = [
+      // The codes the bot can pick in `call_staff`, and the ones the server sets itself.
+      'price_offering',
+      'receipt_verification',
+      'slot_conflict',
+      'artist_assignment',
+      'reschedule_request',
+      'cancel_request',
+      'complaint',
+      'unhandled_query',
+      'consultation_alert',
+      'security_alert',
+      'touch_up_request',
+      'no_show',
+      'system_whatsapp_error',
+      'system_database_error',
+      'system_model_error',
+    ];
+    for (const reason of all) expect(STAFF_REASON_LABELS[reason]).toBeTruthy();
   });
 });
