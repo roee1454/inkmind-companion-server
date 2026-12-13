@@ -119,4 +119,27 @@ describe('evaluateRail', () => {
       })?.kind,
     ).toBe('big_piece');
   });
+
+  it('leaves big pieces to staff and the model once staff handed the conversation back this session', () => {
+    const messages = [
+      inbound('רוצה חצי שרוול'),
+      outbound('עבודה כזאת דורשת פגישת ייעוץ...'),
+      outbound('היי, קבענו לך ייעוץ ליום ראשון ב-12:00'),
+      inbound('מעולה תודה! כמה זמן בערך לוקח ייעוץ לשרוול?'),
+    ];
+    expect(
+      evaluateRail({
+        state: 'COLLECTING_INFO',
+        messages,
+        bigPieceCleared: true,
+      }),
+    ).toBeNull();
+    expect(
+      evaluateRail({
+        state: 'COLLECTING_INFO',
+        messages: [inbound('הקעקוע מודלק')],
+        bigPieceCleared: true,
+      })?.kind,
+    ).toBe('medical');
+  });
 });

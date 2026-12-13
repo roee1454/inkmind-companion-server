@@ -34,6 +34,8 @@ export function evaluateRail(input: {
   messages: readonly BurstMessage[];
   /** The message the last turn answered (`Conversation.lastProcessedMessageId`). */
   lastProcessedMessageId?: string | null;
+  /** Staff handed the conversation back this booking session (`bigPieceClearedByStaff`). */
+  bigPieceCleared?: boolean;
 }): Rail | null {
   const burst = customerBurst(input.messages, input.lastProcessedMessageId);
   const text = burstText(burst);
@@ -61,7 +63,7 @@ export function evaluateRail(input: {
     };
   }
 
-  if (INTAKE_STATES.has(input.state) && text) {
+  if (INTAKE_STATES.has(input.state) && text && !input.bigPieceCleared) {
     const kind = detectBigPiece(text);
     if (kind) {
       return {

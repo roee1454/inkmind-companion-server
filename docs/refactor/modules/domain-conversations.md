@@ -61,6 +61,7 @@ BC-001, BC-004, BC-005, BC-008
 - The 28 writes into `Conversation` and `Message` from other modules are not converted yet. They are in files of the flows and of `appointments`, and each moves in its own step; the owner methods are added then.
 
 - `Conversation.currentAppointmentId` (bug hunt BUG-03): the appointment the conversation is about now. Written by `escalate` (its new `appointmentId` argument), and as transition `extra` by the bot's hold and the staff price quote. `stateAfterCancellation` now also looks at the other holds left (a joint booking keeps its step) and at whether the cancelled appointment's project is under way (`PROJECT_IN_PROGRESS` instead of `COMPLETED`); `stateAfterStaffCancellation` is the staff variant.
+- `Conversation.handedBackAt` (bug hunt BUG-10): when staff last handed the conversation back to the bot, written only by `handBackToBot`. The bot's big-piece checks stop reading the customer's words for the rest of that booking session. `bookingSessionStart` (`turns/inbound-routing.rules.ts`, BUG-07): a booking session reset by an inbound message starts at the message's WhatsApp time (or now, if earlier), so the message that started it is inside it.
 
 ## Layout
 

@@ -113,6 +113,6 @@ describe('burstText', () => {
   });
 
   it('normalizes what it reads', () => {
-    expect(burstText([msg('a', 'מוג‍לה')])).toBe('מוגלה');
+    expect(burstText([msg('a', 'מוג\u200dלה')])).toBe('מוגלה');
   });
 });

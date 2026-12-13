@@ -134,6 +134,7 @@ export class ConversationsService {
         status: 'bot_active',
         isStaffCalled: false,
         staffCallReason: null,
+        handedBackAt: new Date(),
       },
     });
   }

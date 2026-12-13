@@ -82,6 +82,8 @@ model Conversation {
   whatsappWindowExpiresAt DateTime?          @db.Timestamptz
   lastProcessedMessageId  String?
   bookingSessionStartedAt DateTime?          @db.Timestamptz
+  /// When staff last handed the conversation back to the bot; for the rest of that booking session the customer's words no longer stop a big piece (staff dealt with it).
+  handedBackAt            DateTime?          @db.Timestamptz
   botTurnPhase            BotTurnPhase?
   activeProjectId         String?
   /// The appointment the conversation is about now (the bot's hold, the one asked to be cancelled or moved, the one staff priced); staff actions without an id act on it.

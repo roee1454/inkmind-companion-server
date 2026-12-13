@@ -1,5 +1,6 @@
 import { BotTurnService } from '../src/flows/bot/turn/turn.service.js';
 import { SettingsService } from '../src/domain/settings/settings.service.js';
+import { ConversationsService } from '../src/domain/conversations/conversations.service.js';
 import type { Prisma } from '../src/generated/prisma/client.js';
 import {
   makeConversation,
@@ -178,5 +179,81 @@ describe('Bot rails (e2e, scripted model)', () => {
         ).toBe(0);
       },
     );
+  });
+
+  describe('after staff hand the conversation back', () => {
+    const consultationAsked = async (conversationId: string) => {
+      const request = await makeMessage(t, conversationId, {
+        body: 'רוצה חצי שרוול על יד שמאל',
+        timestamp: ago(600),
+      });
+      await makeMessage(t, conversationId, {
+        direction: 'outbound',
+        senderType: 'ai_bot',
+        body: 'עבודה כזאת דורשת פגישת ייעוץ, הצוות יחזור אליך',
+        timestamp: ago(599),
+      });
+      await makeMessage(t, conversationId, {
+        direction: 'outbound',
+        senderType: 'staff',
+        body: 'היי, קבענו לך ייעוץ ליום ראשון ב-12:00',
+        timestamp: ago(300),
+      });
+      await t.prisma.conversation.update({
+        where: { id: conversationId },
+        data: { lastProcessedMessageId: request.id },
+      });
+      await t.app.get(ConversationsService).handBackToBot(conversationId);
+    };
+
+    it('a later mention of the sleeve goes to the model instead of the consultation message again', async () => {
+      const { customer, conversation } = await conversationIn({
+        state: 'COLLECTING_INFO',
+      });
+      await consultationAsked(conversation.id);
+      await makeMessage(t, conversation.id, {
+        body: 'מעולה תודה! כמה זמן בערך לוקח ייעוץ לשרוול?',
+      });
+      t.models.script({ text: 'עד שעה בערך' });
+
+      await bot.run(conversation.id, customer.id);
+
+      expect(t.models.calls).toHaveLength(1);
+      expect(t.whatsapp.sentText.map((m) => m.body)).toEqual(['עד שעה בערך']);
+      expect((await reload(conversation.id)).status).toBe('bot_active');
+    });
+
+    it('collect_tattoo_info holds a regular session for a small piece although the session mentions the sleeve', async () => {
+      const { customer, conversation } = await conversationIn({
+        state: 'COLLECTING_INFO',
+      });
+      await consultationAsked(conversation.id);
+      await makeMessage(t, conversation.id, {
+        body: 'ובינתיים אפשר לקבוע פרפר קטן על הזרוע?',
+      });
+
+      const result = await botTools(t).run(
+        conversation.id,
+        customer.id,
+        'collect_tattoo_info',
+        {
+          type: 'tattoo',
+          designDescription: 'פרפר קטן',
+          placementSpot: 'זרוע',
+          staffId: owner.staff.id,
+          date: ymd(inDays(10)),
+          timeSlot: '11:00',
+          durationHours: 2,
+          customerDeclinedPhotos: true,
+        },
+      );
+
+      expect(result.status).toBe('success');
+      expect(
+        await t.prisma.appointment.count({
+          where: { customerId: customer.id, status: 'pending' },
+        }),
+      ).toBe(1);
+    });
   });
 });

@@ -31,6 +31,7 @@ import {
 } from '../../../domain/whatsapp/customer-text.rules.js';
 import type { CustomerLanguage } from '../../../domain/whatsapp/customer-text.rules.js';
 import { evaluateRail } from '../rails/rails.rules.js';
+import { bigPieceClearedByStaff } from '../rails/big-piece.rules.js';
 import { ProjectPromptContextLoader } from './project-prompt-context.loader.js';
 
 const heldBackError = (detail: string) =>
@@ -152,6 +153,7 @@ export class BotTurnService {
         state: prompt.state,
         messages,
         lastProcessedMessageId: conversation.lastProcessedMessageId,
+        bigPieceCleared: bigPieceClearedByStaff(conversation),
       });
       if (rail && conversation.status === 'bot_active') {
         await this.escalator.escalate(

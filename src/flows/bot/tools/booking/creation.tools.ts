@@ -12,6 +12,7 @@ import {
 } from './booking-scope.rules.js';
 import {
   BIG_PIECE_LABELS,
+  bigPieceClearedByStaff,
   detectBigPiece,
 } from '../../rails/big-piece.rules.js';
 import { resolveArtistId } from '../../prompts/artist-roster.rules.js';
@@ -136,10 +137,14 @@ export function buildBookingCreationTools(ctx: ToolFactoryContext) {
           bookingScope === 'next_session' || bookingScope === 'touch_up';
 
         // A regular session for a cover-up, a back, a sleeve or past 20 cm is never booked by the bot; the
-        // consultation (sketch) meeting is. The customer's words are checked too, not only the model's summary.
+        // consultation (sketch) meeting is. The customer's words are checked too, not only the model's summary,
+        // until staff hand the conversation back this booking session: they have seen the request and decided.
         if (finalType !== 'sketch' && !isFollowUp) {
+          const customerWords = bigPieceClearedByStaff(conversation)
+            ? ''
+            : await conversations.inboundText(conversationId);
           const big = detectBigPiece(
-            `${designDescription} ${placementSpot} ${await conversations.inboundText(conversationId)}`,
+            `${designDescription} ${placementSpot} ${customerWords}`,
           );
           if (big) {
             return {
