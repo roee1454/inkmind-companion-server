@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { stateAfterCancellation } from './after-cancellation.rules.js';
+import {
+  stateAfterCancellation,
+  stateAfterStaffCancellation,
+} from './after-cancellation.rules.js';
 import { canTransition } from './state.rules.js';
 
 describe('stateAfterCancellation', () => {
@@ -15,6 +18,8 @@ describe('stateAfterCancellation', () => {
           state,
           cancelled: 'pending',
           otherUpcoming: 0,
+          otherPending: 0,
+          projectInProgress: false,
         }),
       ).toBe('COLLECTING_INFO');
     }
@@ -26,6 +31,8 @@ describe('stateAfterCancellation', () => {
         state: 'AWAIT_PAYMENT',
         cancelled: 'confirmed',
         otherUpcoming: 1,
+        otherPending: 0,
+        projectInProgress: false,
       }),
     ).toBeNull();
     expect(
@@ -33,6 +40,8 @@ describe('stateAfterCancellation', () => {
         state: 'AWAIT_PRICE_OFFER',
         cancelled: 'confirmed',
         otherUpcoming: 0,
+        otherPending: 0,
+        projectInProgress: false,
       }),
     ).toBeNull();
   });
@@ -43,6 +52,8 @@ describe('stateAfterCancellation', () => {
         state: 'AWAITING_APPOINTMENT',
         cancelled: 'confirmed',
         otherUpcoming: 0,
+        otherPending: 0,
+        projectInProgress: false,
       }),
     ).toBe('COMPLETED');
     expect(
@@ -50,6 +61,8 @@ describe('stateAfterCancellation', () => {
         state: 'AWAITING_APPOINTMENT',
         cancelled: 'confirmed',
         otherUpcoming: 1,
+        otherPending: 0,
+        projectInProgress: false,
       }),
     ).toBeNull();
     expect(
@@ -57,6 +70,8 @@ describe('stateAfterCancellation', () => {
         state: 'AWAITING_APPOINTMENT',
         cancelled: 'pending',
         otherUpcoming: 0,
+        otherPending: 0,
+        projectInProgress: false,
       }),
     ).toBe('COMPLETED');
   });
@@ -75,9 +90,42 @@ describe('stateAfterCancellation', () => {
           state,
           cancelled: 'pending',
           otherUpcoming: 0,
+          otherPending: 0,
+          projectInProgress: false,
         }),
       ).toBeNull();
     }
+  });
+
+  it('keeps a booking flow when another hold is still pending (a joint booking whose friend dropped out)', () => {
+    for (const state of [
+      'AWAIT_PRICE_OFFER',
+      'AWAIT_HEALTH_NOTICE',
+      'AWAIT_PAYMENT',
+      'AWAIT_FINAL_CONFIRMATION',
+    ] as const) {
+      expect(
+        stateAfterCancellation({
+          state,
+          cancelled: 'pending',
+          otherUpcoming: 1,
+          otherPending: 1,
+          projectInProgress: false,
+        }),
+      ).toBeNull();
+    }
+  });
+
+  it('keeps a piece under way between sessions when its next session is cancelled', () => {
+    expect(
+      stateAfterCancellation({
+        state: 'AWAITING_APPOINTMENT',
+        cancelled: 'confirmed',
+        otherUpcoming: 0,
+        otherPending: 0,
+        projectInProgress: true,
+      }),
+    ).toBe('PROJECT_IN_PROGRESS');
   });
 
   it('only ever proposes moves the state machine accepts from the bot', () => {
@@ -89,14 +137,74 @@ describe('stateAfterCancellation', () => {
       'AWAITING_APPOINTMENT',
     ] as const) {
       for (const cancelled of ['pending', 'confirmed'] as const) {
-        const to = stateAfterCancellation({
-          state,
-          cancelled,
-          otherUpcoming: 0,
-        });
-        if (to) expect(canTransition(state, to, 'bot')).toBe(true);
+        for (const projectInProgress of [false, true]) {
+          const to = stateAfterCancellation({
+            state,
+            cancelled,
+            otherUpcoming: 0,
+            otherPending: 0,
+            projectInProgress,
+          });
+          if (to) expect(canTransition(state, to, 'bot')).toBe(true);
+        }
       }
     }
+  });
+});
+
+describe('stateAfterStaffCancellation', () => {
+  it('reopens booking when the conversation was about the cancelled appointment', () => {
+    expect(
+      stateAfterStaffCancellation({
+        state: 'AWAITING_APPOINTMENT',
+        cancelled: 'confirmed',
+        otherUpcoming: 0,
+        otherPending: 0,
+      }),
+    ).toEqual({ state: 'COLLECTING_INFO', reopen: true, status: 'bot_active' });
+    expect(
+      stateAfterStaffCancellation({
+        state: 'AWAIT_HEALTH_NOTICE',
+        cancelled: 'pending',
+        otherUpcoming: 0,
+        otherPending: 0,
+      }).state,
+    ).toBe('COLLECTING_INFO');
+  });
+
+  it('keeps the step of another live booking: a friend’s hold, or an older appointment while a new one is priced', () => {
+    expect(
+      stateAfterStaffCancellation({
+        state: 'AWAIT_HEALTH_NOTICE',
+        cancelled: 'pending',
+        otherUpcoming: 1,
+        otherPending: 1,
+      }),
+    ).toEqual({
+      state: 'AWAIT_HEALTH_NOTICE',
+      reopen: false,
+      status: 'bot_active',
+    });
+    expect(
+      stateAfterStaffCancellation({
+        state: 'AWAIT_PRICE_OFFER',
+        cancelled: 'confirmed',
+        otherUpcoming: 1,
+        otherPending: 1,
+      }),
+    ).toEqual({
+      state: 'AWAIT_PRICE_OFFER',
+      reopen: false,
+      status: 'staff_handling',
+    });
+    expect(
+      stateAfterStaffCancellation({
+        state: 'AWAITING_APPOINTMENT',
+        cancelled: 'confirmed',
+        otherUpcoming: 1,
+        otherPending: 0,
+      }).reopen,
+    ).toBe(false);
   });
 });
 

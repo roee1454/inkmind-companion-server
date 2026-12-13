@@ -115,24 +115,67 @@ export class ActiveAppointmentService {
   }
 
   /**
-   * The customer's earliest pending or confirmed appointment that has not ended long ago, or the one
-   * named by `appointmentId` when it is theirs and still active. `null` when there is none.
+   * The appointment named by `appointmentId` when it is the customer's and still active; without an id, the
+   * one their conversation is about (`currentAppointmentId`) while it is active, else their earliest pending or
+   * confirmed appointment that has not ended long ago. `null` when there is none.
    */
   async forBot(
     customerId: string,
     appointmentId?: string,
     now: Date = new Date(),
   ): Promise<ActiveAppointment | null> {
-    const threshold = new Date(now.getTime() - ACTIVE_APPOINTMENT_GRACE_MS);
     const specific = appointmentId?.trim();
+    if (specific) return this.activeById(customerId, specific, now);
+    const current = await this.current(customerId, now);
+    if (current.appointment) return current.appointment;
+    return (await this.activeAppointments(customerId, now))[0] ?? null;
+  }
+
+  /**
+   * What a staff action without an appointment id acts on: the appointment the conversation is about while it
+   * is active. The earliest active one only when nothing was recorded or a single one is left; when the recorded
+   * one is gone and several remain, `null`, so staff pick it in the calendar instead of acting on a guess.
+   */
+  async forStaff(
+    customerId: string,
+    now: Date = new Date(),
+  ): Promise<ActiveAppointment | null> {
+    const current = await this.current(customerId, now);
+    if (current.appointment) return current.appointment;
+    const active = await this.activeAppointments(customerId, now);
+    if (!current.recorded || active.length === 1) return active[0] ?? null;
+    return null;
+  }
+
+  private async current(
+    customerId: string,
+    now: Date,
+  ): Promise<{ recorded: boolean; appointment: ActiveAppointment | null }> {
+    const conversation = await this.prisma.conversation.findUnique({
+      where: { customerId },
+      select: { currentAppointmentId: true },
+    });
+    const id = conversation?.currentAppointmentId;
+    if (!id) return { recorded: false, appointment: null };
+    return {
+      recorded: true,
+      appointment: await this.activeById(customerId, id, now),
+    };
+  }
+
+  private async activeById(
+    customerId: string,
+    id: string,
+    now: Date,
+  ): Promise<ActiveAppointment | null> {
+    const threshold = new Date(now.getTime() - ACTIVE_APPOINTMENT_GRACE_MS);
     const found = await this.prisma.appointment.findFirst({
       where: {
+        id,
         customerId,
         status: { in: ['pending', 'confirmed'] },
         startTime: { gte: threshold },
-        ...(specific ? { id: specific } : {}),
       },
-      orderBy: { startTime: 'asc' },
       include: { staff: true },
     });
     return found ? (await this.withDeposit([found]))[0] : null;

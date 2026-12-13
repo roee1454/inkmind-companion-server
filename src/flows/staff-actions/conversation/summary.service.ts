@@ -35,7 +35,7 @@ export class AppointmentSummaryService {
   ): Promise<AppointmentSummaryResultDto> {
     const conversation = await this.messenger.load(conversationId);
     const settings = await this.settings.get();
-    const appointment = await this.active.forBot(conversation.customerId);
+    const appointment = await this.active.forStaff(conversation.customerId);
     const customer = conversation.customer;
 
     if (!appointment) {
@@ -128,7 +128,7 @@ export class AppointmentSummaryService {
     const message = await this.messages.setMediaCategory(messageId, category);
     if (!message.mediaKey) return;
     const appointment = await this.active
-      .forBot(message.conversation.customerId)
+      .forStaff(message.conversation.customerId)
       .catch(() => null);
     if (!appointment) return;
     const url = messageMediaPath(message.id);

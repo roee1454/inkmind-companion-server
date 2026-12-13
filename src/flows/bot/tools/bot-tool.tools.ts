@@ -60,11 +60,15 @@ export interface ToolFactoryContext {
   customerPhone?: string;
   didSendMessage?: boolean;
 
-  /** Hands the conversation to staff and re-gates the tool set for the rest of the turn. */
+  /**
+   * Hands the conversation to staff and re-gates the tool set for the rest of the turn. `appointmentId`
+   * names the appointment the call is about, so the staff action answering it acts on that one.
+   */
   escalate: (
     reason: string,
     activeProjectId?: string,
     details?: string,
+    appointmentId?: string,
   ) => Promise<void>;
   /** Remembers a step the customer was asked to confirm; null forgets it. */
   setPendingAction: (action: PendingAction | null) => Promise<void>;

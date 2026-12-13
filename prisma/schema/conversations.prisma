@@ -84,6 +84,8 @@ model Conversation {
   bookingSessionStartedAt DateTime?          @db.Timestamptz
   botTurnPhase            BotTurnPhase?
   activeProjectId         String?
+  /// The appointment the conversation is about now (the bot's hold, the one asked to be cancelled or moved, the one staff priced); staff actions without an id act on it.
+  currentAppointmentId    String?
   lastMessagePreview      String?
   lastMessageSender       SenderType?
   createdAt               DateTime           @default(now()) @db.Timestamptz
@@ -92,6 +94,7 @@ model Conversation {
   customer      Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
   assignedStaff Staff?    @relation(fields: [assignedStaffId], references: [id], onDelete: SetNull)
   activeProject Project?  @relation("ActiveProject", fields: [activeProjectId], references: [id], onDelete: SetNull)
+  currentAppointment Appointment? @relation("CurrentAppointment", fields: [currentAppointmentId], references: [id], onDelete: SetNull)
   messages      Message[]
 
   @@index([state])

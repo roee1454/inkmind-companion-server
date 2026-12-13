@@ -64,6 +64,8 @@ BC-001, BC-002, BC-003, BC-004, BC-005
 - Still written from outside: `Appointment` by `google-sync` (`googleEventId`, sync status), the webhook, health-declaration, lifecycle and staff-actions. Each becomes an `AppointmentsService` method when its flow moves.
 - `appointments.service.ts` is 332 lines (warning); `moveToProject` is the candidate to leave when the staff-actions flow moves.
 
+- Bug hunt BUG-03/BUG-09/BUG-18: `forBot` without an id prefers the conversation's `currentAppointmentId` while it is active (else the earliest, as before); `forStaff` is the stricter read for staff actions (no guess when the recorded appointment is gone and several remain). `createPendingHold` matches and replaces only the customer's own holds of the conversation's active project, and matches a friend's hold by its description, so a friend's hold is never taken for, or replaced by, the customer's.
+
 ## Layout
 
 Files are grouped by concept; the root keeps the module and the appointment's own files. `price-quote.rules` stays at the root: it is built for the staff quote action and the bot prompt, not by the close-session code.

@@ -65,6 +65,8 @@ BC-003, BC-005
 - Class names that tests resolve or that name routes (`BotTurnService`, `StudioAgentConfigService`, `ProjectPromptContextLoader`, `ConversationTurnQueue`, `AgentStatusController`, `AgentStatusService` and the status DTOs) are unchanged, so `openapi.json` is byte-identical. The glossary's "agent" is still in those names and in the `agent-timing` log tag; renaming them is a route-visible change for a later BC.
 - Still over 300 lines: `datetime/date-resolution-engine.rules.ts` (482, pure; not split because nothing in the page asks for it).
 
+- Bug hunt BUG-09: the friends of a joint booking are held by `companions.tools.ts`; the customer gets one deterministic message saying what was held for whom and what was not (`companions.rules.ts`), and staff are notified about each person not held. `request_cancel` and `request_reschedule` escalate with the appointment's id.
+
 ## Layout
 
 Files are grouped by pipeline stage; the root keeps only the module. Class names did not change; file names lost the `bot-` prefix the folder now gives.
@@ -79,7 +81,7 @@ bot/                  bot.module
   config/             config.rules, config.service
   status/             status.controller, status.dto, status.service
   tools/              bot-tool.tools, base.tools, artist.tools, support.tools, health-declaration.tools, waitlist.tools
-    booking/          availability.tools, creation.tools, confirmation.tools, cancellation.tools, date.tools, booking-scope.rules
+    booking/          availability.tools, creation.tools, companions.tools, confirmation.tools, cancellation.tools, date.tools, booking-scope.rules, companions.rules
   prompts/            (unchanged)
   datetime/           (unchanged)
 ```

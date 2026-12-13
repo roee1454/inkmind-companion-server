@@ -58,7 +58,8 @@ export class AppointmentHoldsService {
 
   /**
    * Creates an idempotent pending hold: re-validates the slot on the server (never trusts the model's own
-   * earlier `check_availability`) and replaces any pending hold of the same customer so holds do not leak.
+   * earlier `check_availability`) and replaces the customer's pending hold for the same project so holds do
+   * not leak; a friend's hold from a joint booking is never replaced.
    * Serialized per staff member so two bookings cannot both pass the overlap check.
    */
   async createPendingHold(
@@ -84,9 +85,23 @@ export class AppointmentHoldsService {
     const { start } = slotToRange(date, timeSlot, durationHours);
 
     return bookingLock.runExclusive(staffId, async () => {
-      // An identical hold is already pending.
+      const conversation = await this.prisma.conversation.findUnique({
+        where: { customerId },
+      });
+      // The customer's own holds join the conversation's project; a friend's has a project of its own, so
+      // neither ever counts as, or replaces, the other.
+      const ownProject = conversation?.activeProjectId
+        ? { projectId: conversation.activeProjectId }
+        : {};
+      // An identical hold is already pending (for a friend: the same person and piece, by description).
       const exact = await this.prisma.appointment.findFirst({
-        where: { customerId, staffId, status: 'pending', startTime: start },
+        where: {
+          customerId,
+          staffId,
+          status: 'pending',
+          startTime: start,
+          ...(additional ? { tattooDescription } : ownProject),
+        },
       });
       if (exact)
         return { status: 'already_pending' as const, appointmentId: exact.id };
@@ -103,11 +118,11 @@ export class AppointmentHoldsService {
       )
         return { status: 'slot_taken' as const, appointmentId: null };
 
-      // Any previous pending hold of this customer is replaced.
+      // The customer's previous pending hold for the same piece is replaced.
       const previousPending = additional
         ? []
         : await this.prisma.appointment.findMany({
-            where: { customerId, status: 'pending' },
+            where: { customerId, status: 'pending', ...ownProject },
           });
       for (const old of previousPending) {
         await this.active
@@ -120,9 +135,6 @@ export class AppointmentHoldsService {
       }
 
       // Inspiration images sent during THIS booking session.
-      const conversation = await this.prisma.conversation.findUnique({
-        where: { customerId },
-      });
       let inspirationImages: string[] = [];
       let inspirationMessageIds: string[] = [];
       if (conversation) {

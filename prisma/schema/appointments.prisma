@@ -79,6 +79,7 @@ model Appointment {
   payments        Payment[]
   waitlistCurrent WaitlistEntry[] @relation("WaitlistCurrent")
   waitlistOffered WaitlistEntry[] @relation("WaitlistOffered")
+  currentIn       Conversation[]  @relation("CurrentAppointment")
 
   @@index([startTime])
   @@index([customerId])

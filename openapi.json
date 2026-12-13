@@ -2277,7 +2277,7 @@
     },
     "/v1/conversations/{id}/cancellation/confirm": {
       "post": {
-        "description": "Cancels the appointment, reopens booking (COLLECTING_INFO) and tells the customer.",
+        "description": "Cancels the appointment and tells the customer. Booking reopens (COLLECTING_INFO) unless the conversation is about another live booking of the customer, which keeps its step. Without `appointmentId`, the appointment the conversation is about.",
         "operationId": "ConversationActionsController_confirmCancellation",
         "parameters": [
           {

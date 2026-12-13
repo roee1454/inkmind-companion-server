@@ -21,21 +21,7 @@ import {
   sendDeterministicMessage,
   type ToolFactoryContext,
 } from '../bot-tool.tools.js';
-
-/** One more person's session in a booking made for two or three people together. */
-const ADDITIONAL_SESSION = z.object({
-  personName: z
-    .string()
-    .min(1)
-    .describe('שם האדם הנוסף, כפי שהלקוח אמר (למשל שם החבר/ה)'),
-  type: z.enum(['tattoo', 'sketch']).optional(),
-  designDescription: z.string().default('ייקבע בפגישה'),
-  placementSpot: z.string().default('טרם נקבע'),
-  staffId: z.string().describe('מזהה האמן של האדם הנוסף (staffId)'),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  timeSlot: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-  durationHours: z.number().min(0.5).max(24).default(2),
-});
+import { ADDITIONAL_SESSION, holdCompanions } from './companions.tools.js';
 
 export function buildBookingCreationTools(ctx: ToolFactoryContext) {
   const {
@@ -232,6 +218,7 @@ export function buildBookingCreationTools(ctx: ToolFactoryContext) {
           reason: 'collect_tattoo_info',
           extra: {
             status: 'staff_handling',
+            currentAppointmentId: result.appointmentId,
             tattooInfo: {
               appointmentType: finalType,
               designDescription: cleanDesignDescription,
@@ -282,75 +269,11 @@ export function buildBookingCreationTools(ctx: ToolFactoryContext) {
               });
           await sendDeterministicMessage(ctx, text);
         }
-        // The people who come along: one more hold each, kept next to the first. Each is reported to the
-        // model as it is, so the customer is never told about a booking that does not exist.
-        const extras: string[] = [];
-        for (const person of additionalSessions ?? []) {
-          const personStaffId =
-            resolveArtistId(await studio.activeArtists(), person.staffId) ??
-            person.staffId;
-          const personType = resolveBookingType(person.type, undefined);
-          const personDesign = sanitizePromptText(
-            person.designDescription || 'ייקבע בפגישה',
-            300,
-          );
-          const personPlacement = sanitizePromptText(
-            person.placementSpot || 'טרם נקבע',
-            100,
-          );
-          const name = sanitizePromptText(person.personName, 60);
-          const big =
-            personType !== 'sketch'
-              ? detectBigPiece(`${personDesign} ${personPlacement}`)
-              : null;
-          if (big) {
-            extras.push(
-              `${name}: לא נקבע. ${BIG_PIECE_LABELS[big]} דורש פגישת ייעוץ, העבר/י לצוות עם call_staff.`,
-            );
-            continue;
-          }
-          const held = await holds.createPendingHold({
-            customerId,
-            staffId: personStaffId,
-            date: person.date,
-            timeSlot: person.timeSlot,
-            durationHours: holdDurationHours(personType, person.durationHours),
-            kind: holdKind(undefined, personType),
-            additional: true,
-            tattooDescription: `עבור ${name}: ${holdDescription(personType, personDesign, personPlacement)}`,
-          });
-          if (held.status !== 'created' && held.status !== 'already_pending') {
-            extras.push(
-              `${name}: לא נקבע (${held.status}). הצע/י לו משבצת אחרת ואל תאשר/י שנקבע.`,
-            );
-            continue;
-          }
-          if (held.status === 'created') {
-            const personArtist = await studio.staff(personStaffId);
-            await notifyStaff(
-              `בקשה נוספת באותה שיחה, עבור ${name} — ממתינה להצעת מחיר`,
-              `${personDesign} (${personPlacement}) בתאריך ${person.date} בשעה ${person.timeSlot}. הלקוח קבע גם לעצמו, זה תור נפרד של ${name}.`,
-              'info',
-              conversationLink(conversationId),
-            );
-            const template =
-              personType === 'sketch'
-                ? DETERMINISTIC_TEMPLATES.sketchHeld
-                : DETERMINISTIC_TEMPLATES.tattooHeld;
-            await sendDeterministicMessage(
-              ctx,
-              template({
-                artistName: personArtist?.name || 'אמן הסטודיו',
-                dateYmd: person.date,
-                timeSlot: person.timeSlot,
-              }),
-            );
-          }
-          extras.push(`${name}: נקלט (בקשה ממתינה לאישור הצוות).`);
-        }
+        // The people who come along: one more hold each, kept next to the first.
+        const extras = await holdCompanions(ctx, additionalSessions ?? []);
         const extrasNote =
           extras.length > 0
-            ? ` תורים נוספים באותה קריאה:\n${extras.join('\n')}\nדווח/י ללקוח בדיוק מה נקלט ומה לא.`
+            ? ` תורים נוספים באותה קריאה:\n${extras.join('\n')}`
             : '';
 
         return {

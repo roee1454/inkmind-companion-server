@@ -27,38 +27,45 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
 
   /**
    * Moves the conversation only if it was about the cancelled appointment: a customer booking another
-   * piece keeps that flow when an older appointment is cancelled.
+   * piece keeps that flow when an older appointment is cancelled, and a joint booking keeps the other hold's.
    */
   async function moveAfterCancellation(
-    cancelled: 'pending' | 'confirmed',
+    cancelled: { status: 'pending' | 'confirmed'; projectId: string },
     reason: string,
   ): Promise<void> {
-    const otherUpcoming = (
-      await appointmentService.activeAppointments(customerId)
-    ).length;
+    const others = await appointmentService.activeAppointments(customerId);
+    const project = await services.studio.project(cancelled.projectId);
     const next = stateAfterCancellation({
       state: ctx.conversationState,
-      cancelled,
-      otherUpcoming,
+      cancelled: cancelled.status,
+      otherUpcoming: others.length,
+      otherPending: others.filter((a) => a.status === 'pending').length,
+      projectInProgress: project?.stage === 'in_progress',
     });
     if (next)
       await transitionState(next, {
         reason,
-        extra: { tattooInfo: Prisma.DbNull },
+        extra: {
+          tattooInfo: Prisma.DbNull,
+          // Between sessions the conversation stays on the piece, so the next session joins it.
+          ...(next === 'PROJECT_IN_PROGRESS'
+            ? { activeProjectId: cancelled.projectId }
+            : {}),
+        },
       });
   }
 
-  const summaryOf = (
-    appointments: Awaited<
-      ReturnType<typeof appointmentService.activeAppointments>
-    >,
-  ) =>
+  type Active = Awaited<
+    ReturnType<typeof appointmentService.activeAppointments>
+  >[number];
+  const describe = (a: Active) => {
+    const typeLabel = a.kind === 'consultation' ? 'פגישת סקיצה' : 'קעקוע';
+    const staffName = a.staff?.name || 'המקעקע';
+    return `${typeLabel} בתאריך ${a.startTime.toLocaleDateString('he-IL')} בשעה ${minutesToTime(a.startTime.getHours() * 60 + a.startTime.getMinutes())} אצל ${staffName}`;
+  };
+  const summaryOf = (appointments: Active[]) =>
     appointments
-      .map((a, idx) => {
-        const typeLabel = a.kind === 'consultation' ? 'פגישת סקיצה' : 'קעקוע';
-        const staffName = a.staff?.name || 'המקעקע';
-        return `${idx + 1}. [מזהה: ${a.id}] ${typeLabel} בתאריך ${a.startTime.toLocaleDateString('he-IL')} בשעה ${minutesToTime(a.startTime.getHours() * 60 + a.startTime.getMinutes())} אצל ${staffName}`;
-      })
+      .map((a, idx) => `${idx + 1}. [מזהה: ${a.id}] ${describe(a)}`)
       .join('\n');
 
   return {
@@ -83,14 +90,33 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
               'לא נמצא ללקוח תור עתידי שאפשר להזיז. אם הלקוח רוצה לקבוע תור חדש, זה תהליך תיאום רגיל.',
           };
         }
-        if (active.length > 1 && !appointmentId) {
+        const appointment = appointmentId?.trim()
+          ? active.find((a) => a.id === appointmentId.trim())
+          : active.length === 1
+            ? active[0]
+            : undefined;
+        if (!appointment && !appointmentId?.trim()) {
           return {
             status: 'clarification_needed',
             message: `ללקוח יש מספר תורים עתידיים פעילים:\n${summaryOf(active)}\n\nשאל/י את הלקוח לאיזה מהתורים הכוונה כדי שנוכל להעביר את הבקשה המדויקת לצוות.`,
           };
         }
-        await escalate('reschedule_request', undefined, details);
-        await notifyStaff('בקשת שינוי מועד', details);
+        if (!appointment) {
+          return {
+            status: 'error',
+            message: 'לא נמצא תור פעיל התואם את המזהה שנמסר.',
+          };
+        }
+        await escalate(
+          'reschedule_request',
+          undefined,
+          details,
+          appointment.id,
+        );
+        await notifyStaff(
+          'בקשת שינוי מועד',
+          `${describe(appointment)}${appointment.tattooDescription ? ` (${appointment.tattooDescription})` : ''}. ${details}`,
+        );
         return {
           status: 'success',
           message:
@@ -154,7 +180,10 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
             `הלקוח ביטל החזקה זמנית שטרם אושרה סופית.${details ? ` פירוט: ${details}` : ''}`,
             'info',
           );
-          await moveAfterCancellation('pending', 'request_cancel_pending_hold');
+          await moveAfterCancellation(
+            { status: 'pending', projectId: appointment.projectId },
+            'request_cancel_pending_hold',
+          );
           return {
             status: 'success',
             message:
@@ -211,7 +240,7 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
             conversationLink(conversationId),
           );
           await moveAfterCancellation(
-            'confirmed',
+            { status: 'confirmed', projectId: appointment.projectId },
             'request_cancel_autonomous_confirmed',
           );
           return {
@@ -221,7 +250,7 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
         }
 
         // Tier 2: short notice, a person decides.
-        await escalate('cancel_request', undefined, details);
+        await escalate('cancel_request', undefined, details, appointment.id);
         await notifyStaff(
           `בקשת ביטול תור [דחוף: התראה קצרה - פחות מ-${cutoffHours} שעות!]`,
           `לקוח מבקש לבטל תור מאושר בהתראה קצרה (${dateLabel}). ${depositSummary}.${details ? ` פירוט: ${details}` : ''}`,

@@ -179,12 +179,16 @@ export class ConversationsService {
     this.events.emit({ type: 'conversation.updated', conversationId });
   }
 
-  /** The bot called staff, or a turn failed: a person answers from here, and `reason` says why. */
+  /**
+   * The bot called staff, or a turn failed: a person answers from here, and `reason` says why.
+   * `appointmentId` is the appointment the call is about, so the staff action that answers it acts on that one.
+   */
   async escalate(
     conversationId: string,
     reason: string,
     activeProjectId?: string,
     details?: string,
+    appointmentId?: string,
   ): Promise<void> {
     await this.prisma.conversation.update({
       where: { id: conversationId },
@@ -194,6 +198,7 @@ export class ConversationsService {
         staffCallReason: reason,
         staffCallContext: details ? { reason, details } : Prisma.DbNull,
         ...(activeProjectId ? { activeProjectId } : {}),
+        ...(appointmentId ? { currentAppointmentId: appointmentId } : {}),
       },
     });
     this.events.emit({ type: 'conversation.updated', conversationId });
