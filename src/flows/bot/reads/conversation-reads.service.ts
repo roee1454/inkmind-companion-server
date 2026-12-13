@@ -5,6 +5,7 @@ import type {
   Message,
 } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { burstText, CUSTOMER_WORD_TYPES } from '../rails/burst.rules.js';
 
 /** What the bot reads about the conversation it is answering: the row, its customer and its messages. */
 @Injectable()
@@ -42,7 +43,10 @@ export class BotConversationReads {
     return last?.timestamp ?? null;
   }
 
-  /** What the customer wrote in the current booking session (the newest 40 texts), one block of text. */
+  /**
+   * What the customer wrote in the current booking session (the newest 40 messages with words: texts, captions,
+   * voice-note transcripts), one block of text, oldest first.
+   */
   async inboundText(conversationId: string): Promise<string> {
     const conversation = await this.prisma.conversation.findUniqueOrThrow({
       where: { id: conversationId },
@@ -52,16 +56,16 @@ export class BotConversationReads {
       where: {
         conversationId,
         direction: 'inbound',
-        type: 'text',
+        type: { in: [...CUSTOMER_WORD_TYPES] },
         ...(conversation.bookingSessionStartedAt
           ? { timestamp: { gte: conversation.bookingSessionStartedAt } }
           : {}),
       },
       orderBy: { timestamp: 'desc' },
       take: 40,
-      select: { body: true },
+      select: { direction: true, type: true, body: true },
     });
-    return rows.map((r) => r.body ?? '').join('\n');
+    return burstText(rows.reverse());
   }
 
   async hasInboundImage(conversationId: string): Promise<boolean> {

@@ -1,3 +1,10 @@
+import type { Message } from '../../../generated/prisma/client.js';
+import type { MessageType } from '../../../generated/prisma/enums.js';
+
+/** A stored message as the rails read it. `id` and `senderType` are absent only in hand-built tests. */
+export type BurstMessage = Pick<Message, 'direction' | 'type' | 'body'> &
+  Partial<Pick<Message, 'id' | 'senderType'>>;
+
 /**
  * Marks that do not show on screen but split a word for a regex: zero-width spaces and joiners, bidi controls,
  * the soft hyphen, variation selectors. Pasted or forwarded WhatsApp text carries them often.
@@ -20,4 +27,58 @@ export function normalizeCustomerText(text: string): string {
     .replace(ODD_SPACES, ' ')
     .replace(SINGLE_QUOTES, "'")
     .replace(DOUBLE_QUOTES, '"');
+}
+
+/** Message types whose body is the customer's own words: the text, a photo's or file's caption, a voice note's transcript. */
+export const CUSTOMER_WORD_TYPES: readonly MessageType[] = [
+  'text',
+  'image',
+  'video',
+  'audio',
+  'document',
+];
+
+/** What the customer wrote since the bot last spoke. */
+export function unansweredInbound<T extends BurstMessage>(
+  messages: readonly T[],
+): T[] {
+  const lastOutbound = messages.findLastIndex((m) => m.direction !== 'inbound');
+  return messages
+    .slice(lastOutbound + 1)
+    .filter((m) => m.direction === 'inbound');
+}
+
+/**
+ * What the customer wrote that no turn has answered: every inbound message after the one the last turn answered
+ * (`lastProcessedMessageId`), including one stored before the bot's reply because WhatsApp stamped it earlier
+ * than our clock stamped the reply. Never before the last message staff wrote, since they answered what came
+ * before. When the answered message is not in the window (none yet, or an earlier booking session), what came
+ * after the last outbound message.
+ */
+export function customerBurst<T extends BurstMessage>(
+  messages: readonly T[],
+  lastProcessedMessageId: string | null | undefined,
+): T[] {
+  const answered = lastProcessedMessageId
+    ? messages.findIndex((m) => m.id === lastProcessedMessageId)
+    : -1;
+  const from =
+    answered >= 0
+      ? answered
+      : messages.findLastIndex((m) => m.direction !== 'inbound');
+  const lastStaff = messages.findLastIndex((m) => m.senderType === 'staff');
+  return messages
+    .slice(Math.max(from, lastStaff) + 1)
+    .filter((m) => m.direction === 'inbound');
+}
+
+/** The customer's words in these messages, one line per message, normalized for matching. */
+export function burstText(messages: readonly BurstMessage[]): string {
+  return messages
+    .filter(
+      (m) => m.direction === 'inbound' && CUSTOMER_WORD_TYPES.includes(m.type),
+    )
+    .map((m) => normalizeCustomerText(m.body ?? '').trim())
+    .filter(Boolean)
+    .join('\n');
 }

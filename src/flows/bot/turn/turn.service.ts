@@ -148,7 +148,11 @@ export class BotTurnService {
 
       // Cases the model never decides (an infection, a receipt, work that needs a consultation): a fixed
       // message and a handoff, in code (rails/rails.rules.ts).
-      const rail = evaluateRail({ state: prompt.state, messages });
+      const rail = evaluateRail({
+        state: prompt.state,
+        messages,
+        lastProcessedMessageId: conversation.lastProcessedMessageId,
+      });
       if (rail && conversation.status === 'bot_active') {
         await this.escalator.escalate(
           conversationId,

@@ -1,6 +1,6 @@
 import type { Message } from '../../../generated/prisma/client.js';
 import type { ConversationState } from '../../../generated/prisma/enums.js';
-import { unansweredInbound } from '../rails/rails.rules.js';
+import { unansweredInbound } from '../rails/burst.rules.js';
 
 export type Route = 'simple' | 'complex';
 

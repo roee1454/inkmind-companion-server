@@ -65,4 +65,58 @@ describe('evaluateRail', () => {
       })?.kind,
     ).toBe('medical');
   });
+
+  it('reads photo captions and voice-note transcripts', () => {
+    expect(
+      evaluateRail({
+        state: 'AWAITING_APPOINTMENT',
+        messages: [inbound('נפוח ויוצאת מוגלה, זה תקין?', 'image')],
+      })?.kind,
+    ).toBe('medical');
+    expect(
+      evaluateRail({
+        state: 'AWAITING_APPOINTMENT',
+        messages: [inbound('הקעקוע נפוח ויש מוגלה', 'audio')],
+      })?.kind,
+    ).toBe('medical');
+    expect(
+      evaluateRail({
+        state: 'WANTS_TO_BOOK',
+        messages: [inbound('היי אני רוצה שרוול מלא על יד ימין', 'audio')],
+      })?.kind,
+    ).toBe('big_piece');
+    expect(
+      evaluateRail({
+        state: 'COLLECTING_INFO',
+        messages: [inbound('רוצה לכסות את הקעקוע הזה, כמה עולה?', 'image')],
+      })?.kind,
+    ).toBe('big_piece');
+  });
+
+  it('checks every line of the burst for signs of an infection, not only the last', () => {
+    const rail = evaluateRail({
+      state: 'AWAITING_APPOINTMENT',
+      messages: [
+        outbound('נתראה ביום שלישי!'),
+        inbound('יש לי מוגלה בקעקוע מאתמול'),
+        inbound('מה לעשות?'),
+      ],
+    });
+    expect(rail?.kind).toBe('medical');
+    expect(rail?.details).toContain('יש לי מוגלה בקעקוע מאתמול');
+  });
+
+  it('reads a line stamped before the bot reply that did not answer it', () => {
+    expect(
+      evaluateRail({
+        state: 'COLLECTING_INFO',
+        lastProcessedMessageId: 'm1',
+        messages: [
+          { id: 'm1', ...inbound('היי') },
+          { id: 'm2', ...inbound('רוצה כיסוי לקעקוע ישן על היד') },
+          { id: 'r', ...outbound('היי! איזה קעקוע חשבת לעשות?') },
+        ],
+      })?.kind,
+    ).toBe('big_piece');
+  });
 });

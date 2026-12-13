@@ -1,4 +1,3 @@
-import type { Message } from '../../../generated/prisma/client.js';
 import type { ConversationState } from '../../../generated/prisma/enums.js';
 import {
   DETERMINISTIC_TEMPLATES,
@@ -6,6 +5,7 @@ import {
 } from '../../../domain/whatsapp/customer-text.rules.js';
 import { detectMedicalRisk } from '../turn/safety.rules.js';
 import { BIG_PIECE_LABELS, detectBigPiece } from './big-piece.rules.js';
+import { burstText, customerBurst, type BurstMessage } from './burst.rules.js';
 
 /**
  * A case the code answers itself, before the model: a fixed message to the customer and a handoff to
@@ -27,35 +27,23 @@ const INTAKE_STATES: ReadonlySet<ConversationState> = new Set([
   'COLLECTING_INFO',
 ]);
 
-/** What the customer wrote since the bot last spoke: the burst this turn answers. */
-export function unansweredInbound(
-  messages: readonly Pick<Message, 'direction' | 'type' | 'body'>[],
-): Array<Pick<Message, 'direction' | 'type' | 'body'>> {
-  const lastOutbound = messages.findLastIndex((m) => m.direction !== 'inbound');
-  return messages
-    .slice(lastOutbound + 1)
-    .filter((m) => m.direction === 'inbound');
-}
-
 const MEDIA_TYPES: ReadonlySet<string> = new Set(['image', 'document']);
 
 export function evaluateRail(input: {
   state: ConversationState;
-  messages: readonly Pick<Message, 'direction' | 'type' | 'body'>[];
+  messages: readonly BurstMessage[];
+  /** The message the last turn answered (`Conversation.lastProcessedMessageId`). */
+  lastProcessedMessageId?: string | null;
 }): Rail | null {
-  const burst = unansweredInbound(input.messages);
-  const text = burst
-    .filter((m) => m.type === 'text')
-    .map((m) => m.body ?? '')
-    .join('\n');
-  const latestText = burst.filter((m) => m.type === 'text').at(-1)?.body;
+  const burst = customerBurst(input.messages, input.lastProcessedMessageId);
+  const text = burstText(burst);
 
-  if (latestText && detectMedicalRisk(latestText)) {
+  if (text && detectMedicalRisk(text)) {
     return {
       kind: 'medical',
       reason: 'consultation_alert',
       title: 'סימנים אפשריים לזיהום או תגובה בקעקוע',
-      details: `הלקוח כתב: "${latestText.slice(0, 500)}". נשלחה לו הודעה שמפנה לרופא. נדרשת התייחסות של הצוות.`,
+      details: `הלקוח כתב: "${text.slice(0, 500)}". נשלחה לו הודעה שמפנה לרופא. נדרשת התייחסות של הצוות.`,
       text: DETERMINISTIC_TEMPLATES.medicalAdvice,
     };
   }
