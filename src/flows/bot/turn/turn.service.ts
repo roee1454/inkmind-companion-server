@@ -5,10 +5,6 @@ import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.servi
 import { estimateCostUsd } from '../../../integrations/anthropic/pricing.rules.js';
 import { BotRouter } from '../routing/router.service.js';
 import { BotGeneration } from '../generation/generation.service.js';
-import {
-  cleanBotPunctuation,
-  findOutboundLeak,
-} from '../generation/reply.rules.js';
 import { BotTurnDelivery } from '../delivery/turn-delivery.service.js';
 import { BotTurnLoader } from './turn.loader.js';
 import { buildTurnPrompt } from './turn-prompt.rules.js';
@@ -34,12 +30,11 @@ import {
   detectCustomerLanguage,
 } from '../../../domain/whatsapp/customer-text.rules.js';
 import type { CustomerLanguage } from '../../../domain/whatsapp/customer-text.rules.js';
-import {
-  claimsDepositVerdict,
-  evaluateRail,
-  stripPhantomPhotoThanks,
-} from '../rails/rails.rules.js';
+import { evaluateRail } from '../rails/rails.rules.js';
 import { ProjectPromptContextLoader } from './project-prompt-context.loader.js';
+
+const heldBackError = (detail: string) =>
+  new Error(`reply held back, it exposes internal text (${detail})`);
 
 /**
  * One bot turn: loads the conversation, builds the prompt, lets the model call tools, and sends the
@@ -188,6 +183,10 @@ export class BotTurnService {
           ? this.gateway.client()
           : undefined,
         customerPhone: customer.phone || undefined,
+        customerSentImage: data.messages.some(
+          (m) => m.direction === 'inbound' && m.type === 'image',
+        ),
+        signal: controller.signal,
       };
       // A greeting or a plain question goes to the cheap model; anything about a booking, money or a mood to the strong one.
       const decision = await this.router.route(
@@ -213,47 +212,33 @@ export class BotTurnService {
         `agent-timing conv=${conversationId} state=${prompt.state} model=${decision.model} route=${decision.route}:${decision.reason} load=${tLoaded - t0}ms generate=${tGenerated - tLoaded}ms steps=${result.steps} in=${result.inputTokens ?? '?'} cached=${result.cacheReadTokens ?? '?'} written=${result.cacheWriteTokens ?? '?'} out=${result.outputTokens ?? '?'} perStep=${result.stepUsage} cost_usd=${((estimateCostUsd(decision.model, result) ?? 0) + decision.costUsd).toFixed(5)}`,
       );
 
-      let replyText = cleanBotPunctuation(result.text);
-      replyText = stripPhantomPhotoThanks(replyText, data.messages);
-      // Only staff decide what happens to a deposit.
-      if (claimsDepositVerdict(replyText)) {
-        this.logger.warn(
-          `deposit verdict held back conv=${conversationId}: ${replyText.slice(0, 200)}`,
-        );
-        replyText =
-          DETERMINISTIC_TEMPLATES.depositDecisionByStaff(customerLanguage);
-      }
-      // Once send_message fired the customer already got content: no second reply.
+      if (toolsCtx.heldBack) throw heldBackError(toolsCtx.heldBack);
+      // A deterministic message already said everything: no model text after it.
       if (toolsCtx.didSendMessage) {
-        replyText = '';
-        if (answered) {
+        if (answered)
           await this.conversations
             .markProcessed(conversationId, answered)
             .catch(() => null);
-        }
+        return;
       }
-      const leak = replyText ? findOutboundLeak(replyText) : null;
-      if (leak) {
-        // Never send it: the catch below hands the conversation to staff and tells the customer.
-        throw new Error(
-          `reply held back, it exposes internal text (${leak}): ${replyText.slice(0, 200)}`,
-        );
-      }
-      if (!replyText) return; // a turn that only called a tool (call_staff, send_message) may have no reply
-
-      const sent = await this.delivery.send({
-        conversationId,
+      const outcome = await this.delivery.sendGuarded({
+        turn: toolsCtx,
         to: customer.phone,
-        text: replyText,
+        text: result.text,
         answered,
-        live: toolsCtx,
-        waClient: toolsCtx.waClient,
-        signal: controller.signal,
       });
-      if (sent) {
+      // Never send it: the catch below hands the conversation to staff and tells the customer.
+      if (outcome.status === 'leak')
+        throw heldBackError(`${outcome.reason}: ${outcome.excerpt}`);
+      if (outcome.status === 'sent') {
         this.logger.log(
           `agent-timing conv=${conversationId} deliver=${Date.now() - tGenerated}ms total=${Date.now() - t0}ms`,
         );
+      } else if (outcome.why === 'empty' && toolsCtx.sentPart && answered) {
+        // The send_message parts were the whole answer.
+        await this.conversations
+          .markProcessed(conversationId, answered)
+          .catch(() => null);
       }
     } catch (error) {
       // A deliberate abort (a new message arrived mid-turn) is swallowed: the fresh turn the webhook

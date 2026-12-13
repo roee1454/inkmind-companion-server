@@ -18,6 +18,7 @@ import type { InquiryProjectService } from '../../../domain/projects/inquiry/inq
 import type { PendingAction } from './booking/pending-action.rules.js';
 import type { BotConversationReads } from '../reads/conversation-reads.service.js';
 import type { BotStudioReads } from '../reads/studio-reads.service.js';
+import type { GuardedSend } from '../delivery/turn-delivery.service.js';
 
 /** The Nest services a bot tool may use. Injected once; every turn builds its tools over them. */
 export interface BotToolServices {
@@ -88,6 +89,8 @@ export interface ToolFactoryContext {
     type?: 'info' | 'warning' | 'error',
     link?: string,
   ) => Promise<void>;
+  /** Sends one part of the reply now, through the same guards as the final reply. */
+  sendPart: (text: string) => Promise<GuardedSend>;
   /** `Tool` with default generics: `ReturnType<typeof tool>` collapses the generic to `Tool<never, never>`. */
   botTool: <T extends z.ZodTypeAny>(
     description: string,

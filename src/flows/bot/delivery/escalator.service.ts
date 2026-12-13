@@ -43,17 +43,18 @@ export class Escalator {
     private readonly notifications: NotificationsService,
   ) {}
 
+  /** False when the conversation was already escalated and nothing changed. */
   async escalate(
     conversationId: string,
     reason: string,
     title: string,
     details: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const conversation = await this.conversations
       .find(conversationId)
       .catch(() => null);
     // Already escalated: skip the notification so staff is not told twice.
-    if (conversation?.status === 'escalated') return;
+    if (conversation?.status === 'escalated') return false;
 
     await this.conversations
       .escalate(conversationId, reason, undefined, details)
@@ -66,5 +67,6 @@ export class Escalator {
         link: conversationLink(conversationId),
       })
       .catch(() => null);
+    return true;
   }
 }

@@ -26,6 +26,7 @@ export function buildBaseTools(ctx: ToolFactoryContext) {
     transitionState,
     escalate,
     notifyStaff,
+    sendPart,
     botTool,
     services,
   } = ctx;
@@ -198,22 +199,30 @@ export function buildBaseTools(ctx: ToolFactoryContext) {
               'לא ניתן לשלוח הודעה נפרדת כרגע — המשך/י עם תשובה סופית אחת בלבד.',
           };
         }
-        const { wamid } = await waClient.sendText({
-          to: customerPhone,
-          body: text,
-        });
-        ctx.didSendMessage = true;
-        await services.messages.record({
-          conversationId,
-          whatsappMessageId: wamid,
-          direction: 'outbound',
-          senderType: 'ai_bot',
-          type: 'text',
-          body: text,
-          status: 'sent',
-          seen: true,
-          timestamp: new Date(),
-        });
+        const outcome = await sendPart(text);
+        if (outcome.status === 'leak') {
+          return {
+            status: 'error',
+            message:
+              'ההודעה לא נשלחה: היא כוללת טקסט פנימי. השיחה מועברת לצוות. אל תכתוב עוד דבר.',
+          };
+        }
+        if (outcome.status === 'not_sent') {
+          return {
+            status: 'error',
+            message:
+              outcome.why === 'stale'
+                ? 'ההודעה לא נשלחה: השיחה השתנתה בינתיים או שהצוות לקח אותה. סיים את התור בלי תשובה נוספת.'
+                : 'ההודעה ריקה ולא נשלחה.',
+          };
+        }
+        if (outcome.depositHeld) {
+          return {
+            status: 'success',
+            message:
+              'רק הצוות מחליט מה קורה למקדמה: המשפט על המקדמה לא נשלח, והלקוח קיבל הודעה שהצוות יחזור אליו. השיחה הועברה לצוות. אל תכתוב עוד דבר.',
+          };
+        }
         return {
           status: 'success',
           message:

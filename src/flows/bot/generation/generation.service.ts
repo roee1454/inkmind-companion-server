@@ -109,7 +109,8 @@ export class BotGeneration {
       ),
       stopWhen: ({ steps }) =>
         stepCountIs(MAX_TOOL_STEPS)({ steps }) ||
-        Boolean(toolsCtx.didSendMessage),
+        Boolean(toolsCtx.didSendMessage) ||
+        Boolean(toolsCtx.heldBack),
       // Thinking tokens are billed as output; chat does not need the API default depth.
       providerOptions: {
         anthropic: {

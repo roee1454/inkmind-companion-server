@@ -32,6 +32,7 @@ import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { buildWaitlistTools } from '../tools/waitlist.tools.js';
 import { BotConversationReads } from '../reads/conversation-reads.service.js';
 import { BotStudioReads } from '../reads/studio-reads.service.js';
+import { BotTurnDelivery } from '../delivery/turn-delivery.service.js';
 import type {
   ConversationFields,
   ToolFactoryContext,
@@ -48,7 +49,14 @@ export interface BotToolsContext {
   staffCallReason?: string | null;
   waClient?: WhatsAppClient;
   customerPhone?: string;
+  /** A deterministic message said everything this turn needs: the turn ends without model text. */
   didSendMessage?: boolean;
+  /** A `send_message` part went out; the final reply may add to it, or be empty. */
+  sentPart?: boolean;
+  /** A `send_message` part exposed internal text: the turn ends and goes to staff like a leaking reply. */
+  heldBack?: string;
+  customerSentImage?: boolean;
+  signal?: AbortSignal;
 }
 
 /** Builds the bot's tool set for one turn over the injected services. */
@@ -70,6 +78,7 @@ export class BotToolsService {
     private readonly writer: AppointmentWriter,
     private readonly waitlist: WaitlistService,
     private readonly projects: ProjectsService,
+    private readonly delivery: BotTurnDelivery,
   ) {}
 
   build(ctx: BotToolsContext) {
@@ -127,6 +136,21 @@ export class BotToolsService {
         })
         .catch(() => null);
     };
+    const sendPart: ToolFactoryContext['sendPart'] = async (text) => {
+      const outcome = await this.delivery.sendGuarded({
+        turn: ctx,
+        to: ctx.customerPhone ?? '',
+        text,
+      });
+      if (outcome.status === 'leak')
+        ctx.heldBack = `${outcome.reason}: ${outcome.excerpt}`;
+      if (outcome.status === 'sent') {
+        // The staff handoff about the deposit went out: nothing the model adds may follow it.
+        if (outcome.depositHeld) ctx.didSendMessage = true;
+        else ctx.sentPart = true;
+      }
+      return outcome;
+    };
     // Wraps the AI SDK's tool() so an exception becomes a message the model can act on.
     const botTool = <T extends z.ZodTypeAny>(
       description: string,
@@ -179,6 +203,7 @@ export class BotToolsService {
       inTransaction: (fn) => this.prisma.$transaction(fn),
       transitionState,
       notifyStaff,
+      sendPart,
       botTool,
       get didSendMessage() {
         return ctx.didSendMessage;

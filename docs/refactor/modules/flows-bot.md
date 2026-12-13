@@ -66,6 +66,7 @@ BC-003, BC-005
 - Still over 300 lines: `datetime/date-resolution-engine.rules.ts` (498, pure; not split because nothing in the page asks for it; close to the 500-line limit, so the next addition splits it).
 
 - Bug hunt BUG-09: the friends of a joint booking are held by `companions.tools.ts`; the customer gets one deterministic message saying what was held for whom and what was not (`companions.rules.ts`), and staff are notified about each person not held. `request_cancel` and `request_reschedule` escalate with the appointment's id.
+- Bug hunt BUG-08, BUG-11: every text the model writes goes through one guard pipeline, `delivery/outbound-guard.rules.ts` (punctuation cleanup, phantom photo thanks, internal-text leak, deposit verdict), sent by `BotTurnDelivery.sendGuarded`: the final reply and each `send_message` part (`ToolFactoryContext.sendPart`), with the stale check before each. A deposit verdict (a sentence that says what happens to this customer's deposit; a general policy sentence about a cancellation passes) is cut out, the fixed handoff is added (alone when too little is left), and the conversation is escalated (`unhandled_query`, notification "שאלה על מקדמה מחכה להחלטה שלכם"). `send_message` no longer ends the turn (`sentPart`); a deterministic template still does (`didSendMessage`), as does a part with a deposit verdict. A part that leaks internal text is not sent and fails the turn like a leaking reply (`heldBack`). `claimsDepositVerdict` and `stripPhantomPhotoThanks` moved there from `rails/rails.rules.ts`.
 
 ## Layout
 
@@ -76,7 +77,7 @@ bot/                  bot.module
   queue/              turn-trigger.service, turn.queue, turn.worker, transcription.service
   turn/               turn.service, turn.loader, turn.rules, turn-prompt.rules, project-prompt-context.loader, history.rules
   generation/         generation.service, tools.service, fact-guards.rules, reply.rules
-  delivery/           turn-delivery.service, escalator.service
+  delivery/           turn-delivery.service, escalator.service, outbound-guard.rules
   reads/              conversation-reads.service, studio-reads.service
   config/             config.rules, config.service
   status/             status.controller, status.dto, status.service
