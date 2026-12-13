@@ -3495,6 +3495,118 @@
         ]
       }
     },
+    "/v1/dev-tools": {
+      "get": {
+        "operationId": "DevToolsController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Whether this deployment allows the reset tools",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DevToolsStatusDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "dev-tools"
+        ]
+      }
+    },
+    "/v1/dev-tools/reset": {
+      "post": {
+        "operationId": "DevToolsController_reset",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevResetInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Rows removed per table; 403 `dev_tools_disabled` outside dev",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DevResetResultDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "dev-tools"
+        ]
+      }
+    },
     "/v1/devices": {
       "post": {
         "operationId": "DevicesController_register",
@@ -9204,6 +9316,64 @@
         ],
         "additionalProperties": false
       },
+      "DevResetInputDto": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "conversations",
+              "customers",
+              "appointments",
+              "projects",
+              "payments"
+            ]
+          }
+        },
+        "required": [
+          "scope"
+        ]
+      },
+      "DevResetResultDto_Output": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "conversations",
+              "customers",
+              "appointments",
+              "projects",
+              "payments"
+            ]
+          },
+          "deleted": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        "required": [
+          "scope",
+          "deleted"
+        ],
+        "additionalProperties": false
+      },
+      "DevToolsStatusDto_Output": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "additionalProperties": false
+      },
       "DeviceDto_Output": {
         "type": "object",
         "properties": {
@@ -10204,6 +10374,7 @@
               "customer_not_found",
               "customer_or_phone_required",
               "deposit_amount_required",
+              "dev_tools_disabled",
               "device_not_found",
               "email_taken",
               "empty_message",
