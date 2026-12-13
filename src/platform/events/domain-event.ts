@@ -12,6 +12,11 @@ export type DomainEvent =
   /** Read state or deletion changed; the app refetches the list and the unread count. */
   | { type: 'notification.changed' }
   | { type: 'customer.updated'; customerId: string }
-  | { type: 'staff.updated'; staffId: string };
+  | { type: 'staff.updated'; staffId: string }
+  /**
+   * Something in this table was written (insert, update or delete), however it happened, cascades
+   * included. A catch-all so no screen needs its own event: the app refetches what shows that table.
+   */
+  | { type: 'data.changed'; table: string };
 
 export type DomainEventType = DomainEvent['type'];

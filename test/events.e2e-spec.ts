@@ -77,6 +77,19 @@ describe('Live event stream (e2e)', () => {
     expect(text).toContain('event: customer.updated');
   });
 
+  it('announces any database write as data.changed with the table, cascades included', async () => {
+    const { text } = await listen('data.changed', async () => {
+      await t
+        .http()
+        .post('/v1/customers')
+        .set(bearer(owner))
+        .send({ phone: '0507654321' })
+        .expect(201);
+    });
+    expect(text).toContain('event: data.changed');
+    expect(text).toContain('"table":"customers"');
+  });
+
   it('refuses a caller without a valid token', async () => {
     expect((await fetch(`${base}/v1/events`)).status).toBe(401);
     expect(

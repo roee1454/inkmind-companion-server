@@ -26,7 +26,7 @@ export class EventsController {
       'Send the Bearer token in the Authorization header (browser EventSource cannot; use a fetch-based client). ' +
       'Each event is named by its type and carries ids only: `message.created {conversationId, messageId}`, `message.updated {conversationId, messageId}`, ' +
       '`conversation.updated {conversationId}`, `appointment.updated {appointmentId}`, `notification.created {notificationId}`, ' +
-      '`notification.changed`, `customer.updated {customerId}`, `staff.updated {staffId}`. A `heartbeat` event arrives every 25 seconds. ' +
+      '`notification.changed`, `customer.updated {customerId}`, `staff.updated {staffId}`, and `data.changed {table}` for any database write (the table name, such as `payments`, `projects`, `settings`; cascades included), so a screen can refetch without a dedicated event. A `heartbeat` event arrives every 25 seconds. ' +
       'After a reconnect, refetch what is on screen: events are not replayed.',
   })
   stream(): Observable<MessageEvent> {
