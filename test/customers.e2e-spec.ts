@@ -145,7 +145,8 @@ describe('Customers (e2e)', () => {
         .send({ name: 'x' })
         .expect(200);
       sub.unsubscribe();
-      expect(seen).toEqual([
+      // data.changed has its own test; this one is about the domain events.
+      expect(seen.filter((e) => e.type !== 'data.changed')).toEqual([
         { type: 'customer.updated', customerId: made.id },
         { type: 'customer.updated', customerId: made.id },
       ]);

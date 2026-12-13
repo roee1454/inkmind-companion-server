@@ -78,7 +78,7 @@ describe('Live event stream (e2e)', () => {
   });
 
   it('announces any database write as data.changed with the table, cascades included', async () => {
-    const { text } = await listen('data.changed', async () => {
+    const { text } = await listen('"table":"customers"', async () => {
       await t
         .http()
         .post('/v1/customers')
