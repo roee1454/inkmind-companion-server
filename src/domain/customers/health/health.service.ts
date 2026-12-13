@@ -40,22 +40,6 @@ export class CustomerHealthService {
     });
   }
 
-  /** The customer sent a photo of the signed declaration instead of filling the form. */
-  async fileSignedPhoto(
-    customerId: string,
-    url: string,
-    at: Date,
-  ): Promise<void> {
-    await this.prisma.customer.update({
-      where: { id: customerId },
-      data: {
-        healthDeclarationUrl: url,
-        healthDeclarationSigned: true,
-        healthDeclarationDate: at,
-      },
-    });
-  }
-
   /** Marks the declaration signed on the customer, creating the customer when the form's phone is new. */
   async file(filing: HealthDeclarationFiling): Promise<Customer> {
     const signed = {
