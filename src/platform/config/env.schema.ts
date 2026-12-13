@@ -7,7 +7,8 @@ export const envSchema = z
       .enum(['development', 'test', 'production'])
       .default('development'),
     PORT: z.coerce.number().int().positive().default(3000),
-    TZ: z.string().default('UTC'),
+    /** Slots, reminders and message times are computed in the process timezone; `main.ts` enforces the studio's. */
+    TZ: z.string().default('Asia/Jerusalem'),
     APP_URL: z.url(),
     /** The web app's origin. Set, the API allows it with credentials (CORS) and web clients get the refresh token as a
      *  cookie; unset, there is no CORS and no web mode. */
