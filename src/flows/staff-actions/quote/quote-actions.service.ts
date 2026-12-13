@@ -208,6 +208,16 @@ export class QuoteActionsService {
       }
     }
 
+    // Only once the quote went out: the hold's expiry counts from here.
+    await this.prisma.$transaction((tx) =>
+      this.writer.update(
+        tx,
+        appointmentId,
+        { quotedAt: now },
+        attribution('staff', 'price_quote_sent'),
+      ),
+    );
+
     // The quote belongs to the project (it moves the funnel to "quoted"), recorded only once the message went out.
     // A consultation's details are not a price quote.
     if (!isSketch) {

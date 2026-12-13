@@ -65,6 +65,7 @@ BC-001, BC-002, BC-003, BC-004, BC-005
 - `appointments.service.ts` is 332 lines (warning); `moveToProject` is the candidate to leave when the staff-actions flow moves.
 
 - Bug hunt BUG-03/BUG-09/BUG-18: `forBot` without an id prefers the conversation's `currentAppointmentId` while it is active (else the earliest, as before); `forStaff` is the stricter read for staff actions (no guess when the recorded appointment is gone and several remain). `createPendingHold` matches and replaces only the customer's own holds of the conversation's active project, and matches a friend's hold by its description, so a friend's hold is never taken for, or replaced by, the customer's.
+- Bug hunt BUG-01: `quotedAt` (nullable) records when staff last sent the appointment's price quote; the lifecycle's hold expiry counts from it. The migration fills it from `updatedAt` for pending appointments that already have a deposit amount (already priced).
 
 ## Layout
 

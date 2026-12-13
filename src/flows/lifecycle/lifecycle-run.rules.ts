@@ -16,6 +16,7 @@ export type LifecyclePlannedAction =
   | { kind: 'mark_project_lost'; projectId: string; reason: string }
   | { kind: 'staff_digest'; count: number }
   | { kind: 'cancel_stale_pending'; appointmentId: string }
+  | { kind: 'notify_hold_expired'; appointmentId: string }
   | {
       kind: 'transition_conversation';
       conversationId: string;
