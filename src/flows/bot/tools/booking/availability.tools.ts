@@ -134,21 +134,8 @@ ${daysFormatted}
           .describe(
             'סוג התור: tattoo לקעקוע (ברירת מחדל 2 שעות) או sketch לפגישת סקיצה (ברירת מחדל 0.5 שעות)',
           ),
-        allowException: z
-          .boolean()
-          .default(false)
-          .describe(
-            'יש להגדיר true אך ורק אם איש צוות/אמן הציע או אישר במפורש בהיסטוריית השיחה את השעה הזו, כדי לעקוף אילוצי מערכת.',
-          ),
       }),
-      async ({
-        staffId,
-        date,
-        timeSlot,
-        durationHours = 2,
-        type,
-        allowException,
-      }) => {
+      async ({ staffId, date, timeSlot, durationHours = 2, type }) => {
         const effectiveDuration = holdDurationHours(
           type ?? 'tattoo',
           durationHours,
@@ -172,7 +159,6 @@ ${daysFormatted}
           date,
           timeSlot,
           durationHours: effectiveDuration,
-          allowException,
         });
         const altText =
           result.alternativeSlots && result.alternativeSlots.length > 0
@@ -181,7 +167,6 @@ ${daysFormatted}
 
         const messages: Record<typeof result.reason, string> = {
           available:
-            result.suggestedPhrasing ||
             'המשבצת פנויה. ניתן להמשיך לאיסוף פרטי הקעקוע אם הלקוח מעוניין.',
           outside_working_hours: `המשבצת ${timeSlot} מחוץ לשעות הפעילות של האמן עבור תור של ${effectiveDuration} שעות.${altText}`,
           slot_taken: `המשבצת ${timeSlot} תפוסה (תור של ${effectiveDuration} שעות מתנגש עם תור קיים).${altText}`,
@@ -196,7 +181,6 @@ ${daysFormatted}
         return {
           status: result.available ? 'success' : 'unavailable',
           message: messages[result.reason],
-          suggestedPhrasing: result.suggestedPhrasing,
           data: { ...result, alternativeSlots: result.alternativeSlots || [] },
         };
       },

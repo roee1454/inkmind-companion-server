@@ -66,6 +66,7 @@ BC-001, BC-002, BC-003, BC-004, BC-005
 
 - Bug hunt BUG-03/BUG-09/BUG-18: `forBot` without an id prefers the conversation's `currentAppointmentId` while it is active (else the earliest, as before); `forStaff` is the stricter read for staff actions (no guess when the recorded appointment is gone and several remain). `createPendingHold` matches and replaces only the customer's own holds of the conversation's active project, and matches a friend's hold by its description, so a friend's hold is never taken for, or replaced by, the customer's.
 - Bug hunt BUG-01: `quotedAt` (nullable) records when staff last sent the appointment's price quote; the lifecycle's hold expiry counts from it. The migration fills it from `updatedAt` for pending appointments that already have a deposit amount (already priced).
+- Bug hunt BUG-22: `createPendingHold` runs `checkAvailability` (the check behind `check_availability`: working days and hours, appointments, blocks, closures, Google busy time) inside the booking lock and refuses an inactive artist; it never creates an exception (`isException` stays false). `allowException` is gone from the hold and from `checkAvailability`; only the staff calendar routes (`POST/PATCH /appointments`) still take it. `overlapsExisting` is deleted.
 
 ## Layout
 

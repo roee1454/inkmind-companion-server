@@ -23,6 +23,23 @@ import {
   type ToolFactoryContext,
 } from '../bot-tool.tools.js';
 import { ADDITIONAL_SESSION, holdCompanions } from './companions.tools.js';
+import type { CreatePendingHoldResult } from '../../../../domain/appointments/availability/holds.service.js';
+
+/** What the model is told when the server refuses the hold. */
+const HOLD_REFUSED: Record<
+  Exclude<CreatePendingHoldResult['status'], 'created' | 'already_pending'>,
+  string
+> = {
+  slot_taken:
+    'המשבצת התפוסה בפועל בזמן הבדיקה החוזרת. הצע/י ללקוח משבצת אחרת ונסה/י שוב.',
+  outside_working_hours:
+    'המשבצת אינה בתוך שעות העבודה של האמן/ית (יום שאינו יום עבודה, או תור שמסתיים אחרי סוף היום). בדוק/י שעות פנויות עם get_available_slots והצע/י ללקוח מועד אחר. אין לאשר את המועד הזה.',
+  invalid_staff_id:
+    'staffId לא תקין — לעולם אל תמציאו או תעבירו שם אמן במקום מזהה. קחו את המזהה המדויק מהבלוק <studio_artists> (או מ-suggest_artists).',
+  date_in_past:
+    'התאריך והשעה של התור כבר עברו — אי אפשר לקבוע תור בעבר. חזור/י לבלוק "הקשר זמן", חשב/י מחדש את התאריך, ואשר/י מועד עתידי מול הלקוח לפני קריאה חוזרת.',
+  studio_closed: 'הסטודיו סגור בתאריך זה. הודע/י ללקוח בנימוס והצע/י מועד אחר.',
+};
 
 export function buildBookingCreationTools(ctx: ToolFactoryContext) {
   const {
@@ -37,7 +54,7 @@ export function buildBookingCreationTools(ctx: ToolFactoryContext) {
 
   return {
     collect_tattoo_info: botTool(
-      'יוצר החזקה זמנית (pending) על משבצת זמן לאחר שהלקוח סיפק תיאור קעקוע, מיקום על הגוף, אמן/ית, תאריך ושעה, ואישר את הסיכום. בפגישת סקיצה (sketch) — מיקום ועיצוב מוגמר אינם חובה (ניתן להעביר "טרם נקבע" / "ייקבע בפגישה"). הכלי מוודא שוב את זמינות המשבצת בעצמו — אין להניח שהיא פנויה גם אם check_availability הוחזר "success" קודם בשיחה.',
+      'יוצר החזקה זמנית (pending) על משבצת זמן לאחר שהלקוח סיפק תיאור קעקוע, מיקום על הגוף, אמן/ית, תאריך ושעה, ואישר את הסיכום. בפגישת סקיצה (sketch) — מיקום ועיצוב מוגמר אינם חובה (ניתן להעביר "טרם נקבע" / "ייקבע בפגישה"). הכלי מוודא שוב את זמינות המשבצת בעצמו (שעות ויום עבודה של האמן ותורים אחרים) — אין להניח שהיא פנויה גם אם check_availability הוחזר "success" קודם בשיחה.',
       z.object({
         type: z
           .enum(['tattoo', 'sketch'])
@@ -85,12 +102,6 @@ export function buildBookingCreationTools(ctx: ToolFactoryContext) {
           .describe(
             'true רק אם נשאל במפורש ואין לו/מסרב לשלוח תמונת השראה או תמונת מיקום',
           ),
-        allowException: z
-          .boolean()
-          .default(false)
-          .describe(
-            'יש להגדיר true אך ורק אם איש צוות/אמן הציע או אישר במפורש בהיסטוריית השיחה את השעה הזו, כדי לעקוף אילוצי מערכת.',
-          ),
         additionalSessions: z
           .array(ADDITIONAL_SESSION)
           .max(3)
@@ -108,7 +119,6 @@ export function buildBookingCreationTools(ctx: ToolFactoryContext) {
         timeSlot,
         durationHours = 2,
         customerDeclinedPhotos,
-        allowException,
         additionalSessions,
       }) => {
         // A name where the id belongs (the id is easy to lose between turns) still reaches the right artist.
@@ -184,41 +194,14 @@ export function buildBookingCreationTools(ctx: ToolFactoryContext) {
           timeSlot,
           durationHours: effectiveDuration,
           kind: holdKind(bookingScope, finalType),
-          allowException,
           tattooDescription: holdDescription(
             finalType,
             cleanDesignDescription,
             cleanPlacementSpot,
           ),
         });
-        if (result.status === 'slot_taken') {
-          return {
-            status: 'error',
-            message:
-              'המשבצת התפוסה בפועל בזמן הבדיקה החוזרת. הצע/י ללקוח משבצת אחרת ונסה/י שוב.',
-          };
-        }
-        if (result.status === 'invalid_staff_id') {
-          return {
-            status: 'error',
-            message:
-              'staffId לא תקין — לעולם אל תמציאו או תעבירו שם אמן במקום מזהה. קחו את המזהה המדויק מהבלוק <studio_artists> (או מ-suggest_artists).',
-          };
-        }
-        if (result.status === 'date_in_past') {
-          return {
-            status: 'error',
-            message:
-              'התאריך והשעה של התור כבר עברו — אי אפשר לקבוע תור בעבר. חזור/י לבלוק "הקשר זמן", חשב/י מחדש את התאריך, ואשר/י מועד עתידי מול הלקוח לפני קריאה חוזרת.',
-          };
-        }
-        if (result.status === 'studio_closed') {
-          return {
-            status: 'error',
-            message:
-              'הסטודיו סגור בתאריך זה. הודע/י ללקוח בנימוס והצע/י מועד אחר.',
-          };
-        }
+        if (result.status !== 'created' && result.status !== 'already_pending')
+          return { status: 'error', message: HOLD_REFUSED[result.status] };
         await transitionState('AWAIT_PRICE_OFFER', {
           reason: 'collect_tattoo_info',
           extra: {

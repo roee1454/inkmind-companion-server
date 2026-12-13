@@ -393,7 +393,6 @@ describe('Bot bookings inside projects (e2e)', () => {
           durationHours: 2,
           kind: 'session',
           tattooDescription: 'ורד',
-          allowException: true,
         });
       const first = await hold(40);
       const firstHold = await t.prisma.appointment.findUniqueOrThrow({
@@ -459,7 +458,6 @@ describe('Bot bookings inside projects (e2e)', () => {
         durationHours: 0.5,
         kind: 'consultation',
         tattooDescription: 'פגישת סקיצה: נמר על היד',
-        allowException: true,
       });
       expect(
         (

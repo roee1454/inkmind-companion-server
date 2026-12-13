@@ -36,7 +36,6 @@ const ACTIVE = ['pending', 'confirmed'] as const;
 
 export interface AvailabilityCheckResult {
   available: boolean;
-  isException?: boolean;
   reason:
     | 'available'
     | 'outside_working_hours'
@@ -45,7 +44,6 @@ export interface AvailabilityCheckResult {
     | 'invalid_staff_id'
     | 'date_in_past'
     | 'studio_closed';
-  suggestedPhrasing?: string;
   alternativeSlots?: string[];
 }
 
@@ -112,53 +110,13 @@ export class AppointmentAvailabilityService {
     );
   }
 
-  async overlapsExisting(
-    staffId: string,
-    date: string,
-    timeSlot: string,
-    durationHours: number,
-  ): Promise<boolean> {
-    const { start, end } = slotToRange(date, timeSlot, durationHours);
-    const dayStart = new Date(start);
-    dayStart.setHours(0, 0, 0, 0);
-    const dayEnd = new Date(start);
-    dayEnd.setHours(23, 59, 59, 999);
-    const candidates = await this.dayAppointments(staffId, dayStart, dayEnd);
-
-    const overlapsDb = candidates.some((item) => {
-      const itemEnd = new Date(
-        item.startTime.getTime() + (item.durationMinutes || 120) * 60_000,
-      );
-      return start < itemEnd && end > item.startTime;
-    });
-    if (overlapsDb) return true;
-
-    // Personal events in the artist's Google Calendar also block the slot.
-    const known = new Set(
-      candidates.flatMap((c) => (c.googleEventId ? [c.googleEventId] : [])),
-    );
-    const busy = await this.google
-      .busyIntervals(staffId, date, known)
-      .catch(() => []);
-    const reqStart = timeStringToMinutes(timeSlot);
-    const reqEnd = reqStart + Math.round(durationHours * 60);
-    return busy.some((b) => reqStart < b.end && reqEnd > b.start);
-  }
-
   async checkAvailability(input: {
     staffId: string;
     date: string;
     timeSlot: string;
     durationHours: number;
-    allowException?: boolean;
   }): Promise<AvailabilityCheckResult> {
-    const {
-      staffId,
-      date,
-      timeSlot,
-      durationHours,
-      allowException = false,
-    } = input;
+    const { staffId, date, timeSlot, durationHours } = input;
     if (slotIsInPast(date, timeSlot, Date.now()))
       return { available: false, reason: 'date_in_past' };
     if ((await this.closures.isClosedOn(date)).closed)
@@ -167,16 +125,6 @@ export class AppointmentAvailabilityService {
       where: { id: staffId },
     });
     if (!staff) return { available: false, reason: 'invalid_staff_id' };
-
-    // Staff explicitly approved an exception in the chat: bypass the schedule restrictions.
-    if (allowException) {
-      return {
-        available: true,
-        isException: true,
-        reason: 'available',
-        suggestedPhrasing: 'המשבצת אושרה כחריגה על פי הנחיית הצוות בשיחה.',
-      };
-    }
 
     const windows = parseWorkHours(staff.workHours);
     if (windows.length === 0)

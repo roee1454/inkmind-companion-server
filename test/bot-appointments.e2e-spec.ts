@@ -1,4 +1,5 @@
 import { AppointmentAvailabilityService } from '../src/domain/appointments/availability/availability.service.js';
+import { AppointmentHoldsService } from '../src/domain/appointments/availability/holds.service.js';
 import { makeAppointment, makeCustomer } from './helpers/factories.js';
 import { ymd } from './helpers/dates.js';
 import {
@@ -146,23 +147,68 @@ describe('Bot availability (bot-appointments.test.ts, e2e)', () => {
       expect(result.alternativeSlots).not.toContain('12:00');
       expect(result.alternativeSlots).not.toContain('13:00');
     });
+  });
 
-    it('allows the booking as an exception when staff approved one, even on a colliding slot', async () => {
+  describe("the bot's hold runs the same check as check_availability", () => {
+    const hold = (day: Date, timeSlot: string, durationHours = 2) =>
+      t.app.get(AppointmentHoldsService).createPendingHold({
+        customerId: customerId!,
+        staffId: owner.staff.id,
+        date: ymd(day),
+        timeSlot,
+        durationHours,
+        kind: 'session',
+        tattooDescription: 'פרפר',
+      });
+    let customerId: string | undefined;
+    beforeEach(async () => {
+      customerId = (await makeCustomer(t)).id;
+    });
+
+    it('refuses a slot that runs past closing (17:00 for two hours, closing at 18:00)', async () => {
+      const monday = nextWeekday(1);
+      await works(1, '10:00', '18:00');
+      expect(await hold(monday, '17:00')).toMatchObject({
+        status: 'outside_working_hours',
+        appointmentId: null,
+      });
+      expect(await t.prisma.appointment.count()).toBe(0);
+    });
+
+    it('refuses a day the artist does not work', async () => {
+      await works(1);
+      expect((await hold(nextWeekday(2), '12:00')).status).toBe(
+        'outside_working_hours',
+      );
+    });
+
+    it('refuses a slot that collides with another appointment, with no way around it', async () => {
       const monday = nextWeekday(1);
       await works(1);
       await book(monday, '13:00');
-      const result = await availability.checkAvailability({
-        staffId: owner.staff.id,
-        date: ymd(monday),
-        timeSlot: '12:00',
-        durationHours: 2,
-        allowException: true,
+      expect((await hold(monday, '12:00')).status).toBe('slot_taken');
+    });
+
+    it('refuses an artist who is no longer active', async () => {
+      const monday = nextWeekday(1);
+      await works(1);
+      await t.prisma.staff.update({
+        where: { id: owner.staff.id },
+        data: { active: false },
       });
-      expect(result).toMatchObject({
-        available: true,
-        isException: true,
-        reason: 'available',
-      });
+      expect((await hold(monday, '12:00')).status).toBe('invalid_staff_id');
+    });
+
+    it('holds a free slot inside working hours, never marked as an exception', async () => {
+      const monday = nextWeekday(1);
+      await works(1);
+      const result = await hold(monday, '12:00');
+      expect(result.status).toBe('created');
+      expect(
+        await t.prisma.appointment.findUniqueOrThrow({
+          where: { id: result.appointmentId! },
+        }),
+      ).toMatchObject({ status: 'pending', isException: false });
     });
   });
 });

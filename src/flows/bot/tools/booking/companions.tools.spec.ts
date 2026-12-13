@@ -5,7 +5,10 @@ import { buildBookingCreationTools } from './creation.tools.js';
 const MON = '2027-03-08';
 
 /** collect_tattoo_info over fakes: what the customer and staff are told about each person of a joint booking. */
-function bookTogether(friendHold: CreatePendingHoldResult['status']) {
+function bookTogether(
+  friendHold: CreatePendingHoldResult['status'],
+  extraInput: Record<string, unknown> = {},
+) {
   const sent: string[] = [];
   const notes: { title: string; type?: string }[] = [];
   let holds = 0;
@@ -51,7 +54,7 @@ function bookTogether(friendHold: CreatePendingHoldResult['status']) {
           ({ s1: { name: 'דור' }, s2: { name: 'רועי' } })[id] ?? null,
       },
       holds: {
-        createPendingHold: vi.fn(async () => {
+        createPendingHold: vi.fn(async (_input: unknown) => {
           holds += 1;
           return holds === 1
             ? { status: 'created', appointmentId: 'own' }
@@ -81,6 +84,7 @@ function bookTogether(friendHold: CreatePendingHoldResult['status']) {
       staffId: 's1',
       date: MON,
       timeSlot: '12:00',
+      ...extraInput,
       additionalSessions: [
         {
           personName: 'מאיה',
@@ -93,7 +97,7 @@ function bookTogether(friendHold: CreatePendingHoldResult['status']) {
         },
       ],
     });
-  return { run, sent, notes };
+  return { run, sent, notes, holds: ctx.services.holds.createPendingHold };
 }
 
 describe('collect_tattoo_info for two people', () => {
@@ -116,5 +120,20 @@ describe('collect_tattoo_info for two people', () => {
     expect(sent[1]).toContain('רשמתי גם את הבקשה של מאיה');
     expect(sent[1]).toContain('רועי');
     expect(sent[1]).not.toContain('הבקשה שלך');
+  });
+
+  it('tells the customer when the friend asked for a time outside the artist working hours', async () => {
+    const { run, sent } = bookTogether('outside_working_hours');
+    await run();
+    expect(sent[1]).toContain('את הבקשה של מאיה לא הצלחתי לרשום');
+    expect(sent[1]).toContain('מחוץ לשעות העבודה');
+  });
+
+  it('never lets the model mark a hold as a staff-approved exception', async () => {
+    const { run, holds } = bookTogether('created', { allowException: true });
+    await run();
+    expect(holds).toHaveBeenCalledTimes(2);
+    for (const [input] of holds.mock.calls)
+      expect(input).not.toHaveProperty('allowException');
   });
 });

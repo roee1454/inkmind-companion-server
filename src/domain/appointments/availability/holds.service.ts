@@ -3,7 +3,6 @@ import type { AppointmentKind } from '../../../generated/prisma/enums.js';
 import { bookingLock } from '../../../platform/common/concurrency/keyed-lock.js';
 import { attribution } from '../../../platform/history/attribution.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
-import { ClosuresService } from '../../closures/closures.service.js';
 import { ConversationsService } from '../../conversations/conversations.service.js';
 import {
   MessagesService,
@@ -11,9 +10,21 @@ import {
 } from '../../conversations/messages/messages.service.js';
 import { InquiryProjectService } from '../../projects/inquiry/inquiry-project.service.js';
 import { ActiveAppointmentService } from '../active-appointment.service.js';
-import { AppointmentAvailabilityService } from './availability.service.js';
+import {
+  AppointmentAvailabilityService,
+  type AvailabilityCheckResult,
+} from './availability.service.js';
 import { AppointmentWriter } from '../appointment-writer.service.js';
-import { slotIsInPast, slotToRange } from './slots.rules.js';
+import { slotToRange } from './slots.rules.js';
+
+/** Why the hold was refused, from the reason the availability check gave. */
+function holdRefusal(
+  reason: Exclude<AvailabilityCheckResult['reason'], 'available'>,
+): Exclude<CreatePendingHoldResult['status'], 'created' | 'already_pending'> {
+  return reason === 'no_working_hours_configured'
+    ? 'outside_working_hours'
+    : reason;
+}
 
 export interface CreatePendingHoldInput {
   customerId: string;
@@ -23,7 +34,6 @@ export interface CreatePendingHoldInput {
   durationHours: number;
   tattooDescription: string;
   kind: AppointmentKind;
-  allowException?: boolean;
   /**
    * A second booking in the same conversation, for another person (a friend who comes along): it keeps the
    * customer's other pending holds and starts a project of its own instead of replacing and joining them.
@@ -36,6 +46,7 @@ export interface CreatePendingHoldResult {
     | 'created'
     | 'already_pending'
     | 'slot_taken'
+    | 'outside_working_hours'
     | 'invalid_staff_id'
     | 'date_in_past'
     | 'studio_closed';
@@ -47,7 +58,6 @@ export interface CreatePendingHoldResult {
 export class AppointmentHoldsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly closures: ClosuresService,
     private readonly writer: AppointmentWriter,
     private readonly availability: AppointmentAvailabilityService,
     private readonly active: ActiveAppointmentService,
@@ -57,8 +67,9 @@ export class AppointmentHoldsService {
   ) {}
 
   /**
-   * Creates an idempotent pending hold: re-validates the slot on the server (never trusts the model's own
-   * earlier `check_availability`) and replaces the customer's pending hold for the same project so holds do
+   * Creates an idempotent pending hold: re-validates the slot on the server with the same check as
+   * `check_availability` (working hours and days, other appointments, blocks, closures, Google busy time;
+   * never the model's own earlier answer, and never an exception: only staff book outside the rules) and replaces the customer's pending hold for the same project so holds do
    * not leak; a friend's hold from a joint booking is never replaced.
    * Serialized per staff member so two bookings cannot both pass the overlap check.
    */
@@ -73,14 +84,13 @@ export class AppointmentHoldsService {
       durationHours,
       tattooDescription,
       kind,
-      allowException = false,
       additional = false,
     } = input;
-    if (slotIsInPast(date, timeSlot, Date.now()))
-      return { status: 'date_in_past', appointmentId: null };
-    if ((await this.closures.isClosedOn(date)).closed)
-      return { status: 'studio_closed', appointmentId: null };
-    if ((await this.prisma.staff.count({ where: { id: staffId } })) === 0)
+    if (
+      (await this.prisma.staff.count({
+        where: { id: staffId, active: true },
+      })) === 0
+    )
       return { status: 'invalid_staff_id', appointmentId: null };
     const { start } = slotToRange(date, timeSlot, durationHours);
 
@@ -106,17 +116,14 @@ export class AppointmentHoldsService {
       if (exact)
         return { status: 'already_pending' as const, appointmentId: exact.id };
 
-      // Overlap, unless staff explicitly granted an exception.
-      if (
-        !allowException &&
-        (await this.availability.overlapsExisting(
-          staffId,
-          date,
-          timeSlot,
-          durationHours,
-        ))
-      )
-        return { status: 'slot_taken' as const, appointmentId: null };
+      const check = await this.availability.checkAvailability({
+        staffId,
+        date,
+        timeSlot,
+        durationHours,
+      });
+      if (check.reason !== 'available')
+        return { status: holdRefusal(check.reason), appointmentId: null };
 
       // The customer's previous pending hold for the same piece is replaced.
       const previousPending = additional
@@ -179,7 +186,7 @@ export class AppointmentHoldsService {
             kind,
             tattooDescription,
             source: 'ai_bot',
-            isException: allowException,
+            isException: false,
             referenceImages: additional ? [] : inspirationImages,
           },
           attribution('bot', 'bot_hold'),

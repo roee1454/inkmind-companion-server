@@ -4,6 +4,7 @@ import { formatHebrewDateDetails } from '../../../../domain/whatsapp/customer-te
 export type CompanionMiss =
   | 'consultation'
   | 'slot_taken'
+  | 'outside_working_hours'
   | 'studio_closed'
   | 'date_in_past'
   | 'invalid_staff_id';
@@ -25,6 +26,7 @@ export type CompanionOutcome =
 const MISS_TEXT: Record<CompanionMiss, string> = {
   consultation: ' כי עבודה כזאת דורשת קודם פגישת ייעוץ עם המקעקע',
   slot_taken: ' כי המועד הזה כבר תפוס',
+  outside_working_hours: ' כי המועד הזה מחוץ לשעות העבודה של המקעקע',
   studio_closed: ' כי הסטודיו סגור בתאריך הזה',
   date_in_past: ' כי המועד כבר עבר',
   invalid_staff_id: '',

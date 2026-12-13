@@ -288,7 +288,6 @@ describe('Bot tool safety (e2e)', () => {
         durationHours: 2,
         tattooDescription: 'New Dragon Tattoo',
         kind: 'session',
-        allowException: true,
       });
       expect(result.status).toBe('created');
       const hold = await t.prisma.appointment.findUniqueOrThrow({
