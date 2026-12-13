@@ -10,6 +10,7 @@ import {
   type BookingScope,
   type TouchUpTerms,
 } from './booking-scope.rules.js';
+import { resolveArtistId } from '../../prompts/artist-roster.rules.js';
 import { canTransition } from '../../../../domain/conversations/state/state.rules.js';
 import { conversationLink } from '../../../../domain/notifications/notifications.rules.js';
 import {
@@ -89,13 +90,17 @@ export function buildBookingCreationTools(ctx: ToolFactoryContext) {
         type,
         designDescription,
         placementSpot,
-        staffId,
+        staffId: requestedStaffId,
         date,
         timeSlot,
         durationHours = 2,
         customerDeclinedPhotos,
         allowException,
       }) => {
+        // A name where the id belongs (the id is easy to lose between turns) still reaches the right artist.
+        const staffId =
+          resolveArtistId(await studio.activeArtists(), requestedStaffId) ??
+          requestedStaffId;
         const conversation = await conversations.conversation(conversationId);
         const info = (conversation.tattooInfo ?? undefined) as
           Record<string, unknown> | undefined;
@@ -165,7 +170,7 @@ export function buildBookingCreationTools(ctx: ToolFactoryContext) {
           return {
             status: 'error',
             message:
-              'staffId לא תקין — לעולם אל תמציאו או תעבירו שם אמן במקום מזהה. קראו ל-suggest_artists וקבלו ממנו את המזהה המדויק.',
+              'staffId לא תקין — לעולם אל תמציאו או תעבירו שם אמן במקום מזהה. קחו את המזהה המדויק מהבלוק <studio_artists> (או מ-suggest_artists).',
           };
         }
         if (result.status === 'date_in_past') {

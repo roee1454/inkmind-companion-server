@@ -119,6 +119,18 @@ describe('prompt assembly integrity', () => {
     expect(dynamic).toContain('איך אומרים תאריך ללקוח');
   });
 
+  it('dynamic prompt carries the artists with their ids, so a chosen artist is never re-asked for', () => {
+    const dynamic = buildDynamicSystemPrompt({
+      artists: [
+        { id: 'staff_1', name: 'רואי' },
+        { id: 'staff_2', name: 'דור' },
+      ],
+    });
+    expect(dynamic).toContain('<studio_artists>');
+    expect(dynamic).toContain('רואי [staffId: staff_1]');
+    expect(buildDynamicSystemPrompt({})).not.toContain('<studio_artists>');
+  });
+
   it('sanitizes prompt injection attempts in tattooInfo (Bug 40)', () => {
     const dynamic = buildDynamicSystemPrompt({
       tattooInfo: {

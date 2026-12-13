@@ -60,6 +60,7 @@ export interface TurnPromptInput {
   activeAppointments: PromptAppointment[];
   pastInfo: PromptPastInfo;
   projectContext: ProjectPromptContext | null;
+  artists: Array<{ id: string; name: string }>;
   now: Date;
 }
 
@@ -135,6 +136,9 @@ export function buildTurnPrompt(input: TurnPromptInput): TurnPrompt {
     healthDeclarationFormUrl: settings.healthDeclaration.formUrl,
     activeStaffInstruction,
     projectContext: input.projectContext,
+    artists: input.artists
+      .map(({ id, name }) => ({ id, name: name.trim() }))
+      .filter((a) => a.name),
     now: input.now,
   });
 

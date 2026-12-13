@@ -4,13 +4,11 @@
  * Anthropic's Claude Sonnet 5 ('claude-sonnet-5') features adaptive thinking by default
  * and strictly rejects non-default sampling parameters (temperature, top_p, top_k),
  * returning an HTTP 400 error if they are passed.
- * Therefore, supportsTemperature returns false for 'claude-sonnet-5' to omit temperature.
+ * Therefore, supportsTemperature returns false for the Claude 5 family to omit temperature.
  */
 export function supportsTemperature(model: string): boolean {
-  if (model === 'claude-sonnet-5') {
-    return false;
-  }
-  return true;
+  // The whole 5 family ('claude-sonnet-5', 'claude-sonnet-5-5', 'claude-opus-5-5'...) rejects it.
+  return !/^claude-[a-z]+-5(-|$)/.test(model);
 }
 
 export interface GenerationParams {

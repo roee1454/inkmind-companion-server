@@ -81,6 +81,7 @@ export class BotTurnService {
         messages,
         activeAppointments: data.activeAppointments,
         pastInfo: data.pastInfo,
+        artists: data.artists,
         projectContext: await this.projectContext.load(
           conversation.activeProjectId,
           now,
@@ -110,7 +111,7 @@ export class BotTurnService {
 
       const tGenerated = Date.now();
       this.logger.log(
-        `agent-timing conv=${conversationId} state=${prompt.state} model=${SYSTEM_AI_MODEL} load=${tLoaded - t0}ms generate=${tGenerated - tLoaded}ms steps=${result.steps} in=${result.inputTokens ?? '?'} out=${result.outputTokens ?? '?'}`,
+        `agent-timing conv=${conversationId} state=${prompt.state} model=${SYSTEM_AI_MODEL} load=${tLoaded - t0}ms generate=${tGenerated - tLoaded}ms steps=${result.steps} in=${result.inputTokens ?? '?'} cached=${result.cachedInputTokens ?? '?'} out=${result.outputTokens ?? '?'}`,
       );
 
       let replyText = cleanBotPunctuation(result.text);

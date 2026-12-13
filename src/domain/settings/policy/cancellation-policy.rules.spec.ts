@@ -8,13 +8,11 @@ import {
 } from './cancellation-policy.rules.js';
 
 describe('cancellation policy', () => {
-  it('words the customer-facing policy once, honouring a free-cancellation setting of 0 hours', () => {
+  it('words the customer-facing policy once, in order of how early the customer cancels (0 hours: no cutoff line)', () => {
     expect(customerCancellationPolicyText(48)).toBe(
-      'מדיניות ביטולים:\n• ביטול עצמאי אפשרי עד 48 שעות לפני המועד.\n• ביטול פחות משבוע מראש — המקדמה אינה מוחזרת.',
+      'מדיניות ביטולים:\n• ביטול יותר משבוע לפני התור — המקדמה עוברת לתור חדש או מוחזרת.\n• ביטול פחות משבוע לפני התור — המקדמה אינה מוחזרת.\n• ביטול ב-48 השעות האחרונות לפני התור מתבצע מול צוות הסטודיו.',
     );
-    expect(customerCancellationPolicyText(0)).toContain(
-      'ביטול עצמאי אפשרי בכל עת.',
-    );
+    expect(customerCancellationPolicyText(0)).not.toContain('השעות האחרונות');
   });
 
   it('classifies notice against the one-week deposit window', () => {
