@@ -25,20 +25,21 @@ const APPOINTMENT_KIND_PROMPT_LABELS: Record<AppointmentKind, string> = {
   touch_up: "טאץ'-אפ",
 };
 
-export function buildStaticSystemPrompt(
-  input: BuildStaticSystemPromptInput,
+/**
+ * The state-specific block (or the handoff restriction when escalated) with the guide of the tools
+ * that state allows. It changes with the state, so it travels with the per-turn context and stays
+ * out of the cached prefix.
+ */
+export function buildStateBlock(
+  input: Pick<
+    BuildStaticSystemPromptInput,
+    'state' | 'isEscalated' | 'staffCallReason' | 'healthDeclarationFormUrl'
+  >,
 ): string {
-  const {
-    state,
-    isEscalated,
-    staffCallReason,
-    customInstructions,
-    healthDeclarationFormUrl,
-    studioPoliciesBlock,
-  } = input;
-
-  let block: string;
+  const { state, isEscalated, staffCallReason, healthDeclarationFormUrl } =
+    input;
   if (isEscalated) {
+    let block: string;
     if (staffCallReason === 'artist_assignment')
       block = HANDOFF_ARTIST_ASSIGNMENT;
     else if (staffCallReason === 'reschedule_request')
@@ -46,21 +47,49 @@ export function buildStaticSystemPrompt(
     else block = HANDOFF_GENERIC;
 
     const allowed = getAllowedToolNames(state, true, staffCallReason);
-    block = `${block}\n\n<tools_guide>\nהנחיות לכלים הזמינים בסבב זה:\n${toolExplanations(allowed)}\n</tools_guide>`;
-  } else {
-    const allowed = getAllowedToolNames(state, false, null);
-    const promptFn = STATE_PROMPTS[state];
-    block = `${promptFn(healthDeclarationFormUrl)}\n\n<tools_guide>\nהנחיות לכלים הזמינים בשלב זה:\n${toolExplanations(allowed)}\n</tools_guide>`;
+    return `${block}\n\n<tools_guide>\nהנחיות לכלים הזמינים בסבב זה:\n${toolExplanations(allowed)}\n</tools_guide>`;
   }
+  const allowed = getAllowedToolNames(state, false, null);
+  const promptFn = STATE_PROMPTS[state];
+  return `${promptFn(healthDeclarationFormUrl)}\n\n<tools_guide>\nהנחיות לכלים הזמינים בשלב זה:\n${toolExplanations(allowed)}\n</tools_guide>`;
+}
 
+/**
+ * The part of the prompt that is identical for every conversation and every state: studio policies,
+ * base rules, persona and the studio's custom instructions. This is the cached prefix.
+ */
+export function buildSharedPrompt(
+  input: Pick<
+    BuildStaticSystemPromptInput,
+    'customInstructions' | 'studioPoliciesBlock'
+  >,
+): string {
+  const { policies, custom } = sharedParts(input);
+  return `${policies}${BASE_PROMPT}${HEBREW_PERSONA_SUFFIX}${custom}`;
+}
+
+function sharedParts({
+  customInstructions,
+  studioPoliciesBlock,
+}: Pick<
+  BuildStaticSystemPromptInput,
+  'customInstructions' | 'studioPoliciesBlock'
+>) {
   const policies = studioPoliciesBlock?.trim()
     ? `${studioPoliciesBlock.trim()}\n\n`
     : '';
-
   const custom = customInstructions?.trim()
     ? `\n\n<custom_studio_instructions priority="HIGH">\n[הנחיות נוספות מהסטודיו]\n${customInstructions.trim()}\n</custom_studio_instructions>`
     : '';
+  return { policies, custom };
+}
 
+/** The whole prompt in one string (the cached prefix and the state block, in the original order). */
+export function buildStaticSystemPrompt(
+  input: BuildStaticSystemPromptInput,
+): string {
+  const block = buildStateBlock(input);
+  const { policies, custom } = sharedParts(input);
   return `${policies}${BASE_PROMPT}${block}${HEBREW_PERSONA_SUFFIX}${custom}`;
 }
 

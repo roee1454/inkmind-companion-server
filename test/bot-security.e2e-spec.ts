@@ -119,15 +119,14 @@ describe('Bot tool safety (e2e)', () => {
     });
 
     it('blocks confirmation while a required deposit is unpaid', async () => {
-      const { appointment, conversation } = await turn(
+      const { appointment, conversation, seen } = await turn(
         'AWAIT_FINAL_CONFIRMATION',
         { toolName: 'confirm_booking_final' },
         { depositAmount: 200 },
       );
-      // Two layers: the fact guard does not even offer the tool, and the tool itself refuses (fact-guards.spec.ts).
-      expect(
-        (t.models.calls[0]?.tools ?? []).map((tool) => tool.name),
-      ).not.toContain('confirm_booking_final');
+      // Two layers: the tool list stays fixed for the cache, so the gate refuses the call at run time,
+      // and the tool itself refuses (fact-guards.spec.ts).
+      expect(seen).toContain('אינו זמין בשלב הנוכחי');
       expect(appointment?.status).toBe('pending');
       expect(conversation.state).toBe('AWAIT_FINAL_CONFIRMATION');
     });

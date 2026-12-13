@@ -4,7 +4,10 @@ import { TurnRegistry } from '../../../domain/conversations/turns/registry.servi
 import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.service.js';
 import { SYSTEM_AI_MODEL } from '../../../integrations/anthropic/defaults.js';
 import { BotGeneration } from '../generation/generation.service.js';
-import { cleanBotPunctuation } from '../generation/reply.rules.js';
+import {
+  cleanBotPunctuation,
+  findOutboundLeak,
+} from '../generation/reply.rules.js';
 import { BotTurnDelivery } from '../delivery/turn-delivery.service.js';
 import { BotTurnLoader } from './turn.loader.js';
 import { buildTurnPrompt } from './turn-prompt.rules.js';
@@ -138,6 +141,13 @@ export class BotTurnService {
             .markProcessed(conversationId, answered)
             .catch(() => null);
         }
+      }
+      const leak = replyText ? findOutboundLeak(replyText) : null;
+      if (leak) {
+        // Never send it: the catch below hands the conversation to staff and tells the customer.
+        throw new Error(
+          `reply held back, it exposes internal text (${leak}): ${replyText.slice(0, 200)}`,
+        );
       }
       if (!replyText) return; // a turn that only called a tool (call_staff, send_message) may have no reply
 
