@@ -54,6 +54,15 @@ export const STALE_STAFF_HANDLING_HOURS = 24;
 /** How long a customer has to answer the 1–10 feedback question before the next message starts over. */
 export const NPS_ANSWER_WINDOW_DAYS = 7;
 
+/**
+ * When the booking session a customer's message starts begins: the time WhatsApp stamped on the message, which
+ * is also the message's stored timestamp. The webhook reaches us a second or more later, so starting at our
+ * clock would leave the message that started the session (and anything sent with it) outside the session.
+ */
+export function bookingSessionStart(messageAt: Date, now: Date): Date {
+  return messageAt.getTime() < now.getTime() ? messageAt : now;
+}
+
 function startOver(reason: string, clearProject: boolean): InboundTransition {
   return { to: 'NEW', reason, clearProject, resetBooking: true };
 }

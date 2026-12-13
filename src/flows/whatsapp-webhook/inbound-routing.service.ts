@@ -5,6 +5,7 @@ import { ConversationFactsLoader } from '../../domain/conversations/conversation
 import { ConversationStateService } from '../../domain/conversations/state/state.service.js';
 import { toConversationState } from '../../domain/conversations/state/state.rules.js';
 import {
+  bookingSessionStart,
   resolveInboundRouting,
   type InboundFacts,
   type InboundRouting,
@@ -34,10 +35,18 @@ export class InboundRoutingService {
     return this.facts.load(conversation, hasUpcomingAppointment, now);
   }
 
-  /** Decides and applies. `conversation` is refreshed in place for the rest of the webhook and the bot turn. */
+  /**
+   * Decides and applies. `conversation` is refreshed in place for the rest of the webhook and the bot turn.
+   * `messageAt` is when WhatsApp stamped the customer's message.
+   */
   async route(
     conversation: Conversation,
-    options: { hasUpcomingAppointment: boolean; aiEnabled: boolean; now: Date },
+    options: {
+      hasUpcomingAppointment: boolean;
+      aiEnabled: boolean;
+      now: Date;
+      messageAt: Date;
+    },
   ): Promise<InboundRouting> {
     const facts = await this.loadFacts(
       conversation,
@@ -52,14 +61,18 @@ export class InboundRoutingService {
       facts,
       now: options.now,
     });
-    await this.apply(conversation, routing, options.now);
+    await this.apply(
+      conversation,
+      routing,
+      bookingSessionStart(options.messageAt, options.now),
+    );
     return routing;
   }
 
   private async apply(
     conversation: Conversation,
     routing: InboundRouting,
-    now: Date,
+    sessionStart: Date,
   ): Promise<void> {
     const status = routing.reactivateBot
       ? ({ status: 'bot_active' } as const)
@@ -71,7 +84,7 @@ export class InboundRoutingService {
         isStaffCalled: false,
         staffCallReason: null,
         ...(resetBooking
-          ? { tattooInfo: Prisma.DbNull, bookingSessionStartedAt: now }
+          ? { tattooInfo: Prisma.DbNull, bookingSessionStartedAt: sessionStart }
           : {}),
         ...(clearProject ? { activeProjectId: null } : {}),
       };
@@ -86,7 +99,7 @@ export class InboundRoutingService {
           isStaffCalled: false,
           staffCallReason: null,
           ...(resetBooking
-            ? { tattooInfo: null, bookingSessionStartedAt: now }
+            ? { tattooInfo: null, bookingSessionStartedAt: sessionStart }
             : {}),
           ...(clearProject ? { activeProjectId: null } : {}),
           state: to,

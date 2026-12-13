@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { resolveInboundRouting } from './inbound-routing.rules.js';
+import {
+  bookingSessionStart,
+  resolveInboundRouting,
+} from './inbound-routing.rules.js';
 import type {
   InboundFacts,
   InboundRoutingInput,
@@ -203,5 +206,18 @@ describe('resolveInboundRouting', () => {
         input({ state: 'NEW', status: 'closed', aiEnabled: false }),
       ).reactivateBot,
     ).toBe(false);
+  });
+});
+
+describe('bookingSessionStart', () => {
+  it('starts at the message WhatsApp stamped, which is earlier than the webhook reaching us', () => {
+    const sent = new Date('2026-09-25T11:59:58Z');
+    expect(bookingSessionStart(sent, now)).toEqual(sent);
+  });
+
+  it('never starts in the future when the sender clock runs ahead', () => {
+    expect(bookingSessionStart(new Date('2026-09-25T12:00:30Z'), now)).toEqual(
+      now,
+    );
   });
 });

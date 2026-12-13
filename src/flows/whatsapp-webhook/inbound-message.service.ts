@@ -60,6 +60,7 @@ export class InboundMessageService {
 
     const phone = normalizePhoneNumber(event.from);
     const now = new Date();
+    const timestamp = unixSecondsToDate(event.timestamp);
     const windowExpiresAt = new Date(now.getTime() + WINDOW_MS);
     const aiEnabled = (await this.settings.get()).aiEnabled;
 
@@ -86,6 +87,7 @@ export class InboundMessageService {
           hasUpcomingAppointment: Boolean(active),
           aiEnabled,
           now,
+          messageAt: timestamp,
         });
         return { customer: cust, conversation: conv };
       },
@@ -107,7 +109,6 @@ export class InboundMessageService {
       conversation.state,
       event.message.body,
     );
-    const timestamp = unixSecondsToDate(event.timestamp);
 
     // The unique WhatsApp id is the dedup guard: a redelivered event is stored once and ignored after.
     const { message, created } = await this.messages.record({

@@ -373,6 +373,38 @@ describe('WhatsApp webhook (e2e)', () => {
       ]);
     });
 
+    it('starts the new booking session no later than the first message, so the whole burst belongs to it', async () => {
+      const customer = await makeCustomer(t, { phone: `+${PHONE}` });
+      const conv = await makeConversation(t, customer.id, {
+        state: 'COMPLETED',
+      });
+      const sentAt = Math.floor(Date.now() / 1000) - 2;
+      const at = (id: string, body: string, seconds: number) =>
+        envelope({
+          messages: [
+            {
+              from: PHONE,
+              id,
+              timestamp: String(seconds),
+              type: 'text',
+              text: { body },
+            },
+          ],
+        });
+      await post(at('wamid.A', 'היי, אני רוצה עכשיו שרוול מלא', sentAt));
+      await post(at('wamid.B', 'מתי יש תור פנוי?', sentAt + 1));
+      const after = await t.prisma.conversation.findUniqueOrThrow({
+        where: { id: conv.id },
+      });
+      const first = await t.prisma.message.findUniqueOrThrow({
+        where: { whatsappMessageId: 'wamid.A' },
+      });
+      expect(after.bookingSessionStartedAt).not.toBeNull();
+      expect(after.bookingSessionStartedAt!.getTime()).toBeLessThanOrEqual(
+        first.timestamp.getTime(),
+      );
+    });
+
     it('moves nothing while the customer still has an upcoming appointment', async () => {
       const customer = await makeCustomer(t, { phone: `+${PHONE}` });
       const conv = await makeConversation(t, customer.id, {
