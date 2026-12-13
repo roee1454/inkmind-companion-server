@@ -25,6 +25,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-025 | A Jewish holiday is closed for every year by its Hebcal id: the holiday list is year-free, `POST`/`DELETE /closures/holidays/:key`, `holidayKey` on closures | schema (one nullable column, one unique index), routes, `GET /closures/holidays` response, Hebcal parsing | proposed |
 | BC-026 | An MCP endpoint (`POST /v1/mcp`) and personal access tokens for staff clients: `access_tokens`, three routes (`/access-tokens`), `MCP_ENABLED` | schema (one table), routes, env, errors, dependency | proposed |
 | BC-027 | A simulation endpoint (`/v1/simulation`) to test the bot with simulated customers: `SIMULATION_TOKEN`, sends to `+999…` numbers skipped | routes, env | proposed |
+| BC-028 | Reset buttons for test data on the development deployment: `GET /dev-tools`, `POST /dev-tools/reset` (conversations, customers, appointments, projects, payments), `DEV_TOOLS_ENABLED` | routes, env, errors | proposed |
 | BC-007 | Delete preview with explicit per-entity counts | internal | deferred |
 | BC-008 | Derive the conversation state instead of storing it | model | deferred, out of scope |
 | BC-009 | `openapi.json` lists paths and schemas in alphabetical order | `openapi.json` order only | approved (2026-11-24, paths; schemas added, see the entry) |
@@ -560,3 +561,10 @@ await this.tokens.revokeAllForStaff(id);
 **Why / risk.** It would delete the drift code, but it changes the highest-risk model in the system and is large.
 
 **Status:** deferred, out of scope for this refactor. The state machine is only moved into `conversations`, unchanged.
+
+## BC-028: Reset buttons on the development deployment
+
+**Proposed.**
+- `GET /v1/dev-tools` answers `{ enabled }` for any signed-in member. `POST /v1/dev-tools/reset { scope }` (owner or admin) deletes rows with raw `DELETE`: `conversations` (messages, conversations), `appointments`, `payments`, `projects` (with their payments and appointments), `customers` (with everything under them). Staff, settings and closures are never touched. The matching `state_transitions` rows go too.
+- Off unless `DEV_TOOLS_ENABLED=true`; off, the reset answers 403 `dev_tools_disabled`. Only the dev Dokploy project sets it; production leaves it unset. It is a switch of its own because dev runs with `NODE_ENV=production`.
+- Payments are deleted for real here, against the "voided, never deleted" rule: this is test data, and the route exists only where the switch is on. Google Calendar events of deleted appointments are not removed.

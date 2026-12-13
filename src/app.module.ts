@@ -30,6 +30,7 @@ import { SettingsModule } from './domain/settings/settings.module.js';
 import { HealthModule } from './platform/health/health.module.js';
 import { StaffModule } from './domain/staff/staff.module.js';
 import { TimeBlocksModule } from './domain/time-blocks/time-blocks.module.js';
+import { DevToolsModule } from './flows/dev-tools/dev-tools.module.js';
 import { McpModule } from './flows/mcp/mcp.module.js';
 import { WellKnownModule } from './platform/well-known/well-known.module.js';
 
@@ -65,6 +66,7 @@ import { WellKnownModule } from './platform/well-known/well-known.module.js';
     TimeBlocksModule,
     WellKnownModule,
     McpModule,
+    DevToolsModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },

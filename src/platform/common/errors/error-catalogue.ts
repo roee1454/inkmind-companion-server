@@ -47,6 +47,10 @@ export const ERRORS = {
     status: 400,
     message: 'נא להזין סכום מקדמה תקין (גדול מ-0).',
   },
+  dev_tools_disabled: {
+    status: 403,
+    message: 'כלי הפיתוח כבויים בסביבה זו.',
+  },
   device_not_found: { status: 404, message: 'המכשיר לא נמצא.' },
   email_taken: { status: 409, message: 'כתובת אימייל זו כבר קיימת במערכת.' },
   empty_message: { status: 400, message: 'גוף ההודעה ריק.' },

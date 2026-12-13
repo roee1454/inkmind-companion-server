@@ -24,6 +24,13 @@ export const envSchema = z
      *  it where real customers write. */
     SIMULATION_TOKEN: z.string().min(32).optional(),
 
+    /** Reset buttons that wipe conversations, customers, appointments, projects or payments (`/v1/dev-tools`). Only the
+     *  development deployment sets it; production must leave it unset. */
+    DEV_TOOLS_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
+
     DATABASE_URL: z.string().min(1),
     REDIS_URL: z.string().min(1),
 
