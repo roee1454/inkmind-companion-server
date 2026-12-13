@@ -31,6 +31,7 @@ import {
   detectCustomerLanguage,
 } from '../../../domain/whatsapp/customer-text.rules.js';
 import type { CustomerLanguage } from '../../../domain/whatsapp/customer-text.rules.js';
+import { detectMedicalRisk } from './safety.rules.js';
 import { ProjectPromptContextLoader } from './project-prompt-context.loader.js';
 
 /**
@@ -107,6 +108,36 @@ export class BotTurnService {
           .map((m) => m.body ?? ''),
       );
       languageForError = customerLanguage;
+
+      // Signs of an infection are not the bot's to judge: the customer is told to see a doctor and staff take over.
+      const lastCustomerText = messages
+        .filter((m) => m.direction === 'inbound' && m.type === 'text')
+        .at(-1)?.body;
+      if (
+        lastCustomerText &&
+        conversation.status === 'bot_active' &&
+        detectMedicalRisk(lastCustomerText)
+      ) {
+        await this.escalator.escalate(
+          conversationId,
+          'consultation_alert',
+          'סימנים אפשריים לזיהום או תגובה בקעקוע',
+          `הלקוח כתב: "${lastCustomerText.slice(0, 500)}". נשלחה לו הודעה שמפנה לרופא. נדרשת התייחסות של הצוות.`,
+        );
+        await this.delivery.sendNotice({
+          conversationId,
+          to: customer.phone,
+          text: DETERMINISTIC_TEMPLATES.medicalAdvice(customerLanguage),
+          waClient: this.gateway.isConfigured()
+            ? this.gateway.client()
+            : undefined,
+        });
+        if (answered)
+          await this.conversations
+            .markProcessed(conversationId, answered)
+            .catch(() => null);
+        return;
+      }
       const toolsCtx: BotToolsContext = {
         conversationId,
         customerId,

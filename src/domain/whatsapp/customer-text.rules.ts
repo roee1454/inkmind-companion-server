@@ -108,6 +108,14 @@ export const DETERMINISTIC_TEMPLATES = {
     return 'תודה על ההודעה! לא הצלחתי לטפל בה כרגע, אז העברתי אותה לצוות הסטודיו והם יחזרו אליך כאן בקרוב. 🙏';
   },
 
+  /** Sent at once when a customer describes signs of an infected or reacting tattoo; staff take over from there. */
+  medicalAdvice: (language: CustomerLanguage = 'he'): string => {
+    if (language === 'en') {
+      return "I'm sorry to hear that. I can't diagnose, and with fever, spreading redness, pus or pain that is getting worse, please see a doctor or an urgent care clinic today. I passed this to the studio team and they will get back to you soon.";
+    }
+    return 'מצטער לשמוע. אני לא יכול לאבחן, ואם יש חום, אדמומיות שמתפשטת, מוגלה או כאב שמחמיר, חשוב לפנות היום לרופא או למוקד רפואי. העברתי את השיחה לצוות הסטודיו והם יחזרו אליך בהקדם.';
+  },
+
   sketchHeld: ({
     artistName,
     dateYmd,

@@ -77,6 +77,25 @@ describe('Bot turn (e2e, scripted model)', () => {
     expect(JSON.stringify(call.prompt)).toContain('שלום');
   });
 
+  it('signs of an infection get a doctor message and staff, not a model answer', async () => {
+    const { customer, conversation, inbound } = await waiting(
+      {},
+      'הקעקוע שעשיתי אצלכם לפני שבוע אדום ונפוח ויוצאת מוגלה, מה לעשות?',
+    );
+    t.models.script({ text: 'לא אמור להישלח' });
+
+    await bot.run(conversation.id, customer.id);
+
+    expect(t.models.calls).toHaveLength(0);
+    expect(t.whatsapp.sentText).toHaveLength(1);
+    expect(t.whatsapp.sentText[0].body).toContain('לרופא');
+    expect(await reload(conversation.id)).toMatchObject({
+      status: 'escalated',
+      staffCallReason: 'consultation_alert',
+      lastProcessedMessageId: inbound.id,
+    });
+  });
+
   it('does not answer the same inbound message twice, unless forced', async () => {
     const { customer, conversation } = await waiting();
     t.models.script({ text: 'ראשון' }, { text: 'שני' });
