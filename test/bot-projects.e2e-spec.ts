@@ -295,20 +295,31 @@ describe('Bot bookings inside projects (e2e)', () => {
         where: { id: project },
         data: { estimatedSessions: 3, quoteMin: 1100, quoteMax: 1400 },
       });
-      await makeAppointment(t, customer.id, {
+      const next = await makeAppointment(t, customer.id, {
         projectId: project,
         kind: 'session',
         status: 'confirmed',
         startTime: hoursFromNow(24 * 14),
       });
-      await t.prisma.payment.create({
-        data: {
-          projectId: project,
-          kind: 'deposit',
-          method: 'bit',
-          amount: 300,
-          status: 'verified',
-        },
+      await t.prisma.payment.createMany({
+        data: [
+          {
+            projectId: project,
+            appointmentId: first.id,
+            kind: 'payment',
+            method: 'bit',
+            amount: 1000,
+            status: 'verified',
+          },
+          {
+            projectId: project,
+            appointmentId: next.id,
+            kind: 'deposit',
+            method: 'bit',
+            amount: 300,
+            status: 'verified',
+          },
+        ],
       });
       const ctx = await t.app
         .get(ProjectPromptContextLoader)
@@ -317,7 +328,7 @@ describe('Bot bookings inside projects (e2e)', () => {
         sessionsDone: 1,
         estimatedSessions: 3,
         quote: { min: 1100, max: 1400 },
-        depositPaid: 300,
+        depositCredited: 300,
         nextSessionFrom: null,
       });
       expect(ctx?.nextBooked).not.toBeNull();

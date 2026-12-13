@@ -37,6 +37,20 @@ const deposit = (
   receivedAt: null,
 });
 
+const payment = (
+  appointmentId: string,
+  kind: LedgerPayment['kind'],
+  amount: number,
+): LedgerPayment => ({
+  id: `${kind}_${appointmentId}`,
+  appointmentId,
+  kind,
+  method: 'bit',
+  amount,
+  status: 'verified',
+  receivedAt: null,
+});
+
 const source = (
   overrides: Partial<ProjectContextSource> = {},
 ): ProjectContextSource => ({
@@ -98,13 +112,78 @@ describe('the project context the bot reads', () => {
 
   it('states the money only from the ledger: verified deposits and the balance', () => {
     const text = block({
-      payments: [deposit(300), deposit(500, 'pending_verification')],
+      appointments: [
+        appt('s1', 'session', 'completed', '2026-09-20T10:00:00'),
+        appt('s2', 'session', 'confirmed', '2026-10-15T11:00:00'),
+      ],
+      payments: [
+        { ...deposit(300), appointmentId: 's2' },
+        { ...deposit(500, 'pending_verification'), appointmentId: 's2' },
+        payment('s1', 'payment', 1200),
+      ],
+      balance: { billed: 1200, paid: 1500, refunded: 0, due: 0, credit: 300 },
     });
     expect(text).toContain(
       'המקדמה ששולמה (₪300) רשומה ותקוזז מהתשלום על המפגש שלה.',
     );
-    expect(text).toContain('יתרה לתשלום על סשנים שהסתיימו: ₪900.');
+    // The same ₪300 is the whole credit: it is not told twice.
+    expect(text).not.toContain('לזכות הלקוח');
     expect(text).toContain('אל תחשב יתרות');
+    expect(block()).toContain('יתרה לתשלום על סשנים שהסתיימו: ₪900.');
+  });
+
+  it('never says a deposit will be offset once it was set against a finished session', () => {
+    const sessions = [
+      appt('s1', 'session', 'completed', '2026-09-01T10:00:00'),
+      appt('s2', 'session', 'completed', '2026-09-20T10:00:00'),
+    ];
+    const text = block({
+      appointments: sessions,
+      payments: [
+        payment('s1', 'deposit', 300),
+        payment('s1', 'payment', 900),
+        payment('s2', 'deposit', 300),
+        payment('s2', 'payment', 900),
+      ],
+      balance: { billed: 2400, paid: 2400, refunded: 0, due: 0, credit: 0 },
+    });
+    expect(text).not.toContain('המקדמה ששולמה');
+    expect(text).not.toContain('תקוזז');
+  });
+
+  it('never counts a refunded deposit', () => {
+    const text = block({
+      appointments: [appt('s2', 'session', 'confirmed', '2026-10-15T11:00:00')],
+      payments: [payment('s2', 'deposit', 300), payment('s2', 'refund', 300)],
+      balance: { billed: 0, paid: 300, refunded: 300, due: 0, credit: 0 },
+    });
+    expect(text).not.toContain('המקדמה ששולמה');
+  });
+
+  it('keeps a deposit for the last session until then, but never above what the ledger credits', () => {
+    const lastSession = (credit: number) =>
+      block({
+        depositApplication: 'last_session',
+        payments: [
+          payment('s1', 'deposit', 300),
+          payment('s1', 'payment', 1200),
+        ],
+        balance: { billed: 1200, paid: 1500, refunded: 0, due: 0, credit },
+      });
+    expect(lastSession(300)).toContain(
+      'המקדמה ששולמה (₪300) רשומה ותקוזז מהתשלום על המפגש האחרון.',
+    );
+    expect(lastSession(0)).not.toContain('המקדמה ששולמה');
+  });
+
+  it('tells a credit beyond the deposit as credit', () => {
+    const text = block({
+      appointments: [appt('s2', 'session', 'confirmed', '2026-10-15T11:00:00')],
+      payments: [payment('s2', 'deposit', 300), { ...deposit(200) }],
+      balance: { billed: 0, paid: 500, refunded: 0, due: 0, credit: 500 },
+    });
+    expect(text).toContain('המקדמה ששולמה (₪300) רשומה');
+    expect(text).toContain('לזכות הלקוח: ₪200, שיקוזזו מהתשלום הבא.');
   });
 
   it('mentions touch-ups only once the studio decided the policy', () => {

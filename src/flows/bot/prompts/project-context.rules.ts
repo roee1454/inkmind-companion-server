@@ -47,7 +47,8 @@ export interface ProjectPromptContext {
   sessionsDone: number;
   estimatedSessions: number | null;
   quote: { min: number; max: number } | null;
-  depositPaid: number;
+  /** Deposits still to be set against a session; part of `balance.credit`, never more. */
+  depositCredited: number;
   balance: { due: number; credit: number };
   nextBooked: { date: string; timeSlot: string } | null;
   /** Between sessions with nothing booked: from when the next session is recommended. */
@@ -60,6 +61,32 @@ export interface ProjectPromptContext {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The deposits the ledger still holds for the customer. Set against its own session, a deposit counts
+ * while that session is ahead; set against the last session, every deposit counts until then. Refunds
+ * of those deposits come off, and the sum never exceeds the project's credit: a deposit already used by
+ * a finished session (the balance has no credit left) is not "to be offset" any more.
+ */
+function depositStillCredited(source: ProjectContextSource): number {
+  const ahead = new Set(
+    source.appointments
+      .filter((a) => a.status === 'pending' || a.status === 'confirmed')
+      .map((a) => a.id),
+  );
+  const counts = (p: LedgerPayment) =>
+    p.status === 'verified' &&
+    (source.depositApplication === 'last_session' ||
+      (p.appointmentId !== null && ahead.has(p.appointmentId)));
+  const total = (kind: LedgerPayment['kind']) =>
+    source.payments
+      .filter((p) => p.kind === kind && counts(p))
+      .reduce((sum, p) => sum + p.amount, 0);
+  return Math.max(
+    0,
+    Math.min(total('deposit') - total('refund'), source.balance.credit),
+  );
+}
 
 function localSlot(iso: string): { date: string; timeSlot: string } {
   const d = new Date(iso);
@@ -101,9 +128,7 @@ export function toProjectPromptContext(
       source.quoteMin && source.quoteMax
         ? { min: source.quoteMin, max: source.quoteMax }
         : null,
-    depositPaid: source.payments
-      .filter((p) => p.kind === 'deposit' && p.status === 'verified')
-      .reduce((sum, p) => sum + p.amount, 0),
+    depositCredited: depositStillCredited(source),
     balance: { due: source.balance.due, credit: source.balance.credit },
     nextBooked: next ? localSlot(next.startTime) : null,
     nextSessionFrom: waitingForNext
@@ -155,7 +180,11 @@ export function buildProjectContextBlock(
   if (!ctx) return '';
   const perSession =
     ctx.estimatedSessions !== null && ctx.estimatedSessions > 1;
-  const balance = balanceLine(ctx.balance);
+  // The credited deposit has its own line; the balance tells only the credit beyond it.
+  const balance = balanceLine({
+    due: ctx.balance.due,
+    credit: ctx.balance.credit - ctx.depositCredited,
+  });
   const lines = [
     `- עבודה: "${ctx.title}" (שלב: ${ctx.stageLabel})`,
     ctx.afterConsultation
@@ -166,8 +195,8 @@ export function buildProjectContextBlock(
     ctx.quote
       ? `- מחיר משוער${perSession ? ' לכל מפגש' : ''}: ₪${ctx.quote.min.toLocaleString()}–${ctx.quote.max.toLocaleString()}.`
       : null,
-    ctx.depositPaid > 0
-      ? `- ${depositCreditLine(ctx.depositPaid, ctx.depositApplication)}`
+    ctx.depositCredited > 0
+      ? `- ${depositCreditLine(ctx.depositCredited, ctx.depositApplication)}`
       : null,
     balance ? `- ${balance}` : null,
     touchUpLine(ctx.touchUp),
