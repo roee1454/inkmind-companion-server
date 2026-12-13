@@ -156,6 +156,7 @@ export class ConversationsService {
       where: { id: conversationId },
       data: { status: 'staff_handling', botTurnPhase: null },
     });
+    this.events.emit({ type: 'conversation.updated', conversationId });
   }
 
   async reactivateBot(conversationId: string): Promise<void> {
@@ -163,6 +164,7 @@ export class ConversationsService {
       where: { id: conversationId },
       data: { status: 'bot_active' },
     });
+    this.events.emit({ type: 'conversation.updated', conversationId });
   }
 
   /** What the app shows while the bot's turn waits for more messages (`cooldown`) or runs (`typing`); null once it is over. */
@@ -174,6 +176,7 @@ export class ConversationsService {
       where: { id: conversationId },
       data: { botTurnPhase },
     });
+    this.events.emit({ type: 'conversation.updated', conversationId });
   }
 
   /** The bot called staff, or a turn failed: a person answers from here, and `reason` says why. */
@@ -193,6 +196,7 @@ export class ConversationsService {
         ...(activeProjectId ? { activeProjectId } : {}),
       },
     });
+    this.events.emit({ type: 'conversation.updated', conversationId });
   }
 
   /** Remembers a step the customer was asked to confirm, or forgets it (null). */
@@ -317,6 +321,7 @@ export class ConversationsService {
       where: { conversationId, ...older },
       orderBy: [{ timestamp: 'desc' }, { id: 'desc' }],
       take: query.limit + 1,
+      include: { senderStaff: { select: { name: true } } },
     });
     const page = rows.slice(0, query.limit).reverse();
     return {
@@ -348,11 +353,26 @@ export class ConversationsService {
     });
   }
 
-  async toMessageDto(m: Message): Promise<MessageDto> {
+  async toMessageDto(
+    m: Message & { senderStaff?: { name: string } | null },
+  ): Promise<MessageDto> {
+    const staffName =
+      m.senderStaff !== undefined
+        ? (m.senderStaff?.name ?? null)
+        : m.senderStaffId
+          ? ((
+              await this.prisma.staff.findUnique({
+                where: { id: m.senderStaffId },
+                select: { name: true },
+              })
+            )?.name ?? null)
+          : null;
     return {
       id: m.id,
       direction: m.direction,
       senderType: m.senderType,
+      senderStaffId: m.senderStaffId,
+      senderStaffName: staffName,
       type: m.type,
       body: m.body ?? '',
       mediaUrl: m.mediaKey ? await this.storage.signedUrl(m.mediaKey) : null,

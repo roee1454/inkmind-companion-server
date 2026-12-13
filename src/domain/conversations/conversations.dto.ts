@@ -38,6 +38,9 @@ export const messageSchema = z.object({
   id: z.string(),
   direction: z.enum(MessageDirection),
   senderType: z.enum(SenderType),
+  /** The staff member who sent it; null for the customer and the bot. */
+  senderStaffId: z.string().nullable(),
+  senderStaffName: z.string().nullable(),
   type: z.enum(MessageType),
   body: z.string(),
   /** A time-limited link to the attached file; null when there is none. */

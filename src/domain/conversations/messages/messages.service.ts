@@ -58,7 +58,15 @@ export class MessagesService {
 
   /** The text of a voice note, once transcribed. */
   async setTranscript(id: string, body: string): Promise<void> {
-    await this.prisma.message.update({ where: { id }, data: { body } });
+    const message = await this.prisma.message.update({
+      where: { id },
+      data: { body },
+    });
+    this.events.emit({
+      type: 'message.updated',
+      conversationId: message.conversationId,
+      messageId: id,
+    });
   }
 
   /** Staff tagged a file as an inspiration image or a payment receipt. 404 when the message is gone. */
@@ -96,6 +104,11 @@ export class MessagesService {
         status: update.status,
         ...(update.errorDetail ? { errorDetail: update.errorDetail } : {}),
       },
+    });
+    this.events.emit({
+      type: 'message.updated',
+      conversationId: message.conversationId,
+      messageId: message.id,
     });
   }
 

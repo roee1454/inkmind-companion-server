@@ -24,7 +24,7 @@ export class EventsController {
     summary: 'Live change stream (Server-Sent Events)',
     description:
       'Send the Bearer token in the Authorization header (browser EventSource cannot; use a fetch-based client). ' +
-      'Each event is named by its type and carries ids only: `message.created {conversationId, messageId}`, ' +
+      'Each event is named by its type and carries ids only: `message.created {conversationId, messageId}`, `message.updated {conversationId, messageId}`, ' +
       '`conversation.updated {conversationId}`, `appointment.updated {appointmentId}`, `notification.created {notificationId}`, ' +
       '`notification.changed`, `customer.updated {customerId}`, `staff.updated {staffId}`. A `heartbeat` event arrives every 25 seconds. ' +
       'After a reconnect, refetch what is on screen: events are not replayed.',

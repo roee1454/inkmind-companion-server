@@ -430,5 +430,51 @@ describe('Conversations (e2e)', () => {
         { type: 'conversation.updated', conversationId: conversation.id },
       ]);
     });
+
+    it('names the staff member who sent a message, and announces a delivery status change', async () => {
+      const conversation = await makeConversation(
+        t,
+        (await makeCustomer(t)).id,
+      );
+      const sent = await makeMessage(t, conversation.id, {
+        direction: 'outbound',
+        senderType: 'staff',
+        senderStaffId: owner.staff.id,
+        status: 'sent',
+        whatsappMessageId: 'wamid.staff',
+      });
+      const bot = await makeMessage(t, conversation.id, {
+        direction: 'outbound',
+        senderType: 'ai_bot',
+      });
+      const { body } = await get(
+        `/conversations/${conversation.id}/messages`,
+      ).expect(200);
+      const byId = new Map(
+        body.messages.map((m: { id: string }) => [m.id, m]),
+      );
+      expect(byId.get(sent.id)).toMatchObject({
+        senderStaffId: owner.staff.id,
+        senderStaffName: owner.staff.name,
+      });
+      expect(byId.get(bot.id)).toMatchObject({
+        senderStaffId: null,
+        senderStaffName: null,
+      });
+
+      const seen: DomainEvent[] = [];
+      const sub = t.app
+        .get(EventsService)
+        .stream.subscribe((e) => seen.push(e));
+      await t.app
+        .get(MessagesService)
+        .recordDeliveryStatus('wamid.staff', { status: 'read' });
+      sub.unsubscribe();
+      expect(seen).toContainEqual({
+        type: 'message.updated',
+        conversationId: conversation.id,
+        messageId: sent.id,
+      });
+    });
   });
 });

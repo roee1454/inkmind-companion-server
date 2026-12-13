@@ -4,6 +4,8 @@
  */
 export type DomainEvent =
   | { type: 'message.created'; conversationId: string; messageId: string }
+  /** A stored message changed (delivery status, transcript). */
+  | { type: 'message.updated'; conversationId: string; messageId: string }
   | { type: 'conversation.updated'; conversationId: string }
   | { type: 'appointment.updated'; appointmentId: string }
   | { type: 'notification.created'; notificationId: string }
