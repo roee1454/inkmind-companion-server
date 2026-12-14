@@ -11,6 +11,11 @@ import type { Tx } from '../../platform/prisma/prisma.service.js';
  */
 @Injectable()
 export class DepositLedgerService {
+  /** The deposit's payments follow it to the appointment it moved to. */
+  async moveDepositPayments(tx: Tx, depositId: string, appointmentId: string): Promise<void> {
+    await tx.payment.updateMany({ where: { depositId }, data: { appointmentId } });
+  }
+
   /** A file the customer sent while a deposit was open: a possible proof, waiting for staff (D1). */
   async recordProof(tx: Tx, proof: { projectId: string; appointmentId: string; depositId: string; amount: number; receiptUrl: string; now: Date }): Promise<void> {
     await tx.payment.create({

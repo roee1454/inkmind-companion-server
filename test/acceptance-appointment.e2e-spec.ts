@@ -141,7 +141,54 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(sent()[before]).toContain('רק מזכיר');
       expect((await c.question())!.kind).toBe('choose_kind');
     });
-    it.todo('A8, A15, A16: moving a held or confirmed appointment carries the form and the deposit to the new request');
+    it('A8: held, the customer wants another time: the hold is released and the deposit carries to the new slot', async () => {
+      const c = await held();
+      await c.says('', null, { file: 'image', phrased: 'תודה! הצוות יבדוק.' });
+      const deposit = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId: c.appointment.id } });
+      await c.says('אפשר מועד אחר?', { intent: 'reschedule' }, { phrased: 'בטח, מתי נוח לך?' });
+      expect((await t.prisma.appointment.findUniqueOrThrow({ where: { id: c.appointment.id } })).status).not.toBe('pending');
+      const reopened = (await c.request())!;
+      expect(reopened).toMatchObject({ state: 'choosing_slot', replacesAppointmentId: c.appointment.id, kind: 'consultation' });
+
+      const d = inDays(12);
+      const words = `${dm(d)} בשעה 12:00`;
+      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says('כן');
+      const next = await t.prisma.appointment.findFirstOrThrow({ where: { customerId: c.customer.id, status: 'pending' } });
+      expect(next.id).not.toBe(c.appointment.id);
+      const moved = await t.prisma.deposit.findUniqueOrThrow({ where: { id: deposit.id }, include: { proofs: true } });
+      expect(moved).toMatchObject({ appointmentId: next.id, state: 'proof_received' });
+      expect(moved.proofs.every((p) => p.appointmentId === next.id)).toBe(true);
+    });
+
+    it('A15: confirmed, moving above the cutoff: the old one stays until the new slot is held, then moves with its deposit', async () => {
+      const c = await confirmedIn(10 * 24);
+      await t.prisma.customer.update({ where: { id: c.customer.id }, data: { healthDeclarationSigned: true, healthDeclarationDate: new Date() } });
+      const dep = await t.prisma.deposit.create({ data: { appointmentId: c.appointment.id, amount: 200, state: 'verified' } });
+      await c.says('אפשר להזיז את התור?', { intent: 'reschedule' });
+      await c.says('כן');
+      expect((await t.prisma.appointment.findUniqueOrThrow({ where: { id: c.appointment.id } })).status).toBe('confirmed');
+      expect((await c.request())!).toMatchObject({ state: 'choosing_slot', replacesAppointmentId: c.appointment.id });
+
+      const d = inDays(14);
+      const words = `${dm(d)} בשעה 12:00`;
+      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says('כן');
+      const old = await t.prisma.appointment.findUniqueOrThrow({ where: { id: c.appointment.id } });
+      expect(old.status).not.toBe('confirmed');
+      const next = await t.prisma.appointment.findFirstOrThrow({ where: { customerId: c.customer.id, id: { not: c.appointment.id } } });
+      expect(next.status).toBe('confirmed');
+      expect((await t.prisma.deposit.findUniqueOrThrow({ where: { id: dep.id } })).appointmentId).toBe(next.id);
+    });
+
+    it('A16: confirmed, a move under way that the customer drops leaves the old appointment confirmed', async () => {
+      const c = await confirmedIn(10 * 24);
+      await c.says('אפשר להזיז את התור?', { intent: 'reschedule' });
+      await c.says('כן');
+      await c.says('עזוב, נשאר עם המועד הקיים', { intent: 'cancel' });
+      expect((await t.prisma.appointment.findUniqueOrThrow({ where: { id: c.appointment.id } })).status).toBe('confirmed');
+      expect((await c.request())!.state).toBe('cancelled');
+    });
     it.todo('A9: the confirmed text also carries the address and the instructions');
     it('A10: a confirmed appointment gets its reminder as the studio text', async () => {
       await t.app.get(SettingsService).update({ depositConsultation: null });

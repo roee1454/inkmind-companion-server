@@ -18,6 +18,7 @@ import {
   type HealthFormMachineFacts,
 } from '../../domain/customers/machine/machine.rules.js';
 import { DepositService } from '../../domain/payments/deposit/deposit.service.js';
+import { DepositLedgerService } from '../../domain/payments/deposit-ledger.service.js';
 import { depositMachine, type DepositMachineEvent } from '../../domain/payments/machine/machine.rules.js';
 import { SettingsService } from '../../domain/settings/settings.service.js';
 import { attribution, type StatusActor } from '../../platform/history/attribution.js';
@@ -44,6 +45,9 @@ const statusActor = (actor: MachineActor): StatusActor => (actor === 'timer' ? '
  * Runs machine events and the reactions between machines (docs/bot-spec) in one transaction. Each
  * entity is written by its own module; the engine only decides which event goes where.
  */
+/** Deposit states that are over: nothing carries to a new appointment. */
+const DEPOSIT_FINAL = new Set<string>(depositMachine.final);
+
 @Injectable()
 export class BookingEngineService {
   constructor(
@@ -53,6 +57,7 @@ export class BookingEngineService {
     private readonly writer: AppointmentWriter,
     private readonly forms: HealthFormService,
     private readonly deposits: DepositService,
+    private readonly ledger: DepositLedgerService,
     private readonly waitlists: WaitlistService,
     private readonly control: ConversationControlService,
     private readonly timers: TimerScheduler,
@@ -153,6 +158,7 @@ export class BookingEngineService {
     const facts = await this.factsFor(tx, id);
     const r = await this.writer.move(tx, id, event, facts, actor, attribution(statusActor(actor), event), changes);
     this.record(steps, 'appointments', id, event, r);
+    if (r.ok && (r.effects.includes('carry_requirements_to_request') || r.effects.includes('open_reschedule_request'))) await this.reopen(tx, steps, id);
     if (!r.ok || r.to === r.from) return r;
     const { deposit, healthForm } = reactionsToAppointment(r.to);
     const d = deposit && (await this.deposits.forAppointment(id, tx));
@@ -198,6 +204,14 @@ export class BookingEngineService {
   }
 
   /** An approved request becomes a held appointment, with the health form and the deposit it needs. */
+  /** A move to another time opens a request at choosing the slot, tied to the appointment it replaces (A8, A15). */
+  private async reopen(tx: Tx, steps: EngineStep[], appointmentId: string) {
+    const a = await tx.appointment.findUniqueOrThrow({ where: { id: appointmentId } });
+    const conversation = await tx.conversation.findUnique({ where: { customerId: a.customerId }, select: { id: true } });
+    const request = await this.requests.startReplacement(tx, a, conversation?.id ?? null);
+    steps.push({ entity: 'booking_requests', id: request.id, event: 'reopened', from: 'choosing_slot', to: 'choosing_slot', effects: ['ask_slot'] });
+  }
+
   private async hold(tx: Tx, steps: EngineStep[], requestId: string) {
     const request = await tx.bookingRequest.findUniqueOrThrow({ where: { id: requestId }, include: { customer: true } });
     if (!request.kind || !request.proposedStart) throw new Error(`booking request ${requestId} approved without a kind or a slot`);
@@ -225,9 +239,20 @@ export class BookingEngineService {
       isHealthDeclarationValid(c.healthDeclarationDate?.toISOString(), settings.healthDeclarationValidityMonths)
     );
     if (formNeeded) await this.forms.create(tx, { customerId: c.id, appointmentId: appointment.id });
-    const deposit = depositFor(request.kind, settings, formNeeded);
-    if (deposit) await this.deposits.create(tx, { appointmentId: appointment.id, ...deposit });
+    // A move carries the old deposit as it stands; the old appointment is released only now (A15, A16).
+    const carried = request.replacesAppointmentId ? await this.deposits.forAppointment(request.replacesAppointmentId, tx) : null;
+    if (carried && !DEPOSIT_FINAL.has(carried.state)) {
+      await this.deposits.moveToAppointment(tx, carried.id, appointment.id);
+      await this.ledger.moveDepositPayments(tx, carried.id, appointment.id);
+    } else {
+      const deposit = depositFor(request.kind, settings, formNeeded);
+      if (deposit) await this.deposits.create(tx, { appointmentId: appointment.id, ...deposit });
+    }
     steps.push({ entity: 'appointments', id: appointment.id, event: 'created', from: 'held', to: 'held', effects: [] });
+    if (request.replacesAppointmentId) {
+      const old = await tx.appointment.findUnique({ where: { id: request.replacesAppointmentId } });
+      if (old && appointmentMachineState(old) === 'confirmed') await this.appointment(tx, steps, old.id, 'replacement_confirmed', 'system');
+    }
     await this.confirmIfReady(tx, steps, appointment.id);
   }
 

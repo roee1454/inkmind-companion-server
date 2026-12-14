@@ -80,15 +80,16 @@ model Appointment {
   createdAt                DateTime           @default(now()) @db.Timestamptz
   updatedAt                DateTime           @updatedAt @db.Timestamptz
 
-  customer        Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  staff           Staff?          @relation(fields: [staffId], references: [id], onDelete: SetNull)
-  project         Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  customer        Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  staff           Staff?           @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  project         Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
   messages        Message[]
   payments        Payment[]
-  waitlistCurrent WaitlistEntry[] @relation("WaitlistCurrent")
-  waitlistOffered WaitlistEntry[] @relation("WaitlistOffered")
-  currentIn       Conversation[]  @relation("CurrentAppointment")
-  bookingRequest  BookingRequest?
+  waitlistCurrent WaitlistEntry[]  @relation("WaitlistCurrent")
+  waitlistOffered WaitlistEntry[]  @relation("WaitlistOffered")
+  currentIn       Conversation[]   @relation("CurrentAppointment")
+  bookingRequest  BookingRequest?  @relation("BookingRequestAppointment")
+  replacedBy      BookingRequest[] @relation("BookingRequestReplaces")
   healthForms     HealthForm[]
   deposit         Deposit?
 

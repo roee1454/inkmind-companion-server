@@ -32,6 +32,26 @@ export class BookingRequestsService {
     return db.bookingRequest.create({ data: { ...rest, ...(details ? { details: bookingRequestDetailsSchema.parse(details) } : {}) } });
   }
 
+  /**
+   * A request to move an appointment to another time (A8, A15): what the customer and the artist settled
+   * is kept, so it starts at choosing the slot.
+   */
+  async startReplacement(tx: Tx, appointment: { id: string; customerId: string; staffId: string | null; kind: AppointmentKind }, conversationId: string | null) {
+    const original = await tx.bookingRequest.findUnique({ where: { appointmentId: appointment.id } });
+    return tx.bookingRequest.create({
+      data: {
+        customerId: appointment.customerId,
+        conversationId: conversationId ?? original?.conversationId ?? null,
+        state: 'choosing_slot',
+        kind: appointment.kind,
+        staffId: appointment.staffId,
+        details: original?.details ?? undefined,
+        estimate: original?.estimate ?? undefined,
+        replacesAppointmentId: appointment.id,
+      },
+    });
+  }
+
   /** Slots staff are deciding on (awaiting_staff with a soft hold): not offered to other customers. */
   softHolds(staffId: string, from: Date, to: Date, exceptId?: string) {
     return this.prisma.bookingRequest.findMany({

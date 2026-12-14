@@ -39,7 +39,8 @@ export function reactionsToAppointment(to: AppointmentMachineState): { deposit: 
     case 'no_show':
       return { deposit: 'appointment_cancelled', healthForm: 'appointment_ended' };
     case 'moved':
-      return { deposit: 'appointment_moved', healthForm: 'appointment_ended' };
+      // The deposit is not touched: it moves to the new appointment as it stands (BC-040).
+      return { deposit: null, healthForm: 'appointment_ended' };
     case 'completed':
       return { deposit: 'appointment_completed', healthForm: 'appointment_ended' };
     default:

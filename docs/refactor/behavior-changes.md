@@ -33,6 +33,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-035 | The bot turn log: reading, decision and outcome of each customer message | schema (new table `bot_turns`), new engine | approved |
 | BC-036 | The bot's drafts at the supervised level: see, send (as is or edited), drop | routes (3 new), new engine | approved |
 | BC-037 | Decision cards of the new engine: list, decide, tell the customer | routes (2 new), new engine | approved |
+| BC-040 | A booking request can replace an appointment: moving a held or confirmed appointment carries its deposit | schema (one nullable column), new engine | approved |
 | BC-039 | The new engine's timer messages: reminders 3 days and 1 day before, approved templates after 24 hours, the old lifecycle checks stand down | new engine, lifecycle when `botEngine = machines` | approved |
 | BC-038 | Settings routes of the new engine (`/settings/customer-bot`) and a bot level per conversation | routes (3 new) | approved |
 | BC-032 | New bot engine, stage 2 schema: booking requests, health forms, deposits, bot settings, control and bot level per conversation | schema (new tables, enums, settings columns), no behavior change while `botEngine = legacy` | approved |
@@ -595,6 +596,20 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-040: A booking request that replaces an appointment
+
+**Problem.** Moving an appointment to another time (A8 held, A15 confirmed, later W4) had no way to know which appointment a new request replaces, so a deposit already paid or a proof under review could not follow, and a confirmed appointment could not stay until its replacement was held (A16).
+
+**Changed.**
+- New nullable `booking_requests.replacesAppointmentId` (FK to `appointments`, ON DELETE SET NULL; migration `20261214145202_booking_request_replaces`).
+- The appointment effects `carry_requirements_to_request` (held, the customer wants another time) and `open_reschedule_request` (confirmed, above the cancel cutoff) open a request at choosing the slot, with the kind, artist, details and estimate of the original request.
+- When that request is held, the old appointment's deposit moves to the new appointment as it stands (with its payments), and a confirmed old appointment moves (`replacement_confirmed`). A request the customer drops leaves the old appointment confirmed.
+- A moved appointment no longer sends its deposit to `transferred`; that state and the deposit's `appointment_moved` event are unused now and go with the stage 8 cleanup.
+
+**Touches.** `prisma/schema` (booking requests, appointments relation names), `domain/booking-requests` (`startReplacement`), `domain/payments` (`DepositService.moveToAppointment`, `DepositLedgerService.moveDepositPayments`), `flows/booking-engine` (`reopen`, `hold`, `reactionsToAppointment`).
+
+**Status:** approved (owner, 2026-12-14).
 
 ## BC-039: Timer messages of the new engine, and templates after 24 hours
 

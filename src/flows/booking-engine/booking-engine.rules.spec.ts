@@ -37,7 +37,8 @@ describe('booking engine reactions', () => {
 
   it('an ended appointment settles its deposit and voids an unsigned form', () => {
     expect(reactionsToAppointment('hold_expired')).toEqual({ deposit: 'appointment_cancelled', healthForm: 'appointment_ended' });
-    expect(reactionsToAppointment('moved').deposit).toBe('appointment_moved');
+    // BC-040: a moved appointment's deposit goes with it to the new one, untouched.
+    expect(reactionsToAppointment('moved').deposit).toBeNull();
     expect(reactionsToAppointment('confirmed')).toEqual({ deposit: null, healthForm: null });
   });
 

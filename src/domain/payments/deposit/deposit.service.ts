@@ -11,6 +11,11 @@ import { depositMachine, type DepositMachineEvent, type DepositMachineFacts } fr
 export class DepositService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** A moved appointment's deposit goes with it to the new one, as it stands (A8, A15). */
+  async moveToAppointment(tx: Tx, depositId: string, appointmentId: string): Promise<void> {
+    await tx.deposit.update({ where: { id: depositId }, data: { appointmentId } });
+  }
+
   create(tx: Tx, input: { appointmentId: string; amount: number; state: Extract<DepositState, 'awaiting_form' | 'required'> }) {
     return tx.deposit.create({ data: input });
   }
