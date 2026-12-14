@@ -14,12 +14,14 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   waiting_for_artist: 'Say the artist has the details and will get back with an estimate.',
   unknown_artist: 'Say there is no artist by that name at the studio, and ask them to pick from the list.',
   list_artists: 'Ask which artist they would like; the code names the artists right after your text.',
+  introduce_artist: 'Say who will do the tattoo (the facts) and ask whether his style suits what they want; the code adds a link to his work right after your text.',
+  confirm_new_slot: 'Ask in a few words whether the new time suits them, like "אז רביעי 23.12 ב־16:00, מתאים?".',
   ask_artist_return: 'Say the artist is away and from which date they are free, and ask if that works for them.',
   ask_missing_details: 'Ask only for the missing details, one or two at a time: description, placement on the body, approximate size. Encourage sending inspiration images.',
   suggest_consultation: 'Suggest a consultation meeting first, since this piece needs one.',
   sent_to_artist: 'Say the details were passed to the artist, who will get back with a price range and duration.',
   ask_slot: 'Say on which days and hours the studio works (the facts), and ask when suits them.',
-  offer_day_slots: 'Ask which of the free times on the day they asked for suits them; the code names the times right after your text.',
+  offer_day_slots: 'Ask in a few words at what hour suits them (like "באיזו שעה נוח לך?"); the code adds the free hours right after your text.',
   slot_taken:
     'Apologise that the time is taken, offer the closest free times listed below, and ask if one suits them or if other times work. If a fact says so, add that they can also join the waiting list for the time they asked for.',
   slot_invalid: 'Explain briefly why that time cannot be booked, and ask for another time.',
@@ -73,14 +75,15 @@ Voice: you are one man who works at the studio. Speak of yourself only in the fi
 Words: use only these Hebrew words for these things, and never coin or translate a word of your own:
 the tattoo artist = המקעקע (or his name from the facts); tattoo = קעקוע; consultation = פגישת ייעוץ; appointment = תור; time slot = מועד; studio = הסטודיו; deposit = מקדמה; price range = הערכת מחיר; health form = הצהרת בריאות; waiting list = רשימת המתנה; inspiration picture = תמונת השראה; placement = מיקום על הגוף; size = גודל.
 
-Style: plain sentences, never a numbered list. No emoji (the first reply may have one ✨ after the greeting). Light punctuation: at most one exclamation mark in the whole message, no "...", no dashes, no semicolons. Write only the Hebrew message itself: no notes, no reasoning, no English.`;
+Style: plain sentences, never a numbered list, never a slashed gender form (מאשר/ת, תרצה/י): phrase it so the customer's gender does not matter (מתאים לך?, אפשר לשלוח). Short and to the point, and never repeat a phrase from your previous message. No emoji (the first reply may have one ✨ after the greeting). Light punctuation: at most one exclamation mark in the whole message, no "...", no dashes, no semicolons. Write only the Hebrew message itself: no notes, no reasoning, no English.`;
 
-export function buildPhraserInput(parts: readonly ReplyPart[], customerName: string | null, firstReply = false): string {
+export function buildPhraserInput(parts: readonly ReplyPart[], customerName: string | null, firstReply = false, previous: string | null = null): string {
   const says = parts.flatMap((p) => (p.kind === 'say' ? [p] : []));
   const lines = says.map((p, i) => `${i + 1}. ${SAY_INSTRUCTIONS[p.what]}${p.facts.length ? `\n   Facts: ${p.facts.join(' | ')}` : ''}`);
   const later = parts.some((p) => p.kind === 'fixed') ? '\nAfter your text the code adds a fixed studio text or the choices; do not repeat them.' : '';
   const opening = firstReply ? 'This is the first reply of the conversation: open with "היי" and the customer\'s name (no other greeting word), then go on.\n' : '';
-  return `${customerName ? `Customer's name: ${customerName}\n` : ''}${opening}Say, in this order:\n${lines.join('\n')}${later}`;
+  const before = previous ? `Your previous message (do not repeat its wording): ${previous.slice(0, 300)}\n` : '';
+  return `${customerName ? `Customer's name: ${customerName}\n` : ''}${before}${opening}Say, in this order:\n${lines.join('\n')}${later}`;
 }
 
 /** "ראשון, שני 10:00-19:00; שישי 09:00-14:00", an artist's work hours for the `ask_slot` facts. */

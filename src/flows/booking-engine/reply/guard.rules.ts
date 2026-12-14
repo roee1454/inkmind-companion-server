@@ -52,6 +52,8 @@ const WORD_FIXES: readonly [RegExp, string][] = [
   [W('בודקת'), 'בודק'],
   [W('מוודאת'), 'מוודא'],
   [W('שמחה'), 'שמח'],
+  // "מאשר/ת": the form that tells the customer a bot wrote it; the plain word reads as a person's.
+  [/(\p{Script=Hebrew}+)\/(?:ת|י|ה|ית|מת|תי)(?!\p{L})/gu, '$1'],
 ];
 
 const count = (s: string, re: RegExp) => s.match(re)?.length ?? 0;

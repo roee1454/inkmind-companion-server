@@ -114,12 +114,11 @@ export class BotCardsService {
     if (kind === 'estimate' || kind === 'approval') {
       const r = await tx.bookingRequest.findUnique({ where: { id } });
       if (!r) throw domainError('bot_card_not_open');
-      const [settings, activeArtists] = await Promise.all([this.settings.get(), tx.staff.count({ where: { active: true } })]);
+      const settings = await this.settings.get();
       const facts = requestFacts({
         kind: r.kind === 'consultation' || r.kind === 'session' ? r.kind : null,
         details: bookingRequestDetailsSchema.parse(r.details ?? {}),
         bigPiece: false,
-        activeArtists,
         slotCheck: 'ok',
         staffApproval: settings.staffApprovalBeforeHold,
       });

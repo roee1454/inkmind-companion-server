@@ -42,8 +42,6 @@ export type BookingRequestMachineEvent =
 export interface BookingRequestMachineFacts {
   /** The kind on the request after this event (a customer may switch to a consultation). */
   readonly kind: 'consultation' | 'session' | null;
-  /** The studio has one active artist: the artist step is skipped. */
-  readonly singleArtist: boolean;
   /** The chosen artist is away and the customer has not yet accepted the return date. */
   readonly artistAway: boolean;
   /** Cover-up, over 20 cm or a sleeve: the consultation branch. */
@@ -135,7 +133,8 @@ export const bookingRequestMachine = defineMachine<
   final: ['approved', 'cancelled', 'abandoned'],
   on: {
     choosing_kind: {
-      kind_chosen: [{ to: 'choosing_artist', guard: (f) => !f.singleArtist, actors: customer, effects: ['list_artists'] }, ...afterArtist],
+      // R12 (Roee, 2026-12-14): with one artist too, the customer sees the work and says whether it suits.
+      kind_chosen: [{ to: 'choosing_artist', actors: customer, effects: ['list_artists'] }],
       cancelled: [cancel],
       ...quietIn('choosing_kind'),
     },

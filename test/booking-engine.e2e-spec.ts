@@ -27,8 +27,7 @@ describe('Booking engine (e2e)', () => {
 
   const facts = (over: Partial<BookingRequestMachineFacts> = {}): BookingRequestMachineFacts => ({
     kind: 'session',
-    singleArtist: false,
-    artistAway: false,
+      artistAway: false,
     bigPiece: false,
     detailsComplete: true,
     vagueAfterFollowUp: false,

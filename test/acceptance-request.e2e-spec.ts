@@ -53,7 +53,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
       const { makeMessage } = await import('./helpers/factories.js');
       await makeMessage(t, c.conversation.id, { body: 'היי', timestamp: new Date(at.getTime() - 2000) });
       await makeMessage(t, c.conversation.id, { body: 'רוצה לקבוע', timestamp: new Date(at.getTime() - 1000) });
-      await c.says('ייעוץ', { intent: 'book', kind: 'consultation' });
+      await c.says('ייעוץ', { intent: 'book', kind: 'consultation' }, { keepArtistStep: true });
       expect(t.whatsapp.sentText).toHaveLength(1);
       expect(await t.prisma.botTurn.count()).toBe(1);
     });
@@ -192,9 +192,14 @@ describe('Acceptance: general and booking request (e2e)', () => {
       expect((await c.request())!.state).toBe('choosing_artist');
     });
 
-    it('R12: a studio with one artist skips choosing the artist', async () => {
+    it('R12: a studio with one artist shows him and asks; "כן" takes him', async () => {
       const c = await customer(t);
-      await c.says('ייעוץ', { intent: 'book', kind: 'consultation' });
+      await t.prisma.staff.update({ where: { id: owner.staff.id }, data: { portfolioUrl: 'https://example.com/roee' } });
+      const { reply } = await c.says('ייעוץ', { intent: 'book', kind: 'consultation' }, { keepArtistStep: true, phrased: 'את הייעוץ יעשה רואי, הסגנון שלו מתאים לך?' });
+      await t.prisma.staff.update({ where: { id: owner.staff.id }, data: { portfolioUrl: null } });
+      expect(reply).toContain('https://');
+      expect((await c.request())!.state).toBe('choosing_artist');
+      await c.says('כן');
       expect((await c.request())).toMatchObject({ state: 'choosing_slot', staffId: owner.staff.id });
     });
 
@@ -234,7 +239,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
       expect(q.options).toHaveLength(3);
       expect(new Date(q.options[0]!.value).getDate()).toBe(slot.start.getDate());
       expect(reply).not.toMatch(/^\d\./mu);
-      expect(reply).toContain('פנוי');
+      expect(reply).toContain('יש מקום');
     });
 
     it('R24: "interested" after three options asks which one and picks none', async () => {

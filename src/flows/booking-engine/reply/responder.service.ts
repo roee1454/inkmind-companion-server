@@ -53,7 +53,7 @@ export class ResponderService {
   async compose(
     turn: Pick<TurnResult, 'decision' | 'steps' | 'slot' | 'question' | 'faqAnswer' | 'reading'>,
     customerName: string | null,
-    opts: { fixedOnly?: boolean; firstReply?: boolean } = {},
+    opts: { fixedOnly?: boolean; firstReply?: boolean; previous?: string | null } = {},
   ): Promise<ComposedReply> {
     const settings = await this.settings.get();
     const appointment = await this.turnAppointment(turn, settings);
@@ -86,7 +86,7 @@ export class ResponderService {
     const says = parts.filter((p) => p.kind === 'say');
     if (!says.length) return { text: fixed.join('\n\n'), needsStaff: false, ...withTemplate };
 
-    const raw = await this.phrase(buildPhraserInput(parts, customerName, opts.firstReply ?? false));
+    const raw = await this.phrase(buildPhraserInput(parts, customerName, opts.firstReply ?? false, opts.previous ?? null));
     const tidy = raw === null ? '' : tidyPhrasing(raw, opts.firstReply ?? false);
     const phrased = tidy || null;
     const facts = says.flatMap((p) => p.facts).concat(customerName ? [customerName] : []);

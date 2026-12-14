@@ -30,7 +30,6 @@ export function requestFacts(input: {
   kind: 'consultation' | 'session' | null;
   details: BookingRequestDetails;
   bigPiece: boolean;
-  activeArtists: number;
   slotCheck?: BookingRequestMachineFacts['slotCheck'];
   staffApproval: boolean;
   /** The chosen artist is away for days (R8). */
@@ -39,7 +38,6 @@ export function requestFacts(input: {
   const complete = detailsComplete(input.details);
   return {
     kind: input.kind,
-    singleArtist: input.activeArtists === 1,
     artistAway: input.artistAway ?? false,
     bigPiece: input.bigPiece,
     detailsComplete: complete,

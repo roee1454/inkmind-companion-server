@@ -44,8 +44,11 @@ describe('Booking engine turns (e2e)', () => {
     const first = await say(conv.id, 'היי, אפשר לקבוע ייעוץ?');
     expect(first.decision).toMatchObject({ do: 'start_request', data: { kind: 'consultation' } });
     let request = await t.prisma.bookingRequest.findFirstOrThrow({ where: { conversationId: conv.id } });
-    // One artist: the artist step is skipped and the request takes that artist.
-    expect(request).toMatchObject({ state: 'choosing_slot', kind: 'consultation', staffId: owner.staff.id });
+    // R12: one artist is still shown and asked about; a bare yes takes him.
+    expect(request).toMatchObject({ state: 'choosing_artist', kind: 'consultation' });
+    await say(conv.id, 'כן');
+    request = await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: request.id } });
+    expect(request).toMatchObject({ state: 'choosing_slot', staffId: owner.staff.id });
 
     const slot = tenDaysAt10();
     read({ intent: 'propose_slot', slotText: slot.words });
@@ -62,10 +65,10 @@ describe('Booking engine turns (e2e)', () => {
     expect(request).toMatchObject({ state: 'awaiting_staff', softHold: true });
 
     const log = await t.prisma.botTurn.findMany({ where: { conversationId: conv.id }, orderBy: { createdAt: 'asc' } });
-    expect(log).toHaveLength(3);
+    expect(log).toHaveLength(4);
     // The bare yes was read against the open question, without the model.
-    expect(log[2]!.interpretation).toBeNull();
-    expect(log[2]!.question).toMatchObject({ kind: 'confirm_slot' });
+    expect(log[3]!.interpretation).toBeNull();
+    expect(log[3]!.question).toMatchObject({ kind: 'confirm_slot' });
   });
 
   it('a taken slot offers the nearest free ones as a numbered list, and "2" picks one', async () => {
@@ -75,6 +78,7 @@ describe('Booking engine turns (e2e)', () => {
     await makeAppointment(t, other.id, { staffId: owner.staff.id, startTime: slot.start, durationMinutes: 120, status: 'confirmed' });
     read({ intent: 'book', kind: 'consultation' });
     await say(conv.id, 'ייעוץ בבקשה');
+    await say(conv.id, 'כן');
     read({ intent: 'propose_slot', slotText: slot.words });
     const taken = await say(conv.id, slot.words);
     expect(taken.slot?.check).toBe('taken');
@@ -115,8 +119,9 @@ describe('Booking engine turns (e2e)', () => {
     it('asks for the slot with the artist hours, and confirms it with the studio text as written', async () => {
       const { conversation: conv } = await conversation();
       read({ intent: 'book', kind: 'consultation' });
+      await say(conv.id, 'ייעוץ');
       t.models.phrasings.push('מעולה! רואי עובד בכל יום 09:00-20:00. מתי נוח לך?');
-      const first = await reply(await say(conv.id, 'ייעוץ'));
+      const first = await reply(await say(conv.id, 'כן'));
       expect(first).toEqual({ text: 'מעולה! רואי עובד בכל יום 09:00-20:00. מתי נוח לך?', needsStaff: false, phrased: true });
 
       const slot = tenDaysAt10();

@@ -785,7 +785,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       const words = `${dm(d)} בשעה 10:00`;
       await c.says(words, { intent: 'propose_slot', slotText: words });
       expect(sent()).toHaveLength(1);
-      expect(sent()[0]).toContain('מאשר/ת?');
+      expect(sent()[0]).toContain('מתאים לך?');
     });
     it.todo('C11: paused until 20.12: no messages or reminders until then');
   });

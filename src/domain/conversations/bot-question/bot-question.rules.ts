@@ -67,6 +67,7 @@ export function quickAnswer(question: BotQuestion | null, text: string): QuickAn
     .replace(/[.!,?]+$/u, '')
     .replace(/^(?:אפשרות|מספר|את|ב)\s*/u, '')
     .trim();
+  if (question.options.length === 1 && YES.has(t)) return { kind: 'option', value: question.options[0]!.value, index: 1 };
   if (question.options.length) {
     const n = /^\d$/u.test(t) ? Number(t) : (ORDINALS[t] ?? byLabel(question.options, t));
     if (n === undefined || n < 1 || n > question.options.length) return null;

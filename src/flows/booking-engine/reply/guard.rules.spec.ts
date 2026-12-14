@@ -53,4 +53,7 @@ describe('hebrewOnly', () => {
   it('takes the comma before an emoji out', () => {
     expect(tidyPhrasing('היי דור, ✨ הפרטים הועברו למקעקע', true)).toBe('היי דור ✨ הפרטים הועברו למקעקע');
   });
+  it('takes slashed gender forms out', () => {
+    expect(tidyPhrasing('מתאים לך? מאשר/ת?', false)).toBe('מתאים לך? מאשר?');
+  });
 });

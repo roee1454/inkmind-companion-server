@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fillText, renderOptions, slotVars } from './text.rules.js';
+import { fillText, renderOptions, slotVars, timesSentence } from './text.rules.js';
 
 describe('studio texts', () => {
   it('fills placeholders and drops unknown ones without braces', () => {
@@ -20,8 +20,13 @@ describe('studio texts', () => {
       }),
     ).toBe('המקעקעים בסטודיו: רואי או מאיה. ואם לא משנה לך, אקבע אצל מי שפנוי.');
     const slots = ['יום שלישי 22.12 ב־12:00', 'יום שלישי 22.12 ב־12:30', 'יום שלישי 22.12 ב־13:00'].map((label) => ({ label, value: label }));
-    expect(renderOptions({ kind: 'choose_slot', target: null, options: slots, askedAt })).toBe('פנוי יום שלישי 22.12 ב־12:00, 12:30 או 13:00');
+    expect(renderOptions({ kind: 'choose_slot', target: null, options: slots, askedAt })).toBe('יש מקום ביום שלישי 22.12 בין 12:00 ל־13:00');
     expect(renderOptions({ kind: 'choose_kind', target: null, options: [{ label: 'פגישת ייעוץ', value: 'consultation' }], askedAt })).toBeNull();
     expect(renderOptions(null)).toBeNull();
+  });
+
+  it('says times half an hour apart as a stretch, and others one by one', () => {
+    expect(timesSentence(['10:00', '10:30', '11:00', '11:30', '12:00', '16:00'])).toBe('בין 10:00 ל־12:00 או ב־16:00');
+    expect(timesSentence(['10:00', '10:30', '14:00'])).toBe('ב־10:00, ב־10:30 או ב־14:00');
   });
 });

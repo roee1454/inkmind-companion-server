@@ -40,7 +40,7 @@ export function questionAfter(decision: TurnDecision, steps: readonly EngineStep
   // R6: each artist with a link to their work, never their styles.
   const artists = [
     ...ctx.artists.map((a) => ({ label: a.portfolioUrl ? `${a.name}: ${a.portfolioUrl}` : a.name, value: a.id })),
-    { label: 'לא משנה לי', value: ANY_ARTIST },
+    ...(ctx.artists.length > 1 ? [{ label: 'לא משנה לי', value: ANY_ARTIST }] : []),
   ];
   const slots = ctx.offeredSlots.map((s) => ({ label: slotLabel(s), value: s.toISOString() }));
 

@@ -411,7 +411,6 @@ export class TurnService {
       kind,
       details,
       bigPiece: isBigPiece(details, data.bigPiece ?? false),
-      activeArtists: ctx.artists.length,
       slotCheck: slot?.check.check,
       staffApproval: ctx.staffApproval,
       artistAway: event === 'artist_chosen' && data.artistId ? (await this.slots.awayUntil(data.artistId, ctx.now)) !== null : false,
@@ -423,8 +422,6 @@ export class TurnService {
       ...(event === 'slot_proposed' && slot?.check.check === 'ok' && slot.staffId ? { staffId: slot.staffId } : {}),
       ...(data.details || nothingNew ? { details: nothingNew ? { ...details, followUpAsked: true } : details } : {}),
       ...(event === 'slot_proposed' && slot?.check.check === 'ok' ? { proposedStart: slot.start } : {}),
-      // With one artist the artist step is skipped, so the request takes that artist now.
-      ...(event === 'kind_chosen' && ctx.artists.length === 1 ? { staffId: ctx.artists[0]!.id } : {}),
       lastCustomerAt: ctx.now,
     };
     return this.engine.bookingRequest(tx, steps, id, event, facts, 'customer', write);

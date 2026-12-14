@@ -40,7 +40,6 @@ export class SlotTakenListener implements OnModuleInit {
     const waiting = await this.prisma.bookingRequest.findMany({
       where: { state: 'awaiting_staff', softHold: true, staffId: appt.staffId, customerId: { not: appt.customerId }, proposedStart: { gte: dayStart, lt: dayEnd } },
     });
-    const activeArtists = await this.prisma.staff.count({ where: { active: true } });
     for (const r of waiting) {
       const minutes = r.estimate === null ? 120 : bookingEstimateSchema.parse(r.estimate).durationMinutes;
       if (!r.proposedStart || !overlaps(r.proposedStart, minutes, appt.startTime, appt.durationMinutes ?? 120)) continue;
@@ -49,7 +48,6 @@ export class SlotTakenListener implements OnModuleInit {
         kind: r.kind === 'consultation' || r.kind === 'session' ? r.kind : null,
         details: bookingRequestDetailsSchema.parse(r.details ?? {}),
         bigPiece: false,
-        activeArtists,
         slotCheck: 'taken',
         staffApproval: settings.staffApprovalBeforeHold,
       });

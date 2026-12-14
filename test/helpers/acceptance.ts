@@ -32,12 +32,17 @@ export interface Said {
 export async function customer(t: TestApp, name = 'דנה') {
   const row = await makeCustomer(t, { name });
   const conversation = await makeConversation(t, row.id);
+  const request = () => t.prisma.bookingRequest.findFirst({ where: { customerId: row.id }, orderBy: { createdAt: 'desc' } });
   /**
    * The customer writes `text`. `reads` is what the interpreter answers (null when a bare answer is read
    * without the model); `phrased` is what the phraser writes, when the reply has a phrased part; `file`
    * sends a photo or a document, with `text` as its caption.
    */
-  const says = async (text: string, reads: Reading | null = null, opts: { phrased?: string; at?: Date; file?: 'image' | 'document' } = {}): Promise<Said> => {
+  const says = async (
+    text: string,
+    reads: Reading | null = null,
+    opts: { phrased?: string; at?: Date; file?: 'image' | 'document'; keepArtistStep?: boolean } = {},
+  ): Promise<Said> => {
     await makeMessage(t, conversation.id, {
       body: text || null,
       timestamp: opts.at ?? new Date(),
@@ -49,10 +54,13 @@ export async function customer(t: TestApp, name = 'דנה') {
     // Nothing left over for the next turn: each turn scripts its own model answers.
     t.models.interpretations = [];
     t.models.phrasings = [];
+    // R12: with the studio's one artist the bot asks whether his work suits; a scenario about something else
+    // answers yes and goes on, unless it keeps that step to look at it.
+    if (reads?.kind && !opts.keepArtistStep && (await request())?.state === 'choosing_artist' && (await t.prisma.staff.count({ where: { active: true } })) === 1)
+      return says('כן', { intent: 'confirm' }, { ...(opts.at ? { at: opts.at } : {}), ...(opts.phrased ? { phrased: opts.phrased } : {}) });
     const turn = await t.prisma.botTurn.findFirst({ where: { conversationId: conversation.id }, orderBy: { createdAt: 'desc' } });
     return { outcome, reply: outcome.ran ? (turn?.replyText ?? null) : null };
   };
-  const request = () => t.prisma.bookingRequest.findFirst({ where: { customerId: row.id }, orderBy: { createdAt: 'desc' } });
   const question = async () => (await t.prisma.conversation.findUniqueOrThrow({ where: { id: conversation.id } })).botQuestion as { kind: string; options: { label: string; value: string }[] } | null;
   return { customer: row, conversation, says, request, question };
 }

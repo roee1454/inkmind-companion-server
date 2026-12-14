@@ -4,7 +4,6 @@ import { bookingRequestMachine, type BookingRequestMachineFacts } from './machin
 
 const facts = (over: Partial<BookingRequestMachineFacts> = {}): BookingRequestMachineFacts => ({
   kind: 'session',
-  singleArtist: false,
   artistAway: false,
   bigPiece: false,
   detailsComplete: false,
@@ -27,9 +26,10 @@ describe('bookingRequestMachine', () => {
     });
   });
 
-  it('skips the artist step when the studio has one artist', () => {
-    expect(transition(bookingRequestMachine, 'choosing_kind', 'kind_chosen', facts({ singleArtist: true, kind: 'consultation' }), 'customer')).toMatchObject({
-      to: 'choosing_slot',
+  it('R12: asks about the artist even when the studio has one', () => {
+    expect(transition(bookingRequestMachine, 'choosing_kind', 'kind_chosen', facts({ kind: 'consultation' }), 'customer')).toMatchObject({
+      to: 'choosing_artist',
+      effects: ['list_artists'],
     });
   });
 

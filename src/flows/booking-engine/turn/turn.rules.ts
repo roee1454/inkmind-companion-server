@@ -209,6 +209,9 @@ function answerTo(input: TurnInput, q: BotQuestion): TurnDecision {
         ? { do: 'request_event', id, event: 'kind_chosen', data: { kind: value } }
         : { do: 'reply', reply: 'ask_again' };
     case 'choose_artist':
+      // R12: one artist offered: yes takes him, no goes to staff.
+      if (!value && q.options.length === 1 && saidYes(input)) return { do: 'request_event', id, event: 'artist_chosen', data: { artistId: q.options[0]!.value } };
+      if (!value && q.options.length === 1 && saidNo(input)) return { do: 'handoff', reason: 'unclear' };
       if (value === ANY_ARTIST) return { do: 'request_event', id, event: 'artist_chosen', data: { anyArtist: true } };
       return value ? { do: 'request_event', id, event: 'artist_chosen', data: { artistId: value } } : { do: 'reply', reply: 'ask_again' };
     case 'choose_slot':
@@ -273,6 +276,10 @@ function forRequest(input: TurnInput, id: string, state: BookingRequestMachineSt
     case 'choosing_kind':
       return r.kind ? ev('kind_chosen', data) : { do: 'ask', kind: 'choose_kind', targetId: id };
     case 'choosing_artist': {
+      if (!r.artist && input.artists.length === 1) {
+        if (saidYes(input)) return ev('artist_chosen', { artistId: input.artists[0]!.id });
+        if (saidNo(input)) return { do: 'handoff', reason: 'unclear' };
+      }
       if (!r.artist) return { do: 'ask', kind: 'choose_artist', targetId: id };
       if (r.artist.trim().toLowerCase() === ANY_ARTIST) return ev('artist_chosen', { anyArtist: true });
       const artistId = artistByName(input.artists, r.artist);

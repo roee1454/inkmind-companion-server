@@ -599,6 +599,21 @@ await this.tokens.revokeAllForStaff(id);
 
 **Status:** approved (owner, 2026-12-13).
 
+## BC-048: Shorter, more human turns, from Roee's notes on the third live test
+
+**Problem.** Roee (2026-12-14): a day without an hour got a long list of times instead of "באיזו שעה?"; the full confirmation text came back again when the customer moved the time; a studio with one artist never showed his work; slashed gender forms ("מאשר/ת") give the bot away; and the bot repeated its own phrases.
+
+**Changed.**
+- A day without an hour: the phraser asks in a few words at what hour, and the free times follow as stretches ("יש מקום ביום שלישי 22.12 בין 10:00 ל־12:00 או ב־16:00"); the times stay the question's choices.
+- A moved time (`slot_change_requested` with a new slot) is confirmed in a few phrased words ("אז רביעי 23.12 ב־16:00, מתאים?"); the studio's confirmation text goes out only the first time.
+- R12 changed: with one artist the request goes to `choosing_artist` too; the bot introduces him with a link to his work and asks whether his style suits. Yes (or picking him) takes him; no hands the conversation to staff. The `singleArtist` fact is gone.
+- No slashed gender forms: the default `botTexts` are reworded (`slotConfirmation` "מתאים לך?", `depositNotice`, `paymentDetails`, `holdExpired`; a migration updates a studio's text only where it still equals a previous default), the review request too, the phraser is told to write so the customer's gender does not matter, and `tidyPhrasing` takes any slashed form out.
+- The phraser gets the bot's previous message and is told not to repeat its wording.
+
+**Touches.** `domain/booking-requests/machine` (R12), `domain/conversations/bot-question` (a yes to a one-choice question), `flows/booking-engine` (turn, question, reply, text, phrasing, guard, runner, staff cards and slot-taken facts), `prisma/schema/studio.prisma` + migration `bot_texts_no_slashes`, `docs/bot-spec/01` and `07` (R12); acceptance helper answers R12's yes unless a scenario keeps the step.
+
+**Status:** approved (owner asked for these in the live test, 2026-12-14).
+
 ## BC-047: One voice, fixed words, and "move to Wednesday", from the second live test
 
 **Problem.** In the second live test (2026-12-14, under a few cents), "בעצם אפשר להזיז לרביעי באותה שעה?" on a request waiting for staff got the studio hours instead of Wednesday at that hour: the date reader did not read a weekday after "ל", and a bare weekday meant the nearest one, not the one in the week of the slot being moved. Roee also found the Hebrew of the phrasing model off: a made-up word for the artist ("קעקועאי"), ✨ in most messages, too much punctuation, and the bot speaking of itself as a man and a woman, "I" and "we".

@@ -25,7 +25,6 @@ export function isWaitlistNotice(step: EngineStep): boolean {
 /** Timer events of a booking request need no facts; these hold no guard open by accident. */
 export const TIMER_FACTS = {
   kind: null,
-  singleArtist: false,
   artistAway: false,
   bigPiece: false,
   detailsComplete: false,

@@ -46,7 +46,7 @@ describe('planReply', () => {
     });
     expect(parts).toEqual([
       { kind: 'say', what: 'slot_taken', facts: ['המועד תפוס'] },
-      { kind: 'fixed', text: 'פנוי יום שני 22.12 ב־12:00' },
+      { kind: 'fixed', text: 'יש מקום ביום שני 22.12 ב־12:00' },
     ]);
   });
 
@@ -58,5 +58,20 @@ describe('planReply', () => {
 
   it('a handoff only says staff will answer', () => {
     expect(planReply({ ...base, decision: { do: 'handoff', reason: 'medical' } })).toEqual([{ kind: 'say', what: 'handed_to_staff', facts: [] }]);
+  });
+
+  it('R12: one artist is introduced with his work; a changed time is confirmed in a few words', () => {
+    const one = { kind: 'choose_artist' as const, target: { entity: 'booking_request' as const, id: 'r1' }, options: [{ label: 'רואי: https://x.co/roee', value: 's1' }], askedAt: 'x' };
+    expect(planReply({ ...base, decision: { do: 'ask', kind: 'choose_artist', targetId: 'r1' }, question: one })).toEqual([
+      { kind: 'say', what: 'introduce_artist', facts: ['המקעקע: רואי'] },
+      { kind: 'fixed', text: 'העבודות של רואי: https://x.co/roee' },
+    ]);
+    const moved = planReply({
+      ...base,
+      decision: { do: 'request_event', id: 'r1', event: 'slot_change_requested', data: {} },
+      steps: [step(['send_slot_confirmation'])],
+      request: { ...request, proposedStart: new Date(2026, 11, 23, 16, 0) },
+    });
+    expect(moved).toEqual([{ kind: 'say', what: 'confirm_new_slot', facts: ['המועד: יום רביעי 23.12 ב־16:00'] }]);
   });
 });

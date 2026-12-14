@@ -21,6 +21,8 @@ export type SayWhat =
   | 'waiting_for_artist'
   | 'unknown_artist'
   | 'list_artists'
+  | 'introduce_artist'
+  | 'confirm_new_slot'
   | 'ask_artist_return'
   | 'ask_missing_details'
   | 'suggest_consultation'
@@ -135,6 +137,12 @@ const PROBLEM_FACT: Record<string, string> = {
 export function planReply(input: ReplyInput): ReplyPart[] {
   const parts: ReplyPart[] = [];
   const say = (what: SayWhat, facts: string[] = []) => parts.push({ kind: 'say', what, facts });
+  // R12: one artist is introduced with his work; several are listed.
+  const sayArtists = () => {
+    const only = input.question?.kind === 'choose_artist' && input.question.options.length === 1 ? input.question.options[0]! : null;
+    if (only) say('introduce_artist', [`המקעקע: ${only.label.split(/:\s+(?=https?:)/u)[0]}`]);
+    else say('list_artists');
+  };
   const fixed = (text: string) => parts.push({ kind: 'fixed', text });
   const r = input.request;
   const effects = new Set(input.steps.flatMap((s) => s.effects));
@@ -155,7 +163,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   }
   if (d.do === 'ask') {
     if (d.kind === 'choose_kind') say('ask_kind');
-    else if (d.kind === 'choose_artist') say('list_artists');
+    else if (d.kind === 'choose_artist') sayArtists();
     else if (d.kind === 'choose_target') say('choose_target');
     else if (d.kind === 'cancel_or_move') say('cancel_or_move');
     else if (d.kind === 'next_session')
@@ -190,7 +198,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (effects.has('suggest_consultation')) say('suggest_consultation');
   if (effects.has('tell_sent_to_artist')) say('sent_to_artist', r?.artistName ? [`האמן: ${r.artistName}`] : []);
   if (effects.has('ask_missing_details')) say('ask_missing_details', r?.missing.length ? [`חסר: ${r.missing.join(', ')}`] : []);
-  if (effects.has('list_artists') && !(d.do === 'ask' && d.kind === 'choose_artist')) say('list_artists');
+  if (effects.has('list_artists') && !(d.do === 'ask' && d.kind === 'choose_artist')) sayArtists();
   if (effects.has('ask_artist_return_ok'))
     say('ask_artist_return', [...(r?.artistName ? [`האמן: ${r.artistName}`] : []), ...(r?.artistBackOn ? [`פנוי מ־${r.artistBackOn}`] : [])]);
   if (input.slot && input.slot.check !== 'ok') {
@@ -200,7 +208,13 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     say(taken ? 'slot_taken' : 'slot_invalid', facts);
   } else if (input.question?.kind === 'choose_slot' && !input.slot && d.do !== 'reply') say('offer_day_slots');
   if (effects.has('ask_slot') && !input.question) say('ask_slot', r?.artistHours ? [`ימים ושעות: ${r.artistHours}`] : []);
-  if (effects.has('send_slot_confirmation') && r?.proposedStart) fixed(slotConfirmation(input.texts, r));
+  if (effects.has('send_slot_confirmation') && r?.proposedStart) {
+    // A changed time is confirmed in a few words, not with the full confirmation again (Roee, 2026-12-14).
+    if (d.do === 'request_event' && d.event === 'slot_change_requested') {
+      const v = slotVars(r.proposedStart);
+      say('confirm_new_slot', [`המועד: יום ${v.weekday} ${v.date} ב־${v.time}`]);
+    } else fixed(slotConfirmation(input.texts, r));
+  }
   if (effects.has('tell_checking_with_staff')) say('checking_with_staff');
   if (d.do === 'request_event' && d.event === 'cancelled') say('request_cancelled');
   if (effects.has('send_cancelled')) say('appointment_cancelled');
@@ -271,7 +285,7 @@ function slotConfirmation(texts: BotTexts, r: NonNullable<ReplyInput['request']>
 function reviewText(r: NonNullable<ReplyInput['review']>): string {
   return [
     `תודה רבה שבחרת ב${r.studioName}! ✨`,
-    'אשמח אם תשתף/י את החוויה שלך ותעזור/י לסטודיו להגיע ללקוחות חדשים.',
+    'אשמח מאוד לשמוע איך היה, ולחוות דעת שתעזור לסטודיו להגיע ללקוחות חדשים.',
     ...(r.googleReviewLink ? [`לחוות דעת בגוגל: ${r.googleReviewLink}`] : []),
     ...(r.easyReviewLink ? [`ובאיזי: ${r.easyReviewLink}`] : []),
     '',

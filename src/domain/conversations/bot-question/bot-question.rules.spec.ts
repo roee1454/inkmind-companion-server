@@ -22,6 +22,10 @@ describe('readBotQuestion', () => {
 });
 
 describe('quickAnswer', () => {
+  it('R12: a yes to a question with one choice is that choice', () => {
+    const one = { kind: 'choose_artist' as const, target: null, options: [{ label: 'רואי', value: 's1' }], askedAt: '2026-12-14T10:00:00.000Z' };
+    expect(quickAnswer(one, 'כן')).toEqual({ kind: 'option', value: 's1', index: 1 });
+  });
   it('reads a number or an ordinal against the numbered options', () => {
     expect(quickAnswer(slots, '2')).toEqual({ kind: 'option', value: slots.options[1]!.value, index: 2 });
     expect(quickAnswer(slots, 'אפשרות 1')).toMatchObject({ index: 1 });

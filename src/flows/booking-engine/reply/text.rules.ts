@@ -43,7 +43,11 @@ export function renderOptions(q: BotQuestion | null): string | null {
     case 'choose_artist': {
       const people = q.options.filter((o) => o.value !== 'any').map((o) => o.label);
       const any = q.options.some((o) => o.value === 'any');
-      return `${people.length > 1 ? `המקעקעים בסטודיו: ${orList(people)}` : people[0] ?? ''}${any && people.length > 1 ? '. ואם לא משנה לך, אקבע אצל מי שפנוי.' : ''}`;
+      if (people.length === 1) {
+        const [name, link] = people[0]!.split(/:\s+(?=https?:)/u);
+        return link ? `העבודות של ${name}: ${link}` : null;
+      }
+      return `המקעקעים בסטודיו: ${orList(people)}${any ? '. ואם לא משנה לך, אקבע אצל מי שפנוי.' : ''}`;
     }
     case 'choose_slot':
       return slotSentence(q.options.map((o) => o.label));
@@ -54,7 +58,21 @@ export function renderOptions(q: BotQuestion | null): string | null {
   }
 }
 
-/** "יום שלישי 22.12 ב־12:00, 12:30 או 13:00": times of the same day share the day. */
+const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
+
+/** "בין 10:00 ל־12:00 או ב־16:00": three or more starts half an hour apart are said as a stretch. */
+export function timesSentence(times: readonly string[]): string {
+  const runs: string[][] = [];
+  for (const t of [...times].sort()) {
+    const run = runs.at(-1);
+    if (run && toMinutes(t) - toMinutes(run.at(-1)!) === 30) run.push(t);
+    else runs.push([t]);
+  }
+  const parts = runs.flatMap((r) => (r.length >= 3 ? [`בין ${r[0]} ל־${r.at(-1)}`] : r.map((t) => `ב־${t}`)));
+  return orList(parts);
+}
+
+/** "יש מקום ביום שלישי 22.12 בין 10:00 ל־12:00 או ב־16:00": times of the same day share the day. */
 function slotSentence(labels: readonly string[]): string {
   const byDay = new Map<string, string[]>();
   for (const label of labels) {
@@ -62,6 +80,6 @@ function slotSentence(labels: readonly string[]): string {
     const [day, time] = m ? [m[1]!, m[2]!] : [label, ''];
     byDay.set(day, [...(byDay.get(day) ?? []), time]);
   }
-  const days = [...byDay].map(([day, times]) => (times.every(Boolean) ? `${day} ב־${orList(times)}` : day));
-  return days.length === 1 ? `פנוי ${days[0]}` : `פנוי:\n${days.join('\n')}`;
+  const days = [...byDay].map(([day, times]) => (times.every(Boolean) ? `${day.replace(/^יום /u, 'ביום ')} ${timesSentence(times)}` : day));
+  return days.length === 1 ? `יש מקום ${days[0]}` : `יש מקום:\n${days.join('\n')}`;
 }
