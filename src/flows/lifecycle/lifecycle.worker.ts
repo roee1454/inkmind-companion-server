@@ -37,7 +37,7 @@ export class LifecycleWorker
     private readonly lifecycle: LifecycleService,
   ) {}
 
-  async onApplicationBootstrap(): Promise<void> {
+  onApplicationBootstrap(): void {
     if (this.config.get('NODE_ENV', { infer: true }) === 'test') return;
     const messages = new Worker<LifecycleMessageJob>(
       LIFECYCLE_MESSAGE_QUEUE,
@@ -62,7 +62,11 @@ export class LifecycleWorker
         ),
       );
     this.workers = [messages, ticks];
-    await this.queue.scheduleTick(LIFECYCLE_TICK_EVERY_MS);
+    // Not awaited: with Redis unreachable the call waits forever, and the API would never start listening
+    // (dev, 2026-12-14). The tick is scheduled once Redis answers.
+    this.queue
+      .scheduleTick(LIFECYCLE_TICK_EVERY_MS)
+      .catch((error: unknown) => this.logger.error(`lifecycle tick not scheduled: ${String(error)}`));
   }
 
   async onModuleDestroy(): Promise<void> {
