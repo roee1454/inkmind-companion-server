@@ -63,12 +63,18 @@ export class BookingRequestsService {
       facts,
       actor,
       actorId,
-      write: async (to, version) =>
+      write: async (to, version, effects) =>
         (
           await tx.bookingRequest.updateMany({
             where: { id, version },
             // The soft hold lives exactly as long as awaiting_staff: the machine sets it on entry and releases it on every exit.
-            data: { ...data, state: to, softHold: to === 'awaiting_staff', version: nextVersion(row.state, to) },
+            data: {
+              ...data,
+              ...(effects.includes('switch_to_consultation') ? { kind: 'consultation' } : {}),
+              state: to,
+              softHold: to === 'awaiting_staff',
+              version: nextVersion(row.state, to),
+            },
           })
         ).count === 1,
     });

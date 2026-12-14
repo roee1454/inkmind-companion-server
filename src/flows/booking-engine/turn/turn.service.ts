@@ -37,7 +37,7 @@ export interface TurnResult {
 interface Ctx {
   conversationId: string;
   customerId: string;
-  artists: { id: string; name: string }[];
+  artists: { id: string; name: string; portfolioUrl: string | null }[];
   staffApproval: boolean;
   now: Date;
   /** Filled while executing: slots offered as a numbered list, and the slot check. */
@@ -75,7 +75,7 @@ export class TurnService {
         orderBy: { startTime: 'asc' },
         select: { id: true, status: true, cancelledBy: true, startTime: true },
       }),
-      this.prisma.staff.findMany({ where: { active: true }, orderBy: { name: 'asc' }, select: { id: true, name: true } }),
+      this.prisma.staff.findMany({ where: { active: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, portfolioUrl: true } }),
       this.settings.get(),
       this.prisma.botTurn.findFirst({ where: { conversationId: input.conversationId }, orderBy: { createdAt: 'desc' }, select: { decision: true } }),
       this.prisma.faq.findMany({ orderBy: { createdAt: 'asc' }, select: { question: true, answer: true } }),
@@ -125,6 +125,7 @@ export class TurnService {
         offeredSlots: ctx.offered,
         targets: appointments,
         askedAt: now.toISOString(),
+        previous: question,
       });
       await this.questions.set(tx, input.conversationId, next);
       const turnId = await this.log.record(tx, {

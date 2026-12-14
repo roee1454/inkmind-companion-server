@@ -131,7 +131,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (input.slot && input.slot.check !== 'ok') {
     const facts = input.slot.problem ? [PROBLEM_FACT[input.slot.problem]!] : [];
     say(input.slot.check === 'taken' || effects.has('apologize_slot_taken') ? 'slot_taken' : 'slot_invalid', facts);
-  } else if (input.question?.kind === 'choose_slot' && !input.slot) say('offer_day_slots');
+  } else if (input.question?.kind === 'choose_slot' && !input.slot && d.do !== 'reply') say('offer_day_slots');
   if (effects.has('ask_slot') && !input.question) say('ask_slot', r?.artistHours ? [`ימים ושעות: ${r.artistHours}`] : []);
   if (effects.has('send_slot_confirmation') && r?.proposedStart) fixed(slotConfirmation(input.texts, r));
   if (effects.has('tell_checking_with_staff')) say('checking_with_staff');

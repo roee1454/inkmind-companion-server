@@ -176,8 +176,8 @@ export class BotCardsService {
     const conversation = await this.prisma.conversation.findUnique({ where: { customerId }, include: { customer: true } });
     if (!conversation) return;
     const requestId = steps.find((s) => s.entity === 'booking_requests')?.id ?? null;
-    const artists = await this.prisma.staff.findMany({ where: { active: true }, orderBy: { name: 'asc' }, select: { id: true, name: true } });
-    const question = questionAfter({ do: 'external' }, steps, { requestId, artists, offeredSlots: [], targets: [], askedAt: new Date().toISOString() });
+    const artists = await this.prisma.staff.findMany({ where: { active: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, portfolioUrl: true } });
+    const question = questionAfter({ do: 'external' }, steps, { requestId, artists, offeredSlots: [], targets: [], askedAt: new Date().toISOString(), previous: null });
     const reply = await this.responder.compose({ decision: { do: 'external' }, steps, slot: null, question, faqAnswer: null, reading: null }, conversation.customer.name || null);
     await this.prisma.$transaction((tx) => this.questions.set(tx, conversation.id, question));
     if (reply.text) await this.messenger.sendText(conversation, reply.text, { senderType: 'ai_bot' });

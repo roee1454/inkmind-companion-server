@@ -18,12 +18,14 @@ export const KIND_OPTIONS: BotQuestion['options'] = [
 
 export interface QuestionContext {
   requestId: string | null;
-  artists: { id: string; name: string }[];
+  artists: { id: string; name: string; portfolioUrl?: string | null }[];
   /** Slots the code offered this turn (alternatives, or the free starts of a day the customer named). */
   offeredSlots: Date[];
   /** For a `choose_target` list: the customer's live appointments, labelled. */
   targets: { id: string; start: Date }[];
   askedAt: string;
+  /** The question open before this turn: a reply that moved nothing leaves it open. */
+  previous: BotQuestion | null;
 }
 
 /**
@@ -33,7 +35,8 @@ export interface QuestionContext {
 export function questionAfter(decision: TurnDecision, steps: readonly EngineStep[], ctx: QuestionContext): BotQuestion | null {
   const onRequest = ctx.requestId ? { entity: 'booking_request' as const, id: ctx.requestId } : null;
   const base = { askedAt: ctx.askedAt };
-  const artists = ctx.artists.map((a) => ({ label: a.name, value: a.id }));
+  // R6: each artist with a link to their work, never their styles.
+  const artists = ctx.artists.map((a) => ({ label: a.portfolioUrl ? `${a.name}: ${a.portfolioUrl}` : a.name, value: a.id }));
   const slots = ctx.offeredSlots.map((s) => ({ label: slotLabel(s), value: s.toISOString() }));
 
   if (decision.do === 'ask') {
@@ -62,6 +65,9 @@ export function questionAfter(decision: TurnDecision, steps: readonly EngineStep
         return { ...base, kind: decision.kind, target: onRequest, options: [] };
     }
   }
+
+  // An answer, "ask again" or "no such artist" moves nothing: the customer still owes the same answer (R9, R24, R38).
+  if (decision.do === 'reply' && steps.length === 0) return ctx.previous;
 
   const effects = new Set(steps.filter((s) => s.entity === 'booking_requests').flatMap((s) => s.effects));
   if (effects.has('send_slot_confirmation')) return { ...base, kind: 'confirm_slot', target: onRequest, options: [] };

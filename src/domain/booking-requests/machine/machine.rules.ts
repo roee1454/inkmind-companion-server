@@ -91,8 +91,14 @@ const customer = ['customer'] as const;
 const staff = ['staff'] as const;
 const timer = ['timer'] as const;
 
-/** Where the request goes once the artist is settled: details for a tattoo, the slot for a consultation. */
+/**
+ * Where the request goes once the artist is settled: details for a tattoo, the slot for a consultation.
+ * Details the customer already gave are not asked again (R3): a big piece goes to a consultation, complete
+ * details go straight to the artist.
+ */
 const afterArtist: readonly Move[] = [
+  { to: 'choosing_slot', guard: (f) => f.kind === 'session' && f.bigPiece, actors: customer, effects: ['switch_to_consultation', 'ask_slot'] },
+  { to: 'awaiting_estimate', guard: (f) => f.kind === 'session' && f.detailsComplete, actors: customer, effects: ['open_estimate_card', 'tell_sent_to_artist'] },
   { to: 'collecting_details', guard: (f) => f.kind === 'session', actors: customer, effects: ['ask_missing_details'] },
   { to: 'choosing_slot', actors: customer, effects: ['ask_slot'] },
 ];

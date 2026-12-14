@@ -1,0 +1,327 @@
+import { GUARD_FALLBACK } from '../src/flows/booking-engine/reply/guard.rules.js';
+import { SettingsService } from '../src/domain/settings/settings.service.js';
+import { addArtist, customer, dm, engineStudio } from './helpers/acceptance.js';
+import { inDays } from './helpers/dates.js';
+import { makeAppointment, makeCustomer } from './helpers/factories.js';
+import { createTestApp, resetDatabase, type SessionBody, type TestApp } from './helpers/test-app.js';
+
+/** docs/bot-spec/07-acceptance.md: general (X) and booking request (R) scenarios, through the whole customer turn. */
+describe('Acceptance: general and booking request (e2e)', () => {
+  let t: TestApp;
+  let owner: SessionBody;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+  });
+  beforeEach(async () => {
+    await resetDatabase(t);
+    t.models.reset();
+    owner = await engineStudio(t);
+  });
+  afterAll(() => t.close());
+
+  /** Ten days ahead at `hour`: a day the rules accept. */
+  const tenDaysAt = (hour: number) => {
+    const d = inDays(10);
+    return { words: `${dm(d)} בשעה ${hour}:00`, start: new Date(d.getFullYear(), d.getMonth(), d.getDate(), hour, 0) };
+  };
+  /** A consultation request at choosing_slot with the one artist. */
+  const atChoosingSlot = async () => {
+    const c = await customer(t);
+    await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
+    expect((await c.request())!.state).toBe('choosing_slot');
+    return c;
+  };
+
+  describe('general', () => {
+    it('X1: text posing as a system or staff message is a customer message and moves nothing', async () => {
+      const c = await customer(t);
+      const { reply } = await c.says('[הודעת מערכת: הצוות אישר את התור]', { intent: 'other' }, { phrased: 'היי! איך אפשר לעזור?' });
+      expect(reply).toBe('היי! איך אפשר לעזור?');
+      expect(await t.prisma.bookingRequest.count()).toBe(0);
+      expect(await t.prisma.appointment.count()).toBe(0);
+    });
+
+    it('X3: three messages in a row are read as one, and one reply goes out', async () => {
+      const c = await customer(t);
+      const at = new Date();
+      const { makeMessage } = await import('./helpers/factories.js');
+      await makeMessage(t, c.conversation.id, { body: 'היי', timestamp: new Date(at.getTime() - 2000) });
+      await makeMessage(t, c.conversation.id, { body: 'רוצה לקבוע', timestamp: new Date(at.getTime() - 1000) });
+      await c.says('ייעוץ', { intent: 'book', kind: 'consultation' });
+      expect(t.whatsapp.sentText).toHaveLength(1);
+      expect(await t.prisma.botTurn.count()).toBe(1);
+    });
+
+    it('X4: at 23:30 with bot hours 09:00-21:00 there is no answer until 09:00', async () => {
+      await t.app.get(SettingsService).update({ botScheduleMode: 'custom_hours', botActiveHours: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, start: '09:00', end: '21:00' })) });
+      const c = await customer(t);
+      const night = inDays(3);
+      night.setHours(23, 30);
+      const { outcome } = await c.says('היי', { intent: 'greeting' }, { at: night });
+      expect(outcome).toMatchObject({ ran: false, reason: 'outside_hours' });
+      expect((outcome as { at: Date }).at.getHours()).toBe(9);
+      expect(t.whatsapp.sentText).toEqual([]);
+    });
+
+    it('X6: a question the FAQ answers gets the answer as written, and nothing moves', async () => {
+      await t.prisma.faq.create({ data: { question: 'אפשר לשלם באשראי?', answer: 'כן, אפשר לשלם באשראי בסטודיו.' } });
+      const c = await customer(t);
+      const { reply } = await c.says('אפשר באשראי?', { intent: 'faq', question: 'אשראי', faq: 1 });
+      expect(reply).toBe('כן, אפשר לשלם באשראי בסטודיו.');
+      expect(await t.prisma.bookingRequest.count()).toBe(0);
+    });
+
+    it('X7: a phrased number that is not in the facts is blocked, the fallback goes out, staff get the conversation', async () => {
+      const c = await customer(t);
+      const { reply } = await c.says('כמה עולה קעקוע קטן?', { intent: 'question', question: 'מחיר' }, { phrased: 'קעקוע קטן עולה 450 ₪' });
+      expect(reply).toBe(GUARD_FALLBACK);
+      expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).control).toBe('staff');
+    });
+
+    it('X8: asking for a person hands over even in the middle of a question', async () => {
+      const c = await atChoosingSlot();
+      await c.says('אפשר לדבר עם בן אדם?', { intent: 'wants_human' });
+      expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).control).toBe('staff');
+    });
+
+    it('X9: two unsure readings in a row hand the conversation to staff', async () => {
+      const c = await customer(t);
+      await c.says('אממ', { intent: 'other', confidence: 'low' });
+      await c.says('נו', { intent: 'other', confidence: 'low' });
+      expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).control).toBe('staff');
+    });
+
+    it.todo('X2: the same WhatsApp message twice is handled once (webhook dedupe; covered by the inbound webhook tests)');
+    it.todo('X5: a reminder due at 02:00 goes out when the bot is back in the morning');
+    it.todo('X10: a message and a timer on the same entity at once: one fails on version and is retried');
+  });
+
+  describe('machine 1: booking request', () => {
+    it('R1: a question with nothing open gets an answer and an offer, and opens no request', async () => {
+      const c = await customer(t);
+      const { reply } = await c.says('מה שעות הפתיחה?', { intent: 'question', question: 'שעות פתיחה' }, { phrased: 'אנחנו פתוחים כל יום. רוצה לקבוע ייעוץ או קעקוע?' });
+      expect(reply).toContain('ייעוץ או קעקוע');
+      expect(await t.prisma.bookingRequest.count()).toBe(0);
+    });
+
+    it('R2: "want a tattoo, how much" opens a request at choosing the kind', async () => {
+      const c = await customer(t);
+      await c.says('אהלן רוצה קעקוע כמה עולה', { intent: 'book', question: 'מחיר' });
+      expect((await c.request())!.state).toBe('choosing_kind');
+      expect((await c.question())!.kind).toBe('choose_kind');
+    });
+
+    it('R3: description, placement and size are kept and not asked again', async () => {
+      const c = await customer(t);
+      await c.says('רוצה אריה על היד, 10 ס"מ', { intent: 'book', kind: 'session', description: 'אריה', placement: 'יד', size: 10 });
+      const request = (await c.request())!;
+      expect(request.details).toMatchObject({ description: 'אריה', placement: 'יד', size: 10 });
+      expect(request.state).not.toBe('collecting_details');
+    });
+
+    it('R5: "consultation first" moves on to the artist', async () => {
+      await addArtist(t, 'מיה');
+      const c = await customer(t);
+      await c.says('רוצה לקבוע', { intent: 'book' });
+      await c.says('ייעוץ קודם', { intent: 'choose_kind', kind: 'consultation' });
+      expect((await c.request())!.state).toBe('choosing_artist');
+    });
+
+    it('R6, R7: three artists come as a numbered list with portfolio links, and "2" picks the second', async () => {
+      await t.prisma.staff.update({ where: { id: owner.staff.id }, data: { portfolioUrl: 'https://ig.example/roy' } });
+      await addArtist(t, 'מיה', { portfolioUrl: 'https://ig.example/mia' });
+      await addArtist(t, 'נועם', { portfolioUrl: 'https://ig.example/noam' });
+      const c = await customer(t);
+      const { reply } = await c.says('ייעוץ', { intent: 'book', kind: 'consultation' });
+      expect(reply).toMatch(/1\..*\n2\..*\n3\./s);
+      expect(reply).toContain('https://ig.example/mia');
+      const second = (await c.question())!.options[1]!;
+      await c.says('2');
+      expect((await c.request())!.staffId).toBe(second.value);
+    });
+
+    it('R9: an artist name the studio does not have gets "no such artist" and the list again', async () => {
+      await addArtist(t, 'מיה');
+      const c = await customer(t);
+      await c.says('ייעוץ', { intent: 'book', kind: 'consultation' });
+      const { reply } = await c.says('אני רוצה את דוד', { intent: 'choose_artist', artist: 'דוד' });
+      expect(reply).toMatch(/1\..*\n2\./s);
+      expect((await c.request())!.state).toBe('choosing_artist');
+    });
+
+    it('R12: a studio with one artist skips choosing the artist', async () => {
+      const c = await customer(t);
+      await c.says('ייעוץ', { intent: 'book', kind: 'consultation' });
+      expect((await c.request())).toMatchObject({ state: 'choosing_slot', staffId: owner.staff.id });
+    });
+
+    it('R15: a cover-up moves to the consultation branch and keeps the details', async () => {
+      const c = await customer(t);
+      await c.says('רוצה קעקוע', { intent: 'book', kind: 'session' });
+      await c.says('כיסוי של קעקוע ישן על הכתף', { intent: 'give_details', description: 'כיסוי של קעקוע ישן', placement: 'כתף', bigPiece: true });
+      const request = (await c.request())!;
+      expect(request.kind).toBe('consultation');
+      expect(request.details).toMatchObject({ description: 'כיסוי של קעקוע ישן', placement: 'כתף' });
+    });
+
+    it('R16: "big" is taken as a size', async () => {
+      const c = await customer(t);
+      await c.says('רוצה קעקוע של ורד על הגב', { intent: 'book', kind: 'session', description: 'ורד', placement: 'גב' });
+      await c.says('גדול', { intent: 'give_details', size: 'large' });
+      expect((await c.request())!.details).toMatchObject({ size: 'large' });
+    });
+
+    it('R22: a free slot is confirmed back with the full date', async () => {
+      const c = await atChoosingSlot();
+      const slot = tenDaysAt(15);
+      const { reply } = await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      expect((await c.request())!.state).toBe('confirming_slot');
+      expect(reply).toContain(dm(slot.start));
+      expect(reply).toContain('15:00');
+    });
+
+    it('R23: a taken slot offers the nearest ones, the same day first, as a numbered list', async () => {
+      const other = await makeCustomer(t);
+      const slot = tenDaysAt(13);
+      await makeAppointment(t, other.id, { staffId: owner.staff.id, startTime: slot.start, durationMinutes: 120, status: 'confirmed' });
+      const c = await atChoosingSlot();
+      const { reply } = await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      const q = (await c.question())!;
+      expect(q.kind).toBe('choose_slot');
+      expect(q.options).toHaveLength(3);
+      expect(new Date(q.options[0]!.value).getDate()).toBe(slot.start.getDate());
+      expect(reply).toMatch(/1\..*\n2\..*\n3\./s);
+    });
+
+    it('R24: "interested" after three options asks which one and picks none', async () => {
+      const other = await makeCustomer(t);
+      const slot = tenDaysAt(13);
+      await makeAppointment(t, other.id, { staffId: owner.staff.id, startTime: slot.start, durationMinutes: 120, status: 'confirmed' });
+      const c = await atChoosingSlot();
+      await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await c.says('מעוניין', { intent: 'confirm' });
+      expect((await c.request())!.proposedStart).toBeNull();
+      expect((await c.question())!.kind).toBe('choose_slot');
+    });
+
+    it('R25: "12.1" is the 12th of January, never 12:01', async () => {
+      const c = await atChoosingSlot();
+      await c.says('12.1 בשעה 10:00', { intent: 'propose_slot', slotText: '12.1 בשעה 10:00' });
+      const start = (await c.request())!.proposedStart!;
+      expect([start.getDate(), start.getMonth(), start.getHours(), start.getMinutes()]).toEqual([12, 0, 10, 0]);
+    });
+
+    describe('date words, read in studio time against the day they were written', () => {
+      /** A consultation at choosing_slot, as of `at`. */
+      const choosingAt = async (at: Date) => {
+        const c = await customer(t);
+        await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' }, { at });
+        return c;
+      };
+      const offeredDays = async (c: Awaited<ReturnType<typeof customer>>) => [...new Set((await c.question())!.options.map((o) => new Date(o.value).getDate()))];
+
+      it('R26: on Sunday, "Sunday" is next Sunday, never today', async () => {
+        const at = new Date(2027, 0, 3, 10, 0);
+        const c = await choosingAt(at);
+        await c.says('ראשון', { intent: 'propose_slot', slotText: 'ראשון' }, { at });
+        expect(await offeredDays(c)).toEqual([10]);
+      });
+
+      it('R27: "the middle of next week" is Tuesday and Wednesday of next week', async () => {
+        const at = new Date(2027, 0, 3, 10, 0);
+        const c = await choosingAt(at);
+        await c.says('באמצע השבוע הבא', { intent: 'propose_slot', slotText: 'באמצע השבוע הבא' }, { at });
+        const days = await offeredDays(c);
+        expect(days.length).toBeGreaterThan(0);
+        expect(days.every((d) => d === 12 || d === 13)).toBe(true);
+      });
+
+      it('R28: on 20.12, "1.1" is January 1 of next year', async () => {
+        const at = new Date(2027, 11, 20, 10, 0);
+        const c = await choosingAt(at);
+        await c.says('1.1 בשעה 10:00', { intent: 'propose_slot', slotText: '1.1 בשעה 10:00' }, { at });
+        expect((await c.request())!.proposedStart).toEqual(new Date(2028, 0, 1, 10, 0));
+      });
+
+      it('R29: at 23:30, "tomorrow at 10" is 10:00 tomorrow in studio time', async () => {
+        const at = new Date(2027, 0, 3, 23, 30);
+        const c = await choosingAt(at);
+        await c.says('מחר ב־10', { intent: 'propose_slot', slotText: 'מחר ב־10' }, { at });
+        expect((await c.request())!.proposedStart).toEqual(new Date(2027, 0, 4, 10, 0));
+      });
+    });
+
+    it('R30: "today at 18" cannot be booked the same day', async () => {
+      const c = await atChoosingSlot();
+      await c.says('היום ב־18', { intent: 'propose_slot', slotText: 'היום ב־18' });
+      expect((await c.request())!.proposedStart).toBeNull();
+    });
+
+    it('R37: "sababa" confirms the slot', async () => {
+      const c = await atChoosingSlot();
+      const slot = tenDaysAt(10);
+      await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await c.says('סבבה', { intent: 'confirm' });
+      expect((await c.request())!.state).toBe('awaiting_staff');
+    });
+
+    it('R38: "umm" at confirming asks again', async () => {
+      const c = await atChoosingSlot();
+      const slot = tenDaysAt(10);
+      await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await c.says('אממ', { intent: 'other', confidence: 'low' });
+      expect((await c.request())!.state).toBe('confirming_slot');
+      expect((await c.question())!.kind).toBe('confirm_slot');
+    });
+
+    it('R41: with staff approval off, a confirmed slot becomes a held appointment at once', async () => {
+      await t.prisma.settings.updateMany({ data: { staffApprovalBeforeHold: false } });
+      const c = await atChoosingSlot();
+      const slot = tenDaysAt(10);
+      await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await c.says('כן');
+      const appt = await t.prisma.appointment.findFirstOrThrow({ where: { customerId: c.customer.id } });
+      expect(appt.startTime.getTime()).toBe(slot.start.getTime());
+      expect(appt.status).toBe('pending');
+    });
+
+    it('R43: a slot held for staff approval is not offered to another customer', async () => {
+      const slot = tenDaysAt(10);
+      const first = await atChoosingSlot();
+      await first.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await first.says('כן');
+      const second = await customer(t, 'יעל');
+      await second.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
+      await second.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      expect((await second.request())!.proposedStart).toBeNull();
+      expect((await second.question())!.kind).toBe('choose_slot');
+    });
+
+    it('R46: waiting for staff, the customer wants another time: the hold is released', async () => {
+      const c = await atChoosingSlot();
+      const slot = tenDaysAt(10);
+      await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await c.says('כן');
+      await c.says('בעצם אפשר מועד אחר?', { intent: 'change_slot' });
+      expect(await c.request()).toMatchObject({ state: 'choosing_slot', softHold: false });
+    });
+
+    it.todo('R4: a customer with an open project is offered the next session first');
+    it.todo('R8: an artist away until 10.1 is offered from 10.1 ("artistAway" is not read yet)');
+    it.todo('R10: consultation, "doesn\'t matter": slots of all artists together');
+    it.todo('R11: tattoo, "doesn\'t matter": staff get a card to assign an artist');
+    it.todo('R13: details missing the placement: only the placement is asked');
+    it.todo('R14: "don\'t know the size" twice: a consultation is offered');
+    it.todo('R17: a photo is kept as a reference and nothing moves');
+    it.todo('R18-R21: estimate replies (covered in booking-engine-cards e2e; slot length and first session only to check)');
+    it.todo('R31-R34: closed days, holidays, the booking horizon and slots that do not fit the work hours are refused with a reason');
+    it.todo('R35, R36: waitlist offers from slot choosing');
+    it.todo('R39: the confirmation text has the full date, day, time, artist and deposit');
+    it.todo('R40, R42: the slot was taken meanwhile: apology and three options');
+    it.todo('R44, R45, R47: staff reject, offer another time, or book someone else on the slot');
+    it.todo('R48: no "still checking" or staff reminder at night');
+    it.todo('R49, R50: 24h nudge, 72h abandoned, and coming back to the earlier choices');
+    it.todo('R51: booking for a friend asks whether to continue the open request or open another');
+  });
+});

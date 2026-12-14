@@ -24,7 +24,7 @@ export interface RunMachineInput<S extends string, E extends string, F, X extend
    * Writes the owner's own row (one writer per table): the new state and whatever data the event carries,
    * only where `version` still equals `expectedVersion`. Returns false when no row matched.
    */
-  write: (to: S, expectedVersion: number) => Promise<boolean>;
+  write: (to: S, expectedVersion: number, effects: readonly X[]) => Promise<boolean>;
 }
 
 /**
@@ -52,7 +52,7 @@ export async function runMachine<S extends string, E extends string, F, X extend
     });
     return result;
   }
-  if (!(await input.write(result.to, row.version))) throw new MachineConflictError(entity, row.id);
+  if (!(await input.write(result.to, row.version, result.effects))) throw new MachineConflictError(entity, row.id);
   await recordTransition(tx, {
     entity,
     entityId: row.id,
