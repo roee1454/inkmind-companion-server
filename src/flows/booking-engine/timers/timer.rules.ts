@@ -1,0 +1,151 @@
+import { addBotMinutes, type BotSchedule } from '../../../domain/settings/bot/bot-hours.rules.js';
+
+// Which timers a move starts (docs/bot-spec: hold, reminders, quiet customer, waits for staff, waitlist
+// offers). A timer carries the state and version it was set for; when it fires on anything else it is
+// stale and does nothing, so no timer ever needs cancelling.
+
+export type TimerEntity = 'booking_requests' | 'appointments' | 'deposits' | 'waitlist' | 'conversations';
+
+export interface TimerSpec {
+  entity: TimerEntity;
+  id: string;
+  event: string;
+  /** The state the timer is for; when the target has already left it, no timer is set. */
+  state: string;
+  at: Date;
+}
+
+export interface TimerJob {
+  entity: TimerEntity;
+  id: string;
+  event: string;
+  /** The machine state and version when the timer was set. */
+  state: string;
+  version: number;
+  scheduledAt: string;
+  at: string;
+}
+
+export const timerJobId = (j: Pick<TimerJob, 'entity' | 'id' | 'event' | 'version' | 'at'>) =>
+  `${j.entity}:${j.id}:${j.event}:${j.version}:${new Date(j.at).getTime()}`;
+
+export interface TimerSettings {
+  holdHours: number;
+  holdReminderHours: number[];
+  requestNudgeHours: number;
+  requestAbandonHours: number;
+  waitlistOfferMinutes: number;
+  waitlistExpiryDays: number;
+  staffIdleReminderHours: number;
+  proofReviewReminderHours: number;
+}
+
+export interface StepForTimers {
+  entity: string;
+  id: string;
+  event: string;
+  from: string;
+  to: string;
+  effects: readonly string[];
+}
+
+export interface TimerContext {
+  now: Date;
+  settings: TimerSettings;
+  schedule: BotSchedule;
+  /** For appointment steps: the appointment. */
+  appointment?: { startTime: Date; durationMinutes: number | null; createdAt: Date };
+  /** For a `resume_hold` effect: the appointment whose hold resumes, and its new deadline. */
+  resumedHold?: { appointmentId: string; deadline: Date };
+  /** For a move to paused. */
+  pausedUntil?: Date | null;
+  /** For a waitlist entry: whether it waits for an earlier slot of an appointment it holds. */
+  waitlistHasAppointment?: boolean;
+}
+
+const H = 3_600_000;
+const CUSTOMER_WAIT = ['choosing_kind', 'choosing_artist', 'collecting_details', 'choosing_slot', 'confirming_slot'];
+
+export function timersFor(step: StepForTimers, ctx: TimerContext): TimerSpec[] {
+  const { now, settings: s, schedule } = ctx;
+  const t = (event: string, at: Date): TimerSpec => ({ entity: step.entity as TimerEntity, id: step.id, event, state: step.to, at });
+  const inBotHours = (hours: number) => addBotMinutes(now, hours * 60, schedule);
+  const out: TimerSpec[] = [];
+  const entered = step.from !== step.to || step.event === 'created';
+
+  if (ctx.resumedHold) out.push({ entity: 'appointments', id: ctx.resumedHold.appointmentId, event: 'hold_timer_due', state: 'held', at: ctx.resumedHold.deadline });
+
+  switch (step.entity) {
+    case 'appointments': {
+      const a = ctx.appointment;
+      if (!a) break;
+      if (step.event === 'created' && step.to === 'held') {
+        for (const h of s.holdReminderHours) out.push(t('hold_reminder_due', new Date(a.createdAt.getTime() + h * H)));
+        out.push(t('hold_timer_due', new Date(a.createdAt.getTime() + s.holdHours * H)));
+      }
+      if (entered && step.to === 'confirmed') {
+        const reminder = new Date(a.startTime.getTime() - 24 * H);
+        if (reminder > now) out.push(t('reminder_due', reminder));
+        out.push(t('end_passed', new Date(a.startTime.getTime() + (a.durationMinutes ?? 120) * 60_000)));
+      }
+      break;
+    }
+    case 'booking_requests':
+      if (entered && CUSTOMER_WAIT.includes(step.to)) {
+        out.push(t('nudge_due', new Date(now.getTime() + s.requestNudgeHours * H)));
+        out.push(t('abandon_due', new Date(now.getTime() + s.requestAbandonHours * H)));
+      }
+      if (step.to === 'awaiting_estimate' && (entered || step.event === 'estimate_reminder_due'))
+        out.push(t('estimate_reminder_due', inBotHours(s.staffIdleReminderHours)));
+      if (step.to === 'awaiting_staff' && (entered || step.event === 'staff_reminder_due'))
+        out.push(t('staff_reminder_due', inBotHours(s.staffIdleReminderHours)));
+      break;
+    case 'deposits':
+      if (step.to === 'proof_received' && (entered || step.event === 'review_timer_due'))
+        out.push(t('review_timer_due', inBotHours(s.proofReviewReminderHours)));
+      break;
+    case 'waitlist':
+      if (entered && step.to === 'offered') out.push(t('offer_timer_due', addBotMinutes(now, s.waitlistOfferMinutes, schedule)));
+      if (step.event === 'created' && !ctx.waitlistHasAppointment)
+        out.push(t('expiry_due', new Date(now.getTime() + s.waitlistExpiryDays * 24 * H)));
+      break;
+    case 'conversations':
+      if (entered && step.to === 'staff') out.push(t('staff_idle_due', inBotHours(s.staffIdleReminderHours)));
+      if (entered && step.to === 'paused' && ctx.pausedUntil) out.push(t('pause_ended', ctx.pausedUntil));
+      break;
+  }
+  return out;
+}
+
+/** Intervals spent in one of `paused` states, from a chronological list of moves. An open one has no end. */
+export function pausedIntervals(moves: { to: string; at: Date }[], paused: string[]): { start: Date; end: Date | null }[] {
+  const out: { start: Date; end: Date | null }[] = [];
+  let open: Date | null = null;
+  for (const m of moves) {
+    if (paused.includes(m.to) && open === null) open = m.at;
+    else if (!paused.includes(m.to) && open !== null) {
+      out.push({ start: open, end: m.at });
+      open = null;
+    }
+  }
+  if (open !== null) out.push({ start: open, end: null });
+  return out;
+}
+
+/** The hold's deadline: its hours from creation plus every pause; null while a pause is open (the clock is stopped). */
+export function holdDeadline(createdAt: Date, holdHours: number, pauses: { start: Date; end: Date | null }[]): Date | null {
+  if (pauses.some((p) => p.end === null)) return null;
+  const paused = pauses.reduce((sum, p) => sum + ((p.end as Date).getTime() - p.start.getTime()), 0);
+  return new Date(createdAt.getTime() + holdHours * H + paused);
+}
+
+/**
+ * A quiet-customer timer counts from the customer's last message: when they wrote after it was set,
+ * it is pushed to the same delay after that message instead of firing.
+ */
+export function quietTimerDue(job: Pick<TimerJob, 'scheduledAt' | 'at'>, lastCustomerAt: Date | null): Date {
+  const set = new Date(job.scheduledAt);
+  const at = new Date(job.at);
+  if (!lastCustomerAt || lastCustomerAt <= set) return at;
+  return new Date(lastCustomerAt.getTime() + (at.getTime() - set.getTime()));
+}

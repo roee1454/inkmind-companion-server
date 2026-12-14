@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import type { StateEntity } from '../../generated/prisma/enums.js';
 import { AppointmentWriter, type AppointmentChanges } from '../../domain/appointments/appointment-writer.service.js';
 import {
   appointmentMachineState,
@@ -24,17 +23,19 @@ import { SettingsService } from '../../domain/settings/settings.service.js';
 import { attribution, type StatusActor } from '../../platform/history/attribution.js';
 import { acceptedEvents, type MachineActor, type MachineResult } from '../../platform/machines/machine.rules.js';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service.js';
-import { appointmentFacts, depositFor, reactionsToAppointment } from './booking-engine.rules.js';
-
-/** One move the engine made, with the effects the caller runs after commit (messages, cards, timers). */
-export interface EngineStep {
-  entity: StateEntity;
-  id: string;
-  event: string;
-  from: string;
-  to: string;
-  effects: readonly string[];
-}
+import { ConversationControlService } from '../../domain/conversations/control/control.service.js';
+import type { ControlMachineEvent } from '../../domain/conversations/machine/machine.rules.js';
+import type { WaitlistMachineEvent } from '../../domain/waitlist/machine/machine.rules.js';
+import { WaitlistService } from '../../domain/waitlist/waitlist.service.js';
+import {
+  appointmentFacts,
+  depositFor,
+  reactionsToAppointment,
+  TIMER_FACTS,
+  type EngineStep,
+} from './booking-engine.rules.js';
+import { TimerScheduler } from './timers/scheduler.service.js';
+import type { TimerJob } from './timers/timer.rules.js';
 
 const statusActor = (actor: MachineActor): StatusActor => (actor === 'timer' ? 'system' : actor === 'customer' ? 'bot' : actor);
 
@@ -51,13 +52,74 @@ export class BookingEngineService {
     private readonly writer: AppointmentWriter,
     private readonly forms: HealthFormService,
     private readonly deposits: DepositService,
+    private readonly waitlists: WaitlistService,
+    private readonly control: ConversationControlService,
+    private readonly timers: TimerScheduler,
   ) {}
 
-  /** Opens the transaction; everything `work` dispatches commits together or not at all. */
+  /** Opens the transaction; everything `work` dispatches commits together or not at all, then the timers are set. */
   async run<T>(work: (tx: Tx, steps: EngineStep[]) => Promise<T>): Promise<{ result: T; steps: EngineStep[] }> {
     const steps: EngineStep[] = [];
     const result = await this.prisma.$transaction((tx) => work(tx, steps));
+    await this.timers.afterCommit(steps);
     return { result, steps };
+  }
+
+  /** A customer's new booking request, in choosing_kind. */
+  async startRequest(tx: Tx, steps: EngineStep[], input: Parameters<BookingRequestsService['start']>[0]) {
+    const request = await this.requests.start(input, tx);
+    steps.push({ entity: 'booking_requests', id: request.id, event: 'created', from: request.state, to: request.state, effects: [] });
+    return request;
+  }
+
+  async waitlist(tx: Tx, steps: EngineStep[], id: string, event: WaitlistMachineEvent, actor: MachineActor, slot?: Date, offeredAppointmentId?: string) {
+    const r = await this.waitlists.move(tx, id, event, actor, slot, offeredAppointmentId);
+    this.record(steps, 'waitlist', id, event, r);
+    return r;
+  }
+
+  async conversationControl(tx: Tx, steps: EngineStep[], conversationId: string, event: ControlMachineEvent, actor: MachineActor, pausedUntil?: Date, actorId?: string) {
+    const r = await this.control.move(tx, conversationId, event, actor, pausedUntil, actorId);
+    this.record(steps, 'conversations', conversationId, event, r);
+    return r;
+  }
+
+  /** A fired timer, already checked as current: its event as the `timer` actor. */
+  private async timer(tx: Tx, steps: EngineStep[], job: TimerJob): Promise<void> {
+    // The event was set by `timersFor` for this entity; a wrong one is refused by the machine and logged.
+    switch (job.entity) {
+      case 'booking_requests':
+        await this.bookingRequest(tx, steps, job.id, job.event as BookingRequestMachineEvent, TIMER_FACTS, 'timer');
+        return;
+      case 'appointments':
+        await this.appointment(tx, steps, job.id, job.event as AppointmentMachineEvent, 'timer');
+        return;
+      case 'deposits':
+        await this.deposit(tx, steps, job.id, job.event as DepositMachineEvent, 'timer');
+        return;
+      case 'waitlist':
+        await this.waitlist(tx, steps, job.id, job.event as WaitlistMachineEvent, 'timer');
+        return;
+      case 'conversations':
+        await this.conversationControl(tx, steps, job.id, job.event as ControlMachineEvent, 'timer');
+        return;
+    }
+  }
+
+  /**
+   * Fires a timer: nothing when its target moved on since it was set, a later time when it is not due
+   * yet (the customer wrote, the hold was paused, the bot is outside its hours), else its event.
+   */
+  async fire(job: TimerJob, now = new Date()): Promise<'stale' | 'rescheduled' | 'fired'> {
+    const current = await this.timers.current(job.entity, job.id);
+    if (!current || current.state !== job.state || current.version !== job.version) return 'stale';
+    const later = await this.timers.postponed(job, now);
+    if (later) {
+      await this.timers.set({ entity: job.entity, id: job.id, event: job.event, state: job.state, at: later.at }, now, later.scheduledAt);
+      return 'rescheduled';
+    }
+    await this.run((tx, steps) => this.timer(tx, steps, job));
+    return 'fired';
   }
 
   async bookingRequest(
@@ -190,7 +252,7 @@ export class BookingEngineService {
     });
   }
 
-  private record(steps: EngineStep[], entity: StateEntity, id: string, event: string, r: MachineResult<string, string>) {
+  private record(steps: EngineStep[], entity: EngineStep['entity'], id: string, event: string, r: MachineResult<string, string>) {
     if (r.ok) steps.push({ entity, id, event, from: r.from, to: r.to, effects: r.effects });
   }
 }

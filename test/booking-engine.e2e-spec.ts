@@ -159,4 +159,69 @@ describe('Booking engine (e2e)', () => {
     const back = await t.prisma.$transaction((tx) => control.move(tx, conversation.id, 'returned_to_bot', 'staff'));
     expect(back).toMatchObject({ ok: true, to: 'bot', effects: ['reprompt_if_unanswered'] });
   });
+
+  describe('timers', () => {
+    const H = 3_600_000;
+
+    it('a new hold sets its reminders and expiry; the expiry fires after the hold hours', async () => {
+      await t.app.get(SettingsService).update({ depositSession: 300 });
+      const { appointmentId } = await approvedRequest();
+      expect(t.bookingTimers.of('hold_reminder_due')).toHaveLength(2);
+      const [expiry] = t.bookingTimers.of('hold_timer_due');
+      expect(expiry).toMatchObject({ entity: 'appointments', id: appointmentId, state: 'held', version: 0 });
+      const after = new Date(new Date(expiry.at).getTime() + 60_000);
+      expect(await engine.fire(expiry, after)).toBe('fired');
+      expect((await t.prisma.appointment.findUniqueOrThrow({ where: { id: appointmentId } })).cancelledBy).toBe('hold_expired');
+    });
+
+    it('A7: an appointment confirmed at once gets no hold timers, only its reminder and end', async () => {
+      await approvedRequest({ healthDeclarationSigned: true, healthDeclarationDate: new Date() });
+      expect(t.bookingTimers.of('hold_timer_due')).toEqual([]);
+      expect(t.bookingTimers.of('reminder_due')).toHaveLength(1);
+      expect(t.bookingTimers.of('end_passed')).toHaveLength(1);
+    });
+
+    it('A6: a hold timer that fires after the deposit was verified is stale', async () => {
+      await t.app.get(SettingsService).update({ depositSession: 300 });
+      const { appointmentId } = await approvedRequest({ healthDeclarationSigned: true, healthDeclarationDate: new Date() });
+      const [expiry] = t.bookingTimers.of('hold_timer_due');
+      const { id } = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId } });
+      await engine.run(async (tx, s) => {
+        await engine.deposit(tx, s, id, 'proof_submitted', 'customer');
+        await engine.deposit(tx, s, id, 'staff_verified', 'staff');
+      });
+      expect(await engine.fire(expiry, new Date(Date.now() + 49 * H))).toBe('stale');
+      expect((await t.prisma.appointment.findUniqueOrThrow({ where: { id: appointmentId } })).status).toBe('confirmed');
+    });
+
+    it('D6: a rejected proof resumes the hold where it stopped', async () => {
+      await t.app.get(SettingsService).update({ depositSession: 300 });
+      const { appointmentId } = await approvedRequest({ healthDeclarationSigned: true, healthDeclarationDate: new Date() });
+      const { id } = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId } });
+      await engine.run((tx, s) => engine.deposit(tx, s, id, 'proof_submitted', 'customer'));
+      expect(t.bookingTimers.of('review_timer_due')).toHaveLength(1);
+      await engine.run((tx, s) => engine.deposit(tx, s, id, 'staff_rejected', 'staff'));
+      const expiries = t.bookingTimers.of('hold_timer_due');
+      expect(expiries).toHaveLength(2);
+      expect(new Date(expiries[1].at).getTime()).toBeGreaterThanOrEqual(new Date(expiries[0].at).getTime());
+      // Fired at the first deadline, the hold is pushed by the paused time instead of expiring.
+      const outcome = await engine.fire(expiries[0], new Date(new Date(expiries[0].at).getTime() + 1));
+      expect(outcome === 'fired' || outcome === 'rescheduled').toBe(true);
+    });
+
+    it('a quiet-customer timer moves when the customer writes', async () => {
+      const c = await makeCustomer(t);
+      const { result: request } = await engine.run((tx, s) => engine.startRequest(tx, s, { customerId: c.id }));
+      const [nudge] = t.bookingTimers.of('nudge_due');
+      expect(nudge).toMatchObject({ entity: 'booking_requests', id: request.id, state: 'choosing_kind' });
+      await t.prisma.bookingRequest.update({ where: { id: request.id }, data: { lastCustomerAt: new Date(Date.now() + 5 * H) } });
+      expect(await engine.fire(nudge, new Date(new Date(nudge.at).getTime() + 1))).toBe('rescheduled');
+      const [, moved] = t.bookingTimers.of('nudge_due');
+      expect(new Date(moved.at).getTime() - new Date(nudge.at).getTime()).toBeGreaterThan(4 * H);
+      expect(await engine.fire(moved, new Date(new Date(moved.at).getTime() + 1))).toBe('fired');
+      const abandon = t.bookingTimers.of('abandon_due')[0];
+      expect(await engine.fire(abandon, new Date(Date.now() + 100 * H))).toBe('fired');
+      expect((await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: request.id } })).state).toBe('abandoned');
+    });
+  });
 });

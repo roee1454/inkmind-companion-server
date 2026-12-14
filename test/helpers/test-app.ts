@@ -22,6 +22,8 @@ import { ConversationTurnQueue } from '../../src/flows/bot/queue/turn.queue.js';
 import { ModelProvider } from '../../src/integrations/anthropic/model-provider.client.js';
 import { FakeTurnQueue, FakeWhatsAppGateway } from './fake-whatsapp.js';
 import { FakeLifecycleQueue } from './fake-lifecycle-queue.js';
+import { FakeBookingTimerQueue } from './fake-booking-timer-queue.js';
+import { BookingTimerQueue } from '../../src/flows/booking-engine/timers/timer.queue.js';
 import { FakeGoogleCalendarApi } from './fake-google.js';
 import { GoogleCalendarApi } from '../../src/integrations/google-calendar/google-calendar.api.js';
 import { LifecycleQueue } from '../../src/flows/lifecycle/messages/message.queue.js';
@@ -77,6 +79,7 @@ export interface TestApp {
   whatsapp: FakeWhatsAppGateway;
   turnQueue: FakeTurnQueue;
   lifecycleQueue: FakeLifecycleQueue;
+  bookingTimers: FakeBookingTimerQueue;
   google: FakeGoogleCalendarApi;
   models: ScriptedModels;
   /** Replace `fetchHolidays` per test to control what the holiday picker sees. */
@@ -92,6 +95,7 @@ export async function createTestApp(): Promise<TestApp> {
   const whatsapp = new FakeWhatsAppGateway();
   const turnQueue = new FakeTurnQueue();
   const lifecycleQueue = new FakeLifecycleQueue();
+  const bookingTimers = new FakeBookingTimerQueue();
   const google = new FakeGoogleCalendarApi();
   const models = new ScriptedModels();
   const hebcal: TestApp['hebcal'] = { fetchHolidays: async () => [] };
@@ -112,6 +116,8 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(google)
     .overrideProvider(LifecycleQueue)
     .useValue(lifecycleQueue)
+    .overrideProvider(BookingTimerQueue)
+    .useValue(bookingTimers)
     .overrideProvider(ModelProvider)
     .useValue(models)
     .overrideProvider(HebcalClient)
@@ -134,6 +140,7 @@ export async function createTestApp(): Promise<TestApp> {
     whatsapp,
     turnQueue,
     lifecycleQueue,
+    bookingTimers,
     google,
     models,
     hebcal,
@@ -154,6 +161,7 @@ export async function resetDatabase(t: TestApp): Promise<void> {
   t.fcm.reset();
   t.whatsapp.reset();
   t.turnQueue.reset();
+  t.bookingTimers.reset();
   t.models.reset();
   t.hebcal.fetchHolidays = async () => [];
 }

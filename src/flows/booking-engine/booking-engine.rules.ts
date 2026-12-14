@@ -5,6 +5,28 @@ import type { DepositMachineEvent, DepositMachineState } from '../../domain/paym
 // How the machines answer each other (docs/bot-spec README, "reactions"): a move of one entity becomes
 // an event of another, in the same transaction. The engine skips a reaction its target does not accept.
 
+/** One move the engine made, with the effects the caller runs after commit (messages, cards, timers). */
+export interface EngineStep {
+  entity: 'booking_requests' | 'appointments' | 'deposits' | 'health_forms' | 'waitlist' | 'conversations';
+  id: string;
+  event: string;
+  from: string;
+  to: string;
+  effects: readonly string[];
+}
+
+/** Timer events of a booking request need no facts; these hold no guard open by accident. */
+export const TIMER_FACTS = {
+  kind: null,
+  singleArtist: false,
+  artistAway: false,
+  bigPiece: false,
+  detailsComplete: false,
+  vagueAfterFollowUp: false,
+  slotCheck: 'invalid',
+  staffApproval: true,
+} as const;
+
 export type DepositReaction = DepositMachineEvent | null;
 export type HealthFormReaction = HealthFormMachineEvent | null;
 
