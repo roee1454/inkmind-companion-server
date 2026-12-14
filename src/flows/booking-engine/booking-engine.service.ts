@@ -34,6 +34,7 @@ import {
   TIMER_FACTS,
   type EngineStep,
 } from './booking-engine.rules.js';
+import { StaffNotifier } from './staff/notifier.service.js';
 import { TimerScheduler } from './timers/scheduler.service.js';
 import type { TimerJob } from './timers/timer.rules.js';
 
@@ -55,6 +56,7 @@ export class BookingEngineService {
     private readonly waitlists: WaitlistService,
     private readonly control: ConversationControlService,
     private readonly timers: TimerScheduler,
+    private readonly notifier: StaffNotifier,
   ) {}
 
   /** Opens the transaction; everything `work` dispatches commits together or not at all, then the timers are set. */
@@ -62,6 +64,7 @@ export class BookingEngineService {
     const steps: EngineStep[] = [];
     const result = await this.prisma.$transaction((tx) => work(tx, steps));
     await this.timers.afterCommit(steps);
+    await this.notifier.afterCommit(steps);
     return { result, steps };
   }
 

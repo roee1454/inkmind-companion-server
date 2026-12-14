@@ -5,6 +5,7 @@ import { CustomersModule } from '../../domain/customers/customers.module.js';
 import { PaymentsModule } from '../../domain/payments/payments.module.js';
 import { SettingsModule } from '../../domain/settings/settings.module.js';
 import { ConversationsModule } from '../../domain/conversations/conversations.module.js';
+import { NotificationsModule } from '../../domain/notifications/notifications.module.js';
 import { WaitlistModule } from '../../domain/waitlist/waitlist.module.js';
 import { WhatsAppModule } from '../../domain/whatsapp/whatsapp.module.js';
 import { AnthropicModule } from '../../integrations/anthropic/anthropic.module.js';
@@ -16,6 +17,7 @@ import { ResponderService } from './reply/responder.service.js';
 import { SlotService } from './slots/slot.service.js';
 import { BotCardsController } from './staff/cards.controller.js';
 import { BotCardsService } from './staff/cards.service.js';
+import { StaffNotifier } from './staff/notifier.service.js';
 import { TurnService } from './turn/turn.service.js';
 import { TimerScheduler } from './timers/scheduler.service.js';
 import { BookingTimerQueue } from './timers/timer.queue.js';
@@ -30,12 +32,13 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
     BookingRequestsModule,
     ConversationsModule,
     CustomersModule,
+    NotificationsModule,
     PaymentsModule,
     SettingsModule,
     WaitlistModule,
     WhatsAppModule,
   ],
-  providers: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, EngineTurnRunner, EngineTurnTrigger, BotCardsService, TimerScheduler, BookingTimerQueue, BookingTimerWorker],
+  providers: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, EngineTurnRunner, EngineTurnTrigger, BotCardsService, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker],
   exports: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, EngineTurnRunner],
 })
 export class BookingEngineModule {}

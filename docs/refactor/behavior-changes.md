@@ -616,6 +616,7 @@ await this.tokens.revokeAllForStaff(id);
 - `GET /v1/bot-cards`: the open cards, oldest first. A card is not stored: it is a request in `awaiting_estimate` or `awaiting_staff`, a deposit in `proof_received`, or a health form in `staff_review`.
 - `POST /v1/bot-cards/{kind}/{id}` with `{ decision }`: estimate (price range, minutes, sessions), needs consultation, decline; approve, propose another slot, reject with a reason (three fixed reasons, or the staff text as written for "other"); verify, reject or mark unrelated a proof; approve, reject or "will talk" a health form. 409 `bot_card_not_open` when already decided, 400 `bot_card_action_invalid` for an action the card does not take.
 - After the decision the customer is told what changed: the estimate (phrased, behind the output guard), the rejection reason as written, and after a hold the studio texts (health form link with the form's token on `Settings.healthDeclarationFormUrl`, else payment details, or booking confirmed).
+- The team gets an in-app notification with a push for each new card, reminder and handoff (link `/bot-cards`, or the conversation).
 - The controller lives in `flows/booking-engine/staff`, not in `flows/staff-actions` as the plan's table said: it runs the engine, and a flow does not import another.
 
 **Status:** approved: part of the implementation plan the owner approved (docs/bot-spec/08, stage 6, 2026-12-14).

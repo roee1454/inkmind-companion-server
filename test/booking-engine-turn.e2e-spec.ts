@@ -96,6 +96,7 @@ describe('Booking engine turns (e2e)', () => {
     read({ intent: 'other', confidence: 'low' });
     expect((await say(conv.id, 'נו')).decision).toEqual({ do: 'handoff', reason: 'unclear' });
     expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: conv.id } })).control).toBe('staff');
+    expect(await t.prisma.notification.findFirstOrThrow()).toMatchObject({ title: 'שיחה צריכה צוות', link: `/conversations/${conv.id}` });
   });
 
   it('asks before cancelling an appointment, and cancels on yes', async () => {
