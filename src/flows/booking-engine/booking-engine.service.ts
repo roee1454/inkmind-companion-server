@@ -24,6 +24,7 @@ import { depositMachine, type DepositMachineEvent } from '../../domain/payments/
 import { SettingsService } from '../../domain/settings/settings.service.js';
 import { attribution, type StatusActor } from '../../platform/history/attribution.js';
 import { acceptedEvents, type MachineActor, type MachineResult } from '../../platform/machines/machine.rules.js';
+import { MachineConflictError } from '../../platform/machines/run-machine.js';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service.js';
 import { ConversationControlService } from '../../domain/conversations/control/control.service.js';
 import type { ControlMachineEvent } from '../../domain/conversations/machine/machine.rules.js';
@@ -49,6 +50,8 @@ const statusActor = (actor: MachineActor): StatusActor => (actor === 'timer' ? '
 /** Deposit states that are over: nothing carries to a new appointment. */
 const DEPOSIT_FINAL = new Set<string>(depositMachine.final);
 
+/** Tries of one engine transaction when another writer moved the same entity meanwhile. */
+const CONFLICT_ATTEMPTS = 3;
 /** How a staff decision on a deposit settles the proofs waiting for it in the ledger. */
 const PROOF_VERDICT: Partial<Record<DepositMachineEvent, 'verified' | 'rejected' | 'voided'>> = {
   staff_verified: 'verified',
@@ -74,10 +77,23 @@ export class BookingEngineService {
     private readonly offers: WaitlistOffers,
   ) {}
 
-  /** Opens the transaction; everything `work` dispatches commits together or not at all, then the timers are set. */
+  /**
+   * Opens the transaction; everything `work` dispatches commits together or not at all, then the timers are
+   * set. When another writer moved an entity meanwhile (a message and a timer at once, X10), the work runs
+   * again from the new state: nothing is overwritten.
+   */
   async run<T>(work: (tx: Tx, steps: EngineStep[]) => Promise<T>): Promise<{ result: T; steps: EngineStep[] }> {
-    const steps: EngineStep[] = [];
-    const result = await this.prisma.$transaction((tx) => work(tx, steps));
+    let steps: EngineStep[] = [];
+    let result: T;
+    for (let attempt = 1; ; attempt++) {
+      steps = [];
+      try {
+        result = await this.prisma.$transaction((tx) => work(tx, steps));
+        break;
+      } catch (error) {
+        if (!(error instanceof MachineConflictError) || attempt >= CONFLICT_ATTEMPTS) throw error;
+      }
+    }
     await this.timers.afterCommit(steps);
     await this.notifier.afterCommit(steps);
     await this.offers.tellAfterCommit(steps);

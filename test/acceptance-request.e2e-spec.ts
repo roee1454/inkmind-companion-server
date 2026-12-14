@@ -1,5 +1,7 @@
+import { TIMER_FACTS } from '../src/flows/booking-engine/booking-engine.rules.js';
 import { BookingEngineService } from '../src/flows/booking-engine/booking-engine.service.js';
 import { GUARD_FALLBACK } from '../src/flows/booking-engine/reply/guard.rules.js';
+import { MachineConflictError } from '../src/platform/machines/run-machine.js';
 import { CustomerTeller } from '../src/flows/booking-engine/reply/teller.service.js';
 import type { TimerJob } from '../src/flows/booking-engine/timers/timer.rules.js';
 import { SettingsService } from '../src/domain/settings/settings.service.js';
@@ -96,8 +98,38 @@ describe('Acceptance: general and booking request (e2e)', () => {
     });
 
     // X2 (the same WhatsApp message twice is handled once) is the webhook's dedupe, covered by the inbound webhook tests.
-    it.todo('X5: a reminder due at 02:00 goes out when the bot is back in the morning');
-    it.todo('X10: a message and a timer on the same entity at once: one fails on version and is retried');
+    it('X5: a nudge due at 02:00 goes out when the bot is back in the morning', async () => {
+      await t.app.get(SettingsService).update({ botScheduleMode: 'custom_hours', botActiveHours: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, start: '09:00', end: '21:00' })) });
+      const c = await customer(t);
+      await c.says('רוצה לקבוע', { intent: 'book' });
+      const engine = t.app.get(BookingEngineService);
+      const tell = (steps: Parameters<CustomerTeller['tell']>[0]) => t.app.get(CustomerTeller).tell(steps, 'timer');
+      const night = inDays(2);
+      night.setHours(2, 0, 0, 0);
+      const before = t.whatsapp.sentText.length;
+      expect(await engine.fire(t.bookingTimers.of('nudge_due')[0]!, night, tell)).toBe('rescheduled');
+      expect(t.whatsapp.sentText).toHaveLength(before);
+      const morning = t.bookingTimers.of('nudge_due')[1]!;
+      expect(new Date(morning.at).getHours()).toBe(9);
+      expect(await engine.fire(morning, new Date(new Date(morning.at).getTime() + 60_000), tell)).toBe('fired');
+      expect(t.whatsapp.sentText.length).toBe(before + 1);
+    });
+    it('X10: a move that loses on version runs again from the new state, and nothing is overwritten', async () => {
+      const c = await customer(t);
+      await c.says('רוצה לקבוע', { intent: 'book' });
+      const r = (await c.request())!;
+      const engine = t.app.get(BookingEngineService);
+      let attempts = 0;
+      const { steps } = await engine.run(async (tx, steps) => {
+        attempts++;
+        // The first try loses to another writer, as when a timer and a message move the request at once.
+        if (attempts === 1) throw new MachineConflictError('booking_requests', r.id);
+        return engine.bookingRequest(tx, steps, r.id, 'cancelled', { ...TIMER_FACTS }, 'customer');
+      });
+      expect(attempts).toBe(2);
+      expect(steps).toHaveLength(1);
+      expect((await c.request())!.state).toBe('cancelled');
+    });
   });
 
   describe('machine 1: booking request', () => {
