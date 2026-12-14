@@ -9462,6 +9462,25 @@
               null
             ],
             "nullable": true
+          },
+          "control": {
+            "type": "string",
+            "enum": [
+              "bot",
+              "staff",
+              "paused",
+              "blocked"
+            ]
+          },
+          "botLevelOverride": {
+            "type": "string",
+            "enum": [
+              "off",
+              "supervised",
+              "free",
+              null
+            ],
+            "nullable": true
           }
         },
         "required": [
@@ -9479,7 +9498,9 @@
           "lastMessageSender",
           "windowExpiresAt",
           "unreadCount",
-          "botTurnPhase"
+          "botTurnPhase",
+          "control",
+          "botLevelOverride"
         ],
         "additionalProperties": false
       },

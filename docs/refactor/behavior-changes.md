@@ -602,6 +602,7 @@ await this.tokens.revokeAllForStaff(id);
 **Change.**
 - `GET` and `PATCH /v1/settings/customer-bot` (admin to change): engine, bot level, hours (mode and windows per weekday), staff approval before the hold, horizon, hold and its reminders, nudge and abandon, waitlist offer and expiry, staff and proof reminders, deposit per kind, and the fixed texts (a `PATCH` replaces only the texts it sends). The nudge must come before the abandon and hold reminders before the hold ends (400 `bot_settings_invalid`).
 - `PUT /v1/conversations/{id}/bot-level` with `{ level }`: off, supervised, free, or null to follow the studio.
+- The conversation DTO gains `control` and `botLevelOverride`, so the app shows who answers and the conversation's level.
 - The old smart-assistant screen and its route stay until the cutover (stage 8): the old bot still reads them.
 
 **Status:** approved: part of the implementation plan the owner approved (docs/bot-spec/08, stage 6, 2026-12-14).

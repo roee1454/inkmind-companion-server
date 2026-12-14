@@ -32,6 +32,10 @@ export const conversationSchema = z.object({
   unreadCount: z.number().int(),
   /** null = idle, `cooldown` = the 10 s inbound debounce is open, `typing` = the bot's turn is running. */
   botTurnPhase: z.enum(BotTurnPhase).nullable(),
+  /** New engine: who answers the customer now. */
+  control: z.enum(['bot', 'staff', 'paused', 'blocked']),
+  /** New engine: this conversation's bot level; null follows the studio (`/settings/customer-bot`). */
+  botLevelOverride: z.enum(['off', 'supervised', 'free']).nullable(),
 });
 
 export const messageSchema = z.object({

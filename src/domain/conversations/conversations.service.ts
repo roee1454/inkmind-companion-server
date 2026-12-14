@@ -292,6 +292,8 @@ export class ConversationsService {
       windowExpiresAt: c.whatsappWindowExpiresAt?.toISOString() ?? null,
       unreadCount: unreadBy.get(c.id) ?? 0,
       botTurnPhase: c.botTurnPhase,
+      control: c.control,
+      botLevelOverride: c.botLevelOverride,
     }));
   }
 
