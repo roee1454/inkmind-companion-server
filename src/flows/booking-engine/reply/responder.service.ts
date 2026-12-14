@@ -170,7 +170,10 @@ export class ResponderService {
     const asked = turn.decision.do === 'reply' ? turn.decision.appointmentId : undefined;
     const appointmentId = step?.id ?? asked ?? (unsigned && (await this.prisma.deposit.findUnique({ where: { id: unsigned.id }, select: { appointmentId: true } }))?.appointmentId);
     if (!appointmentId) return null;
-    const a = await this.prisma.appointment.findUniqueOrThrow({ where: { id: appointmentId }, include: { staff: { select: { name: true } } } });
+    const a = await this.prisma.appointment.findUniqueOrThrow({
+      where: { id: appointmentId },
+      include: { staff: { select: { name: true } }, customer: { select: { healthDeclarationDate: true } } },
+    });
     const [form, deposit, deadline] = await Promise.all([
       this.prisma.healthForm.findFirst({ where: { appointmentId: a.id, state: 'sent' }, select: { token: true } }),
       this.prisma.deposit.findUnique({ where: { appointmentId: a.id }, select: { amount: true, state: true } }),
@@ -184,8 +187,19 @@ export class ResponderService {
       deposit: deposit?.state === 'required' ? deposit.amount : null,
       paymentInstructions: settings.paymentInstructions,
       hoursLeft: deadline ? Math.max(1, Math.round((deadline.getTime() - Date.now()) / 3_600_000)) : null,
+      // H1: a new appointment that needs no form, because the last one is still valid: until when.
+      formValidUntil:
+        step?.event === 'created' && !form && a.customer.healthDeclarationDate
+          ? addMonths(a.customer.healthDeclarationDate, settings.healthDeclarationValidityMonths)
+          : null,
     };
   }
+}
+
+function addMonths(d: Date, months: number): Date {
+  const out = new Date(d);
+  out.setMonth(out.getMonth() + months);
+  return out;
 }
 
 /** The studio's health form with the form's token, so the submission is matched to it. */

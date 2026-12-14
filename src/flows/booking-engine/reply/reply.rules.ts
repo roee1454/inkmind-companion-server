@@ -58,7 +58,8 @@ export type SayWhat =
   | 'waitlist_moved'
   | 'waitlist_left'
   | 'waitlist_removed'
-  | 'waitlist_expired';
+  | 'waitlist_expired'
+  | 'form_still_valid';
 
 export type ReplyPart = { kind: 'fixed'; text: string } | { kind: 'say'; what: SayWhat; facts: string[] };
 
@@ -103,6 +104,8 @@ export interface ReplyInput {
     paymentInstructions: string | null;
     /** For a hold reminder: whole hours until the hold ends. */
     hoursLeft: number | null;
+    /** A new appointment that needs no form: until when the signed one is valid (H1). */
+    formValidUntil?: Date | null;
   } | null;
 }
 
@@ -193,6 +196,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   else if (a) {
     // A hold reminder says what is still missing (A3): the form first, then the deposit.
     if (effects.has('send_hold_reminder')) fixed(fillText(input.texts.holdReminder, { ...appointmentVars(a), hoursLeft: String(a.hoursLeft ?? '') }));
+    if (a.formValidUntil && !a.formLink) say('form_still_valid', [`בתוקף עד ${a.formValidUntil.getDate()}.${a.formValidUntil.getMonth() + 1}.${a.formValidUntil.getFullYear()}`]);
     if (a.formLink) fixed(fillText(input.texts.healthFormRequest, { ...appointmentVars(a), link: a.formLink }));
     else if (a.deposit !== null) fixed(fillText(input.texts.paymentDetails, { ...appointmentVars(a), paymentInstructions: a.paymentInstructions ?? '' }));
   }

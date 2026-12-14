@@ -190,7 +190,22 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect((await t.prisma.appointment.findUniqueOrThrow({ where: { id: c.appointment.id } })).status).toBe('confirmed');
       expect((await c.request())!.state).toBe('cancelled');
     });
-    it.todo('A9: the confirmed text also carries the address and the instructions');
+    it('A9: once the requirements are met, one studio text with every detail, the address and the instructions', async () => {
+      const settings = t.app.get(SettingsService);
+      const texts = (await settings.get()).botTexts as Record<string, string>;
+      const confirmed = 'התור נקבע! {kind} עם {artist}, יום {weekday} {date} בשעה {time}. הכתובת: שוהם מרקט, קומה מינוס אחת. לפני התור: לאכול טוב ולבוא בבגדים נוחים.';
+      await settings.update({ depositConsultation: null, botTexts: { ...texts, bookingConfirmed: confirmed } });
+      const c = await customer(t);
+      await t.prisma.customer.update({ where: { id: c.customer.id }, data: { healthDeclarationSigned: true, healthDeclarationDate: new Date() } });
+      const d = inDays(10);
+      const words = `${dm(d)} בשעה 10:00`;
+      await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
+      await c.says(words, { intent: 'propose_slot', slotText: words });
+      const { reply } = await c.says('כן');
+      expect(reply).toContain(`עם רואי, יום`);
+      expect(reply).toContain(`${dm(d)} בשעה 10:00. הכתובת: שוהם מרקט, קומה מינוס אחת. לפני התור: לאכול טוב`);
+      expect(reply!.match(/התור נקבע/g)).toHaveLength(1);
+    });
     it('A10: a confirmed appointment gets its reminder as the studio text', async () => {
       await t.app.get(SettingsService).update({ depositConsultation: null });
       const c = await customer(t);
@@ -272,7 +287,23 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect((await conversationOf(c.conversation.id)).control).toBe('staff');
     });
 
-    it.todo('H1: a form still valid is not asked again, and the bot says until when');
+    it('H1: a form signed 3 months ago (valid 6) is not asked again, and the bot says until when', async () => {
+      const signed = new Date();
+      signed.setMonth(signed.getMonth() - 3);
+      const until = new Date(signed);
+      until.setMonth(until.getMonth() + 6);
+      const c = await customer(t);
+      await t.prisma.customer.update({ where: { id: c.customer.id }, data: { healthDeclarationSigned: true, healthDeclarationDate: signed } });
+      await t.app.get(SettingsService).update({ healthDeclarationValidityMonths: 6 });
+      const d = inDays(10);
+      const words = `${dm(d)} בשעה 10:00`;
+      await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
+      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says('כן');
+      const appointment = await t.prisma.appointment.findFirstOrThrow({ where: { customerId: c.customer.id } });
+      expect(await t.prisma.healthForm.count({ where: { appointmentId: appointment.id } })).toBe(0);
+      expect(t.models.phraserPrompts.at(-1)).toContain(`בתוקף עד ${until.getDate()}.${until.getMonth() + 1}.${until.getFullYear()}`);
+    });
     it('H2: a photo or document never signs the form', async () => {
       const c = await held();
       await c.says('', null, { file: 'document', phrased: 'קיבלנו, הצוות בודק.' });
