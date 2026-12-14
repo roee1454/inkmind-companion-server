@@ -9,8 +9,8 @@
 |---|---|---|
 | בקשת הזמנה | [01-booking-request.md](01-booking-request.md) | סוכם |
 | תור | [02-appointment.md](02-appointment.md) | סוכם |
-| הצהרת בריאות | [03-health-form.md](03-health-form.md) | בעבודה |
-| מקדמה | [04-deposit.md](04-deposit.md) | טיוטה |
+| הצהרת בריאות | [03-health-form.md](03-health-form.md) | סוכם |
+| מקדמה | [04-deposit.md](04-deposit.md) | בעבודה |
 | רשימת המתנה | [05-waitlist.md](05-waitlist.md) | עוד לא התחלנו |
 | שליטה בשיחה (בוט או צוות) | [06-control.md](06-control.md) | טיוטה |
 | תרחישי קבלה | [07-acceptance.md](07-acceptance.md) | טיוטה |
