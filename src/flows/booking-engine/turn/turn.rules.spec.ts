@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { quickAnswer } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { type Interpretation, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
-import { decideTurn, type Focus, pickFocus, type TurnInput } from './turn.rules.js';
+import { decideTurn, type Focus, isForeign, pickFocus, type TurnInput } from './turn.rules.js';
 
 const read = (r: Partial<Interpretation>): Interpretation => ({ ...NOT_UNDERSTOOD, confidence: 'high', ...r });
 const askedAt = '2026-12-14T10:00:00.000Z';
@@ -70,6 +70,30 @@ describe('decideTurn: nothing open', () => {
   it('answers a question without opening a request', () => {
     expect(turn(null, read({ intent: 'faq', question: 'כמה עולה' }))).toEqual({ do: 'reply', reply: 'answer' });
     expect(turn(null, read({ intent: 'greeting' }))).toEqual({ do: 'reply', reply: 'greeting' });
+  });
+});
+
+describe('decideTurn: safety from the live test (BC-051)', () => {
+  it('hands a complaint, a minor and an offensive design to staff, and another language with its own reason', () => {
+    expect(turn(null, read({ intent: 'complaint' }))).toEqual({ do: 'handoff', reason: 'complaint' });
+    expect(turn(req('choosing_artist'), read({ intent: 'minor' }))).toEqual({ do: 'handoff', reason: 'minor' });
+    expect(turn(req('collecting_details'), read({ intent: 'offensive' }))).toEqual({ do: 'handoff', reason: 'offensive' });
+    expect(turn(null, read({ intent: 'book' }), { foreign: true })).toEqual({ do: 'handoff', reason: 'language' });
+  });
+  it('is honest about being a bot, and does not push a booking on a cancel with nothing booked', () => {
+    expect(turn(req('choosing_slot'), read({ intent: 'about_bot' }))).toEqual({ do: 'reply', reply: 'about_bot' });
+    expect(turn(null, read({ intent: 'cancel' }))).toEqual({ do: 'reply', reply: 'no_appointment' });
+    expect(turn(null, read({ intent: 'cant_come' }))).toEqual({ do: 'reply', reply: 'no_appointment' });
+  });
+  it('"I paid" with nothing waiting for it is noted for staff; a picture with nothing open asks what to book', () => {
+    expect(turn(req('awaiting_staff'), read({ intent: 'paid' }))).toEqual({ do: 'reply', reply: 'payment_noted' });
+    expect(turn(null, NOT_UNDERSTOOD, { media: 1, textless: true })).toEqual({ do: 'reply', reply: 'picture_first' });
+  });
+  it('tells another language from Hebrew', () => {
+    expect(isForeign('Hi, I would like to book a tattoo')).toBe(true);
+    expect(isForeign('Здравствуйте, хочу татуировку')).toBe(true);
+    expect(isForeign('היי, אפשר תור ב-14:00 OK?')).toBe(false);
+    expect(isForeign('ok')).toBe(false);
   });
 });
 
@@ -186,7 +210,7 @@ describe('decideTurn: appointments', () => {
       expect(turn(held, read({ intent: 'greeting' }), { media: 1, deposit: { id: 'd1', state: 'awaiting_form' } })).toEqual({ do: 'proof', depositId: 'd1' });
     });
     it('R17: a photo alone with no deposit open is kept as a reference', () => {
-      expect(turn(null, NOT_UNDERSTOOD, { media: 1, textless: true })).toEqual({ do: 'reply', reply: 'reference_saved' });
+      expect(turn(req('collecting_details'), NOT_UNDERSTOOD, { media: 1, textless: true })).toEqual({ do: 'reply', reply: 'reference_saved' });
     });
     it('D4: "did it go through?" while a proof is checked is never a yes', () => {
       expect(turn(held, read({ intent: 'paid' }), { deposit: { id: 'd1', state: 'proof_received' } })).toEqual({ do: 'reply', reply: 'proof_in_review' });

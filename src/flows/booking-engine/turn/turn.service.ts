@@ -19,7 +19,7 @@ import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { WaitlistTurns } from '../waitlist/turns.service.js';
 import { questionAfter } from './question.rules.js';
 import { dayLabel, isBigPiece, mergeDetails, requestFacts, slotMinutes, wantedStart } from './request.rules.js';
-import { decideTurn, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
+import { decideTurn, HANDOFF_REASON, isForeign, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
 
 const LIVE = ['pending', 'confirmed'] as const;
 /** Project stages that wait for a (next) session to be booked (R4). */
@@ -57,8 +57,6 @@ interface Ctx {
  * One customer turn in the new engine: read the message (without the model when it is a bare answer to
  * the open question), decide one action, run it through the machines, store the next question and log it.
  */
-/** The reason the app shows on a handed-over conversation (its staffReasonLabel); asking for a person has none of its own. */
-const HANDOFF_REASON = { wants_human: 'customer_asked_for_human', medical: 'consultation_alert', unclear: 'unhandled_query' } as const;
 
 @Injectable()
 export class TurnService {
@@ -151,6 +149,7 @@ export class TurnService {
       waitlist: waitlist && { id: waitlist.id },
       wanted,
       replaces: openRequest?.replacesAppointmentId ?? null,
+      foreign: isForeign(input.text),
     });
 
     const ctx: Ctx = {
@@ -199,7 +198,8 @@ export class TurnService {
     const asked = [reading?.faq, ...(reading?.otherFaqs ?? [])].filter((n): n is number => typeof n === 'number');
     const answers = [...new Set(asked)].map((n) => faqs[n - 1]?.answer).filter((a): a is string => Boolean(a));
     const faqAnswer = answers.length ? answers.join('\n\n') : null;
-    if (decision.do === 'reply' && decision.reply === 'send_proof' && deposit) await this.paidWithoutProof(input.conversationId, conversation.customer.name);
+    if (decision.do === 'reply' && ((decision.reply === 'send_proof' && deposit) || decision.reply === 'payment_noted'))
+      await this.paidWithoutProof(input.conversationId, conversation.customer.name);
     return { turnId: result.turnId, decision, steps, slot: ctx.slot, question: result.next, faqAnswer, reading, slotNote: ctx.slotNote };
   }
 

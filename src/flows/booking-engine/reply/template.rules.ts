@@ -36,7 +36,7 @@ export function templateFor(
   now: Date,
   review?: { googleReviewLink: string | null } | null,
 ): TemplateMessage | null {
-  const name = customerName || 'לקוח/ה יקר/ה';
+  const name = customerName || 'לך';
   if (appointment) {
     const v = slotVars(appointment.start);
     const day = `${v.weekday} ${v.date}`;

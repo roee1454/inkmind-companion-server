@@ -66,7 +66,11 @@ export type SayWhat =
   | 'waitlist_removed'
   | 'waitlist_expired'
   | 'form_still_valid'
-  | 'form_in_review';
+  | 'form_in_review'
+  | 'about_bot'
+  | 'no_appointment'
+  | 'payment_noted'
+  | 'picture_first';
 
 export type ReplyPart = { kind: 'fixed'; text: string } | { kind: 'say'; what: SayWhat; facts: string[] };
 
@@ -154,8 +158,13 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   const effects = new Set(input.steps.flatMap((s) => s.effects));
   const d = input.decision;
 
+  // D9: a customer writing in another language gets one fixed line they can read, and staff.
+  if (d.do === 'handoff' && d.reason === 'language') {
+    fixed(LANGUAGE_HANDOFF);
+    return parts;
+  }
   if (d.do === 'handoff' || effects.has('tell_customer_staff_will_answer')) {
-    say('handed_to_staff');
+    say('handed_to_staff', d.do === 'handoff' && d.reason === 'complaint' ? ['הלקוח לא מרוצה ממשהו שקרה'] : []);
     return parts;
   }
   if (d.do === 'reply') {
@@ -282,7 +291,14 @@ const REPLY_SAY: Record<Extract<TurnDecision, { do: 'reply' }>['reply'], SayWhat
   form_not_received: 'form_not_received',
   offer_booking: 'offer_booking',
   waitlist_place: 'waitlist_place',
+  about_bot: 'about_bot',
+  no_appointment: 'no_appointment',
+  payment_noted: 'payment_noted',
+  picture_first: 'picture_first',
 };
+
+/** Not Hebrew: English is the language most customers of another language read. */
+export const LANGUAGE_HANDOFF = 'Thanks for your message. Someone from the studio will answer you here shortly 🖤';
 
 function slotConfirmation(texts: BotTexts, r: NonNullable<ReplyInput['request']>): string {
   const vars = {

@@ -1,6 +1,7 @@
 import { TIMER_FACTS } from '../src/flows/booking-engine/booking-engine.rules.js';
 import { BookingEngineService } from '../src/flows/booking-engine/booking-engine.service.js';
 import { GUARD_FALLBACK } from '../src/flows/booking-engine/reply/guard.rules.js';
+import { LANGUAGE_HANDOFF } from '../src/flows/booking-engine/reply/reply.rules.js';
 import { MachineConflictError } from '../src/platform/machines/run-machine.js';
 import { CustomerTeller } from '../src/flows/booking-engine/reply/teller.service.js';
 import type { TimerJob } from '../src/flows/booking-engine/timers/timer.rules.js';
@@ -77,6 +78,21 @@ describe('Acceptance: general and booking request (e2e)', () => {
       await t.app.get(EngineTurnRunner).fail(c.conversation.id);
       expect(t.whatsapp.sentText.at(-1)).toMatchObject({ body: GUARD_FALLBACK });
       expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).control).toBe('staff');
+    });
+  });
+
+  describe('live test 2026-12-14, safety (BC-051)', () => {
+    it('another language gets one English line and staff take the conversation', async () => {
+      const c = await customer(t);
+      const { reply } = await c.says('Hi, I would like to book a tattoo next week', { intent: 'book' });
+      expect(reply).toBe(LANGUAGE_HANDOFF);
+      expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).control).toBe('staff');
+    });
+
+    it('"I already paid" with nothing waiting for a payment tells staff', async () => {
+      const c = await customer(t);
+      await c.says('כבר העברתי את המקדמה', { intent: 'paid' }, { phrased: 'העברתי לצוות, הם יבדקו ויחזרו אליך' });
+      expect(await t.prisma.notification.count({ where: { title: 'לקוח אומר ששילם מקדמה' } })).toBe(1);
     });
   });
 

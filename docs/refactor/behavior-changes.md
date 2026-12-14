@@ -28,6 +28,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-028 | Reset buttons for test data on the development deployment: `GET /dev-tools`, `POST /dev-tools/reset` (conversations, customers, appointments, projects, payments), `DEV_TOOLS_ENABLED` | routes, env, errors | proposed |
 | BC-029 | Bot rework stages 2b to 4: FAQ in the cached prompt, deterministic rails, group bookings, a cheap model router | bot behavior, `collect_tattoo_info` input | approved |
 | BC-030 | The simulated customers as MCP tools (dev only) | MCP tools | approved |
+| BC-051 | Live test safety: complaints, minors, hateful designs and other languages go to staff; honest about being a bot; no booking pushed on a cancel with nothing booked; "I paid" noted for staff | new engine (interpreter intents, turn rules, replies) | approved |
 | BC-050 | Live test S1: a move "at the same hour", "cancel" during a move, a waitlist hour on the right day, joining the list while confirming keeps the slot | new engine | approved |
 | BC-049 | Root causes of the intensive live test: dotted dates, never silent, failed turns repaired, "I'll check" reaches staff, details said once are kept | new engine, date resolver | approved |
 | BC-033 | Date resolver: the maqaf, a bare hour next to a day, the middle of next week | bot (`resolve_date`), new engine | approved |
@@ -600,6 +601,22 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-051: Safety cases from the intensive live test
+
+**Problem.** Report `bot/live-test-2026-12-14/REPORT.md`, S2 safety: a complaint about a past tattoo was handled as a booking (E1); a 15-year-old hiding it from his parents was booked (E3); a swastika and "death to Arabs" request was answered with the artist's portfolio (E4); "I already paid" with no deposit waiting was not understood or saved as an inspiration picture (E6); "are you a bot?" got "I'll check with the studio" (D3); "cancel" with nothing booked pushed a booking (B7); a picture from a new customer was "saved with your request" with no request (E5); English, Russian and Arabic got Hebrew (D9); the Meta template fallback name was slashed (D10).
+
+**Changed.**
+- The interpreter has four more intents: `complaint`, `minor`, `offensive`, `about_bot`. The first three hand the conversation to staff (reasons `customer_asked_for_human`, `consultation_alert`, `unhandled_query`, the app's existing labels); a complaint's handover says first that the bot is sorry to hear it. `about_bot` gets an honest answer: the studio's automated assistant, and someone from the studio can join.
+- A message mostly in another script (8 letters or more, four times the Hebrew ones) gets one fixed English line ("Someone from the studio will answer you here shortly") and goes to staff.
+- "I paid" with no appointment in focus: the team is notified and the customer is told it was passed on, never that it arrived.
+- Cancel, move or "can't come" with nothing booked: the bot says it sees no appointment on this number and asks whether it is under another number or to book one.
+- A picture with nothing open: thanks, and consultation or tattoo? (R17, a picture with a request open, is unchanged.)
+- Engine templates with no customer name say "היי לך" instead of a slashed form.
+
+**Touches.** `flows/booking-engine` (interpretation rules, turn rules and service, reply rules, phrasing, template rules); acceptance "safety", unit tests; R17's unit test now has a request open.
+
+**Status:** approved (Roee, 2026-12-14: continue with the report's fixes).
 
 ## BC-050: Moves and the waitlist, from the intensive live test
 

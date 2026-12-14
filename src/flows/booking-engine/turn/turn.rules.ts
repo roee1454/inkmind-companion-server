@@ -52,7 +52,15 @@ export type Reply =
   /** No open request or appointment and nothing to start: introduce the studio and offer to book. */
   | 'offer_booking'
   /** Already on the waitlist: their current place in line (W2). */
-  | 'waitlist_place';
+  | 'waitlist_place'
+  /** "Am I talking to a bot?": honestly, the studio's automated assistant (D3). */
+  | 'about_bot'
+  /** Cancel or move with nothing booked on this number (B7). */
+  | 'no_appointment'
+  /** "I paid" with no deposit waiting for it: staff are told to look (E6). */
+  | 'payment_noted'
+  /** A picture with nothing open: thanks, and what would they like to book (E5). */
+  | 'picture_first';
 
 export type RequestData = {
   kind?: 'consultation' | 'session';
@@ -80,7 +88,7 @@ export type TurnDecision =
   /** Waits for a taken slot (R35, with the appointment they hold) or for a window like it (R36, W1). */
   | { do: 'join_waitlist'; start: string }
   | { do: 'waitlist_event'; id: string; event: 'accepted' | 'declined' | 'left' }
-  | { do: 'handoff'; reason: 'unclear' | 'wants_human' | 'medical' }
+  | { do: 'handoff'; reason: 'unclear' | 'wants_human' | 'medical' | 'complaint' | 'minor' | 'offensive' | 'language' }
   /** A file while a deposit is open: a possible proof for staff; the bot never judges it (D1). */
   | { do: 'proof'; depositId: string }
   /** Not a customer turn: staff or a timer moved a machine, and only its effects are said. Never returned by `decideTurn`. */
@@ -117,7 +125,27 @@ export interface TurnInput {
   wanted?: string | null;
   /** The appointment the open request would move: cancelling during a move is about that appointment (B3). */
   replaces?: string | null;
+  /** The message is written in another language than Hebrew (D9). */
+  foreign?: boolean;
 }
+
+/** Letters of other scripts than Hebrew, when they are most of a message long enough to tell (D9). */
+export function isForeign(text: string): boolean {
+  const hebrew = (text.match(/[\u0590-\u05FF]/gu) ?? []).length;
+  const other = (text.match(/[A-Za-z\u0400-\u04FF\u0600-\u06FF]/gu) ?? []).length;
+  return other >= 8 && other > hebrew * 4;
+}
+
+/** The reason the app shows on a handed-over conversation (its staffReasonLabel); asking for a person has none of its own. */
+export const HANDOFF_REASON = {
+  wants_human: 'customer_asked_for_human',
+  medical: 'consultation_alert',
+  unclear: 'unhandled_query',
+  complaint: 'customer_asked_for_human',
+  minor: 'consultation_alert',
+  offensive: 'unhandled_query',
+  language: 'unhandled_query',
+} as const;
 
 /** Deposit states in which a file from the customer may be the proof. */
 const OPEN_DEPOSIT = new Set(['awaiting_form', 'required', 'proof_received']);
@@ -173,11 +201,16 @@ export function decideTurn(input: TurnInput): TurnDecision {
 
   // Any file while a deposit is open goes to staff as a possible proof (D1, D3); a file never signs the form (H2).
   if (input.media > 0 && input.deposit && OPEN_DEPOSIT.has(input.deposit.state)) return { do: 'proof', depositId: input.deposit.id };
-  if (input.media > 0 && input.textless) return { do: 'reply', reply: 'reference_saved' };
+  if (input.media > 0 && input.textless) return { do: 'reply', reply: input.focus ? 'reference_saved' : 'picture_first' };
   // A photo with a caption that asks nothing ("הנה תמונת השראה") is a reference too, not something to ask again.
-  if (input.media > 0 && (r.confidence === 'low' || r.intent === 'other' || r.intent === 'greeting')) return { do: 'reply', reply: 'reference_saved' };
+  if (input.media > 0 && (r.confidence === 'low' || r.intent === 'other' || r.intent === 'greeting'))
+    return { do: 'reply', reply: input.focus ? 'reference_saved' : 'picture_first' };
   // A bare answer to the open question wins over anything else.
   if (q && input.quick) return answerTo(input, q);
+  if (input.foreign && !input.quick) return { do: 'handoff', reason: 'language' };
+  if (r.intent === 'complaint' || r.intent === 'minor' || r.intent === 'offensive') return { do: 'handoff', reason: r.intent };
+  if (r.intent === 'about_bot') return { do: 'reply', reply: 'about_bot' };
+  if (r.intent === 'paid' && input.focus?.entity !== 'appointment') return { do: 'reply', reply: 'payment_noted' };
   if (r.intent === 'wants_human') return { do: 'handoff', reason: 'wants_human' };
   if (r.intent === 'medical') return { do: 'handoff', reason: 'medical' };
   // Details the customer gave are taken even when the reading is unsure of the intent: asking for them again annoys.
@@ -202,6 +235,7 @@ export function decideTurn(input: TurnInput): TurnDecision {
   if ((r.intent === 'cancel' || r.intent === 'reschedule') && input.appointments.length > 1)
     return { do: 'ask', kind: 'choose_target', targetId: null, purpose: r.intent };
   if (f?.entity === 'appointment') return forAppointment(input, f.id, f.state);
+  if (r.intent === 'cancel' || r.intent === 'reschedule' || r.intent === 'cant_come') return { do: 'reply', reply: 'no_appointment' };
   if (BOOKING_INTENTS.has(r.intent)) {
     // R4: a returning customer with an open project is offered its next session first, unless they asked for a consultation.
     if (input.openProject && r.kind !== 'consultation') return { do: 'ask', kind: 'next_session', targetId: input.openProject.id };
