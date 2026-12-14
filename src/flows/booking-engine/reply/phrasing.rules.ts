@@ -53,6 +53,7 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   waitlist_removed: 'Say kindly that since the last offers went unanswered they are off the waiting list, and are welcome to ask again any time.',
   waitlist_expired: 'Say the waiting list entry has ended with no time freeing up, and offer to help find another time.',
   form_still_valid: 'Say their health form is still valid until the date in the facts, so there is no need to fill it again.',
+  form_in_review: 'Thank them for filling in the health form, and say the team will look at it and get back to them. Give no medical opinion.',
   reference_saved: 'Thank them for the picture and say it is saved with their request for the artist.',
   nudge: 'Gently remind them the bot is waiting for their answer to continue the booking, with no pressure.',
   artist_declined: 'Say politely that this artist will not take this piece, and offer to choose another artist from the list below.',

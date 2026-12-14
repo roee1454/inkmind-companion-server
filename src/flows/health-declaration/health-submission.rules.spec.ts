@@ -141,3 +141,14 @@ describe('the health declaration submission', () => {
     });
   });
 });
+
+describe('the link token (H5)', () => {
+  const base = { 'שם מלא': 'דנה', 'מספר טלפון נייד': '0501234567' };
+  it('comes from a field of its own, else from the form URL, and is not an answer', () => {
+    const own = healthDeclarationInputSchema.parse({ ...base, token: 'abc' });
+    expect(own.token).toBe('abc');
+    expect(own.rawAnswers._order).not.toContain('token');
+    expect(healthDeclarationInputSchema.parse({ ...base, formUrl: 'https://forms.example.com/h?token=xyz' }).token).toBe('xyz');
+    expect(healthDeclarationInputSchema.parse(base).token).toBeUndefined();
+  });
+});

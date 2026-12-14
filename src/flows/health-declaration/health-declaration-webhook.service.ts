@@ -21,6 +21,8 @@ import {
   healthDeclarationMessages,
   isWindowOpen,
 } from './health-declaration-messages.rules.js';
+import { EventBus } from '../../platform/events/event-bus.service.js';
+import { extractMedicalAlerts } from './health-alerts.rules.js';
 import { toHealthFiling } from './health-filing.rules.js';
 import type { NormalizedHealthPayload } from './health-submission.rules.js';
 
@@ -55,6 +57,7 @@ export class HealthDeclarationWebhookService {
     private readonly customers: CustomerHealthService,
     private readonly appointments: AppointmentsService,
     private readonly conversations: ConversationsService,
+    private readonly bus: EventBus,
   ) {}
 
   async process(
@@ -83,7 +86,9 @@ export class HealthDeclarationWebhookService {
       success: false,
     };
 
-    if (conversation?.state === 'AWAIT_HEALTH_NOTICE' && appointment) {
+    // The new engine moves its own health form on the event below; the old flow stands down then.
+    const legacy = (await this.settings.get()).botEngine === 'legacy';
+    if (legacy && conversation?.state === 'AWAIT_HEALTH_NOTICE' && appointment) {
       const result = await this.advance(
         conversation,
         customer,
@@ -101,7 +106,7 @@ export class HealthDeclarationWebhookService {
           link: '/calendar',
         })
         .catch(() => null);
-    } else {
+    } else if (legacy) {
       // ZERO messages to the customer: the conversation is not waiting for this.
       await this.notifications
         .create({
@@ -112,6 +117,17 @@ export class HealthDeclarationWebhookService {
         })
         .catch(() => null);
     }
+
+    const flagged = extractMedicalAlerts({ answers: payload.rawAnswers, medicalNotes: payload.medicalConditions, allergies: payload.allergies }).some(
+      (a) => a.severity !== 'info',
+    );
+    await this.bus.publish('health-form.filed', {
+      customerId: customer.id,
+      token: payload.token ?? null,
+      flagged,
+      signedAt: new Date(payload.submittedAt),
+      answers: payload.rawAnswers,
+    });
 
     return {
       customerId: customer.id,

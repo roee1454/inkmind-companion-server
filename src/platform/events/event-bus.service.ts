@@ -21,6 +21,14 @@ export interface AppEvents {
     wamid: string;
     botShouldAnswer: boolean;
   };
+  /** A health declaration came in and was filed on the customer; `token` names the form it answers, when the link carried one. */
+  'health-form.filed': {
+    customerId: string;
+    token: string | null;
+    flagged: boolean;
+    signedAt: Date;
+    answers: Record<string, unknown>;
+  };
   /** Carries the slot because the row may already describe another time (a cancel that also moved it). */
   'appointment.slot-freed': {
     appointmentId: string;

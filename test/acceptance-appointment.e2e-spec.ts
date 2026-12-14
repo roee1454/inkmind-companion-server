@@ -315,8 +315,76 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(reply).toContain('עוד לא קיבלנו');
       expect(reply).toContain('https://forms.example.com/health?token=');
     });
-    it.todo('H4-H8: form webhook outcomes (signed, flagged, staff talk, staff reject with refund)');
-    it.todo('H10: a form after the hold expired is kept on the customer for the next appointment');
+    /** The studio's form webhook, with the customer's answers; `token` is the one in the link the bot sent. */
+    const fileForm = (phone: string, token: string | null, answers: Record<string, unknown> = {}) =>
+      t
+        .http()
+        .post('/v1/webhooks/health-declaration')
+        .set('x-webhook-secret', 'health-secret-test')
+        .send({ 'שם מלא': 'דנה כהן', 'מספר טלפון נייד': phone, 'האם את בהריון או תקופת הנקה?': 'לא', ...(token ? { token } : {}), ...answers })
+        .expect(200);
+    const formOf = (appointmentId: string) => t.prisma.healthForm.findFirstOrThrow({ where: { appointmentId } });
+    const flaggedAnswer = { 'האם אתה סובל מאחת מהבעיות הרפואיות הבאות?': ['סוכרת', 'אסתמה'] };
+
+    it('H4: a clean form with the link\'s token is signed, and the bot asks for the deposit', async () => {
+      const c = await held();
+      const form = await formOf(c.appointment.id);
+      t.whatsapp.sentText.length = 0;
+      await fileForm(c.customer.phone, form.token);
+      expect((await formOf(c.appointment.id)).state).toBe('signed');
+      expect((await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId: c.appointment.id } })).state).toBe('required');
+      expect(sent().at(-1)).toContain('המקדמה היא 200');
+    });
+
+    it('H5: a daughter fills the form from her own phone: it is the form of the appointment in the link', async () => {
+      const mother = await held();
+      const form = await formOf(mother.appointment.id);
+      await fileForm('+972509999999', form.token);
+      expect((await formOf(mother.appointment.id)).state).toBe('signed');
+    });
+
+    it('H6: an answer that needs review: staff review, the hold clock stops, "the team will get back to you"', async () => {
+      const c = await held();
+      const form = await formOf(c.appointment.id);
+      t.models.phrasings.push('תודה! הצוות יעבור על ההצהרה ויחזור אליך.');
+      await fileForm(c.customer.phone, form.token, flaggedAnswer);
+      expect(await formOf(c.appointment.id)).toMatchObject({ state: 'staff_review', flagged: true });
+      expect(sent().at(-1)).toContain('הצוות יעבור על ההצהרה');
+      const { body } = await t.http().get('/v1/bot-cards').set(bearer(owner)).expect(200);
+      expect(body.cards.map((k: { kind: string }) => k.kind)).toContain('health_form');
+    });
+
+    it('H7: staff choose to talk to the customer: the conversation is theirs, the form stays in review', async () => {
+      const c = await held();
+      const form = await formOf(c.appointment.id);
+      await fileForm(c.customer.phone, form.token, flaggedAnswer);
+      await t.http().post(`/v1/bot-cards/health_form/${form.id}`).set(bearer(owner)).send({ decision: { action: 'will_talk' } }).expect(204);
+      expect((await formOf(c.appointment.id)).state).toBe('staff_review');
+      expect((await conversationOf(c.conversation.id)).control).toBe('staff');
+    });
+
+    it('H8: staff reject the form: the appointment is cancelled by the studio', async () => {
+      const c = await held();
+      const form = await formOf(c.appointment.id);
+      await fileForm(c.customer.phone, form.token, flaggedAnswer);
+      await t.http().post(`/v1/bot-cards/health_form/${form.id}`).set(bearer(owner)).send({ decision: { action: 'reject', reason: 'other', text: 'לא נוכל לקעקע הפעם' } }).expect(204);
+      expect((await formOf(c.appointment.id)).state).toBe('rejected');
+      expect(await t.prisma.appointment.findUniqueOrThrow({ where: { id: c.appointment.id } })).toMatchObject({ status: 'cancelled', cancelledBy: 'studio' });
+    });
+
+    it('H10: a form after the hold expired is kept on the customer, and the next appointment needs none', async () => {
+      const c = await held();
+      await fire(t.bookingTimers.of('hold_timer_due')[0]!);
+      await fileForm(c.customer.phone, null);
+      expect((await t.prisma.customer.findUniqueOrThrow({ where: { id: c.customer.id } })).healthDeclarationSigned).toBe(true);
+      const d = inDays(12);
+      const words = `${dm(d)} בשעה 10:00`;
+      await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
+      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says('כן');
+      const next = await t.prisma.appointment.findFirstOrThrow({ where: { customerId: c.customer.id, status: 'pending' } });
+      expect(await t.prisma.healthForm.count({ where: { appointmentId: next.id } })).toBe(0);
+    });
   });
 
   describe('machine 4: deposit', () => {

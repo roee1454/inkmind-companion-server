@@ -166,7 +166,8 @@ export class ResponderService {
   private async turnAppointment(turn: Pick<TurnResult, 'steps' | 'decision'>, settings: Awaited<ReturnType<SettingsService['get']>>): Promise<ReplyInput['appointment']> {
     const step = turn.steps.find((s) => s.entity === 'appointments' && (s.event === 'created' || s.effects.some((e) => APPOINTMENT_NOTICES.has(e))));
     // A proof sent before the form was signed: the reply carries the form link again (D3).
-    const unsigned = turn.steps.find((s) => s.entity === 'deposits' && s.effects.includes('remind_to_sign'));
+    // Also a form just signed, after which the deposit is asked for (H4).
+    const unsigned = turn.steps.find((s) => s.entity === 'deposits' && (s.effects.includes('remind_to_sign') || s.effects.includes('send_payment_details')));
     const asked = turn.decision.do === 'reply' ? turn.decision.appointmentId : undefined;
     const appointmentId = step?.id ?? asked ?? (unsigned && (await this.prisma.deposit.findUnique({ where: { id: unsigned.id }, select: { appointmentId: true } }))?.appointmentId);
     if (!appointmentId) return null;
@@ -202,9 +203,13 @@ function addMonths(d: Date, months: number): Date {
   return out;
 }
 
-/** The studio's health form with the form's token, so the submission is matched to it. */
+/**
+ * The studio's health form with the form's token, so the submission is matched to it (H5). A URL with
+ * `{token}` takes it there (a Google Form prefills a hidden question that way); any other gets `?token=`.
+ */
 function healthFormLink(formUrl: string | null, token: string): string | null {
   if (!formUrl) return null;
+  if (formUrl.includes('{token}')) return formUrl.replaceAll('{token}', encodeURIComponent(token));
   const url = new URL(formUrl);
   url.searchParams.set('token', token);
   return url.toString();

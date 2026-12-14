@@ -45,11 +45,27 @@ export interface NormalizedHealthPayload {
   termsAccepted: boolean;
   ageConfirmed: boolean;
   formUrl?: string;
+  /** The token of the link the form was opened from: it names the health form and so the appointment (H5). */
+  token?: string;
   submittedAt: string;
   rawAnswers: Record<string, unknown>;
 }
 
+const TOKEN_KEYS = new Set(['token', 'formtoken', 'form_token', 'מזהה']);
+
+/** The link's token: a field of its own (a hidden form question), else the `token` parameter of the form URL. */
+function tokenOf(record: Record<string, unknown>, formUrl: string | undefined): string | undefined {
+  for (const [k, v] of Object.entries(record)) if (TOKEN_KEYS.has(k.trim().toLowerCase()) && typeof v === 'string' && v.trim()) return v.trim();
+  if (!formUrl) return undefined;
+  try {
+    return new URL(formUrl).searchParams.get('token') || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 const METADATA_KEYS = new Set([
+  'token',
   'timestamp',
   'form_response_id',
   'formResponseId',
@@ -194,6 +210,7 @@ export function parseHealthSubmission(raw: unknown): NormalizedHealthPayload {
     ageConfirmed,
     termsAccepted,
     formUrl,
+    token: tokenOf(record, formUrl),
     submittedAt,
     rawAnswers,
   };
@@ -223,6 +240,7 @@ export const healthDeclarationInputSchema: z.ZodType<NormalizedHealthPayload> =
       ageConfirmed: z.boolean().default(true),
       termsAccepted: z.boolean().default(true),
       formUrl: z.string().optional(),
+      token: z.string().optional(),
       submittedAt: z.string().default(() => new Date().toISOString()),
       rawAnswers: z.record(z.string(), z.unknown()).default({}),
     }),

@@ -59,7 +59,8 @@ export type SayWhat =
   | 'waitlist_left'
   | 'waitlist_removed'
   | 'waitlist_expired'
-  | 'form_still_valid';
+  | 'form_still_valid'
+  | 'form_in_review';
 
 export type ReplyPart = { kind: 'fixed'; text: string } | { kind: 'say'; what: SayWhat; facts: string[] };
 
@@ -189,6 +190,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (effects.has('ack_proof')) say('proof_received');
   if (effects.has('tell_customer_in_review')) say('proof_in_review');
   if (effects.has('remind_to_sign')) say('remind_to_sign');
+  if (effects.has('tell_customer_staff_will_call')) say('form_in_review');
   const a = input.appointment;
   if (a && effects.has('send_hold_expired')) fixed(fillText(input.texts.holdExpired, appointmentVars(a)));
   else if (a && effects.has('send_booking_confirmed')) fixed(fillText(input.texts.bookingConfirmed, appointmentVars(a)));

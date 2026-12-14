@@ -191,6 +191,12 @@ export class BookingEngineService {
   ) {
     const r = await this.forms.move(tx, id, event, facts, actor, data, actorId);
     this.record(steps, 'health_forms', id, event, r);
+    if (r.ok && r.effects.includes('hand_to_staff')) {
+      // H7: staff will talk to the customer: the conversation is theirs, the form stays in review.
+      const { customerId } = await tx.healthForm.findUniqueOrThrow({ where: { id }, select: { customerId: true } });
+      const conversation = await tx.conversation.findUnique({ where: { customerId }, select: { id: true, control: true } });
+      if (conversation?.control === 'bot') await this.conversationControl(tx, steps, conversation.id, 'staff_took', 'staff', undefined, actorId);
+    }
     if (!r.ok || r.to === r.from) return r;
     const { appointmentId } = await tx.healthForm.findUniqueOrThrow({ where: { id }, select: { appointmentId: true } });
     if (!appointmentId) return r;
