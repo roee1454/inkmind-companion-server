@@ -63,3 +63,5 @@ staff-actions/        staff-actions.module
   quote/              quote-actions.service, price-quote.rules
   templates/          template-actions.service, templates.rules
 ```
+
+- BC-036: the bot's drafts at the supervised level (`conversation/draft.controller.ts`, `draft.service.ts`, `draft.dto.ts`): see, send as is or edited, drop. The turn log (`domain/conversations/turn-log`) is the draft's store.

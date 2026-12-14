@@ -13,6 +13,8 @@ import {
   WhatsAppStaffController,
 } from './conversation/actions.controller.js';
 import { ConversationActionsService } from './conversation/actions.service.js';
+import { BotDraftController } from './conversation/draft.controller.js';
+import { BotDraftService } from './conversation/draft.service.js';
 import { HealthDeclarationActionsService } from './appointment/health-declaration-actions.service.js';
 import { QuoteActionsService } from './quote/quote-actions.service.js';
 import { TemplateActionsService } from './templates/template-actions.service.js';
@@ -30,9 +32,11 @@ import { TemplateActionsService } from './templates/template-actions.service.js'
     ConversationActionsController,
     WhatsAppStaffController,
     AppointmentActionsController,
+    BotDraftController,
   ],
   providers: [
     ConversationActionsService,
+    BotDraftService,
     BookingActionsService,
     HealthDeclarationActionsService,
     AppointmentSummaryService,

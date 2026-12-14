@@ -3,7 +3,7 @@ import { BotTurnScheduler } from '../src/domain/conversations/turns/registry.ser
 import { SettingsService } from '../src/domain/settings/settings.service.js';
 import { NOT_UNDERSTOOD } from '../src/flows/booking-engine/interpret/interpretation.rules.js';
 import { openAllWeek } from './helpers/dates.js';
-import { bootstrapOwner, createTestApp, resetDatabase, type SessionBody, type TestApp } from './helpers/test-app.js';
+import { bearer, bootstrapOwner, createTestApp, resetDatabase, type SessionBody, type TestApp } from './helpers/test-app.js';
 
 const APP_SECRET = 'app-secret-test';
 const PHONE = '972501234567';
@@ -84,5 +84,26 @@ describe('Booking engine inbound (e2e)', () => {
     await new Promise((r) => setTimeout(r, 100));
     expect(await t.prisma.botTurn.count()).toBe(0);
     expect(t.whatsapp.sentText).toEqual([]);
+  });
+
+  it('staff send a supervised draft edited, and the change is kept; a settled draft cannot be sent again', async () => {
+    await t.app.get(SettingsService).update({ botLevel: 'supervised' });
+    read({ intent: 'book', kind: 'consultation' });
+    t.models.phrasings.push('בשמחה! מתי נוח לך?');
+    const conv = await post('היי, רוצה ייעוץ');
+    await flush(conv.id);
+
+    const { body } = await t.http().get(`/v1/conversations/${conv.id}/bot-draft`).set(bearer(owner)).expect(200);
+    expect(body.draft).toMatchObject({ text: 'בשמחה! מתי נוח לך?' });
+    await t.http().post(`/v1/conversations/${conv.id}/bot-draft/${body.draft.turnId}/send`).set(bearer(owner)).send({ text: 'היי! מתי נוח לך להגיע?' }).expect(201);
+    expect(t.whatsapp.sentText.map((m) => m.body)).toEqual(['היי! מתי נוח לך להגיע?']);
+    expect(await t.prisma.botTurn.findUniqueOrThrow({ where: { id: body.draft.turnId } })).toMatchObject({
+      outcome: 'draft_edited',
+      replyText: 'בשמחה! מתי נוח לך?',
+      staffText: 'היי! מתי נוח לך להגיע?',
+    });
+    expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: conv.id } })).control).toBe('bot');
+    await t.http().post(`/v1/conversations/${conv.id}/bot-draft/${body.draft.turnId}/discard`).set(bearer(owner)).expect(409);
+    expect((await t.http().get(`/v1/conversations/${conv.id}/bot-draft`).set(bearer(owner)).expect(200)).body).toEqual({ draft: null });
   });
 });

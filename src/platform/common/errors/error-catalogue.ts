@@ -34,6 +34,7 @@ export const ERRORS = {
     message: 'פגישת ייעוץ לא נסגרת עם מחיר סופי — מסמנים אותה כהושלמה.',
   },
   conversation_not_found: { status: 404, message: 'השיחה לא נמצאה.' },
+  bot_draft_not_pending: { status: 409, message: 'הטיוטה כבר נשלחה, נמחקה או הוחלפה בטיוטה חדשה.' },
   conversation_without_phone: {
     status: 409,
     message: 'לתור הזה אין לקוח עם מספר טלפון תקין.',

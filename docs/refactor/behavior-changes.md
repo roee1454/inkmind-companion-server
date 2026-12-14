@@ -31,6 +31,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-033 | Date resolver: the maqaf, a bare hour next to a day, the middle of next week | bot (`resolve_date`), new engine | approved |
 | BC-034 | The bot's last question and its numbered options on the conversation | conversations, new engine | approved |
 | BC-035 | The bot turn log: reading, decision and outcome of each customer message | schema (new table `bot_turns`), new engine | approved |
+| BC-036 | The bot's drafts at the supervised level: see, send (as is or edited), drop | routes (3 new), new engine | approved |
 | BC-032 | New bot engine, stage 2 schema: booking requests, health forms, deposits, bot settings, control and bot level per conversation | schema (new tables, enums, settings columns), no behavior change while `botEngine = legacy` | approved |
 | BC-031 | Bug-hunt P0 fixes: the studio timezone at boot, the appointment a conversation is about, hold expiry from the quote, a file never signs the health declaration | schema (two nullable columns), staff actions, lifecycle, bot | approved |
 | BC-007 | Delete preview with explicit per-entity counts | internal | deferred |
@@ -591,6 +592,20 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-036: The bot's drafts at the supervised level
+
+**Problem.** At `botLevel = supervised` the new engine keeps its reply on the turn log instead of sending it (stage 5); staff need to see it and send, edit or drop it.
+
+**Change.** Three routes, new engine only (old-engine conversations never have a draft):
+- `GET /v1/conversations/{id}/bot-draft`: the reply waiting for staff, or `{ draft: null }`.
+- `POST /v1/conversations/{id}/bot-draft/{turnId}/send` (optional `text`): sends the draft as written (sender `ai_bot`) or edited (sender `staff`); the bot keeps the conversation. The turn's outcome becomes `draft_sent` or `draft_edited` with the text staff sent.
+- `POST /v1/conversations/{id}/bot-draft/{turnId}/discard`: `draft_discarded`.
+- A newer draft drops the older one. A draft already settled answers 409 `bot_draft_not_pending`, so two staff sending at once send it once.
+
+**Status:** approved: part of the implementation plan the owner approved (docs/bot-spec/08, stage 6, 2026-12-14).
+
+---
 
 ## BC-035: The bot turn log
 
