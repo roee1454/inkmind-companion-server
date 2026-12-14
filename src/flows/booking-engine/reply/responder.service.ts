@@ -1,4 +1,6 @@
 import { type TemplateMessage, templateFor } from './template.rules.js';
+import { SlotService } from '../slots/slot.service.js';
+import { slotVars } from './text.rules.js';
 import { TimerScheduler } from '../timers/scheduler.service.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { generateText } from 'ai';
@@ -40,6 +42,7 @@ export class ResponderService {
     private readonly settings: SettingsService,
     private readonly models: ModelProvider,
     private readonly timers: TimerScheduler,
+    private readonly slots: SlotService,
   ) {}
 
   async compose(
@@ -113,9 +116,17 @@ export class ResponderService {
       deposit: r.kind ? (depositFor(r.kind, settings, false)?.amount ?? null) : null,
       missing: (['description', 'placement', 'size'] as const).filter((k) => details[k] === undefined).map((k) => MISSING_LABEL[k]),
       artistHours: r.staff ? formatWorkHours(parseWorkHours(r.staff.workHours)) : null,
+      artistBackOn: await this.backOn(turn, r.staffId),
       estimate: r.estimate === null ? null : bookingEstimateSchema.parse(r.estimate),
       staffRejectionReason: r.staffRejectionReason,
     };
+  }
+
+  /** R8: the date an away artist is back, when the turn asks the customer about it. */
+  private async backOn(turn: Pick<TurnResult, 'steps'>, staffId: string | null): Promise<string | null> {
+    if (!staffId || !turn.steps.some((s) => s.effects.includes('ask_artist_return_ok'))) return null;
+    const back = await this.slots.awayUntil(staffId);
+    return back ? slotVars(back).date : null;
   }
 
   /** The appointment this turn created or has something to tell about, with what the customer must do to keep it. */

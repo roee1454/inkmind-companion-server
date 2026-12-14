@@ -308,7 +308,20 @@ describe('Acceptance: general and booking request (e2e)', () => {
     });
 
     it.todo('R4: a customer with an open project is offered the next session first');
-    it.todo('R8: an artist away until 10.1 is offered from 10.1 ("artistAway" is not read yet)');
+    it('R8: an artist away for days: the bot says from when, and "yes" goes on with that artist', async () => {
+      const mia = await addArtist(t, 'מיה');
+      const back = inDays(20);
+      back.setHours(0, 0, 0, 0);
+      await t.prisma.timeBlock.create({ data: { staffId: mia.id, startTime: new Date(), endTime: back, reason: 'חופשה' } });
+      const c = await customer(t);
+      await c.says('ייעוץ', { intent: 'book', kind: 'consultation' });
+      await c.says('אני רוצה את מיה', { intent: 'choose_artist', artist: 'מיה' }, { phrased: `מיה תהיה פנויה רק מ־${dm(back)}, מתאים לך?` });
+      expect((await c.question())!.kind).toBe('artist_return');
+      const turn = await t.prisma.botTurn.findFirstOrThrow({ orderBy: { createdAt: 'desc' } });
+      expect(turn.replyText).toContain(dm(back));
+      await c.says('כן');
+      expect(await c.request()).toMatchObject({ state: 'choosing_slot', staffId: mia.id });
+    });
     it.todo('R10: consultation, "doesn\'t matter": slots of all artists together');
     it.todo('R11: tattoo, "doesn\'t matter": staff get a card to assign an artist');
     it('R13: details missing the placement: only the placement is asked', async () => {

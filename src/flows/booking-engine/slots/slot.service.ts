@@ -1,3 +1,4 @@
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { Injectable } from '@nestjs/common';
 import { AppointmentAvailabilityService } from '../../../domain/appointments/availability/availability.service.js';
 import { bookingEstimateSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
@@ -19,6 +20,9 @@ export interface SlotCheck {
 const overlaps = (a: Date, aMin: number, b: Date, bMin: number) =>
   a.getTime() < b.getTime() + bMin * 60_000 && b.getTime() < a.getTime() + aMin * 60_000;
 
+/** A block shorter than this many days from tomorrow is a busy slot, not time away. */
+const AWAY_MIN_DAYS = 2;
+
 /** Whether a slot can be booked: the booking rules, the artist's calendar, and the slots staff are deciding on. */
 @Injectable()
 export class SlotService {
@@ -26,7 +30,26 @@ export class SlotService {
     private readonly availability: AppointmentAvailabilityService,
     private readonly requests: BookingRequestsService,
     private readonly settings: SettingsService,
+    private readonly prisma: PrismaService,
   ) {}
+
+  /**
+   * R8: the artist is away when a time block covers all of tomorrow and runs on for days; returns the day
+   * they are back, or null. A block of a few hours is only a busy slot.
+   */
+  async awayUntil(staffId: string, now = new Date()): Promise<Date | null> {
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(0, 0, 0, 0);
+    const dayAfter = new Date(tomorrow);
+    dayAfter.setDate(dayAfter.getDate() + AWAY_MIN_DAYS);
+    const block = await this.prisma.timeBlock.findFirst({
+      where: { staffId, startTime: { lte: tomorrow }, endTime: { gte: dayAfter } },
+      orderBy: { endTime: 'desc' },
+      select: { endTime: true },
+    });
+    return block?.endTime ?? null;
+  }
 
   async check(input: { staffId: string; start: Date; durationMinutes: number; requestId?: string; now?: Date }): Promise<SlotCheck> {
     const now = input.now ?? new Date();

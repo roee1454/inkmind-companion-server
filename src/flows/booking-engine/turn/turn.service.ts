@@ -273,6 +273,7 @@ export class TurnService {
       activeArtists: ctx.artists.length,
       slotCheck: slot?.check.check,
       staffApproval: ctx.staffApproval,
+      artistAway: event === 'artist_chosen' && data.artistId ? (await this.slots.awayUntil(data.artistId, ctx.now)) !== null : false,
     });
     const write = {
       ...(data.kind ? { kind: data.kind } : {}),

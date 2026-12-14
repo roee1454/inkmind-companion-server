@@ -14,7 +14,7 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   waiting_for_artist: 'Say the artist has the details and will get back with an estimate.',
   unknown_artist: 'Say there is no artist by that name at the studio, and ask them to pick from the list.',
   list_artists: 'Ask which artist they would like, from the numbered list below.',
-  ask_artist_return: 'Say the artist is away for a while, and ask if it is fine to book when they are back.',
+  ask_artist_return: 'Say the artist is away and from which date they are free, and ask if that works for them.',
   ask_missing_details: 'Ask only for the missing details, one or two at a time: description, placement on the body, approximate size. Encourage sending inspiration images.',
   suggest_consultation: 'Suggest a consultation meeting first, since this piece needs one.',
   sent_to_artist: 'Say the details were passed to the artist, who will get back with a price range and duration.',

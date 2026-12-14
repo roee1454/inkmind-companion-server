@@ -33,13 +33,14 @@ export function requestFacts(input: {
   activeArtists: number;
   slotCheck?: BookingRequestMachineFacts['slotCheck'];
   staffApproval: boolean;
+  /** The chosen artist is away for days (R8). */
+  artistAway?: boolean;
 }): BookingRequestMachineFacts {
   const complete = detailsComplete(input.details);
   return {
     kind: input.kind,
     singleArtist: input.activeArtists === 1,
-    // Artists' time off is not read yet: an away artist is offered like any other until it is.
-    artistAway: false,
+    artistAway: input.artistAway ?? false,
     bigPiece: input.bigPiece,
     detailsComplete: complete,
     vagueAfterFollowUp: input.details.followUpAsked && !complete,

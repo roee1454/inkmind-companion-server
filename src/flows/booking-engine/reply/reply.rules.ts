@@ -72,6 +72,8 @@ export interface ReplyInput {
     missing: string[];
     /** "ראשון–חמישי 10:00–19:00", the artist's days and hours. */
     artistHours: string | null;
+    /** The day an away artist is back (R8), as d.m. */
+    artistBackOn?: string | null;
     /** The artist's estimate, for `send_estimate`. */
     estimate: { priceMin: number; priceMax: number; durationMinutes: number; sessions: number } | null;
     staffRejectionReason: string | null;
@@ -138,7 +140,8 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (effects.has('tell_sent_to_artist')) say('sent_to_artist', r?.artistName ? [`האמן: ${r.artistName}`] : []);
   if (effects.has('ask_missing_details')) say('ask_missing_details', r?.missing.length ? [`חסר: ${r.missing.join(', ')}`] : []);
   if (effects.has('list_artists') && !(d.do === 'ask' && d.kind === 'choose_artist')) say('list_artists');
-  if (effects.has('ask_artist_return_ok')) say('ask_artist_return', r?.artistName ? [`האמן: ${r.artistName}`] : []);
+  if (effects.has('ask_artist_return_ok'))
+    say('ask_artist_return', [...(r?.artistName ? [`האמן: ${r.artistName}`] : []), ...(r?.artistBackOn ? [`פנוי מ־${r.artistBackOn}`] : [])]);
   if (input.slot && input.slot.check !== 'ok') {
     const facts = input.slot.problem ? [PROBLEM_FACT[input.slot.problem]!] : [];
     say(input.slot.check === 'taken' || effects.has('apologize_slot_taken') ? 'slot_taken' : 'slot_invalid', facts);
