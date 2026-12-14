@@ -26,8 +26,9 @@ export interface TimerJob {
   at: string;
 }
 
+// BullMQ refuses a custom job id with ':' in it.
 export const timerJobId = (j: Pick<TimerJob, 'entity' | 'id' | 'event' | 'version' | 'at'>) =>
-  `${j.entity}:${j.id}:${j.event}:${j.version}:${new Date(j.at).getTime()}`;
+  `${j.entity}-${j.id}-${j.event}-${j.version}-${new Date(j.at).getTime()}`;
 
 export interface TimerSettings {
   holdHours: number;

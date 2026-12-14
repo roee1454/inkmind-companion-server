@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { AppointmentWriter, type AppointmentChanges } from '../../domain/appointments/appointment-writer.service.js';
 import {
   appointmentMachineState,
@@ -63,6 +63,8 @@ const RECEIPT_MESSAGE = /^\/v1\/messages\/([^/]+)\/media$/;
 
 @Injectable()
 export class BookingEngineService {
+  private readonly logger = new Logger(BookingEngineService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
@@ -94,10 +96,20 @@ export class BookingEngineService {
         if (!(error instanceof MachineConflictError) || attempt >= CONFLICT_ATTEMPTS) throw error;
       }
     }
-    await this.timers.afterCommit(steps);
-    await this.notifier.afterCommit(steps);
-    await this.offers.tellAfterCommit(steps);
+    // The change is committed: a failure in what follows is logged, so it neither hides the committed result from
+    // the caller (the customer's reply) nor stops the next effect.
+    await this.afterCommit('timers', () => this.timers.afterCommit(steps));
+    await this.afterCommit('notifier', () => this.notifier.afterCommit(steps));
+    await this.afterCommit('offers', () => this.offers.tellAfterCommit(steps));
     return { result, steps };
+  }
+
+  private async afterCommit(what: string, run: () => Promise<void>): Promise<void> {
+    try {
+      await run();
+    } catch (error) {
+      this.logger.error(`after-commit ${what} failed`, error);
+    }
   }
 
   /** A customer's new booking request, in choosing_kind. */

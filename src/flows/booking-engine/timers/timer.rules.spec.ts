@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { holdDeadline, pausedIntervals, quietTimerDue, timersFor, type TimerContext } from './timer.rules.js';
+import { holdDeadline, pausedIntervals, quietTimerDue, timerJobId, timersFor, type TimerContext } from './timer.rules.js';
 
 const H = 3_600_000;
 const now = new Date('2027-01-04T08:00:00Z');
@@ -101,5 +101,13 @@ describe('timers', () => {
     const job = { scheduledAt: now.toISOString(), at: new Date(now.getTime() + 24 * H).toISOString() };
     expect(quietTimerDue(job, null)).toEqual(new Date(job.at));
     expect(quietTimerDue(job, new Date(now.getTime() + 5 * H))).toEqual(new Date(now.getTime() + 29 * H));
+  });
+});
+
+describe('timerJobId', () => {
+  it('has no colon, which BullMQ refuses in a custom job id', () => {
+    const id = timerJobId({ entity: 'booking_requests', id: 'abc', event: 'hold_expired', version: 3, at: '2026-12-14T18:00:00.000Z' });
+    expect(id).not.toContain(':');
+    expect(id).toBe('booking_requests-abc-hold_expired-3-1797271200000');
   });
 });
