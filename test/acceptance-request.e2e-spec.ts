@@ -87,7 +87,10 @@ describe('Acceptance: general and booking request (e2e)', () => {
     it('X8: asking for a person hands over even in the middle of a question', async () => {
       const c = await atChoosingSlot();
       await c.says('אפשר לדבר עם בן אדם?', { intent: 'wants_human' });
-      expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).control).toBe('staff');
+      const row = await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } });
+      expect(row.control).toBe('staff');
+      // The app lists a handed-over conversation by its status and reason.
+      expect(row).toMatchObject({ status: 'escalated', isStaffCalled: true, staffCallReason: 'customer_asked_for_human' });
     });
 
     it('X9: two unsure readings in a row hand the conversation to staff', async () => {
@@ -163,13 +166,13 @@ describe('Acceptance: general and booking request (e2e)', () => {
       expect((await c.request())!.state).toBe('choosing_artist');
     });
 
-    it('R6, R7: three artists come as a numbered list with portfolio links, and "2" picks the second', async () => {
+    it('R6, R7: three artists are named in a sentence with portfolio links (no numbered list), and "2" picks the second', async () => {
       await t.prisma.staff.update({ where: { id: owner.staff.id }, data: { portfolioUrl: 'https://ig.example/roy' } });
       await addArtist(t, 'מיה', { portfolioUrl: 'https://ig.example/mia' });
       await addArtist(t, 'נועם', { portfolioUrl: 'https://ig.example/noam' });
       const c = await customer(t);
       const { reply } = await c.says('ייעוץ', { intent: 'book', kind: 'consultation' });
-      expect(reply).toMatch(/1\..*\n2\..*\n3\./s);
+      expect(reply).not.toMatch(/^\d\./mu);
       expect(reply).toContain('https://ig.example/mia');
       const second = (await c.question())!.options[1]!;
       await c.says('2');
@@ -181,7 +184,8 @@ describe('Acceptance: general and booking request (e2e)', () => {
       const c = await customer(t);
       await c.says('ייעוץ', { intent: 'book', kind: 'consultation' });
       const { reply } = await c.says('אני רוצה את דוד', { intent: 'choose_artist', artist: 'דוד' });
-      expect(reply).toMatch(/1\..*\n2\./s);
+      expect(reply).not.toMatch(/^\d\./mu);
+      expect(reply).toContain('מיה');
       expect((await c.request())!.state).toBe('choosing_artist');
     });
 
@@ -216,7 +220,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
       expect(reply).toContain('15:00');
     });
 
-    it('R23: a taken slot offers the nearest ones, the same day first, as a numbered list', async () => {
+    it('R23: a taken slot offers the nearest ones, the same day first, named in a sentence', async () => {
       const other = await makeCustomer(t);
       const slot = tenDaysAt(13);
       await makeAppointment(t, other.id, { staffId: owner.staff.id, startTime: slot.start, durationMinutes: 120, status: 'confirmed' });
@@ -226,7 +230,8 @@ describe('Acceptance: general and booking request (e2e)', () => {
       expect(q.kind).toBe('choose_slot');
       expect(q.options).toHaveLength(3);
       expect(new Date(q.options[0]!.value).getDate()).toBe(slot.start.getDate());
-      expect(reply).toMatch(/1\..*\n2\..*\n3\./s);
+      expect(reply).not.toMatch(/^\d\./mu);
+      expect(reply).toContain('פנוי');
     });
 
     it('R24: "interested" after three options asks which one and picks none', async () => {

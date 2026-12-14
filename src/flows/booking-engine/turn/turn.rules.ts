@@ -161,11 +161,15 @@ export function decideTurn(input: TurnInput): TurnDecision {
   // Any file while a deposit is open goes to staff as a possible proof (D1, D3); a file never signs the form (H2).
   if (input.media > 0 && input.deposit && OPEN_DEPOSIT.has(input.deposit.state)) return { do: 'proof', depositId: input.deposit.id };
   if (input.media > 0 && input.textless) return { do: 'reply', reply: 'reference_saved' };
+  // A photo with a caption that asks nothing ("הנה תמונת השראה") is a reference too, not something to ask again.
+  if (input.media > 0 && (r.confidence === 'low' || r.intent === 'other' || r.intent === 'greeting')) return { do: 'reply', reply: 'reference_saved' };
   // A bare answer to the open question wins over anything else.
   if (q && input.quick) return answerTo(input, q);
   if (r.intent === 'wants_human') return { do: 'handoff', reason: 'wants_human' };
   if (r.intent === 'medical') return { do: 'handoff', reason: 'medical' };
-  if (r.confidence === 'low' && !['faq', 'question', 'greeting'].includes(r.intent))
+  // Details the customer gave are taken even when the reading is unsure of the intent: asking for them again annoys.
+  const givesDetails = input.focus?.entity === 'booking_request' && input.focus.state === 'collecting_details' && Boolean(dataOf(r).details);
+  if (r.confidence === 'low' && !givesDetails && !['faq', 'question', 'greeting'].includes(r.intent))
     return input.unclearStreak >= 1 ? { do: 'handoff', reason: 'unclear' } : { do: 'reply', reply: 'ask_again' };
   if (q && (pickedOption(input) || saidYes(input) || saidNo(input))) return answerTo(input, q);
   const f0 = input.focus;
@@ -282,10 +286,12 @@ function forRequest(input: TurnInput, id: string, state: BookingRequestMachineSt
     case 'choosing_slot':
       return r.slotText ? { do: 'check_slot', id, text: r.slotText, start: null } : { do: 'reply', reply: 'ask_again' };
     case 'confirming_slot':
-      if (r.intent === 'change_slot' || r.intent === 'propose_slot' || r.slotText) return ev('slot_change_requested', {}, r.slotText ?? undefined);
+      if (r.intent === 'change_slot' || r.intent === 'propose_slot' || r.intent === 'reschedule' || r.slotText)
+        return ev('slot_change_requested', {}, r.slotText ?? undefined);
       return { do: 'ask', kind: 'confirm_slot', targetId: id };
     case 'awaiting_staff':
-      if (r.intent === 'change_slot' || r.intent === 'propose_slot') return ev('slot_change_requested', {}, r.slotText ?? undefined);
+      if (r.intent === 'change_slot' || r.intent === 'propose_slot' || r.intent === 'reschedule' || r.slotText)
+        return ev('slot_change_requested', {}, r.slotText ?? undefined);
       return { do: 'reply', reply: 'still_checking' };
     default:
       return { do: 'reply', reply: 'offer_booking' };

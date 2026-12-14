@@ -599,6 +599,23 @@ await this.tokens.revokeAllForStaff(id);
 
 **Status:** approved (owner, 2026-12-13).
 
+## BC-046: Fixes from the first live test of the new engine
+
+**Problem.** The first live test on dev (2026-12-14, about 40 simulated messages, under a cent) showed the engine talking like a form and missing things: numbered lists, a kind question after "straight to a tattoo", a greeting in every message, a handover the app did not list, one of two questions answered, "noon" answered with morning slots, "same time on Wednesday" asked again, a captioned photo not understood, details asked again.
+
+**Changed.**
+- Choices are said in a sentence the way a person writes them, never as a numbered list (Roee): artists by name with their links, slots as "פנוי יום שלישי 22.12 ב־12:00, 12:30 או 13:00", the customer's appointments by date; the kind and cancel-or-move choices only in the phrased question. An answer in words that names one choice is that choice (`quickAnswer`); a number still works.
+- The interpreter reads "לקבוע תור לקעקוע" / "ישר לקעקוע" as the tattoo and a consultation request as one, so the kind is not asked again.
+- The phraser greets only in the first reply of a conversation.
+- A handover (`bot_escalated`) also sets `status = escalated`, `isStaffCalled` and `staffCallReason` (`customer_asked_for_human`, `consultation_alert`, `unhandled_query`), and a return to the bot clears them, because the app lists and explains handovers by them until the cutover.
+- A message with several questions: every FAQ entry it asks is answered, and a further question with no FAQ entry is said too.
+- A day with a part of the day ("בצהריים", "בבוקר", "בערב") offers that part's free times first; "באותה שעה" means the hour of the request's slot; a waiting request asked to move ("reschedule") moves.
+- A photo with a caption that asks nothing is kept as a reference; details given with an unsure reading are taken, not asked again.
+
+**Touches.** `domain/conversations` (control service, bot question), `flows/booking-engine` (interpret, turn, slots, reply, inbound runner), acceptance tests R6, R7, R9, R23, A12, A17, X8.
+
+**Status:** approved (owner, 2026-12-14).
+
 ## BC-045: A hard ceiling on what the language model costs
 
 **Problem.** A live test once used up all the Anthropic credit and could not be stopped in time. Nothing in the API limits what the model may cost.

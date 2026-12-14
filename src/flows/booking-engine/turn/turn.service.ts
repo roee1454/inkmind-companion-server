@@ -13,7 +13,7 @@ import type { EngineStep } from '../booking-engine.rules.js';
 import { BookingEngineService } from '../booking-engine.service.js';
 import { type Interpretation, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
 import { InterpreterService } from '../interpret/interpreter.service.js';
-import { readSlotWords } from '../slots/slot.rules.js';
+import { preferPartOfDay, readSlotWords, withSameHour } from '../slots/slot.rules.js';
 import { type SlotCheck, SlotService } from '../slots/slot.service.js';
 import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { WaitlistTurns } from '../waitlist/turns.service.js';
@@ -54,6 +54,9 @@ interface Ctx {
  * One customer turn in the new engine: read the message (without the model when it is a bare answer to
  * the open question), decide one action, run it through the machines, store the next question and log it.
  */
+/** The reason the app shows on a handed-over conversation (its staffReasonLabel); asking for a person has none of its own. */
+const HANDOFF_REASON = { wants_human: 'customer_asked_for_human', medical: 'consultation_alert', unclear: 'unhandled_query' } as const;
+
 @Injectable()
 export class TurnService {
   constructor(
@@ -182,7 +185,9 @@ export class TurnService {
       });
       return { next, turnId };
     });
-    const faqAnswer = reading?.faq ? (faqs[reading.faq - 1]?.answer ?? null) : null;
+    const asked = [reading?.faq, ...(reading?.otherFaqs ?? [])].filter((n): n is number => typeof n === 'number');
+    const answers = [...new Set(asked)].map((n) => faqs[n - 1]?.answer).filter((a): a is string => Boolean(a));
+    const faqAnswer = answers.length ? answers.join('\n\n') : null;
     if (decision.do === 'reply' && decision.reply === 'send_proof' && deposit) await this.paidWithoutProof(input.conversationId, conversation.customer.name);
     return { turnId: result.turnId, decision, steps, slot: ctx.slot, question: result.next, faqAnswer, reading };
   }
@@ -217,14 +222,18 @@ export class TurnService {
 
     if (decision.do === 'request_event' && decision.event === 'slot_confirmed' && request.proposedStart) return check(request.proposedStart);
 
-    const text = decision.do === 'check_slot' ? decision.text : decision.do === 'request_event' ? (decision.slotText ?? null) : null;
+    const said = decision.do === 'check_slot' ? decision.text : decision.do === 'request_event' ? (decision.slotText ?? null) : null;
+    const text = said ? withSameHour(said, request.proposedStart) : null;
     const start = decision.do === 'check_slot' && decision.start ? new Date(decision.start) : null;
     if (start) return check(start);
     if (!text) return null;
     const words = readSlotWords(text, ctx.now);
     if (words.kind === 'exact') return check(words.start);
     if (words.kind === 'day' || words.kind === 'choices') {
-      ctx.offered = (await this.slots.freeOnDaysAmong(staffIds, { ...base, dates: words.kind === 'day' ? [words.date] : words.dates })).slice(0, MAX_DAY_OPTIONS);
+      const free = await this.slots.freeOnDaysAmong(staffIds, { ...base, dates: words.kind === 'day' ? [words.date] : words.dates });
+      ctx.offered = preferPartOfDay(free, words.kind === 'day' ? words.timeOfDay : undefined)
+        .slice(0, MAX_DAY_OPTIONS)
+        .sort((a, b) => a.getTime() - b.getTime());
     }
     return null;
   }
@@ -274,7 +283,7 @@ export class TurnService {
         await this.engine.appointment(tx, steps, d.id, d.event, 'customer');
         return null;
       case 'handoff':
-        await this.engine.conversationControl(tx, steps, ctx.conversationId, 'bot_escalated', 'system');
+        await this.engine.conversationControl(tx, steps, ctx.conversationId, 'bot_escalated', 'system', undefined, undefined, HANDOFF_REASON[d.reason]);
         return null;
       case 'ask':
       case 'reply':

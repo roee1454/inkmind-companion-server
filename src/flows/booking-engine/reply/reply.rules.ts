@@ -76,6 +76,10 @@ export interface ReplyInput {
   review?: { studioName: string; googleReviewLink: string | null; easyReviewLink: string | null } | null;
   /** The customer's question, in a few words, when there is no FAQ answer. */
   customerQuestion: string | null;
+  /** A further question of the same message that no FAQ entry answers. */
+  otherQuestion?: string | null;
+  /** The FAQ answer covers the customer's (first) question; unset means it does whenever there is one. */
+  questionAnswered?: boolean;
   texts: BotTexts;
   /** The request after the turn, for the slot confirmation and the facts of the `say` parts. */
   request: {
@@ -141,7 +145,9 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (d.do === 'reply') {
     if (d.reply === 'answer') {
       if (input.faqAnswer) fixed(input.faqAnswer);
-      else say('answer_question', input.customerQuestion ? [`השאלה: ${input.customerQuestion}`] : []);
+      if (!(input.questionAnswered ?? Boolean(input.faqAnswer)))
+        say('answer_question', input.customerQuestion ? [`השאלה: ${input.customerQuestion}`] : []);
+      if (input.otherQuestion) say('answer_question', [`השאלה: ${input.otherQuestion}`]);
     } else say(REPLY_SAY[d.reply], d.reply === 'waitlist_place' && input.waitlist?.place ? [`מקום ברשימה: ${input.waitlist.place}`] : []);
   }
   if (d.do === 'ask') {

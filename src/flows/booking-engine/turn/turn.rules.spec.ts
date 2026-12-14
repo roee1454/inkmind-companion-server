@@ -229,3 +229,25 @@ describe('decideTurn: the waitlist', () => {
     expect(answer(offer, 'לא')).toEqual({ do: 'waitlist_event', id: 'w1', event: 'declined' });
   });
 });
+
+describe('live test findings (2026-12-14)', () => {
+  it('keeps a photo with a caption that asks nothing as a reference', () => {
+    expect(turn(req('awaiting_estimate'), read({ intent: 'other', confidence: 'low' }), { media: 1 })).toEqual({ do: 'reply', reply: 'reference_saved' });
+  });
+  it('moves the slot when a waiting request is asked to move, even when read as reschedule', () => {
+    expect(turn(req('awaiting_staff'), read({ intent: 'reschedule', slotText: 'רביעי באותה שעה' }))).toMatchObject({
+      do: 'request_event',
+      event: 'slot_change_requested',
+      slotText: 'רביעי באותה שעה',
+    });
+  });
+});
+
+describe('details given with an unsure reading', () => {
+  it('takes them instead of asking again', () => {
+    expect(turn(req('collecting_details'), read({ intent: 'other', confidence: 'low', description: 'פרח לוטוס', placement: 'פרק היד', size: 5 }))).toMatchObject({
+      do: 'request_event',
+      event: 'details_given',
+    });
+  });
+});

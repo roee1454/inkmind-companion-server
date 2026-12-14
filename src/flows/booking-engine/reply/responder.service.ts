@@ -53,7 +53,7 @@ export class ResponderService {
   async compose(
     turn: Pick<TurnResult, 'decision' | 'steps' | 'slot' | 'question' | 'faqAnswer' | 'reading'>,
     customerName: string | null,
-    opts: { fixedOnly?: boolean } = {},
+    opts: { fixedOnly?: boolean; firstReply?: boolean } = {},
   ): Promise<ComposedReply> {
     const settings = await this.settings.get();
     const appointment = await this.turnAppointment(turn, settings);
@@ -67,6 +67,8 @@ export class ResponderService {
       question: turn.question,
       faqAnswer: turn.faqAnswer,
       customerQuestion: turn.reading?.question ?? null,
+      otherQuestion: turn.reading?.otherQuestion ?? null,
+      questionAnswered: turn.reading ? Boolean(turn.reading.faq) && Boolean(turn.faqAnswer) : Boolean(turn.faqAnswer),
       texts: botTextsSchema.parse(settings.botTexts),
       request: await this.requestFacts(turn, settings),
       project: await this.projectFacts(turn),
@@ -83,7 +85,7 @@ export class ResponderService {
     const says = parts.filter((p) => p.kind === 'say');
     if (!says.length) return { text: fixed.join('\n\n'), needsStaff: false, ...withTemplate };
 
-    const raw = await this.phrase(buildPhraserInput(parts, customerName));
+    const raw = await this.phrase(buildPhraserInput(parts, customerName, opts.firstReply ?? false));
     const phrased = raw === null ? null : keepStudioEmoji(raw);
     const facts = says.flatMap((p) => p.facts).concat(customerName ? [customerName] : []);
     const verdict = phrased === null ? null : guardPhrasing(phrased, facts);

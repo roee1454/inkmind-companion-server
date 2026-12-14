@@ -1,11 +1,12 @@
 import { resolveHebrewDateExpression } from '../../../domain/booking-requests/datetime/date-resolution-engine.rules.js';
+import type { TimeOfDay } from '../../../domain/booking-requests/datetime/time-extraction.rules.js';
 
 // The code's side of choosing a slot (docs/bot-spec/01-booking-request.md, state 5). Local dates are
 // studio dates: the process runs in the studio timezone.
 
 export type SlotWords =
   | { kind: 'exact'; start: Date }
-  | { kind: 'day'; date: string }
+  | { kind: 'day'; date: string; timeOfDay?: TimeOfDay }
   | { kind: 'choices'; dates: string[] }
   | { kind: 'unknown' };
 
@@ -13,7 +14,7 @@ export type SlotWords =
 export function readSlotWords(text: string, now: Date): SlotWords {
   const r = resolveHebrewDateExpression(text, now);
   if (r.status === 'resolved') {
-    if (!r.timeSlot) return { kind: 'day', date: r.date };
+    if (!r.timeSlot) return { kind: 'day', date: r.date, ...(r.timeOfDay ? { timeOfDay: r.timeOfDay } : {}) };
     const [y, m, d] = r.date.split('-').map(Number);
     const [hh, mm] = r.timeSlot.split(':').map(Number);
     return { kind: 'exact', start: new Date(y, m - 1, d, hh, mm) };
@@ -64,3 +65,33 @@ export function nearestAlternatives(requested: Date, free: Date[], n = 3): Date[
 /** Whether two stretches of time, each a start and minutes, share any minute. */
 export const overlaps = (a: Date, aMin: number, b: Date, bMin: number): boolean =>
   a.getTime() < b.getTime() + bMin * 60_000 && b.getTime() < a.getTime() + aMin * 60_000;
+
+/** The hours each part of the day covers ("בצהריים" is 12 to 15), as [from, to) local hours. */
+const PART_OF_DAY: Record<TimeOfDay, [number, number]> = {
+  morning: [6, 12],
+  noon: [12, 15],
+  afternoon: [15, 18],
+  evening: [18, 22],
+  night: [22, 24],
+};
+
+/** Free slots in the part of the day the customer named first, then the rest by closeness to it. */
+export function preferPartOfDay(slots: readonly Date[], part: TimeOfDay | undefined): Date[] {
+  if (!part) return [...slots];
+  const [from, to] = PART_OF_DAY[part];
+  const distance = (d: Date) => {
+    const h = d.getHours() + d.getMinutes() / 60;
+    return h < from ? from - h : h >= to ? h - to + 0.01 : 0;
+  };
+  return [...slots].sort((a, b) => distance(a) - distance(b) || a.getTime() - b.getTime());
+}
+
+const SAME_HOUR = /(?:ב?אותה\s+(?:שעה|השעה)|באותו\s+זמן|same\s+time)/u;
+
+/** "Wednesday at the same time": the hour of the slot the request had, written out so the words resolve to it. */
+export function withSameHour(text: string, previous: Date | null): string {
+  if (!previous || !SAME_HOUR.test(text)) return text;
+  const hh = String(previous.getHours()).padStart(2, '0');
+  const mm = String(previous.getMinutes()).padStart(2, '0');
+  return `${text.replace(SAME_HOUR, ' ').trim()} ב-${hh}:${mm}`;
+}

@@ -123,8 +123,8 @@ export class BookingEngineService {
     return this.offers.move(tx, steps, id, event, actor, slot, offeredAppointmentId);
   }
 
-  async conversationControl(tx: Tx, steps: EngineStep[], conversationId: string, event: ControlMachineEvent, actor: MachineActor, pausedUntil?: Date, actorId?: string) {
-    const r = await this.control.move(tx, conversationId, event, actor, pausedUntil, actorId);
+  async conversationControl(tx: Tx, steps: EngineStep[], conversationId: string, event: ControlMachineEvent, actor: MachineActor, pausedUntil?: Date, actorId?: string, reason?: string) {
+    const r = await this.control.move(tx, conversationId, event, actor, pausedUntil, actorId, reason);
     this.record(steps, 'conversations', conversationId, event, r);
     return r;
   }

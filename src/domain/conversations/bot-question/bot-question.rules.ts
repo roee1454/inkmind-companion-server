@@ -68,11 +68,26 @@ export function quickAnswer(question: BotQuestion | null, text: string): QuickAn
     .replace(/^(?:אפשרות|מספר|את|ב)\s*/u, '')
     .trim();
   if (question.options.length) {
-    const n = /^\d$/u.test(t) ? Number(t) : ORDINALS[t];
+    const n = /^\d$/u.test(t) ? Number(t) : (ORDINALS[t] ?? byLabel(question.options, t));
     if (n === undefined || n < 1 || n > question.options.length) return null;
     return { kind: 'option', value: question.options[n - 1]!.value, index: n };
   }
   if (YES.has(t)) return { kind: 'yes' };
   if (NO.has(t)) return { kind: 'no' };
   return null;
+}
+
+/**
+ * The choice an answer names in words ("ישר לקעקוע", "12:30", "רואי"): the one option whose label holds the
+ * answer, or whose label the answer holds. Two matches is no answer; the interpreter reads it then.
+ */
+function byLabel(options: BotQuestion['options'], t: string): number | undefined {
+  if (t.length < 3) return undefined;
+  const norm = (s: string) => s.toLowerCase().replace(/[־-]/gu, ' ').replace(/\s+/gu, ' ').trim();
+  const answer = norm(t);
+  const hits = options.flatMap((o, i) => {
+    const label = norm(o.label.replace(/:\s+https?:\/\/\S+$/u, ''));
+    return label.includes(answer) || answer.includes(label) ? [i + 1] : [];
+  });
+  return hits.length === 1 ? hits[0] : undefined;
 }

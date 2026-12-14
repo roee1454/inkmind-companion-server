@@ -59,7 +59,7 @@ export class EngineTurnRunner {
     const lastBot = [...recent].reverse().find((m) => m.direction === 'outbound' && m.senderType === 'ai_bot')?.body ?? null;
 
     const turn = await this.turns.handle({ conversationId, messageId: pending.lastId, text: pending.text, lastBotMessage: lastBot, now, mediaIds: pending.mediaIds });
-    const reply = await this.responder.compose(turn, conversation.customer.name || null);
+    const reply = await this.responder.compose(turn, conversation.customer.name || null, { firstReply: lastBot === null });
     const handedOff = turn.decision.do === 'handoff' || reply.needsStaff;
     // X7: a blocked text goes out as the fallback, and the conversation goes to staff.
     if (reply.needsStaff && turn.decision.do !== 'handoff')

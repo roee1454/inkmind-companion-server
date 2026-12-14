@@ -22,8 +22,46 @@ export function slotVars(start: Date): { weekday: string; date: string; time: st
   };
 }
 
-/** The numbered list of an open question, rendered by code so the numbers always match `botQuestion`. */
+/** "א, ב או ג": Hebrew joins the last item with "או". */
+export function orList(items: readonly string[]): string {
+  if (items.length <= 1) return items[0] ?? '';
+  return `${items.slice(0, -1).join(', ')} או ${items[items.length - 1]}`;
+}
+
+/**
+ * The choices of an open question, said in a sentence the way a person writes them, never as a numbered
+ * list (Roee, 2026-12-14). Rendered by code so every choice in `botQuestion` is named; the customer answers
+ * in words (or still by number) and `quickAnswer` reads it. Choices the phrased text already names
+ * (consultation or tattoo, cancel or move) are not repeated.
+ */
 export function renderOptions(q: BotQuestion | null): string | null {
   if (!q?.options.length) return null;
-  return q.options.map((o, i) => `${i + 1}. ${o.label}`).join('\n');
+  switch (q.kind) {
+    case 'choose_kind':
+    case 'cancel_or_move':
+      return null;
+    case 'choose_artist': {
+      const people = q.options.filter((o) => o.value !== 'any').map((o) => o.label);
+      const any = q.options.some((o) => o.value === 'any');
+      return `${people.length > 1 ? `האמנים שלנו: ${orList(people)}` : people[0] ?? ''}${any && people.length > 1 ? '. ואם לא משנה לך, נקבע אצל מי שפנוי.' : ''}`;
+    }
+    case 'choose_slot':
+      return slotSentence(q.options.map((o) => o.label));
+    case 'choose_target':
+      return `התורים שלך: ${orList(q.options.map((o) => o.label))}`;
+    default:
+      return orList(q.options.map((o) => o.label));
+  }
+}
+
+/** "יום שלישי 22.12 ב־12:00, 12:30 או 13:00": times of the same day share the day. */
+function slotSentence(labels: readonly string[]): string {
+  const byDay = new Map<string, string[]>();
+  for (const label of labels) {
+    const m = /^(.*) ב־(\d{2}:\d{2})$/u.exec(label);
+    const [day, time] = m ? [m[1]!, m[2]!] : [label, ''];
+    byDay.set(day, [...(byDay.get(day) ?? []), time]);
+  }
+  const days = [...byDay].map(([day, times]) => (times.every(Boolean) ? `${day} ב־${orList(times)}` : day));
+  return days.length === 1 ? `פנוי ${days[0]}` : `פנוי:\n${days.join('\n')}`;
 }

@@ -82,12 +82,13 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(await t.prisma.notification.count()).toBeGreaterThan(0);
     });
 
-    it('A17: with two future appointments, "I need to cancel" asks which, as a numbered list, and cancels nothing', async () => {
+    it('A17: with two future appointments, "I need to cancel" asks which (named, not numbered) and cancels nothing', async () => {
       const c = await confirmedIn(5 * 24);
       await makeAppointment(t, c.customer.id, { staffId: owner.staff.id, startTime: inDays(12), durationMinutes: 120, status: 'confirmed' });
       const { reply } = await c.says('אני צריך לבטל', { intent: 'cancel' });
       expect((await c.question())!.kind).toBe('choose_target');
-      expect(reply).toMatch(/1\..*\n2\./s);
+      expect(reply).not.toMatch(/^\d\./mu);
+      expect(reply).toContain('התורים שלך');
       expect(await t.prisma.appointment.count({ where: { status: 'cancelled' } })).toBe(0);
     });
 
@@ -254,7 +255,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       const c = await confirmedIn(5 * 24);
       const { reply } = await c.says('לא אוכל להגיע', { intent: 'cant_come' }, { phrased: 'מבין. לבטל או לקבוע מועד אחר?' });
       expect((await c.question())!.kind).toBe('cancel_or_move');
-      expect(reply).toMatch(/1\..*\n2\./s);
+      expect(reply).not.toMatch(/^\d\./mu);
       await c.says('2');
       expect(await c.question()).toMatchObject({ kind: 'confirm_cancel', purpose: 'reschedule' });
       expect((await t.prisma.appointment.findUniqueOrThrow({ where: { id: c.appointment.id } })).status).toBe('confirmed');

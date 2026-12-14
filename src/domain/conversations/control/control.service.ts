@@ -21,7 +21,11 @@ export class ConversationControlService {
     return level;
   }
 
-  async move(tx: Tx, conversationId: string, event: ControlMachineEvent, actor: MachineActor, pausedUntil?: Date, actorId?: string) {
+  /**
+   * `reason` is why the bot handed over (`staffCallReason`). The app still lists and explains a handover by the old
+   * `status` and `staffCallReason`, so a move keeps them in step until the cutover removes them.
+   */
+  async move(tx: Tx, conversationId: string, event: ControlMachineEvent, actor: MachineActor, pausedUntil?: Date, actorId?: string, reason?: string) {
     const row = await tx.conversation.findUniqueOrThrow({ where: { id: conversationId }, select: { id: true, control: true } });
     return runMachine(tx, {
       def: controlMachine,
@@ -35,9 +39,16 @@ export class ConversationControlService {
         (
           await tx.conversation.updateMany({
             where: { id: conversationId, control: row.control },
-            data: { control: to, pausedUntil: to === 'paused' ? (pausedUntil ?? null) : null },
+            data: { control: to, pausedUntil: to === 'paused' ? (pausedUntil ?? null) : null, ...legacyStatus(event, to, reason) },
           })
         ).count === 1,
     });
   }
+}
+
+function legacyStatus(event: ControlMachineEvent, to: string, reason?: string) {
+  if (event === 'bot_escalated') return { status: 'escalated' as const, isStaffCalled: true, staffCallReason: reason ?? 'unhandled_query' };
+  if (to === 'staff') return { status: 'staff_handling' as const };
+  if (to === 'bot') return { status: 'bot_active' as const, isStaffCalled: false, staffCallReason: null };
+  return {};
 }

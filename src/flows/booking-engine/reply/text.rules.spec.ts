@@ -9,10 +9,19 @@ describe('studio texts', () => {
   it('reads a slot in studio time', () => {
     expect(slotVars(new Date(2026, 11, 22, 9, 5))).toEqual({ weekday: 'שלישי', date: '22.12', time: '09:05' });
   });
-  it('numbers the options as stored', () => {
+  it('says the choices in a sentence, never as a numbered list', () => {
+    const askedAt = '2026-12-14T10:00:00.000Z';
     expect(
-      renderOptions({ kind: 'choose_artist', target: null, options: [{ label: 'רואי', value: 's1' }, { label: 'מאיה', value: 's2' }], askedAt: '2026-12-14T10:00:00.000Z' }),
-    ).toBe('1. רואי\n2. מאיה');
+      renderOptions({
+        kind: 'choose_artist',
+        target: null,
+        options: [{ label: 'רואי', value: 's1' }, { label: 'מאיה', value: 's2' }, { label: 'לא משנה לי', value: 'any' }],
+        askedAt,
+      }),
+    ).toBe('האמנים שלנו: רואי או מאיה. ואם לא משנה לך, נקבע אצל מי שפנוי.');
+    const slots = ['יום שלישי 22.12 ב־12:00', 'יום שלישי 22.12 ב־12:30', 'יום שלישי 22.12 ב־13:00'].map((label) => ({ label, value: label }));
+    expect(renderOptions({ kind: 'choose_slot', target: null, options: slots, askedAt })).toBe('פנוי יום שלישי 22.12 ב־12:00, 12:30 או 13:00');
+    expect(renderOptions({ kind: 'choose_kind', target: null, options: [{ label: 'פגישת ייעוץ', value: 'consultation' }], askedAt })).toBeNull();
     expect(renderOptions(null)).toBeNull();
   });
 });

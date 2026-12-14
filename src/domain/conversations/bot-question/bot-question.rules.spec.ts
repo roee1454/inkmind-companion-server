@@ -47,3 +47,43 @@ describe('quickAnswer', () => {
     expect(quickAnswer(null, '2')).toBeNull();
   });
 });
+
+describe('quickAnswer in words', () => {
+  const askedAt = '2026-12-14T10:00:00.000Z';
+  const kind: BotQuestion = {
+    kind: 'choose_kind',
+    target: null,
+    options: [
+      { label: 'פגישת ייעוץ', value: 'consultation' },
+      { label: 'ישר לקעקוע', value: 'session' },
+    ],
+    askedAt,
+  };
+  const artist: BotQuestion = {
+    kind: 'choose_artist',
+    target: null,
+    options: [
+      { label: 'רואי: https://instagram.com/roee', value: 's1' },
+      { label: 'מאיה', value: 's2' },
+      { label: 'לא משנה לי', value: 'any' },
+    ],
+    askedAt,
+  };
+  const slots: BotQuestion = {
+    kind: 'choose_slot',
+    target: null,
+    options: ['12:00', '12:30'].map((t) => ({ label: `יום שלישי 22.12 ב־${t}`, value: t })),
+    askedAt,
+  };
+  it('reads the choice the answer names', () => {
+    expect(quickAnswer(kind, 'ישר לקעקוע')).toMatchObject({ value: 'session' });
+    expect(quickAnswer(kind, 'ייעוץ')).toMatchObject({ value: 'consultation' });
+    expect(quickAnswer(artist, 'רואי')).toMatchObject({ value: 's1' });
+    expect(quickAnswer(artist, 'לא משנה לי')).toMatchObject({ value: 'any' });
+    expect(quickAnswer(slots, '12:30')).toMatchObject({ value: '12:30' });
+  });
+  it('leaves short or unclear words to the interpreter', () => {
+    expect(quickAnswer(artist, 'לא')).toBeNull();
+    expect(quickAnswer(slots, 'יום שלישי')).toBeNull();
+  });
+});

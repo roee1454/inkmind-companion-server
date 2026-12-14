@@ -13,13 +13,13 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   still_checking: 'Say the team is still checking the slot and you will update them soon.',
   waiting_for_artist: 'Say the artist has the details and will get back with an estimate.',
   unknown_artist: 'Say there is no artist by that name at the studio, and ask them to pick from the list.',
-  list_artists: 'Ask which artist they would like, from the numbered list below.',
+  list_artists: 'Ask which artist they would like; the code names the artists right after your text.',
   ask_artist_return: 'Say the artist is away and from which date they are free, and ask if that works for them.',
   ask_missing_details: 'Ask only for the missing details, one or two at a time: description, placement on the body, approximate size. Encourage sending inspiration images.',
   suggest_consultation: 'Suggest a consultation meeting first, since this piece needs one.',
   sent_to_artist: 'Say the details were passed to the artist, who will get back with a price range and duration.',
   ask_slot: 'Say on which days and hours the artist works, and ask when suits them.',
-  offer_day_slots: 'Say these are the free times on the day they asked for, and ask them to pick a number.',
+  offer_day_slots: 'Ask which of the free times on the day they asked for suits them; the code names the times right after your text.',
   slot_taken:
     'Apologise that the time is taken, offer the closest free times listed below, and ask if one suits them or if other times work. If a fact says so, add that they can also join the waiting list for the time they asked for.',
   slot_invalid: 'Explain briefly why that time cannot be booked, and ask for another time.',
@@ -27,7 +27,7 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   request_cancelled: 'Confirm the booking request is closed, and say they are welcome back any time.',
   confirm_cancel: 'Ask them to confirm they want to cancel the appointment (yes or no).',
   confirm_reschedule: 'Ask them to confirm they want to move the appointment to another time (yes or no).',
-  choose_target: 'Ask which of their appointments they mean, by number from the list below.',
+  choose_target: 'Ask which of their appointments they mean; the code names them right after your text.',
   cancel_kept: 'Say the appointment stays as it is.',
   appointment_cancelled: 'Confirm the appointment was cancelled.',
   cancel_needs_staff: 'Say it is close to the appointment, so the team will get back to them about it.',
@@ -41,7 +41,7 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   remind_to_sign: 'Remind them that to keep the slot they still need to fill in the health form; the link is below.',
   sign_form_first: 'Say kindly that to go on with the booking they first need to fill in the health form (link below), and that after that you can help with anything.',
   form_not_received: 'Say the signed form has not reached the studio yet, and ask them to fill it in through the link below.',
-  cancel_or_move: 'Say you understand, and ask whether to cancel the appointment or find another time, by number from the list below.',
+  cancel_or_move: 'Say you understand, and ask whether to cancel the appointment or find another time.',
   offer_next_session:
     'Greet them by name as a returning customer, mention their open project with the artist, and ask whether to book its next session (yes or no).',
   offer_next_session_healed:
@@ -60,18 +60,20 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   form_in_review: 'Thank them for filling in the health form, and say the team will look at it and get back to them. Give no medical opinion.',
   reference_saved: 'Thank them for the picture and say it is saved with their request for the artist.',
   nudge: 'Gently remind them the bot is waiting for their answer to continue the booking, with no pressure.',
-  artist_declined: 'Say politely that this artist will not take this piece, and offer to choose another artist from the list below.',
+  artist_declined: 'Say politely that this artist will not take this piece, and offer to choose another artist (named right after your text).',
 };
 
 export const PHRASER_SYSTEM_PROMPT = `You write the WhatsApp reply of a tattoo studio to a customer, in natural, warm, short Hebrew (one to three sentences; at most one emoji, and only ✨ or 🖤).
 You are told what to say, in order, with the facts you may use. Say only that.
-Never state a number, date, hour, price, amount, name or promise that is not in the given facts. Never give medical advice. Do not add a numbered list: the code adds it after your text. Write only the message text.`;
+Never state a number, date, hour, price, amount, name or promise that is not in the given facts. Never give medical advice.
+The conversation is already going: do not open with a greeting (היי, שלום) or the customer's name unless told this is the first reply. Write correct Hebrew, like a person on WhatsApp: never a numbered list. Write only the message text.`;
 
-export function buildPhraserInput(parts: readonly ReplyPart[], customerName: string | null): string {
+export function buildPhraserInput(parts: readonly ReplyPart[], customerName: string | null, firstReply = false): string {
   const says = parts.flatMap((p) => (p.kind === 'say' ? [p] : []));
   const lines = says.map((p, i) => `${i + 1}. ${SAY_INSTRUCTIONS[p.what]}${p.facts.length ? `\n   Facts: ${p.facts.join(' | ')}` : ''}`);
-  const later = parts.some((p) => p.kind === 'fixed') ? '\nAfter your text the code adds a fixed studio text or a numbered list; do not repeat it.' : '';
-  return `${customerName ? `Customer's name: ${customerName}\n` : ''}Say, in this order:\n${lines.join('\n')}${later}`;
+  const later = parts.some((p) => p.kind === 'fixed') ? '\nAfter your text the code adds a fixed studio text or the choices; do not repeat them.' : '';
+  const opening = firstReply ? 'This is the first reply of the conversation: greet the customer briefly.\n' : '';
+  return `${customerName ? `Customer's name: ${customerName}\n` : ''}${opening}Say, in this order:\n${lines.join('\n')}${later}`;
 }
 
 /** "ראשון, שני 10:00-19:00; שישי 09:00-14:00", an artist's work hours for the `ask_slot` facts. */

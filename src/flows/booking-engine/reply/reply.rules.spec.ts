@@ -44,7 +44,7 @@ describe('planReply', () => {
     });
     expect(parts).toEqual([
       { kind: 'say', what: 'slot_taken', facts: ['המועד תפוס'] },
-      { kind: 'fixed', text: '1. יום שני 22.12 ב־12:00' },
+      { kind: 'fixed', text: 'פנוי יום שני 22.12 ב־12:00' },
     ]);
   });
 
