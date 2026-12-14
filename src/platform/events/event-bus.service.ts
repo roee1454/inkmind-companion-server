@@ -29,6 +29,13 @@ export interface AppEvents {
     signedAt: Date;
     answers: Record<string, unknown>;
   };
+  /** Who answers the customer changed outside the engine (staff wrote, took or gave back the conversation in the app). */
+  'conversation.control-moved': {
+    conversationId: string;
+    event: string;
+    from: string;
+    to: string;
+  };
   /** Carries the slot because the row may already describe another time (a cancel that also moved it). */
   'appointment.slot-freed': {
     appointmentId: string;

@@ -4,7 +4,7 @@ import { CustomerTeller } from '../src/flows/booking-engine/reply/teller.service
 import type { TimerJob } from '../src/flows/booking-engine/timers/timer.rules.js';
 import { customer, dm, engineStudio } from './helpers/acceptance.js';
 import { inDays } from './helpers/dates.js';
-import { makeAppointment } from './helpers/factories.js';
+import { makeAppointment, makeProject } from './helpers/factories.js';
 import { windowAround } from '../src/domain/waitlist/waitlist.rules.js';
 import { bearer, createTestApp, resetDatabase, type SessionBody, type TestApp } from './helpers/test-app.js';
 
@@ -262,7 +262,19 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
     it.todo('A19: in a joint booking only the one who cancels is cancelled');
     it.todo('A20: the studio cancels: apology and slots; asking to cancel then goes to staff');
     it.todo('A22-A25: review request and next-session offer after completion');
-    it.todo('A26: cancelling the next session keeps the project open, waiting to be booked');
+    it('A26: cancelling the next session keeps the project open, waiting to be booked', async () => {
+      const c = await customer(t);
+      const project = await makeProject(t, c.customer.id, { title: 'דרקון', primaryStaffId: owner.staff.id, stage: 'in_progress', quoteMin: 1500, quoteMax: 2500 });
+      await makeAppointment(t, c.customer.id, { projectId: project.id, staffId: owner.staff.id, kind: 'session', status: 'completed', finalPrice: 1000, startTime: inDays(-20), durationMinutes: 180 });
+      const next = await makeAppointment(t, c.customer.id, { projectId: project.id, staffId: owner.staff.id, kind: 'session', status: 'confirmed', startTime: inDays(6), durationMinutes: 180 });
+      await c.says('תבטל', { intent: 'cancel' });
+      await c.says('כן');
+      expect((await t.prisma.appointment.findUniqueOrThrow({ where: { id: next.id } })).status).toBe('cancelled');
+      expect((await t.prisma.project.findUniqueOrThrow({ where: { id: project.id } })).stage).toBe('in_progress');
+      // Waiting to be booked: the next "I want to book" offers this project's next session (R4).
+      await c.says('רוצה לקבוע', { intent: 'book' });
+      expect((await c.question())!.kind).toBe('next_session');
+    });
     it('A27: after the end, not marked: staff are told, nothing moves by itself', async () => {
       await t.app.get(SettingsService).update({ depositConsultation: null });
       const c = await customer(t);
@@ -657,7 +669,15 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(t.whatsapp.sentText).toEqual([]);
     });
 
-    it.todo('C3: hours of staff silence: a push to staff, never back to the bot by itself');
+    it('C3: hours of staff silence: a push to staff, never back to the bot by itself', async () => {
+      const c = await customer(t);
+      await t.prisma.conversation.update({ where: { id: c.conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() + 3_600_000) } });
+      await t.http().post(`/v1/conversations/${c.conversation.id}/messages`).set(bearer(owner)).send({ body: 'היי, כאן רואי' }).expect(201);
+      const [idle] = t.bookingTimers.of('staff_idle_due');
+      expect(await fire(idle!)).toBe('fired');
+      expect((await conversationOf(c.conversation.id)).control).toBe('staff');
+      expect(await t.prisma.notification.findMany({ where: { title: 'תזכורת: שיחה מחכה' } })).toMatchObject([{ link: `/conversations/${c.conversation.id}` }]);
+    });
     it('C1: a staff member writing in the app takes the conversation', async () => {
       const c = await customer(t);
       await t.prisma.conversation.update({ where: { id: c.conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() + 3_600_000) } });

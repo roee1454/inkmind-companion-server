@@ -7,6 +7,7 @@ import { staffCallDetailsOf } from './staff-attention/staff-attention.rules.js';
 import type { ConversationState } from '../../generated/prisma/enums.js';
 import { recordTransition } from '../../platform/history/history.js';
 import { ConversationControlService } from './control/control.service.js';
+import { EventBus } from '../../platform/events/event-bus.service.js';
 import { EventsService } from '../../platform/events/events.service.js';
 import {
   PrismaService,
@@ -33,6 +34,7 @@ export class ConversationsService {
     private readonly notifications: NotificationsService,
     private readonly events: EventsService,
     private readonly control: ConversationControlService,
+    private readonly bus: EventBus,
   ) {}
 
   /** Deletes the conversation with its messages (the database cascades them), inside the caller's transaction. */
@@ -159,14 +161,17 @@ export class ConversationsService {
   /** Staff answer from here, so no bot turn is waiting: the phase goes with it. */
   /** Staff answer from now on: they wrote to the customer (C1) or took the conversation. */
   async handOffToStaff(conversationId: string, by: 'wrote' | 'took' = 'took', staffId?: string): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
+    const event = by === 'wrote' ? 'staff_wrote' : 'staff_took';
+    const moved = await this.prisma.$transaction(async (tx) => {
       await tx.conversation.update({
         where: { id: conversationId },
         data: { status: 'staff_handling', botTurnPhase: null },
       });
-      await this.control.move(tx, conversationId, by === 'wrote' ? 'staff_wrote' : 'staff_took', 'staff', undefined, staffId);
+      return this.control.move(tx, conversationId, event, 'staff', undefined, staffId);
     });
     this.events.emit({ type: 'conversation.updated', conversationId });
+    // The engine sets its timers from it (C3: staff are reminded while they keep the conversation).
+    if (moved.ok && moved.to !== moved.from) await this.bus.publish('conversation.control-moved', { conversationId, event, from: moved.from, to: moved.to });
   }
 
   async reactivateBot(conversationId: string): Promise<void> {
