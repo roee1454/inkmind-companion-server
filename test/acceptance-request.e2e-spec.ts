@@ -92,7 +92,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
       expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).control).toBe('staff');
     });
 
-    it.todo('X2: the same WhatsApp message twice is handled once (webhook dedupe; covered by the inbound webhook tests)');
+    // X2 (the same WhatsApp message twice is handled once) is the webhook's dedupe, covered by the inbound webhook tests.
     it.todo('X5: a reminder due at 02:00 goes out when the bot is back in the morning');
     it.todo('X10: a message and a timer on the same entity at once: one fails on version and is retried');
   });
@@ -404,7 +404,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
       expect((after.details as { references: string[] }).references).toHaveLength(1);
       expect(reply).toContain('שמרתי');
     });
-    it.todo('R18-R21: estimate replies (covered in booking-engine-cards e2e; slot length and first session only to check)');
+    // R18-R21 (the artist's estimate replies) are in booking-engine-cards.e2e-spec.ts.
     it('R33: five months ahead is beyond the booking horizon: refused, nothing proposed', async () => {
       const c = await atChoosingSlot();
       const far = inDays(150);
@@ -434,7 +434,18 @@ describe('Acceptance: general and booking request (e2e)', () => {
       for (const o of (await c.question())?.options ?? []) expect([5, 6]).not.toContain(new Date(o.value).getDay());
     });
 
-    it.todo('R32: a blocked holiday is refused with alternatives');
+    it('R32: a closed holiday is refused with alternatives on other days', async () => {
+      const slot = tenDaysAt(12);
+      const d = slot.start;
+      await t.prisma.studioClosure.create({ data: { date: new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), reason: 'חג', source: 'hebcal' } });
+      const c = await atChoosingSlot();
+      await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      expect((await c.request())!).toMatchObject({ state: 'choosing_slot', proposedStart: null });
+      const options = (await c.question())?.options ?? [];
+      expect(options.length).toBeGreaterThan(0);
+      for (const o of options) expect(dm(new Date(o.value))).not.toBe(dm(d));
+      expect(t.models.phraserPrompts.at(-1)).toContain('הסטודיו סגור');
+    });
     // R35, R36 (the waitlist from slot choosing) are with the waitlist scenarios in acceptance-appointment.e2e-spec.ts.
     it('R39: the confirmation text has the date, day, time, artist and deposit', async () => {
       await t.app.get(SettingsService).update({ depositConsultation: 200 });
