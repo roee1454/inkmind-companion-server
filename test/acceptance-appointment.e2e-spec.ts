@@ -306,7 +306,36 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
     });
 
     it.todo('C3: hours of staff silence: a push to staff, never back to the bot by itself');
-    it.todo('C5: given back with everything answered, the bot stays silent');
+    it('C1: a staff member writing in the app takes the conversation', async () => {
+      const c = await customer(t);
+      await t.prisma.conversation.update({ where: { id: c.conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() + 3_600_000) } });
+      await t.http().post(`/v1/conversations/${c.conversation.id}/messages`).set(bearer(owner)).send({ body: 'היי, כאן רואי' }).expect(201);
+      expect((await conversationOf(c.conversation.id)).control).toBe('staff');
+    });
+
+    it('C4: given back with the customer unanswered, the bot answers', async () => {
+      const c = await customer(t);
+      await t.prisma.conversation.update({ where: { id: c.conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() + 3_600_000) } });
+      await t.http().post(`/v1/conversations/${c.conversation.id}/take-over`).set(bearer(owner)).expect((r) => expect(r.status).toBeLessThan(300));
+      const { outcome } = await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
+      expect(outcome).toEqual({ ran: false, reason: 'not_bot' });
+      t.models.interpretations.push({ ...(await import('../src/flows/booking-engine/interpret/interpretation.rules.js')).NOT_UNDERSTOOD, confidence: 'high', intent: 'book', kind: 'consultation' });
+      t.models.phrasings.push('בשמחה! מתי נוח לך?');
+      await t.http().post(`/v1/conversations/${c.conversation.id}/resume-bot`).set(bearer(owner)).send({}).expect(200);
+      expect((await conversationOf(c.conversation.id)).control).toBe('bot');
+      expect(sent()).toEqual(['בשמחה! מתי נוח לך?']);
+    });
+
+    it('C5: given back with everything answered, the bot stays silent', async () => {
+      const c = await customer(t);
+      await t.prisma.conversation.update({ where: { id: c.conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() + 3_600_000) } });
+      await c.says('היי', { intent: 'greeting' }, { phrased: 'היי!' });
+      await t.http().post(`/v1/conversations/${c.conversation.id}/messages`).set(bearer(owner)).send({ body: 'כאן רואי, איך אפשר לעזור?' }).expect(201);
+      const before = sent().length;
+      await t.http().post(`/v1/conversations/${c.conversation.id}/resume-bot`).set(bearer(owner)).send({}).expect(200);
+      expect((await conversationOf(c.conversation.id)).control).toBe('bot');
+      expect(sent()).toHaveLength(before);
+    });
     it('C8: at supervised, a reply of studio texts only (the slot confirmation) goes out by itself', async () => {
       await t.app.get(SettingsService).update({ botLevel: 'supervised' });
       const c = await customer(t);

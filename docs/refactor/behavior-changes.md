@@ -603,9 +603,10 @@ await this.tokens.revokeAllForStaff(id);
 **Changed.**
 - `CustomerTeller` says what a fired timer means: the hold reminder (with the hours left and what is missing), the expired hold, the appointment reminder (3 days and 1 day before at 10:00, A10, A11), the request nudge. Under staff control only studio texts go out (C6); off, paused and blocked conversations get nothing.
 - After 24 hours a timer message goes out as an approved Meta utility template (owner's decision, 2026-12-14): `appointment_reminder_3d` and `appointment_reminder_1d` (the lifecycle's, already in use), and new `hold_reminder`, `hold_expired`, `booking_nudge`. Without a template, or when it fails, staff get a notification; the move stands.
+- The conversation's `control` follows staff: writing in the app or taking over moves it to staff (C1), giving back moves it to the bot (`ConversationsService.handOffToStaff` / `handBackToBot`). With `botEngine = machines` a hand-back runs the engine's turn: it answers what the customer left unanswered, else it stays silent (C4, C5).
 - With `botEngine = machines` the lifecycle tick skips its 3-day and 1-day reminders, stalled-conversation nudges, past-confirmed and stale-pending checks, and the state reconciler.
 
-**Touches.** `flows/booking-engine` (`reply/teller.service.ts`, `reply/template.rules.ts`, `timers/timer.rules.ts`), `domain/whatsapp/customer-messenger.service.ts` (`sendTemplate`), `flows/lifecycle/lifecycle.service.ts`. No schema or route change.
+**Touches.** `flows/booking-engine` (`reply/teller.service.ts`, `reply/template.rules.ts`, `timers/timer.rules.ts`), `domain/whatsapp/customer-messenger.service.ts` (`sendTemplate`), `flows/lifecycle/lifecycle.service.ts`, `domain/conversations/conversations.service.ts`, `flows/staff-actions/conversation/actions.service.ts`, `flows/bot/queue/turn-trigger.service.ts`. No schema or route change.
 
 **Status:** approved (owner chose templates, 2026-12-14). The three new templates still need Meta approval.
 

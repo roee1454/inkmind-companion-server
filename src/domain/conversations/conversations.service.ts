@@ -6,6 +6,7 @@ import type { Conversation, Message } from '../../generated/prisma/client.js';
 import { staffCallDetailsOf } from './staff-attention/staff-attention.rules.js';
 import type { ConversationState } from '../../generated/prisma/enums.js';
 import { recordTransition } from '../../platform/history/history.js';
+import { ConversationControlService } from './control/control.service.js';
 import { EventsService } from '../../platform/events/events.service.js';
 import {
   PrismaService,
@@ -31,6 +32,7 @@ export class ConversationsService {
     private readonly storage: ObjectStorage,
     private readonly notifications: NotificationsService,
     private readonly events: EventsService,
+    private readonly control: ConversationControlService,
   ) {}
 
   /** Deletes the conversation with its messages (the database cascades them), inside the caller's transaction. */
@@ -127,14 +129,18 @@ export class ConversationsService {
   }
 
   /** Staff gave the conversation back to the bot: the staff call is over. */
-  async handBackToBot(conversationId: string): Promise<void> {
-    await this.prisma.conversation.update({
-      where: { id: conversationId },
-      data: {
-        status: 'bot_active',
-        isStaffCalled: false,
-        staffCallReason: null,
-      },
+  async handBackToBot(conversationId: string, staffId?: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.conversation.update({
+        where: { id: conversationId },
+        data: {
+          status: 'bot_active',
+          isStaffCalled: false,
+          staffCallReason: null,
+        },
+      });
+      // The new engine's control follows the old status (06-control): given back, the bot may answer again.
+      await this.control.move(tx, conversationId, 'returned_to_bot', 'staff', undefined, staffId);
     });
   }
 
@@ -151,10 +157,14 @@ export class ConversationsService {
   }
 
   /** Staff answer from here, so no bot turn is waiting: the phase goes with it. */
-  async handOffToStaff(conversationId: string): Promise<void> {
-    await this.prisma.conversation.update({
-      where: { id: conversationId },
-      data: { status: 'staff_handling', botTurnPhase: null },
+  /** Staff answer from now on: they wrote to the customer (C1) or took the conversation. */
+  async handOffToStaff(conversationId: string, by: 'wrote' | 'took' = 'took', staffId?: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.conversation.update({
+        where: { id: conversationId },
+        data: { status: 'staff_handling', botTurnPhase: null },
+      });
+      await this.control.move(tx, conversationId, by === 'wrote' ? 'staff_wrote' : 'staff_took', 'staff', undefined, staffId);
     });
     this.events.emit({ type: 'conversation.updated', conversationId });
   }

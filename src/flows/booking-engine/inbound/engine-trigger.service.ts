@@ -26,6 +26,10 @@ export class EngineTurnTrigger implements OnModuleInit {
 
   onModuleInit(): void {
     this.bus.on('message.received', (message) => this.onMessage(message.conversationId));
+    // C4, C5: given back to the bot, it answers what the customer left unanswered, else stays silent.
+    this.bus.on('bot.turn-requested', async ({ conversationId }) => {
+      if ((await this.settings.get()).botEngine === 'machines') await this.runNow(conversationId);
+    });
   }
 
   private async onMessage(conversationId: string): Promise<void> {

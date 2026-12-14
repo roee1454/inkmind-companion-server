@@ -81,10 +81,13 @@ export class BotTurnTrigger implements OnModuleInit {
     force: boolean;
   }): void {
     const { conversationId, customerId, force } = request;
-    void conversationLock
-      .runExclusive(conversationId, () =>
-        this.turns.run(conversationId, customerId, { force }),
-      )
+    void this.settings
+      .get()
+      .then(({ botEngine }) => {
+        // The new engine answers a hand-back itself.
+        if (botEngine === 'machines') return;
+        return conversationLock.runExclusive(conversationId, () => this.turns.run(conversationId, customerId, { force }));
+      })
       .catch((error) => this.logger.error('bot turn on resume failed', error));
   }
 

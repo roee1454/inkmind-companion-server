@@ -113,7 +113,7 @@ export class ConversationActionsService {
       },
       mediaKey,
     );
-    await this.conversations.handOffToStaff(conversation.id);
+    await this.conversations.handOffToStaff(conversation.id, 'wrote', staff.id);
     return this.conversations.toMessageDto(message);
   }
 
@@ -154,7 +154,7 @@ export class ConversationActionsService {
         { senderType: 'staff', senderStaffId: staff.id },
       );
     }
-    await this.conversations.handBackToBot(conversationId);
+    await this.conversations.handBackToBot(conversationId, staff.id);
     if (dto.triggerTurn)
       await this.bus.publish('bot.turn-requested', {
         conversationId: conversation.id,
