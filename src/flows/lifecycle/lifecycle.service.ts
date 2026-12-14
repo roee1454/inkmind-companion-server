@@ -97,7 +97,8 @@ export class LifecycleService {
       plan: options.plan ?? (options.dryRun ? [] : undefined),
     };
     const [policy, { botEngine }] = await Promise.all([this.policy.resolved(), this.settings.get()]);
-    // With the new engine, its own timers remind, nudge, release holds and ask staff to close; these old
+    // With the new engine, its own timers remind, nudge, release holds, ask staff to close and send the
+    // review request and the next-session offer (BC-043); these old
     // checks would do the same twice or cancel its held appointments. Deleted with the old bot (stage 8).
     const old = botEngine === 'legacy';
     const none = Promise.resolve(0);
@@ -115,9 +116,9 @@ export class LifecycleService {
     ] = await Promise.all([
       old ? this.reminders.reminders3Days(now, run) : none,
       old ? this.reminders.reminders1Day(now, run) : none,
-      this.reminders.healingFollowUp(now, run, policy.healingPeriodDays),
+      old ? this.reminders.healingFollowUp(now, run, policy.healingPeriodDays) : none,
       old ? this.appointments.stalledConversations(now, run) : none,
-      this.projects.feedback(now, run, policy),
+      old ? this.projects.feedback(now, run, policy) : none,
       this.projects.consultationFollowups(now, run, policy),
       this.cleanup.stalledProjects(now, run, policy),
       old ? this.appointments.pastConfirmed(now, run) : none,

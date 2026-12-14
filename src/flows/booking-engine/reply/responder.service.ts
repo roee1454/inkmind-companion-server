@@ -8,6 +8,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { generateText } from 'ai';
 import { bookingEstimateSchema, bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { botTextsSchema } from '../../../domain/settings/settings.rules.js';
+import { ProjectPolicyService } from '../../../domain/settings/project-policy/project-policy.service.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { parseWorkHours } from '../../../domain/staff/staff.rules.js';
 import { ModelProvider } from '../../../integrations/anthropic/model-provider.client.js';
@@ -20,7 +21,7 @@ import { planReply, type ReplyInput } from './reply.rules.js';
 
 const PHRASER_TIMEOUT_MS = 10_000;
 /** Appointment effects that send the customer a studio text. */
-const APPOINTMENT_NOTICES = new Set(['send_booking_confirmed', 'send_hold_reminder', 'send_hold_expired', 'send_reminder']);
+const APPOINTMENT_NOTICES = new Set(['send_studio_apology', 'send_booking_confirmed', 'send_hold_reminder', 'send_hold_expired', 'send_reminder']);
 const MISSING_LABEL = { description: 'תיאור', placement: 'מיקום בגוף', size: 'גודל משוער' } as const;
 
 export interface ComposedReply {
@@ -46,6 +47,7 @@ export class ResponderService {
     private readonly timers: TimerScheduler,
     private readonly slots: SlotService,
     private readonly waitlists: WaitlistService,
+    private readonly policy: ProjectPolicyService,
   ) {}
 
   async compose(
@@ -55,7 +57,8 @@ export class ResponderService {
   ): Promise<ComposedReply> {
     const settings = await this.settings.get();
     const appointment = await this.turnAppointment(turn, settings);
-    const template = templateFor(new Set(turn.steps.flatMap((s) => s.effects)), appointment, customerName, new Date());
+    const review = await this.reviewFacts(turn, settings);
+    const template = templateFor(new Set(turn.steps.flatMap((s) => s.effects)), appointment, customerName, new Date(), review);
     const withTemplate = template ? { template } : {};
     const planned = planReply({
       decision: turn.decision,
@@ -68,6 +71,7 @@ export class ResponderService {
       request: await this.requestFacts(turn, settings),
       project: await this.projectFacts(turn),
       resume: await this.resumeFacts(turn),
+      review,
       waitlist: await this.waitlistFacts(turn),
       appointment,
     });
@@ -148,11 +152,20 @@ export class ResponderService {
     };
   }
 
-  /** R4: the open project whose next session the bot offers. */
-  private async projectFacts(turn: Pick<TurnResult, 'decision'>): Promise<ReplyInput['project']> {
+  /** A23: the review links, when a review request is said. */
+  private async reviewFacts(turn: Pick<TurnResult, 'steps'>, settings: Awaited<ReturnType<SettingsService['get']>>): Promise<ReplyInput['review']> {
+    if (!turn.steps.some((s) => s.effects.includes('send_review_request'))) return null;
+    const { easyReviewLink } = await this.policy.resolved();
+    return { studioName: settings.studioName.trim() || 'הסטודיו', googleReviewLink: settings.googleReviewLink?.trim() || null, easyReviewLink };
+  }
+
+  /** R4, A24: the open project whose next session the bot offers. */
+  private async projectFacts(turn: Pick<TurnResult, 'decision' | 'steps'>): Promise<ReplyInput['project']> {
     const d = turn.decision;
-    if (d.do !== 'ask' || d.kind !== 'next_session' || !d.targetId) return null;
-    const p = await this.prisma.project.findUnique({ where: { id: d.targetId }, include: { primaryStaff: { select: { name: true } } } });
+    const healed = turn.steps.find((s) => s.effects.includes('offer_next_session'));
+    const projectId = d.do === 'ask' && d.kind === 'next_session' ? d.targetId : healed ? (await this.prisma.appointment.findUnique({ where: { id: healed.id }, select: { projectId: true } }))?.projectId : null;
+    if (!projectId) return null;
+    const p = await this.prisma.project.findUnique({ where: { id: projectId }, include: { primaryStaff: { select: { name: true } } } });
     return p ? { title: p.title, artistName: p.primaryStaff?.name ?? null } : null;
   }
 

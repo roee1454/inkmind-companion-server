@@ -39,7 +39,7 @@ import {
 import { StaffNotifier } from './staff/notifier.service.js';
 import { WaitlistOffers } from './waitlist/offers.service.js';
 import { TimerScheduler } from './timers/scheduler.service.js';
-import type { TimerJob } from './timers/timer.rules.js';
+import { AFTER_COMPLETION_EVENTS, type TimerJob } from './timers/timer.rules.js';
 
 const statusActor = (actor: MachineActor): StatusActor => (actor === 'timer' ? 'system' : actor === 'customer' ? 'bot' : actor);
 
@@ -125,7 +125,8 @@ export class BookingEngineService {
         await this.bookingRequest(tx, steps, job.id, job.event as BookingRequestMachineEvent, TIMER_FACTS, 'timer');
         return;
       case 'appointments':
-        await this.appointment(tx, steps, job.id, job.event as AppointmentMachineEvent, 'timer');
+        if (AFTER_COMPLETION_EVENTS.includes(job.event)) await this.afterCompletion(tx, steps, job.id, job.event);
+        else await this.appointment(tx, steps, job.id, job.event as AppointmentMachineEvent, 'timer');
         return;
       case 'deposits':
         await this.deposit(tx, steps, job.id, job.event as DepositMachineEvent, 'timer');
@@ -137,6 +138,23 @@ export class BookingEngineService {
         await this.conversationControl(tx, steps, job.id, job.event as ControlMachineEvent, 'timer');
         return;
     }
+  }
+
+  /**
+   * A22-A25: what a completed session says later; nothing moves. The review request only when the session
+   * completed its project; the next session only while the project waits for one and none is booked.
+   */
+  private async afterCompletion(tx: Tx, steps: EngineStep[], id: string, event: string): Promise<void> {
+    const a = await tx.appointment.findUnique({ where: { id }, include: { project: { select: { stage: true } } } });
+    if (!a) return;
+    const say = (effect: string) => steps.push({ entity: 'appointments', id, event, from: 'completed', to: 'completed', effects: [effect] });
+    if (event === 'review_due') {
+      if (a.project.stage === 'completed') say('send_review_request');
+      return;
+    }
+    if (a.project.stage === 'completed' || a.project.stage === 'lost') return;
+    const booked = await tx.appointment.count({ where: { projectId: a.projectId, status: { in: ['pending', 'confirmed'] }, startTime: { gt: a.startTime } } });
+    if (!booked) say('offer_next_session');
   }
 
   /**

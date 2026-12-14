@@ -60,6 +60,26 @@ export class BookingRequestsService {
     });
   }
 
+  /**
+   * A20: the studio cancelled; a new time is offered with what the customer and the artist had settled. It
+   * replaces nothing: the cancelled appointment's deposit stays with staff.
+   */
+  async startAfterStudioCancel(tx: Tx, appointment: { id: string; customerId: string; staffId: string | null; kind: AppointmentKind; projectId: string }, conversationId: string) {
+    const original = await tx.bookingRequest.findUnique({ where: { appointmentId: appointment.id } });
+    return tx.bookingRequest.create({
+      data: {
+        customerId: appointment.customerId,
+        conversationId,
+        state: 'choosing_slot',
+        kind: appointment.kind,
+        staffId: appointment.staffId,
+        details: original?.details ?? undefined,
+        estimate: original?.estimate ?? undefined,
+        projectId: appointment.projectId,
+      },
+    });
+  }
+
   /** A waitlist offer taken with no appointment (W5): a request at confirming the offered slot, like the customer's last one. */
   startAtSlot(
     tx: Tx,

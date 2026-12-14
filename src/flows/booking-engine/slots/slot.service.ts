@@ -84,7 +84,7 @@ export class SlotService {
   }
 
   /** Free starts for a week from the asked day (or from tomorrow), without the soft-held ones, the closest three. */
-  private async alternatives(input: { staffId: string; start: Date; durationMinutes: number; requestId?: string; customerId?: string }, now: Date): Promise<Date[]> {
+  async alternatives(input: { staffId: string; start: Date; durationMinutes: number; requestId?: string; customerId?: string }, now: Date): Promise<Date[]> {
     const tomorrow = startOfTomorrow(now);
     const from = input.start < tomorrow ? tomorrow : input.start;
     return nearestAlternatives(input.start, await this.freeStarts(input, from, 7, now));

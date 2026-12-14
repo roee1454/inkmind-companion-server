@@ -55,6 +55,26 @@ describe('timers', () => {
     expect(timers.filter((x) => x.event === 'reminder_due').map((x) => x.at)).toEqual([new Date(2027, 0, 19, 10, 0)]);
   });
 
+  it('a completed session: a review check after 3 days and the next session at the end of healing; a consultation: nothing (A22-A24)', () => {
+    const start = new Date(2027, 0, 3, 12, 0);
+    const done = new Date(2027, 0, 3, 16, 0);
+    const timers = timersFor(step('appointments', 'confirmed', 'completed'), {
+      ...ctx,
+      healingPeriodDays: 21,
+      appointment: { createdAt: now, startTime: start, durationMinutes: 180, kind: 'session', completedAt: done },
+    });
+    expect(timers.map((x) => [x.event, x.at])).toEqual([
+      ['review_due', new Date(done.getTime() + 72 * H)],
+      ['next_session_due', new Date(start.getTime() + 21 * 24 * H)],
+    ]);
+    const consultation = timersFor(step('appointments', 'confirmed', 'completed'), {
+      ...ctx,
+      healingPeriodDays: 21,
+      appointment: { createdAt: now, startTime: start, durationMinutes: 60, kind: 'consultation', completedAt: done },
+    });
+    expect(consultation).toEqual([]);
+  });
+
   it('a request waiting for the customer is nudged after 24 h and abandoned after 72 h', () => {
     expect(timersFor(step('booking_requests', 'choosing_kind', 'choosing_artist'), ctx).map((x) => x.event)).toEqual(['nudge_due', 'abandon_due']);
     expect(timersFor(step('booking_requests', 'choosing_slot', 'awaiting_staff'), ctx).map((x) => x.event)).toEqual(['staff_reminder_due']);

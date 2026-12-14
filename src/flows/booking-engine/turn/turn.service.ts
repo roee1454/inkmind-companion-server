@@ -26,6 +26,8 @@ const LIVE = ['pending', 'confirmed'] as const;
 const AWAITING_SESSION = ['quoted', 'in_progress'] as const;
 /** At most this many starts of a named day are offered as a numbered list. */
 const MAX_DAY_OPTIONS = 6;
+/** A20: for this many days after the studio cancelled, a customer who does not want another time goes to staff. */
+const STUDIO_CANCEL_DAYS = 14;
 /** R50: an abandoned request is offered again for this many days. */
 const RESUME_DAYS = 30;
 
@@ -132,6 +134,11 @@ export class TurnService {
       formPending: focus?.entity === 'appointment' && (await this.prisma.healthForm.count({ where: { appointmentId: focus.id, state: 'sent' } })) > 0,
       openProject: focus ? null : await this.openProject(conversation.customerId, now),
       abandoned: focus ? null : await this.abandoned(conversation.customerId, now),
+      studioCancelled:
+        focus?.entity === 'booking_request' &&
+        (await this.prisma.appointment.count({
+          where: { customerId: conversation.customerId, status: 'cancelled', cancelledBy: 'studio', updatedAt: { gte: new Date(now.getTime() - STUDIO_CANCEL_DAYS * 86_400_000) } },
+        })) > 0,
       waitlist: waitlist && { id: waitlist.id },
       wanted,
     });

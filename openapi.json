@@ -10176,6 +10176,10 @@
               "appointmentReminder": {
                 "type": "string",
                 "minLength": 1
+              },
+              "studioCancelled": {
+                "type": "string",
+                "minLength": 1
               }
             },
             "required": [
@@ -10186,7 +10190,8 @@
               "bookingConfirmed",
               "holdReminder",
               "holdExpired",
-              "appointmentReminder"
+              "appointmentReminder",
+              "studioCancelled"
             ],
             "additionalProperties": false
           }
@@ -13489,6 +13494,10 @@
                 "minLength": 1
               },
               "appointmentReminder": {
+                "type": "string",
+                "minLength": 1
+              },
+              "studioCancelled": {
                 "type": "string",
                 "minLength": 1
               }

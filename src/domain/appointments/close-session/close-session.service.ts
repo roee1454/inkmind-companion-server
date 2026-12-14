@@ -104,6 +104,8 @@ export class CloseSessionService {
     await this.advance.afterClosedSession(closed, now);
     await this.reconciler.reconcileCustomer(closed.customerId, now);
     this.events.emit({ type: 'appointment.updated', appointmentId });
+    // The new engine hears the completion from here (its deposit, and the timers after the session, BC-043).
+    await this.writer.announceChanged(appointmentId);
     this.events.emit({
       type: 'customer.updated',
       customerId: closed.customerId,

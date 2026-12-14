@@ -21,5 +21,7 @@ export const botTextsSchema = z.object({
   holdReminder: z.string().min(1),
   holdExpired: z.string().min(1),
   appointmentReminder: z.string().min(1),
+  /** The studio cancelled the appointment (A20): an apology, before the nearest free slots. */
+  studioCancelled: z.string().min(1),
 });
 export type BotTexts = z.infer<typeof botTextsSchema>;

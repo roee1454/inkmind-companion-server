@@ -56,7 +56,7 @@ export class SlotTakenListener implements OnModuleInit {
       const { steps } = await this.engine.run((tx, steps) => this.engine.bookingRequest(tx, steps, r.id, 'slot_taken_by_staff', facts, 'system', { proposedStart: null }));
       if (!steps.length) continue;
       const check = await this.slots.check({ staffId: appt.staffId, start: wanted, durationMinutes: minutes, requestId: r.id, customerId: r.customerId });
-      await this.teller.tell(steps, 'staff', r.customerId, { check, wanted });
+      await this.teller.tell(steps, 'staff', r.customerId, { lost: { check, wanted } });
     }
   }
 }

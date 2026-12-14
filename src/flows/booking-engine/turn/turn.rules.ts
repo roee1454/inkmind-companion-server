@@ -105,6 +105,8 @@ export interface TurnInput {
   formPending?: boolean;
   /** A project of the customer that waits for its next session to be booked (R4). */
   openProject?: { id: string } | null;
+  /** The studio cancelled one of the customer's appointments lately: not wanting another time goes to staff (A20). */
+  studioCancelled?: boolean;
   /** The customer's last request, abandoned not long ago, with choices worth keeping (R50). */
   abandoned?: { id: string } | null;
   /** The customer's entry still waiting or offered a slot. */
@@ -178,6 +180,7 @@ export function decideTurn(input: TurnInput): TurnDecision {
   }
 
   const f = input.focus;
+  if (f?.entity === 'booking_request' && r.intent === 'cancel' && input.studioCancelled) return { do: 'handoff', reason: 'wants_human' };
   if (f?.entity === 'booking_request') return forRequest(input, f.id, f.state);
   if ((r.intent === 'cancel' || r.intent === 'reschedule') && input.appointments.length > 1)
     return { do: 'ask', kind: 'choose_target', targetId: null, purpose: r.intent };

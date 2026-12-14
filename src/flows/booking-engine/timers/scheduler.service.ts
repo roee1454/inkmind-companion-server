@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { appointmentMachineState } from '../../../domain/appointments/machine/machine.rules.js';
 import { botSchedule, nextBotTime } from '../../../domain/settings/bot/bot-hours.rules.js';
+import { ProjectPolicyService } from '../../../domain/settings/project-policy/project-policy.service.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { waitlistMachineState } from '../../../domain/waitlist/machine/machine.rules.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
@@ -18,7 +19,7 @@ import {
 } from './timer.rules.js';
 
 /** Timers that write to the customer wait for the bot's hours. */
-const CUSTOMER_MESSAGE_TIMERS = ['hold_reminder_due', 'reminder_due', 'nudge_due'];
+const CUSTOMER_MESSAGE_TIMERS = ['hold_reminder_due', 'reminder_due', 'nudge_due', 'review_due', 'next_session_due'];
 
 /** Sets the timers that committed moves start. Runs after commit, so a rolled-back move sets none. */
 @Injectable()
@@ -29,6 +30,7 @@ export class TimerScheduler {
     private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
     private readonly queue: BookingTimerQueue,
+    private readonly policy: ProjectPolicyService,
   ) {}
 
   async afterCommit(steps: readonly EngineStep[], now = new Date()): Promise<void> {
@@ -116,7 +118,8 @@ export class TimerScheduler {
   private async contextFor(step: EngineStep): Promise<Partial<TimerContext>> {
     if (step.entity === 'appointments') {
       const a = await this.prisma.appointment.findUnique({ where: { id: step.id } });
-      return a ? { appointment: a } : {};
+      if (!a) return {};
+      return step.to === 'completed' ? { appointment: a, healingPeriodDays: (await this.policy.resolved()).healingPeriodDays } : { appointment: a };
     }
     if (step.entity === 'conversations') {
       const c = await this.prisma.conversation.findUnique({ where: { id: step.id }, select: { pausedUntil: true } });

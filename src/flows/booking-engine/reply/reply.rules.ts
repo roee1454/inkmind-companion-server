@@ -53,6 +53,7 @@ export type SayWhat =
   | 'cancel_or_move'
   | 'offer_next_session'
   | 'offer_resume'
+  | 'offer_next_session_healed'
   | 'waitlist_joined'
   | 'waitlist_place'
   | 'waitlist_offer'
@@ -71,6 +72,8 @@ export interface ReplyInput {
   slot: SlotCheck | null;
   question: BotQuestion | null;
   faqAnswer: string | null;
+  /** For a review request (A23): the studio's name and its review links. */
+  review?: { studioName: string; googleReviewLink: string | null; easyReviewLink: string | null } | null;
   /** The customer's question, in a few words, when there is no FAQ answer. */
   customerQuestion: string | null;
   texts: BotTexts;
@@ -162,6 +165,14 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   }
 
   // What the machines did, in the order a customer should hear it.
+  // A20: the studio's apology comes first; the free slots it offers follow as a list.
+  if (input.appointment && effects.has('send_studio_apology')) fixed(fillText(input.texts.studioCancelled, appointmentVars(input.appointment)));
+  if (effects.has('send_review_request') && input.review) fixed(reviewText(input.review));
+  if (effects.has('offer_next_session'))
+    say('offer_next_session_healed', [
+      ...(input.project?.title ? [`הפרויקט: ${input.project.title}`] : []),
+      ...(input.project?.artistName ? [`האמן: ${input.project.artistName}`] : []),
+    ]);
   if (effects.has('send_estimate') && r?.estimate) say('send_estimate', estimateFacts(r.estimate));
   if (effects.has('tell_consultation_needed')) say('consultation_needed');
   if (effects.has('tell_artist_declined')) say('artist_declined');
@@ -201,7 +212,9 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (effects.has('remind_to_sign')) say('remind_to_sign');
   if (effects.has('tell_customer_staff_will_call')) say('form_in_review');
   const a = input.appointment;
-  if (a && effects.has('send_hold_expired')) fixed(fillText(input.texts.holdExpired, appointmentVars(a)));
+  if (a && effects.has('send_studio_apology')) {
+    // Said first, above; nothing is still missing from a cancelled appointment.
+  } else if (a && effects.has('send_hold_expired')) fixed(fillText(input.texts.holdExpired, appointmentVars(a)));
   else if (a && effects.has('send_booking_confirmed')) fixed(fillText(input.texts.bookingConfirmed, appointmentVars(a)));
   else if (a && effects.has('send_reminder')) fixed(fillText(input.texts.appointmentReminder, appointmentVars(a)));
   else if (a) {
@@ -243,6 +256,18 @@ function slotConfirmation(texts: BotTexts, r: NonNullable<ReplyInput['request']>
   };
   const confirmation = fillText(texts.slotConfirmation, vars);
   return r.deposit === null ? confirmation : `${confirmation}\n${fillText(texts.depositNotice, vars)}`;
+}
+
+/** A23: the same words the old lifecycle sent at the end of a project, with the studio's links. */
+function reviewText(r: NonNullable<ReplyInput['review']>): string {
+  return [
+    `תודה רבה שבחרת ב${r.studioName}! 💫`,
+    'נשמח אם תשתף/י אותנו בחוויה ותעזור/י לנו להגיע ללקוחות חדשים.',
+    ...(r.googleReviewLink ? [`לחוות דעת בגוגל: ${r.googleReviewLink}`] : []),
+    ...(r.easyReviewLink ? [`ובאיזי: ${r.easyReviewLink}`] : []),
+    '',
+    'תודה על הזמן והפרגון, מצפים לראות אותך שוב!',
+  ].join('\n');
 }
 
 function appointmentVars(a: NonNullable<ReplyInput['appointment']>): Record<string, string> {

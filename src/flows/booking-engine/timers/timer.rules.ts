@@ -54,7 +54,9 @@ export interface TimerContext {
   settings: TimerSettings;
   schedule: BotSchedule;
   /** For appointment steps: the appointment. */
-  appointment?: { startTime: Date; durationMinutes: number | null; createdAt: Date };
+  appointment?: { startTime: Date; durationMinutes: number | null; createdAt: Date; kind?: string; completedAt?: Date | null };
+  /** The studio's healing period: the next session of a project is offered when it ends (A24). */
+  healingPeriodDays?: number;
   /** For a `resume_hold` effect: the appointment whose hold resumes, and its new deadline. */
   resumedHold?: { appointmentId: string; deadline: Date };
   /** For a move to paused. */
@@ -70,6 +72,10 @@ export interface TimerContext {
 const H = 3_600_000;
 const REMINDER_DAYS_BEFORE = [3, 1];
 const REMINDER_HOUR = 10;
+/** A23: the review request, this many days after the session that completed its project. */
+const REVIEW_AFTER_DAYS = 3;
+/** The engine's own timers on a completed appointment; the machine has no move for them, they only speak. */
+export const AFTER_COMPLETION_EVENTS: readonly string[] = ['review_due', 'next_session_due'];
 const CUSTOMER_WAIT = ['choosing_kind', 'choosing_artist', 'collecting_details', 'choosing_slot', 'confirming_slot'];
 
 export function timersFor(step: StepForTimers, ctx: TimerContext): TimerSpec[] {
@@ -88,6 +94,14 @@ export function timersFor(step: StepForTimers, ctx: TimerContext): TimerSpec[] {
       if (step.event === 'created' && step.to === 'held') {
         for (const h of s.holdReminderHours) out.push(t('hold_reminder_due', new Date(a.createdAt.getTime() + h * H)));
         out.push(t('hold_timer_due', new Date(a.createdAt.getTime() + s.holdHours * H)));
+      }
+      // A22-A25: after a session, a review request (if it completed the project) or the next session at
+      // the end of healing (if not); which one is decided when it fires. Nothing after a consultation.
+      // Both times come from the row, so a second completion notice sets the same timers again.
+      if (entered && step.to === 'completed' && a.kind === 'session') {
+        const done = a.completedAt ?? now;
+        out.push(t('review_due', new Date(done.getTime() + REVIEW_AFTER_DAYS * 24 * H)));
+        if (ctx.healingPeriodDays) out.push(t('next_session_due', new Date(a.startTime.getTime() + ctx.healingPeriodDays * 24 * H)));
       }
       if (entered && step.to === 'confirmed') {
         // A10, A11: three days and one day before, at 10:00 studio time; a reminder already past is not set.

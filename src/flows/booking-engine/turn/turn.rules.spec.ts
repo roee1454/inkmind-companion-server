@@ -208,6 +208,13 @@ describe('decideTurn: back after an abandoned request (R50)', () => {
   });
 });
 
+describe('decideTurn: after the studio cancelled (A20)', () => {
+  it('not wanting another time goes to staff; otherwise the request is cancelled as usual', () => {
+    expect(turn(req('choosing_slot'), read({ intent: 'cancel' }), { studioCancelled: true })).toEqual({ do: 'handoff', reason: 'wants_human' });
+    expect(turn(req('choosing_slot'), read({ intent: 'cancel' }))).not.toMatchObject({ do: 'handoff' });
+  });
+});
+
 describe('decideTurn: the waitlist', () => {
   const wanted = '2026-12-24T11:00:00.000Z';
   it('joins on the wanted slot, tells the place when already in line, and leaves on request', () => {

@@ -44,6 +44,8 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   cancel_or_move: 'Say you understand, and ask whether to cancel the appointment or find another time, by number from the list below.',
   offer_next_session:
     'Greet them by name as a returning customer, mention their open project with the artist, and ask whether to book its next session (yes or no).',
+  offer_next_session_healed:
+    'Ask warmly how the tattoo healed, mention their project with the artist (the facts), and ask whether to book the next session now (yes or no).',
   offer_resume:
     'Welcome them back by name, remind them what they started to book last time (the facts), and ask whether to continue from there (yes) or start over (no).',
   waitlist_joined: 'Say they are on the waiting list for the time in the facts, tell them their place in line, and that you will message them if it frees up.',

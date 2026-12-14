@@ -603,13 +603,14 @@ await this.tokens.revokeAllForStaff(id);
 
 **Problem.** With the new engine on, a cancellation staff make in the app tells the customer nothing, although docs/bot-spec/02 asks for an apology with other times (A20). The messages after an appointment still come from the old lifecycle, which reads the old `Conversation.state` (deleted at the cutover) and differs from the spec: the review request goes three hours after the project ends instead of three days (A23), and the end of healing sends a "how is it healing" check instead of offering the next session (A24, A25).
 
-**Proposed.**
-- A new studio text, `studioCancelled` in `botTexts` (editable in "בוט לקוחות", with a default), with the date, time and artist. When staff cancel in the app, the customer gets it with the nearest free slots of the same artist, and a request opens at choosing the slot. A customer who then asks to cancel goes to staff (A20). The deposit stays with staff (settlement card, as now).
-- The engine sets timers when an appointment is completed: a session that completed its project, a review request after three days (the existing review or 1-10 texts); a session that did not, an offer to book the next session at the end of `healingPeriodDays` unless one is already booked (A24, A25); a consultation, nothing (A22). The old lifecycle feedback and healing check stand down when `botEngine = machines`.
+**Changed.**
+- A new studio text, `studioCancelled` in `botTexts` (editable in "בוט לקוחות", with a default), with the date, time and artist. When staff cancel in the app, the customer gets it with the nearest free slots of the same artist from the next day on, and a request opens at choosing the slot. It is sent like a timer message: after the 24-hour window, staff are told it did not go out (there is no template for it yet). A customer who then asks to cancel goes to staff (A20). The deposit stays with staff (settlement card, as now).
+- The engine sets two timers when a session is completed (in the engine, in the app, or by closing the session, which now announces the change): three days after it, a review request with the studio's links (the old lifecycle's words and its `review_request` template), sent only if the session completed its project (A23); at the end of `healingPeriodDays` from the session, an offer to book the next session (the `next_session` question, template `healing_check_next_session` after 24 hours), sent only while the project is open and nothing is booked (A24, A25). A consultation gets neither (A22). Both wait for bot hours. The 1-10 score first (`nps_then_review`) is not asked by the engine; it sends the review links. The old lifecycle feedback and healing check stand down when `botEngine = machines`.
+- A customer who wants to cancel the request opened after a studio cancellation (within 14 days) goes to staff.
 
-**Touches.** `domain/settings` (bot texts schema and default; the customer-bot settings DTO, so `openapi.json`), `flows/booking-engine` (`staff/app-moves.service.ts`, timers, reply), `flows/lifecycle` (stands down).
+**Touches.** `prisma/schema/studio.prisma` (botTexts default; migration `20261214163533_bot_text_studio_cancelled` adds the text to existing rows), `domain/settings` (bot texts schema, so `openapi.json`), `domain/booking-requests` (`startAfterStudioCancel`), `domain/appointments/close-session` (announces the change), `flows/booking-engine` (`staff/app-moves.service.ts`, timers, reply, turn), `flows/lifecycle` (stands down).
 
-**Status:** proposed.
+**Status:** approved (owner, 2026-12-14).
 
 ## BC-042: The waitlist in the new engine
 

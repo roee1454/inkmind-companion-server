@@ -1,6 +1,6 @@
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { BotQuestionService } from '../../../domain/conversations/bot-question/bot-question.service.js';
-import { readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
+import { type BotQuestion, readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { type ConversationWithCustomer, CustomerMessenger } from '../../../domain/whatsapp/customer-messenger.service.js';
 import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
@@ -11,10 +11,12 @@ import { questionAfter } from '../turn/question.rules.js';
 import { ResponderService } from './responder.service.js';
 import type { TemplateMessage } from './template.rules.js';
 
-/** A slot that stopped being free under the customer (R47): said with its alternatives, and kept for the waitlist. */
-export interface LostSlot {
-  check: SlotCheck;
-  wanted: Date;
+/** What a move outside a customer turn offers next. */
+export interface TellExtra {
+  /** A slot that stopped being free under the customer (R47): said with its alternatives, and kept for the waitlist. */
+  lost?: { check: SlotCheck; wanted: Date };
+  /** Free slots offered as a list (A20). */
+  offered?: Date[];
 }
 
 const isWindowClosed = (error: unknown) =>
@@ -39,12 +41,12 @@ export class CustomerTeller {
     private readonly notifications: NotificationsService,
   ) {}
 
-  async tell(all: readonly EngineStep[], by: 'staff' | 'timer', customer?: string, lost?: LostSlot): Promise<void> {
+  async tell(all: readonly EngineStep[], by: 'staff' | 'timer', customer?: string, extra: TellExtra = {}): Promise<void> {
     // Waitlist offers and endings belong to another customer; `tellWaitlist` says them.
     const steps = all.filter((s) => !isWaitlistNotice(s));
     const customerId = customer ?? (await this.customerOf(steps));
     if (!customerId) return;
-    await this.say(steps, by, customerId, lost);
+    await this.say(steps, by, customerId, extra);
   }
 
   /** A waitlist offer, removal or expiry, to that entry's customer (docs/bot-spec/05); said like a timer message. */
@@ -53,7 +55,7 @@ export class CustomerTeller {
     if (entry) await this.say([step], 'timer', entry.customerId);
   }
 
-  private async say(steps: readonly EngineStep[], by: 'staff' | 'timer', customerId: string, lost?: LostSlot): Promise<void> {
+  private async say(steps: readonly EngineStep[], by: 'staff' | 'timer', customerId: string, { lost, offered }: TellExtra = {}): Promise<void> {
     const conversation = await this.prisma.conversation.findUnique({ where: { customerId }, include: { customer: true } });
     if (!conversation) return;
     const settings = await this.settings.get();
@@ -62,15 +64,16 @@ export class CustomerTeller {
 
     const requestId = steps.find((s) => s.entity === 'booking_requests')?.id ?? null;
     const artists = await this.prisma.staff.findMany({ where: { active: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, portfolioUrl: true } });
-    const question = questionAfter({ do: 'external' }, steps, {
+    const asked = questionAfter({ do: 'external' }, steps, {
       requestId,
       artists,
-      offeredSlots: lost?.check.alternatives ?? [],
+      offeredSlots: lost?.check.alternatives ?? offered ?? [],
       targets: [],
       askedAt: new Date().toISOString(),
       previous: readBotQuestion(conversation.botQuestion),
       wanted: lost?.wanted ?? null,
     });
+    const question = (await this.nextSessionQuestion(steps)) ?? asked;
     const turn = { decision: { do: 'external' as const }, steps: [...steps], slot: lost?.check ?? null, question, faqAnswer: null, reading: null };
     const reply = await this.responder.compose(turn, conversation.customer.name || null, { fixedOnly: by === 'timer' && conversation.control !== 'bot' });
     await this.prisma.$transaction((tx) => this.questions.set(tx, conversation.id, question));
@@ -105,6 +108,14 @@ export class CustomerTeller {
         link: `/conversations/${conversation.id}`,
       })
       .catch(() => null);
+  }
+
+  /** A24: after healing the bot asks whether to book the project's next session; yes or no reads like R4. */
+  private async nextSessionQuestion(steps: readonly EngineStep[]): Promise<BotQuestion | null> {
+    const step = steps.find((s) => s.effects.includes('offer_next_session'));
+    if (!step) return null;
+    const a = await this.prisma.appointment.findUnique({ where: { id: step.id }, select: { projectId: true } });
+    return a ? { kind: 'next_session', target: { entity: 'project', id: a.projectId }, options: [], askedAt: new Date().toISOString() } : null;
   }
 
   private async customerOf(steps: readonly EngineStep[]): Promise<string | null> {

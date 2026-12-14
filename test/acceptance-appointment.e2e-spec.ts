@@ -260,8 +260,74 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect((await t.prisma.appointment.findUniqueOrThrow({ where: { id: c.appointment.id } })).status).toBe('confirmed');
     });
     it.todo('A19: in a joint booking only the one who cancels is cancelled');
-    it.todo('A20: the studio cancels: apology and slots; asking to cancel then goes to staff');
-    it.todo('A22-A25: review request and next-session offer after completion');
+    it('A20: the studio cancels: apology and slots; asking to cancel then goes to staff', async () => {
+      const c = await confirmedIn(5 * 24);
+      const day = c.appointment.startTime;
+      await t.http().patch(`/v1/appointments/${c.appointment.id}`).set(bearer(owner)).send({ status: 'cancelled' }).expect(200);
+      expect(sent().at(-1)).toContain('נאלצנו לבטל');
+      expect(await c.request()).toMatchObject({ state: 'choosing_slot', kind: 'consultation', staffId: owner.staff.id });
+      const q = (await c.question())!;
+      expect(q.kind).toBe('choose_slot');
+      expect(q.options.length).toBeGreaterThan(0);
+      for (const o of q.options) expect(new Date(o.value).getTime()).toBeGreaterThan(day.getTime());
+      await c.says('לא תודה, תבטלו', { intent: 'cancel' }, { phrased: 'מעביר לצוות.' });
+      expect((await conversationOf(c.conversation.id)).control).toBe('staff');
+    });
+
+    describe('after the appointment', () => {
+      const session = async (opts: { completesProject: boolean }) => {
+        const c = await customer(t);
+        const project = await makeProject(t, c.customer.id, { title: 'דרקון', primaryStaffId: owner.staff.id, stage: 'in_progress', quoteMin: 1500, quoteMax: 2500 });
+        const appointment = await makeAppointment(t, c.customer.id, { projectId: project.id, staffId: owner.staff.id, kind: 'session', status: 'confirmed', startTime: new Date(Date.now() - 4 * 3_600_000), durationMinutes: 180 });
+        await t
+          .http()
+          .post(`/v1/appointments/${appointment.id}/close-session`)
+          .set(bearer(owner))
+          .send({ finalPrice: 900, chargeWaived: false, payments: [{ method: 'cash', amount: 900 }], completesProject: opts.completesProject })
+          .expect(200);
+        return { ...c, project, appointment };
+      };
+
+      it('A22: a consultation marked done: accepted with no price, and no review request', async () => {
+        const c = await confirmedIn(-2);
+        await t.http().patch(`/v1/appointments/${c.appointment.id}`).set(bearer(owner)).send({ status: 'completed' }).expect(200);
+        expect(t.bookingTimers.of('review_due')).toHaveLength(0);
+        expect(t.bookingTimers.of('next_session_due')).toHaveLength(0);
+      });
+
+      it('A23: three days after the session that completed the project, a review request', async () => {
+        await t.app.get(SettingsService).update({ googleReviewLink: 'https://g.page/inkmind/review' });
+        await session({ completesProject: true });
+        const [review] = t.bookingTimers.of('review_due');
+        expect(new Date(review!.at).getTime() - Date.now()).toBeGreaterThan(71 * 3_600_000);
+        const before = sent().length;
+        expect(await fire(review!)).toBe('fired');
+        expect(sent()[before]).toContain('https://g.page/inkmind/review');
+        // The next-session timer of a completed project says nothing.
+        expect(await fire(t.bookingTimers.of('next_session_due')[0]!)).toBe('fired');
+        expect(sent()).toHaveLength(before + 1);
+      });
+
+      it('A24: a session that did not complete the project: at the end of healing, the next session is offered', async () => {
+        const c = await session({ completesProject: false });
+        const [offer] = t.bookingTimers.of('next_session_due');
+        t.models.phrasings.push('היי דנה! איך החלים? לקבוע את הסשן הבא של דרקון?');
+        const before = sent().length;
+        expect(await fire(offer!)).toBe('fired');
+        expect(sent()[before]).toContain('הסשן הבא');
+        expect((await c.question())!.kind).toBe('next_session');
+        await c.says('כן', null, { phrased: 'מתי נוח לך?' });
+        expect(await c.request()).toMatchObject({ state: 'choosing_slot', projectId: c.project.id });
+      });
+
+      it('A25: the next session already booked: no offer', async () => {
+        const c = await session({ completesProject: false });
+        await makeAppointment(t, c.customer.id, { projectId: c.project.id, staffId: owner.staff.id, kind: 'session', status: 'confirmed', startTime: inDays(30), durationMinutes: 180 });
+        const before = sent().length;
+        await fire(t.bookingTimers.of('next_session_due')[0]!);
+        expect(sent()).toHaveLength(before);
+      });
+    });
     it('A26: cancelling the next session keeps the project open, waiting to be booked', async () => {
       const c = await customer(t);
       const project = await makeProject(t, c.customer.id, { title: 'דרקון', primaryStaffId: owner.staff.id, stage: 'in_progress', quoteMin: 1500, quoteMax: 2500 });
@@ -577,7 +643,8 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       t.whatsapp.sentText.length = 0;
       await t.http().patch(`/v1/appointments/${other.appointment.id}`).set(bearer(owner)).send({ status: 'cancelled' }).expect(200);
       expect((await entryOf(first.entry.id)).status).toBe('offered');
-      expect(t.whatsapp.sentText.map((m) => m.to)).toEqual([first.customer.phone]);
+      // The offer to the first in line, and the studio's apology to whoever was cancelled (A20).
+      expect(t.whatsapp.sentText.map((m) => m.to).sort()).toEqual([first.customer.phone, other.customer.phone].sort());
     });
 
     it('W6: a refused offer leaves the list and passes to the next one', async () => {
