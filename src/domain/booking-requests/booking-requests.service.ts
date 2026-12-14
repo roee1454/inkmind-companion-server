@@ -26,6 +26,14 @@ export class BookingRequestsService {
     return db.bookingRequest.create({ data: input });
   }
 
+  /** Slots staff are deciding on (awaiting_staff with a soft hold): not offered to other customers. */
+  softHolds(staffId: string, from: Date, to: Date, exceptId?: string) {
+    return this.prisma.bookingRequest.findMany({
+      where: { staffId, softHold: true, state: 'awaiting_staff', proposedStart: { gte: from, lt: to }, id: { not: exceptId } },
+      select: { id: true, proposedStart: true, estimate: true },
+    });
+  }
+
   attachAppointment(tx: Tx, id: string, appointmentId: string) {
     return tx.bookingRequest.update({ where: { id }, data: { appointmentId } });
   }
