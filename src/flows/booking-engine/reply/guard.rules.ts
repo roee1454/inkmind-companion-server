@@ -15,7 +15,7 @@ export function guardPhrasing(text: string, facts: readonly string[]): GuardVerd
 }
 
 /** What goes out instead of a blocked text; the conversation is marked for staff (X7). */
-export const GUARD_FALLBACK = 'אני בודק את זה מול הסטודיו ואחזור אליך בהקדם 🖤';
+export const GUARD_FALLBACK = 'רגע, אני מעביר את זה למישהו מהסטודיו שיחזור אליך פה 🖤';
 
 // The studio's look (Roee, 2026-12-14): customer texts use only ✨, 🖤 and 📍 (📍 next to the address).
 const STUDIO_EMOJI = new Set(['✨', '🖤', '📍']);

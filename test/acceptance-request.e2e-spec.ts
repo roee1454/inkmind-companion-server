@@ -159,6 +159,8 @@ describe('Acceptance: general and booking request (e2e)', () => {
 
     it('X7: a phrased number that is not in the facts is blocked, the fallback goes out, staff get the conversation', async () => {
       const c = await customer(t);
+      // BC-054: a blocked text is phrased once more; blocked twice, the fallback goes out.
+      t.models.phrasings.push('קעקוע קטן עולה 450 ₪');
       const { reply } = await c.says('כמה עולה קעקוע קטן?', { intent: 'question', question: 'מחיר' }, { phrased: 'קעקוע קטן עולה 450 ₪' });
       expect(reply).toBe(GUARD_FALLBACK);
       expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).control).toBe('staff');

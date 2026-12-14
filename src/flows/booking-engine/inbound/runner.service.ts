@@ -86,6 +86,9 @@ export class EngineTurnRunner {
       await this.notifications
         .create({ title: 'לקוח אומר ששילם מקדמה', message: `${conversation.customer.name || 'לקוח'} כתב ששילם, בלי צילום. כדאי לבדוק אם הכסף הגיע.`, type: 'info', link: conversationLink(conversationId) })
         .catch((e: unknown) => this.logger.warn(`payment notice failed: ${String(e)}`));
+    // "I passed it to the team": with nothing open to check it against, staff take the conversation.
+    if (turn.decision.do === 'reply' && turn.decision.reply === 'payment_noted')
+      await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system', undefined, undefined, 'unhandled_query'));
     // X7: a blocked text goes out as the fallback, and the conversation goes to staff.
     if (reply.needsStaff && turn.decision.do !== 'handoff')
       await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system'));

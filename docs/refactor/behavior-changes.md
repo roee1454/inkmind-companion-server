@@ -28,6 +28,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-028 | Reset buttons for test data on the development deployment: `GET /dev-tools`, `POST /dev-tools/reset` (conversations, customers, appointments, projects, payments), `DEV_TOOLS_ENABLED` | routes, env, errors | proposed |
 | BC-029 | Bot rework stages 2b to 4: FAQ in the cached prompt, deterministic rails, group bookings, a cheap model router | bot behavior, `collect_tattoo_info` input | approved |
 | BC-030 | The simulated customers as MCP tools (dev only) | MCP tools | approved |
+| BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
 | BC-052 | Live test, several artists: another artist while confirming or waiting for staff, "the earliest you have", artist names spelled another way | new engine, booking request machine | approved |
 | BC-051 | Live test safety: complaints, minors, hateful designs and other languages go to staff; honest about being a bot; no booking pushed on a cancel with nothing booked; "I paid" noted for staff | new engine (interpreter intents, turn rules, replies) | approved |
@@ -603,6 +604,20 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-054: Fixes from the tone check of BC-053
+
+**Problem.** The tone check on dev (2026-12-15, 42 messages, under 4 cents) found the replies human for a turn or two, then: the guard fallback "אני בודק את זה מול הסטודיו ואחזור אליך בהקדם" word for word six times and the conversation handed to staff, for "20.12", a clear request for Wednesday 12:00 and a tattoo description. Now that the phraser reads the conversation it says back the customer's numbers, which were not in its facts, so X7 blocked them. Also: male forms to women ("תגיד לי", "צודק"), "סיכמתם", every first reply opening "היי <שם> ✨ סבבה", "אמרתי רועי" not read as the artist, and "I passed the payment to the team" without staff taking it.
+
+**Changed.**
+- X7 also allows what the customer wrote in the conversation the phraser read. A blocked text is phrased once more, told what it may not say; blocked again, the fallback goes out as before. The fallback is "רגע, אני מעביר את זה למישהו מהסטודיו שיחזור אליך פה 🖤".
+- The phraser prompt: never guess the customer's gender, also not from the name, no "אתם"; the first reply opens with any short greeting and the name.
+- In choosing the artist, a word of the message that names one artist (exactly or one letter apart) picks him, also when the reading was unsure.
+- "I paid" with nothing open hands the conversation to staff besides notifying them (Roee's "להעביר לצוות").
+
+**Touches.** `flows/booking-engine` (responder, guard, phrasing, turn rules and service, runner); X7 tests script two blocked texts; a retry test.
+
+**Status:** approved (Roee, 2026-12-15: the tone check he asked for).
 
 ## BC-053: A phraser that talks like a person
 

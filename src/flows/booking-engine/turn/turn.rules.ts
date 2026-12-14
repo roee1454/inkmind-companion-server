@@ -127,6 +127,14 @@ export interface TurnInput {
   replaces?: string | null;
   /** The message is written in another language than Hebrew (D9). */
   foreign?: boolean;
+  /** An artist whose name is in the message, when the reading gave none ("אמרתי רועי"). */
+  textArtist?: string | null;
+}
+
+/** The one artist a word of the text names, exactly or one letter apart (G3). */
+export function artistInText(artists: TurnInput['artists'], text: string): string | null {
+  const ids = new Set(text.split(/\s+/u).flatMap((w) => (w.replace(/[^\p{L}]/gu, '').length >= 3 ? [artistByName(artists, w)] : [])).filter((id): id is string => id !== null));
+  return ids.size === 1 ? [...ids][0]! : null;
 }
 
 /** Letters of other scripts than Hebrew, when they are most of a message long enough to tell (D9). */
@@ -230,7 +238,8 @@ export function decideTurn(input: TurnInput): TurnDecision {
   if (r.intent === 'medical') return { do: 'handoff', reason: 'medical' };
   // Details the customer gave are taken even when the reading is unsure of the intent: asking for them again annoys.
   const givesDetails = input.focus?.entity === 'booking_request' && input.focus.state === 'collecting_details' && Boolean(dataOf(r).details);
-  if (r.confidence === 'low' && !givesDetails && !['faq', 'question', 'greeting'].includes(r.intent))
+  const namesArtist = input.focus?.entity === 'booking_request' && input.focus.state === 'choosing_artist' && Boolean(input.textArtist);
+  if (r.confidence === 'low' && !givesDetails && !namesArtist && !['faq', 'question', 'greeting'].includes(r.intent))
     return input.unclearStreak >= 1 ? { do: 'handoff', reason: 'unclear' } : { do: 'reply', reply: 'ask_again' };
   if (q && (pickedOption(input) || saidYes(input) || saidNo(input))) return answerTo(input, q);
   const f0 = input.focus;
@@ -343,6 +352,7 @@ function forRequest(input: TurnInput, id: string, state: BookingRequestMachineSt
     case 'choosing_kind':
       return r.kind ? ev('kind_chosen', withArtist(data, r, input.artists)) : { do: 'ask', kind: 'choose_kind', targetId: id };
     case 'choosing_artist': {
+      if (!r.artist && input.textArtist) return ev('artist_chosen', { artistId: input.textArtist, ...keep });
       if (!r.artist && input.artists.length === 1) {
         if (saidYes(input)) return ev('artist_chosen', { artistId: input.artists[0]!.id, ...keep });
         if (saidNo(input)) return { do: 'handoff', reason: 'unclear' };

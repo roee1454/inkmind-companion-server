@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { quickAnswer } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { type Interpretation, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
-import { decideTurn, type Focus, isForeign, pickFocus, type TurnInput } from './turn.rules.js';
+import { artistInText, decideTurn, type Focus, isForeign, pickFocus, type TurnInput } from './turn.rules.js';
 
 const read = (r: Partial<Interpretation>): Interpretation => ({ ...NOT_UNDERSTOOD, confidence: 'high', ...r });
 const askedAt = '2026-12-14T10:00:00.000Z';
@@ -94,6 +94,12 @@ describe('decideTurn: safety from the live test (BC-051)', () => {
     expect(turn(req('choosing_artist'), read({ intent: 'choose_artist', artist: 'רועי' }), { artists: ours })).toMatchObject({ data: { artistId: 's1' } });
     expect(turn(req('choosing_artist'), read({ intent: 'choose_artist', artist: 'נעם' }), { artists: ours })).toMatchObject({ data: { artistId: 's2' } });
     expect(turn(req('choosing_artist'), read({ intent: 'choose_artist', artist: 'אבי' }), { artists: ours })).toEqual({ do: 'reply', reply: 'unknown_artist' });
+  });
+  it('finds the artist named in the text when the reading gave none', () => {
+    const ours = [{ id: 's1', name: 'רואי חיילי' }, { id: 's2', name: 'מאיה' }];
+    expect(artistInText(ours, 'אמרתי רועי אחי')).toBe('s1');
+    expect(artistInText(ours, 'סבבה תודה')).toBeNull();
+    expect(turn(req('choosing_artist'), NOT_UNDERSTOOD, { artists: ours, textArtist: 's1' })).toMatchObject({ event: 'artist_chosen', data: { artistId: 's1' } });
   });
   it('tells another language from Hebrew', () => {
     expect(isForeign('Hi, I would like to book a tattoo')).toBe(true);

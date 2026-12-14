@@ -96,11 +96,23 @@ export class ResponderService {
     const says = parts.filter((p) => p.kind === 'say');
     if (!says.length) return { text: fixed.join('\n\n'), needsStaff: false, ...withTemplate };
 
-    const raw = await this.phrase(buildPhraserInput(parts, customerName, opts.firstReply ?? false, opts.previous ?? null, opts.history ?? []));
-    const tidy = raw === null ? '' : tidyPhrasing(phrasedReply(raw), opts.firstReply ?? false);
-    const phrased = tidy || null;
-    const facts = says.flatMap((p) => p.facts).concat(customerName ? [customerName] : []);
-    const verdict = phrased === null ? null : guardPhrasing(phrased, facts);
+    // What the customer wrote may be said back ("20.12", "3 ס״מ"): the phraser reads the conversation now (BC-053).
+    const facts = says
+      .flatMap((p) => p.facts)
+      .concat(customerName ? [customerName] : [])
+      .concat((opts.history ?? []).filter((h) => h.from === 'customer').map((h) => h.text));
+    const prompt = buildPhraserInput(parts, customerName, opts.firstReply ?? false, opts.previous ?? null, opts.history ?? []);
+    const attempt = async (input: string) => {
+      const raw = await this.phrase(input);
+      const text = raw === null ? null : tidyPhrasing(phrasedReply(raw), opts.firstReply ?? false) || null;
+      return { text, verdict: text === null ? null : guardPhrasing(text, facts) };
+    };
+    let { text: phrased, verdict } = await attempt(prompt);
+    // One more try before the fallback: the model is told what it may not say (a number or a price not in the facts).
+    if (verdict && !verdict.ok) {
+      this.logger.warn(`phrasing blocked, retrying (${verdict.reason}: ${verdict.found})`);
+      ({ text: phrased, verdict } = await attempt(`${prompt}\n\nבניסיון הקודם כתבת "${verdict.found}", וזה לא מופיע בעובדות. כתוב שוב בלי זה.`));
+    }
     if (!verdict?.ok) {
       if (verdict) this.logger.warn(`phrasing blocked (${verdict.reason}: ${verdict.found})`);
       return { text: GUARD_FALLBACK, needsStaff: true, ...withTemplate };

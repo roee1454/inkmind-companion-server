@@ -134,8 +134,16 @@ describe('Booking engine turns (e2e)', () => {
     it('blocks a phrased reply with a date that is not in its facts, and sends the fallback (X7)', async () => {
       const { conversation: conv } = await conversation();
       read({ intent: 'book', kind: 'consultation' });
-      t.models.phrasings.push('יש לנו מקום ב־12.1, מתאים?');
+      // Blocked twice: the second try is told what it may not say, then the fallback goes out (BC-054).
+      t.models.phrasings.push('יש לנו מקום ב־12.1, מתאים?', 'אז 12.1 מתאים?');
       expect(await reply(await say(conv.id, 'ייעוץ'))).toEqual({ text: GUARD_FALLBACK, needsStaff: true });
+    });
+
+    it('a blocked text gets one more try, and the second, clean one goes out', async () => {
+      const { conversation: conv } = await conversation();
+      read({ intent: 'book', kind: 'consultation' });
+      t.models.phrasings.push('יש מקום ב־12.1, מתאים?', 'סבבה, מתי נוח לך?');
+      expect((await reply(await say(conv.id, 'ייעוץ'))).text).toContain('סבבה, מתי נוח לך?');
     });
 
     it('answers from the FAQ as written (X6)', async () => {

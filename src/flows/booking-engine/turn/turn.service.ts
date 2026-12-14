@@ -18,7 +18,7 @@ import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { WaitlistTurns } from '../waitlist/turns.service.js';
 import { questionAfter } from './question.rules.js';
 import { dayLabel, isBigPiece, mergeDetails, requestFacts, slotMinutes, wantedStart } from './request.rules.js';
-import { decideTurn, HANDOFF_REASON, isForeign, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
+import { artistInText, decideTurn, HANDOFF_REASON, isForeign, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
 
 const LIVE = ['pending', 'confirmed'] as const;
 /** Project stages that wait for a (next) session to be booked (R4). */
@@ -148,6 +148,7 @@ export class TurnService {
       wanted,
       replaces: openRequest?.replacesAppointmentId ?? null,
       foreign: isForeign(input.text),
+      textArtist: artistInText(artists, input.text),
     });
 
     const ctx: Ctx = {
