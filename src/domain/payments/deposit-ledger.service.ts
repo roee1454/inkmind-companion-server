@@ -33,6 +33,18 @@ export class DepositLedgerService {
     });
   }
 
+  /**
+   * Staff's verdict on the proofs waiting for them: a verified payment, a rejected one, or a file that was
+   * not a payment at all (voided, D8). Returns the receipts it settled.
+   */
+  async settleProofs(tx: Tx, depositId: string, verdict: { status: 'verified' | 'rejected' | 'voided'; staffId?: string; now: Date }): Promise<string[]> {
+    const pending = await tx.payment.findMany({ where: { depositId, status: 'pending_verification' }, select: { id: true, receiptUrl: true } });
+    if (!pending.length) return [];
+    const verified = verdict.status === 'verified' ? { verifiedAt: verdict.now, verifiedById: verdict.staffId ?? null } : {};
+    await tx.payment.updateMany({ where: { id: { in: pending.map((p) => p.id) } }, data: { status: verdict.status, ...verified } });
+    return pending.flatMap((p) => (p.receiptUrl ? [p.receiptUrl] : []));
+  }
+
   /** What was paid on the spot when a session was closed. */
   async recordSessionPayments(
     tx: Tx,

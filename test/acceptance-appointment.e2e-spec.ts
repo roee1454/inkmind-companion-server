@@ -407,9 +407,57 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(turn.decision).toEqual({ do: 'reply', reply: 'proof_in_review' });
     });
 
-    it.todo('D8: staff mark a file "not a payment": it is kept as a reference');
-    it.todo('D2: "I paid" without a photo: a card for staff and an offer to send a photo');
-    it.todo('D9, D10: settling and offsetting a verified deposit');
+    it('D8: staff mark a file "not a payment": the deposit is asked again, the payment voided, the file kept as a reference', async () => {
+      const c = await held();
+      await c.says('', null, { file: 'image', phrased: 'תודה! הצוות יבדוק.' });
+      const deposit = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId: c.appointment.id } });
+      await t.http().post(`/v1/bot-cards/proof/${deposit.id}`).set(bearer(owner)).send({ decision: { action: 'unrelated' } }).expect(204);
+      expect((await t.prisma.deposit.findUniqueOrThrow({ where: { id: deposit.id } })).state).toBe('required');
+      expect(await t.prisma.payment.findMany({ where: { depositId: deposit.id } })).toMatchObject([{ status: 'voided' }]);
+      const request = await t.prisma.bookingRequest.findFirstOrThrow({ where: { appointmentId: c.appointment.id } });
+      expect((request.details as { references: string[] }).references).toHaveLength(1);
+    });
+
+    it('a verified proof is a verified payment, by the staff member who checked it', async () => {
+      const c = await held();
+      await c.says('', null, { file: 'image', phrased: 'תודה! הצוות יבדוק.' });
+      const deposit = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId: c.appointment.id } });
+      await t.http().post(`/v1/bot-cards/proof/${deposit.id}`).set(bearer(owner)).send({ decision: { action: 'verify' } }).expect(204);
+      expect(await t.prisma.payment.findMany({ where: { depositId: deposit.id } })).toMatchObject([{ status: 'verified', verifiedById: owner.staff.id }]);
+    });
+    it('D2: "I paid" without a photo: the bot asks for a photo and staff are told to check', async () => {
+      const c = await held();
+      const { reply } = await c.says('שילמתי', { intent: 'paid' }, { phrased: 'תודה! אפשר לשלוח צילום של האישור?' });
+      expect(reply).toContain('צילום');
+      expect((await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId: c.appointment.id } })).state).not.toBe('proof_received');
+      expect(await t.prisma.notification.findMany({ where: { title: 'לקוח אומר ששילם מקדמה' } })).toMatchObject([{ link: `/conversations/${c.conversation.id}` }]);
+    });
+    describe('staff end the appointment in the app', () => {
+      const verified = async () => {
+        const c = await held();
+        await c.says('', null, { file: 'image', phrased: 'תודה! הצוות יבדוק.' });
+        const deposit = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId: c.appointment.id } });
+        await t.http().post(`/v1/bot-cards/proof/${deposit.id}`).set(bearer(owner)).send({ decision: { action: 'verify' } }).expect(204);
+        return { c, deposit };
+      };
+      const depositState = (id: string) => t.prisma.deposit.findUniqueOrThrow({ where: { id } }).then((d) => d.state);
+
+      it('D9: staff cancel: the verified deposit waits to be settled, and the bot never says it was forfeited', async () => {
+        const { c, deposit } = await verified();
+        const before = sent().length;
+        await t.http().patch(`/v1/appointments/${c.appointment.id}`).set(bearer(owner)).send({ status: 'cancelled' }).expect(200);
+        expect(await depositState(deposit.id)).toBe('to_settle');
+        expect(await t.prisma.notification.count({ where: { title: { contains: 'מקדמה' } } })).toBeGreaterThan(0);
+        expect(sent().slice(before).join(' ')).not.toMatch(/חולט|לא תוחזר/);
+      });
+
+      it('D10: staff mark the consultation done: the deposit is applied, and counted once', async () => {
+        const { c, deposit } = await verified();
+        await t.http().patch(`/v1/appointments/${c.appointment.id}`).set(bearer(owner)).send({ status: 'completed' }).expect(200);
+        expect(await depositState(deposit.id)).toBe('applied');
+        expect(await t.prisma.payment.count({ where: { appointmentId: c.appointment.id, status: 'verified' } })).toBe(1);
+      });
+    });
   });
 
   describe('machine 5: waitlist', () => {
@@ -508,6 +556,16 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       await first.says('כן');
       expect(await first.request()).toMatchObject({ state: 'confirming_slot', proposedStart: slot, staffId: owner.staff.id });
       expect((await first.question())!.kind).toBe('confirm_slot');
+    });
+
+    it('W3: a slot staff free by cancelling in the app is offered too', async () => {
+      const slot = tenDays(13);
+      const first = await waiting(slot);
+      const other = await confirmedAt(slot);
+      t.whatsapp.sentText.length = 0;
+      await t.http().patch(`/v1/appointments/${other.appointment.id}`).set(bearer(owner)).send({ status: 'cancelled' }).expect(200);
+      expect((await entryOf(first.entry.id)).status).toBe('offered');
+      expect(t.whatsapp.sentText.map((m) => m.to)).toEqual([first.customer.phone]);
     });
 
     it('W6: a refused offer leaves the list and passes to the next one', async () => {

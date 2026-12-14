@@ -3,6 +3,7 @@ import { AppointmentWriter, type AppointmentChanges } from '../../domain/appoint
 import {
   appointmentMachineState,
   type AppointmentMachineEvent,
+  type AppointmentMachineState,
 } from '../../domain/appointments/machine/machine.rules.js';
 import { BookingRequestsService } from '../../domain/booking-requests/booking-requests.service.js';
 import type {
@@ -47,6 +48,15 @@ const statusActor = (actor: MachineActor): StatusActor => (actor === 'timer' ? '
  */
 /** Deposit states that are over: nothing carries to a new appointment. */
 const DEPOSIT_FINAL = new Set<string>(depositMachine.final);
+
+/** How a staff decision on a deposit settles the proofs waiting for it in the ledger. */
+const PROOF_VERDICT: Partial<Record<DepositMachineEvent, 'verified' | 'rejected' | 'voided'>> = {
+  staff_verified: 'verified',
+  staff_rejected: 'rejected',
+  staff_marked_unrelated: 'voided',
+};
+/** A proof's receipt is the media route of the customer's message (`TurnService.proof`). */
+const RECEIPT_MESSAGE = /^\/v1\/messages\/([^/]+)\/media$/;
 
 @Injectable()
 export class BookingEngineService {
@@ -160,18 +170,32 @@ export class BookingEngineService {
     if (r.ok && (r.effects.includes('carry_requirements_to_request') || r.effects.includes('open_reschedule_request'))) await this.reopen(tx, steps, id);
     if (r.ok && r.effects.includes('release_slot')) await this.offers.slotFreed(tx, steps, id);
     if (!r.ok || r.to === r.from) return r;
-    const { deposit, healthForm } = reactionsToAppointment(r.to);
+    await this.reactTo(tx, steps, id, r.to);
+    return r;
+  }
+
+  /**
+   * The deposit and the health form hear where the appointment went. Also run for a move staff made in the
+   * app outside the engine (D9, D10); a reaction already heard is not accepted again.
+   */
+  async reactTo(tx: Tx, steps: EngineStep[], id: string, to: AppointmentMachineState): Promise<void> {
+    const { deposit, healthForm } = reactionsToAppointment(to);
     const d = deposit && (await this.deposits.forAppointment(id, tx));
     if (deposit && d && acceptedEvents(depositMachine, d.state).includes(deposit)) await this.deposit(tx, steps, d.id, deposit, 'system');
     const f = healthForm && (await this.forms.forAppointment(id, tx));
     if (healthForm && f && acceptedEvents(healthFormMachine, f.state).includes(healthForm))
       await this.healthForm(tx, steps, f.id, healthForm, { flagged: f.flagged }, 'system');
-    return r;
   }
 
   async deposit(tx: Tx, steps: EngineStep[], id: string, event: DepositMachineEvent, actor: MachineActor, actorId?: string) {
     const r = await this.deposits.move(tx, id, event, actor, {}, actorId);
     this.record(steps, 'deposits', id, event, r);
+    const verdict = r.ok ? PROOF_VERDICT[event] : undefined;
+    if (verdict) {
+      const receipts = await this.ledger.settleProofs(tx, id, { status: verdict, staffId: actorId, now: new Date() });
+      // D8: not a payment: the file is kept on the request the appointment came from, as an inspiration image.
+      if (r.ok && r.effects.includes('keep_file_as_reference') && receipts.length) await this.keepAsReference(tx, id, receipts);
+    }
     if (r.ok && r.to === 'verified') {
       const { appointmentId } = await tx.deposit.findUniqueOrThrow({ where: { id }, select: { appointmentId: true } });
       await this.confirmIfReady(tx, steps, appointmentId);
@@ -207,6 +231,15 @@ export class BookingEngineService {
     }
     if (r.to === 'rejected') await this.appointment(tx, steps, appointmentId, 'health_form_rejected', 'system');
     return r;
+  }
+
+  private async keepAsReference(tx: Tx, depositId: string, receipts: string[]): Promise<void> {
+    const { appointmentId } = await tx.deposit.findUniqueOrThrow({ where: { id: depositId }, select: { appointmentId: true } });
+    const request = await tx.bookingRequest.findFirst({ where: { appointmentId }, select: { id: true } });
+    if (!request) return;
+    const ids = receipts.flatMap((u) => RECEIPT_MESSAGE.exec(u)?.slice(1, 2) ?? []);
+    const messages = await tx.message.findMany({ where: { id: { in: ids } }, select: { id: true, mediaKey: true } });
+    await this.requests.addReferences(tx, request.id, messages.map((m) => m.mediaKey ?? m.id));
   }
 
   /** An approved request becomes a held appointment, with the health form and the deposit it needs. */

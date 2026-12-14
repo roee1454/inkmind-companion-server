@@ -31,10 +31,12 @@ export class WaitlistOffers {
   }
 
   /** The appointment's slot came free (cancelled, hold expired, moved): offered to the first entry it fits. */
-  async slotFreed(tx: Tx, steps: EngineStep[], appointmentId: string, now = new Date()): Promise<void> {
+  async slotFreed(tx: Tx, steps: EngineStep[], appointmentId: string, now = new Date(), freed?: { staffId: string | null; start: Date; durationMinutes: number }): Promise<void> {
     const a = await tx.appointment.findUnique({ where: { id: appointmentId } });
-    if (!a?.staffId) return;
-    const slot = { staffId: a.staffId, start: a.startTime, durationMinutes: a.durationMinutes ?? DEFAULT_MINUTES, customerId: a.customerId };
+    // A cancel in the app may have also moved the row: the slot it freed comes with the event.
+    const staffId = freed ? freed.staffId : a?.staffId;
+    if (!a || !staffId) return;
+    const slot = { staffId, start: freed?.start ?? a.startTime, durationMinutes: freed?.durationMinutes ?? a.durationMinutes ?? DEFAULT_MINUTES, customerId: a.customerId };
     for (const e of await this.waitlists.waiting(tx)) {
       const at = offerStart({ ...e, current: e.currentAppointment }, slot, now);
       if (!at) continue;

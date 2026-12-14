@@ -5,6 +5,7 @@ import { BookingRequestsService } from '../../../domain/booking-requests/booking
 import { type BotQuestion, quickAnswer, readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { BotQuestionService } from '../../../domain/conversations/bot-question/bot-question.service.js';
 import { BotTurnLogService } from '../../../domain/conversations/turn-log/turn-log.service.js';
+import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
 import { DepositLedgerService } from '../../../domain/payments/deposit-ledger.service.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
@@ -65,6 +66,7 @@ export class TurnService {
     private readonly ledger: DepositLedgerService,
     private readonly waitlists: WaitlistService,
     private readonly waitlistTurns: WaitlistTurns,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async handle(input: {
@@ -80,7 +82,7 @@ export class TurnService {
     const now = input.now ?? new Date();
     const conversation = await this.prisma.conversation.findUniqueOrThrow({
       where: { id: input.conversationId },
-      select: { id: true, customerId: true, botQuestion: true },
+      select: { id: true, customerId: true, botQuestion: true, customer: { select: { name: true } } },
     });
     const [openRequest, appointmentRows, artists, settings, lastTurn, faqs] = await Promise.all([
       this.requests.openFor(conversation.customerId),
@@ -174,7 +176,20 @@ export class TurnService {
       return { next, turnId };
     });
     const faqAnswer = reading?.faq ? (faqs[reading.faq - 1]?.answer ?? null) : null;
+    if (decision.do === 'reply' && decision.reply === 'send_proof' && deposit) await this.paidWithoutProof(input.conversationId, conversation.customer.name);
     return { turnId: result.turnId, decision, steps, slot: ctx.slot, question: result.next, faqAnswer, reading };
+  }
+
+  /** D2: "I paid" with no photo: staff are told to look, since the money may have come in another way. */
+  private async paidWithoutProof(conversationId: string, name: string | null): Promise<void> {
+    await this.notifications
+      .create({
+        title: 'לקוח אומר ששילם מקדמה',
+        message: `${name || 'לקוח'} כתב/ה ששילם/ה את המקדמה, בלי צילום. הבוט ביקש צילום; כדאי לבדוק אם הכסף הגיע.`,
+        type: 'info',
+        link: `/conversations/${conversationId}`,
+      })
+      .catch(() => null);
   }
 
   /** Resolves the slot a decision names, and checks it against the calendar, outside the transaction. */
