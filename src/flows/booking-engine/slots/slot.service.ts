@@ -3,7 +3,7 @@ import { AppointmentAvailabilityService } from '../../../domain/appointments/ava
 import { bookingEstimateSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { BookingRequestsService } from '../../../domain/booking-requests/booking-requests.service.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
-import { toYmd } from '../../../platform/common/time/date-utils.js';
+import { fromYmd, toYmd } from '../../../platform/common/time/date-utils.js';
 import { nearestAlternatives, slotRuleProblem, type SlotRuleProblem } from './slot.rules.js';
 
 export type SlotProblem = SlotRuleProblem | 'closed' | 'outside_hours' | 'taken' | 'artist_unknown';
@@ -48,14 +48,25 @@ export class SlotService {
 
   /** Free starts for a week from the asked day (or from tomorrow), without the soft-held ones, the closest three. */
   private async alternatives(input: { staffId: string; start: Date; durationMinutes: number; requestId?: string }, now: Date): Promise<Date[]> {
-    const tomorrow = new Date(now);
-    tomorrow.setHours(0, 0, 0, 0);
-    tomorrow.setDate(tomorrow.getDate() + 1);
+    const tomorrow = startOfTomorrow(now);
     const from = input.start < tomorrow ? tomorrow : input.start;
+    return nearestAlternatives(input.start, await this.freeStarts(input, from, 7, now));
+  }
+
+  /** The free starts of the days a customer named ("ראשון", "ראשון או שני"), from tomorrow on, in order. */
+  async freeOnDays(input: { staffId: string; dates: string[]; durationMinutes: number; requestId?: string; now?: Date }): Promise<Date[]> {
+    const now = input.now ?? new Date();
+    const out: Date[] = [];
+    for (const date of input.dates) out.push(...(await this.freeStarts(input, fromYmd(date), 1, now)));
+    return out;
+  }
+
+  private async freeStarts(input: { staffId: string; durationMinutes: number; requestId?: string }, from: Date, days: number, now: Date): Promise<Date[]> {
+    const tomorrow = startOfTomorrow(now);
     const { availableDays } = await this.availability.availableSlots({
       staffId: input.staffId,
       fromDate: toYmd(from),
-      days: 7,
+      days,
       durationHours: input.durationMinutes / 60,
     });
     const free = availableDays.flatMap((d) =>
@@ -67,7 +78,7 @@ export class SlotService {
     );
     const open: Date[] = [];
     for (const s of free) if (s >= tomorrow && !(await this.softHeld(input, s))) open.push(s);
-    return nearestAlternatives(input.start, open);
+    return open;
   }
 
   private async softHeld(input: { staffId: string; durationMinutes: number; requestId?: string }, start: Date): Promise<boolean> {
@@ -81,4 +92,11 @@ export class SlotService {
       return h.proposedStart !== null && overlaps(start, input.durationMinutes, h.proposedStart, minutes);
     });
   }
+}
+
+function startOfTomorrow(now: Date): Date {
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + 1);
+  return d;
 }

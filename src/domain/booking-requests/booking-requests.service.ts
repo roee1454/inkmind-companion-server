@@ -4,6 +4,7 @@ import type { AppointmentKind } from '../../generated/prisma/enums.js';
 import type { MachineActor } from '../../platform/machines/machine.rules.js';
 import { nextVersion, runMachine } from '../../platform/machines/run-machine.js';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service.js';
+import { type BookingRequestDetails, bookingRequestDetailsSchema } from './booking-requests.rules.js';
 import {
   bookingRequestMachine,
   type BookingRequestMachineEvent,
@@ -22,8 +23,13 @@ export class BookingRequestsService {
     return db.bookingRequest.findFirst({ where: { customerId, state: OPEN } });
   }
 
-  start(input: { customerId: string; conversationId?: string; kind?: AppointmentKind }, db: Tx | PrismaService = this.prisma) {
-    return db.bookingRequest.create({ data: input });
+  /** `details` are what the customer said before the request opened (size, description); they are not asked again. */
+  start(
+    input: { customerId: string; conversationId?: string; kind?: AppointmentKind; details?: BookingRequestDetails },
+    db: Tx | PrismaService = this.prisma,
+  ) {
+    const { details, ...rest } = input;
+    return db.bookingRequest.create({ data: { ...rest, ...(details ? { details: bookingRequestDetailsSchema.parse(details) } : {}) } });
   }
 
   /** Slots staff are deciding on (awaiting_staff with a soft hold): not offered to other customers. */
@@ -61,7 +67,8 @@ export class BookingRequestsService {
         (
           await tx.bookingRequest.updateMany({
             where: { id, version },
-            data: { ...data, state: to, version: nextVersion(row.state, to) },
+            // The soft hold lives exactly as long as awaiting_staff: the machine sets it on entry and releases it on every exit.
+            data: { ...data, state: to, softHold: to === 'awaiting_staff', version: nextVersion(row.state, to) },
           })
         ).count === 1,
     });

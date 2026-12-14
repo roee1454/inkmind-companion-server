@@ -1,0 +1,75 @@
+import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
+import type { EngineStep } from '../booking-engine.rules.js';
+import type { TurnDecision } from './turn.rules.js';
+
+const HEBREW_DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+
+/** "יום שני 22.12 ב־12:00", in studio time (the process runs in the studio timezone). */
+export function slotLabel(start: Date): string {
+  const hh = String(start.getHours()).padStart(2, '0');
+  const mm = String(start.getMinutes()).padStart(2, '0');
+  return `יום ${HEBREW_DAYS[start.getDay()]} ${start.getDate()}.${start.getMonth() + 1} ב־${hh}:${mm}`;
+}
+
+export const KIND_OPTIONS: BotQuestion['options'] = [
+  { label: 'פגישת ייעוץ', value: 'consultation' },
+  { label: 'ישר לקעקוע', value: 'session' },
+];
+
+export interface QuestionContext {
+  requestId: string | null;
+  artists: { id: string; name: string }[];
+  /** Slots the code offered this turn (alternatives, or the free starts of a day the customer named). */
+  offeredSlots: Date[];
+  /** For a `choose_target` list: the customer's live appointments, labelled. */
+  targets: { id: string; start: Date }[];
+  askedAt: string;
+}
+
+/**
+ * What the bot is waiting for after this turn, read from what it decided and what the machines did. The
+ * question is replaced every turn: an answer to an older one is not read against it.
+ */
+export function questionAfter(decision: TurnDecision, steps: readonly EngineStep[], ctx: QuestionContext): BotQuestion | null {
+  const onRequest = ctx.requestId ? { entity: 'booking_request' as const, id: ctx.requestId } : null;
+  const base = { askedAt: ctx.askedAt };
+  const artists = ctx.artists.map((a) => ({ label: a.name, value: a.id }));
+  const slots = ctx.offeredSlots.map((s) => ({ label: slotLabel(s), value: s.toISOString() }));
+
+  if (decision.do === 'ask') {
+    switch (decision.kind) {
+      case 'choose_kind':
+        return { ...base, kind: 'choose_kind', target: onRequest, options: KIND_OPTIONS };
+      case 'choose_artist':
+        return { ...base, kind: 'choose_artist', target: onRequest, options: artists };
+      case 'choose_target':
+        return {
+          ...base,
+          kind: 'choose_target',
+          target: null,
+          options: ctx.targets.map((t) => ({ label: slotLabel(t.start), value: `appointment:${t.id}` })),
+          ...(decision.purpose ? { purpose: decision.purpose } : {}),
+        };
+      case 'confirm_cancel':
+        return {
+          ...base,
+          kind: 'confirm_cancel',
+          target: decision.targetId ? { entity: 'appointment', id: decision.targetId } : null,
+          options: [],
+          ...(decision.purpose ? { purpose: decision.purpose } : {}),
+        };
+      default:
+        return { ...base, kind: decision.kind, target: onRequest, options: [] };
+    }
+  }
+
+  const effects = new Set(steps.filter((s) => s.entity === 'booking_requests').flatMap((s) => s.effects));
+  if (effects.has('send_slot_confirmation')) return { ...base, kind: 'confirm_slot', target: onRequest, options: [] };
+  if (effects.has('ask_artist_return_ok')) return { ...base, kind: 'artist_return', target: onRequest, options: [] };
+  if (effects.has('list_artists')) return { ...base, kind: 'choose_artist', target: onRequest, options: artists };
+  if (slots.length) return { ...base, kind: 'choose_slot', target: onRequest, options: slots };
+  const started = steps.find((s) => s.entity === 'booking_requests' && s.event === 'created');
+  const kindChosen = steps.some((s) => s.entity === 'booking_requests' && s.event === 'kind_chosen');
+  if (started && !kindChosen) return { ...base, kind: 'choose_kind', target: onRequest, options: KIND_OPTIONS };
+  return null;
+}

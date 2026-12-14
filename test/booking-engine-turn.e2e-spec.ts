@@ -1,0 +1,108 @@
+import { SettingsService } from '../src/domain/settings/settings.service.js';
+import { NOT_UNDERSTOOD } from '../src/flows/booking-engine/interpret/interpretation.rules.js';
+import { TurnService } from '../src/flows/booking-engine/turn/turn.service.js';
+import { inDays, openAllWeek } from './helpers/dates.js';
+import { makeAppointment, makeConversation, makeCustomer } from './helpers/factories.js';
+import { bootstrapOwner, createTestApp, resetDatabase, type SessionBody, type TestApp } from './helpers/test-app.js';
+
+/** Customer turns through the new engine, with a scripted interpreter: reading, decision, machines, the next question and the log. */
+describe('Booking engine turns (e2e)', () => {
+  let t: TestApp;
+  let turns: TurnService;
+  let owner: SessionBody;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    turns = t.app.get(TurnService);
+  });
+  beforeEach(async () => {
+    await resetDatabase(t);
+    t.models.reset();
+    owner = await bootstrapOwner(t);
+    await t.app.get(SettingsService).update({ studioName: 'Inkmind' });
+    await t.prisma.staff.update({ where: { id: owner.staff.id }, data: { workHours: openAllWeek() } });
+  });
+  afterAll(() => t.close());
+
+  const read = (r: object) => t.models.interpretations.push({ ...NOT_UNDERSTOOD, confidence: 'high', ...r });
+  const conversation = async () => {
+    const c = await makeCustomer(t);
+    return { customer: c, conversation: await makeConversation(t, c.id) };
+  };
+  const say = (conversationId: string, text: string) => turns.handle({ conversationId, messageId: null, text, lastBotMessage: null });
+  /** "d.m בשעה 10:00", ten days ahead: a slot the rules accept. */
+  const tenDaysAt10 = () => {
+    const d = inDays(10);
+    return { words: `${d.getDate()}.${d.getMonth() + 1} בשעה 10:00`, start: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 10, 0) };
+  };
+
+  it('books a consultation: kind, slot, a bare yes, then staff approval with a soft hold', async () => {
+    const { conversation: conv } = await conversation();
+    read({ intent: 'book', kind: 'consultation' });
+    const first = await say(conv.id, 'היי, אפשר לקבוע ייעוץ?');
+    expect(first.decision).toMatchObject({ do: 'start_request', data: { kind: 'consultation' } });
+    let request = await t.prisma.bookingRequest.findFirstOrThrow({ where: { conversationId: conv.id } });
+    // One artist: the artist step is skipped and the request takes that artist.
+    expect(request).toMatchObject({ state: 'choosing_slot', kind: 'consultation', staffId: owner.staff.id });
+
+    const slot = tenDaysAt10();
+    read({ intent: 'propose_slot', slotText: slot.words });
+    const second = await say(conv.id, slot.words);
+    expect(second.slot?.check).toBe('ok');
+    expect(second.question).toMatchObject({ kind: 'confirm_slot' });
+    request = await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: request.id } });
+    expect(request.state).toBe('confirming_slot');
+    expect(request.proposedStart?.getTime()).toBe(slot.start.getTime());
+
+    const third = await say(conv.id, 'כן');
+    expect(third.decision).toMatchObject({ do: 'request_event', event: 'slot_confirmed' });
+    request = await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: request.id } });
+    expect(request).toMatchObject({ state: 'awaiting_staff', softHold: true });
+
+    const log = await t.prisma.botTurn.findMany({ where: { conversationId: conv.id }, orderBy: { createdAt: 'asc' } });
+    expect(log).toHaveLength(3);
+    // The bare yes was read against the open question, without the model.
+    expect(log[2]!.interpretation).toBeNull();
+    expect(log[2]!.question).toMatchObject({ kind: 'confirm_slot' });
+  });
+
+  it('a taken slot offers the nearest free ones as a numbered list, and "2" picks one', async () => {
+    const { conversation: conv } = await conversation();
+    const other = await makeCustomer(t);
+    const slot = tenDaysAt10();
+    await makeAppointment(t, other.id, { staffId: owner.staff.id, startTime: slot.start, durationMinutes: 120, status: 'confirmed' });
+    read({ intent: 'book', kind: 'consultation' });
+    await say(conv.id, 'ייעוץ בבקשה');
+    read({ intent: 'propose_slot', slotText: slot.words });
+    const taken = await say(conv.id, slot.words);
+    expect(taken.slot?.check).toBe('taken');
+    expect(taken.question?.kind).toBe('choose_slot');
+    expect(taken.question!.options.length).toBeGreaterThan(1);
+    const second = taken.question!.options[1]!.value;
+
+    const pick = await say(conv.id, '2');
+    expect(pick.decision).toMatchObject({ do: 'check_slot', start: second });
+    const request = await t.prisma.bookingRequest.findFirstOrThrow({ where: { conversationId: conv.id } });
+    expect(request.state).toBe('confirming_slot');
+    expect(request.proposedStart?.toISOString()).toBe(second);
+  });
+
+  it('asks again once when unsure, then hands the conversation to staff (X9)', async () => {
+    const { conversation: conv } = await conversation();
+    read({ intent: 'other', confidence: 'low' });
+    expect((await say(conv.id, 'אממ')).decision).toEqual({ do: 'reply', reply: 'ask_again' });
+    read({ intent: 'other', confidence: 'low' });
+    expect((await say(conv.id, 'נו')).decision).toEqual({ do: 'handoff', reason: 'unclear' });
+    expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: conv.id } })).control).toBe('staff');
+  });
+
+  it('asks before cancelling an appointment, and cancels on yes', async () => {
+    const { customer, conversation: conv } = await conversation();
+    const appt = await makeAppointment(t, customer.id, { staffId: owner.staff.id, startTime: inDays(12), status: 'confirmed' });
+    read({ intent: 'cancel' });
+    const ask = await say(conv.id, 'אני צריך לבטל');
+    expect(ask.question).toMatchObject({ kind: 'confirm_cancel', target: { id: appt.id } });
+    await say(conv.id, 'כן');
+    expect((await t.prisma.appointment.findUniqueOrThrow({ where: { id: appt.id } })).status).toBe('cancelled');
+  });
+});

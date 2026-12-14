@@ -1,0 +1,238 @@
+import { Injectable } from '@nestjs/common';
+import { appointmentMachineState } from '../../../domain/appointments/machine/machine.rules.js';
+import { BookingRequestsService } from '../../../domain/booking-requests/booking-requests.service.js';
+import { type BotQuestion, quickAnswer, readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
+import { BotQuestionService } from '../../../domain/conversations/bot-question/bot-question.service.js';
+import { BotTurnLogService } from '../../../domain/conversations/turn-log/turn-log.service.js';
+import { SettingsService } from '../../../domain/settings/settings.service.js';
+import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
+import type { EngineStep } from '../booking-engine.rules.js';
+import { BookingEngineService } from '../booking-engine.service.js';
+import { type Interpretation, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
+import { InterpreterService } from '../interpret/interpreter.service.js';
+import { readSlotWords } from '../slots/slot.rules.js';
+import { type SlotCheck, SlotService } from '../slots/slot.service.js';
+import { questionAfter } from './question.rules.js';
+import { isBigPiece, mergeDetails, requestFacts, slotMinutes } from './request.rules.js';
+import { decideTurn, pickFocus, type RequestData, type TurnDecision } from './turn.rules.js';
+
+const LIVE = ['pending', 'confirmed'] as const;
+/** At most this many starts of a named day are offered as a numbered list. */
+const MAX_DAY_OPTIONS = 6;
+
+export interface TurnResult {
+  turnId: string;
+  decision: TurnDecision;
+  /** What the machines did; their effects are what the responder says. */
+  steps: EngineStep[];
+  /** The slot check of this turn, when there was one (its problem and alternatives are said to the customer). */
+  slot: SlotCheck | null;
+  /** What the bot now waits for; the responder ends its message with it. */
+  question: BotQuestion | null;
+}
+
+interface Ctx {
+  conversationId: string;
+  customerId: string;
+  artists: { id: string; name: string }[];
+  staffApproval: boolean;
+  now: Date;
+  /** Filled while executing: slots offered as a numbered list, and the slot check. */
+  offered: Date[];
+  slot: SlotCheck | null;
+}
+
+/**
+ * One customer turn in the new engine: read the message (without the model when it is a bare answer to
+ * the open question), decide one action, run it through the machines, store the next question and log it.
+ */
+@Injectable()
+export class TurnService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly engine: BookingEngineService,
+    private readonly interpreter: InterpreterService,
+    private readonly slots: SlotService,
+    private readonly requests: BookingRequestsService,
+    private readonly questions: BotQuestionService,
+    private readonly log: BotTurnLogService,
+    private readonly settings: SettingsService,
+  ) {}
+
+  async handle(input: { conversationId: string; messageId: string | null; text: string; lastBotMessage: string | null; now?: Date }): Promise<TurnResult> {
+    const now = input.now ?? new Date();
+    const conversation = await this.prisma.conversation.findUniqueOrThrow({
+      where: { id: input.conversationId },
+      select: { id: true, customerId: true, botQuestion: true },
+    });
+    const [openRequest, appointmentRows, artists, settings, lastTurn] = await Promise.all([
+      this.requests.openFor(conversation.customerId),
+      this.prisma.appointment.findMany({
+        where: { customerId: conversation.customerId, status: { in: [...LIVE] }, startTime: { gte: now } },
+        orderBy: { startTime: 'asc' },
+        select: { id: true, status: true, cancelledBy: true, startTime: true },
+      }),
+      this.prisma.staff.findMany({ where: { active: true }, orderBy: { name: 'asc' }, select: { id: true, name: true } }),
+      this.settings.get(),
+      this.prisma.botTurn.findFirst({ where: { conversationId: input.conversationId }, orderBy: { createdAt: 'desc' }, select: { decision: true } }),
+    ]);
+    const appointments = appointmentRows.map((a) => ({ id: a.id, state: appointmentMachineState(a), start: a.startTime }));
+    const focus = pickFocus({ openRequest: openRequest && { id: openRequest.id, state: openRequest.state }, appointments });
+    const question = readBotQuestion(conversation.botQuestion);
+    const quick = quickAnswer(question, input.text);
+    const reading: Interpretation | null = quick
+      ? null
+      : await this.interpreter.interpret(input.text, {
+          waitingFor: focus ? `${focus.entity.replace('_', ' ')}: ${focus.state.replace('_', ' ')}` : 'nothing open',
+          lastBotMessage: input.lastBotMessage,
+          options: question?.options.map((o) => o.label) ?? [],
+          artists: artists.map((a) => a.name),
+        });
+    const lastDecision = lastTurn?.decision as { do?: string; reply?: string } | null;
+    const decision = decideTurn({
+      focus,
+      appointments,
+      question,
+      quick,
+      // A bare answer is read against the open question first; the reading is not looked at.
+      reading: reading ?? NOT_UNDERSTOOD,
+      unclearStreak: lastDecision?.do === 'reply' && lastDecision.reply === 'ask_again' ? 1 : 0,
+      artists,
+    });
+
+    const ctx: Ctx = {
+      conversationId: input.conversationId,
+      customerId: conversation.customerId,
+      artists,
+      staffApproval: settings.staffApprovalBeforeHold,
+      now,
+      offered: [],
+      slot: null,
+    };
+    // The slot is checked before the transaction: the calendar reads go through their own client.
+    const preSlot = await this.slotBeforeRun(decision, openRequest?.id ?? null, ctx);
+
+    const { result, steps } = await this.engine.run(async (tx, steps) => {
+      const requestId = await this.execute(tx, steps, decision, ctx, preSlot);
+      const next = questionAfter(decision, steps, {
+        requestId: requestId ?? (decision.do === 'ask' ? null : (openRequest?.id ?? null)),
+        artists,
+        offeredSlots: ctx.offered,
+        targets: appointments,
+        askedAt: now.toISOString(),
+      });
+      await this.questions.set(tx, input.conversationId, next);
+      const turnId = await this.log.record(tx, {
+        conversationId: input.conversationId,
+        messageId: input.messageId,
+        focus,
+        question,
+        interpretation: reading,
+        decision,
+        costUsd: null,
+      });
+      return { next, turnId };
+    });
+    return { turnId: result.turnId, decision, steps, slot: ctx.slot, question: result.next };
+  }
+
+  /** Resolves the slot a decision names, and checks it against the calendar, outside the transaction. */
+  private async slotBeforeRun(decision: TurnDecision, openRequestId: string | null, ctx: Ctx) {
+    const id = decision.do === 'check_slot' || decision.do === 'request_event' ? decision.id : openRequestId;
+    if (!id) return null;
+    const request = await this.prisma.bookingRequest.findUnique({ where: { id } });
+    if (!request?.staffId) return null;
+    const minutes = slotMinutes(request.estimate);
+    const base = { staffId: request.staffId, durationMinutes: minutes, requestId: id, now: ctx.now };
+
+    if (decision.do === 'request_event' && decision.event === 'slot_confirmed' && request.proposedStart)
+      return { start: request.proposedStart, check: await this.slots.check({ ...base, start: request.proposedStart }) };
+
+    const text = decision.do === 'check_slot' ? decision.text : decision.do === 'request_event' ? (decision.slotText ?? null) : null;
+    const start = decision.do === 'check_slot' && decision.start ? new Date(decision.start) : null;
+    if (start) return { start, check: await this.slots.check({ ...base, start }) };
+    if (!text) return null;
+    const words = readSlotWords(text, ctx.now);
+    if (words.kind === 'exact') return { start: words.start, check: await this.slots.check({ ...base, start: words.start }) };
+    if (words.kind === 'day' || words.kind === 'choices') {
+      ctx.offered = (await this.slots.freeOnDays({ ...base, dates: words.kind === 'day' ? [words.date] : words.dates })).slice(0, MAX_DAY_OPTIONS);
+    }
+    return null;
+  }
+
+  /** Runs the decision; returns the id of the request it opened, if any. */
+  private async execute(
+    tx: Tx,
+    steps: EngineStep[],
+    d: TurnDecision,
+    ctx: Ctx,
+    slot: { start: Date; check: SlotCheck } | null,
+  ): Promise<string | null> {
+    switch (d.do) {
+      case 'start_request': {
+        const request = await this.engine.startRequest(tx, steps, {
+          customerId: ctx.customerId,
+          conversationId: ctx.conversationId,
+          ...(d.data.details ? { details: mergeDetails(null, d.data.details) } : {}),
+        });
+        if (d.data.kind) await this.requestEvent(tx, steps, request.id, 'kind_chosen', d.data, ctx);
+        return request.id;
+      }
+      case 'request_event':
+        await this.requestEvent(tx, steps, d.id, d.event, d.data, ctx, slot);
+        if (d.event === 'slot_change_requested' && slot) await this.proposeSlot(tx, steps, d.id, slot, ctx);
+        return null;
+      case 'check_slot':
+        if (slot) await this.proposeSlot(tx, steps, d.id, slot, ctx);
+        return null;
+      case 'appointment_event':
+        await this.engine.appointment(tx, steps, d.id, d.event, 'customer');
+        return null;
+      case 'handoff':
+        await this.engine.conversationControl(tx, steps, ctx.conversationId, 'bot_escalated', 'system');
+        return null;
+      case 'ask':
+      case 'reply':
+        return null;
+    }
+  }
+
+  private async proposeSlot(tx: Tx, steps: EngineStep[], id: string, slot: { start: Date; check: SlotCheck }, ctx: Ctx) {
+    ctx.slot = slot.check;
+    if (slot.check.check !== 'ok') ctx.offered = slot.check.alternatives;
+    await this.requestEvent(tx, steps, id, 'slot_proposed', {}, ctx, slot);
+  }
+
+  private async requestEvent(
+    tx: Tx,
+    steps: EngineStep[],
+    id: string,
+    event: Parameters<BookingEngineService['bookingRequest']>[3],
+    data: RequestData,
+    ctx: Ctx,
+    slot: { start: Date; check: SlotCheck } | null = null,
+  ) {
+    const row = await tx.bookingRequest.findUniqueOrThrow({ where: { id } });
+    const details = mergeDetails(row.details, data.details);
+    const kind = data.kind ?? (row.kind === 'consultation' || row.kind === 'session' ? row.kind : null);
+    if (event === 'slot_confirmed') ctx.slot = slot?.check ?? null;
+    const facts = requestFacts({
+      kind,
+      details,
+      bigPiece: isBigPiece(details, data.bigPiece ?? false),
+      activeArtists: ctx.artists.length,
+      slotCheck: slot?.check.check,
+      staffApproval: ctx.staffApproval,
+    });
+    const write = {
+      ...(data.kind ? { kind: data.kind } : {}),
+      ...(data.artistId ? { staffId: data.artistId } : {}),
+      ...(data.details ? { details } : {}),
+      ...(event === 'slot_proposed' && slot?.check.check === 'ok' ? { proposedStart: slot.start } : {}),
+      // With one artist the artist step is skipped, so the request takes that artist now.
+      ...(event === 'kind_chosen' && ctx.artists.length === 1 ? { staffId: ctx.artists[0]!.id } : {}),
+      lastCustomerAt: ctx.now,
+    };
+    return this.engine.bookingRequest(tx, steps, id, event, facts, 'customer', write);
+  }
+}
