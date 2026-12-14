@@ -18,6 +18,6 @@ The dev account (WABA 3586407461540128) had only Meta's sample templates. On 202
 
 The four older templates (the two reminders, the review request and the next-session check) already exist in the production account with their own approved text, which is not stored in this repo. The texts in `whatsapp-templates.json` for those four were written fresh for the dev account from their parameters; they follow the same parameter order the code sends (`ENGINE_TEMPLATES`). Before submitting this file to production, keep production's existing approved text for those four (do not resubmit them), and submit only the three new ones.
 
-**Style.** Every template opens with "היי {{1}} 🖤" and puts its key line behind a ⭐. Those two and 📍 (only for a location, when a text needs one) are the only emojis allowed in a customer text. The studio's address is not a template parameter yet, so no template uses 📍.
+**Style.** Every template opens with "היי {{1}} ✨" and ends with 🖤. 📍 is used only on the address line ("שוהם מרקט, קומה מינוס אחת") of the two appointment reminders. No other emoji.
 
 Change a text here first, then submit it again: Meta does not allow editing an approved template's text in place in every case, and production must get the same text.
