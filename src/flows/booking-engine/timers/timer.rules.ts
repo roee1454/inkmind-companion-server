@@ -64,6 +64,8 @@ export interface TimerContext {
 }
 
 const H = 3_600_000;
+const REMINDER_DAYS_BEFORE = [3, 1];
+const REMINDER_HOUR = 10;
 const CUSTOMER_WAIT = ['choosing_kind', 'choosing_artist', 'collecting_details', 'choosing_slot', 'confirming_slot'];
 
 export function timersFor(step: StepForTimers, ctx: TimerContext): TimerSpec[] {
@@ -84,8 +86,13 @@ export function timersFor(step: StepForTimers, ctx: TimerContext): TimerSpec[] {
         out.push(t('hold_timer_due', new Date(a.createdAt.getTime() + s.holdHours * H)));
       }
       if (entered && step.to === 'confirmed') {
-        const reminder = new Date(a.startTime.getTime() - 24 * H);
-        if (reminder > now) out.push(t('reminder_due', reminder));
+        // A10, A11: three days and one day before, at 10:00 studio time; a reminder already past is not set.
+        for (const days of REMINDER_DAYS_BEFORE) {
+          const reminder = new Date(a.startTime);
+          reminder.setDate(reminder.getDate() - days);
+          reminder.setHours(REMINDER_HOUR, 0, 0, 0);
+          if (reminder > now) out.push(t('reminder_due', reminder));
+        }
         out.push(t('end_passed', new Date(a.startTime.getTime() + (a.durationMinutes ?? 120) * 60_000)));
       }
       break;

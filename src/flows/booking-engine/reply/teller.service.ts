@@ -1,12 +1,17 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { BotQuestionService } from '../../../domain/conversations/bot-question/bot-question.service.js';
 import { readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
-import { CustomerMessenger } from '../../../domain/whatsapp/customer-messenger.service.js';
+import { type ConversationWithCustomer, CustomerMessenger } from '../../../domain/whatsapp/customer-messenger.service.js';
+import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import type { EngineStep } from '../booking-engine.rules.js';
 import { questionAfter } from '../turn/question.rules.js';
 import { ResponderService } from './responder.service.js';
+import type { TemplateMessage } from './template.rules.js';
+
+const isWindowClosed = (error: unknown) =>
+  error instanceof HttpException && (error.getResponse() as { code?: string }).code === 'whatsapp_window_closed';
 
 /**
  * Tells the customer what a move they did not make means for them: a staff decision on a card, or a timer
@@ -24,6 +29,7 @@ export class CustomerTeller {
     private readonly responder: ResponderService,
     private readonly messenger: CustomerMessenger,
     private readonly questions: BotQuestionService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async tell(steps: readonly EngineStep[], by: 'staff' | 'timer', customer?: string): Promise<void> {
@@ -49,13 +55,36 @@ export class CustomerTeller {
     const reply = await this.responder.compose(turn, conversation.customer.name || null, { fixedOnly: by === 'timer' && conversation.control !== 'bot' });
     await this.prisma.$transaction((tx) => this.questions.set(tx, conversation.id, question));
     if (!reply.text) return;
+    const windowClosed = conversation.whatsappWindowExpiresAt !== null && conversation.whatsappWindowExpiresAt < new Date();
+    if (by === 'timer' && windowClosed) return this.viaTemplate(conversation, reply.template ?? null, reply.text);
     try {
       await this.messenger.sendText(conversation, reply.text, { senderType: 'ai_bot' });
     } catch (error) {
-      // A timer message can fall outside WhatsApp's 24-hour window; the move itself stands.
       if (by === 'staff') throw error;
+      // The window closed though the stored expiry said it was open: try the template.
+      if (isWindowClosed(error)) return this.viaTemplate(conversation, reply.template ?? null, reply.text);
       this.logger.warn(`conv=${conversation.id} timer message not sent: ${String(error)}`);
     }
+  }
+
+  /** A timer message after the 24-hour window: its approved template, or staff are told it did not go out. The move stands either way. */
+  private async viaTemplate(conversation: ConversationWithCustomer, template: TemplateMessage | null, text: string): Promise<void> {
+    if (template) {
+      try {
+        await this.messenger.sendTemplate(conversation, template, text, { senderType: 'ai_bot' });
+        return;
+      } catch (error) {
+        this.logger.warn(`conv=${conversation.id} template ${template.name} failed: ${String(error)}`);
+      }
+    }
+    await this.notifications
+      .create({
+        title: 'הודעה ללקוח לא נשלחה',
+        message: `עברו 24 שעות מההודעה האחרונה של ${conversation.customer.name || conversation.customer.phone || 'הלקוח'}, ו${template ? `התבנית ${template.name} נכשלה` : 'אין תבנית להודעה הזו'}. כדאי לשלוח בעצמכם.`,
+        type: 'warning',
+        link: `/conversations/${conversation.id}`,
+      })
+      .catch(() => null);
   }
 
   private async customerOf(steps: readonly EngineStep[]): Promise<string | null> {

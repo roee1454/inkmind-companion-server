@@ -79,6 +79,14 @@ describe('Lifecycle (e2e)', () => {
     makeConversation(t, customerId, { state, status: 'bot_active', ...extra });
 
   describe('reminders', () => {
+    it('with the new engine its own timers remind: the old reminders and hold checks stand down', async () => {
+      await t.app.get(SettingsService).update({ botEngine: 'machines' });
+      await booked(72);
+      const result = await lifecycle.tick(new Date());
+      expect(result.reminders3d).toBe(0);
+      expect(t.lifecycleQueue.jobs).toHaveLength(0);
+    });
+
     it('queues the 3-day reminder for a confirmed appointment about 72 hours away, with its template, once', async () => {
       const { customer, appointment } = await booked(72);
       const result = await lifecycle.tick(new Date());

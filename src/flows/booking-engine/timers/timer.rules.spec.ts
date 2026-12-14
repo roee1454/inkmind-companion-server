@@ -32,15 +32,27 @@ describe('timers', () => {
     ]);
   });
 
-  it('a confirmed appointment gets the day-before reminder and the end', () => {
+  it('A10: a confirmed appointment gets reminders 3 days and 1 day before at 10:00, and the end', () => {
+    const start = new Date(2027, 0, 20, 15, 0);
     const timers = timersFor(step('appointments', 'held', 'confirmed'), {
       ...ctx,
-      appointment: { createdAt: now, startTime: new Date(now.getTime() + 72 * H), durationMinutes: 60 },
+      now: new Date(2027, 0, 10, 12, 0),
+      appointment: { createdAt: now, startTime: start, durationMinutes: 60 },
     });
-    expect(timers.map((x) => [x.event, (x.at.getTime() - now.getTime()) / H])).toEqual([
-      ['reminder_due', 48],
-      ['end_passed', 73],
+    expect(timers.map((x) => [x.event, x.at])).toEqual([
+      ['reminder_due', new Date(2027, 0, 17, 10, 0)],
+      ['reminder_due', new Date(2027, 0, 19, 10, 0)],
+      ['end_passed', new Date(2027, 0, 20, 16, 0)],
     ]);
+  });
+
+  it('A11: an appointment tomorrow gets no 3-day reminder', () => {
+    const timers = timersFor(step('appointments', 'held', 'confirmed'), {
+      ...ctx,
+      now: new Date(2027, 0, 19, 8, 0),
+      appointment: { createdAt: now, startTime: new Date(2027, 0, 20, 15, 0), durationMinutes: 60 },
+    });
+    expect(timers.filter((x) => x.event === 'reminder_due').map((x) => x.at)).toEqual([new Date(2027, 0, 19, 10, 0)]);
   });
 
   it('a request waiting for the customer is nudged after 24 h and abandoned after 72 h', () => {

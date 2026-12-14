@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConversationReconciler } from '../../domain/conversations/state/reconciler.service.js';
+import { SettingsService } from '../../domain/settings/settings.service.js';
 import { ProjectPolicyService } from '../../domain/settings/project-policy/project-policy.service.js';
 import { LifecycleAppointmentsService } from './checks/appointments.service.js';
 import {
@@ -44,6 +45,7 @@ export class LifecycleService {
     private readonly cleanup: LifecycleCleanupService,
     private readonly reconciler: ConversationReconciler,
     private readonly policy: ProjectPolicyService,
+    private readonly settings: SettingsService,
   ) {}
 
   /**
@@ -94,7 +96,11 @@ export class LifecycleService {
       ...options,
       plan: options.plan ?? (options.dryRun ? [] : undefined),
     };
-    const policy = await this.policy.resolved();
+    const [policy, { botEngine }] = await Promise.all([this.policy.resolved(), this.settings.get()]);
+    // With the new engine, its own timers remind, nudge, release holds and ask staff to close; these old
+    // checks would do the same twice or cancel its held appointments. Deleted with the old bot (stage 8).
+    const old = botEngine === 'legacy';
+    const none = Promise.resolve(0);
     const [
       reminders3d,
       reminders1d,
@@ -107,18 +113,18 @@ export class LifecycleService {
       stalePendingCancelled,
       staffDigest,
     ] = await Promise.all([
-      this.reminders.reminders3Days(now, run),
-      this.reminders.reminders1Day(now, run),
+      old ? this.reminders.reminders3Days(now, run) : none,
+      old ? this.reminders.reminders1Day(now, run) : none,
       this.reminders.healingFollowUp(now, run, policy.healingPeriodDays),
-      this.appointments.stalledConversations(now, run),
+      old ? this.appointments.stalledConversations(now, run) : none,
       this.projects.feedback(now, run, policy),
       this.projects.consultationFollowups(now, run, policy),
       this.cleanup.stalledProjects(now, run, policy),
-      this.appointments.pastConfirmed(now, run),
-      this.appointments.stalePending(now, run),
+      old ? this.appointments.pastConfirmed(now, run) : none,
+      old ? this.appointments.stalePending(now, run) : none,
       this.cleanup.staffDigest(now, run),
     ]);
-    const reconciled = await this.drift(now, run);
+    const reconciled = old ? await this.drift(now, run) : 0;
     const counts = {
       reminders3d,
       reminders1d,

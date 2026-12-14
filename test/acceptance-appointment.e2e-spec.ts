@@ -158,7 +158,35 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(sent().at(-1)).toContain('תזכורת: נתראה');
     });
 
-    it.todo('A10, A11: two reminders, 3 days and one day before at 10:00 (one reminder is set today)');
+    it('A10 after 24 hours: the reminder goes out as the approved template', async () => {
+      await t.app.get(SettingsService).update({ depositConsultation: null });
+      const c = await customer(t);
+      await t.prisma.customer.update({ where: { id: c.customer.id }, data: { healthDeclarationSigned: true, healthDeclarationDate: new Date() } });
+      const d = inDays(10);
+      const words = `${dm(d)} בשעה 10:00`;
+      await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
+      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says('כן');
+      await t.prisma.conversation.update({ where: { id: c.conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() - 3_600_000) } });
+      const reminders = t.bookingTimers.of('reminder_due');
+      expect(reminders).toHaveLength(2);
+      const before = sent().length;
+      await fire(reminders[0]!);
+      expect(sent()).toHaveLength(before);
+      expect(t.whatsapp.sentTemplates).toMatchObject([{ templateName: 'appointment_reminder_3d' }]);
+      const stored = await t.prisma.message.findFirstOrThrow({ where: { conversationId: c.conversation.id, type: 'template' } });
+      expect(stored.body).toContain('תזכורת: נתראה');
+    });
+
+    it('A4 after 24 hours with no template approved: staff are told the message did not go out', async () => {
+      const { conversation } = await held();
+      await t.prisma.conversation.update({ where: { id: conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() - 3_600_000) } });
+      const { WhatsAppApiError } = await import('../src/integrations/whatsapp/whatsapp.client.js');
+      t.whatsapp.failSendWith = new WhatsAppApiError('template not approved', 132001, null, 400);
+      await fire(t.bookingTimers.of('hold_timer_due')[0]!);
+      t.whatsapp.failSendWith = null;
+      expect(await t.prisma.notification.findFirst({ where: { title: 'הודעה ללקוח לא נשלחה' } })).not.toBeNull();
+    });
     it('A12: "I can\'t make it" asks whether to cancel or move, and "2" asks to confirm moving', async () => {
       const c = await confirmedIn(5 * 24);
       const { reply } = await c.says('לא אוכל להגיע', { intent: 'cant_come' }, { phrased: 'מבין. לבטל או לקבוע מועד אחר?' });

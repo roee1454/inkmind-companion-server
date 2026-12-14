@@ -101,6 +101,31 @@ export class CustomerMessenger {
     return this.store(conversation.id, wamid, body, 'text', options);
   }
 
+  /**
+   * Sends an approved Meta template (the only way to reach a customer once the 24-hour window closed) and
+   * stores `shownAs`, the text staff see in the conversation.
+   */
+  async sendTemplate(
+    conversation: ConversationWithCustomer,
+    template: { name: string; params: string[] },
+    shownAs: string,
+    options: { senderType: SenderType },
+  ): Promise<Message> {
+    const client = this.gateway.client();
+    let wamid: string;
+    try {
+      ({ wamid } = await client.sendTemplate({
+        to: this.phoneOf(conversation),
+        templateName: template.name,
+        languageCode: 'he',
+        components: template.params.length ? [{ type: 'body', parameters: template.params.map((text) => ({ type: 'text', text })) }] : [],
+      }));
+    } catch (error) {
+      throw this.failure(error, 'שליחת התבנית נכשלה.', 'שליחת התבנית נכשלה');
+    }
+    return this.store(conversation.id, wamid, shownAs, 'template', options);
+  }
+
   async store(
     conversationId: string,
     wamid: string,

@@ -1,0 +1,48 @@
+import { slotVars } from './text.rules.js';
+
+// Outside WhatsApp's 24-hour window only an approved Meta template reaches the customer (Roee,
+// 2026-12-14: utility templates for the engine's timer messages). The two appointment reminders reuse
+// the templates the lifecycle reminders already send; the other three are new and need Meta approval.
+
+export const ENGINE_TEMPLATES = {
+  /** {{1}} name, {{2}} day and date, {{3}} time, {{4}} artist. */
+  reminder3d: 'appointment_reminder_3d',
+  /** {{1}} name, {{2}} time, {{3}} artist. */
+  reminder1d: 'appointment_reminder_1d',
+  /** {{1}} name, {{2}} day and date, {{3}} time, {{4}} hours left. */
+  holdReminder: 'hold_reminder',
+  /** {{1}} name, {{2}} day and date. */
+  holdExpired: 'hold_expired',
+  /** {{1}} name. */
+  nudge: 'booking_nudge',
+} as const;
+
+export interface TemplateMessage {
+  name: string;
+  params: string[];
+}
+
+const DAY = 24 * 3_600_000;
+
+/** The template for what a timer had to say, or null when nothing it said has one. */
+export function templateFor(
+  effects: ReadonlySet<string>,
+  appointment: { start: Date; artistName: string | null; hoursLeft: number | null } | null,
+  customerName: string | null,
+  now: Date,
+): TemplateMessage | null {
+  const name = customerName || 'לקוח/ה יקר/ה';
+  if (appointment) {
+    const v = slotVars(appointment.start);
+    const day = `${v.weekday} ${v.date}`;
+    const artist = appointment.artistName || 'הסטודיו';
+    if (effects.has('send_reminder'))
+      return appointment.start.getTime() - now.getTime() > 2 * DAY
+        ? { name: ENGINE_TEMPLATES.reminder3d, params: [name, day, v.time, artist] }
+        : { name: ENGINE_TEMPLATES.reminder1d, params: [name, v.time, artist] };
+    if (effects.has('send_hold_expired')) return { name: ENGINE_TEMPLATES.holdExpired, params: [name, day] };
+    if (effects.has('send_hold_reminder')) return { name: ENGINE_TEMPLATES.holdReminder, params: [name, day, v.time, String(appointment.hoursLeft ?? '')] };
+  }
+  if (effects.has('send_nudge')) return { name: ENGINE_TEMPLATES.nudge, params: [name] };
+  return null;
+}

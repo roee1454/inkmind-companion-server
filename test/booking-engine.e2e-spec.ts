@@ -178,7 +178,8 @@ describe('Booking engine (e2e)', () => {
     it('A7: an appointment confirmed at once gets no hold timers, only its reminder and end', async () => {
       await approvedRequest({ healthDeclarationSigned: true, healthDeclarationDate: new Date() });
       expect(t.bookingTimers.of('hold_timer_due')).toEqual([]);
-      expect(t.bookingTimers.of('reminder_due')).toHaveLength(1);
+      // Ten days ahead: 3 days and 1 day before (A10).
+      expect(t.bookingTimers.of('reminder_due')).toHaveLength(2);
       expect(t.bookingTimers.of('end_passed')).toHaveLength(1);
     });
 

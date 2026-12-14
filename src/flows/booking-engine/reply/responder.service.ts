@@ -1,3 +1,4 @@
+import { type TemplateMessage, templateFor } from './template.rules.js';
 import { TimerScheduler } from '../timers/scheduler.service.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { generateText } from 'ai';
@@ -23,6 +24,8 @@ export interface ComposedReply {
   text: string | null;
   /** The model's text broke the output guard (X7) or the model failed: the conversation goes to staff. */
   needsStaff: boolean;
+  /** The approved template that says the same, for a timer message outside WhatsApp's 24-hour window. */
+  template?: TemplateMessage | null;
 }
 
 /** Turns what a customer turn did into the bot's message: studio texts as written, the rest phrased and guarded. */
@@ -43,6 +46,9 @@ export class ResponderService {
     opts: { fixedOnly?: boolean } = {},
   ): Promise<ComposedReply> {
     const settings = await this.settings.get();
+    const appointment = await this.turnAppointment(turn, settings);
+    const template = templateFor(new Set(turn.steps.flatMap((s) => s.effects)), appointment, customerName, new Date());
+    const withTemplate = template ? { template } : {};
     const planned = planReply({
       decision: turn.decision,
       steps: turn.steps,
@@ -52,24 +58,24 @@ export class ResponderService {
       customerQuestion: turn.reading?.question ?? null,
       texts: botTextsSchema.parse(settings.botTexts),
       request: await this.requestFacts(turn, settings),
-      appointment: await this.turnAppointment(turn, settings),
+      appointment,
     });
     // With staff in control only studio texts go out; nothing is phrased in the bot's own words.
     const parts = opts.fixedOnly ? planned.filter((p) => p.kind === 'fixed') : planned;
-    if (!parts.length) return { text: null, needsStaff: false };
+    if (!parts.length) return { text: null, needsStaff: false, ...withTemplate };
 
     const fixed = parts.flatMap((p) => (p.kind === 'fixed' ? [p.text] : []));
     const says = parts.filter((p) => p.kind === 'say');
-    if (!says.length) return { text: fixed.join('\n\n'), needsStaff: false };
+    if (!says.length) return { text: fixed.join('\n\n'), needsStaff: false, ...withTemplate };
 
     const phrased = await this.phrase(buildPhraserInput(parts, customerName));
     const facts = says.flatMap((p) => p.facts).concat(customerName ? [customerName] : []);
     const verdict = phrased === null ? null : guardPhrasing(phrased, facts);
     if (!verdict?.ok) {
       if (verdict) this.logger.warn(`phrasing blocked (${verdict.reason}: ${verdict.found})`);
-      return { text: GUARD_FALLBACK, needsStaff: true };
+      return { text: GUARD_FALLBACK, needsStaff: true, ...withTemplate };
     }
-    return { text: [phrased, ...fixed].join('\n\n'), needsStaff: false };
+    return { text: [phrased, ...fixed].join('\n\n'), needsStaff: false, ...withTemplate };
   }
 
   private async phrase(prompt: string): Promise<string | null> {

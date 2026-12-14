@@ -33,6 +33,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-035 | The bot turn log: reading, decision and outcome of each customer message | schema (new table `bot_turns`), new engine | approved |
 | BC-036 | The bot's drafts at the supervised level: see, send (as is or edited), drop | routes (3 new), new engine | approved |
 | BC-037 | Decision cards of the new engine: list, decide, tell the customer | routes (2 new), new engine | approved |
+| BC-039 | The new engine's timer messages: reminders 3 days and 1 day before, approved templates after 24 hours, the old lifecycle checks stand down | new engine, lifecycle when `botEngine = machines` | approved |
 | BC-038 | Settings routes of the new engine (`/settings/customer-bot`) and a bot level per conversation | routes (3 new) | approved |
 | BC-032 | New bot engine, stage 2 schema: booking requests, health forms, deposits, bot settings, control and bot level per conversation | schema (new tables, enums, settings columns), no behavior change while `botEngine = legacy` | approved |
 | BC-031 | Bug-hunt P0 fixes: the studio timezone at boot, the appointment a conversation is about, hold expiry from the quote, a file never signs the health declaration | schema (two nullable columns), staff actions, lifecycle, bot | approved |
@@ -594,6 +595,19 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-039: Timer messages of the new engine, and templates after 24 hours
+
+**Problem.** The engine's timers moved its machines but told the customer nothing, and WhatsApp refuses a free message once 24 hours passed since the customer last wrote, which is when most reminders fall. With `botEngine = machines` the old lifecycle reminders, nudges and hold checks would also run, twice, and cancel the engine's held appointments.
+
+**Changed.**
+- `CustomerTeller` says what a fired timer means: the hold reminder (with the hours left and what is missing), the expired hold, the appointment reminder (3 days and 1 day before at 10:00, A10, A11), the request nudge. Under staff control only studio texts go out (C6); off, paused and blocked conversations get nothing.
+- After 24 hours a timer message goes out as an approved Meta utility template (owner's decision, 2026-12-14): `appointment_reminder_3d` and `appointment_reminder_1d` (the lifecycle's, already in use), and new `hold_reminder`, `hold_expired`, `booking_nudge`. Without a template, or when it fails, staff get a notification; the move stands.
+- With `botEngine = machines` the lifecycle tick skips its 3-day and 1-day reminders, stalled-conversation nudges, past-confirmed and stale-pending checks, and the state reconciler.
+
+**Touches.** `flows/booking-engine` (`reply/teller.service.ts`, `reply/template.rules.ts`, `timers/timer.rules.ts`), `domain/whatsapp/customer-messenger.service.ts` (`sendTemplate`), `flows/lifecycle/lifecycle.service.ts`. No schema or route change.
+
+**Status:** approved (owner chose templates, 2026-12-14). The three new templates still need Meta approval.
 
 ## BC-038: Settings routes of the new engine and a bot level per conversation
 
