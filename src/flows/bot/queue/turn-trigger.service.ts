@@ -6,6 +6,7 @@ import {
   BotTurnScheduler,
   TurnRegistry,
 } from '../../../domain/conversations/turns/registry.service.js';
+import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.service.js';
 import { ConversationTurnQueue } from './turn.queue.js';
 import { INBOUND_MESSAGE_DEBOUNCE_MS } from '../turn/turn.rules.js';
@@ -24,6 +25,7 @@ export class BotTurnTrigger implements OnModuleInit {
     private readonly turns: BotTurnService,
     private readonly gateway: WhatsAppGateway,
     private readonly conversations: ConversationsService,
+    private readonly settings: SettingsService,
   ) {}
 
   onModuleInit(): void {
@@ -42,6 +44,8 @@ export class BotTurnTrigger implements OnModuleInit {
     botShouldAnswer: boolean;
   }): Promise<void> {
     if (!message.botShouldAnswer) return;
+    // The new engine answers instead (flows/booking-engine/inbound).
+    if ((await this.settings.get()).botEngine === 'machines') return;
     const { conversationId, customerId, wamid } = message;
     // The turn under way read the conversation before this message: its answer would be stale.
     this.registry.abort(conversationId);

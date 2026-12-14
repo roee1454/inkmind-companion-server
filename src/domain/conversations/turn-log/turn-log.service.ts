@@ -25,6 +25,11 @@ export class BotTurnLogService {
     return row.id;
   }
 
+  /** A reply kept for staff at the supervised level; the outcome stays open until they act on it. */
+  async draft(tx: Tx, id: string, text: string): Promise<void> {
+    await tx.botTurn.update({ where: { id }, data: { replyText: text } });
+  }
+
   async end(tx: Tx, id: string, end: BotTurnEnd): Promise<void> {
     const e = botTurnEndSchema.parse(end);
     await tx.botTurn.update({ where: { id }, data: { outcome: e.outcome, replyText: e.replyText, staffText: e.staffText } });
