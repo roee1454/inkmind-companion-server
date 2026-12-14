@@ -28,6 +28,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-028 | Reset buttons for test data on the development deployment: `GET /dev-tools`, `POST /dev-tools/reset` (conversations, customers, appointments, projects, payments), `DEV_TOOLS_ENABLED` | routes, env, errors | proposed |
 | BC-029 | Bot rework stages 2b to 4: FAQ in the cached prompt, deterministic rails, group bookings, a cheap model router | bot behavior, `collect_tattoo_info` input | approved |
 | BC-030 | The simulated customers as MCP tools (dev only) | MCP tools | approved |
+| BC-049 | Root causes of the intensive live test: dotted dates, never silent, failed turns repaired, "I'll check" reaches staff, details said once are kept | new engine, date resolver | approved |
 | BC-033 | Date resolver: the maqaf, a bare hour next to a day, the middle of next week | bot (`resolve_date`), new engine | approved |
 | BC-034 | The bot's last question and its numbered options on the conversation | conversations, new engine | approved |
 | BC-035 | The bot turn log: reading, decision and outcome of each customer message | schema (new table `bot_turns`), new engine | approved |
@@ -598,6 +599,22 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-049: Root causes of the intensive live test
+
+**Problem.** The intensive live test on dev (2026-12-14, 8 testers, about 300 messages, report in the project files `bot/live-test-2026-12-14/REPORT.md`) traced most severe bugs to five causes: a dotted date ("20.12", "23.12 ב-11:00") read as a time of today or not read at all; a slot the code could not read (or a reply with nothing in it) ending the turn silently, after which every later message was glued to the unanswered one; a turn that threw (or a restart during the 10-second wait) leaving the customer with no answer; the phrased "I'll check with the studio and get back to you" with nobody told; and an artist or a day said before the bot asked for it being asked again.
+
+**Changed.**
+- Dates: a colon time is looked for first; a dotted pair is a time only when its minutes are 00 or above 12, so "20.12" is a date and "14.30" stays a time.
+- Never silent: a slot that cannot be read gets "which day and hour?", a day with nothing free says so and asks for another day, and any customer turn that plans nothing asks again. A turn that still has no text goes out as the guard fallback and the conversation goes to staff.
+- A stored question about a request that is no longer the open one is not answered against (one turn threw on a request that was gone).
+- A turn that throws: the customer gets the guard fallback and the conversation goes to staff (`unhandled_query`). After boot (not in tests), conversations the bot controls whose last message is the customer's, from the last 6 hours, with no turn for it, are answered.
+- A phrased answer that promises to check ("אבדוק", "אברר", "אחזור אליך") sends staff a notification with the customer's question. A free answer may use the customer's next appointment, how prices are given, an estimate already given, and the deposit of a tattoo as facts.
+- An artist named in the first message or with the kind is taken (no R12 question). A day or hour said before the request asks for a slot is kept on the request (`details.slotText`, JSON, no migration) and checked in the turn in which the request starts asking for one; a proposed slot clears it.
+
+**Touches.** `domain/booking-requests/datetime` (time extraction), `domain/booking-requests` (details schema), `flows/booking-engine` (turn rules and service, reply rules, phrasing, responder, inbound runner and trigger); acceptance tests "live test 2026-12-14, root causes".
+
+**Status:** approved (Roee, 2026-12-14: "בוא נתחיל עם התיקונים השורשיים").
 
 ## BC-048: Shorter, more human turns, from Roee's notes on the third live test
 

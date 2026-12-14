@@ -56,6 +56,20 @@ describe('planReply', () => {
     ]);
   });
 
+  it('never stays silent: a slot not understood, a day with nothing free, a turn with nothing to say', () => {
+    const check = { do: 'check_slot' as const, id: 'r1', text: '20.12 ב14', start: null };
+    expect(planReply({ ...base, decision: check, slotNote: { kind: 'unclear' } })).toEqual([{ kind: 'say', what: 'slot_unclear', facts: [] }]);
+    expect(planReply({ ...base, decision: check, slotNote: { kind: 'day_full', day: 'רביעי 23.12' } })).toEqual([{ kind: 'say', what: 'day_full', facts: ['היום: רביעי 23.12'] }]);
+    expect(planReply({ ...base, decision: check })).toEqual([{ kind: 'say', what: 'ask_again', facts: [] }]);
+    expect(planReply({ ...base, decision: { do: 'external' } })).toEqual([]);
+  });
+
+  it('a free answer may use the answer facts (next appointment, how prices are given)', () => {
+    expect(planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, customerQuestion: 'מתי התור שלי?', answerFacts: ['התור הקרוב של הלקוח: יום שני 21.12 ב־12:00'] })).toEqual([
+      { kind: 'say', what: 'answer_question', facts: ['השאלה: מתי התור שלי?', 'התור הקרוב של הלקוח: יום שני 21.12 ב־12:00'] },
+    ]);
+  });
+
   it('a handoff only says staff will answer', () => {
     expect(planReply({ ...base, decision: { do: 'handoff', reason: 'medical' } })).toEqual([{ kind: 'say', what: 'handed_to_staff', facts: [] }]);
   });

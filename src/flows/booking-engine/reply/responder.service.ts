@@ -33,7 +33,12 @@ export interface ComposedReply {
   phrased?: boolean;
   /** The approved template that says the same, for a timer message outside WhatsApp's 24-hour window. */
   template?: TemplateMessage | null;
+  /** The bot told the customer it will check a question with the studio: the question staff must answer. */
+  staffQuestion?: string | null;
 }
+
+/** Words of a phrased answer that promise to check with the studio, which only staff can keep. */
+const WILL_CHECK = /אבדוק|אברר|אחזור אליך|אעדכן אותך/u;
 
 /** Turns what a customer turn did into the bot's message: studio texts as written, the rest phrased and guarded. */
 @Injectable()
@@ -51,15 +56,17 @@ export class ResponderService {
   ) {}
 
   async compose(
-    turn: Pick<TurnResult, 'decision' | 'steps' | 'slot' | 'question' | 'faqAnswer' | 'reading'>,
+    turn: Pick<TurnResult, 'decision' | 'steps' | 'slot' | 'question' | 'faqAnswer' | 'reading' | 'slotNote'>,
     customerName: string | null,
-    opts: { fixedOnly?: boolean; firstReply?: boolean; previous?: string | null } = {},
+    opts: { fixedOnly?: boolean; firstReply?: boolean; previous?: string | null; conversationId?: string } = {},
   ): Promise<ComposedReply> {
     const settings = await this.settings.get();
     const appointment = await this.turnAppointment(turn, settings);
     const review = await this.reviewFacts(turn, settings);
     const template = templateFor(new Set(turn.steps.flatMap((s) => s.effects)), appointment, customerName, new Date(), review);
     const withTemplate = template ? { template } : {};
+    const request = await this.requestFacts(turn, settings);
+    const answering = turn.decision.do === 'reply' && turn.decision.reply === 'answer';
     const planned = planReply({
       decision: turn.decision,
       steps: turn.steps,
@@ -70,7 +77,9 @@ export class ResponderService {
       otherQuestion: turn.reading?.otherQuestion ?? null,
       questionAnswered: turn.reading ? Boolean(turn.reading.faq) && Boolean(turn.faqAnswer) : Boolean(turn.faqAnswer),
       texts: botTextsSchema.parse(settings.botTexts),
-      request: await this.requestFacts(turn, settings),
+      request,
+      slotNote: turn.slotNote ?? null,
+      answerFacts: answering ? await this.answerFacts(opts.conversationId ?? null, request, settings) : [],
       project: await this.projectFacts(turn),
       resume: await this.resumeFacts(turn),
       review,
@@ -95,7 +104,36 @@ export class ResponderService {
       if (verdict) this.logger.warn(`phrasing blocked (${verdict.reason}: ${verdict.found})`);
       return { text: GUARD_FALLBACK, needsStaff: true, ...withTemplate };
     }
-    return { text: [phrased, ...fixed].join('\n\n'), needsStaff: false, phrased: true, ...withTemplate };
+    // Root cause 4 of the live test: "I'll check with the studio" was said and nobody was told.
+    const promised = says.some((p) => p.what === 'answer_question') && WILL_CHECK.test(phrased!);
+    const staffQuestion = promised ? [turn.reading?.question, turn.reading?.otherQuestion].filter(Boolean).join(' / ') || 'שאלה של הלקוח' : null;
+    return { text: [phrased, ...fixed].join('\n\n'), needsStaff: false, phrased: true, ...(staffQuestion ? { staffQuestion } : {}), ...withTemplate };
+  }
+
+  /** What a free answer may state: the customer's next appointment, how prices are given, an estimate already given. */
+  private async answerFacts(
+    conversationId: string | null,
+    request: ReplyInput['request'],
+    settings: Awaited<ReturnType<SettingsService['get']>>,
+  ): Promise<string[]> {
+    const facts = ['מחיר: המקעקע נותן הערכת מחיר אחרי שהוא רואה תיאור, מיקום על הגוף וגודל; מחיר סופי נקבע בסטודיו'];
+    if (request?.estimate) facts.push(...estimateLines(request.estimate));
+    const session = depositFor('session', settings, false);
+    if (session) facts.push(`מקדמה לתור קעקוע: ${session.amount} ₪`);
+    if (!conversationId) return facts;
+    const conversation = await this.prisma.conversation.findUnique({ where: { id: conversationId }, select: { customerId: true } });
+    const next = conversation
+      ? await this.prisma.appointment.findFirst({
+          where: { customerId: conversation.customerId, status: { in: ['pending', 'confirmed'] }, startTime: { gte: new Date() } },
+          orderBy: { startTime: 'asc' },
+          include: { staff: { select: { name: true } } },
+        })
+      : null;
+    if (next) {
+      const v = slotVars(next.startTime);
+      facts.push(`התור הקרוב של הלקוח: יום ${v.weekday} ${v.date} ב־${v.time}${next.staff ? ` אצל ${next.staff.name}` : ''}${next.status === 'pending' ? ' (שמור, עוד לא סופי)' : ''}`);
+    }
+    return facts;
   }
 
   private async phrase(prompt: string): Promise<string | null> {
@@ -248,4 +286,8 @@ function healthFormLink(formUrl: string | null, token: string): string | null {
   const url = new URL(formUrl);
   url.searchParams.set('token', token);
   return url.toString();
+}
+
+function estimateLines(e: { priceMin: number; priceMax: number; durationMinutes: number }): string[] {
+  return [`הערכת המחיר שנתן המקעקע: ${e.priceMin}-${e.priceMax} ₪`, `משך משוער: ${e.durationMinutes} דקות`];
 }

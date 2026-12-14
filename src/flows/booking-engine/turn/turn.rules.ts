@@ -61,6 +61,8 @@ export type RequestData = {
   anyArtist?: boolean;
   details?: Partial<Pick<BookingRequestDetails, 'description' | 'placement' | 'size'>>;
   bigPiece?: boolean;
+  /** A day or hour said before the request asks for a slot: kept on the request and checked when it does (spec 01 §1). */
+  slotText?: string;
 };
 
 export type TurnDecision =
@@ -132,7 +134,16 @@ function dataOf(r: Interpretation): RequestData {
     ...(r.kind ? { kind: r.kind } : {}),
     ...(Object.keys(details).length ? { details } : {}),
     ...(r.bigPiece ? { bigPiece: true } : {}),
+    ...(r.slotText ? { slotText: r.slotText } : {}),
   };
+}
+
+/** An artist named before the bot asked for one (in the first message, with the kind) is taken, not asked again. */
+function withArtist(data: RequestData, r: Interpretation, artists: TurnInput['artists']): RequestData {
+  if (!r.artist) return data;
+  if (r.artist.trim().toLowerCase() === ANY_ARTIST) return { ...data, anyArtist: true };
+  const artistId = artistByName(artists, r.artist);
+  return artistId ? { ...data, artistId } : data;
 }
 
 /** The value of the option the customer picked, by a bare answer or by the interpreter's number. */
@@ -193,7 +204,7 @@ export function decideTurn(input: TurnInput): TurnDecision {
     // R4: a returning customer with an open project is offered its next session first, unless they asked for a consultation.
     if (input.openProject && r.kind !== 'consultation') return { do: 'ask', kind: 'next_session', targetId: input.openProject.id };
     if (input.abandoned) return { do: 'ask', kind: 'resume_request', targetId: input.abandoned.id };
-    return { do: 'start_request', data: dataOf(r), slotText: r.slotText };
+    return { do: 'start_request', data: withArtist(dataOf(r), r, input.artists), slotText: r.slotText };
   }
   if (r.intent === 'greeting' && input.abandoned) return { do: 'ask', kind: 'resume_request', targetId: input.abandoned.id };
   return { do: 'reply', reply: r.intent === 'greeting' ? 'greeting' : 'offer_booking' };
@@ -260,6 +271,7 @@ function answerTo(input: TurnInput, q: BotQuestion): TurnDecision {
 function forRequest(input: TurnInput, id: string, state: BookingRequestMachineState): TurnDecision {
   const r = input.reading;
   const data = dataOf(r);
+  const keep = data.slotText ? { slotText: data.slotText } : {};
   const ev = (event: BookingRequestMachineEvent, d: RequestData = {}, slotText?: string): TurnDecision => ({
     do: 'request_event',
     id,
@@ -274,16 +286,16 @@ function forRequest(input: TurnInput, id: string, state: BookingRequestMachineSt
 
   switch (state) {
     case 'choosing_kind':
-      return r.kind ? ev('kind_chosen', data) : { do: 'ask', kind: 'choose_kind', targetId: id };
+      return r.kind ? ev('kind_chosen', withArtist(data, r, input.artists)) : { do: 'ask', kind: 'choose_kind', targetId: id };
     case 'choosing_artist': {
       if (!r.artist && input.artists.length === 1) {
-        if (saidYes(input)) return ev('artist_chosen', { artistId: input.artists[0]!.id });
+        if (saidYes(input)) return ev('artist_chosen', { artistId: input.artists[0]!.id, ...keep });
         if (saidNo(input)) return { do: 'handoff', reason: 'unclear' };
       }
       if (!r.artist) return { do: 'ask', kind: 'choose_artist', targetId: id };
-      if (r.artist.trim().toLowerCase() === ANY_ARTIST) return ev('artist_chosen', { anyArtist: true });
+      if (r.artist.trim().toLowerCase() === ANY_ARTIST) return ev('artist_chosen', { anyArtist: true, ...keep });
       const artistId = artistByName(input.artists, r.artist);
-      return artistId ? ev('artist_chosen', { artistId }) : { do: 'reply', reply: 'unknown_artist' };
+      return artistId ? ev('artist_chosen', { artistId, ...keep }) : { do: 'reply', reply: 'unknown_artist' };
     }
     case 'collecting_details':
       // "Don't know the size" is an answer too: once after the follow-up it turns to a consultation (R14).
@@ -312,7 +324,7 @@ function forAppointment(input: TurnInput, id: string, state: AppointmentMachineS
   if (r.intent === 'reschedule' || r.intent === 'change_slot')
     return state === 'held' ? { do: 'appointment_event', id, event: 'change_requested' } : { do: 'ask', kind: 'confirm_cancel', targetId: id, purpose: 'reschedule' };
   if (r.intent === 'paid') return { do: 'reply', reply: input.deposit?.state === 'proof_received' ? 'proof_in_review' : 'send_proof' };
-  if (BOOKING_INTENTS.has(r.intent)) return { do: 'start_request', data: dataOf(r), slotText: r.slotText };
+  if (BOOKING_INTENTS.has(r.intent)) return { do: 'start_request', data: withArtist(dataOf(r), r, input.artists), slotText: r.slotText };
   return { do: 'reply', reply: r.intent === 'greeting' ? 'greeting' : 'answer' };
 }
 
@@ -328,4 +340,6 @@ export interface TurnResult {
   /** The studio's own answer when the interpreter matched a FAQ entry; it goes out as written (X6). */
   faqAnswer: string | null;
   reading: Interpretation | null;
+  /** The customer named a slot that could not be offered: not understood, or a day with nothing free (never silent). */
+  slotNote?: { kind: 'unclear' } | { kind: 'day_full'; day: string | null } | null;
 }

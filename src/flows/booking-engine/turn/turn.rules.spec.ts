@@ -49,8 +49,22 @@ describe('decideTurn: nothing open', () => {
   it('starts a request on a booking intent and keeps what was already said', () => {
     expect(turn(null, read({ intent: 'book', kind: 'session', size: 10, slotText: 'שבוע הבא' }))).toEqual({
       do: 'start_request',
-      data: { kind: 'session', details: { size: 10 } },
+      data: { kind: 'session', details: { size: 10 }, slotText: 'שבוע הבא' },
       slotText: 'שבוע הבא',
+    });
+  });
+  it('takes an artist named in the first message, so he is not asked for again', () => {
+    expect(turn(null, read({ intent: 'book', kind: 'consultation', artist: 'מאיה' }))).toMatchObject({ do: 'start_request', data: { kind: 'consultation', artistId: 's2' } });
+    expect(turn(req('choosing_kind'), read({ intent: 'choose_kind', kind: 'consultation', artist: 'רואי' }))).toMatchObject({
+      do: 'request_event',
+      event: 'kind_chosen',
+      data: { kind: 'consultation', artistId: 's1' },
+    });
+  });
+  it('keeps a day said with the artist answer for when the request asks for a slot', () => {
+    expect(turn(req('choosing_artist'), read({ intent: 'choose_option', artist: 'מאיה', slotText: 'יום שלישי ב־12' }))).toMatchObject({
+      event: 'artist_chosen',
+      data: { artistId: 's2', slotText: 'יום שלישי ב־12' },
     });
   });
   it('answers a question without opening a request', () => {

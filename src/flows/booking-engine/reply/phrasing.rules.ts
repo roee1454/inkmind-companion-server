@@ -25,6 +25,8 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   slot_taken:
     'Apologise that the time is taken, offer the closest free times listed below, and ask if one suits them or if other times work. If a fact says so, add that they can also join the waiting list for the time they asked for.',
   slot_invalid: 'Explain briefly why that time cannot be booked, and ask for another time.',
+  slot_unclear: 'Say you did not catch which day and hour they meant, and ask them to write the day and the hour again.',
+  day_full: 'Say there is no free time on that day (the facts give it), and ask which other day suits them.',
   checking_with_staff: 'Say you are checking the time with the studio and will update them.',
   request_cancelled: 'Confirm the booking request is closed, and say they are welcome back any time.',
   confirm_cancel: 'Ask them to confirm they want to cancel the appointment (yes or no).',

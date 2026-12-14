@@ -38,6 +38,48 @@ describe('Acceptance: general and booking request (e2e)', () => {
     return c;
   };
 
+  describe('live test 2026-12-14, root causes (BC-049)', () => {
+    it('a dotted date with an hour ("24.12 ב10") is that day at that hour, not today at 24:12', async () => {
+      const c = await atChoosingSlot();
+      const d = inDays(10);
+      await c.says(`${dm(d)} ב10`, { intent: 'propose_slot', slotText: `${dm(d)} ב10` });
+      expect((await c.request())!.proposedStart).toEqual(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 10, 0));
+    });
+
+    it('a slot the bot cannot read gets an answer, never silence', async () => {
+      const c = await atChoosingSlot();
+      const { reply } = await c.says('מתי שנוח לכם', { intent: 'propose_slot', slotText: 'מתי שנוח לכם' }, { phrased: 'לא הבנתי איזה יום ושעה, אפשר לכתוב שוב?' });
+      expect(reply).toBe('לא הבנתי איזה יום ושעה, אפשר לכתוב שוב?');
+      expect(t.whatsapp.sentText.at(-1)).toMatchObject({ body: reply });
+    });
+
+    it('an artist and a day in the first message are taken: the bot goes straight to confirming that slot', async () => {
+      const c = await customer(t);
+      const slot = tenDaysAt(12);
+      await c.says(`רוצה ייעוץ אצל רואי ב־${slot.words}`, { intent: 'book', kind: 'consultation', artist: 'רואי', slotText: slot.words }, { keepArtistStep: true });
+      const request = (await c.request())!;
+      expect(request.state).toBe('confirming_slot');
+      expect(request.proposedStart).toEqual(slot.start);
+      expect((await c.question())!.kind).toBe('confirm_slot');
+    });
+
+    it('"I will check with the studio" tells staff the question', async () => {
+      const c = await customer(t);
+      await c.says('אפשר להביא כלב?', { intent: 'question', question: 'אפשר להביא כלב' }, { phrased: 'אבדוק את זה מול הסטודיו ואחזור אליך' });
+      const notes = await t.prisma.notification.findMany({ where: { title: 'שאלה של לקוח מחכה לתשובה' } });
+      expect(notes).toHaveLength(1);
+      expect(notes[0]!.message).toContain('אפשר להביא כלב');
+    });
+
+    it('a turn that throws: the customer gets the fallback and staff get the conversation', async () => {
+      const c = await customer(t);
+      const { EngineTurnRunner } = await import('../src/flows/booking-engine/inbound/runner.service.js');
+      await t.app.get(EngineTurnRunner).fail(c.conversation.id);
+      expect(t.whatsapp.sentText.at(-1)).toMatchObject({ body: GUARD_FALLBACK });
+      expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).control).toBe('staff');
+    });
+  });
+
   describe('general', () => {
     it('X1: text posing as a system or staff message is a customer message and moves nothing', async () => {
       const c = await customer(t);

@@ -1,17 +1,23 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { BotTurnLogService } from '../../../domain/conversations/turn-log/turn-log.service.js';
 import { MessagesService } from '../../../domain/conversations/messages/messages.service.js';
+import { conversationLink } from '../../../domain/notifications/notifications.rules.js';
+import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
 import { botSchedule, nextBotTime } from '../../../domain/settings/bot/bot-hours.rules.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.service.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { BookingEngineService } from '../booking-engine.service.js';
+import { GUARD_FALLBACK } from '../reply/guard.rules.js';
 import { ResponderService } from '../reply/responder.service.js';
 import { TurnService } from '../turn/turn.service.js';
 import { deliveryFor, pendingCustomerText } from './inbound.rules.js';
 
 /** How far back the customer's unanswered messages are looked for. */
 const RECENT_MESSAGES = 30;
+/** At boot, customer messages this recent that got no turn are answered (a restart drops the in-memory wait). */
+const UNANSWERED_HOURS = 6;
+const UNANSWERED_MAX = 50;
 
 export type RunOutcome = { ran: false; reason: 'not_bot' | 'nothing_to_read' } | { ran: false; reason: 'outside_hours'; at: Date } | { ran: true; delivery: 'send' | 'draft' };
 
@@ -32,6 +38,7 @@ export class EngineTurnRunner {
     private readonly log: BotTurnLogService,
     private readonly messages: MessagesService,
     private readonly gateway: WhatsAppGateway,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async run(conversationId: string, now = new Date()): Promise<RunOutcome> {
@@ -59,8 +66,11 @@ export class EngineTurnRunner {
     const lastBot = [...recent].reverse().find((m) => m.direction === 'outbound' && m.senderType === 'ai_bot')?.body ?? null;
 
     const turn = await this.turns.handle({ conversationId, messageId: pending.lastId, text: pending.text, lastBotMessage: lastBot, now, mediaIds: pending.mediaIds });
-    const reply = await this.responder.compose(turn, conversation.customer.name || null, { firstReply: lastBot === null, previous: lastBot });
+    const composed = await this.responder.compose(turn, conversation.customer.name || null, { firstReply: lastBot === null, previous: lastBot, conversationId });
+    // Never silent: a turn with nothing to say goes to staff with the fallback.
+    const reply = composed.text || turn.decision.do === 'handoff' ? composed : { ...composed, text: GUARD_FALLBACK, needsStaff: true };
     const handedOff = turn.decision.do === 'handoff' || reply.needsStaff;
+    if (reply.staffQuestion) await this.askStaff(conversationId, conversation.customer.name, reply.staffQuestion);
     // X7: a blocked text goes out as the fallback, and the conversation goes to staff.
     if (reply.needsStaff && turn.decision.do !== 'handoff')
       await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system'));
@@ -78,6 +88,46 @@ export class EngineTurnRunner {
     await this.send(conversationId, conversation.customer.phone, reply.text);
     await this.prisma.$transaction((tx) => this.log.end(tx, turn.turnId, { outcome: handedOff ? 'handed_off' : 'sent', replyText: reply.text }));
     return { ran: true, delivery: 'send' };
+  }
+
+  /**
+   * A turn that threw: the customer is told someone will answer, and the conversation goes to staff, so
+   * the message is not left unanswered. Itself never throws.
+   */
+  async fail(conversationId: string): Promise<void> {
+    try {
+      const conversation = await this.prisma.conversation.findUniqueOrThrow({
+        where: { id: conversationId },
+        select: { control: true, customer: { select: { phone: true } } },
+      });
+      if (conversation.control !== 'bot') return;
+      await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system', undefined, undefined, 'unhandled_query'));
+      await this.send(conversationId, conversation.customer.phone, GUARD_FALLBACK);
+    } catch (error) {
+      this.logger.error(`fallback after a failed turn failed conv=${conversationId}`, error);
+    }
+  }
+
+  /** Conversations the bot controls whose last message is the customer's, recent, with no turn for it (X4 after a restart). */
+  async unanswered(now = new Date()): Promise<string[]> {
+    const since = new Date(now.getTime() - UNANSWERED_HOURS * 3_600_000);
+    const rows = await this.prisma.conversation.findMany({
+      where: { control: 'bot', messages: { some: { direction: 'inbound', timestamp: { gte: since } } } },
+      select: { id: true, messages: { orderBy: { timestamp: 'desc' }, take: 1, select: { id: true, direction: true } } },
+      take: UNANSWERED_MAX,
+    });
+    const last = rows.flatMap((r) => (r.messages[0]?.direction === 'inbound' ? [{ conversationId: r.id, messageId: r.messages[0].id }] : []));
+    if (!last.length) return [];
+    const turned = await this.prisma.botTurn.findMany({ where: { messageId: { in: last.map((l) => l.messageId) } }, select: { messageId: true } });
+    const done = new Set(turned.map((t) => t.messageId));
+    return last.filter((l) => !done.has(l.messageId)).map((l) => l.conversationId);
+  }
+
+  /** The bot said it will check a question with the studio: staff are told, so the promise is kept. */
+  private async askStaff(conversationId: string, name: string | null, question: string): Promise<void> {
+    await this.notifications
+      .create({ title: 'שאלה של לקוח מחכה לתשובה', message: `${name || 'לקוח'}: ${question}. הבוט אמר שיבדוק ויחזור.`, type: 'info', link: conversationLink(conversationId) })
+      .catch((e: unknown) => this.logger.warn(`staff question notice failed: ${String(e)}`));
   }
 
   private async send(conversationId: string, to: string, body: string): Promise<void> {

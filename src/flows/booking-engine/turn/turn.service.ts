@@ -20,6 +20,7 @@ import { WaitlistTurns } from '../waitlist/turns.service.js';
 import { questionAfter } from './question.rules.js';
 import { isBigPiece, mergeDetails, requestFacts, slotMinutes } from './request.rules.js';
 import { decideTurn, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
+import { slotVars } from '../reply/text.rules.js';
 
 const LIVE = ['pending', 'confirmed'] as const;
 /** Project stages that wait for a (next) session to be booked (R4). */
@@ -32,6 +33,7 @@ const STUDIO_CANCEL_DAYS = 14;
 const RESUME_DAYS = 30;
 
 export type { TurnResult } from './turn.rules.js';
+type SlotNote = NonNullable<TurnResult['slotNote']>;
 
 /** A slot checked against the calendar; with any artist (R10), the artist free at that time. */
 type CheckedSlot = { start: Date; check: SlotCheck; staffId?: string };
@@ -48,6 +50,8 @@ interface Ctx {
   /** Filled while executing: slots offered as a numbered list, and the slot check. */
   offered: Date[];
   slot: SlotCheck | null;
+  /** The customer named a slot that could not be offered: not understood, or a day with nothing free. */
+  slotNote: SlotNote | null;
 }
 
 /**
@@ -103,7 +107,10 @@ export class TurnService {
     ]);
     const appointments = appointmentRows.map((a) => ({ id: a.id, state: appointmentMachineState(a), start: a.startTime }));
     const focus = pickFocus({ openRequest: openRequest && { id: openRequest.id, state: openRequest.state }, appointments });
-    const question = readBotQuestion(conversation.botQuestion);
+    const stored = readBotQuestion(conversation.botQuestion);
+    // A question about a request that is no longer the open one (closed, or reset by staff) is not answered against.
+    const stale = stored?.target?.entity === 'booking_request' && stored.kind !== 'resume_request' && stored.target.id !== openRequest?.id;
+    const question = stale ? null : stored;
     const deposit =
       focus?.entity === 'appointment'
         ? await this.prisma.deposit.findUnique({ where: { appointmentId: focus.id }, select: { id: true, state: true, amount: true } })
@@ -156,11 +163,12 @@ export class TurnService {
       now,
       offered: [],
       slot: null,
+      slotNote: null,
     };
     // The slot is checked before the transaction: the calendar reads go through their own client.
     const preSlot = await this.slotBeforeRun(decision, openRequest?.id ?? null, ctx);
 
-    const { result, steps } = await this.engine.run(async (tx, steps) => {
+    const first = await this.engine.run(async (tx, steps) => {
       if (decision.do === 'proof' && deposit && focus?.entity === 'appointment') await this.proof(tx, steps, focus.id, deposit, mediaIds, now);
       else if (mediaIds.length && openRequest) await this.requests.addReferences(tx, openRequest.id, await this.mediaKeys(tx, mediaIds));
       const requestId = await this.execute(tx, steps, decision, ctx, preSlot);
@@ -185,11 +193,47 @@ export class TurnService {
       });
       return { next, turnId };
     });
+    const later = await this.savedSlot(decision, first.steps, ctx, question);
+    const steps = [...first.steps, ...(later?.steps ?? [])];
+    const result = { ...first.result, next: later ? later.next : first.result.next };
     const asked = [reading?.faq, ...(reading?.otherFaqs ?? [])].filter((n): n is number => typeof n === 'number');
     const answers = [...new Set(asked)].map((n) => faqs[n - 1]?.answer).filter((a): a is string => Boolean(a));
     const faqAnswer = answers.length ? answers.join('\n\n') : null;
     if (decision.do === 'reply' && decision.reply === 'send_proof' && deposit) await this.paidWithoutProof(input.conversationId, conversation.customer.name);
-    return { turnId: result.turnId, decision, steps, slot: ctx.slot, question: result.next, faqAnswer, reading };
+    return { turnId: result.turnId, decision, steps, slot: ctx.slot, question: result.next, faqAnswer, reading, slotNote: ctx.slotNote };
+  }
+
+  /**
+   * Spec 01 §1, never ask twice: a day or hour the customer said before the request asked for a slot is
+   * checked as soon as it does, in the same turn, as if they had said it now.
+   */
+  private async savedSlot(decision: TurnDecision, steps: EngineStep[], ctx: Ctx, previous: BotQuestion | null) {
+    if (decision.do === 'check_slot' || (decision.do === 'request_event' && decision.event === 'slot_change_requested')) return null;
+    const asking = steps.find((s) => s.entity === 'booking_requests' && s.effects.includes('ask_slot'));
+    if (!asking) return null;
+    const row = await this.prisma.bookingRequest.findUnique({ where: { id: asking.id }, select: { details: true } });
+    const text = bookingRequestDetailsSchema.parse(row?.details ?? {}).slotText;
+    if (!text) return null;
+    const again: TurnDecision = { do: 'check_slot', id: asking.id, text, start: null };
+    const slot = await this.slotBeforeRun(again, asking.id, ctx);
+    // Not understood or nothing free that day: the request just asks for a slot, as it would have.
+    ctx.slotNote = null;
+    if (!slot && !ctx.offered.length) return null;
+    const { result, steps: more } = await this.engine.run(async (tx, more) => {
+      await this.execute(tx, more, again, ctx, slot);
+      const next = questionAfter(again, more, {
+        requestId: asking.id,
+        artists: ctx.artists,
+        offeredSlots: ctx.offered,
+        targets: [],
+        askedAt: ctx.now.toISOString(),
+        previous,
+        wanted: ctx.slot?.check === 'taken' ? (slot?.start ?? null) : null,
+      });
+      await this.questions.set(tx, ctx.conversationId, next);
+      return next;
+    });
+    return { steps: more, next: result };
   }
 
   /** D2: "I paid" with no photo: staff are told to look, since the money may have come in another way. */
@@ -234,7 +278,8 @@ export class TurnService {
       ctx.offered = preferPartOfDay(free, words.kind === 'day' ? words.timeOfDay : undefined)
         .slice(0, MAX_DAY_OPTIONS)
         .sort((a, b) => a.getTime() - b.getTime());
-    }
+      if (!ctx.offered.length) ctx.slotNote = { kind: 'day_full', day: words.kind === 'day' ? dayLabel(words.date) : null };
+    } else ctx.slotNote = { kind: 'unclear' };
     return null;
   }
 
@@ -248,12 +293,13 @@ export class TurnService {
   ): Promise<string | null> {
     switch (d.do) {
       case 'start_request': {
+        const said = { ...d.data.details, ...(d.data.slotText ? { slotText: d.data.slotText } : {}) };
         const request = await this.engine.startRequest(tx, steps, {
           customerId: ctx.customerId,
           conversationId: ctx.conversationId,
-          ...(d.data.details ? { details: mergeDetails(null, d.data.details) } : {}),
+          ...(Object.keys(said).length ? { details: mergeDetails(null, said) } : {}),
         });
-        if (d.data.kind) await this.requestEvent(tx, steps, request.id, 'kind_chosen', d.data, ctx);
+        if (d.data.kind) await this.kindChosen(tx, steps, request.id, d.data, ctx);
         return request.id;
       }
       case 'start_next_session':
@@ -273,7 +319,8 @@ export class TurnService {
         return r.ok && d.event === 'accepted' && slot ? this.waitlistTurns.take(tx, steps, d.id, slot.start, ctx.conversationId) : null;
       }
       case 'request_event':
-        await this.requestEvent(tx, steps, d.id, d.event, d.data, ctx, slot);
+        if (d.event === 'kind_chosen') await this.kindChosen(tx, steps, d.id, d.data, ctx);
+        else await this.requestEvent(tx, steps, d.id, d.event, d.data, ctx, slot);
         if (d.event === 'slot_change_requested' && slot) await this.proposeSlot(tx, steps, d.id, slot, ctx);
         return null;
       case 'check_slot':
@@ -382,6 +429,16 @@ export class TurnService {
     return ids.map((id) => rows.find((r) => r.id === id)?.mediaKey ?? `message:${id}`);
   }
 
+  /** The kind, then an artist the customer already named (R12 is not asked again). */
+  private async kindChosen(tx: Tx, steps: EngineStep[], id: string, data: RequestData, ctx: Ctx) {
+    const { artistId, anyArtist, ...rest } = data;
+    const r = await this.requestEvent(tx, steps, id, 'kind_chosen', rest, ctx);
+    if (r.ok && (artistId || anyArtist)) {
+      const state = (await tx.bookingRequest.findUniqueOrThrow({ where: { id }, select: { state: true } })).state;
+      if (state === 'choosing_artist') await this.requestEvent(tx, steps, id, 'artist_chosen', artistId ? { artistId } : { anyArtist: true }, ctx);
+    }
+  }
+
   private async proposeSlot(tx: Tx, steps: EngineStep[], id: string, slot: CheckedSlot, ctx: Ctx) {
     ctx.slot = slot.check;
     if (slot.check.check !== 'ok') ctx.offered = slot.check.alternatives;
@@ -398,7 +455,11 @@ export class TurnService {
     slot: CheckedSlot | null = null,
   ) {
     const row = await tx.bookingRequest.findUniqueOrThrow({ where: { id } });
-    const details = mergeDetails(row.details, data.details);
+    const merged = mergeDetails(row.details, { ...data.details, ...(data.slotText ? { slotText: data.slotText } : {}) });
+    // A proposed slot answers what was said earlier: it is not checked again.
+    const { slotText: _used, ...withoutSlot } = merged;
+    const details = event === 'slot_proposed' ? withoutSlot : merged;
+    const detailsChanged = Boolean(data.details || data.slotText) || (event === 'slot_proposed' && _used !== undefined);
     // An answer with no new details: asked once more, then a consultation is suggested (R14).
     const nothingNew = event === 'details_given' && !data.details && !data.bigPiece;
     const kind = data.kind ?? (row.kind === 'consultation' || row.kind === 'session' ? row.kind : null);
@@ -420,10 +481,17 @@ export class TurnService {
       ...(data.artistId ? { staffId: data.artistId, anyArtist: false } : {}),
       ...(data.anyArtist ? { staffId: null, anyArtist: true } : {}),
       ...(event === 'slot_proposed' && slot?.check.check === 'ok' && slot.staffId ? { staffId: slot.staffId } : {}),
-      ...(data.details || nothingNew ? { details: nothingNew ? { ...details, followUpAsked: true } : details } : {}),
+      ...(detailsChanged || nothingNew ? { details: nothingNew ? { ...details, followUpAsked: true } : details } : {}),
       ...(event === 'slot_proposed' && slot?.check.check === 'ok' ? { proposedStart: slot.start } : {}),
       lastCustomerAt: ctx.now,
     };
     return this.engine.bookingRequest(tx, steps, id, event, facts, 'customer', write);
   }
+}
+
+/** "רביעי 23.12" for a YYYY-MM-DD day. */
+function dayLabel(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const v = slotVars(new Date(y!, m! - 1, d!, 12));
+  return `${v.weekday} ${v.date}`;
 }

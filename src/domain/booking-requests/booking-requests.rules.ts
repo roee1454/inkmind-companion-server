@@ -11,6 +11,8 @@ export const bookingRequestDetailsSchema = z.object({
   references: z.array(z.string()).default([]),
   /** The one follow-up question about vague details was asked. */
   followUpAsked: z.boolean().default(false),
+  /** A day or hour the customer named before the request asked for a slot; checked once it does (never asked twice). */
+  slotText: z.string().min(1).optional(),
 });
 export type BookingRequestDetails = z.infer<typeof bookingRequestDetailsSchema>;
 

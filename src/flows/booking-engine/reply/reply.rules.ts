@@ -31,6 +31,8 @@ export type SayWhat =
   | 'offer_day_slots'
   | 'slot_taken'
   | 'slot_invalid'
+  | 'slot_unclear'
+  | 'day_full'
   | 'checking_with_staff'
   | 'request_cancelled'
   | 'confirm_cancel'
@@ -82,6 +84,10 @@ export interface ReplyInput {
   studioHours?: string | null;
   /** A further question of the same message that no FAQ entry answers. */
   otherQuestion?: string | null;
+  /** Facts a free answer may use: the customer's next appointment, the price policy, an estimate given. */
+  answerFacts?: string[];
+  /** The customer named a slot that could not be offered this turn. */
+  slotNote?: { kind: 'unclear' } | { kind: 'day_full'; day: string | null } | null;
   /** The FAQ answer covers the customer's (first) question; unset means it does whenever there is one. */
   questionAnswered?: boolean;
   texts: BotTexts;
@@ -154,7 +160,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   }
   if (d.do === 'reply') {
     if (d.reply === 'answer') {
-      const studio = input.studioHours ? [`שעות הסטודיו: ${input.studioHours}`] : [];
+      const studio = [...(input.studioHours ? [`שעות הסטודיו: ${input.studioHours}`] : []), ...(input.answerFacts ?? [])];
       if (input.faqAnswer) fixed(input.faqAnswer);
       if (!(input.questionAnswered ?? Boolean(input.faqAnswer)))
         say('answer_question', [...(input.customerQuestion ? [`השאלה: ${input.customerQuestion}`] : []), ...studio]);
@@ -207,6 +213,8 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     if (taken && input.question?.wanted) facts.push('אפשר גם להיכנס לרשימת המתנה על המועד שביקשת');
     say(taken ? 'slot_taken' : 'slot_invalid', facts);
   } else if (input.question?.kind === 'choose_slot' && !input.slot && d.do !== 'reply') say('offer_day_slots');
+  else if (input.slotNote?.kind === 'unclear') say('slot_unclear');
+  else if (input.slotNote?.kind === 'day_full') say('day_full', input.slotNote.day ? [`היום: ${input.slotNote.day}`] : []);
   if (effects.has('ask_slot') && !input.question) say('ask_slot', r?.artistHours ? [`ימים ושעות: ${r.artistHours}`] : []);
   if (effects.has('send_slot_confirmation') && r?.proposedStart) {
     // A changed time is confirmed in a few words, not with the full confirmation again (Roee, 2026-12-14).
@@ -250,6 +258,8 @@ export function planReply(input: ReplyInput): ReplyPart[] {
 
   const list = renderOptions(input.question);
   if (list) fixed(list);
+  // A customer's message always gets an answer: a turn that found nothing to say asks again (never silent).
+  if (!parts.length && d.do !== 'external') say('ask_again');
   return dedupe(parts);
 }
 
