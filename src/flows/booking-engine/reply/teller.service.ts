@@ -6,9 +6,16 @@ import { type ConversationWithCustomer, CustomerMessenger } from '../../../domai
 import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { type EngineStep, isWaitlistNotice } from '../booking-engine.rules.js';
+import type { SlotCheck } from '../slots/slot.rules.js';
 import { questionAfter } from '../turn/question.rules.js';
 import { ResponderService } from './responder.service.js';
 import type { TemplateMessage } from './template.rules.js';
+
+/** A slot that stopped being free under the customer (R47): said with its alternatives, and kept for the waitlist. */
+export interface LostSlot {
+  check: SlotCheck;
+  wanted: Date;
+}
 
 const isWindowClosed = (error: unknown) =>
   error instanceof HttpException && (error.getResponse() as { code?: string }).code === 'whatsapp_window_closed';
@@ -32,12 +39,12 @@ export class CustomerTeller {
     private readonly notifications: NotificationsService,
   ) {}
 
-  async tell(all: readonly EngineStep[], by: 'staff' | 'timer', customer?: string): Promise<void> {
+  async tell(all: readonly EngineStep[], by: 'staff' | 'timer', customer?: string, lost?: LostSlot): Promise<void> {
     // Waitlist offers and endings belong to another customer; `tellWaitlist` says them.
     const steps = all.filter((s) => !isWaitlistNotice(s));
     const customerId = customer ?? (await this.customerOf(steps));
     if (!customerId) return;
-    await this.say(steps, by, customerId);
+    await this.say(steps, by, customerId, lost);
   }
 
   /** A waitlist offer, removal or expiry, to that entry's customer (docs/bot-spec/05); said like a timer message. */
@@ -46,7 +53,7 @@ export class CustomerTeller {
     if (entry) await this.say([step], 'timer', entry.customerId);
   }
 
-  private async say(steps: readonly EngineStep[], by: 'staff' | 'timer', customerId: string): Promise<void> {
+  private async say(steps: readonly EngineStep[], by: 'staff' | 'timer', customerId: string, lost?: LostSlot): Promise<void> {
     const conversation = await this.prisma.conversation.findUnique({ where: { customerId }, include: { customer: true } });
     if (!conversation) return;
     const settings = await this.settings.get();
@@ -58,12 +65,13 @@ export class CustomerTeller {
     const question = questionAfter({ do: 'external' }, steps, {
       requestId,
       artists,
-      offeredSlots: [],
+      offeredSlots: lost?.check.alternatives ?? [],
       targets: [],
       askedAt: new Date().toISOString(),
       previous: readBotQuestion(conversation.botQuestion),
+      wanted: lost?.wanted ?? null,
     });
-    const turn = { decision: { do: 'external' as const }, steps: [...steps], slot: null, question, faqAnswer: null, reading: null };
+    const turn = { decision: { do: 'external' as const }, steps: [...steps], slot: lost?.check ?? null, question, faqAnswer: null, reading: null };
     const reply = await this.responder.compose(turn, conversation.customer.name || null, { fixedOnly: by === 'timer' && conversation.control !== 'bot' });
     await this.prisma.$transaction((tx) => this.questions.set(tx, conversation.id, question));
     if (!reply.text) return;

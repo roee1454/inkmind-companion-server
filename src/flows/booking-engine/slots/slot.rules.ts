@@ -60,3 +60,7 @@ export function nearestAlternatives(requested: Date, free: Date[], n = 3): Date[
   };
   return [...free].sort((a, b) => score(a) - score(b) || a.getTime() - b.getTime()).slice(0, n);
 }
+
+/** Whether two stretches of time, each a start and minutes, share any minute. */
+export const overlaps = (a: Date, aMin: number, b: Date, bMin: number): boolean =>
+  a.getTime() < b.getTime() + bMin * 60_000 && b.getTime() < a.getTime() + aMin * 60_000;

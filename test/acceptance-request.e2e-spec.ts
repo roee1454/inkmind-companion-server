@@ -472,8 +472,78 @@ describe('Acceptance: general and booking request (e2e)', () => {
     });
 
     it.todo('R42: two customers confirm the same slot at the same moment: the first gets it');
-    it.todo('R44, R45, R47: staff reject, offer another time, or book someone else on the slot');
-    it.todo('R48: no "still checking" or staff reminder at night');
+    describe('staff answer a slot waiting for approval', () => {
+      const waiting = async (hour = 10) => {
+        const c = await atChoosingSlot();
+        const slot = tenDaysAt(hour);
+        await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+        await c.says('כן');
+        const r = (await c.request())!;
+        expect(r).toMatchObject({ state: 'awaiting_staff', softHold: true });
+        return { c, r, slot };
+      };
+      const card = (id: string, decision: object) => t.http().post(`/v1/bot-cards/approval/${id}`).set(bearer(owner)).send({ decision }).expect(204);
+      const lastSent = () => t.whatsapp.sentText.at(-1)!.body;
+
+      it('R44: staff reject "already reserved": back to choosing, and the customer hears why', async () => {
+        const { c, r } = await waiting();
+        await card(r.id, { action: 'reject', reason: 'slot_reserved' });
+        expect(await c.request()).toMatchObject({ state: 'choosing_slot', softHold: false, proposedStart: null });
+        expect(lastSent()).toContain('כבר שמור');
+      });
+
+      it('R45: staff offer another time: the customer is asked to confirm the staff time', async () => {
+        const { c, r } = await waiting();
+        const other = tenDaysAt(14);
+        await card(r.id, { action: 'propose_slot', start: other.start.toISOString() });
+        expect(await c.request()).toMatchObject({ state: 'confirming_slot', softHold: false });
+        expect((await c.request())!.proposedStart!.getTime()).toBe(other.start.getTime());
+        expect((await c.question())!.kind).toBe('confirm_slot');
+        expect(lastSent()).toContain('14:00');
+      });
+
+      it('R47: staff book someone else on the slot: apology, nearby slots, and the waitlist offered', async () => {
+        const { c, slot } = await waiting();
+        const other = await makeCustomer(t, { name: 'יעל' });
+        await t
+          .http()
+          .post('/v1/appointments')
+          .set(bearer(owner))
+          .send({ customerId: other.id, staffId: owner.staff.id, startTime: slot.start.toISOString(), durationMinutes: 120 })
+          .expect(201);
+        expect(await c.request()).toMatchObject({ state: 'choosing_slot', softHold: false, proposedStart: null });
+        const q = (await c.question())!;
+        expect(q.kind).toBe('choose_slot');
+        expect(q.options.length).toBeGreaterThan(0);
+        expect(q.options.map((o) => o.value)).not.toContain(slot.start.toISOString());
+        expect(q.wanted).toBe(slot.start.toISOString());
+        expect(t.models.phraserPrompts.at(-1)).toContain('רשימת המתנה');
+      });
+    });
+    it('R48: a slot sent to staff at 20:00 with bot hours until 21:00: the staff reminder waits for the morning', async () => {
+      await t.app.get(SettingsService).update({ staffIdleReminderHours: 3, botScheduleMode: 'custom_hours', botActiveHours: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, start: '09:00', end: '21:00' })) });
+      const at = inDays(3);
+      at.setHours(20, 0, 0, 0);
+      const slot = tenDaysAt(10);
+      // Timers are set from the wall clock after the commit, so the clock itself is moved to the evening.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(at);
+      try {
+        const c = await customer(t);
+        await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
+        await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+        await c.says('כן', { intent: 'confirm' });
+        expect((await c.request())!.state).toBe('awaiting_staff');
+      } finally {
+        vi.useRealTimers();
+      }
+      const [reminder] = t.bookingTimers.of('staff_reminder_due');
+      // One bot hour left tonight, two more from 09:00: 11:00 the next morning, nothing in the night.
+      const expected = new Date(at);
+      expected.setDate(expected.getDate() + 1);
+      expected.setHours(11, 0, 0, 0);
+      expect(new Date(reminder!.at).getTime()).toBe(expected.getTime());
+    });
     it.todo('R49, R50: 24h nudge, 72h abandoned, and coming back to the earlier choices');
     it.todo('R51: booking for a friend asks whether to continue the open request or open another');
   });

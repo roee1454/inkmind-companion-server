@@ -1,4 +1,5 @@
 import { HealthFormListener } from './inbound/form-listener.service.js';
+import { SlotTakenListener } from './staff/slot-taken.service.js';
 import { WaitlistTurns } from './waitlist/turns.service.js';
 import { WaitlistOffers } from './waitlist/offers.service.js';
 import { Module } from '@nestjs/common';
@@ -42,7 +43,7 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
     WaitlistModule,
     WhatsAppModule,
   ],
-  providers: [HealthFormListener, BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, EngineTurnRunner, EngineTurnTrigger, BotCardsService, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker],
+  providers: [HealthFormListener, SlotTakenListener, BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, EngineTurnRunner, EngineTurnTrigger, BotCardsService, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker],
   exports: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, EngineTurnRunner],
 })
 export class BookingEngineModule {}

@@ -6,12 +6,9 @@ import { BookingRequestsService } from '../../../domain/booking-requests/booking
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { fromYmd, toYmd } from '../../../platform/common/time/date-utils.js';
-import { nearestAlternatives, type SlotCheck, type SlotProblem, slotRuleProblem } from './slot.rules.js';
+import { nearestAlternatives, overlaps, type SlotCheck, type SlotProblem, slotRuleProblem } from './slot.rules.js';
 
 export type { SlotCheck, SlotProblem } from './slot.rules.js';
-
-const overlaps = (a: Date, aMin: number, b: Date, bMin: number) =>
-  a.getTime() < b.getTime() + bMin * 60_000 && b.getTime() < a.getTime() + aMin * 60_000;
 
 /** A block shorter than this many days from tomorrow is a busy slot, not time away. */
 const AWAY_MIN_DAYS = 2;
