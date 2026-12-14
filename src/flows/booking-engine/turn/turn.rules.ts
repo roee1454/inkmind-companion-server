@@ -193,7 +193,22 @@ function saidNo(input: TurnInput): boolean {
 
 function artistByName(artists: TurnInput['artists'], name: string): string | null {
   const n = name.trim().toLowerCase();
-  return artists.find((a) => a.name.trim().toLowerCase() === n)?.id ?? artists.find((a) => a.name.toLowerCase().includes(n))?.id ?? null;
+  const exact = artists.find((a) => a.name.trim().toLowerCase() === n) ?? artists.find((a) => a.name.toLowerCase().includes(n));
+  if (exact) return exact.id;
+  // G3: a name spelled another way ("רועי" for "רואי חיילי", "נעם" for "נועם"), when only one artist is that close.
+  const word = n.replace(/[^\p{L}]/gu, '');
+  if (word.length < 3) return null;
+  const close = artists.filter((a) => a.name.toLowerCase().split(/\s+/u).some((part) => oneEditApart(part.replace(/[^\p{L}]/gu, ''), word)));
+  return close.length === 1 ? close[0]!.id : null;
+}
+
+/** The two words differ by at most one letter added, dropped or changed. */
+function oneEditApart(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1 || a.length < 3) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  const tail = (x: string, y: string) => x === y;
+  return tail(a.slice(i + 1), b.slice(i + 1)) || tail(a.slice(i), b.slice(i + 1)) || tail(a.slice(i + 1), b.slice(i));
 }
 
 export function decideTurn(input: TurnInput): TurnDecision {

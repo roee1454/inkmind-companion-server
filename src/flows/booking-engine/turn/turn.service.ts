@@ -5,7 +5,6 @@ import { BookingRequestsService } from '../../../domain/booking-requests/booking
 import { type BotQuestion, quickAnswer, readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { BotQuestionService } from '../../../domain/conversations/bot-question/bot-question.service.js';
 import { BotTurnLogService } from '../../../domain/conversations/turn-log/turn-log.service.js';
-import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
 import { DepositLedgerService } from '../../../domain/payments/deposit-ledger.service.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
@@ -13,7 +12,7 @@ import { TIMER_FACTS, type EngineStep } from '../booking-engine.rules.js';
 import { BookingEngineService } from '../booking-engine.service.js';
 import { type Interpretation, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
 import { InterpreterService } from '../interpret/interpreter.service.js';
-import { inWeekOf, preferPartOfDay, readSlotWords, withSameHour } from '../slots/slot.rules.js';
+import { EARLIEST, earliestOptions, inWeekOf, nextDays, preferPartOfDay, readSlotWords, withSameHour } from '../slots/slot.rules.js';
 import { type SlotCheck, SlotService } from '../slots/slot.service.js';
 import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { WaitlistTurns } from '../waitlist/turns.service.js';
@@ -72,7 +71,6 @@ export class TurnService {
     private readonly ledger: DepositLedgerService,
     private readonly waitlists: WaitlistService,
     private readonly waitlistTurns: WaitlistTurns,
-    private readonly notifications: NotificationsService,
   ) {}
 
   async handle(input: {
@@ -198,8 +196,6 @@ export class TurnService {
     const asked = [reading?.faq, ...(reading?.otherFaqs ?? [])].filter((n): n is number => typeof n === 'number');
     const answers = [...new Set(asked)].map((n) => faqs[n - 1]?.answer).filter((a): a is string => Boolean(a));
     const faqAnswer = answers.length ? answers.join('\n\n') : null;
-    if (decision.do === 'reply' && ((decision.reply === 'send_proof' && deposit) || decision.reply === 'payment_noted'))
-      await this.paidWithoutProof(input.conversationId, conversation.customer.name);
     return { turnId: result.turnId, decision, steps, slot: ctx.slot, question: result.next, faqAnswer, reading, slotNote: ctx.slotNote };
   }
 
@@ -236,22 +232,10 @@ export class TurnService {
     return { steps: more, next: result };
   }
 
-  /** D2: "I paid" with no photo: staff are told to look, since the money may have come in another way. */
-  private async paidWithoutProof(conversationId: string, name: string | null): Promise<void> {
-    await this.notifications
-      .create({
-        title: 'לקוח אומר ששילם מקדמה',
-        message: `${name || 'לקוח'} כתב/ה ששילם/ה את המקדמה, בלי צילום. הבוט ביקש צילום; כדאי לבדוק אם הכסף הגיע.`,
-        type: 'info',
-        link: `/conversations/${conversationId}`,
-      })
-      .catch(() => null);
-  }
-
   /** The time the request's slot is talked about from: its proposed slot, else the appointment it moves (B2). */
   private async reference(request: { proposedStart: Date | null; replacesAppointmentId: string | null }): Promise<Date | null> {
-    if (request.proposedStart || !request.replacesAppointmentId) return request.proposedStart;
-    return (await this.prisma.appointment.findUnique({ where: { id: request.replacesAppointmentId }, select: { startTime: true } }))?.startTime ?? null;
+    const moved = request.proposedStart || !request.replacesAppointmentId ? null : await this.prisma.appointment.findUnique({ where: { id: request.replacesAppointmentId } });
+    return request.proposedStart ?? moved?.startTime ?? null;
   }
 
   /** Resolves the slot a decision names, and checks it against the calendar, outside the transaction. */
@@ -278,6 +262,11 @@ export class TurnService {
     const start = decision.do === 'check_slot' && decision.start ? new Date(decision.start) : null;
     if (start) return check(start);
     if (!text) return null;
+    if (EARLIEST.test(text)) {
+      ctx.offered = earliestOptions(await this.slots.freeOnDaysAmong(staffIds, { ...base, dates: nextDays(ctx.now) }));
+      ctx.slotNote = ctx.offered.length ? null : { kind: 'day_full', day: null };
+      return null;
+    }
     const words = inWeekOf(readSlotWords(text, ctx.now), text, reference, ctx.now);
     if (words.kind === 'exact') return check(words.start);
     if (words.kind === 'day' || words.kind === 'choices') {

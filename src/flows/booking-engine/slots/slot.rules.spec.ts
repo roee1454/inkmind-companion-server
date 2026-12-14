@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inWeekOf, nearestAlternatives, preferPartOfDay, readSlotWords, slotRuleProblem, withSameHour } from './slot.rules.js';
+import { EARLIEST, earliestOptions, inWeekOf, nearestAlternatives, nextDays, preferPartOfDay, readSlotWords, slotRuleProblem, withSameHour } from './slot.rules.js';
 
 const local = (d: number, h: number, mo = 12, y = 2026) => new Date(y, mo - 1, d, h);
 
@@ -80,5 +80,15 @@ describe('inWeekOf', () => {
   });
   it('never moves a day into the past', () => {
     expect(read('ראשון', new Date(2026, 11, 15, 12, 0))).toEqual({ kind: 'day', date: '2026-12-20' });
+  });
+});
+
+describe('earliest free times (H4)', () => {
+  it('reads "the earliest" and offers the first free time of the three earliest days', () => {
+    expect(EARLIEST.test('מה הכי מוקדם שיש?')).toBe(true);
+    expect(EARLIEST.test('ביום שלישי')).toBe(false);
+    const at = (d: number, h: number) => new Date(2026, 11, d, h, 0);
+    expect(earliestOptions([at(17, 12), at(16, 15), at(16, 10), at(18, 9), at(20, 11)])).toEqual([at(16, 10), at(17, 12), at(18, 9)]);
+    expect(nextDays(new Date(2026, 11, 30, 9), 3)).toEqual(['2026-12-31', '2027-01-01', '2027-01-02']);
   });
 });

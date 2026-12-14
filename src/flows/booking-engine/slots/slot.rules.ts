@@ -121,3 +121,27 @@ export function withSameHour(text: string, previous: Date | null): string {
   const mm = String(previous.getMinutes()).padStart(2, '0');
   return `${text.replace(SAME_HOUR, ' ').trim()} ב-${hh}:${mm}`;
 }
+
+/** "הכי מוקדם שיש", "מה שהכי קרוב", "ASAP": the customer wants the first free time, whatever the day (H4, A3). */
+export const EARLIEST = /(?:הכי\s+מוקדם|מוקדם\s+ביותר|הכי\s+קרוב|מה\s+שהכי\s+קרוב|הראשון\s+שפנוי|asap|כמה\s+שיותר\s+מהר)/iu;
+/** How far ahead the first free times are looked for. */
+export const EARLIEST_DAYS = 21;
+
+/** The days to look in for the earliest free times: from tomorrow, as YYYY-MM-DD in studio time. */
+export function nextDays(now: Date, days = EARLIEST_DAYS): string[] {
+  return Array.from({ length: days }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i + 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+}
+
+/** The first free start of each of the earliest days, at most `n`: a few real choices, not one day's hours. */
+export function earliestOptions(free: readonly Date[], n = 3): Date[] {
+  const out: Date[] = [];
+  for (const slot of [...free].sort((a, b) => a.getTime() - b.getTime())) {
+    if (out.some((o) => o.toDateString() === slot.toDateString())) continue;
+    out.push(slot);
+    if (out.length === n) break;
+  }
+  return out;
+}

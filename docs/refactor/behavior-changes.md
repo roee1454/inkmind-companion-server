@@ -28,6 +28,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-028 | Reset buttons for test data on the development deployment: `GET /dev-tools`, `POST /dev-tools/reset` (conversations, customers, appointments, projects, payments), `DEV_TOOLS_ENABLED` | routes, env, errors | proposed |
 | BC-029 | Bot rework stages 2b to 4: FAQ in the cached prompt, deterministic rails, group bookings, a cheap model router | bot behavior, `collect_tattoo_info` input | approved |
 | BC-030 | The simulated customers as MCP tools (dev only) | MCP tools | approved |
+| BC-052 | Live test, several artists: another artist while confirming or waiting for staff, "the earliest you have", artist names spelled another way | new engine, booking request machine | approved |
 | BC-051 | Live test safety: complaints, minors, hateful designs and other languages go to staff; honest about being a bot; no booking pushed on a cancel with nothing booked; "I paid" noted for staff | new engine (interpreter intents, turn rules, replies) | approved |
 | BC-050 | Live test S1: a move "at the same hour", "cancel" during a move, a waitlist hour on the right day, joining the list while confirming keeps the slot | new engine | approved |
 | BC-049 | Root causes of the intensive live test: dotted dates, never silent, failed turns repaired, "I'll check" reaches staff, details said once are kept | new engine, date resolver | approved |
@@ -601,6 +602,19 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-052: Several artists, from the intensive live test
+
+**Problem.** Report `bot/live-test-2026-12-14/REPORT.md`, section H: asking for another artist at the slot confirmation (or while staff check it) got no answer, since the request machine had no move for it there (H2); "the earliest you have" got an empty promise (H4, A3, G5); "רועי" for the artist stored as "רואי חיילי" was "no artist by that name" (G3). A day the artist does not work (H1) and an artist named in the first message (H5) are covered by BC-049.
+
+**Changed.**
+- Request machine: `other_artist_requested` from `confirming_slot` goes back to choosing the artist; from `awaiting_staff` too, releasing the soft hold and withdrawing the approval card. Spec 01 §6 and §7 say so.
+- "הכי מוקדם שיש" (and "הכי קרוב", "ASAP"...) offers the first free time of each of the three earliest days with a free time in the next 21 days, among the request's artists; the interpreter copies those words into `slotText`.
+- An artist name that matches no artist exactly matches one whose name (any word of it) is one letter apart, when only one is.
+
+**Touches.** `domain/booking-requests/machine`, `docs/bot-spec/01`, `flows/booking-engine` (slot rules, turn rules and service, interpreter prompt); acceptance "several artists", unit tests.
+
+**Status:** approved (Roee, 2026-12-14: continue with the report's fixes).
 
 ## BC-051: Safety cases from the intensive live test
 

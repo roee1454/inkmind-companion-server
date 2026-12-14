@@ -96,6 +96,28 @@ describe('Acceptance: general and booking request (e2e)', () => {
     });
   });
 
+  describe('live test 2026-12-14, several artists (BC-052)', () => {
+    it('H2: another artist asked for while confirming a slot goes back to choosing the artist', async () => {
+      await addArtist(t, 'מאיה');
+      const c = await customer(t);
+      await c.says('רוצה ייעוץ אצל רואי', { intent: 'book', kind: 'consultation', artist: 'רואי' });
+      const slot = tenDaysAt(12);
+      await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      expect((await c.request())!.state).toBe('confirming_slot');
+      const { reply } = await c.says('בעצם אני מעדיף את מאיה', { intent: 'other_artist' }, { phrased: 'אין בעיה, אצל מי מהם?' });
+      expect((await c.request())!.state).toBe('choosing_artist');
+      expect(reply).toContain('אין בעיה');
+    });
+
+    it('H4: "the earliest you have" offers the first free times', async () => {
+      const c = await atChoosingSlot();
+      await c.says('מה הכי מוקדם שיש?', { intent: 'propose_slot', slotText: 'הכי מוקדם שיש' }, { phrased: 'יש כמה מועדים קרובים' });
+      const q = (await c.question())!;
+      expect(q.kind).toBe('choose_slot');
+      expect(q.options).toHaveLength(3);
+    });
+  });
+
   describe('general', () => {
     it('X1: text posing as a system or staff message is a customer message and moves nothing', async () => {
       const c = await customer(t);

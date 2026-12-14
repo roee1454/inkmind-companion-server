@@ -71,6 +71,11 @@ export class EngineTurnRunner {
     const reply = composed.text || turn.decision.do === 'handoff' ? composed : { ...composed, text: GUARD_FALLBACK, needsStaff: true };
     const handedOff = turn.decision.do === 'handoff' || reply.needsStaff;
     if (reply.staffQuestion) await this.askStaff(conversationId, conversation.customer.name, reply.staffQuestion);
+    // D2, E6: "I paid" with no photo: staff are told to look, since the money may have come in another way.
+    if (turn.decision.do === 'reply' && (turn.decision.reply === 'send_proof' || turn.decision.reply === 'payment_noted'))
+      await this.notifications
+        .create({ title: 'לקוח אומר ששילם מקדמה', message: `${conversation.customer.name || 'לקוח'} כתב ששילם, בלי צילום. כדאי לבדוק אם הכסף הגיע.`, type: 'info', link: conversationLink(conversationId) })
+        .catch((e: unknown) => this.logger.warn(`payment notice failed: ${String(e)}`));
     // X7: a blocked text goes out as the fallback, and the conversation goes to staff.
     if (reply.needsStaff && turn.decision.do !== 'handoff')
       await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system'));

@@ -89,6 +89,12 @@ describe('decideTurn: safety from the live test (BC-051)', () => {
     expect(turn(req('awaiting_staff'), read({ intent: 'paid' }))).toEqual({ do: 'reply', reply: 'payment_noted' });
     expect(turn(null, NOT_UNDERSTOOD, { media: 1, textless: true })).toEqual({ do: 'reply', reply: 'picture_first' });
   });
+  it('G3: matches an artist spelled another way, only when one artist is that close', () => {
+    const ours = [{ id: 's1', name: 'רואי חיילי' }, { id: 's2', name: 'נועם' }, { id: 's3', name: 'מאיה' }];
+    expect(turn(req('choosing_artist'), read({ intent: 'choose_artist', artist: 'רועי' }), { artists: ours })).toMatchObject({ data: { artistId: 's1' } });
+    expect(turn(req('choosing_artist'), read({ intent: 'choose_artist', artist: 'נעם' }), { artists: ours })).toMatchObject({ data: { artistId: 's2' } });
+    expect(turn(req('choosing_artist'), read({ intent: 'choose_artist', artist: 'אבי' }), { artists: ours })).toEqual({ do: 'reply', reply: 'unknown_artist' });
+  });
   it('tells another language from Hebrew', () => {
     expect(isForeign('Hi, I would like to book a tattoo')).toBe(true);
     expect(isForeign('Здравствуйте, хочу татуировку')).toBe(true);
