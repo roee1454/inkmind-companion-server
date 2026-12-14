@@ -14,6 +14,7 @@
 | רשימת המתנה | [05-waitlist.md](05-waitlist.md) | סוכם |
 | שליטה בשיחה (בוט או צוות) | [06-control.md](06-control.md) | סוכם |
 | תרחישי קבלה | [07-acceptance.md](07-acceptance.md) | לעיון (132) |
+| תוכנית מימוש | [08-implementation-plan.md](08-implementation-plan.md) | הוצעה |
 
 "סוכם" פירושו שכל מצב נסגר עם רועי. "טיוטה" היא הצעה ראשונה שעוד לא עברה אפיון מצב אחרי מצב.
 
