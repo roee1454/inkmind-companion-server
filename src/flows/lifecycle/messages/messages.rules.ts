@@ -31,7 +31,7 @@ export function healingCheckMessage(input: {
 }): LifecycleMessage {
   const name = input.name?.trim() ? ` ${input.name.trim()}` : '';
   const lines = [
-    `היי${name}! עבר זמן מאז הסשן שלך בסטודיו 💫`,
+    `היי${name}! עבר זמן מאז הסשן שלך בסטודיו ✨`,
     '',
     'איך הקעקוע החלים? הכל מרגיש רגוע וטוב?',
     'נשמח אם תשלח/י לנו תמונה של התוצאה ✨',
@@ -62,7 +62,7 @@ export function reviewRequestMessage(input: {
     input.easyReviewLink ? `ובאיזי: ${input.easyReviewLink}` : null,
   ].filter((line): line is string => line !== null);
   const lines = [
-    `תודה רבה שבחרת ב${input.studioName}! 💫`,
+    `תודה רבה שבחרת ב${input.studioName}! ✨`,
     'נשמח אם תשתף/י אותנו בחוויה ותעזור/י לנו להגיע ללקוחות חדשים.',
     ...links,
     '',
@@ -86,7 +86,7 @@ export function npsRequestMessage(input: {
   const name = input.name?.trim() ? ` ${input.name.trim()}` : '';
   return {
     body: [
-      `היי${name}! העבודה שלנו יחד הסתיימה, תודה שבחרת ב${input.studioName} 💫`,
+      `היי${name}! העבודה שלנו יחד הסתיימה, תודה שבחרת ב${input.studioName} ✨`,
       '',
       'שאלה קצרה: בסולם 1 עד 10, כמה סביר שתמליץ/י עלינו לחבר/ה?',
       'אפשר פשוט לענות במספר.',

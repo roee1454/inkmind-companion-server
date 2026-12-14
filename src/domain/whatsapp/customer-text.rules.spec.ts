@@ -36,7 +36,7 @@ describe('DETERMINISTIC_TEMPLATES', () => {
         formUrl: 'https://forms.google.com/test-health-declaration',
       });
 
-      expect(output).toContain('📝 הצהרת בריאות:');
+      expect(output).toContain('הצהרת בריאות:');
       expect(output).toContain(
         'https://forms.google.com/test-health-declaration',
       );
@@ -52,7 +52,7 @@ describe('DETERMINISTIC_TEMPLATES', () => {
 
       expect(output).toContain('העברתי את השיחה לבדיקת צוות הסטודיו');
       expect(output).toContain(
-        'אחד המקעקעים או מנהל הסטודיו יחזור אליך כאן בהקדם האפשרי! 🙏',
+        'אחד המקעקעים או מנהל הסטודיו יחזור אליך כאן בהקדם האפשרי! 🖤',
       );
     });
   });
@@ -118,7 +118,7 @@ describe('DETERMINISTIC_TEMPLATES', () => {
         timeSlot: '14:00',
       });
 
-      expect(output).toContain('איזה כיף, התור שלך נקבע רשמית! 🎉');
+      expect(output).toContain('איזה כיף, התור שלך נקבע רשמית! ✨');
       expect(output).toContain(`📍 איפה: ${STUDIO_LOCATION_TEXT}`);
     });
   });

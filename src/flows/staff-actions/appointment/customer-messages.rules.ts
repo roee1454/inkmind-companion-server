@@ -43,11 +43,11 @@ export function depositConfirmedMessage(a: AppointmentFacts): string {
   const withArtist = a.staffName ? ` עם ${a.staffName}` : '';
   if (isSketchAppointment(a)) {
     return [
-      'איזה כיף, המקדמה נקלטה בהצלחה והתור שלך נקבע רשמית! 🎉',
+      'איזה כיף, המקדמה נקלטה בהצלחה והתור שלך נקבע רשמית! ✨',
       '',
-      `🗓 מועד: ${dayName}, ${date} בשעה ${time}${withArtist}`,
-      `⏱ משך משוער: ${duration}`,
-      `💳 מקדמה ששולמה: ₪${a.depositAmount} (תקוזז מעלות הקעקוע)`,
+      `מועד: ${dayName}, ${date} בשעה ${time}${withArtist}`,
+      `משך משוער: ${duration}`,
+      `מקדמה ששולמה: ₪${a.depositAmount} (תקוזז מעלות הקעקוע)`,
       LOCATION_LINE,
       '',
       'נשלח לך תזכורת מסודרת לפני המפגש. מחכים לראותך! ✨',
@@ -58,11 +58,11 @@ export function depositConfirmedMessage(a: AppointmentFacts): string {
       ? `₪${a.priceMax}`
       : `₪${a.priceMin}–${a.priceMax}`;
   return [
-    'איזה כיף, המקדמה נקלטה בהצלחה והתור שלך נקבע רשמית! 🎉',
+    'איזה כיף, המקדמה נקלטה בהצלחה והתור שלך נקבע רשמית! ✨',
     '',
-    `🗓 מועד: ${dayName}, ${date} בשעה ${time}${withArtist}`,
-    `⏱ משך משוער: ${duration}`,
-    `💰 מחיר: ${priceLabel} (שולמה מקדמה ע״ס ₪${a.depositAmount})`,
+    `מועד: ${dayName}, ${date} בשעה ${time}${withArtist}`,
+    `משך משוער: ${duration}`,
+    `מחיר: ${priceLabel} (שולמה מקדמה ע״ס ₪${a.depositAmount})`,
     LOCATION_LINE,
     '',
     'נשלח לך תזכורת מסודרת לפני התור. נתראה בקרוב! ✨',
@@ -71,13 +71,13 @@ export function depositConfirmedMessage(a: AppointmentFacts): string {
 
 /** The receipt could not be read: ask for a new one. */
 export const RECEIPT_UNREADABLE_MESSAGE = [
-  'היי, ניסינו לבדוק את צילום המסך אך האסמכתה אינה קריאה 🙏',
+  'היי, ניסינו לבדוק את צילום המסך אך האסמכתה אינה קריאה 🖤',
   'נשמח אם תוכל/י לשלוח כאן צילום מסך חדש וברור של אישור ההעברה, כדי שנוכל לנעול את התור סופית!',
 ].join('\n');
 
 /** Staff confirmed the booking by hand. */
 export const MANUAL_CONFIRM_MESSAGE = [
-  'איזה כיף, התור שלך נקבע רשמית! 🎉',
+  'איזה כיף, התור שלך נקבע רשמית! ✨',
   '',
   LOCATION_LINE,
   'מחכים לראותך בסטודיו!',
@@ -104,7 +104,7 @@ export function healthConfirmedMessages(input: {
   const when = start ? whenOf(start) : null;
   const whenLine =
     start && when
-      ? `🗓 מועד: ${when.dayName}, ${when.date} בשעה ${when.time}${a?.staffName ? ` אצל ${a.staffName}` : ''}`
+      ? `מועד: ${when.dayName}, ${when.date} בשעה ${when.time}${a?.staffName ? ` אצל ${a.staffName}` : ''}`
       : '';
   const durationLabel = formatDurationHebrew(a?.durationMinutes || 120);
   const priceRange =
@@ -116,12 +116,12 @@ export function healthConfirmedMessages(input: {
   const isSketch = a ? isSketchAppointment(a) : false;
 
   const summary = [
-    'איזה יופי, הצהרת הבריאות אושרה בהצלחה! ✅',
+    'איזה יופי, הצהרת הבריאות אושרה בהצלחה! ✨',
     '',
     'הנה סיכום פרטי התור לשריון:',
     whenLine,
-    `⏱ משך משוער: ${durationLabel}.`,
-    !isSketch && priceRange ? `💰 מחיר משוער: ${priceRange}.` : '',
+    `משך משוער: ${durationLabel}.`,
+    !isSketch && priceRange ? `מחיר משוער: ${priceRange}.` : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -129,7 +129,7 @@ export function healthConfirmedMessages(input: {
   const payment = [
     `לשריון סופי של התור יש להעביר מקדמה בסך ₪${input.depositAmount}:`,
     input.paymentInstructions
-      ? `\n📲 לתשלום (ביט / PayBox / העברה):\n${input.paymentInstructions}`
+      ? `\nלתשלום (ביט / PayBox / העברה):\n${input.paymentInstructions}`
       : '',
     `\n${input.cancellationPolicyText}`,
     '\nלאחר ההעברה יש לשלוח כאן צילום מסך של האסמכתה ונועלים את התור!',
@@ -142,7 +142,7 @@ export function healthConfirmedMessages(input: {
 
 export const healthLinkReminderMessage = (formUrl: string) =>
   [
-    'היי! תזכורת למילוי הצהרת הבריאות לקראת התור: 📝',
+    'היי! תזכורת למילוי הצהרת הבריאות לקראת התור:',
     '',
     'קישור למילוי קצר בדיגיטל:',
     formUrl,

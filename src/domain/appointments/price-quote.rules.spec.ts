@@ -29,21 +29,21 @@ const tattoo = (
 describe('buildPriceQuoteMessage', () => {
   it('quotes a single-session tattoo as before, with no word about sessions', () => {
     const message = buildPriceQuoteMessage(tattoo());
-    expect(message).toContain('🗓 מועד: שלישי, 14.10 בשעה 12:00 אצל נועה.');
-    expect(message).toContain('💰 מחיר משוער: ₪1,200–1,500.');
-    expect(message).toContain('💳 מקדמה לשריון: ₪300.');
+    expect(message).toContain('מועד: שלישי, 14.10 בשעה 12:00 אצל נועה.');
+    expect(message).toContain('מחיר משוער: ₪1,200–1,500.');
+    expect(message).toContain('מקדמה לשריון: ₪300.');
     expect(message).toContain('ביט 050-0000000');
     expect(message).not.toContain('מפגשים');
   });
 
   it('tells the customer up front that the piece spreads over several sessions, priced per session', () => {
     const message = buildPriceQuoteMessage(tattoo({ estimatedSessions: 3 }));
-    expect(message).toContain('💰 מחיר משוער לכל מפגש: ₪1,200–1,500.');
+    expect(message).toContain('מחיר משוער לכל מפגש: ₪1,200–1,500.');
     expect(message).toContain(
       'צפויה להתפרס על כ-3 מפגשים. זה המפגש הראשון, ואת הבאים נקבע בהפרש של כ-3 שבועות לצורך החלמה.',
     );
     expect(message).toContain(
-      '💳 מקדמה לשריון המפגש הראשון: ₪300. לכל מפגש נגבית מקדמה משלו, שמקוזזת מהתשלום על אותו מפגש.',
+      'מקדמה לשריון המפגש הראשון: ₪300. לכל מפגש נגבית מקדמה משלו, שמקוזזת מהתשלום על אותו מפגש.',
     );
   });
 
@@ -60,7 +60,7 @@ describe('buildPriceQuoteMessage', () => {
     expect(message).toContain(
       'ייתכן שהעבודה תתפרס על יותר ממפגש אחד. האמן יעדכן אחרי המפגש הראשון.',
     );
-    expect(message).toContain('💰 מחיר משוער: ');
+    expect(message).toContain('מחיר משוער: ');
   });
 
   it('asks for the health declaration before payment when it is missing', () => {
@@ -86,8 +86,8 @@ describe('buildPriceQuoteMessage', () => {
     );
     expect(messages).toHaveLength(2);
     const [summary, health] = messages;
-    expect(summary).toContain('🗓 מועד:');
-    expect(summary).toContain('💰 מחיר משוער:');
+    expect(summary).toContain('מועד:');
+    expect(summary).toContain('מחיר משוער:');
     expect(summary).not.toContain('https://forms.example/health');
     expect(summary).not.toContain('שוהם מרקט');
 
@@ -102,8 +102,8 @@ describe('buildPriceQuoteMessage', () => {
     );
     expect(messages).toHaveLength(2);
     const [summary, payment] = messages;
-    expect(summary).toContain('🗓 מועד:');
-    expect(summary).toContain('💰 מחיר משוער:');
+    expect(summary).toContain('מועד:');
+    expect(summary).toContain('מחיר משוער:');
     expect(summary).not.toContain('ביט 050-0000000');
     expect(summary).not.toContain('שוהם מרקט');
 
@@ -123,7 +123,7 @@ describe('buildPriceQuoteMessage', () => {
     );
     expect(messages).toHaveLength(1);
     expect(messages[0]).toContain('פגישת הייעוץ ללא עלות.');
-    expect(messages[0]).toContain('⏱ משך משוער: עד שעה.');
+    expect(messages[0]).toContain('משך משוער: עד שעה.');
     expect(messages[0]).toContain('שוהם מרקט קומה מינוס אחת');
   });
 });

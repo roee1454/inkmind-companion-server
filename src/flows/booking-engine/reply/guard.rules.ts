@@ -15,4 +15,17 @@ export function guardPhrasing(text: string, facts: readonly string[]): GuardVerd
 }
 
 /** What goes out instead of a blocked text; the conversation is marked for staff (X7). */
-export const GUARD_FALLBACK = 'אני בודק את זה מול הצוות ונחזור אליך בהקדם 🙏';
+export const GUARD_FALLBACK = 'אני בודק את זה מול הצוות ונחזור אליך בהקדם 🖤';
+
+// The studio's look (Roee, 2026-12-14): customer texts use only ✨, 🖤 and 📍 (📍 next to the address).
+const STUDIO_EMOJI = new Set(['✨', '🖤', '📍']);
+const PICTOGRAPH = /\p{Extended_Pictographic}\uFE0F?(?:\p{Emoji_Modifier})?/gu;
+
+/** The model's text with any other emoji taken out. */
+export function keepStudioEmoji(text: string): string {
+  return text
+    .replace(PICTOGRAPH, (e) => (STUDIO_EMOJI.has(e.replace('\uFE0F', '')) ? e : ''))
+    .replace(/ {2,}/g, ' ')
+    .replace(/ +$/gm, '')
+    .trim();
+}

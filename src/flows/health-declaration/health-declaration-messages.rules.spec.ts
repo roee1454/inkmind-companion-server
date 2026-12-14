@@ -21,7 +21,7 @@ const input = {
 describe('healthDeclarationMessages', () => {
   it('names the day once ("יום ב׳", not "יום יום ב׳")', () => {
     const [summary] = healthDeclarationMessages(input);
-    expect(summary).toContain('🗓 מועד: יום ב׳, 5.10 בשעה 17:00 אצל רואי');
+    expect(summary).toContain('מועד: יום ב׳, 5.10 בשעה 17:00 אצל רואי');
     expect(summary).not.toContain('יום יום');
     const [sketch] = healthDeclarationMessages({
       ...input,

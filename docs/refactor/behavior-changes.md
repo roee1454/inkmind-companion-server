@@ -599,6 +599,19 @@ await this.tokens.revokeAllForStaff(id);
 
 **Status:** approved (owner, 2026-12-13).
 
+## BC-044: One look for customer texts (✨ 🖤 📍)
+
+**Problem.** Customer messages used many emoji (🗓 💰 💳 📲 📝 🎉 🙏 🙌 💫 and more), each text in its own style. The owner wants one look: only ✨, 🖤, and 📍 where there is a location.
+
+**Changed.**
+- The server's fixed customer texts (price quotes, booking confirmations, health form messages, reminders, review and healing messages, handovers, the X7 fallback) keep their words; line-start emoji are dropped, celebration emoji become ✨, thanks emoji become 🖤, and the 📍 address lines stay.
+- The phraser prompt and the old bot's prompt allow only ✨, 🖤 (and 📍 by the address); `keepStudioEmoji` removes any other emoji from the model's text before it is sent.
+- The WhatsApp templates (docs/runbooks/whatsapp-templates.json) follow the same look; studio texts saved in settings are the studio's own and are not changed.
+
+**Touches.** `domain/appointments/price-quote.rules.ts`, `domain/whatsapp/customer-text.rules.ts`, `flows/booking-engine/reply` (guard, phrasing, responder, reply), `flows/bot/prompts`, `flows/health-declaration`, `flows/lifecycle`, `flows/staff-actions/appointment`.
+
+**Status:** approved (owner, 2026-12-14).
+
 ## BC-043: Studio cancellations and messages after the appointment, in the new engine
 
 **Problem.** With the new engine on, a cancellation staff make in the app tells the customer nothing, although docs/bot-spec/02 asks for an apology with other times (A20). The messages after an appointment still come from the old lifecycle, which reads the old `Conversation.state` (deleted at the cutover) and differs from the spec: the review request goes three hours after the project ends instead of three days (A23), and the end of healing sends a "how is it healing" check instead of offering the next session (A24, A25).

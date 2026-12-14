@@ -261,7 +261,7 @@ function slotConfirmation(texts: BotTexts, r: NonNullable<ReplyInput['request']>
 /** A23: the same words the old lifecycle sent at the end of a project, with the studio's links. */
 function reviewText(r: NonNullable<ReplyInput['review']>): string {
   return [
-    `תודה רבה שבחרת ב${r.studioName}! 💫`,
+    `תודה רבה שבחרת ב${r.studioName}! ✨`,
     'נשמח אם תשתף/י אותנו בחוויה ותעזור/י לנו להגיע ללקוחות חדשים.',
     ...(r.googleReviewLink ? [`לחוות דעת בגוגל: ${r.googleReviewLink}`] : []),
     ...(r.easyReviewLink ? [`ובאיזי: ${r.easyReviewLink}`] : []),

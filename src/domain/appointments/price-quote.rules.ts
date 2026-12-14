@@ -40,12 +40,12 @@ export function healingGapLabel(days: number): string {
 function scopeLines(input: PriceQuoteMessageInput): string[] {
   if (input.estimatedSessions === null) {
     return [
-      '🧩 ייתכן שהעבודה תתפרס על יותר ממפגש אחד. האמן יעדכן אחרי המפגש הראשון.',
+      'ייתכן שהעבודה תתפרס על יותר ממפגש אחד. האמן יעדכן אחרי המפגש הראשון.',
     ];
   }
   if (input.estimatedSessions <= 1) return [];
   return [
-    `🧩 היקף העבודה: צפויה להתפרס על כ-${input.estimatedSessions} מפגשים. זה המפגש הראשון, ואת הבאים נקבע בהפרש של ${healingGapLabel(input.healingPeriodDays)} לצורך החלמה.`,
+    `היקף העבודה: צפויה להתפרס על כ-${input.estimatedSessions} מפגשים. זה המפגש הראשון, ואת הבאים נקבע בהפרש של ${healingGapLabel(input.healingPeriodDays)} לצורך החלמה.`,
   ];
 }
 
@@ -54,7 +54,7 @@ function healthDeclarationMessage(
   next: string,
 ): string {
   return [
-    '📝 לפני שריון התור, יש למלא הצהרת בריאות קצרה בקישור הבא:',
+    'לפני שריון התור, יש למלא הצהרת בריאות קצרה בקישור הבא:',
     input.healthFormUrl,
     '',
     next,
@@ -70,10 +70,10 @@ function paymentMessage(
   return [
     `נשאר לנו רק שריון סופי של ${closing} באמצעות מקדמה על סך ₪${input.depositAmount ?? 0}:`,
     input.paymentInstructions
-      ? `\n📲 לתשלום למקדמה (ביט / PayBox / העברה):\n${input.paymentInstructions}`
+      ? `\nלתשלום למקדמה (ביט / PayBox / העברה):\n${input.paymentInstructions}`
       : '',
     input.cancellationPolicyText ? `\n${input.cancellationPolicyText}` : '',
-    `\nלאחר ההעברה יש לשלוח כאן צילום מסך של האסמכתה ונסגור את ${closing}! 🙌`,
+    `\nלאחר ההעברה יש לשלוח כאן צילום מסך של האסמכתה ונסגור את ${closing}! 🖤`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -85,7 +85,7 @@ function consultationMessages(
 ): string[] {
   const hasDeposit = input.depositAmount != null && input.depositAmount > 0;
   const depositLine = hasDeposit
-    ? `💳 מקדמה לשריון: ₪${input.depositAmount} (תקוזז מעלות הקעקוע).`
+    ? `מקדמה לשריון: ₪${input.depositAmount} (תקוזז מעלות הקעקוע).`
     : 'פגישת הייעוץ ללא עלות.';
 
   if (input.needsHealthDeclaration) {
@@ -93,7 +93,7 @@ function consultationMessages(
       'היי! הצוות עבר על הפרטים, הנה פרטי פגישת הייעוץ: ✨',
       '',
       whenLine,
-      '⏱ משך משוער: עד שעה.',
+      'משך משוער: עד שעה.',
       depositLine,
     ].join('\n');
 
@@ -109,7 +109,7 @@ function consultationMessages(
       'היי! הנה סיכום הפרטים של פגישת הייעוץ: ✨',
       '',
       whenLine,
-      '⏱ משך משוער: עד שעה.',
+      'משך משוער: עד שעה.',
       depositLine,
     ].join('\n');
     const payMsg = paymentMessage(input, 'המועד');
@@ -120,11 +120,11 @@ function consultationMessages(
     'היי! הצוות אישר את פגישת הייעוץ והתור נקבע ביומן! ✨',
     '',
     whenLine,
-    '⏱ משך משוער: עד שעה.',
+    'משך משוער: עד שעה.',
     depositLine,
     STUDIO_LOCATION_LINE,
     '',
-    'נשלח לך תזכורת מסודרת לפני המפגש. מחכים לראותך! 🙌',
+    'נשלח לך תזכורת מסודרת לפני המפגש. מחכים לראותך! 🖤',
   ].join('\n');
   return [confirmedMessage];
 }
@@ -142,8 +142,8 @@ function tattooMessages(
   const hasDeposit = input.depositAmount != null && input.depositAmount > 0;
   const depositLine = hasDeposit
     ? perSession
-      ? `💳 מקדמה לשריון המפגש הראשון: ₪${input.depositAmount}. ${perSessionDepositNote(input.depositPerSession)}`
-      : `💳 מקדמה לשריון: ₪${input.depositAmount}.`
+      ? `מקדמה לשריון המפגש הראשון: ₪${input.depositAmount}. ${perSessionDepositNote(input.depositPerSession)}`
+      : `מקדמה לשריון: ₪${input.depositAmount}.`
     : '';
 
   if (input.needsHealthDeclaration) {
@@ -151,8 +151,8 @@ function tattooMessages(
       'היי! הצוות עבר על הפרטים, הנה פרטי התור לקעקוע: ✨',
       '',
       whenLine,
-      `⏱ משך משוער: ${input.durationLabel}.`,
-      `💰 מחיר משוער${perSession ? ' לכל מפגש' : ''}: ${range}.`,
+      `משך משוער: ${input.durationLabel}.`,
+      `מחיר משוער${perSession ? ' לכל מפגש' : ''}: ${range}.`,
       ...scopeLines(input),
       depositLine,
     ]
@@ -170,8 +170,8 @@ function tattooMessages(
     'היי! הנה סיכום הפרטים של פרטי התור לקעקוע: ✨',
     '',
     whenLine,
-    `⏱ משך משוער: ${input.durationLabel}.`,
-    `💰 מחיר משוער${perSession ? ' לכל מפגש' : ''}: ${range}.`,
+    `משך משוער: ${input.durationLabel}.`,
+    `מחיר משוער${perSession ? ' לכל מפגש' : ''}: ${range}.`,
     ...scopeLines(input),
     depositLine,
   ]
@@ -189,7 +189,7 @@ function tattooMessages(
 export function buildPriceQuoteMessages(
   input: PriceQuoteMessageInput,
 ): string[] {
-  const whenLine = `🗓 מועד: ${input.when}${input.staffName ? ` אצל ${input.staffName}` : ''}.`;
+  const whenLine = `מועד: ${input.when}${input.staffName ? ` אצל ${input.staffName}` : ''}.`;
   return input.isSketch
     ? consultationMessages(input, whenLine)
     : tattooMessages(input, whenLine);

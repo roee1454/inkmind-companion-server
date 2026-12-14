@@ -23,8 +23,8 @@ describe('depositConfirmedMessage', () => {
   it('summarises a tattoo with when, who, how long, the price range and the deposit', () => {
     const text = depositConfirmedMessage(tattoo);
     expect(text).toContain('התור שלך נקבע רשמית');
-    expect(text).toContain('🗓 מועד: יום ד׳, 22.7 בשעה 14:00 עם דור');
-    expect(text).toContain('💰 מחיר: ₪800–1200 (שולמה מקדמה ע״ס ₪200)');
+    expect(text).toContain('מועד: יום ד׳, 22.7 בשעה 14:00 עם דור');
+    expect(text).toContain('מחיר: ₪800–1200 (שולמה מקדמה ע״ס ₪200)');
     expect(text).toContain('📍 איפה:');
   });
 
@@ -51,8 +51,8 @@ describe('healthConfirmedMessages', () => {
       cancellationPolicyText: 'מדיניות ביטולים',
     });
     expect(summary).toContain('הצהרת הבריאות אושרה בהצלחה');
-    expect(summary).toContain('🗓 מועד: יום ד׳, 22.7 בשעה 14:00 אצל דור');
-    expect(summary).toContain('💰 מחיר משוער: ₪800–1200.');
+    expect(summary).toContain('מועד: יום ד׳, 22.7 בשעה 14:00 אצל דור');
+    expect(summary).toContain('מחיר משוער: ₪800–1200.');
     expect(payment).toContain('מקדמה בסך ₪200');
     expect(payment).toContain('ביט 050-0000000');
     expect(payment).toContain('מדיניות ביטולים');
@@ -66,7 +66,7 @@ describe('healthConfirmedMessages', () => {
       cancellationPolicyText: 'x',
     });
     expect(summary).not.toContain('מחיר משוער');
-    expect(payment).not.toContain('📲');
+    expect(payment).not.toContain('לתשלום (');
   });
 
   it('still works without an appointment', () => {
@@ -76,7 +76,7 @@ describe('healthConfirmedMessages', () => {
       paymentInstructions: null,
       cancellationPolicyText: 'x',
     });
-    expect(summary).not.toContain('🗓');
+    expect(summary).not.toContain('מועד:');
   });
 });
 

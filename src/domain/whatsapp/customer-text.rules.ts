@@ -90,30 +90,30 @@ export const DETERMINISTIC_TEMPLATES = {
   healthDeclarationNotice: ({
     formUrl,
   }: HealthDeclarationTemplateParams): string => {
-    return `📝 הצהרת בריאות:\nלפני שנוכל לשריין את התור במערכת, יש למלא הצהרת בריאות קצרה ומאובטחת בקישור הבא:\n${formUrl}\n\nמיד עם מילוי הטופס נמשיך לסגירת התור ביומן! 🙌`;
+    return `הצהרת בריאות:\nלפני שנוכל לשריין את התור במערכת, יש למלא הצהרת בריאות קצרה ומאובטחת בקישור הבא:\n${formUrl}\n\nמיד עם מילוי הטופס נמשיך לסגירת התור ביומן! 🖤`;
   },
 
   staffEscalated: (language: CustomerLanguage = 'he'): string => {
     if (language === 'en') {
-      return 'I have passed this to the studio team. One of the artists or the studio manager will get back to you here as soon as possible! 🙏';
+      return 'I have passed this to the studio team. One of the artists or the studio manager will get back to you here as soon as possible! 🖤';
     }
-    return 'העברתי את השיחה לבדיקת צוות הסטודיו. אחד המקעקעים או מנהל הסטודיו יחזור אליך כאן בהקדם האפשרי! 🙏';
+    return 'העברתי את השיחה לבדיקת צוות הסטודיו. אחד המקעקעים או מנהל הסטודיו יחזור אליך כאן בהקדם האפשרי! 🖤';
   },
 
   /** Sent when the bot could not answer at all: the customer must never be left without a reply. */
   botUnavailable: (language: CustomerLanguage = 'he'): string => {
     if (language === 'en') {
-      return 'Thanks for your message! I could not process it right now, so I passed it to the studio team. They will get back to you here soon. 🙏';
+      return 'Thanks for your message! I could not process it right now, so I passed it to the studio team. They will get back to you here soon. 🖤';
     }
-    return 'תודה על ההודעה! לא הצלחתי לטפל בה כרגע, אז העברתי אותה לצוות הסטודיו והם יחזרו אליך כאן בקרוב. 🙏';
+    return 'תודה על ההודעה! לא הצלחתי לטפל בה כרגע, אז העברתי אותה לצוות הסטודיו והם יחזרו אליך כאן בקרוב. 🖤';
   },
 
   /** Sent when a customer writes again while their conversation waits for staff; at most once between two staff replies. */
   waitingForStaff: (language: CustomerLanguage = 'he'): string => {
     if (language === 'en') {
-      return 'Got your message and added it for the studio team. They will get back to you here soon. 🙏';
+      return 'Got your message and added it for the studio team. They will get back to you here soon. 🖤';
     }
-    return 'קיבלתי את ההודעה והוספתי אותה לשיחה שמחכה לצוות הסטודיו. הם יחזרו אליך כאן בקרוב. 🙏';
+    return 'קיבלתי את ההודעה והוספתי אותה לשיחה שמחכה לצוות הסטודיו. הם יחזרו אליך כאן בקרוב. 🖤';
   },
 
   /** Sent at once when a customer describes signs of an infected or reacting tattoo; staff take over from there. */
@@ -157,7 +157,7 @@ export const DETERMINISTIC_TEMPLATES = {
       dateYmd,
       timeSlot,
     );
-    return `מעולה! רשמתי את הבקשה שלך לפגישת סקיצה (יום ${dayName} ה-${formattedDate} בשעה ${timeSlot} אצל ${artistName}) והעברתי אותה לאישור צוות הסטודיו. המועד ייסגר רק אחרי האישור, ונחזור אליך כאן בהקדם עם עדכון ופרטים לשריון! 🙌`;
+    return `מעולה! רשמתי את הבקשה שלך לפגישת סקיצה (יום ${dayName} ה-${formattedDate} בשעה ${timeSlot} אצל ${artistName}) והעברתי אותה לאישור צוות הסטודיו. המועד ייסגר רק אחרי האישור, ונחזור אליך כאן בהקדם עם עדכון ופרטים לשריון! 🖤`;
   },
 
   tattooHeld: ({
@@ -173,7 +173,7 @@ export const DETERMINISTIC_TEMPLATES = {
   },
 
   waitlistJoined: (): string => {
-    return `מעולה, רשמתי אותך ברשימת ההמתנה שלנו! 💫
+    return `מעולה, רשמתי אותך ברשימת ההמתנה שלנו! ✨
 
 ברגע שיתפנה מועד מתאים (למשל בעקבות ביטול או שינוי), נשלח לך כאן הודעה ראשונים כדי לתפוס אותו.
 אם יש לך שאלות או רעיון חדש בינתיים, אנחנו תמיד כאן!`;
@@ -188,10 +188,10 @@ export const DETERMINISTIC_TEMPLATES = {
       dateYmd,
       timeSlot,
     );
-    return `איזה כיף, התור שלך נקבע רשמית! 🎉
+    return `איזה כיף, התור שלך נקבע רשמית! ✨
 
-🗓 מתי: יום ${dayName} ה-${formattedDate} בשעה ${timeSlot}
-🎨 מקעקע/ת: ${artistName}
+מתי: יום ${dayName} ה-${formattedDate} בשעה ${timeSlot}
+מקעקע/ת: ${artistName}
 📍 איפה: ${STUDIO_LOCATION_TEXT}
 
 נשלח לך תזכורת מסודרת לפני התור. נתראה בקרוב! ✨`;

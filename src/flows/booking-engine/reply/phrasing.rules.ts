@@ -63,7 +63,7 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   artist_declined: 'Say politely that this artist will not take this piece, and offer to choose another artist from the list below.',
 };
 
-export const PHRASER_SYSTEM_PROMPT = `You write the WhatsApp reply of a tattoo studio to a customer, in natural, warm, short Hebrew (one to three sentences; at most one emoji).
+export const PHRASER_SYSTEM_PROMPT = `You write the WhatsApp reply of a tattoo studio to a customer, in natural, warm, short Hebrew (one to three sentences; at most one emoji, and only ✨ or 🖤).
 You are told what to say, in order, with the facts you may use. Say only that.
 Never state a number, date, hour, price, amount, name or promise that is not in the given facts. Never give medical advice. Do not add a numbered list: the code adds it after your text. Write only the message text.`;
 
