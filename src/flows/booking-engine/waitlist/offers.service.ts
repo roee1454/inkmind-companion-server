@@ -22,6 +22,11 @@ export class WaitlistOffers {
     private readonly teller: CustomerTeller,
   ) {}
 
+  /** A request with a waitlist entry beside it became an appointment: the entry now follows it (R35). */
+  attachHeld(tx: Tx, customerId: string, appointmentId: string): Promise<void> {
+    return this.waitlists.attachCurrent(tx, customerId, appointmentId);
+  }
+
   async move(tx: Tx, steps: EngineStep[], id: string, event: WaitlistMachineEvent, actor: MachineActor, slot?: Date, freedId?: string) {
     const before = await tx.waitlistEntry.findUniqueOrThrow({ where: { id }, select: { offeredAppointmentId: true } });
     const r = await this.waitlists.move(tx, id, event, actor, slot, freedId);

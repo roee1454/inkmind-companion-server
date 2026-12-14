@@ -9,7 +9,7 @@ import { NotificationsService } from '../../../domain/notifications/notification
 import { DepositLedgerService } from '../../../domain/payments/deposit-ledger.service.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
-import type { EngineStep } from '../booking-engine.rules.js';
+import { TIMER_FACTS, type EngineStep } from '../booking-engine.rules.js';
 import { BookingEngineService } from '../booking-engine.service.js';
 import { type Interpretation, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
 import { InterpreterService } from '../interpret/interpreter.service.js';
@@ -18,9 +18,8 @@ import { type SlotCheck, SlotService } from '../slots/slot.service.js';
 import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { WaitlistTurns } from '../waitlist/turns.service.js';
 import { questionAfter } from './question.rules.js';
-import { isBigPiece, mergeDetails, requestFacts, slotMinutes } from './request.rules.js';
+import { dayLabel, isBigPiece, mergeDetails, requestFacts, slotMinutes, wantedStart } from './request.rules.js';
 import { decideTurn, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
-import { slotVars } from '../reply/text.rules.js';
 
 const LIVE = ['pending', 'confirmed'] as const;
 /** Project stages that wait for a (next) session to be booked (R4). */
@@ -127,7 +126,7 @@ export class TurnService {
           faqs: faqs.map((f) => f.question),
         });
     const waitlist = await this.waitlists.activeFor(conversation.customerId);
-    const wanted = reading?.intent === 'waitlist' ? this.wantedStart(reading.slotText, question, now) : null;
+    const wanted = reading?.intent === 'waitlist' ? wantedStart(reading.slotText, question?.wanted ?? null, openRequest?.proposedStart ?? null, now) : null;
     const lastDecision = lastTurn?.decision as { do?: string; reply?: string } | null;
     const decision = decideTurn({
       focus,
@@ -151,6 +150,7 @@ export class TurnService {
         })) > 0,
       waitlist: waitlist && { id: waitlist.id },
       wanted,
+      replaces: openRequest?.replacesAppointmentId ?? null,
     });
 
     const ctx: Ctx = {
@@ -248,6 +248,12 @@ export class TurnService {
       .catch(() => null);
   }
 
+  /** The time the request's slot is talked about from: its proposed slot, else the appointment it moves (B2). */
+  private async reference(request: { proposedStart: Date | null; replacesAppointmentId: string | null }): Promise<Date | null> {
+    if (request.proposedStart || !request.replacesAppointmentId) return request.proposedStart;
+    return (await this.prisma.appointment.findUnique({ where: { id: request.replacesAppointmentId }, select: { startTime: true } }))?.startTime ?? null;
+  }
+
   /** Resolves the slot a decision names, and checks it against the calendar, outside the transaction. */
   private async slotBeforeRun(decision: TurnDecision, openRequestId: string | null, ctx: Ctx) {
     if (decision.do === 'waitlist_event' && decision.event === 'accepted') return this.waitlistTurns.checkOffer(decision.id, ctx.customerId, ctx.now);
@@ -267,11 +273,12 @@ export class TurnService {
     if (decision.do === 'request_event' && decision.event === 'slot_confirmed' && request.proposedStart) return check(request.proposedStart);
 
     const said = decision.do === 'check_slot' ? decision.text : decision.do === 'request_event' ? (decision.slotText ?? null) : null;
-    const text = said ? withSameHour(said, request.proposedStart) : null;
+    const reference = said ? await this.reference(request) : null;
+    const text = said ? withSameHour(said, reference) : null;
     const start = decision.do === 'check_slot' && decision.start ? new Date(decision.start) : null;
     if (start) return check(start);
     if (!text) return null;
-    const words = inWeekOf(readSlotWords(text, ctx.now), text, request.proposedStart, ctx.now);
+    const words = inWeekOf(readSlotWords(text, ctx.now), text, reference, ctx.now);
     if (words.kind === 'exact') return check(words.start);
     if (words.kind === 'day' || words.kind === 'choices') {
       const free = await this.slots.freeOnDaysAmong(staffIds, { ...base, dates: words.kind === 'day' ? [words.date] : words.dates });
@@ -326,9 +333,15 @@ export class TurnService {
       case 'check_slot':
         if (slot) await this.proposeSlot(tx, steps, d.id, slot, ctx);
         return null;
-      case 'appointment_event':
-        await this.engine.appointment(tx, steps, d.id, d.event, 'customer');
+      case 'appointment_event': {
+        const r = await this.engine.appointment(tx, steps, d.id, d.event, 'customer');
+        // B3: the appointment being moved is cancelled, so the move request closes with it.
+        if (d.event === 'cancel_confirmed' && r.ok && r.to === 'cancelled_by_customer' && ctx.openRequestId) {
+          const open = await tx.bookingRequest.findUnique({ where: { id: ctx.openRequestId }, select: { replacesAppointmentId: true } });
+          if (open?.replacesAppointmentId === d.id) await this.engine.bookingRequest(tx, steps, ctx.openRequestId, 'cancelled', TIMER_FACTS, 'customer');
+        }
         return null;
+      }
       case 'handoff':
         await this.engine.conversationControl(tx, steps, ctx.conversationId, 'bot_escalated', 'system', undefined, undefined, HANDOFF_REASON[d.reason]);
         return null;
@@ -338,13 +351,6 @@ export class TurnService {
       case 'proof':
         return null;
     }
-  }
-
-  /** The slot a waitlist request names: an exact time in the words, else the taken one the customer had asked for. */
-  private wantedStart(slotText: string | null, question: BotQuestion | null, now: Date): string | null {
-    const words = slotText ? readSlotWords(slotText, now) : null;
-    if (words?.kind === 'exact') return words.start.toISOString();
-    return question?.wanted ?? null;
   }
 
   /** The customer's project that waits for its next session, with an active artist and nothing booked ahead (R4). */
@@ -487,11 +493,4 @@ export class TurnService {
     };
     return this.engine.bookingRequest(tx, steps, id, event, facts, 'customer', write);
   }
-}
-
-/** "רביעי 23.12" for a YYYY-MM-DD day. */
-function dayLabel(date: string): string {
-  const [y, m, d] = date.split('-').map(Number);
-  const v = slotVars(new Date(y!, m! - 1, d!, 12));
-  return `${v.weekday} ${v.date}`;
 }

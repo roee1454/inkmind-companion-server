@@ -233,6 +233,10 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   const w = input.waitlist;
   const wFacts = [...(w?.start ? [`המועד: ${slotLabel(w.start)}`] : []), ...(w?.artistName ? [`האמן: ${w.artistName}`] : [])];
   if (d.do === 'join_waitlist') say('waitlist_joined', [...wFacts, ...(w?.place ? [`מקום ברשימה: ${w.place}`] : [])]);
+  if (d.do === 'join_waitlist' && input.question?.kind === 'confirm_slot' && r?.proposedStart) {
+    const v = slotVars(r.proposedStart);
+    say('confirm_new_slot', [`המועד: יום ${v.weekday} ${v.date} ב־${v.time}`]);
+  }
   if (effects.has('send_offer')) say('waitlist_offer', wFacts);
   if (d.do === 'waitlist_event' && d.event === 'left') say('waitlist_left');
   if (d.do === 'waitlist_event' && d.event === 'accepted' && effects.has('create_held_appointment')) say('waitlist_moved', wFacts);

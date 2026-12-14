@@ -188,9 +188,36 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       await c.says('אפשר להזיז את התור?', { intent: 'reschedule' });
       await c.says('כן');
       await c.says('עזוב, נשאר עם המועד הקיים', { intent: 'cancel' });
+      // BC-050: "cancel" during a move asks about the appointment first; no keeps it and drops the move.
+      await c.says('לא');
       expect((await t.prisma.appointment.findUniqueOrThrow({ where: { id: c.appointment.id } })).status).toBe('confirmed');
       expect((await c.request())!.state).toBe('cancelled');
     });
+    it('B2 (live test): moving a confirmed appointment "to that day at the same hour" keeps its hour', async () => {
+      const c = await customer(t);
+      const at = inDays(10);
+      at.setHours(12, 0, 0, 0);
+      const appointment = await makeAppointment(t, c.customer.id, { staffId: owner.staff.id, startTime: at, durationMinutes: 120, status: 'confirmed', kind: 'consultation' });
+      await c.says('אפשר להזיז את התור?', { intent: 'reschedule' });
+      await c.says('כן');
+      expect((await c.request())!).toMatchObject({ state: 'choosing_slot', replacesAppointmentId: appointment.id });
+      const d = inDays(12);
+      const words = `${dm(d)} באותה שעה`;
+      await c.says(words, { intent: 'propose_slot', slotText: words });
+      expect((await c.request())!.proposedStart).toEqual(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0));
+    });
+
+    it('B3 (live test): "cancel my appointment" during a move cancels the appointment, after a yes, and closes the move', async () => {
+      const c = await confirmedIn(10 * 24);
+      await c.says('אפשר להזיז את התור?', { intent: 'reschedule' });
+      await c.says('כן');
+      await c.says('בעצם תבטל לי את התור', { intent: 'cancel' });
+      expect((await c.question())!.kind).toBe('confirm_cancel');
+      await c.says('כן');
+      expect((await t.prisma.appointment.findUniqueOrThrow({ where: { id: c.appointment.id } })).status).toBe('cancelled');
+      expect((await c.request())!.state).toBe('cancelled');
+    });
+
     it('A9: once the requirements are met, one studio text with every detail, the address and the instructions', async () => {
       const settings = t.app.get(SettingsService);
       const texts = (await settings.get()).botTexts as Record<string, string>;
@@ -613,6 +640,20 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(now.startTime).toEqual(wanted);
       expect(now.projectId).toBe(moved.projectId);
       expect((await entryOf(entry.id)).status).toBe('customer_accepted');
+    });
+
+    it('C1, C2 (live test): "yes, and add me to the list for 14:00" while confirming 16:00 keeps 16:00 and waits for 14:00 that day', async () => {
+      const slot = tenDays(16);
+      const c = await customer(t);
+      await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
+      const words = `${dm(slot)} בשעה 16:00`;
+      await c.says(words, { intent: 'propose_slot', slotText: words });
+      expect((await c.request())!.state).toBe('confirming_slot');
+      await c.says('כן, ותוסיף אותי לרשימה ל־14:00', { intent: 'waitlist', slotText: '14:00' });
+      expect((await c.request())!).toMatchObject({ state: 'confirming_slot', proposedStart: slot });
+      const entry = await t.prisma.waitlistEntry.findFirstOrThrow({ where: { customerId: c.customer.id } });
+      expect(entry).toMatchObject({ wantedStart: tenDays(14), window: null });
+      expect((await c.question())!.kind).toBe('confirm_slot');
     });
 
     it('W3, W5: a freed slot is offered to the first in line and held for them; taking it opens a request at confirming', async () => {

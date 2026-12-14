@@ -115,6 +115,8 @@ export interface TurnInput {
   waitlist?: { id: string } | null;
   /** The slot a waitlist request is about: the time the customer named, else the taken one they had asked for. */
   wanted?: string | null;
+  /** The appointment the open request would move: cancelling during a move is about that appointment (B3). */
+  replaces?: string | null;
 }
 
 /** Deposit states in which a file from the customer may be the proof. */
@@ -243,6 +245,9 @@ function answerTo(input: TurnInput, q: BotQuestion): TurnDecision {
         const held = input.appointments.find((a) => a.id === id)?.state === 'held';
         return { do: 'appointment_event', id, event: held ? 'change_requested' : 'reschedule_requested' };
       }
+      // B3: no to cancelling the appointment being moved keeps it, and the move is dropped (A16).
+      if (saidNo(input) && input.replaces === id && input.focus?.entity === 'booking_request')
+        return { do: 'request_event', id: input.focus.id, event: 'cancelled', data: {} };
       if (saidNo(input)) return { do: 'reply', reply: 'cancel_kept' };
       return { do: 'reply', reply: 'ask_again' };
     case 'cancel_or_move': {
@@ -279,7 +284,8 @@ function forRequest(input: TurnInput, id: string, state: BookingRequestMachineSt
     data: d,
     ...(slotText ? { slotText } : {}),
   });
-  if (r.intent === 'cancel') return ev('cancelled');
+  // B3 of the live test: "cancel" while moving an appointment means the appointment, asked to confirm first.
+  if (r.intent === 'cancel') return input.replaces ? { do: 'ask', kind: 'confirm_cancel', targetId: input.replaces, purpose: 'cancel' } : ev('cancelled');
   if (r.intent === 'other_artist' && state !== 'choosing_kind' && state !== 'choosing_artist') return ev('other_artist_requested');
   if (r.intent === 'accept_consultation' && ['collecting_details', 'awaiting_estimate', 'choosing_slot'].includes(state))
     return ev('consultation_accepted', { kind: 'consultation' });

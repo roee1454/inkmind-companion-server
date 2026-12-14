@@ -28,6 +28,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-028 | Reset buttons for test data on the development deployment: `GET /dev-tools`, `POST /dev-tools/reset` (conversations, customers, appointments, projects, payments), `DEV_TOOLS_ENABLED` | routes, env, errors | proposed |
 | BC-029 | Bot rework stages 2b to 4: FAQ in the cached prompt, deterministic rails, group bookings, a cheap model router | bot behavior, `collect_tattoo_info` input | approved |
 | BC-030 | The simulated customers as MCP tools (dev only) | MCP tools | approved |
+| BC-050 | Live test S1: a move "at the same hour", "cancel" during a move, a waitlist hour on the right day, joining the list while confirming keeps the slot | new engine | approved |
 | BC-049 | Root causes of the intensive live test: dotted dates, never silent, failed turns repaired, "I'll check" reaches staff, details said once are kept | new engine, date resolver | approved |
 | BC-033 | Date resolver: the maqaf, a bare hour next to a day, the middle of next week | bot (`resolve_date`), new engine | approved |
 | BC-034 | The bot's last question and its numbered options on the conversation | conversations, new engine | approved |
@@ -599,6 +600,20 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-050: Moves and the waitlist, from the intensive live test
+
+**Problem.** Report `bot/live-test-2026-12-14/REPORT.md`, S1: B2, moving a confirmed appointment "to Wednesday at the same hour" got silence, since the move request has no proposed slot to take the hour from; B3, "cancel my appointment" during a move closed only the move, the bot said it was done, and the appointment stayed confirmed; C1, "add me to the list for 14:00" waited for 14:00 today; C2, "yes, and add me to the list for 14:00" while confirming 16:00 cancelled the 16:00 request, and the slot was offered to others.
+
+**Changed.**
+- "Same hour" and a bare weekday in a move are read from the appointment being moved when the request has no slot yet.
+- "Cancel" while a request moves an appointment asks whether to cancel that appointment (confirm_cancel). Yes cancels it and closes the move; no keeps it and closes the move (A16 now has that extra answer).
+- A waitlist time that is only an hour is on the day of the slot being talked about (the taken one asked for, else the slot being confirmed); a past or same-day time is not waited for.
+- Joining the list while confirming a slot, or waiting for staff on it, keeps the request (R35): the entry is on the wanted slot only, the confirm question stays open and is asked again in a few words, and the entry follows the appointment the request becomes.
+
+**Touches.** `flows/booking-engine` (turn rules and service, question rules, reply rules, waitlist turns and offers, engine hold), `domain/waitlist` (`attachCurrent`); acceptance B2, B3, C1/C2, A16.
+
+**Status:** approved (Roee, 2026-12-14: continue with the report's fixes).
 
 ## BC-049: Root causes of the intensive live test
 

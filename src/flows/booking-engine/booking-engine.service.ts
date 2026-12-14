@@ -320,6 +320,7 @@ export class BookingEngineService {
       attribution('bot', 'booking_request_approved'),
     );
     await this.requests.attachAppointment(tx, requestId, appointment.id);
+    await this.offers.attachHeld(tx, request.customerId, appointment.id);
     const c = request.customer;
     const formNeeded = !(
       c.healthDeclarationSigned &&

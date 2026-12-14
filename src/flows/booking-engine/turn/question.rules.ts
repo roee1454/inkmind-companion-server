@@ -85,6 +85,8 @@ export function questionAfter(decision: TurnDecision, steps: readonly EngineStep
     }
   }
 
+  // R35 while confirming a slot: the list is joined for another one, and the slot still waits for a yes.
+  if (decision.do === 'join_waitlist' && ctx.previous?.kind === 'confirm_slot') return ctx.previous;
   // An answer, "ask again" or "no such artist" moves nothing: the customer still owes the same answer (R9, R24, R38).
   if (decision.do === 'reply' && steps.length === 0) return ctx.previous;
   // A reminder or nudge leaves every entity where it was: the open question still stands.

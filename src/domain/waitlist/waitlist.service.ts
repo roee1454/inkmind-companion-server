@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '../../generated/prisma/client.js';
 import type {
   AppointmentSource,
   WaitlistStatus,
@@ -85,6 +86,17 @@ export class WaitlistService {
     const { window, ...rest } = input;
     return tx.waitlistEntry.create({
       data: { ...rest, source: 'ai_bot', status: 'watching', ...(window ? { window: waitlistWindowSchema.parse(window) } : {}) },
+    });
+  }
+
+  /**
+   * C2 of the live test: an entry joined on one slot while the customer was confirming another (R35)
+   * follows the appointment that slot became, so a freed wanted slot moves it instead of opening a request.
+   */
+  async attachCurrent(tx: Tx, customerId: string, appointmentId: string): Promise<void> {
+    await tx.waitlistEntry.updateMany({
+      where: { customerId, status: 'watching', currentAppointmentId: null, window: { equals: Prisma.DbNull } },
+      data: { currentAppointmentId: appointmentId },
     });
   }
 
