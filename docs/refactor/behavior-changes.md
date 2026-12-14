@@ -28,6 +28,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-028 | Reset buttons for test data on the development deployment: `GET /dev-tools`, `POST /dev-tools/reset` (conversations, customers, appointments, projects, payments), `DEV_TOOLS_ENABLED` | routes, env, errors | proposed |
 | BC-029 | Bot rework stages 2b to 4: FAQ in the cached prompt, deterministic rails, group bookings, a cheap model router | bot behavior, `collect_tattoo_info` input | approved |
 | BC-030 | The simulated customers as MCP tools (dev only) | MCP tools | approved |
+| BC-033 | Date resolver: the maqaf, a bare hour next to a day, the middle of next week | bot (`resolve_date`), new engine | approved |
 | BC-032 | New bot engine, stage 2 schema: booking requests, health forms, deposits, bot settings, control and bot level per conversation | schema (new tables, enums, settings columns), no behavior change while `botEngine = legacy` | approved |
 | BC-031 | Bug-hunt P0 fixes: the studio timezone at boot, the appointment a conversation is about, hold expiry from the quote, a file never signs the health declaration | schema (two nullable columns), staff actions, lifecycle, bot | approved |
 | BC-007 | Delete preview with explicit per-entity counts | internal | deferred |
@@ -588,6 +589,22 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-033: Date resolver fixes (R26 to R29)
+
+**Problem.** The Hebrew date resolver, used by the bot's `resolve_date` tool and now by the new engine, missed common slot phrases: "מחר ב־10" and "ראשון ב15" were unrecognized (the maqaf, and a bare hour after ב, were not read), and "באמצע השבוע הבא" returned this week's Tuesday and Wednesday (BUG-20).
+
+**Change.**
+- The maqaf (U+05BE) reads as a hyphen.
+- A bare hour after ב or בשעה, digits or a spoken word, is the time when the phrase has a day too ("מחר ב10", "מחר בעשר", "ראשון ב־5"); 1 to 7 are afternoon hours (13:00 to 19:00). Alone ("ב12") or with a month name it stays a date.
+- "אמצע השבוע הבא" and "אמצע שבוע הבא" give next week's Tuesday and Wednesday.
+- Tests for R25 to R29 of `docs/bot-spec/07-acceptance.md` in the resolver's spec. The resolver moved to `domain/booking-requests/datetime/` (a refactor commit before this one).
+
+**Touches.** `domain/booking-requests/datetime`, so the old bot's `resolve_date` reads these phrases too.
+
+**Status:** approved: part of the implementation plan the owner approved (docs/bot-spec/08, stage 5, 2026-12-14).
+
+---
 
 ## BC-032: New bot engine, stage 2 schema
 

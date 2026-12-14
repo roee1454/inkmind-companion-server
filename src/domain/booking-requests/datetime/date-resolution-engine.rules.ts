@@ -239,8 +239,9 @@ export function resolveHebrewDateExpression(
         candidates: [describe(sunday), describe(addDays(sunday, 1))],
       };
     }
-    if (expr.includes('אמצע השבוע')) {
-      const tuesday = addDays(today, -today.getDay() + 2);
+    if (expr.includes('אמצע השבוע') || expr.includes('אמצע שבוע הבא')) {
+      const isNext = expr.includes('הבא');
+      const tuesday = addDays(today, -today.getDay() + 2 + (isNext ? 7 : 0));
       return {
         status: 'ambiguous',
         message:

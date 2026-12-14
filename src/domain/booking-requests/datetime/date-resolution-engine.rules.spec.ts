@@ -395,3 +395,36 @@ describe('resolveHebrewDateExpression', () => {
     });
   });
 });
+
+// docs/bot-spec/07-acceptance.md, R25 to R29. 2026-12-13 is a Sunday.
+describe('acceptance scenarios R25 to R29', () => {
+  const at = (expr: string, now: Date) => resolveHebrewDateExpression(expr, now);
+
+  it('R25: 12.1 is the 12th of January, never 12:01', () => {
+    expect(at('12.1', new Date(2026, 11, 14, 10))).toMatchObject({ date: '2027-01-12' });
+    expect(at('12.1', new Date(2026, 11, 14, 10))).not.toHaveProperty('timeSlot');
+  });
+
+  it('R26: "ראשון" on a Sunday is next Sunday', () => {
+    expect(at('ראשון', new Date(2026, 11, 13, 10))).toMatchObject({ date: '2026-12-20' });
+  });
+
+  it('R27: the middle of next week is next week', () => {
+    const r = at('באמצע השבוע הבא', new Date(2026, 11, 13, 10));
+    expect(r).toMatchObject({ status: 'ambiguous' });
+    expect(r.status === 'ambiguous' && r.candidates?.map((c) => c.date)).toEqual(['2026-12-22', '2026-12-23']);
+    expect(at('אמצע שבוע הבא', new Date(2026, 11, 13, 10))).toMatchObject({ status: 'ambiguous' });
+  });
+
+  it('R28: 1.1 in late December is next year', () => {
+    expect(at('1.1', new Date(2026, 11, 20, 10))).toMatchObject({ date: '2027-01-01' });
+  });
+
+  it('R29: "מחר ב־10" late at night is ten tomorrow; a bare hour next to a day is read, 1 to 7 as afternoon', () => {
+    const night = new Date(2026, 11, 14, 23, 30);
+    expect(at('מחר ב־10', night)).toMatchObject({ date: '2026-12-15', timeSlot: '10:00' });
+    expect(at('מחר בעשר', night)).toMatchObject({ date: '2026-12-15', timeSlot: '10:00' });
+    expect(at('ראשון ב־5', night)).toMatchObject({ date: '2026-12-20', timeSlot: '17:00' });
+    expect(at('ראשון ב15', night)).toMatchObject({ timeSlot: '15:00' });
+  });
+});

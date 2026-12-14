@@ -1,4 +1,4 @@
-import { SPOKEN_HOURS } from './hebrew-lexicon.rules.js';
+import { HEBREW_MONTHS, SPOKEN_HOURS } from './hebrew-lexicon.rules.js';
 
 export type TimeOfDay = 'morning' | 'noon' | 'afternoon' | 'evening' | 'night';
 
@@ -12,7 +12,8 @@ export function extractTimeDetails(raw: string): {
   timeOfDay?: TimeOfDay;
   timeLabel?: string;
 } {
-  let expr = raw.trim();
+  // The Hebrew maqaf (ב־10) is written as a hyphen by most keyboards; read both the same.
+  let expr = raw.replace(/\u05BE/g, '-').trim();
   let timeSlot: string | undefined;
   let timeOfDay: TimeOfDay | undefined;
   let timeLabel: string | undefined;
@@ -104,6 +105,25 @@ export function extractTimeDetails(raw: string): {
           expr = expr.replace(spokenMatch[0], ' ');
         }
       }
+    }
+  }
+
+  // 2b. A bare hour after ב or בשעה next to a day ("מחר ב10", "ראשון ב־5", "מחר בעשר"). A studio works by
+  // day, so 1 to 7 are afternoon hours. Alone ("ב12") or with a month ("ב5 באוגוסט") it stays a date.
+  if (!timeSlot) {
+    const bareHourRegex =
+      /(?:^|\s+)(?:ב|בשעה\s*)-?\s*([1-9]|1\d|2[0-3]|אחת|שתיים|שתים|שלוש|ארבע|חמש|שש|שבע|שמונה|תשע|עשר)(?:\s+(וחצי|ורבע))?(?=\s|$)/;
+    const bare = expr.match(bareHourRegex);
+    const rest = bare ? expr.replace(bare[0], ' ').trim() : '';
+    const hasMonth = Object.keys(HEBREW_MONTHS).some((m) => expr.includes(m));
+    if (bare && bare[1] && rest && !hasMonth) {
+      const spoken = SPOKEN_HOURS[bare[1]];
+      let hh = spoken ?? Number(bare[1]);
+      if (hh >= 1 && hh <= 7) hh += 12;
+      const mm = bare[2] === 'וחצי' ? 30 : bare[2] === 'ורבע' ? 15 : 0;
+      timeSlot = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+      timeOfDay = hh < 12 ? 'morning' : hh < 15 ? 'noon' : hh < 18 ? 'afternoon' : hh < 22 ? 'evening' : 'night';
+      expr = rest;
     }
   }
 
