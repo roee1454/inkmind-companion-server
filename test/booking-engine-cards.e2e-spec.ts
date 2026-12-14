@@ -1,0 +1,66 @@
+import { SettingsService } from '../src/domain/settings/settings.service.js';
+import { inDays, openAllWeek } from './helpers/dates.js';
+import { makeConversation, makeCustomer } from './helpers/factories.js';
+import { bearer, bootstrapOwner, createTestApp, resetDatabase, type SessionBody, type TestApp } from './helpers/test-app.js';
+
+/** Staff decision cards of the new engine: listed from the waiting entities, decided through the machines, said to the customer. */
+describe('Booking engine cards (e2e)', () => {
+  let t: TestApp;
+  let owner: SessionBody;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+  });
+  beforeEach(async () => {
+    await resetDatabase(t);
+    t.models.reset();
+    owner = await bootstrapOwner(t);
+    await t.app.get(SettingsService).update({ studioName: 'Inkmind', healthDeclarationFormUrl: 'https://forms.example.com/health' });
+    await t.prisma.staff.update({ where: { id: owner.staff.id }, data: { workHours: openAllWeek() } });
+  });
+  afterAll(() => t.close());
+
+  const request = async (data: object) => {
+    const c = await makeCustomer(t, { name: 'דנה' });
+    const conv = await makeConversation(t, c.id);
+    return t.prisma.bookingRequest.create({
+      data: { customerId: c.id, conversationId: conv.id, kind: 'session', staffId: owner.staff.id, details: { description: 'ורד', placement: 'אמה', size: 8 }, ...data },
+    });
+  };
+  const decide = (kind: string, id: string, decision: object, status: number) =>
+    t.http().post(`/v1/bot-cards/${kind}/${id}`).set(bearer(owner)).send({ decision }).expect(status);
+
+  it('an estimate card: listed, decided, and the range said to the customer', async () => {
+    const r = await request({ state: 'awaiting_estimate' });
+    const { body } = await t.http().get('/v1/bot-cards').set(bearer(owner)).expect(200);
+    expect(body.cards).toMatchObject([{ kind: 'estimate', entityId: r.id, customerName: 'דנה', details: { placement: 'אמה' } }]);
+
+    t.models.phrasings.push('רואי העריך 800-1200 ₪ ו־3 שעות. מתי נוח לך?');
+    await decide('estimate', r.id, { action: 'estimate', estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180 } }, 204);
+    expect(await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: r.id } })).toMatchObject({
+      state: 'choosing_slot',
+      estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, sessions: 1 },
+    });
+    expect(t.whatsapp.sentText.map((m) => m.body)).toEqual(['רואי העריך 800-1200 ₪ ו־3 שעות. מתי נוח לך?']);
+    await decide('estimate', r.id, { action: 'decline' }, 409);
+  });
+
+  it('approving a slot holds it and sends the health form link', async () => {
+    const r = await request({ state: 'awaiting_staff', softHold: true, proposedStart: inDays(10), estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, sessions: 1 } });
+    await decide('approval', r.id, { action: 'approve' }, 204);
+    const after = await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: r.id } });
+    expect(after).toMatchObject({ state: 'approved', softHold: false });
+    const form = await t.prisma.healthForm.findFirstOrThrow({ where: { appointmentId: after.appointmentId! } });
+    expect(t.whatsapp.sentText[0]!.body).toContain(`https://forms.example.com/health?token=${form.token}`);
+  });
+
+  it('a rejection sends the reason; "other" needs the staff text', async () => {
+    const r = await request({ state: 'awaiting_staff', softHold: true, proposedStart: inDays(10) });
+    await decide('approval', r.id, { action: 'reject', reason: 'other' }, 400);
+    await decide('approval', r.id, { action: 'estimate', estimate: { priceMin: 1, priceMax: 2, durationMinutes: 60 } }, 400);
+    t.models.phrasings.push('מתי עוד נוח לך?');
+    await decide('approval', r.id, { action: 'reject', reason: 'other', text: 'רואי בחופש באותו שבוע' }, 204);
+    expect(await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: r.id } })).toMatchObject({ state: 'choosing_slot', proposedStart: null });
+    expect(t.whatsapp.sentText[0]!.body).toContain('רואי בחופש באותו שבוע');
+  });
+});

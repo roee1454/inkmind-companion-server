@@ -38,7 +38,10 @@ export type SayWhat =
   | 'cancel_needs_staff'
   | 'reschedule_opened'
   | 'send_proof'
-  | 'handed_to_staff';
+  | 'handed_to_staff'
+  | 'send_estimate'
+  | 'consultation_needed'
+  | 'artist_declined';
 
 export type ReplyPart = { kind: 'fixed'; text: string } | { kind: 'say'; what: SayWhat; facts: string[] };
 
@@ -61,6 +64,20 @@ export interface ReplyInput {
     missing: string[];
     /** "ראשון–חמישי 10:00–19:00", the artist's days and hours. */
     artistHours: string | null;
+    /** The artist's estimate, for `send_estimate`. */
+    estimate: { priceMin: number; priceMax: number; durationMinutes: number; sessions: number } | null;
+    staffRejectionReason: string | null;
+  } | null;
+  /** The appointment a request became this turn, for the studio texts that follow the hold. */
+  appointment: {
+    kind: 'consultation' | 'session' | 'touch_up';
+    artistName: string | null;
+    start: Date;
+    /** The health form link when a form is needed. */
+    formLink: string | null;
+    /** The deposit to pay now (no form pending), in shekels. */
+    deposit: number | null;
+    paymentInstructions: string | null;
   } | null;
 }
 
@@ -101,6 +118,10 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   }
 
   // What the machines did, in the order a customer should hear it.
+  if (effects.has('send_estimate') && r?.estimate) say('send_estimate', estimateFacts(r.estimate));
+  if (effects.has('tell_consultation_needed')) say('consultation_needed');
+  if (effects.has('tell_artist_declined')) say('artist_declined');
+  if (effects.has('send_rejection_reason') && r?.staffRejectionReason) fixed(r.staffRejectionReason);
   if (effects.has('switch_to_consultation')) say('suggest_consultation');
   if (effects.has('suggest_consultation')) say('suggest_consultation');
   if (effects.has('tell_sent_to_artist')) say('sent_to_artist', r?.artistName ? [`האמן: ${r.artistName}`] : []);
@@ -119,6 +140,11 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (d.do === 'appointment_event' && effects.has('hand_to_staff')) say('cancel_needs_staff');
   if (effects.has('open_reschedule_request') || effects.has('carry_requirements_to_request')) say('reschedule_opened');
   if (d.do === 'start_request' && input.question?.kind === 'choose_kind') say('ask_kind');
+  const a = input.appointment;
+  if (a && effects.has('send_booking_confirmed')) fixed(fillText(input.texts.bookingConfirmed, appointmentVars(a)));
+  else if (a && a.formLink) fixed(fillText(input.texts.healthFormRequest, { ...appointmentVars(a), link: a.formLink }));
+  else if (a && a.deposit !== null)
+    fixed(fillText(input.texts.paymentDetails, { ...appointmentVars(a), paymentInstructions: a.paymentInstructions ?? '' }));
 
   const list = renderOptions(input.question);
   if (list) fixed(list);
@@ -146,6 +172,20 @@ function slotConfirmation(texts: BotTexts, r: NonNullable<ReplyInput['request']>
   };
   const confirmation = fillText(texts.slotConfirmation, vars);
   return r.deposit === null ? confirmation : `${confirmation}\n${fillText(texts.depositNotice, vars)}`;
+}
+
+function appointmentVars(a: NonNullable<ReplyInput['appointment']>): Record<string, string> {
+  return {
+    ...slotVars(a.start),
+    kind: KIND_LABEL[a.kind],
+    artist: a.artistName ?? '',
+    ...(a.deposit === null ? {} : { deposit: `${a.deposit} ₪` }),
+  };
+}
+
+function estimateFacts(e: NonNullable<NonNullable<ReplyInput['request']>['estimate']>): string[] {
+  const hours = e.durationMinutes % 60 === 0 ? `${e.durationMinutes / 60} שעות` : `${e.durationMinutes} דקות`;
+  return [`טווח מחיר: ${e.priceMin}-${e.priceMax} ₪`, `משך: ${hours}`, ...(e.sessions > 1 ? [`מספר סשנים משוער: ${e.sessions}`] : [])];
 }
 
 /** The same `say` twice (an effect and the decision naming the same thing) is said once. */

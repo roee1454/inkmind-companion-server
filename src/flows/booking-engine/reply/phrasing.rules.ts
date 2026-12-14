@@ -33,6 +33,9 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   reschedule_opened: 'Say you will find a new time together, and ask when suits them.',
   send_proof: 'Ask them to send a photo of the payment confirmation here.',
   handed_to_staff: 'Say someone from the team will answer them here shortly.',
+  send_estimate: 'Give the artist\'s estimate (a price range, not a final price, and the duration), then ask when suits them.',
+  consultation_needed: 'Say the artist would like to meet for a consultation first, and ask when suits them.',
+  artist_declined: 'Say politely that this artist will not take this piece, and offer to choose another artist from the list below.',
 };
 
 export const PHRASER_SYSTEM_PROMPT = `You write the WhatsApp reply of a tattoo studio to a customer, in natural, warm, short Hebrew (one to three sentences; at most one emoji).

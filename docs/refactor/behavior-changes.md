@@ -32,6 +32,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-034 | The bot's last question and its numbered options on the conversation | conversations, new engine | approved |
 | BC-035 | The bot turn log: reading, decision and outcome of each customer message | schema (new table `bot_turns`), new engine | approved |
 | BC-036 | The bot's drafts at the supervised level: see, send (as is or edited), drop | routes (3 new), new engine | approved |
+| BC-037 | Decision cards of the new engine: list, decide, tell the customer | routes (2 new), new engine | approved |
 | BC-032 | New bot engine, stage 2 schema: booking requests, health forms, deposits, bot settings, control and bot level per conversation | schema (new tables, enums, settings columns), no behavior change while `botEngine = legacy` | approved |
 | BC-031 | Bug-hunt P0 fixes: the studio timezone at boot, the appointment a conversation is about, hold expiry from the quote, a file never signs the health declaration | schema (two nullable columns), staff actions, lifecycle, bot | approved |
 | BC-007 | Delete preview with explicit per-entity counts | internal | deferred |
@@ -592,6 +593,20 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-037: Decision cards of the new engine
+
+**Problem.** The machines wait for staff in four places (docs/bot-spec 01, 03, 04): an estimate, a slot approval, a payment proof, a flagged health form. Staff need to see them and decide, and the customer needs to hear the outcome.
+
+**Change.** New engine only:
+- `GET /v1/bot-cards`: the open cards, oldest first. A card is not stored: it is a request in `awaiting_estimate` or `awaiting_staff`, a deposit in `proof_received`, or a health form in `staff_review`.
+- `POST /v1/bot-cards/{kind}/{id}` with `{ decision }`: estimate (price range, minutes, sessions), needs consultation, decline; approve, propose another slot, reject with a reason (three fixed reasons, or the staff text as written for "other"); verify, reject or mark unrelated a proof; approve, reject or "will talk" a health form. 409 `bot_card_not_open` when already decided, 400 `bot_card_action_invalid` for an action the card does not take.
+- After the decision the customer is told what changed: the estimate (phrased, behind the output guard), the rejection reason as written, and after a hold the studio texts (health form link with the form's token on `Settings.healthDeclarationFormUrl`, else payment details, or booking confirmed).
+- The controller lives in `flows/booking-engine/staff`, not in `flows/staff-actions` as the plan's table said: it runs the engine, and a flow does not import another.
+
+**Status:** approved: part of the implementation plan the owner approved (docs/bot-spec/08, stage 6, 2026-12-14).
+
+---
 
 ## BC-036: The bot's drafts at the supervised level
 

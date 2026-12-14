@@ -199,6 +199,7 @@ export class TurnService {
         return null;
       case 'ask':
       case 'reply':
+      case 'external':
         return null;
     }
   }

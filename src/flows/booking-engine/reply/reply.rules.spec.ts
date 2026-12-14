@@ -13,8 +13,10 @@ const request: NonNullable<ReplyInput['request']> = {
   deposit: null,
   missing: [],
   artistHours: 'ראשון–חמישי 10:00–19:00',
+  estimate: null,
+  staffRejectionReason: null,
 };
-const base: ReplyInput = { decision: { do: 'reply', reply: 'greeting' }, steps: [], slot: null, question: null, faqAnswer: null, customerQuestion: null, texts, request };
+const base: ReplyInput = { decision: { do: 'reply', reply: 'greeting' }, steps: [], slot: null, question: null, faqAnswer: null, customerQuestion: null, texts, request, appointment: null };
 const step = (effects: string[]) => ({ entity: 'booking_requests' as const, id: 'r1', event: 'e', from: 'a', to: 'b', effects });
 
 describe('planReply', () => {

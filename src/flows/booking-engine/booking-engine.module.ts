@@ -14,6 +14,8 @@ import { EngineTurnRunner } from './inbound/runner.service.js';
 import { InterpreterService } from './interpret/interpreter.service.js';
 import { ResponderService } from './reply/responder.service.js';
 import { SlotService } from './slots/slot.service.js';
+import { BotCardsController } from './staff/cards.controller.js';
+import { BotCardsService } from './staff/cards.service.js';
 import { TurnService } from './turn/turn.service.js';
 import { TimerScheduler } from './timers/scheduler.service.js';
 import { BookingTimerQueue } from './timers/timer.queue.js';
@@ -21,6 +23,7 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
 
 /** The new bot engine of docs/bot-spec. Runs only where `Settings.botEngine` is `machines`. */
 @Module({
+  controllers: [BotCardsController],
   imports: [
     AnthropicModule,
     AppointmentsModule,
@@ -32,7 +35,7 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
     WaitlistModule,
     WhatsAppModule,
   ],
-  providers: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, EngineTurnRunner, EngineTurnTrigger, TimerScheduler, BookingTimerQueue, BookingTimerWorker],
+  providers: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, EngineTurnRunner, EngineTurnTrigger, BotCardsService, TimerScheduler, BookingTimerQueue, BookingTimerWorker],
   exports: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, EngineTurnRunner],
 })
 export class BookingEngineModule {}

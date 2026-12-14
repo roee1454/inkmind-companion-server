@@ -57,7 +57,9 @@ export type TurnDecision =
   | { do: 'appointment_event'; id: string; event: AppointmentMachineEvent }
   | { do: 'ask'; kind: BotQuestionKind; targetId: string | null; purpose?: 'cancel' | 'reschedule' }
   | { do: 'reply'; reply: Reply }
-  | { do: 'handoff'; reason: 'unclear' | 'wants_human' | 'medical' };
+  | { do: 'handoff'; reason: 'unclear' | 'wants_human' | 'medical' }
+  /** Not a customer turn: staff or a timer moved a machine, and only its effects are said. Never returned by `decideTurn`. */
+  | { do: 'external' };
 
 export interface TurnInput {
   focus: Focus;

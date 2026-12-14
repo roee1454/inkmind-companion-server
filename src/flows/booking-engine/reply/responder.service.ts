@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { generateText } from 'ai';
-import { bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
+import { bookingEstimateSchema, bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { botTextsSchema } from '../../../domain/settings/settings.rules.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { parseWorkHours } from '../../../domain/staff/staff.rules.js';
@@ -33,7 +33,10 @@ export class ResponderService {
     private readonly models: ModelProvider,
   ) {}
 
-  async compose(turn: TurnResult, customerName: string | null): Promise<ComposedReply> {
+  async compose(
+    turn: Pick<TurnResult, 'decision' | 'steps' | 'slot' | 'question' | 'faqAnswer' | 'reading'>,
+    customerName: string | null,
+  ): Promise<ComposedReply> {
     const settings = await this.settings.get();
     const parts = planReply({
       decision: turn.decision,
@@ -44,6 +47,7 @@ export class ResponderService {
       customerQuestion: turn.reading?.question ?? null,
       texts: botTextsSchema.parse(settings.botTexts),
       request: await this.requestFacts(turn, settings),
+      appointment: await this.heldAppointment(turn, settings),
     });
     if (!parts.length) return { text: null, needsStaff: false };
 
@@ -77,7 +81,7 @@ export class ResponderService {
   }
 
   /** The request the turn was about, as the facts a reply may state. */
-  private async requestFacts(turn: TurnResult, settings: Awaited<ReturnType<SettingsService['get']>>): Promise<ReplyInput['request']> {
+  private async requestFacts(turn: Pick<TurnResult, 'decision' | 'steps' | 'question'>, settings: Awaited<ReturnType<SettingsService['get']>>): Promise<ReplyInput['request']> {
     const id =
       turn.steps.find((s) => s.entity === 'booking_requests')?.id ??
       (turn.question?.target?.entity === 'booking_request' ? turn.question.target.id : null) ??
@@ -94,6 +98,35 @@ export class ResponderService {
       deposit: r.kind ? (depositFor(r.kind, settings, false)?.amount ?? null) : null,
       missing: (['description', 'placement', 'size'] as const).filter((k) => details[k] === undefined).map((k) => MISSING_LABEL[k]),
       artistHours: r.staff ? formatWorkHours(parseWorkHours(r.staff.workHours)) : null,
+      estimate: r.estimate === null ? null : bookingEstimateSchema.parse(r.estimate),
+      staffRejectionReason: r.staffRejectionReason,
     };
   }
+
+  /** The appointment a request became in this turn, with what the customer must do to keep it. */
+  private async heldAppointment(turn: Pick<TurnResult, 'steps'>, settings: Awaited<ReturnType<SettingsService['get']>>): Promise<ReplyInput['appointment']> {
+    const created = turn.steps.find((s) => s.entity === 'appointments' && s.event === 'created');
+    if (!created) return null;
+    const a = await this.prisma.appointment.findUniqueOrThrow({ where: { id: created.id }, include: { staff: { select: { name: true } } } });
+    const [form, deposit] = await Promise.all([
+      this.prisma.healthForm.findFirst({ where: { appointmentId: a.id, state: 'sent' }, select: { token: true } }),
+      this.prisma.deposit.findUnique({ where: { appointmentId: a.id }, select: { amount: true, state: true } }),
+    ]);
+    return {
+      kind: a.kind,
+      artistName: a.staff?.name ?? null,
+      start: a.startTime,
+      formLink: form ? healthFormLink(settings.healthDeclarationFormUrl, form.token) : null,
+      deposit: deposit?.state === 'required' ? deposit.amount : null,
+      paymentInstructions: settings.paymentInstructions,
+    };
+  }
+}
+
+/** The studio's health form with the form's token, so the submission is matched to it. */
+function healthFormLink(formUrl: string | null, token: string): string | null {
+  if (!formUrl) return null;
+  const url = new URL(formUrl);
+  url.searchParams.set('token', token);
+  return url.toString();
 }
