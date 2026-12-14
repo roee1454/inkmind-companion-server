@@ -9,6 +9,8 @@ export const BOT_QUESTION_KINDS = [
   'confirm_slot',
   'confirm_cancel',
   'artist_return',
+  /** "I can't make it": cancel or move? (A12) */
+  'cancel_or_move',
 ] as const;
 
 export const botQuestionSchema = z.object({

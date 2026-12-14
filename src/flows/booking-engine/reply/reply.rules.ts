@@ -46,7 +46,10 @@ export type SayWhat =
   | 'proof_received'
   | 'proof_in_review'
   | 'remind_to_sign'
-  | 'reference_saved';
+  | 'reference_saved'
+  | 'sign_form_first'
+  | 'form_not_received'
+  | 'cancel_or_move';
 
 export type ReplyPart = { kind: 'fixed'; text: string } | { kind: 'say'; what: SayWhat; facts: string[] };
 
@@ -120,6 +123,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     if (d.kind === 'choose_kind') say('ask_kind');
     else if (d.kind === 'choose_artist') say('list_artists');
     else if (d.kind === 'choose_target') say('choose_target');
+    else if (d.kind === 'cancel_or_move') say('cancel_or_move');
     else if (d.kind === 'confirm_cancel') say(d.purpose === 'reschedule' ? 'confirm_reschedule' : 'confirm_cancel');
     else if (d.kind === 'confirm_slot' && r?.proposedStart) fixed(slotConfirmation(input.texts, r));
   }
@@ -178,6 +182,8 @@ const REPLY_SAY: Record<Extract<TurnDecision, { do: 'reply' }>['reply'], SayWhat
   send_proof: 'send_proof',
   proof_in_review: 'proof_in_review',
   reference_saved: 'reference_saved',
+  sign_form_first: 'sign_form_first',
+  form_not_received: 'form_not_received',
   offer_booking: 'offer_booking',
 };
 

@@ -43,6 +43,10 @@ export type Reply =
   | 'proof_in_review'
   /** A photo with no text: kept as a reference (R17). */
   | 'reference_saved'
+  /** A held appointment's form is not signed: no other question is answered until it is (A2, the gate). */
+  | 'sign_form_first'
+  /** "I signed" while no form arrived (H3). */
+  | 'form_not_received'
   /** No open request or appointment and nothing to start: introduce the studio and offer to book. */
   | 'offer_booking';
 
@@ -60,7 +64,7 @@ export type TurnDecision =
   | { do: 'check_slot'; id: string; text: string | null; start: string | null }
   | { do: 'appointment_event'; id: string; event: AppointmentMachineEvent }
   | { do: 'ask'; kind: BotQuestionKind; targetId: string | null; purpose?: 'cancel' | 'reschedule' }
-  | { do: 'reply'; reply: Reply }
+  | { do: 'reply'; reply: Reply; appointmentId?: string }
   | { do: 'handoff'; reason: 'unclear' | 'wants_human' | 'medical' }
   /** A file while a deposit is open: a possible proof for staff; the bot never judges it (D1). */
   | { do: 'proof'; depositId: string }
@@ -84,6 +88,8 @@ export interface TurnInput {
   textless: boolean;
   /** The deposit of the focused appointment, if any. */
   deposit: { id: string; state: string } | null;
+  /** The focused appointment waits for its health form. */
+  formPending?: boolean;
 }
 
 /** Deposit states in which a file from the customer may be the proof. */
@@ -136,7 +142,11 @@ export function decideTurn(input: TurnInput): TurnDecision {
   if (r.confidence === 'low' && !['faq', 'question', 'greeting'].includes(r.intent))
     return input.unclearStreak >= 1 ? { do: 'handoff', reason: 'unclear' } : { do: 'reply', reply: 'ask_again' };
   if (q && (pickedOption(input) || saidYes(input) || saidNo(input))) return answerTo(input, q);
-  if (r.intent === 'faq' || r.intent === 'question') return { do: 'reply', reply: 'answer' };
+  const f0 = input.focus;
+  const gated = f0?.entity === 'appointment' && f0.state === 'held' && input.formPending ? f0.id : null;
+  if (r.intent === 'faq' || r.intent === 'question')
+    return gated && !r.faq ? { do: 'reply', reply: 'sign_form_first', appointmentId: gated } : { do: 'reply', reply: 'answer' };
+  if (r.intent === 'signed' && gated) return { do: 'reply', reply: 'form_not_received', appointmentId: gated };
 
   const f = input.focus;
   if (f?.entity === 'booking_request') return forRequest(input, f.id, f.state);
@@ -178,6 +188,10 @@ function answerTo(input: TurnInput, q: BotQuestion): TurnDecision {
       }
       if (saidNo(input)) return { do: 'reply', reply: 'cancel_kept' };
       return { do: 'reply', reply: 'ask_again' };
+    case 'cancel_or_move': {
+      const purpose = value === 'cancel' || value === 'reschedule' ? value : null;
+      return purpose ? { do: 'ask', kind: 'confirm_cancel', targetId: id, purpose } : { do: 'reply', reply: 'ask_again' };
+    }
     case 'artist_return':
       if (saidYes(input)) return { do: 'request_event', id, event: 'artist_return_accepted', data: {} };
       if (saidNo(input)) return { do: 'ask', kind: 'choose_artist', targetId: id };
@@ -228,6 +242,7 @@ function forRequest(input: TurnInput, id: string, state: BookingRequestMachineSt
 function forAppointment(input: TurnInput, id: string, state: AppointmentMachineState): TurnDecision {
   const r = input.reading;
   if (r.intent === 'cancel') return { do: 'ask', kind: 'confirm_cancel', targetId: id, purpose: 'cancel' };
+  if (r.intent === 'cant_come') return { do: 'ask', kind: 'cancel_or_move', targetId: id };
   if (r.intent === 'reschedule' || r.intent === 'change_slot')
     return state === 'held' ? { do: 'appointment_event', id, event: 'change_requested' } : { do: 'ask', kind: 'confirm_cancel', targetId: id, purpose: 'reschedule' };
   if (r.intent === 'paid') return { do: 'reply', reply: input.deposit?.state === 'proof_received' ? 'proof_in_review' : 'send_proof' };

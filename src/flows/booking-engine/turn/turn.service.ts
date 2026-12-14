@@ -122,6 +122,7 @@ export class TurnService {
       media: mediaIds.length,
       textless,
       deposit,
+      formPending: focus?.entity === 'appointment' && (await this.prisma.healthForm.count({ where: { appointmentId: focus.id, state: 'sent' } })) > 0,
     });
 
     const ctx: Ctx = {

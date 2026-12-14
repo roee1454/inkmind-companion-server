@@ -53,6 +53,16 @@ export function questionAfter(decision: TurnDecision, steps: readonly EngineStep
           options: ctx.targets.map((t) => ({ label: slotLabel(t.start), value: `appointment:${t.id}` })),
           ...(decision.purpose ? { purpose: decision.purpose } : {}),
         };
+      case 'cancel_or_move':
+        return {
+          ...base,
+          kind: 'cancel_or_move',
+          target: decision.targetId ? { entity: 'appointment', id: decision.targetId } : null,
+          options: [
+            { label: 'לבטל את התור', value: 'cancel' },
+            { label: 'לקבוע מועד אחר', value: 'reschedule' },
+          ],
+        };
       case 'confirm_cancel':
         return {
           ...base,

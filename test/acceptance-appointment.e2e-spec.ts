@@ -90,7 +90,19 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(await t.prisma.appointment.count({ where: { status: 'cancelled' } })).toBe(0);
     });
 
-    it.todo('A2: held, form not signed, a question that is not in the FAQ: "sign the form to go on" with the link (the gate)');
+    it('A2: held with the form unsigned, a question that is not in the FAQ gets "sign the form first" with the link', async () => {
+      const c = await held();
+      const { reply } = await c.says('אפשר להביא חבר?', { intent: 'question', question: 'להביא חבר' }, { phrased: 'כדי להמשיך צריך קודם למלא את הצהרת הבריאות.' });
+      expect(reply).toContain('הצהרת הבריאות');
+      expect(reply).toContain('https://forms.example.com/health?token=');
+    });
+
+    it('A2: the FAQ is still answered while the form is unsigned', async () => {
+      await t.prisma.faq.create({ data: { question: 'אפשר להביא חבר?', answer: 'כן, חבר אחד.' } });
+      const c = await held();
+      const { reply } = await c.says('אפשר להביא חבר?', { intent: 'faq', question: 'חבר', faq: 1 });
+      expect(reply).toContain('כן, חבר אחד.');
+    });
     it('A3: two hold reminders say what is missing, with the hours left', async () => {
       await held();
       const reminders = t.bookingTimers.of('hold_reminder_due');
@@ -147,7 +159,15 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
     });
 
     it.todo('A10, A11: two reminders, 3 days and one day before at 10:00 (one reminder is set today)');
-    it.todo('A12: "I can\'t make it" asks: cancel or move?');
+    it('A12: "I can\'t make it" asks whether to cancel or move, and "2" asks to confirm moving', async () => {
+      const c = await confirmedIn(5 * 24);
+      const { reply } = await c.says('לא אוכל להגיע', { intent: 'cant_come' }, { phrased: 'מבין. לבטל או לקבוע מועד אחר?' });
+      expect((await c.question())!.kind).toBe('cancel_or_move');
+      expect(reply).toMatch(/1\..*\n2\./s);
+      await c.says('2');
+      expect(await c.question()).toMatchObject({ kind: 'confirm_cancel', purpose: 'reschedule' });
+      expect((await t.prisma.appointment.findUniqueOrThrow({ where: { id: c.appointment.id } })).status).toBe('confirmed');
+    });
     it.todo('A19: in a joint booking only the one who cancels is cancelled');
     it.todo('A20: the studio cancels: apology and slots; asking to cancel then goes to staff');
     it.todo('A22-A25: review request and next-session offer after completion');
@@ -168,7 +188,12 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       await c.says('', null, { file: 'document', phrased: 'קיבלנו, הצוות בודק.' });
       expect((await t.prisma.healthForm.findFirstOrThrow({ where: { appointmentId: c.appointment.id } })).state).toBe('sent');
     });
-    it.todo('H3: "I signed" with no form: "not received yet" and the link again');
+    it('H3: "I signed" with no form: "not received yet" and the link again', async () => {
+      const c = await held();
+      const { reply } = await c.says('חתמתי', { intent: 'signed' }, { phrased: 'עוד לא קיבלנו את הטופס.' });
+      expect(reply).toContain('עוד לא קיבלנו');
+      expect(reply).toContain('https://forms.example.com/health?token=');
+    });
     it.todo('H4-H8: form webhook outcomes (signed, flagged, staff talk, staff reject with refund)');
     it.todo('H10: a form after the hold expired is kept on the customer for the next appointment');
   });

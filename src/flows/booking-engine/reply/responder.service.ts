@@ -111,11 +111,12 @@ export class ResponderService {
   }
 
   /** The appointment this turn created or has something to tell about, with what the customer must do to keep it. */
-  private async turnAppointment(turn: Pick<TurnResult, 'steps'>, settings: Awaited<ReturnType<SettingsService['get']>>): Promise<ReplyInput['appointment']> {
+  private async turnAppointment(turn: Pick<TurnResult, 'steps' | 'decision'>, settings: Awaited<ReturnType<SettingsService['get']>>): Promise<ReplyInput['appointment']> {
     const step = turn.steps.find((s) => s.entity === 'appointments' && (s.event === 'created' || s.effects.some((e) => APPOINTMENT_NOTICES.has(e))));
     // A proof sent before the form was signed: the reply carries the form link again (D3).
     const unsigned = turn.steps.find((s) => s.entity === 'deposits' && s.effects.includes('remind_to_sign'));
-    const appointmentId = step?.id ?? (unsigned && (await this.prisma.deposit.findUnique({ where: { id: unsigned.id }, select: { appointmentId: true } }))?.appointmentId);
+    const asked = turn.decision.do === 'reply' ? turn.decision.appointmentId : undefined;
+    const appointmentId = step?.id ?? asked ?? (unsigned && (await this.prisma.deposit.findUnique({ where: { id: unsigned.id }, select: { appointmentId: true } }))?.appointmentId);
     if (!appointmentId) return null;
     const a = await this.prisma.appointment.findUniqueOrThrow({ where: { id: appointmentId }, include: { staff: { select: { name: true } } } });
     const [form, deposit, deadline] = await Promise.all([
