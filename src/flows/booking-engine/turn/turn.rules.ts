@@ -57,6 +57,8 @@ export type Reply =
 export type RequestData = {
   kind?: 'consultation' | 'session';
   artistId?: string;
+  /** "Doesn't matter": a consultation takes the artist of the slot chosen (R10), staff assign one for a tattoo (R11). */
+  anyArtist?: boolean;
   details?: Partial<Pick<BookingRequestDetails, 'description' | 'placement' | 'size'>>;
   bigPiece?: boolean;
 };
@@ -109,6 +111,9 @@ export interface TurnInput {
 
 /** Deposit states in which a file from the customer may be the proof. */
 const OPEN_DEPOSIT = new Set(['awaiting_form', 'required', 'proof_received']);
+
+/** The value of the "doesn't matter" option of the artist list, and the interpreter's word for it. */
+export const ANY_ARTIST = 'any';
 
 const BOOKING_INTENTS = new Set(['book', 'choose_kind', 'give_details', 'propose_slot']);
 
@@ -191,6 +196,7 @@ function answerTo(input: TurnInput, q: BotQuestion): TurnDecision {
         ? { do: 'request_event', id, event: 'kind_chosen', data: { kind: value } }
         : { do: 'reply', reply: 'ask_again' };
     case 'choose_artist':
+      if (value === ANY_ARTIST) return { do: 'request_event', id, event: 'artist_chosen', data: { anyArtist: true } };
       return value ? { do: 'request_event', id, event: 'artist_chosen', data: { artistId: value } } : { do: 'reply', reply: 'ask_again' };
     case 'choose_slot':
       return value ? { do: 'check_slot', id, text: null, start: value } : { do: 'reply', reply: 'ask_again' };
@@ -251,6 +257,7 @@ function forRequest(input: TurnInput, id: string, state: BookingRequestMachineSt
       return r.kind ? ev('kind_chosen', data) : { do: 'ask', kind: 'choose_kind', targetId: id };
     case 'choosing_artist': {
       if (!r.artist) return { do: 'ask', kind: 'choose_artist', targetId: id };
+      if (r.artist.trim().toLowerCase() === ANY_ARTIST) return ev('artist_chosen', { anyArtist: true });
       const artistId = artistByName(input.artists, r.artist);
       return artistId ? ev('artist_chosen', { artistId }) : { do: 'reply', reply: 'unknown_artist' };
     }

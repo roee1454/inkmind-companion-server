@@ -126,11 +126,12 @@ export class BotCardsService {
       const go = (event: Parameters<BookingEngineService['bookingRequest']>[3], data = {}) =>
         this.engine.bookingRequest(tx, steps, id, event, facts, 'staff', data);
       switch (a.action) {
+        // R11: a tattoo with no artist chosen goes to whoever on staff answers the card.
         case 'estimate':
-          await go('staff_estimated', { estimate: a.estimate });
+          await go('staff_estimated', { estimate: a.estimate, ...(r.staffId ? {} : { staffId: staff.id }) });
           break;
         case 'needs_consultation':
-          await go('staff_needs_consultation', { kind: 'consultation' });
+          await go('staff_needs_consultation', { kind: 'consultation', ...(r.staffId ? {} : { staffId: staff.id }) });
           break;
         case 'decline':
           await go('staff_declined', { staffId: null });

@@ -27,6 +27,9 @@ const MAX_DAY_OPTIONS = 6;
 
 export type { TurnResult } from './turn.rules.js';
 
+/** A slot checked against the calendar; with any artist (R10), the artist free at that time. */
+type CheckedSlot = { start: Date; check: SlotCheck; staffId?: string };
+
 interface Ctx {
   conversationId: string;
   customerId: string;
@@ -176,21 +179,26 @@ export class TurnService {
     const id = decision.do === 'check_slot' || decision.do === 'request_event' ? decision.id : openRequestId;
     if (!id) return null;
     const request = await this.prisma.bookingRequest.findUnique({ where: { id } });
-    if (!request?.staffId) return null;
+    // R10: no artist chosen: every active artist, and the slot takes the first one free.
+    const staffIds = request?.staffId ? [request.staffId] : request?.anyArtist ? ctx.artists.map((a) => a.id) : [];
+    if (!request || !staffIds.length) return null;
     const minutes = slotMinutes(request.estimate);
-    const base = { staffId: request.staffId, durationMinutes: minutes, requestId: id, customerId: ctx.customerId, now: ctx.now };
+    const base = { durationMinutes: minutes, requestId: id, customerId: ctx.customerId, now: ctx.now };
+    const check = async (start: Date) => {
+      const { staffId, ...c } = await this.slots.checkAmong(staffIds, { ...base, start });
+      return { start, check: c, ...(staffId && !request.staffId ? { staffId } : {}) };
+    };
 
-    if (decision.do === 'request_event' && decision.event === 'slot_confirmed' && request.proposedStart)
-      return { start: request.proposedStart, check: await this.slots.check({ ...base, start: request.proposedStart }) };
+    if (decision.do === 'request_event' && decision.event === 'slot_confirmed' && request.proposedStart) return check(request.proposedStart);
 
     const text = decision.do === 'check_slot' ? decision.text : decision.do === 'request_event' ? (decision.slotText ?? null) : null;
     const start = decision.do === 'check_slot' && decision.start ? new Date(decision.start) : null;
-    if (start) return { start, check: await this.slots.check({ ...base, start }) };
+    if (start) return check(start);
     if (!text) return null;
     const words = readSlotWords(text, ctx.now);
-    if (words.kind === 'exact') return { start: words.start, check: await this.slots.check({ ...base, start: words.start }) };
+    if (words.kind === 'exact') return check(words.start);
     if (words.kind === 'day' || words.kind === 'choices') {
-      ctx.offered = (await this.slots.freeOnDays({ ...base, dates: words.kind === 'day' ? [words.date] : words.dates })).slice(0, MAX_DAY_OPTIONS);
+      ctx.offered = (await this.slots.freeOnDaysAmong(staffIds, { ...base, dates: words.kind === 'day' ? [words.date] : words.dates })).slice(0, MAX_DAY_OPTIONS);
     }
     return null;
   }
@@ -201,7 +209,7 @@ export class TurnService {
     steps: EngineStep[],
     d: TurnDecision,
     ctx: Ctx,
-    slot: { start: Date; check: SlotCheck } | null,
+    slot: CheckedSlot | null,
   ): Promise<string | null> {
     switch (d.do) {
       case 'start_request': {
@@ -312,7 +320,7 @@ export class TurnService {
     return ids.map((id) => rows.find((r) => r.id === id)?.mediaKey ?? `message:${id}`);
   }
 
-  private async proposeSlot(tx: Tx, steps: EngineStep[], id: string, slot: { start: Date; check: SlotCheck }, ctx: Ctx) {
+  private async proposeSlot(tx: Tx, steps: EngineStep[], id: string, slot: CheckedSlot, ctx: Ctx) {
     ctx.slot = slot.check;
     if (slot.check.check !== 'ok') ctx.offered = slot.check.alternatives;
     await this.requestEvent(tx, steps, id, 'slot_proposed', {}, ctx, slot);
@@ -325,7 +333,7 @@ export class TurnService {
     event: Parameters<BookingEngineService['bookingRequest']>[3],
     data: RequestData,
     ctx: Ctx,
-    slot: { start: Date; check: SlotCheck } | null = null,
+    slot: CheckedSlot | null = null,
   ) {
     const row = await tx.bookingRequest.findUniqueOrThrow({ where: { id } });
     const details = mergeDetails(row.details, data.details);
@@ -348,7 +356,9 @@ export class TurnService {
     });
     const write = {
       ...(data.kind ? { kind: data.kind } : {}),
-      ...(data.artistId ? { staffId: data.artistId } : {}),
+      ...(data.artistId ? { staffId: data.artistId, anyArtist: false } : {}),
+      ...(data.anyArtist ? { staffId: null, anyArtist: true } : {}),
+      ...(event === 'slot_proposed' && slot?.check.check === 'ok' && slot.staffId ? { staffId: slot.staffId } : {}),
       ...(data.details || nothingNew ? { details: nothingNew ? { ...details, followUpAsked: true } : details } : {}),
       ...(event === 'slot_proposed' && slot?.check.check === 'ok' ? { proposedStart: slot.start } : {}),
       // With one artist the artist step is skipped, so the request takes that artist now.

@@ -63,6 +63,29 @@ export class SlotService {
     return { check: 'ok', problem: null, alternatives: [] };
   }
 
+  /**
+   * R10: a consultation with any artist. The slot goes to the first artist free at that time; when none is,
+   * the alternatives of all artists together, nearest first.
+   */
+  async checkAmong(staffIds: string[], input: { start: Date; durationMinutes: number; requestId?: string; customerId?: string; now?: Date }): Promise<SlotCheck & { staffId: string | null }> {
+    const checks: SlotCheck[] = [];
+    for (const staffId of staffIds) {
+      const c = await this.check({ ...input, staffId });
+      if (c.check === 'ok') return { ...c, staffId };
+      checks.push(c);
+    }
+    const first = checks[0] ?? { check: 'invalid' as const, problem: 'artist_unknown' as const, alternatives: [] };
+    const all = uniqueSorted(checks.flatMap((c) => c.alternatives));
+    return { ...first, ...(checks.some((c) => c.check === 'taken') ? { check: 'taken' as const, problem: 'taken' as const } : {}), alternatives: nearestAlternatives(input.start, all), staffId: null };
+  }
+
+  /** The free starts of the named days for any of these artists, each start once. */
+  async freeOnDaysAmong(staffIds: string[], input: { dates: string[]; durationMinutes: number; requestId?: string; customerId?: string; now?: Date }): Promise<Date[]> {
+    const all: Date[] = [];
+    for (const staffId of staffIds) all.push(...(await this.freeOnDays({ ...input, staffId })));
+    return uniqueSorted(all);
+  }
+
   /** Free starts for a week from the asked day (or from tomorrow), without the soft-held ones, the closest three. */
   private async alternatives(input: { staffId: string; start: Date; durationMinutes: number; requestId?: string; customerId?: string }, now: Date): Promise<Date[]> {
     const tomorrow = startOfTomorrow(now);
@@ -113,6 +136,10 @@ export class SlotService {
     const offers = await this.waitlists.offeredBlocks(input.staffId, dayStart, dayEnd);
     return offers.some((o) => o.customerId !== input.customerId && overlaps(start, input.durationMinutes, o.start, o.durationMinutes ?? 120));
   }
+}
+
+function uniqueSorted(dates: Date[]): Date[] {
+  return [...new Set(dates.map((d) => d.getTime()))].sort((a, b) => a - b).map((t) => new Date(t));
 }
 
 function startOfTomorrow(now: Date): Date {

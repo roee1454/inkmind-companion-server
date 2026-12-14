@@ -3,7 +3,7 @@ import { SettingsService } from '../src/domain/settings/settings.service.js';
 import { addArtist, customer, dm, engineStudio } from './helpers/acceptance.js';
 import { inDays } from './helpers/dates.js';
 import { makeAppointment, makeCustomer, makeProject } from './helpers/factories.js';
-import { createTestApp, resetDatabase, type SessionBody, type TestApp } from './helpers/test-app.js';
+import { bearer, createTestApp, resetDatabase, type SessionBody, type TestApp } from './helpers/test-app.js';
 
 /** docs/bot-spec/07-acceptance.md: general (X) and booking request (R) scenarios, through the whole customer turn. */
 describe('Acceptance: general and booking request (e2e)', () => {
@@ -348,8 +348,34 @@ describe('Acceptance: general and booking request (e2e)', () => {
       await c.says('כן');
       expect(await c.request()).toMatchObject({ state: 'choosing_slot', staffId: mia.id });
     });
-    it.todo('R10: consultation, "doesn\'t matter": slots of all artists together');
-    it.todo('R11: tattoo, "doesn\'t matter": staff get a card to assign an artist');
+    it('R10: consultation, "doesn\'t matter": the slot goes to the artist free then, alternatives of all artists', async () => {
+      const mia = await addArtist(t, 'מיה');
+      const c = await customer(t);
+      await c.says('ייעוץ', { intent: 'book', kind: 'consultation' });
+      expect((await c.question())!.options.at(-1)).toEqual({ label: 'לא משנה לי', value: 'any' });
+      await c.says('לא משנה לי', { intent: 'choose_artist', artist: 'any' });
+      expect(await c.request()).toMatchObject({ state: 'choosing_slot', staffId: null, anyArtist: true });
+      const slot = tenDaysAt(10);
+      const other = await makeCustomer(t);
+      await makeAppointment(t, other.id, { staffId: owner.staff.id, startTime: slot.start, durationMinutes: 120, status: 'confirmed' });
+      await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      expect(await c.request()).toMatchObject({ state: 'confirming_slot', staffId: mia.id, proposedStart: slot.start });
+    });
+    it('R11: tattoo, "doesn\'t matter": the estimate card goes to staff, and whoever answers it is the artist', async () => {
+      await addArtist(t, 'מיה');
+      const c = await customer(t);
+      await c.says('רוצה קעקוע של ורד על היד, 8 ס"מ', { intent: 'book', kind: 'session', description: 'ורד', placement: 'יד', size: 8 });
+      await c.says('מי שפנוי', { intent: 'choose_artist', artist: 'any' });
+      const r = (await c.request())!;
+      expect(r).toMatchObject({ state: 'awaiting_estimate', staffId: null, anyArtist: true });
+      await t
+        .http()
+        .post(`/v1/bot-cards/estimate/${r.id}`)
+        .set(bearer(owner))
+        .send({ decision: { action: 'estimate', estimate: { priceMin: 600, priceMax: 900, durationMinutes: 120 } } })
+        .expect(204);
+      expect(await c.request()).toMatchObject({ state: 'choosing_slot', staffId: owner.staff.id });
+    });
     it('R13: details missing the placement: only the placement is asked', async () => {
       const c = await customer(t);
       await c.says('רוצה קעקוע של ורד, 8 ס"מ', { intent: 'book', kind: 'session', description: 'ורד', size: 8 }, { phrased: 'איפה על הגוף?' });

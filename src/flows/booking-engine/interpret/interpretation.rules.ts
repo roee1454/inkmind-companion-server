@@ -87,6 +87,7 @@ export const INTERPRETER_SYSTEM_PROMPT = `You read one message from a customer o
 Rules:
 - intent: the main thing the message does. A clear yes ("כן", "סבבה", "מעולה", "👍") to a question the bot asked is "confirm"; a no is "decline". A number or an ordinal answering a numbered list is "choose_option" with option set.
 - Dates and hours: copy the customer's own words into slotText ("ראשון ב־15", "12.1", "שבוע הבא בבוקר"). Never convert them to a date.
+- artist: the artist's name as written; "any" when they say any artist is fine ("לא משנה לי", "מי שפנוי").
 - size: centimetres as a number when given, else small/medium/large when the customer says so, else null.
 - bigPiece: true for a cover-up, a sleeve, or a piece over 20 cm.
 - Saying they signed or filled in the health form is "signed". Saying they cannot make it to their appointment, without saying whether to cancel or move it, is "cant_come".

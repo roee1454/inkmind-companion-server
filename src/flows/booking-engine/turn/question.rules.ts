@@ -1,6 +1,6 @@
 import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import type { EngineStep } from '../booking-engine.rules.js';
-import type { TurnDecision } from './turn.rules.js';
+import { ANY_ARTIST, type TurnDecision } from './turn.rules.js';
 
 const HEBREW_DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 
@@ -38,7 +38,10 @@ export function questionAfter(decision: TurnDecision, steps: readonly EngineStep
   const onRequest = ctx.requestId ? { entity: 'booking_request' as const, id: ctx.requestId } : null;
   const base = { askedAt: ctx.askedAt };
   // R6: each artist with a link to their work, never their styles.
-  const artists = ctx.artists.map((a) => ({ label: a.portfolioUrl ? `${a.name}: ${a.portfolioUrl}` : a.name, value: a.id }));
+  const artists = [
+    ...ctx.artists.map((a) => ({ label: a.portfolioUrl ? `${a.name}: ${a.portfolioUrl}` : a.name, value: a.id })),
+    { label: 'לא משנה לי', value: ANY_ARTIST },
+  ];
   const slots = ctx.offeredSlots.map((s) => ({ label: slotLabel(s), value: s.toISOString() }));
 
   if (decision.do === 'ask') {
