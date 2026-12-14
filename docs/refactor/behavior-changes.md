@@ -28,6 +28,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-028 | Reset buttons for test data on the development deployment: `GET /dev-tools`, `POST /dev-tools/reset` (conversations, customers, appointments, projects, payments), `DEV_TOOLS_ENABLED` | routes, env, errors | proposed |
 | BC-029 | Bot rework stages 2b to 4: FAQ in the cached prompt, deterministic rails, group bookings, a cheap model router | bot behavior, `collect_tattoo_info` input | approved |
 | BC-030 | The simulated customers as MCP tools (dev only) | MCP tools | approved |
+| BC-032 | New bot engine, stage 2 schema: booking requests, health forms, deposits, bot settings, control and bot level per conversation | schema (new tables, enums, settings columns), no behavior change while `botEngine = legacy` | proposed |
 | BC-031 | Bug-hunt P0 fixes: the studio timezone at boot, the appointment a conversation is about, hold expiry from the quote, a file never signs the health declaration | schema (two nullable columns), staff actions, lifecycle, bot | approved |
 | BC-007 | Delete preview with explicit per-entity counts | internal | deferred |
 | BC-008 | Derive the conversation state instead of storing it | model | deferred, out of scope |
@@ -587,6 +588,27 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-032: New bot engine, stage 2 schema
+
+**Problem.** The machines of `docs/bot-spec` (stage 1, `src/platform/machines` and `*/machine/machine.rules.ts`) have nowhere to live. A booking request, a health form and a deposit are today fields scattered on `Conversation` (`state`, `tattooInfo`, `pendingAction`) and `Appointment` (`depositAmount`, `paymentReceiptUrl`, `slotConfirmed`), and the bot settings the spec names do not exist.
+
+**Proposed.** Additive only; the old bot keeps working on its own columns until the cutover (stage 8 deletes them).
+- `Settings`: `botEngine` (`legacy | machines`, default `legacy`), `botLevel` (`off | supervised | free`, default `supervised`), `staffApprovalBeforeHold` (default true), `bookingHorizonDays` (90), `holdHours` (48), `holdReminderHours` (`Int[]`, `{12,20}`), `requestNudgeHours` (24), `requestAbandonHours` (72), `waitlistOfferMinutes` (120), `waitlistExpiryDays` (30), `staffIdleReminderHours` (3), `proofReviewReminderHours` (4), a deposit per kind (`depositConsultation`, `depositSession`, `depositTouchUp`, nullable: null means none), and `botTexts` (JSON, Zod-validated, defaults to the Hebrew fixed texts: slot confirmation, booking confirmed, payment details, hold expired, reminders).
+- `BookingRequest` (new module `domain/booking-requests`, tier 7; `views` moves to 8): customer, state (`choosing_kind`, `choosing_artist`, `collecting_details`, `awaiting_estimate`, `choosing_slot`, `confirming_slot`, `awaiting_staff`, `approved`, `cancelled`, `abandoned`), kind, artist, details (JSON: description, placement, size, references), estimate (price range, minutes, sessions), proposed start, soft hold flag, staff rejection reason, the appointment it became, `version`. A partial unique index allows one open request per customer.
+- `HealthForm` (`domain/customers`): customer, appointment, state (`sent`, `staff_review`, `signed`, `rejected`, `void`), an unguessable `token` for the link, answers (JSON), flagged, signed at, valid until, `version`.
+- `Deposit` (`domain/payments`): one per appointment that needs one, state (the twelve of `04-deposit.md`), amount, rejections, `version`. Proofs stay `Payment` rows (`pending_verification`), linked to the deposit.
+- `Conversation`: `control` (`bot | staff | paused | blocked`, default `bot`), `pausedUntil`, `botLevelOverride` (nullable: null follows the studio).
+- `Appointment` and `WaitlistEntry`: a `version` column for the runner's optimistic lock. The appointment machine maps onto the existing status: `held` = `pending`, the cancelled states = `cancelled` plus `cancelledBy`, `hold_expired` and `moved` as two new `CancelledBy` values (`hold_expired`, `moved`). The waitlist machine maps onto `WaitlistStatus`, plus a `lapsedOffers` count and the list of slots already offered.
+- `StateEntity` gains `booking_requests`, `health_forms`, `deposits`, `waitlist`.
+
+**Why.** One small machine per entity (docs/bot-spec README); each table has one writer; the conversation stage is derived from these rows instead of stored.
+
+**Touches.** One migration, `prisma/schema/*`, new module `domain/booking-requests`, `scripts/layers.mjs`, `openapi.json` (settings response gains the new fields). No route or behavior changes while `botEngine` is `legacy`.
+
+**Status:** proposed, waiting for the owner.
+
+---
 
 ## BC-031: Bug-hunt P0 fixes (2026-12-13)
 
