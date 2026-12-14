@@ -24,6 +24,8 @@ export interface ComposedReply {
   text: string | null;
   /** The model's text broke the output guard (X7) or the model failed: the conversation goes to staff. */
   needsStaff: boolean;
+  /** Some of the text is the model's wording; a reply of studio texts and lists only is not (C8). */
+  phrased?: boolean;
   /** The approved template that says the same, for a timer message outside WhatsApp's 24-hour window. */
   template?: TemplateMessage | null;
 }
@@ -75,7 +77,7 @@ export class ResponderService {
       if (verdict) this.logger.warn(`phrasing blocked (${verdict.reason}: ${verdict.found})`);
       return { text: GUARD_FALLBACK, needsStaff: true, ...withTemplate };
     }
-    return { text: [phrased, ...fixed].join('\n\n'), needsStaff: false, ...withTemplate };
+    return { text: [phrased, ...fixed].join('\n\n'), needsStaff: false, phrased: true, ...withTemplate };
   }
 
   private async phrase(prompt: string): Promise<string | null> {

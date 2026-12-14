@@ -117,7 +117,7 @@ describe('Booking engine turns (e2e)', () => {
       read({ intent: 'book', kind: 'consultation' });
       t.models.phrasings.push('מעולה! רואי עובד בכל יום 09:00-20:00. מתי נוח לך?');
       const first = await reply(await say(conv.id, 'ייעוץ'));
-      expect(first).toEqual({ text: 'מעולה! רואי עובד בכל יום 09:00-20:00. מתי נוח לך?', needsStaff: false });
+      expect(first).toEqual({ text: 'מעולה! רואי עובד בכל יום 09:00-20:00. מתי נוח לך?', needsStaff: false, phrased: true });
 
       const slot = tenDaysAt10();
       read({ intent: 'propose_slot', slotText: slot.words });

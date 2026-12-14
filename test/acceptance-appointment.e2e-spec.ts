@@ -200,7 +200,21 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
     it.todo('A20: the studio cancels: apology and slots; asking to cancel then goes to staff');
     it.todo('A22-A25: review request and next-session offer after completion');
     it.todo('A26: cancelling the next session keeps the project open, waiting to be booked');
-    it.todo('A27: two hours after the end, not marked: staff are told');
+    it('A27: after the end, not marked: staff are told, nothing moves by itself', async () => {
+      await t.app.get(SettingsService).update({ depositConsultation: null });
+      const c = await customer(t);
+      await t.prisma.customer.update({ where: { id: c.customer.id }, data: { healthDeclarationSigned: true, healthDeclarationDate: new Date() } });
+      const d = inDays(10);
+      const words = `${dm(d)} בשעה 10:00`;
+      await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
+      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says('כן');
+      const [end] = t.bookingTimers.of('end_passed');
+      await fire(end!, new Date(new Date(end!.at).getTime() + 2 * 3_600_000));
+      const a = await t.prisma.appointment.findFirstOrThrow({ where: { customerId: c.customer.id } });
+      expect(a.status).toBe('confirmed');
+      expect(await t.prisma.notification.count()).toBeGreaterThan(0);
+    });
   });
 
   describe('machine 3: health form', () => {
@@ -293,7 +307,17 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
 
     it.todo('C3: hours of staff silence: a push to staff, never back to the bot by itself');
     it.todo('C5: given back with everything answered, the bot stays silent');
-    it.todo('C8: at supervised, a fixed studio text (booking confirmed) goes out by itself');
+    it('C8: at supervised, a reply of studio texts only (the slot confirmation) goes out by itself', async () => {
+      await t.app.get(SettingsService).update({ botLevel: 'supervised' });
+      const c = await customer(t);
+      await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' }, { phrased: 'מתי נוח לך?' });
+      expect(t.whatsapp.sentText).toEqual([]);
+      const d = inDays(10);
+      const words = `${dm(d)} בשעה 10:00`;
+      await c.says(words, { intent: 'propose_slot', slotText: words });
+      expect(sent()).toHaveLength(1);
+      expect(sent()[0]).toContain('מאשר/ת?');
+    });
     it.todo('C11: paused until 20.12: no messages or reminders until then');
   });
 });

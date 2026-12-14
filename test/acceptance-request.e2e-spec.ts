@@ -311,7 +311,13 @@ describe('Acceptance: general and booking request (e2e)', () => {
     it.todo('R8: an artist away until 10.1 is offered from 10.1 ("artistAway" is not read yet)');
     it.todo('R10: consultation, "doesn\'t matter": slots of all artists together');
     it.todo('R11: tattoo, "doesn\'t matter": staff get a card to assign an artist');
-    it.todo('R13: details missing the placement: only the placement is asked');
+    it('R13: details missing the placement: only the placement is asked', async () => {
+      const c = await customer(t);
+      await c.says('רוצה קעקוע של ורד, 8 ס"מ', { intent: 'book', kind: 'session', description: 'ורד', size: 8 }, { phrased: 'איפה על הגוף?' });
+      const turn = await t.prisma.botTurn.findFirstOrThrow({ orderBy: { createdAt: 'desc' } });
+      expect((await c.request())!.state).toBe('collecting_details');
+      expect(turn.replyText).toBe('איפה על הגוף?');
+    });
     it.todo('R14: "don\'t know the size" twice: a consultation is offered');
     it('R17: a photo is kept as a reference and nothing moves', async () => {
       const c = await customer(t);
@@ -324,10 +330,62 @@ describe('Acceptance: general and booking request (e2e)', () => {
       expect(reply).toContain('שמרתי');
     });
     it.todo('R18-R21: estimate replies (covered in booking-engine-cards e2e; slot length and first session only to check)');
-    it.todo('R31-R34: closed days, holidays, the booking horizon and slots that do not fit the work hours are refused with a reason');
+    it('R33: five months ahead is beyond the booking horizon: refused, nothing proposed', async () => {
+      const c = await atChoosingSlot();
+      const far = inDays(150);
+      const words = `${dm(far)} בשעה 10:00`;
+      await c.says(words, { intent: 'propose_slot', slotText: words });
+      expect((await c.request())!).toMatchObject({ state: 'choosing_slot', proposedStart: null });
+    });
+
+    it('R34: a two-hour slot at 19:00 when the artist works until 20:00 is not proposed', async () => {
+      const c = await atChoosingSlot();
+      const slot = tenDaysAt(19);
+      await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      expect((await c.request())!.proposedStart).toBeNull();
+      const q = await c.question();
+      for (const o of q?.options ?? []) expect(new Date(o.value).getHours()).toBeLessThanOrEqual(18);
+    });
+
+    it('R31: a day the artist does not work is refused and its slots are not offered', async () => {
+      const weekdaysOnly = [0, 1, 2, 3, 4].map((dayOfWeek) => ({ dayOfWeek, startTime: '09:00', endTime: '20:00' }));
+      await t.prisma.staff.update({ where: { id: owner.staff.id }, data: { workHours: weekdaysOnly } });
+      const c = await atChoosingSlot();
+      const sat = inDays(10);
+      while (sat.getDay() !== 6) sat.setDate(sat.getDate() + 1);
+      const words = `${dm(sat)} בשעה 12:00`;
+      await c.says(words, { intent: 'propose_slot', slotText: words });
+      expect((await c.request())!.proposedStart).toBeNull();
+      for (const o of (await c.question())?.options ?? []) expect([5, 6]).not.toContain(new Date(o.value).getDay());
+    });
+
+    it.todo('R32: a blocked holiday is refused with alternatives');
     it.todo('R35, R36: waitlist offers from slot choosing');
-    it.todo('R39: the confirmation text has the full date, day, time, artist and deposit');
-    it.todo('R40, R42: the slot was taken meanwhile: apology and three options');
+    it('R39: the confirmation text has the date, day, time, artist and deposit', async () => {
+      await t.app.get(SettingsService).update({ depositConsultation: 200 });
+      const c = await atChoosingSlot();
+      const slot = tenDaysAt(10);
+      const { reply } = await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      const days = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+      expect(reply).toContain(dm(slot.start));
+      expect(reply).toContain(days[slot.start.getDay()]!);
+      expect(reply).toContain('10:00');
+      expect(reply).toContain('רואי');
+      expect(reply).toContain('200 ₪');
+    });
+    it('R40: the slot was taken meanwhile: on yes, options instead of a hold', async () => {
+      const c = await atChoosingSlot();
+      const slot = tenDaysAt(10);
+      await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      const other = await makeCustomer(t);
+      await makeAppointment(t, other.id, { staffId: owner.staff.id, startTime: slot.start, durationMinutes: 120, status: 'confirmed' });
+      await c.says('כן');
+      expect((await c.request())!.state).toBe('choosing_slot');
+      expect((await c.question())!.kind).toBe('choose_slot');
+      expect(await t.prisma.appointment.count({ where: { customerId: c.customer.id } })).toBe(0);
+    });
+
+    it.todo('R42: two customers confirm the same slot at the same moment: the first gets it');
     it.todo('R44, R45, R47: staff reject, offer another time, or book someone else on the slot');
     it.todo('R48: no "still checking" or staff reminder at night');
     it.todo('R49, R50: 24h nudge, 72h abandoned, and coming back to the earlier choices');

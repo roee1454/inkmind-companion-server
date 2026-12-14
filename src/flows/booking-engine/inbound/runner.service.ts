@@ -69,7 +69,8 @@ export class EngineTurnRunner {
       await this.prisma.$transaction((tx) => this.log.end(tx, turn.turnId, { outcome: handedOff ? 'handed_off' : 'silent' }));
       return { ran: true, delivery };
     }
-    if (delivery === 'draft' && !handedOff) {
+    // C8: at supervised only the model's wording waits for staff; studio texts and lists go out by themselves.
+    if (delivery === 'draft' && !handedOff && reply.phrased) {
       // Staff send, edit or drop the draft (stage 6); the outcome is written then.
       await this.prisma.$transaction((tx) => this.log.draft(tx, turn.turnId, reply.text!));
       return { ran: true, delivery };

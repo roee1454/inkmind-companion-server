@@ -261,7 +261,11 @@ export class TurnService {
     const row = await tx.bookingRequest.findUniqueOrThrow({ where: { id } });
     const details = mergeDetails(row.details, data.details);
     const kind = data.kind ?? (row.kind === 'consultation' || row.kind === 'session' ? row.kind : null);
-    if (event === 'slot_confirmed') ctx.slot = slot?.check ?? null;
+    if (event === 'slot_confirmed') {
+      ctx.slot = slot?.check ?? null;
+      // R40: taken meanwhile: the nearest free slots are offered with the apology.
+      if (slot && slot.check.check !== 'ok') ctx.offered = slot.check.alternatives;
+    }
     const facts = requestFacts({
       kind,
       details,
