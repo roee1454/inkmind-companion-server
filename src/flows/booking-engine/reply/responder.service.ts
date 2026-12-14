@@ -16,13 +16,14 @@ import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { depositFor } from '../booking-engine.rules.js';
 import type { TurnResult } from '../turn/turn.rules.js';
 import { GUARD_FALLBACK, guardPhrasing, tidyPhrasing } from './guard.rules.js';
-import { buildPhraserInput, formatWorkHours, mergeWorkHours, PHRASER_SYSTEM_PROMPT } from './phrasing.rules.js';
+import { buildPhraserInput, formatWorkHours, mergeWorkHours, PHRASER_SYSTEM_PROMPT, phrasedReply, type PhraserTurn } from './phrasing.rules.js';
 import { planReply, type ReplyInput } from './reply.rules.js';
 
 const PHRASER_TIMEOUT_MS = 10_000;
 /** Appointment effects that send the customer a studio text. */
 const APPOINTMENT_NOTICES = new Set(['send_studio_apology', 'send_booking_confirmed', 'send_hold_reminder', 'send_hold_expired', 'send_reminder']);
 const MISSING_LABEL = { description: 'תיאור', placement: 'מיקום בגוף', size: 'גודל משוער' } as const;
+const KIND_WORD = { consultation: 'פגישת ייעוץ', session: 'קעקוע', touch_up: 'תיקון' } as const;
 
 export interface ComposedReply {
   /** The message to the customer, or null when the turn has nothing to say. */
@@ -38,7 +39,7 @@ export interface ComposedReply {
 }
 
 /** Words of a phrased answer that promise to check with the studio, which only staff can keep. */
-const WILL_CHECK = /אבדוק|אברר|אחזור אליך|אעדכן אותך/u;
+const WILL_CHECK = /אבדוק|אברר|אחזור אליך|אעדכן אותך|מעביר את (?:זה|השאלה)|יחזור אליך|יענה לך/u;
 
 /** Turns what a customer turn did into the bot's message: studio texts as written, the rest phrased and guarded. */
 @Injectable()
@@ -58,7 +59,7 @@ export class ResponderService {
   async compose(
     turn: Pick<TurnResult, 'decision' | 'steps' | 'slot' | 'question' | 'faqAnswer' | 'reading' | 'slotNote'>,
     customerName: string | null,
-    opts: { fixedOnly?: boolean; firstReply?: boolean; previous?: string | null; conversationId?: string } = {},
+    opts: { fixedOnly?: boolean; firstReply?: boolean; previous?: string | null; conversationId?: string; history?: readonly PhraserTurn[] } = {},
   ): Promise<ComposedReply> {
     const settings = await this.settings.get();
     const appointment = await this.turnAppointment(turn, settings);
@@ -95,8 +96,8 @@ export class ResponderService {
     const says = parts.filter((p) => p.kind === 'say');
     if (!says.length) return { text: fixed.join('\n\n'), needsStaff: false, ...withTemplate };
 
-    const raw = await this.phrase(buildPhraserInput(parts, customerName, opts.firstReply ?? false, opts.previous ?? null));
-    const tidy = raw === null ? '' : tidyPhrasing(raw, opts.firstReply ?? false);
+    const raw = await this.phrase(buildPhraserInput(parts, customerName, opts.firstReply ?? false, opts.previous ?? null, opts.history ?? []));
+    const tidy = raw === null ? '' : tidyPhrasing(phrasedReply(raw), opts.firstReply ?? false);
     const phrased = tidy || null;
     const facts = says.flatMap((p) => p.facts).concat(customerName ? [customerName] : []);
     const verdict = phrased === null ? null : guardPhrasing(phrased, facts);
@@ -120,6 +121,15 @@ export class ResponderService {
     if (request?.estimate) facts.push(...estimateLines(request.estimate));
     const session = depositFor('session', settings, false);
     if (session) facts.push(`מקדמה לתור קעקוע: ${session.amount} ₪`);
+    const consultation = depositFor('consultation', settings, false);
+    facts.push(consultation ? `מקדמה לפגישת ייעוץ: ${consultation.amount} ₪` : 'פגישת ייעוץ: בלי מקדמה');
+    // F4, "what did we agree": the open request as it stands.
+    if (request?.kind || request?.artistName || request?.proposedStart) {
+      const v = request.proposedStart ? slotVars(request.proposedStart) : null;
+      facts.push(
+        `הבקשה הפתוחה: ${request.kind ? KIND_WORD[request.kind] : 'עוד לא נבחר סוג'}${request.artistName ? ` אצל ${request.artistName}` : ''}${v ? `, מועד מוצע יום ${v.weekday} ${v.date} ב־${v.time}` : ''}`,
+      );
+    }
     if (!conversationId) return facts;
     const conversation = await this.prisma.conversation.findUnique({ where: { id: conversationId }, select: { customerId: true } });
     const next = conversation

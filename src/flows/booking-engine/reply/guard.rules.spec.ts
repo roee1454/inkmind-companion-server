@@ -57,3 +57,11 @@ describe('hebrewOnly', () => {
     expect(tidyPhrasing('מתאים לך? מאשר/ת?', false)).toBe('מתאים לך? מאשר?');
   });
 });
+
+describe('hebrewOnly inside a line (live test S1-1)', () => {
+  it('drops an English note glued to Hebrew, keeps links and a lone word', () => {
+    expect(hebrewOnly('מתי נוח לך? Two sentences, no greeting. Good.הסטודיו פתוח')).toBe('מתי נוח לך? הסטודיו פתוח');
+    expect(hebrewOnly('העבודות של רואי: https://example.com/roee')).toBe('העבודות של רואי: https://example.com/roee');
+    expect(hebrewOnly('אפשר ב OK?')).toBe('אפשר ב OK?');
+  });
+});

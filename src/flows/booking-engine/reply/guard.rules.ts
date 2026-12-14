@@ -64,6 +64,8 @@ const count = (s: string, re: RegExp) => s.match(re)?.length ?? 0;
  */
 export function hebrewOnly(text: string): string {
   return text
+    // A note of the model in English inside a Hebrew line (live test S1-1: "...none. Good.הסטודיו"): three Latin words or more.
+    .replace(/(?:https?:\/\/\S+)|(?:[\p{Script=Latin}][\p{Script=Latin}'’-]*[\s,.;:!?]+){2,}[\p{Script=Latin}][\p{Script=Latin}'’-]*[.,;:!?]*/gu, (m) => (m.startsWith('http') ? m : ''))
     .split('\n')
     .filter((line) => count(line.replace(/https?:\/\/\S+/gu, ''), /\p{Script=Latin}/gu) <= count(line, /\p{Script=Hebrew}/gu))
     .join('\n')

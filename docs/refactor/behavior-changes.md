@@ -28,6 +28,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-028 | Reset buttons for test data on the development deployment: `GET /dev-tools`, `POST /dev-tools/reset` (conversations, customers, appointments, projects, payments), `DEV_TOOLS_ENABLED` | routes, env, errors | proposed |
 | BC-029 | Bot rework stages 2b to 4: FAQ in the cached prompt, deterministic rails, group bookings, a cheap model router | bot behavior, `collect_tattoo_info` input | approved |
 | BC-030 | The simulated customers as MCP tools (dev only) | MCP tools | approved |
+| BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
 | BC-052 | Live test, several artists: another artist while confirming or waiting for staff, "the earliest you have", artist names spelled another way | new engine, booking request machine | approved |
 | BC-051 | Live test safety: complaints, minors, hateful designs and other languages go to staff; honest about being a bot; no booking pushed on a cancel with nothing booked; "I paid" noted for staff | new engine (interpreter intents, turn rules, replies) | approved |
 | BC-050 | Live test S1: a move "at the same hour", "cancel" during a move, a waitlist hour on the right day, joining the list while confirming keeps the slot | new engine | approved |
@@ -602,6 +603,20 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-053: A phraser that talks like a person
+
+**Problem.** Roee (2026-12-15, after the verification round): the bot is too templated; it needs plain everyday Israeli Hebrew. The cause is in the code: the phraser got only a numbered list of English instructions with facts and the bot's previous message, never the customer's words or the conversation, so it filled in a form ("לא ממש הבנתי אותך", "מישהו מהסטודיו יענה לך כאן בקרוב" word for word in different chats), and once its own style notes leaked to a customer in English inside a Hebrew line. "I'll check with the studio" left the conversation with the bot, and nobody kept the promise. An artist named with the kind still got the artist question first; one artist's hours were said as the studio's.
+
+**Changed.**
+- The phraser reads the last 8 text messages of the conversation (customer, bot, studio) and answers the person. Its system prompt is in Hebrew: a guy from the studio writing on WhatsApp, short, everyday words ("סבבה", "אחלה", "בכיף", "אין בעיה"), varied wording, the same voice, glossary and fact rules, and examples of tone (not wording). The per-part instructions are given as goals, not wording.
+- The model writes inside `<reply>`; only the last one is kept. Three Latin words or more inside a Hebrew line are dropped (links kept).
+- A phrased answer that promises to check or pass the question on hands the conversation to staff (`unhandled_query`) as well as notifying them (Roee: "להעביר לצוות"). A free answer may also use the consultation deposit and the open request (kind, artist, proposed slot).
+- The artist list is not said when the same turn took the artist; the slot question gives the artist's hours as the artist's.
+
+**Touches.** `flows/booking-engine/reply` (phrasing, guard, responder, reply rules), `flows/booking-engine/inbound/runner.service.ts`.
+
+**Status:** approved (Roee, 2026-12-15).
 
 ## BC-052: Several artists, from the intensive live test
 

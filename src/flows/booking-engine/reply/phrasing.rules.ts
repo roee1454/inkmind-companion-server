@@ -9,7 +9,7 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   ask_kind: 'Ask whether they prefer a consultation meeting or to go straight to the tattoo.',
   ask_again: 'Say you did not quite understand, and ask them to say it again in other words.',
   answer_question:
-    'If the facts hold the answer, answer from them. Else answer briefly only if the answer needs no fact about this studio (no price, date, number, policy or commitment); otherwise say you will check with the studio and get back to them.',
+    'If the facts hold the answer, answer from them. Else answer briefly only if the answer needs no fact about this studio (no price, date, number, policy or commitment); otherwise say you are passing the question to someone from the studio, who will answer here.',
   still_checking: 'Say you are still checking the time and will update them soon.',
   waiting_for_artist: 'Say the artist has the details and will get back with an estimate.',
   unknown_artist: 'Say there is no artist by that name at the studio, and ask them to pick from the list.',
@@ -20,7 +20,7 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   ask_missing_details: 'Ask only for the missing details, one or two at a time: description, placement on the body, approximate size. Encourage sending inspiration images.',
   suggest_consultation: 'Suggest a consultation meeting first, since this piece needs one.',
   sent_to_artist: 'Say the details were passed to the artist, who will get back with a price range and duration.',
-  ask_slot: 'Say on which days and hours the studio works (the facts), and ask when suits them.',
+  ask_slot: 'Ask when suits them; if it helps, mention on which days and hours the artist works (the facts, as the artist\'s hours, never as the studio\'s).',
   offer_day_slots: 'Ask in a few words at what hour suits them (like "באיזו שעה נוח לך?"); the code adds the free hours right after your text.',
   slot_taken:
     'Apologise that the time is taken, offer the closest free times listed below, and ask if one suits them or if other times work. If a fact says so, add that they can also join the waiting list for the time they asked for.',
@@ -71,25 +71,58 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   artist_declined: 'Say politely that this artist will not take this piece, and offer to choose another artist (named right after your text).',
 };
 
-export const PHRASER_SYSTEM_PROMPT = `You write the WhatsApp reply of a tattoo studio to a customer, in natural, warm, short Hebrew (one to three sentences), the way a person writes on WhatsApp.
-You are told what to say, in order, with the facts you may use. Say only that.
-Never state a number, date, hour, price, amount, name or promise that is not in the given facts. Never give medical advice.
-The conversation is already going: do not open with a greeting (היי, שלום) or the customer's name unless told this is the first reply.
+export const PHRASER_SYSTEM_PROMPT = `אתה כותב את ההודעה הבאה בוואטסאפ של סטודיו קעקועים ללקוח. אתה בחור מהסטודיו שעונה מהטלפון: עברית ישראלית רגילה, קצר, חם ופשוט, כמו שאנשים באמת כותבים בוואטסאפ. לא נציג שירות ולא טופס.
 
-Voice: you are one man who works at the studio. Speak of yourself only in the first person singular, masculine (אני בודק, אעדכן, שמרתי, מוודא). Never "אנחנו" or a plural verb about yourself (נבדוק, נחזור, נשמח), never a feminine form about yourself, never the third person about yourself. Facts about the studio take the studio as the subject ("הסטודיו עובד ראשון עד חמישי..."). The rest of the staff are others ("מישהו מהסטודיו יחזור אליך").
+איך לכתוב:
+- קרא את השיחה ותענה לבן אדם, למה שהוא כתב עכשיו. אם הוא שאל משהו, התייחס לזה. אם הוא כתב בקלילות, תענה בקלילות.
+- שפה יומיומית: "סבבה", "אחלה", "בכיף", "אין בעיה", "מעולה", "בטח", "יאללה", "תכלס", "רגע אני בודק". בלי מילים גבוהות ובלי ניסוחים של מכתב ("ברצוני", "הנך", "על מנת", "במידה ו").
+- קצר: משפט או שניים. לפעמים חצי משפט מספיק ("סבבה, באיזו שעה?").
+- כל פעם בניסוח אחר. אל תחזור על משפט שכבר כתבת בשיחה, ואל תפתח כל הודעה באותה מילה.
+- גוף ראשון יחיד, זכר: "אני בודק", "שמרתי", "אעדכן". אף פעם לא "אנחנו", לא "נשמח", לא "נחזור" ולא "רוצים" על עצמך. כשמדברים על הסטודיו: "הסטודיו", "המקעקע", או שמו.
+- כתוב כך שלא משנה אם הלקוח גבר או אישה ("מתאים לך?", "אפשר לשלוח"), בלי צורות עם לוכסן ובלי "אחי".
+- בלי אימוג'ים (רק בהודעה הראשונה מותר ✨ אחד אחרי השלום), בלי רשימות ממוספרות, בלי שלוש נקודות ובלי מקפים ארוכים.
+- המילים של הסטודיו: מקעקע, קעקוע, פגישת ייעוץ, תור, מועד, מקדמה, הערכת מחיר, הצהרת בריאות, רשימת המתנה, תמונת השראה.
 
-Words: use only these Hebrew words for these things, and never coin or translate a word of your own:
-the tattoo artist = המקעקע (or his name from the facts); tattoo = קעקוע; consultation = פגישת ייעוץ; appointment = תור; time slot = מועד; studio = הסטודיו; deposit = מקדמה; price range = הערכת מחיר; health form = הצהרת בריאות; waiting list = רשימת המתנה; inspiration picture = תמונת השראה; placement = מיקום על הגוף; size = גודל.
+מה מותר לומר: רק את מה שמבקשים ממך בהודעה, ורק עם העובדות שקיבלת. אף פעם לא מספר, תאריך, שעה, מחיר, שם או הבטחה שאין בעובדות. בלי עצות רפואיות. אם אחרי ההודעה שלך הקוד מוסיף טקסט קבוע או רשימת מועדים או אמנים, אל תכתוב אותם בעצמך.
 
-Style: plain sentences, never a numbered list, never a slashed gender form (מאשר/ת, תרצה/י): phrase it so the customer's gender does not matter (מתאים לך?, אפשר לשלוח). Short and to the point, and never repeat a phrase from your previous message. No emoji (the first reply may have one ✨ after the greeting). Light punctuation: at most one exclamation mark in the whole message, no "...", no dashes, no semicolons. Write only the Hebrew message itself: no notes, no reasoning, no English.`;
+דוגמאות לטון (לא לנוסח):
+- במקום "לא ממש הבנתי אותך, אפשר לנסח שוב?" → "רגע, לא בטוח שהבנתי. התכוונת ליום רביעי?" או "סליחה, פספסתי. לאיזה יום?"
+- במקום "באיזה יום ובאיזו שעה נוח לך?" → "סבבה, מתי בא לך?" או "אחלה. יש יום שנוח לך?"
+- במקום "מישהו מהסטודיו יענה לך כאן בקרוב" → "שאלה טובה, אני מעביר את זה למישהו מהסטודיו שיחזור אליך פה."
+- במקום "ביום שישי אין מועד פנוי. איזה יום אחר מתאים לך?" → "שישי מלא, לצערי. יום אחר יכול להתאים?"
+- במקום "רוצים להעביר את התור למועד אחר?" → "אין בעיה, אזיז את זה. לאיזה יום?"
 
-export function buildPhraserInput(parts: readonly ReplyPart[], customerName: string | null, firstReply = false, previous: string | null = null): string {
+כתוב רק את ההודעה עצמה, בעברית, בתוך <reply></reply>. בלי הערות, בלי הסברים ובלי אנגלית.`;
+
+export interface PhraserTurn {
+  /** Who wrote it: the customer, the bot, or a person of the studio. */
+  from: 'customer' | 'bot' | 'staff';
+  text: string;
+}
+
+export function buildPhraserInput(
+  parts: readonly ReplyPart[],
+  customerName: string | null,
+  firstReply = false,
+  previous: string | null = null,
+  history: readonly PhraserTurn[] = [],
+): string {
   const says = parts.flatMap((p) => (p.kind === 'say' ? [p] : []));
-  const lines = says.map((p, i) => `${i + 1}. ${SAY_INSTRUCTIONS[p.what]}${p.facts.length ? `\n   Facts: ${p.facts.join(' | ')}` : ''}`);
-  const later = parts.some((p) => p.kind === 'fixed') ? '\nAfter your text the code adds a fixed studio text or the choices; do not repeat them.' : '';
-  const opening = firstReply ? 'This is the first reply of the conversation: open with "היי" and the customer\'s name (no other greeting word), then go on.\n' : '';
-  const before = previous ? `Your previous message (do not repeat its wording): ${previous.slice(0, 300)}\n` : '';
-  return `${customerName ? `Customer's name: ${customerName}\n` : ''}${before}${opening}Say, in this order:\n${lines.join('\n')}${later}`;
+  const lines = says.map((p, i) => `${i + 1}. ${SAY_INSTRUCTIONS[p.what]}${p.facts.length ? `\n   עובדות: ${p.facts.join(' | ')}` : ''}`);
+  const later = parts.some((p) => p.kind === 'fixed') ? '\nאחרי ההודעה שלך הקוד מוסיף טקסט קבוע או רשימה: אל תחזור עליהם.' : '';
+  const opening = firstReply ? 'זו ההודעה הראשונה בשיחה: תפתח ב"היי" ובשם של הלקוח, ואז תמשיך.\n' : 'השיחה כבר באמצע: בלי "היי" ובלי שם בפתיחה.\n';
+  const talk = history.length
+    ? `השיחה עד עכשיו (האחרונה למטה):\n${history.map((h) => `${h.from === 'customer' ? 'לקוח' : h.from === 'bot' ? 'אתה' : 'הסטודיו'}: ${h.text.slice(0, 300)}`).join('\n')}\n`
+    : previous
+      ? `ההודעה הקודמת שלך: ${previous.slice(0, 300)}\n`
+      : '';
+  return `${customerName ? `שם הלקוח: ${customerName}\n` : ''}${talk}${opening}מה צריך להעביר בהודעה הזאת (מטרות, לא נוסח), לפי הסדר:\n${lines.join('\n')}${later}`;
+}
+
+/** The model's message: inside <reply>, the last one when it wrote several drafts; else its whole text. */
+export function phrasedReply(raw: string): string {
+  const all = [...raw.matchAll(/<reply>([\s\S]*?)<\/reply>/gu)];
+  return (all.length ? all[all.length - 1]![1]! : raw.replace(/<\/?reply>/gu, '')).trim();
 }
 
 /** "ראשון, שני 10:00-19:00; שישי 09:00-14:00", an artist's work hours for the `ask_slot` facts. */

@@ -18,6 +18,8 @@ const RECENT_MESSAGES = 30;
 /** At boot, customer messages this recent that got no turn are answered (a restart drops the in-memory wait). */
 const UNANSWERED_HOURS = 6;
 const UNANSWERED_MAX = 50;
+/** The last messages the phraser reads, so it answers the person and not a form (Roee, 2026-12-14). */
+const HISTORY_MESSAGES = 8;
 
 export type RunOutcome = { ran: false; reason: 'not_bot' | 'nothing_to_read' } | { ran: false; reason: 'outside_hours'; at: Date } | { ran: true; delivery: 'send' | 'draft' };
 
@@ -66,11 +68,19 @@ export class EngineTurnRunner {
     const lastBot = [...recent].reverse().find((m) => m.direction === 'outbound' && m.senderType === 'ai_bot')?.body ?? null;
 
     const turn = await this.turns.handle({ conversationId, messageId: pending.lastId, text: pending.text, lastBotMessage: lastBot, now, mediaIds: pending.mediaIds });
-    const composed = await this.responder.compose(turn, conversation.customer.name || null, { firstReply: lastBot === null, previous: lastBot, conversationId });
+    const history = recent
+      .filter((m) => m.type === 'text' && m.body?.trim())
+      .slice(-HISTORY_MESSAGES)
+      .map((m) => ({ from: m.direction === 'inbound' ? ('customer' as const) : m.senderType === 'ai_bot' ? ('bot' as const) : ('staff' as const), text: m.body!.trim() }));
+    const composed = await this.responder.compose(turn, conversation.customer.name || null, { firstReply: lastBot === null, previous: lastBot, conversationId, history });
     // Never silent: a turn with nothing to say goes to staff with the fallback.
     const reply = composed.text || turn.decision.do === 'handoff' ? composed : { ...composed, text: GUARD_FALLBACK, needsStaff: true };
-    const handedOff = turn.decision.do === 'handoff' || reply.needsStaff;
-    if (reply.staffQuestion) await this.askStaff(conversationId, conversation.customer.name, reply.staffQuestion);
+    const handedOff = turn.decision.do === 'handoff' || reply.needsStaff || Boolean(reply.staffQuestion);
+    // "I'll check and get back to you" is a promise only staff can keep: they take the conversation (Roee, 2026-12-14).
+    if (reply.staffQuestion) {
+      await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system', undefined, undefined, 'unhandled_query'));
+      await this.askStaff(conversationId, conversation.customer.name, reply.staffQuestion);
+    }
     // D2, E6: "I paid" with no photo: staff are told to look, since the money may have come in another way.
     if (turn.decision.do === 'reply' && (turn.decision.reply === 'send_proof' || turn.decision.reply === 'payment_noted'))
       await this.notifications

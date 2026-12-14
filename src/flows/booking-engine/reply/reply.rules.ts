@@ -213,7 +213,9 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (effects.has('suggest_consultation')) say('suggest_consultation');
   if (effects.has('tell_sent_to_artist')) say('sent_to_artist', r?.artistName ? [`האמן: ${r.artistName}`] : []);
   if (effects.has('ask_missing_details')) say('ask_missing_details', r?.missing.length ? [`חסר: ${r.missing.join(', ')}`] : []);
-  if (effects.has('list_artists') && !(d.do === 'ask' && d.kind === 'choose_artist')) sayArtists();
+  // An artist named with the kind is taken in the same turn (BC-049): the list that came first is not said.
+  const artistTaken = input.steps.some((s) => s.entity === 'booking_requests' && s.event === 'artist_chosen');
+  if (effects.has('list_artists') && !artistTaken && !(d.do === 'ask' && d.kind === 'choose_artist')) sayArtists();
   if (effects.has('ask_artist_return_ok'))
     say('ask_artist_return', [...(r?.artistName ? [`האמן: ${r.artistName}`] : []), ...(r?.artistBackOn ? [`פנוי מ־${r.artistBackOn}`] : [])]);
   if (input.slot && input.slot.check !== 'ok') {
@@ -224,7 +226,8 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   } else if (input.question?.kind === 'choose_slot' && !input.slot && d.do !== 'reply') say('offer_day_slots');
   else if (input.slotNote?.kind === 'unclear') say('slot_unclear');
   else if (input.slotNote?.kind === 'day_full') say('day_full', input.slotNote.day ? [`היום: ${input.slotNote.day}`] : []);
-  if (effects.has('ask_slot') && !input.question) say('ask_slot', r?.artistHours ? [`ימים ושעות: ${r.artistHours}`] : []);
+  if (effects.has('ask_slot') && !input.question)
+    say('ask_slot', r?.artistHours ? [`הימים והשעות של ${r.artistName ?? 'המקעקע'}: ${r.artistHours}`] : []);
   if (effects.has('send_slot_confirmation') && r?.proposedStart) {
     // A changed time is confirmed in a few words, not with the full confirmation again (Roee, 2026-12-14).
     if (d.do === 'request_event' && d.event === 'slot_change_requested') {

@@ -52,7 +52,7 @@ describe('planReply', () => {
 
   it('asks for the slot with the artist hours as the only facts', () => {
     expect(planReply({ ...base, decision: { do: 'start_request', data: { kind: 'consultation' }, slotText: null }, steps: [step(['ask_slot'])] })).toEqual([
-      { kind: 'say', what: 'ask_slot', facts: ['ימים ושעות: ראשון–חמישי 10:00–19:00'] },
+      { kind: 'say', what: 'ask_slot', facts: ['הימים והשעות של רואי: ראשון–חמישי 10:00–19:00'] },
     ]);
   });
 
