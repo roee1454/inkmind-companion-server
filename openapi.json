@@ -2562,6 +2562,72 @@
         ]
       }
     },
+    "/v1/conversations/{id}/bot-level": {
+      "put": {
+        "operationId": "ConversationControlController_setBotLevel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotLevelOverrideDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotLevelOverrideDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set this conversation's bot level, or null to follow the studio (new engine)",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
     "/v1/conversations/{id}/cancel-bot-turn": {
       "post": {
         "operationId": "ConversationActionsController_cancelBotTurn",
@@ -6055,6 +6121,116 @@
         ]
       }
     },
+    "/v1/settings/customer-bot": {
+      "get": {
+        "operationId": "CustomerBotSettingsController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerBotSettingsDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "settings"
+        ]
+      },
+      "patch": {
+        "operationId": "CustomerBotSettingsController_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCustomerBotSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Only the fields sent are changed (and only the texts sent, of `botTexts`). The nudge must come before the abandon, and hold reminders before the hold ends.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerBotSettingsDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "settings"
+        ]
+      }
+    },
     "/v1/settings/policy": {
       "get": {
         "operationId": "PolicyController_get",
@@ -8961,6 +9137,43 @@
         ],
         "additionalProperties": false
       },
+      "BotLevelOverrideDto": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "off",
+              "supervised",
+              "free",
+              null
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "level"
+        ]
+      },
+      "BotLevelOverrideDto_Output": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "off",
+              "supervised",
+              "free",
+              null
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "level"
+        ],
+        "additionalProperties": false
+      },
       "ChecklistDto_Output": {
         "type": "object",
         "properties": {
@@ -9747,6 +9960,198 @@
           "revokedAt",
           "createdAt",
           "token"
+        ],
+        "additionalProperties": false
+      },
+      "CustomerBotSettingsDto_Output": {
+        "type": "object",
+        "properties": {
+          "botEngine": {
+            "type": "string",
+            "enum": [
+              "legacy",
+              "machines"
+            ]
+          },
+          "botLevel": {
+            "type": "string",
+            "enum": [
+              "off",
+              "supervised",
+              "free"
+            ]
+          },
+          "botScheduleMode": {
+            "type": "string",
+            "enum": [
+              "always_on",
+              "custom_hours"
+            ]
+          },
+          "botActiveHours": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 6
+                },
+                "start": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "end": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                }
+              },
+              "required": [
+                "day",
+                "start",
+                "end"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "staffApprovalBeforeHold": {
+            "type": "boolean"
+          },
+          "bookingHorizonDays": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "holdHours": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "holdReminderHours": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "requestNudgeHours": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "requestAbandonHours": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "waitlistOfferMinutes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "waitlistExpiryDays": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "staffIdleReminderHours": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "proofReviewReminderHours": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "depositConsultation": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "nullable": true
+          },
+          "depositSession": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "nullable": true
+          },
+          "depositTouchUp": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "nullable": true
+          },
+          "botTexts": {
+            "type": "object",
+            "properties": {
+              "slotConfirmation": {
+                "type": "string",
+                "minLength": 1
+              },
+              "depositNotice": {
+                "type": "string",
+                "minLength": 1
+              },
+              "healthFormRequest": {
+                "type": "string",
+                "minLength": 1
+              },
+              "paymentDetails": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bookingConfirmed": {
+                "type": "string",
+                "minLength": 1
+              },
+              "holdReminder": {
+                "type": "string",
+                "minLength": 1
+              },
+              "holdExpired": {
+                "type": "string",
+                "minLength": 1
+              },
+              "appointmentReminder": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "slotConfirmation",
+              "depositNotice",
+              "healthFormRequest",
+              "paymentDetails",
+              "bookingConfirmed",
+              "holdReminder",
+              "holdExpired",
+              "appointmentReminder"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "botEngine",
+          "botLevel",
+          "botScheduleMode",
+          "botActiveHours",
+          "staffApprovalBeforeHold",
+          "bookingHorizonDays",
+          "holdHours",
+          "holdReminderHours",
+          "requestNudgeHours",
+          "requestAbandonHours",
+          "waitlistOfferMinutes",
+          "waitlistExpiryDays",
+          "staffIdleReminderHours",
+          "proofReviewReminderHours",
+          "depositConsultation",
+          "depositSession",
+          "depositTouchUp",
+          "botTexts"
         ],
         "additionalProperties": false
       },
@@ -11107,6 +11512,7 @@
               "code_rate_limited",
               "consultation_not_closable",
               "conversation_not_found",
+              "bot_settings_invalid",
               "bot_card_not_open",
               "bot_card_action_invalid",
               "bot_draft_not_pending",
@@ -12871,6 +13277,166 @@
           "ids",
           "reason"
         ]
+      },
+      "UpdateCustomerBotSettingsDto": {
+        "type": "object",
+        "properties": {
+          "botEngine": {
+            "type": "string",
+            "enum": [
+              "legacy",
+              "machines"
+            ]
+          },
+          "botLevel": {
+            "type": "string",
+            "enum": [
+              "off",
+              "supervised",
+              "free"
+            ]
+          },
+          "botScheduleMode": {
+            "type": "string",
+            "enum": [
+              "always_on",
+              "custom_hours"
+            ]
+          },
+          "botActiveHours": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 6
+                },
+                "start": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "end": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                }
+              },
+              "required": [
+                "day",
+                "start",
+                "end"
+              ]
+            }
+          },
+          "staffApprovalBeforeHold": {
+            "type": "boolean"
+          },
+          "bookingHorizonDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 730
+          },
+          "holdHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 336
+          },
+          "holdReminderHours": {
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 336
+            }
+          },
+          "requestNudgeHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 336
+          },
+          "requestAbandonHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "waitlistOfferMinutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 1440
+          },
+          "waitlistExpiryDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "staffIdleReminderHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 72
+          },
+          "proofReviewReminderHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 72
+          },
+          "depositConsultation": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000,
+            "nullable": true
+          },
+          "depositSession": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000,
+            "nullable": true
+          },
+          "depositTouchUp": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000,
+            "nullable": true
+          },
+          "botTexts": {
+            "type": "object",
+            "properties": {
+              "slotConfirmation": {
+                "type": "string",
+                "minLength": 1
+              },
+              "depositNotice": {
+                "type": "string",
+                "minLength": 1
+              },
+              "healthFormRequest": {
+                "type": "string",
+                "minLength": 1
+              },
+              "paymentDetails": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bookingConfirmed": {
+                "type": "string",
+                "minLength": 1
+              },
+              "holdReminder": {
+                "type": "string",
+                "minLength": 1
+              },
+              "holdExpired": {
+                "type": "string",
+                "minLength": 1
+              },
+              "appointmentReminder": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
       },
       "UpdateCustomerDto": {
         "type": "object",

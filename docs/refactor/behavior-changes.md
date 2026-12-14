@@ -33,6 +33,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-035 | The bot turn log: reading, decision and outcome of each customer message | schema (new table `bot_turns`), new engine | approved |
 | BC-036 | The bot's drafts at the supervised level: see, send (as is or edited), drop | routes (3 new), new engine | approved |
 | BC-037 | Decision cards of the new engine: list, decide, tell the customer | routes (2 new), new engine | approved |
+| BC-038 | Settings routes of the new engine (`/settings/customer-bot`) and a bot level per conversation | routes (3 new) | approved |
 | BC-032 | New bot engine, stage 2 schema: booking requests, health forms, deposits, bot settings, control and bot level per conversation | schema (new tables, enums, settings columns), no behavior change while `botEngine = legacy` | approved |
 | BC-031 | Bug-hunt P0 fixes: the studio timezone at boot, the appointment a conversation is about, hold expiry from the quote, a file never signs the health declaration | schema (two nullable columns), staff actions, lifecycle, bot | approved |
 | BC-007 | Delete preview with explicit per-entity counts | internal | deferred |
@@ -593,6 +594,19 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-038: Settings routes of the new engine and a bot level per conversation
+
+**Problem.** The settings of BC-032 have no routes, so the app's "בוט לקוחות" screen cannot read or change them, and a conversation's bot level cannot be set.
+
+**Change.**
+- `GET` and `PATCH /v1/settings/customer-bot` (admin to change): engine, bot level, hours (mode and windows per weekday), staff approval before the hold, horizon, hold and its reminders, nudge and abandon, waitlist offer and expiry, staff and proof reminders, deposit per kind, and the fixed texts (a `PATCH` replaces only the texts it sends). The nudge must come before the abandon and hold reminders before the hold ends (400 `bot_settings_invalid`).
+- `PUT /v1/conversations/{id}/bot-level` with `{ level }`: off, supervised, free, or null to follow the studio.
+- The old smart-assistant screen and its route stay until the cutover (stage 8): the old bot still reads them.
+
+**Status:** approved: part of the implementation plan the owner approved (docs/bot-spec/08, stage 6, 2026-12-14).
+
+---
 
 ## BC-037: Decision cards of the new engine
 

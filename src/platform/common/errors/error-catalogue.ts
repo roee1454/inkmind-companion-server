@@ -34,6 +34,7 @@ export const ERRORS = {
     message: 'פגישת ייעוץ לא נסגרת עם מחיר סופי — מסמנים אותה כהושלמה.',
   },
   conversation_not_found: { status: 404, message: 'השיחה לא נמצאה.' },
+  bot_settings_invalid: { status: 400, message: 'הגדרות הבוט אינן תקינות.' },
   bot_card_not_open: { status: 409, message: 'הכרטיס כבר טופל.' },
   bot_card_action_invalid: { status: 400, message: 'הפעולה לא מתאימה לכרטיס הזה.' },
   bot_draft_not_pending: { status: 409, message: 'הטיוטה כבר נשלחה, נמחקה או הוחלפה בטיוטה חדשה.' },

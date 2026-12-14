@@ -77,3 +77,5 @@ conversations/        module, service, controller, dto, preview.rules, facts.loa
   bot-question/       bot-question.rules, bot-question.service (the only writer of `botQuestion`)
   turn-log/           turn-log.rules, turn-log.service (the only writer of `bot_turns`, BC-035)
 ```
+
+- BC-038: `PUT /v1/conversations/{id}/bot-level` (`control/control.controller.ts`); `ConversationControlService.setBotLevel` is the only writer of `botLevelOverride`.

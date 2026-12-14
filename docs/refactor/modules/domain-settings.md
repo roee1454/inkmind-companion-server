@@ -47,3 +47,5 @@ settings/             module, service, rules
   project-policy/     project-policy.controller, project-policy.dto, project-policy.service, project-policy.rules
   ai/                 ai-settings.controller, ai-settings.dto, ai-settings.service
 ```
+
+- BC-038: `customer-bot/` (controller, service, dto): `GET`/`PATCH /v1/settings/customer-bot`, the new engine's settings for the app's "בוט לקוחות" screen.

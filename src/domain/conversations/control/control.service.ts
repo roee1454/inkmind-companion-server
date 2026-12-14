@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type { MachineActor } from '../../../platform/machines/machine.rules.js';
 import { runMachine } from '../../../platform/machines/run-machine.js';
-import type { Tx } from '../../../platform/prisma/prisma.service.js';
+import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
+import type { BotLevel } from '../../../generated/prisma/enums.js';
+import { domainError } from '../../../platform/common/errors/domain-error.js';
 import { controlMachine, type ControlMachineEvent } from '../machine/machine.rules.js';
 
 /**
@@ -10,6 +12,15 @@ import { controlMachine, type ControlMachineEvent } from '../machine/machine.rul
  */
 @Injectable()
 export class ConversationControlService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** The only writer of `Conversation.botLevelOverride`. */
+  async setBotLevel(conversationId: string, level: BotLevel | null): Promise<BotLevel | null> {
+    const r = await this.prisma.conversation.updateMany({ where: { id: conversationId }, data: { botLevelOverride: level } });
+    if (r.count === 0) throw domainError('conversation_not_found');
+    return level;
+  }
+
   async move(tx: Tx, conversationId: string, event: ControlMachineEvent, actor: MachineActor, pausedUntil?: Date, actorId?: string) {
     const row = await tx.conversation.findUniqueOrThrow({ where: { id: conversationId }, select: { id: true, control: true } });
     return runMachine(tx, {
