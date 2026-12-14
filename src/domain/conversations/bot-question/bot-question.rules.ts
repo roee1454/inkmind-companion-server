@@ -19,6 +19,8 @@ export const botQuestionSchema = z.object({
     .nullable(),
   /** In the order shown to the customer: option 1 first. `value` is what choosing it means (a kind, a staff id, an ISO start, `entity:id`). */
   options: z.array(z.object({ label: z.string().min(1), value: z.string().min(1) })).max(9),
+  /** For `choose_target`: what the customer asked to do to the one they pick. */
+  purpose: z.enum(['cancel', 'reschedule']).optional(),
   askedAt: z.iso.datetime(),
 });
 

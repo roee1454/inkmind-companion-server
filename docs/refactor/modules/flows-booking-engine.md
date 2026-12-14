@@ -8,6 +8,7 @@
 - `booking-engine.service.ts`: `run` opens the transaction; `bookingRequest`, `appointment`, `deposit`, `healthForm` dispatch one event each and follow its reactions; an approved request becomes a held appointment with the health form and the deposit it needs
 - `interpret/`: `interpretation.rules.ts` (the JSON a customer's message becomes, the prompt) and `interpreter.service.ts` (Haiku through `generateText` with `Output.object`; a failure or a bad answer is "not understood")
 - `slots/`: `slot.rules.ts` (what the customer's words about a time mean: one start, a day, a choice of starts; the studio's rules on a slot: past, same day, beyond the horizon; the nearest free starts) and `slot.service.ts` (checks one slot against the calendar and the soft holds of other open requests)
+- `turn/`: `turn.rules.ts` (what the conversation is about now, and what the engine does with a reading of the customer's message: an event on one entity, a slot check, a question, a reply, or staff)
 - `timers/`: `timer.rules.ts` (which timers a move starts, the hold deadline with its pauses, the quiet-customer delay), `scheduler.service.ts` (sets them after commit), `timer.queue.ts` and `timer.worker.ts` (BullMQ `booking-timer`)
 - `booking-engine.rules.ts`: which event each move causes elsewhere, the appointment facts (requirements met, staff review pending, cutoff, closable), the deposit per kind
 

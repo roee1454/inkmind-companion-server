@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest';
+import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
+import { quickAnswer } from '../../../domain/conversations/bot-question/bot-question.rules.js';
+import { type Interpretation, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
+import { decideTurn, type Focus, pickFocus, type TurnInput } from './turn.rules.js';
+
+const read = (r: Partial<Interpretation>): Interpretation => ({ ...NOT_UNDERSTOOD, confidence: 'high', ...r });
+const askedAt = '2026-12-14T10:00:00.000Z';
+const artists = [
+  { id: 's1', name: 'רואי' },
+  { id: 's2', name: 'מאיה' },
+];
+
+function turn(focus: Focus, reading: Interpretation, extra: Partial<TurnInput> = {}) {
+  return decideTurn({ focus, appointments: [], question: null, quick: null, reading, unclearStreak: 0, artists, ...extra });
+}
+function answer(question: BotQuestion, text: string, extra: Partial<TurnInput> = {}) {
+  return decideTurn({
+    focus: null,
+    appointments: [],
+    question,
+    quick: quickAnswer(question, text),
+    reading: NOT_UNDERSTOOD,
+    unclearStreak: 0,
+    artists,
+    ...extra,
+  });
+}
+const req = (state: Extract<Focus, { entity: 'booking_request' }>['state']): Focus => ({ entity: 'booking_request', id: 'r1', state });
+
+describe('pickFocus', () => {
+  const start = new Date('2026-12-20T08:00:00Z');
+  it('prefers the open request, then a held appointment, then the next confirmed one', () => {
+    const appts = [
+      { id: 'a1', state: 'confirmed' as const, start },
+      { id: 'a2', state: 'held' as const, start },
+    ];
+    expect(pickFocus({ openRequest: { id: 'r1', state: 'choosing_slot' }, appointments: appts })).toMatchObject({ entity: 'booking_request' });
+    expect(pickFocus({ openRequest: null, appointments: appts })).toMatchObject({ id: 'a2' });
+    expect(pickFocus({ openRequest: null, appointments: [appts[0]!] })).toMatchObject({ id: 'a1' });
+    expect(pickFocus({ openRequest: null, appointments: [] })).toBeNull();
+  });
+});
+
+describe('decideTurn: nothing open', () => {
+  it('starts a request on a booking intent and keeps what was already said', () => {
+    expect(turn(null, read({ intent: 'book', kind: 'session', size: 10, slotText: 'שבוע הבא' }))).toEqual({
+      do: 'start_request',
+      data: { kind: 'session', details: { size: 10 } },
+      slotText: 'שבוע הבא',
+    });
+  });
+  it('answers a question without opening a request', () => {
+    expect(turn(null, read({ intent: 'faq', question: 'כמה עולה' }))).toEqual({ do: 'reply', reply: 'answer' });
+    expect(turn(null, read({ intent: 'greeting' }))).toEqual({ do: 'reply', reply: 'greeting' });
+  });
+});
+
+describe('decideTurn: unclear (X9)', () => {
+  it('asks again once, then hands to staff', () => {
+    expect(turn(req('choosing_slot'), NOT_UNDERSTOOD)).toEqual({ do: 'reply', reply: 'ask_again' });
+    expect(turn(req('choosing_slot'), NOT_UNDERSTOOD, { unclearStreak: 1 })).toEqual({ do: 'handoff', reason: 'unclear' });
+  });
+  it('hands medical questions and requests for a person straight to staff', () => {
+    expect(turn(req('choosing_slot'), read({ intent: 'medical' }))).toEqual({ do: 'handoff', reason: 'medical' });
+    expect(turn(null, read({ intent: 'wants_human' }))).toEqual({ do: 'handoff', reason: 'wants_human' });
+  });
+});
+
+describe('decideTurn: a booking request', () => {
+  it('moves through kind, artist and details', () => {
+    expect(turn(req('choosing_kind'), read({ intent: 'choose_kind', kind: 'consultation' }))).toMatchObject({ event: 'kind_chosen', data: { kind: 'consultation' } });
+    expect(turn(req('choosing_artist'), read({ intent: 'choose_artist', artist: 'מאיה' }))).toMatchObject({ event: 'artist_chosen', data: { artistId: 's2' } });
+    expect(turn(req('choosing_artist'), read({ intent: 'choose_artist', artist: 'דני' }))).toEqual({ do: 'reply', reply: 'unknown_artist' });
+    expect(turn(req('collecting_details'), read({ intent: 'give_details', placement: 'אמה' }))).toMatchObject({
+      event: 'details_given',
+      data: { details: { placement: 'אמה' } },
+    });
+    expect(turn(req('awaiting_estimate'), read({ intent: 'give_details', description: 'ורד' }))).toMatchObject({ event: 'details_added' });
+    expect(turn(req('awaiting_estimate'), read({ intent: 'other' }))).toEqual({ do: 'reply', reply: 'waiting_for_artist' });
+  });
+
+  it('sends slot words to the slot check, and a change during confirmation back to choosing', () => {
+    expect(turn(req('choosing_slot'), read({ intent: 'propose_slot', slotText: 'ראשון ב־10' }))).toEqual({
+      do: 'check_slot',
+      id: 'r1',
+      text: 'ראשון ב־10',
+      start: null,
+    });
+    expect(turn(req('confirming_slot'), read({ intent: 'change_slot', slotText: 'שני' }))).toMatchObject({ event: 'slot_change_requested', slotText: 'שני' });
+    expect(turn(req('awaiting_staff'), read({ intent: 'other' }))).toEqual({ do: 'reply', reply: 'still_checking' });
+  });
+
+  it('cancels, switches to a consultation and changes artist from any state that allows it', () => {
+    expect(turn(req('choosing_slot'), read({ intent: 'cancel' }))).toMatchObject({ event: 'cancelled' });
+    expect(turn(req('collecting_details'), read({ intent: 'accept_consultation' }))).toMatchObject({ event: 'consultation_accepted' });
+    expect(turn(req('choosing_slot'), read({ intent: 'other_artist' }))).toMatchObject({ event: 'other_artist_requested' });
+  });
+});
+
+describe('decideTurn: answers to the open question', () => {
+  const slots: BotQuestion = {
+    kind: 'choose_slot',
+    target: { entity: 'booking_request', id: 'r1' },
+    options: [
+      { label: 'א', value: '2026-12-21T08:00:00.000Z' },
+      { label: 'ב', value: '2026-12-22T10:00:00.000Z' },
+    ],
+    askedAt,
+  };
+  it('checks the slot picked by number, without the model', () => {
+    expect(answer(slots, '2')).toEqual({ do: 'check_slot', id: 'r1', text: null, start: '2026-12-22T10:00:00.000Z' });
+  });
+  it('uses the interpreter number when the answer is longer', () => {
+    expect(
+      decideTurn({
+        focus: req('choosing_slot'),
+        appointments: [],
+        question: slots,
+        quick: null,
+        reading: read({ intent: 'choose_option', option: 1 }),
+        unclearStreak: 0,
+        artists,
+      }),
+    ).toMatchObject({ do: 'check_slot', start: '2026-12-21T08:00:00.000Z' });
+  });
+  it('confirms or keeps an appointment on yes or no to the cancel question', () => {
+    const q: BotQuestion = { kind: 'confirm_cancel', target: { entity: 'appointment', id: 'a1' }, options: [], askedAt, purpose: 'cancel' };
+    expect(answer(q, 'כן')).toEqual({ do: 'appointment_event', id: 'a1', event: 'cancel_confirmed' });
+    expect(answer(q, 'לא')).toEqual({ do: 'reply', reply: 'cancel_kept' });
+  });
+  it('moves a held appointment back to a request, and opens a reschedule for a confirmed one', () => {
+    const q: BotQuestion = { kind: 'confirm_cancel', target: { entity: 'appointment', id: 'a1' }, options: [], askedAt, purpose: 'reschedule' };
+    expect(answer(q, 'כן', { appointments: [{ id: 'a1', state: 'held' }] })).toMatchObject({ event: 'change_requested' });
+    expect(answer(q, 'כן', { appointments: [{ id: 'a1', state: 'confirmed' }] })).toMatchObject({ event: 'reschedule_requested' });
+  });
+  it('confirms the slot on a yes', () => {
+    const q: BotQuestion = { kind: 'confirm_slot', target: { entity: 'booking_request', id: 'r1' }, options: [], askedAt };
+    expect(answer(q, 'סבבה')).toMatchObject({ event: 'slot_confirmed' });
+    expect(answer(q, 'לא')).toMatchObject({ event: 'slot_change_requested' });
+  });
+});
+
+describe('decideTurn: appointments', () => {
+  const appt: Focus = { entity: 'appointment', id: 'a1', state: 'confirmed' };
+  it('asks before cancelling, and asks which one when there are several (rule 3)', () => {
+    expect(turn(appt, read({ intent: 'cancel' }))).toEqual({ do: 'ask', kind: 'confirm_cancel', targetId: 'a1', purpose: 'cancel' });
+    expect(
+      turn(appt, read({ intent: 'cancel' }), {
+        appointments: [
+          { id: 'a1', state: 'confirmed' },
+          { id: 'a2', state: 'confirmed' },
+        ],
+      }),
+    ).toEqual({ do: 'ask', kind: 'choose_target', targetId: null, purpose: 'cancel' });
+  });
+  it('lets a held appointment move without asking', () => {
+    expect(turn({ entity: 'appointment', id: 'a1', state: 'held' }, read({ intent: 'reschedule' }))).toEqual({
+      do: 'appointment_event',
+      id: 'a1',
+      event: 'change_requested',
+    });
+  });
+});
