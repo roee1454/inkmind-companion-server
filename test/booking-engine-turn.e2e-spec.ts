@@ -1,5 +1,7 @@
 import { SettingsService } from '../src/domain/settings/settings.service.js';
 import { NOT_UNDERSTOOD } from '../src/flows/booking-engine/interpret/interpretation.rules.js';
+import { GUARD_FALLBACK } from '../src/flows/booking-engine/reply/guard.rules.js';
+import { ResponderService } from '../src/flows/booking-engine/reply/responder.service.js';
 import { TurnService } from '../src/flows/booking-engine/turn/turn.service.js';
 import { inDays, openAllWeek } from './helpers/dates.js';
 import { makeAppointment, makeConversation, makeCustomer } from './helpers/factories.js';
@@ -104,5 +106,37 @@ describe('Booking engine turns (e2e)', () => {
     expect(ask.question).toMatchObject({ kind: 'confirm_cancel', target: { id: appt.id } });
     await say(conv.id, 'כן');
     expect((await t.prisma.appointment.findUniqueOrThrow({ where: { id: appt.id } })).status).toBe('cancelled');
+  });
+
+  describe('replies', () => {
+    const reply = (turn: Awaited<ReturnType<TurnService['handle']>>) => t.app.get(ResponderService).compose(turn, null);
+
+    it('asks for the slot with the artist hours, and confirms it with the studio text as written', async () => {
+      const { conversation: conv } = await conversation();
+      read({ intent: 'book', kind: 'consultation' });
+      t.models.phrasings.push('מעולה! רואי עובד בכל יום 09:00-20:00. מתי נוח לך?');
+      const first = await reply(await say(conv.id, 'ייעוץ'));
+      expect(first).toEqual({ text: 'מעולה! רואי עובד בכל יום 09:00-20:00. מתי נוח לך?', needsStaff: false });
+
+      const slot = tenDaysAt10();
+      read({ intent: 'propose_slot', slotText: slot.words });
+      const second = await reply(await say(conv.id, slot.words));
+      expect(second.text).toContain(`${slot.start.getDate()}.${slot.start.getMonth() + 1} בשעה 10:00`);
+      expect(second.text).not.toContain('{');
+    });
+
+    it('blocks a phrased reply with a date that is not in its facts, and sends the fallback (X7)', async () => {
+      const { conversation: conv } = await conversation();
+      read({ intent: 'book', kind: 'consultation' });
+      t.models.phrasings.push('יש לנו מקום ב־12.1, מתאים?');
+      expect(await reply(await say(conv.id, 'ייעוץ'))).toEqual({ text: GUARD_FALLBACK, needsStaff: true });
+    });
+
+    it('answers from the FAQ as written (X6)', async () => {
+      const { conversation: conv } = await conversation();
+      await t.prisma.faq.create({ data: { question: 'אפשר לשלם באשראי?', answer: 'כן, אפשר לשלם באשראי בסטודיו.' } });
+      read({ intent: 'faq', question: 'תשלום באשראי', faq: 1 });
+      expect(await reply(await say(conv.id, 'אפשר באשראי?'))).toEqual({ text: 'כן, אפשר לשלם באשראי בסטודיו.', needsStaff: false });
+    });
   });
 });

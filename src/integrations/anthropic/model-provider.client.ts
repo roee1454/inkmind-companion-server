@@ -2,7 +2,7 @@ import { createAnthropic } from '@ai-sdk/anthropic';
 import type { LanguageModel } from 'ai';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ROUTER_AI_MODEL } from './defaults.js';
+import { ROUTER_AI_MODEL, SIMPLE_TURN_AI_MODEL } from './defaults.js';
 import type { Env } from '../../platform/config/env.schema.js';
 
 /**
@@ -23,6 +23,11 @@ export class ModelProvider {
   /** The model that reads a customer's message for the booking engine (flows/booking-engine/interpret). */
   interpreter(): LanguageModel {
     return this.instance(ROUTER_AI_MODEL);
+  }
+
+  /** The model that phrases the booking engine's replies from the facts it is given (flows/booking-engine/reply). */
+  phraser(): LanguageModel {
+    return this.instance(SIMPLE_TURN_AI_MODEL);
   }
 
   instance(model: string): LanguageModel {

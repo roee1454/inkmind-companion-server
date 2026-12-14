@@ -1,0 +1,58 @@
+import type { ReplyPart, SayWhat } from './reply.rules.js';
+
+const HEBREW_DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+
+/** What each `say` part asks the model to write; the facts given with it are the only facts it may use. */
+export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
+  greeting: 'Greet the customer warmly and ask how the studio can help.',
+  offer_booking: 'Say you would be glad to help book, and ask whether they want a consultation or to go straight to a tattoo.',
+  ask_kind: 'Ask whether they prefer a consultation meeting or to go straight to the tattoo.',
+  ask_again: 'Say you did not quite understand, and ask them to say it again in other words.',
+  answer_question:
+    'Answer briefly only if the answer needs no fact about this studio (no price, date, number, policy or commitment); otherwise say you will check with the team and get back to them.',
+  still_checking: 'Say the team is still checking the slot and you will update them soon.',
+  waiting_for_artist: 'Say the artist has the details and will get back with an estimate.',
+  unknown_artist: 'Say there is no artist by that name at the studio, and ask them to pick from the list.',
+  list_artists: 'Ask which artist they would like, from the numbered list below.',
+  ask_artist_return: 'Say the artist is away for a while, and ask if it is fine to book when they are back.',
+  ask_missing_details: 'Ask only for the missing details, one or two at a time: description, placement on the body, approximate size. Encourage sending inspiration images.',
+  suggest_consultation: 'Suggest a consultation meeting first, since this piece needs one.',
+  sent_to_artist: 'Say the details were passed to the artist, who will get back with a price range and duration.',
+  ask_slot: 'Say on which days and hours the artist works, and ask when suits them.',
+  offer_day_slots: 'Say these are the free times on the day they asked for, and ask them to pick a number.',
+  slot_taken: 'Apologise that the time is taken, offer the closest free times listed below, and ask if one suits them or if other times work.',
+  slot_invalid: 'Explain briefly why that time cannot be booked, and ask for another time.',
+  checking_with_staff: 'Say you are checking the time with the team and will update them.',
+  request_cancelled: 'Confirm the booking request is closed, and say they are welcome back any time.',
+  confirm_cancel: 'Ask them to confirm they want to cancel the appointment (yes or no).',
+  confirm_reschedule: 'Ask them to confirm they want to move the appointment to another time (yes or no).',
+  choose_target: 'Ask which of their appointments they mean, by number from the list below.',
+  cancel_kept: 'Say the appointment stays as it is.',
+  appointment_cancelled: 'Confirm the appointment was cancelled.',
+  cancel_needs_staff: 'Say it is close to the appointment, so the team will get back to them about it.',
+  reschedule_opened: 'Say you will find a new time together, and ask when suits them.',
+  send_proof: 'Ask them to send a photo of the payment confirmation here.',
+  handed_to_staff: 'Say someone from the team will answer them here shortly.',
+};
+
+export const PHRASER_SYSTEM_PROMPT = `You write the WhatsApp reply of a tattoo studio to a customer, in natural, warm, short Hebrew (one to three sentences; at most one emoji).
+You are told what to say, in order, with the facts you may use. Say only that.
+Never state a number, date, hour, price, amount, name or promise that is not in the given facts. Never give medical advice. Do not add a numbered list: the code adds it after your text. Write only the message text.`;
+
+export function buildPhraserInput(parts: readonly ReplyPart[], customerName: string | null): string {
+  const says = parts.flatMap((p) => (p.kind === 'say' ? [p] : []));
+  const lines = says.map((p, i) => `${i + 1}. ${SAY_INSTRUCTIONS[p.what]}${p.facts.length ? `\n   Facts: ${p.facts.join(' | ')}` : ''}`);
+  const later = parts.some((p) => p.kind === 'fixed') ? '\nAfter your text the code adds a fixed studio text or a numbered list; do not repeat it.' : '';
+  return `${customerName ? `Customer's name: ${customerName}\n` : ''}Say, in this order:\n${lines.join('\n')}${later}`;
+}
+
+/** "ראשון, שני 10:00-19:00; שישי 09:00-14:00", an artist's work hours for the `ask_slot` facts. */
+export function formatWorkHours(windows: readonly { dayOfWeek: number; startTime: string; endTime: string }[]): string | null {
+  if (!windows.length) return null;
+  const byHours = new Map<string, number[]>();
+  for (const w of windows) {
+    const key = `${w.startTime}-${w.endTime}`;
+    byHours.set(key, [...(byHours.get(key) ?? []), w.dayOfWeek]);
+  }
+  return [...byHours.entries()].map(([hours, days]) => `${days.map((d) => HEBREW_DAYS[d]).join(', ')} ${hours}`).join('; ');
+}

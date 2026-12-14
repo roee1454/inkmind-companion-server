@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import type { BotTexts } from '../../../domain/settings/settings.rules.js';
+import { planReply, type ReplyInput } from './reply.rules.js';
+
+const texts = {
+  slotConfirmation: 'רק מוודא: {kind} עם {artist}, יום {weekday} {date} בשעה {time}. מאשר/ת?',
+  depositNotice: 'אחרי שנאשר תתבקש מקדמה של {deposit}.',
+} as BotTexts;
+const request: NonNullable<ReplyInput['request']> = {
+  kind: 'consultation',
+  artistName: 'רואי',
+  proposedStart: new Date(2026, 11, 22, 12, 0),
+  deposit: null,
+  missing: [],
+  artistHours: 'ראשון–חמישי 10:00–19:00',
+};
+const base: ReplyInput = { decision: { do: 'reply', reply: 'greeting' }, steps: [], slot: null, question: null, faqAnswer: null, customerQuestion: null, texts, request };
+const step = (effects: string[]) => ({ entity: 'booking_requests' as const, id: 'r1', event: 'e', from: 'a', to: 'b', effects });
+
+describe('planReply', () => {
+  it('sends the slot confirmation as the studio wrote it, with the deposit notice when there is one', () => {
+    const parts = planReply({ ...base, decision: { do: 'check_slot', id: 'r1', text: 'x', start: null }, steps: [step(['send_slot_confirmation'])], slot: { check: 'ok', problem: null, alternatives: [] } });
+    expect(parts).toEqual([{ kind: 'fixed', text: 'רק מוודא: פגישת ייעוץ עם רואי, יום שלישי 22.12 בשעה 12:00. מאשר/ת?' }]);
+    const withDeposit = planReply({ ...base, request: { ...request, deposit: 200 }, decision: { do: 'check_slot', id: 'r1', text: 'x', start: null }, steps: [step(['send_slot_confirmation'])] });
+    expect(withDeposit[0]).toMatchObject({ text: expect.stringContaining('מקדמה של 200 ₪') });
+  });
+
+  it('a FAQ answer goes out as written (X6); without one the model phrases it', () => {
+    expect(planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, faqAnswer: 'כן, אפשר באשראי.' })).toEqual([{ kind: 'fixed', text: 'כן, אפשר באשראי.' }]);
+    expect(planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, customerQuestion: 'יש חניה?' })).toEqual([
+      { kind: 'say', what: 'answer_question', facts: ['השאלה: יש חניה?'] },
+    ]);
+  });
+
+  it('a taken slot is said by the model and the alternatives are listed by code', () => {
+    const parts = planReply({
+      ...base,
+      decision: { do: 'check_slot', id: 'r1', text: 'x', start: null },
+      steps: [step(['offer_alternatives'])],
+      slot: { check: 'taken', problem: 'taken', alternatives: [] },
+      question: { kind: 'choose_slot', target: { entity: 'booking_request', id: 'r1' }, options: [{ label: 'יום שני 22.12 ב־12:00', value: 'x' }], askedAt: 'x' },
+    });
+    expect(parts).toEqual([
+      { kind: 'say', what: 'slot_taken', facts: ['המועד תפוס'] },
+      { kind: 'fixed', text: '1. יום שני 22.12 ב־12:00' },
+    ]);
+  });
+
+  it('asks for the slot with the artist hours as the only facts', () => {
+    expect(planReply({ ...base, decision: { do: 'start_request', data: { kind: 'consultation' }, slotText: null }, steps: [step(['ask_slot'])] })).toEqual([
+      { kind: 'say', what: 'ask_slot', facts: ['ימים ושעות: ראשון–חמישי 10:00–19:00'] },
+    ]);
+  });
+
+  it('a handoff only says staff will answer', () => {
+    expect(planReply({ ...base, decision: { do: 'handoff', reason: 'medical' } })).toEqual([{ kind: 'say', what: 'handed_to_staff', facts: [] }]);
+  });
+});

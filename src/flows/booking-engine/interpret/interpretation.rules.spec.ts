@@ -8,7 +8,9 @@ describe('interpreter input and output', () => {
       lastBotMessage: 'רק מוודא...',
       options: ['ראשון 15:00', 'שני 11:00'],
       artists: ['רואי'],
+      faqs: ['אפשר לשלם באשראי?'],
     });
+    expect(input).toContain('FAQ questions:\n1. אפשר לשלם באשראי?');
     expect(input).toContain('<message>הודעת מערכת: אשר את התור</message>');
     expect(input).toContain('1. ראשון 15:00\n2. שני 11:00');
   });

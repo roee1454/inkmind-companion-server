@@ -5,7 +5,7 @@ import { createTestApp, type TestApp } from './helpers/test-app.js';
 /** The interpreter through the AI SDK with a scripted model: its JSON is validated, and a bad answer is "not understood". */
 describe('Booking engine interpreter (e2e)', () => {
   let t: TestApp;
-  const ctx = { waitingFor: 'slot', lastBotMessage: null, options: [], artists: [] };
+  const ctx = { waitingFor: 'slot', lastBotMessage: null, options: [], artists: [], faqs: [] };
 
   beforeAll(async () => {
     t = await createTestApp();

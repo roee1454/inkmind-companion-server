@@ -29,6 +29,9 @@ export interface TurnResult {
   slot: SlotCheck | null;
   /** What the bot now waits for; the responder ends its message with it. */
   question: BotQuestion | null;
+  /** The studio's own answer when the interpreter matched a FAQ entry; it goes out as written (X6). */
+  faqAnswer: string | null;
+  reading: Interpretation | null;
 }
 
 interface Ctx {
@@ -65,7 +68,7 @@ export class TurnService {
       where: { id: input.conversationId },
       select: { id: true, customerId: true, botQuestion: true },
     });
-    const [openRequest, appointmentRows, artists, settings, lastTurn] = await Promise.all([
+    const [openRequest, appointmentRows, artists, settings, lastTurn, faqs] = await Promise.all([
       this.requests.openFor(conversation.customerId),
       this.prisma.appointment.findMany({
         where: { customerId: conversation.customerId, status: { in: [...LIVE] }, startTime: { gte: now } },
@@ -75,6 +78,7 @@ export class TurnService {
       this.prisma.staff.findMany({ where: { active: true }, orderBy: { name: 'asc' }, select: { id: true, name: true } }),
       this.settings.get(),
       this.prisma.botTurn.findFirst({ where: { conversationId: input.conversationId }, orderBy: { createdAt: 'desc' }, select: { decision: true } }),
+      this.prisma.faq.findMany({ orderBy: { createdAt: 'asc' }, select: { question: true, answer: true } }),
     ]);
     const appointments = appointmentRows.map((a) => ({ id: a.id, state: appointmentMachineState(a), start: a.startTime }));
     const focus = pickFocus({ openRequest: openRequest && { id: openRequest.id, state: openRequest.state }, appointments });
@@ -87,6 +91,7 @@ export class TurnService {
           lastBotMessage: input.lastBotMessage,
           options: question?.options.map((o) => o.label) ?? [],
           artists: artists.map((a) => a.name),
+          faqs: faqs.map((f) => f.question),
         });
     const lastDecision = lastTurn?.decision as { do?: string; reply?: string } | null;
     const decision = decideTurn({
@@ -133,7 +138,8 @@ export class TurnService {
       });
       return { next, turnId };
     });
-    return { turnId: result.turnId, decision, steps, slot: ctx.slot, question: result.next };
+    const faqAnswer = reading?.faq ? (faqs[reading.faq - 1]?.answer ?? null) : null;
+    return { turnId: result.turnId, decision, steps, slot: ctx.slot, question: result.next, faqAnswer, reading };
   }
 
   /** Resolves the slot a decision names, and checks it against the calendar, outside the transaction. */

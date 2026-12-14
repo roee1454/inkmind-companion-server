@@ -9,6 +9,7 @@ import { WaitlistModule } from '../../domain/waitlist/waitlist.module.js';
 import { AnthropicModule } from '../../integrations/anthropic/anthropic.module.js';
 import { BookingEngineService } from './booking-engine.service.js';
 import { InterpreterService } from './interpret/interpreter.service.js';
+import { ResponderService } from './reply/responder.service.js';
 import { SlotService } from './slots/slot.service.js';
 import { TurnService } from './turn/turn.service.js';
 import { TimerScheduler } from './timers/scheduler.service.js';
@@ -27,7 +28,7 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
     SettingsModule,
     WaitlistModule,
   ],
-  providers: [BookingEngineService, InterpreterService, SlotService, TurnService, TimerScheduler, BookingTimerQueue, BookingTimerWorker],
-  exports: [BookingEngineService, InterpreterService, SlotService, TurnService],
+  providers: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, TimerScheduler, BookingTimerQueue, BookingTimerWorker],
+  exports: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService],
 })
 export class BookingEngineModule {}

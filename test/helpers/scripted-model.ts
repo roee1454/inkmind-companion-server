@@ -76,6 +76,19 @@ export class ScriptedModels {
       }),
     });
 
+  /** What the booking engine's phraser writes, one text per call, in order. */
+  phrasings: string[] = [];
+
+  phraser = (): LanguageModel =>
+    new MockLanguageModelV4({
+      doGenerate: async () => ({
+        content: [{ type: 'text' as const, text: this.phrasings.shift() ?? 'בסדר' }],
+        finishReason: { unified: 'stop' as const, raw: undefined },
+        usage: usage(),
+        warnings: [],
+      }),
+    });
+
   instance = (): LanguageModel => {
     if (!this.model) throw new Error('no model script set for this test');
     return this.model;
@@ -91,5 +104,6 @@ export class ScriptedModels {
     this.failWith = null;
     this.routerAnswer = 'complex';
     this.interpretations = [];
+    this.phrasings = [];
   }
 }
