@@ -11,8 +11,8 @@
 | תור | [02-appointment.md](02-appointment.md) | סוכם |
 | הצהרת בריאות | [03-health-form.md](03-health-form.md) | סוכם |
 | מקדמה | [04-deposit.md](04-deposit.md) | סוכם |
-| רשימת המתנה | [05-waitlist.md](05-waitlist.md) | בעבודה |
-| שליטה בשיחה (בוט או צוות) | [06-control.md](06-control.md) | טיוטה |
+| רשימת המתנה | [05-waitlist.md](05-waitlist.md) | סוכם |
+| שליטה בשיחה (בוט או צוות) | [06-control.md](06-control.md) | בעבודה |
 | תרחישי קבלה | [07-acceptance.md](07-acceptance.md) | טיוטה |
 
 "סוכם" פירושו שכל מצב נסגר עם רועי. "טיוטה" היא הצעה ראשונה שעוד לא עברה אפיון מצב אחרי מצב.
