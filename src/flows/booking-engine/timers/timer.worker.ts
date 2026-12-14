@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Worker, type Job } from 'bullmq';
 import type { Env } from '../../../platform/config/env.schema.js';
 import { BookingEngineService } from '../booking-engine.service.js';
+import { CustomerTeller } from '../reply/teller.service.js';
 import { BOOKING_TIMER_QUEUE, BookingTimerQueue } from './timer.queue.js';
 import type { TimerJob } from './timer.rules.js';
 
@@ -16,6 +17,7 @@ export class BookingTimerWorker implements OnApplicationBootstrap, OnModuleDestr
     private readonly config: ConfigService<Env, true>,
     private readonly queue: BookingTimerQueue,
     private readonly engine: BookingEngineService,
+    private readonly teller: CustomerTeller,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -34,7 +36,7 @@ export class BookingTimerWorker implements OnApplicationBootstrap, OnModuleDestr
   }
 
   async process(job: Pick<Job<TimerJob>, 'data'>): Promise<void> {
-    const outcome = await this.engine.fire(job.data);
+    const outcome = await this.engine.fire(job.data, new Date(), (steps) => this.teller.tell(steps, 'timer'));
     this.logger.log(`timer ${job.data.entity}:${job.data.id} ${job.data.event}: ${outcome}`);
   }
 }

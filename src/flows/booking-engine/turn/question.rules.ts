@@ -68,6 +68,8 @@ export function questionAfter(decision: TurnDecision, steps: readonly EngineStep
 
   // An answer, "ask again" or "no such artist" moves nothing: the customer still owes the same answer (R9, R24, R38).
   if (decision.do === 'reply' && steps.length === 0) return ctx.previous;
+  // A reminder or nudge leaves every entity where it was: the open question still stands.
+  if (decision.do === 'external' && steps.every((s) => s.from === s.to)) return ctx.previous;
 
   const effects = new Set(steps.filter((s) => s.entity === 'booking_requests').flatMap((s) => s.effects));
   if (effects.has('send_slot_confirmation')) return { ...base, kind: 'confirm_slot', target: onRequest, options: [] };

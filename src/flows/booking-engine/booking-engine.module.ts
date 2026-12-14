@@ -13,6 +13,7 @@ import { BookingEngineService } from './booking-engine.service.js';
 import { EngineTurnTrigger } from './inbound/engine-trigger.service.js';
 import { EngineTurnRunner } from './inbound/runner.service.js';
 import { InterpreterService } from './interpret/interpreter.service.js';
+import { CustomerTeller } from './reply/teller.service.js';
 import { ResponderService } from './reply/responder.service.js';
 import { SlotService } from './slots/slot.service.js';
 import { BotCardsController } from './staff/cards.controller.js';
@@ -38,7 +39,7 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
     WaitlistModule,
     WhatsAppModule,
   ],
-  providers: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, EngineTurnRunner, EngineTurnTrigger, BotCardsService, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker],
+  providers: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, CustomerTeller, EngineTurnRunner, EngineTurnTrigger, BotCardsService, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker],
   exports: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, EngineTurnRunner],
 })
 export class BookingEngineModule {}

@@ -1,4 +1,7 @@
 import { SettingsService } from '../src/domain/settings/settings.service.js';
+import { BookingEngineService } from '../src/flows/booking-engine/booking-engine.service.js';
+import { CustomerTeller } from '../src/flows/booking-engine/reply/teller.service.js';
+import type { TimerJob } from '../src/flows/booking-engine/timers/timer.rules.js';
 import { customer, dm, engineStudio } from './helpers/acceptance.js';
 import { inDays } from './helpers/dates.js';
 import { makeAppointment } from './helpers/factories.js';
@@ -22,6 +25,10 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
   });
   afterAll(() => t.close());
 
+  /** Fires a timer as the worker does, at `at` (just after it is due by default), and tells the customer. */
+  const fire = (job: TimerJob, at = new Date(new Date(job.at).getTime() + 60_000)) =>
+    t.app.get(BookingEngineService).fire(job, at, (steps) => t.app.get(CustomerTeller).tell(steps, 'timer'));
+  const sent = () => t.whatsapp.sentText.map((m) => m.body);
   const conversationOf = (id: string) => t.prisma.conversation.findUniqueOrThrow({ where: { id } });
 
   /** A customer who booked a consultation ten days ahead through the bot: the appointment is held. */
@@ -84,10 +91,62 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
     });
 
     it.todo('A2: held, form not signed, a question that is not in the FAQ: "sign the form to go on" with the link (the gate)');
-    it.todo('A3, A4: hold reminders at 12 and 20 hours, and the expiry message (timer messages to the customer are not sent yet)');
+    it('A3: two hold reminders say what is missing, with the hours left', async () => {
+      await held();
+      const reminders = t.bookingTimers.of('hold_reminder_due');
+      expect(reminders).toHaveLength(2);
+      const before = sent().length;
+      expect(await fire(reminders[0]!)).toBe('fired');
+      const text = sent()[before]!;
+      expect(text).toContain('עדיין משוריין');
+      expect(text).toMatch(/בעוד \d+ שעות/);
+      expect(text).toContain('https://forms.example.com/health?token=');
+    });
+
+    it('A4: an expired hold frees the slot and says so, with an offer to book again', async () => {
+      const { appointment } = await held();
+      const [expiry] = t.bookingTimers.of('hold_timer_due');
+      expect(await fire(expiry!)).toBe('fired');
+      expect((await t.prisma.appointment.findUniqueOrThrow({ where: { id: appointment.id } })).cancelledBy).toBe('hold_expired');
+      expect(sent().at(-1)).toContain('שוחרר');
+    });
+
+    it('C6: a reminder goes out while staff control the conversation, and nothing is phrased', async () => {
+      const c = await held();
+      await t.prisma.conversation.update({ where: { id: c.conversation.id }, data: { control: 'staff' } });
+      const before = sent().length;
+      await fire(t.bookingTimers.of('hold_reminder_due')[0]!);
+      expect(sent()).toHaveLength(before + 1);
+    });
+
+    it('R49: a quiet customer gets one nudge, and the open question still stands', async () => {
+      const c = await customer(t);
+      await c.says('רוצה לקבוע', { intent: 'book' });
+      const [nudge] = t.bookingTimers.of('nudge_due');
+      t.models.phrasings.push('רק מזכיר: נשמח להמשיך לקבוע. ייעוץ או קעקוע?');
+      const before = sent().length;
+      expect(await fire(nudge!, new Date(Date.now() + 30 * 3_600_000))).toBe('fired');
+      expect(sent()[before]).toContain('רק מזכיר');
+      expect((await c.question())!.kind).toBe('choose_kind');
+    });
     it.todo('A8, A15, A16: moving a held or confirmed appointment carries the form and the deposit to the new request');
-    it.todo('A9: one fixed text with all the details, the address and the instructions when confirmed');
-    it.todo('A10, A11: reminders 3 days and one day before at 10:00');
+    it.todo('A9: the confirmed text also carries the address and the instructions');
+    it('A10: a confirmed appointment gets its reminder as the studio text', async () => {
+      await t.app.get(SettingsService).update({ depositConsultation: null });
+      const c = await customer(t);
+      await t.prisma.customer.update({ where: { id: c.customer.id }, data: { healthDeclarationSigned: true, healthDeclarationDate: new Date() } });
+      const d = inDays(10);
+      const words = `${dm(d)} בשעה 10:00`;
+      await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
+      await c.says(words, { intent: 'propose_slot', slotText: words });
+      const { reply } = await c.says('כן');
+      expect(reply).toContain('התור נקבע');
+      const [reminder] = t.bookingTimers.of('reminder_due');
+      await fire(reminder!);
+      expect(sent().at(-1)).toContain('תזכורת: נתראה');
+    });
+
+    it.todo('A10, A11: two reminders, 3 days and one day before at 10:00 (one reminder is set today)');
     it.todo('A12: "I can\'t make it" asks: cancel or move?');
     it.todo('A19: in a joint booking only the one who cancels is cancelled');
     it.todo('A20: the studio cancels: apology and slots; asking to cancel then goes to staff');
@@ -159,7 +218,6 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
 
     it.todo('C3: hours of staff silence: a push to staff, never back to the bot by itself');
     it.todo('C5: given back with everything answered, the bot stays silent');
-    it.todo('C6: reminders go out while staff control the conversation');
     it.todo('C8: at supervised, a fixed studio text (booking confirmed) goes out by itself');
     it.todo('C11: paused until 20.12: no messages or reminders until then');
   });

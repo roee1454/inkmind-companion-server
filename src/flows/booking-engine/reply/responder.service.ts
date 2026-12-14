@@ -1,3 +1,4 @@
+import { TimerScheduler } from '../timers/scheduler.service.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { generateText } from 'ai';
 import { bookingEstimateSchema, bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
@@ -13,6 +14,8 @@ import { buildPhraserInput, formatWorkHours, PHRASER_SYSTEM_PROMPT } from './phr
 import { planReply, type ReplyInput } from './reply.rules.js';
 
 const PHRASER_TIMEOUT_MS = 10_000;
+/** Appointment effects that send the customer a studio text. */
+const APPOINTMENT_NOTICES = new Set(['send_booking_confirmed', 'send_hold_reminder', 'send_hold_expired', 'send_reminder']);
 const MISSING_LABEL = { description: 'תיאור', placement: 'מיקום בגוף', size: 'גודל משוער' } as const;
 
 export interface ComposedReply {
@@ -31,14 +34,16 @@ export class ResponderService {
     private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
     private readonly models: ModelProvider,
+    private readonly timers: TimerScheduler,
   ) {}
 
   async compose(
     turn: Pick<TurnResult, 'decision' | 'steps' | 'slot' | 'question' | 'faqAnswer' | 'reading'>,
     customerName: string | null,
+    opts: { fixedOnly?: boolean } = {},
   ): Promise<ComposedReply> {
     const settings = await this.settings.get();
-    const parts = planReply({
+    const planned = planReply({
       decision: turn.decision,
       steps: turn.steps,
       slot: turn.slot,
@@ -47,8 +52,10 @@ export class ResponderService {
       customerQuestion: turn.reading?.question ?? null,
       texts: botTextsSchema.parse(settings.botTexts),
       request: await this.requestFacts(turn, settings),
-      appointment: await this.heldAppointment(turn, settings),
+      appointment: await this.turnAppointment(turn, settings),
     });
+    // With staff in control only studio texts go out; nothing is phrased in the bot's own words.
+    const parts = opts.fixedOnly ? planned.filter((p) => p.kind === 'fixed') : planned;
     if (!parts.length) return { text: null, needsStaff: false };
 
     const fixed = parts.flatMap((p) => (p.kind === 'fixed' ? [p.text] : []));
@@ -103,14 +110,15 @@ export class ResponderService {
     };
   }
 
-  /** The appointment a request became in this turn, with what the customer must do to keep it. */
-  private async heldAppointment(turn: Pick<TurnResult, 'steps'>, settings: Awaited<ReturnType<SettingsService['get']>>): Promise<ReplyInput['appointment']> {
-    const created = turn.steps.find((s) => s.entity === 'appointments' && s.event === 'created');
-    if (!created) return null;
-    const a = await this.prisma.appointment.findUniqueOrThrow({ where: { id: created.id }, include: { staff: { select: { name: true } } } });
-    const [form, deposit] = await Promise.all([
+  /** The appointment this turn created or has something to tell about, with what the customer must do to keep it. */
+  private async turnAppointment(turn: Pick<TurnResult, 'steps'>, settings: Awaited<ReturnType<SettingsService['get']>>): Promise<ReplyInput['appointment']> {
+    const step = turn.steps.find((s) => s.entity === 'appointments' && (s.event === 'created' || s.effects.some((e) => APPOINTMENT_NOTICES.has(e))));
+    if (!step) return null;
+    const a = await this.prisma.appointment.findUniqueOrThrow({ where: { id: step.id }, include: { staff: { select: { name: true } } } });
+    const [form, deposit, deadline] = await Promise.all([
       this.prisma.healthForm.findFirst({ where: { appointmentId: a.id, state: 'sent' }, select: { token: true } }),
       this.prisma.deposit.findUnique({ where: { appointmentId: a.id }, select: { amount: true, state: true } }),
+      step.effects.includes('send_hold_reminder') ? this.timers.holdDeadline(a.id) : null,
     ]);
     return {
       kind: a.kind,
@@ -119,6 +127,7 @@ export class ResponderService {
       formLink: form ? healthFormLink(settings.healthDeclarationFormUrl, form.token) : null,
       deposit: deposit?.state === 'required' ? deposit.amount : null,
       paymentInstructions: settings.paymentInstructions,
+      hoursLeft: deadline ? Math.max(1, Math.round((deadline.getTime() - Date.now()) / 3_600_000)) : null,
     };
   }
 }

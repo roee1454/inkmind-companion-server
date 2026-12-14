@@ -1,15 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
-import { BotQuestionService } from '../../../domain/conversations/bot-question/bot-question.service.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
-import { CustomerMessenger } from '../../../domain/whatsapp/customer-messenger.service.js';
 import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
 import { domainError } from '../../../platform/common/errors/domain-error.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
 import type { EngineStep } from '../booking-engine.rules.js';
 import { BookingEngineService } from '../booking-engine.service.js';
-import { ResponderService } from '../reply/responder.service.js';
-import { questionAfter } from '../turn/question.rules.js';
+import { CustomerTeller } from '../reply/teller.service.js';
 import { requestFacts } from '../turn/request.rules.js';
 import { type CardAction, CARD_ACTIONS, type CardKind, rejectionText } from './cards.rules.js';
 import type { BotCardDto, BotCardsDtoShape } from './cards.dto.js';
@@ -23,9 +20,7 @@ export class BotCardsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly engine: BookingEngineService,
-    private readonly responder: ResponderService,
-    private readonly messenger: CustomerMessenger,
-    private readonly questions: BotQuestionService,
+    private readonly teller: CustomerTeller,
     private readonly settings: SettingsService,
   ) {}
 
@@ -112,7 +107,7 @@ export class BotCardsService {
       if (!moved) throw domainError('bot_card_not_open');
       return customer;
     });
-    await this.tellCustomer(customerId, steps);
+    await this.teller.tell(steps, 'staff', customerId);
   }
 
   private async dispatch(tx: Tx, steps: EngineStep[], kind: CardKind, id: string, a: CardAction, staff: AuthUser): Promise<string> {
@@ -172,14 +167,5 @@ export class BotCardsService {
   }
 
   /** Says what the decision changed for the customer, and stores what the bot now waits for. */
-  private async tellCustomer(customerId: string, steps: EngineStep[]): Promise<void> {
-    const conversation = await this.prisma.conversation.findUnique({ where: { customerId }, include: { customer: true } });
-    if (!conversation) return;
-    const requestId = steps.find((s) => s.entity === 'booking_requests')?.id ?? null;
-    const artists = await this.prisma.staff.findMany({ where: { active: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, portfolioUrl: true } });
-    const question = questionAfter({ do: 'external' }, steps, { requestId, artists, offeredSlots: [], targets: [], askedAt: new Date().toISOString(), previous: null });
-    const reply = await this.responder.compose({ decision: { do: 'external' }, steps, slot: null, question, faqAnswer: null, reading: null }, conversation.customer.name || null);
-    await this.prisma.$transaction((tx) => this.questions.set(tx, conversation.id, question));
-    if (reply.text) await this.messenger.sendText(conversation, reply.text, { senderType: 'ai_bot' });
-  }
+
 }

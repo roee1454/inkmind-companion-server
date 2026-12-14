@@ -1,0 +1,68 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { BotQuestionService } from '../../../domain/conversations/bot-question/bot-question.service.js';
+import { readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
+import { SettingsService } from '../../../domain/settings/settings.service.js';
+import { CustomerMessenger } from '../../../domain/whatsapp/customer-messenger.service.js';
+import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import type { EngineStep } from '../booking-engine.rules.js';
+import { questionAfter } from '../turn/question.rules.js';
+import { ResponderService } from './responder.service.js';
+
+/**
+ * Tells the customer what a move they did not make means for them: a staff decision on a card, or a timer
+ * (reminders, a nudge, an expired hold). A staff decision is always said. A timer is said unless the bot
+ * is off or the conversation is paused or blocked; while staff control the conversation only studio texts
+ * go out (C6), never a phrased one.
+ */
+@Injectable()
+export class CustomerTeller {
+  private readonly logger = new Logger(CustomerTeller.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: SettingsService,
+    private readonly responder: ResponderService,
+    private readonly messenger: CustomerMessenger,
+    private readonly questions: BotQuestionService,
+  ) {}
+
+  async tell(steps: readonly EngineStep[], by: 'staff' | 'timer', customer?: string): Promise<void> {
+    const customerId = customer ?? (await this.customerOf(steps));
+    if (!customerId) return;
+    const conversation = await this.prisma.conversation.findUnique({ where: { customerId }, include: { customer: true } });
+    if (!conversation) return;
+    const settings = await this.settings.get();
+    const level = conversation.botLevelOverride ?? settings.botLevel;
+    if (by === 'timer' && (level === 'off' || conversation.control === 'paused' || conversation.control === 'blocked')) return;
+
+    const requestId = steps.find((s) => s.entity === 'booking_requests')?.id ?? null;
+    const artists = await this.prisma.staff.findMany({ where: { active: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, portfolioUrl: true } });
+    const question = questionAfter({ do: 'external' }, steps, {
+      requestId,
+      artists,
+      offeredSlots: [],
+      targets: [],
+      askedAt: new Date().toISOString(),
+      previous: readBotQuestion(conversation.botQuestion),
+    });
+    const turn = { decision: { do: 'external' as const }, steps: [...steps], slot: null, question, faqAnswer: null, reading: null };
+    const reply = await this.responder.compose(turn, conversation.customer.name || null, { fixedOnly: by === 'timer' && conversation.control !== 'bot' });
+    await this.prisma.$transaction((tx) => this.questions.set(tx, conversation.id, question));
+    if (!reply.text) return;
+    try {
+      await this.messenger.sendText(conversation, reply.text, { senderType: 'ai_bot' });
+    } catch (error) {
+      // A timer message can fall outside WhatsApp's 24-hour window; the move itself stands.
+      if (by === 'staff') throw error;
+      this.logger.warn(`conv=${conversation.id} timer message not sent: ${String(error)}`);
+    }
+  }
+
+  private async customerOf(steps: readonly EngineStep[]): Promise<string | null> {
+    for (const s of steps) {
+      if (s.entity === 'booking_requests') return (await this.prisma.bookingRequest.findUnique({ where: { id: s.id }, select: { customerId: true } }))?.customerId ?? null;
+      if (s.entity === 'appointments') return (await this.prisma.appointment.findUnique({ where: { id: s.id }, select: { customerId: true } }))?.customerId ?? null;
+    }
+    return null;
+  }
+}

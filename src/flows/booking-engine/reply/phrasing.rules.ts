@@ -35,6 +35,7 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   handed_to_staff: 'Say someone from the team will answer them here shortly.',
   send_estimate: 'Give the artist\'s estimate (a price range, not a final price, and the duration), then ask when suits them.',
   consultation_needed: 'Say the artist would like to meet for a consultation first, and ask when suits them.',
+  nudge: 'Gently remind them the bot is waiting for their answer to continue the booking, with no pressure.',
   artist_declined: 'Say politely that this artist will not take this piece, and offer to choose another artist from the list below.',
 };
 

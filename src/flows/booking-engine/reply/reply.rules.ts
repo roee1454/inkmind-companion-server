@@ -41,7 +41,8 @@ export type SayWhat =
   | 'handed_to_staff'
   | 'send_estimate'
   | 'consultation_needed'
-  | 'artist_declined';
+  | 'artist_declined'
+  | 'nudge';
 
 export type ReplyPart = { kind: 'fixed'; text: string } | { kind: 'say'; what: SayWhat; facts: string[] };
 
@@ -78,6 +79,8 @@ export interface ReplyInput {
     /** The deposit to pay now (no form pending), in shekels. */
     deposit: number | null;
     paymentInstructions: string | null;
+    /** For a hold reminder: whole hours until the hold ends. */
+    hoursLeft: number | null;
   } | null;
 }
 
@@ -140,11 +143,17 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (d.do === 'appointment_event' && effects.has('hand_to_staff')) say('cancel_needs_staff');
   if (effects.has('open_reschedule_request') || effects.has('carry_requirements_to_request')) say('reschedule_opened');
   if (d.do === 'start_request' && input.question?.kind === 'choose_kind') say('ask_kind');
+  if (effects.has('send_nudge')) say('nudge');
   const a = input.appointment;
-  if (a && effects.has('send_booking_confirmed')) fixed(fillText(input.texts.bookingConfirmed, appointmentVars(a)));
-  else if (a && a.formLink) fixed(fillText(input.texts.healthFormRequest, { ...appointmentVars(a), link: a.formLink }));
-  else if (a && a.deposit !== null)
-    fixed(fillText(input.texts.paymentDetails, { ...appointmentVars(a), paymentInstructions: a.paymentInstructions ?? '' }));
+  if (a && effects.has('send_hold_expired')) fixed(fillText(input.texts.holdExpired, appointmentVars(a)));
+  else if (a && effects.has('send_booking_confirmed')) fixed(fillText(input.texts.bookingConfirmed, appointmentVars(a)));
+  else if (a && effects.has('send_reminder')) fixed(fillText(input.texts.appointmentReminder, appointmentVars(a)));
+  else if (a) {
+    // A hold reminder says what is still missing (A3): the form first, then the deposit.
+    if (effects.has('send_hold_reminder')) fixed(fillText(input.texts.holdReminder, { ...appointmentVars(a), hoursLeft: String(a.hoursLeft ?? '') }));
+    if (a.formLink) fixed(fillText(input.texts.healthFormRequest, { ...appointmentVars(a), link: a.formLink }));
+    else if (a.deposit !== null) fixed(fillText(input.texts.paymentDetails, { ...appointmentVars(a), paymentInstructions: a.paymentInstructions ?? '' }));
+  }
 
   const list = renderOptions(input.question);
   if (list) fixed(list);

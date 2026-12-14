@@ -113,7 +113,8 @@ export class BookingEngineService {
    * Fires a timer: nothing when its target moved on since it was set, a later time when it is not due
    * yet (the customer wrote, the hold was paused, the bot is outside its hours), else its event.
    */
-  async fire(job: TimerJob, now = new Date()): Promise<'stale' | 'rescheduled' | 'fired'> {
+  /** Fires a timer when its entity is still where it was set; `then` gets the steps after commit (to tell the customer). */
+  async fire(job: TimerJob, now = new Date(), then?: (steps: EngineStep[]) => Promise<void>): Promise<'stale' | 'rescheduled' | 'fired'> {
     const current = await this.timers.current(job.entity, job.id);
     if (!current || current.state !== job.state || current.version !== job.version) return 'stale';
     const later = await this.timers.postponed(job, now);
@@ -121,7 +122,8 @@ export class BookingEngineService {
       await this.timers.set({ entity: job.entity, id: job.id, event: job.event, state: job.state, at: later.at }, now, later.scheduledAt);
       return 'rescheduled';
     }
-    await this.run((tx, steps) => this.timer(tx, steps, job));
+    const { steps } = await this.run((tx, steps) => this.timer(tx, steps, job));
+    if (then && steps.some((s) => s.from !== s.to || s.effects.length)) await then(steps);
     return 'fired';
   }
 
