@@ -599,6 +599,18 @@ await this.tokens.revokeAllForStaff(id);
 
 **Status:** approved (owner, 2026-12-13).
 
+## BC-043: Studio cancellations and messages after the appointment, in the new engine
+
+**Problem.** With the new engine on, a cancellation staff make in the app tells the customer nothing, although docs/bot-spec/02 asks for an apology with other times (A20). The messages after an appointment still come from the old lifecycle, which reads the old `Conversation.state` (deleted at the cutover) and differs from the spec: the review request goes three hours after the project ends instead of three days (A23), and the end of healing sends a "how is it healing" check instead of offering the next session (A24, A25).
+
+**Proposed.**
+- A new studio text, `studioCancelled` in `botTexts` (editable in "בוט לקוחות", with a default), with the date, time and artist. When staff cancel in the app, the customer gets it with the nearest free slots of the same artist, and a request opens at choosing the slot. A customer who then asks to cancel goes to staff (A20). The deposit stays with staff (settlement card, as now).
+- The engine sets timers when an appointment is completed: a session that completed its project, a review request after three days (the existing review or 1-10 texts); a session that did not, an offer to book the next session at the end of `healingPeriodDays` unless one is already booked (A24, A25); a consultation, nothing (A22). The old lifecycle feedback and healing check stand down when `botEngine = machines`.
+
+**Touches.** `domain/settings` (bot texts schema and default; the customer-bot settings DTO, so `openapi.json`), `flows/booking-engine` (`staff/app-moves.service.ts`, timers, reply), `flows/lifecycle` (stands down).
+
+**Status:** proposed.
+
 ## BC-042: The waitlist in the new engine
 
 **Problem.** The engine had the waitlist machine but nothing used it: a customer whose slot was taken could not wait for it, a freed slot was offered to no one, and staff could not see who waits (BUG-16, W11). The entry had no field for the slot waited for.
@@ -609,7 +621,7 @@ await this.tokens.revokeAllForStaff(id);
 - A slot freed by the engine (cancel, expired hold, move) is offered to the first entry in line it fits, never back to whoever freed it and never twice to the same entry; it is blocked for other customers for the offer time (setting, default two hours in bot hours) (W3). Yes with an appointment moves it there with its form and deposit (a held appointment can now be replaced too) (W4); yes without one opens a request at confirming the slot, staff approval as usual (W5). No leaves the list and passes the slot on (W6); no answer passes it on and keeps the entry waiting, and a second lapse removes it with a message (W7, W8). An entry ends with a message when its wanted slot passes or after the expiry days (setting, default 30) (W10). Offers, removals and endings go to that customer only, after the commit.
 - `GET /v1/waitlist`: live entries in line order with the place, artist, wanted slot or window, the appointment they would move and the slot offered now (W11).
 
-**Touches.** `prisma/schema/appointments.prisma`, `domain/waitlist` (rules, service, controller, DTO), `domain/appointments/machine` (held `replacement_confirmed`), `domain/booking-requests` (`startAtSlot`, `startReplacement` at a slot), `domain/conversations/bot-question` (`waitlist_offer`, `wanted`), `flows/booking-engine` (`waitlist/`, turn, reply, slots, timers). Freed slots from staff actions outside the engine are not offered yet.
+**Touches.** `prisma/schema/appointments.prisma`, `domain/waitlist` (rules, service, controller, DTO), `domain/appointments/machine` (held `replacement_confirmed`), `domain/booking-requests` (`startAtSlot`, `startReplacement` at a slot), `domain/conversations/bot-question` (`waitlist_offer`, `wanted`), `flows/booking-engine` (`waitlist/`, turn, reply, slots, timers). A slot staff free by cancelling in the app is offered too (`staff/app-moves.service.ts`, a6e0826).
 
 **Status:** approved (owner, 2026-12-14).
 
