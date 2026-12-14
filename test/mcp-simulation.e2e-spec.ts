@@ -48,7 +48,24 @@ describe('MCP simulation tools (e2e)', () => {
         'simulate_customer_message',
         'get_simulated_conversation',
         'simulate_staff_confirm_booking',
+        'simulate_staff_cards',
+        'simulate_staff_card_action',
+        'simulate_health_form_filed',
+        'simulate_add_artist',
       ]),
     );
+  });
+
+  it('the staff side over HTTP with the token: an artist is added, the cards are listed', async () => {
+    const token = { 'x-simulation-token': 'x'.repeat(40) };
+    const added = await t
+      .http()
+      .post('/v1/simulation/staff/artists')
+      .set(token)
+      .send({ name: 'מאיה בדיקה', workHours: [{ dayOfWeek: 0, startTime: '10:00', endTime: '18:00' }], portfolioUrl: 'https://example.com/maya' })
+      .expect(200);
+    expect(added.body).toMatchObject({ name: 'מאיה בדיקה', portfolioUrl: 'https://example.com/maya', active: true });
+    expect((await t.http().get('/v1/simulation/staff/cards').set(token).expect(200)).body).toEqual({ cards: [] });
+    await t.http().get('/v1/simulation/staff/cards').expect(401);
   });
 });

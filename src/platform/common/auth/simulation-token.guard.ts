@@ -7,8 +7,8 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
-import { domainError } from '../../../platform/common/errors/domain-error.js';
-import type { Env } from '../../../platform/config/env.schema.js';
+import { domainError } from '../errors/domain-error.js';
+import type { Env } from '../../config/env.schema.js';
 
 /** `/simulation` exists only where `SIMULATION_TOKEN` is set (404 elsewhere), and then only for a caller who sends it. */
 @Injectable()

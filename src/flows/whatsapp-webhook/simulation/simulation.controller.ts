@@ -12,7 +12,7 @@ import { SkipThrottle } from '@nestjs/throttler';
 import { Public } from '../../../platform/common/auth/public.decorator.js';
 import { SimulatedMessageDto } from './simulation.dto.js';
 import { SimulationService } from './simulation.service.js';
-import { SimulationTokenGuard } from './simulation-token.guard.js';
+import { SimulationTokenGuard } from '../../../platform/common/auth/simulation-token.guard.js';
 
 /**
  * Test customers for the bot: a message from a `+999…` number goes through the same path as Meta's webhook, and

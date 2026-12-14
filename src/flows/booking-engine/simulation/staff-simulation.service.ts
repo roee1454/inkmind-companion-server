@@ -46,6 +46,13 @@ export class StaffSimulation {
     return this.staff.update(staff.id, { workHours: input.workHours, ...(input.portfolioUrl ? { portfolioUrl: input.portfolioUrl } : {}) }, actor);
   }
 
+  /** The studio's first owner: who staff actions over HTTP are done as. */
+  async owner(): Promise<AuthUser> {
+    const o = await this.prisma.staff.findFirst({ where: { role: 'owner', active: true }, orderBy: { createdAt: 'asc' } });
+    if (!o) throw domainError('unauthorized');
+    return { id: o.id, role: o.role, name: o.name, email: o.email };
+  }
+
   private async customer(raw: string) {
     if (!isSimulatedPhone(raw)) throw domainError('invalid_phone', 'המספר חייב להיות מספר סימולציה: +999 ואחריו 6 עד 10 ספרות.');
     const phone = raw.trim().startsWith('+') ? raw.trim() : `+${raw.trim()}`;

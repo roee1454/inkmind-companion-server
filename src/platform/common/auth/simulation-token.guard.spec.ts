@@ -1,6 +1,6 @@
 import type { ConfigService } from '@nestjs/config';
 import type { ExecutionContext } from '@nestjs/common';
-import type { Env } from '../../../platform/config/env.schema.js';
+import type { Env } from '../../config/env.schema.js';
 import { SimulationTokenGuard } from './simulation-token.guard.js';
 
 const TOKEN = 'a'.repeat(40);

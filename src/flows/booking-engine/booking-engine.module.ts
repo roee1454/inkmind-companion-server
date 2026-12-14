@@ -4,6 +4,8 @@ import { StaffAppMovesListener } from './staff/app-moves.service.js';
 import { WaitlistTurns } from './waitlist/turns.service.js';
 import { WaitlistOffers } from './waitlist/offers.service.js';
 import { Module } from '@nestjs/common';
+import { SimulationTokenGuard } from '../../platform/common/auth/simulation-token.guard.js';
+import { StaffSimulationController } from './simulation/staff-simulation.controller.js';
 import { StaffSimulation } from './simulation/staff-simulation.service.js';
 import { StaffSimulationTools } from './simulation/staff-simulation.tools.js';
 import { AppointmentsModule } from '../../domain/appointments/appointments.module.js';
@@ -34,7 +36,7 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
 
 /** The new bot engine of docs/bot-spec. Runs only where `Settings.botEngine` is `machines`. */
 @Module({
-  controllers: [BotCardsController],
+  controllers: [BotCardsController, StaffSimulationController],
   imports: [
     AnthropicModule,
     AppointmentsModule,
@@ -48,7 +50,7 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
     WaitlistModule,
     WhatsAppModule,
   ],
-  providers: [HealthFormListener, SlotTakenListener, StaffAppMovesListener, BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, EngineTurnRunner, EngineTurnTrigger, BotCardsService, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker, StaffSimulation, StaffSimulationTools],
+  providers: [HealthFormListener, SlotTakenListener, StaffAppMovesListener, BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, EngineTurnRunner, EngineTurnTrigger, BotCardsService, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker, StaffSimulation, StaffSimulationTools, SimulationTokenGuard],
   exports: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, EngineTurnRunner],
 })
 export class BookingEngineModule {}
