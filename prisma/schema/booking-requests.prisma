@@ -1,0 +1,50 @@
+// Booking requests: what the bot collects before a slot is held (docs/bot-spec/01-booking-request.md).
+
+enum BookingRequestState {
+  choosing_kind
+  choosing_artist
+  collecting_details
+  awaiting_estimate
+  choosing_slot
+  confirming_slot
+  awaiting_staff
+  approved
+  cancelled
+  abandoned
+}
+
+/// A customer's way to a held appointment. No money here, so it can change or be dropped freely;
+/// on approval it becomes an appointment (`appointmentId`). One open request per customer
+/// (partial unique index in the migration).
+model BookingRequest {
+  id                   String              @id @default(cuid(2))
+  customerId           String
+  conversationId       String?
+  state                BookingRequestState @default(choosing_kind)
+  kind                 AppointmentKind?
+  /// Null with `anyArtist` means the customer has no preference.
+  staffId              String?
+  anyArtist            Boolean             @default(false)
+  /// Read and written through `bookingRequestDetailsSchema`: description, placement, size, references.
+  details              Json?
+  /// The artist's estimate, read and written through `bookingEstimateSchema`.
+  estimate             Json?
+  proposedStart        DateTime?           @db.Timestamptz
+  /// Staff are deciding on the proposed slot: other customers are not offered it.
+  softHold             Boolean             @default(false)
+  staffRejectionReason String?
+  appointmentId        String?             @unique
+  lastCustomerAt       DateTime?           @db.Timestamptz
+  version              Int                 @default(0)
+  createdAt            DateTime            @default(now()) @db.Timestamptz
+  updatedAt            DateTime            @updatedAt @db.Timestamptz
+
+  customer     Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  staff        Staff?        @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  appointment  Appointment?  @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+
+  @@index([customerId, state])
+  @@index([state, proposedStart])
+  @@map("booking_requests")
+}

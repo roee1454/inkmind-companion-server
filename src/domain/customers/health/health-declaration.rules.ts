@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { CustomerSource } from '../intake/source.rules.js';
 
 /** What a submitted health declaration says about the customer, as the form gave it. */
@@ -47,3 +48,7 @@ export function isHealthDeclarationValid(
   const maxAgeMs = validityMonths * 30 * 24 * 60 * 60 * 1000;
   return ageMs <= maxAgeMs;
 }
+
+/** `HealthForm.answers`: question key to answer, as the form submits them. */
+export const healthFormAnswersSchema = z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]));
+export type HealthFormAnswers = z.infer<typeof healthFormAnswersSchema>;

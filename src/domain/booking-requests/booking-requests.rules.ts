@@ -1,0 +1,31 @@
+import { z } from 'zod';
+
+// The JSON columns of `booking_requests` (docs/bot-spec/01-booking-request.md, states 3 and 4).
+
+export const bookingRequestDetailsSchema = z.object({
+  description: z.string().min(1).optional(),
+  placement: z.string().min(1).optional(),
+  /** Centimetres, or the customer's word for it. */
+  size: z.union([z.number().positive(), z.enum(['small', 'medium', 'large'])]).optional(),
+  /** Storage keys of inspiration images. */
+  references: z.array(z.string()).default([]),
+  /** The one follow-up question about vague details was asked. */
+  followUpAsked: z.boolean().default(false),
+});
+export type BookingRequestDetails = z.infer<typeof bookingRequestDetailsSchema>;
+
+export const bookingEstimateSchema = z
+  .object({
+    priceMin: z.number().int().nonnegative(),
+    priceMax: z.number().int().nonnegative(),
+    durationMinutes: z.number().int().positive(),
+    /** Sessions the artist expects; the bot books only the first. */
+    sessions: z.number().int().positive().default(1),
+  })
+  .refine((e) => e.priceMax >= e.priceMin, { message: 'priceMax below priceMin' });
+export type BookingEstimate = z.infer<typeof bookingEstimateSchema>;
+
+/** Description, placement and size are required before the artist is asked for an estimate. */
+export function detailsComplete(d: BookingRequestDetails): boolean {
+  return Boolean(d.description && d.placement && d.size !== undefined);
+}

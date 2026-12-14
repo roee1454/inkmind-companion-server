@@ -16,7 +16,8 @@ export const DOMAIN_TIERS = {
   customers: 5,
   payments: 5,
   appointments: 6,
-  views: 7,
+  'booking-requests': 7,
+  views: 8,
 };
 
 /** `domain/<m>`, `flows/<m>`, `platform/<part>`, `integrations/<m>` or `bootstrap` (app.module.ts, main.ts, app.setup.ts, openapi/). */

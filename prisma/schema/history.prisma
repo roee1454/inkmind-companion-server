@@ -5,6 +5,10 @@ enum StateEntity {
   projects
   conversations
   payments
+  booking_requests
+  health_forms
+  deposits
+  waitlist
 }
 
 enum TransitionOutcome {

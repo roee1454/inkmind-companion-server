@@ -45,8 +45,9 @@ model Staff {
   sentMessages          Message[]
   verifiedPayments      Payment[]
   preferredWaitlist     WaitlistEntry[]
-  timeBlocks            TimeBlock[]          @relation("StaffTimeBlocks")
-  createdTimeBlocks     TimeBlock[]          @relation("TimeBlockCreator")
+  bookingRequests       BookingRequest[]
+  timeBlocks            TimeBlock[]       @relation("StaffTimeBlocks")
+  createdTimeBlocks     TimeBlock[]       @relation("TimeBlockCreator")
   deletionLogs          DeletionLog[]
 
   @@map("staff")

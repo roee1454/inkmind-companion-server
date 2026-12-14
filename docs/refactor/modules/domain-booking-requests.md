@@ -1,0 +1,18 @@
+# booking-requests (domain, T7)
+
+> A customer's way to a held appointment: kind, artist, details and slot (docs/bot-spec/01-booking-request.md). New with the bot engine of docs/bot-spec (BC-032).
+
+**Owns:** `BookingRequest`
+
+## Layout
+
+- `booking-requests.module.ts`
+- `booking-requests.service.ts`: the only writer of `booking_requests`
+- `booking-requests.rules.ts`: the Zod schemas of the JSON columns (`details`, `estimate`) and `detailsComplete`
+- `machine/machine.rules.ts`: the booking request machine (states, events, guards, effects), pure
+
+Placed at T7, above `appointments` (T6): an approved request creates a held appointment through `AppointmentWriter`, so it imports `appointments`, never the other way round.
+
+## Done
+
+- Stage 2 (BC-032): table, partial unique index (one open request per customer), the machine and its spec. Nothing writes rows yet; the machine runner of stage 3 does.

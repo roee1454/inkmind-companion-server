@@ -29,6 +29,10 @@ enum CancelledBy {
   customer
   studio
   system
+  /// The hold ran out before the health form and the deposit were done.
+  hold_expired
+  /// Replaced by another appointment; the deposit moved with it.
+  moved
 }
 
 model Appointment {
@@ -71,6 +75,8 @@ model Appointment {
   completedAt              DateTime?          @db.Timestamptz
   cancelledAt              DateTime?          @db.Timestamptz
   cancelledBy              CancelledBy?
+  /// Optimistic lock of the machine runner.
+  version                  Int                @default(0)
   createdAt                DateTime           @default(now()) @db.Timestamptz
   updatedAt                DateTime           @updatedAt @db.Timestamptz
 
@@ -82,6 +88,9 @@ model Appointment {
   waitlistCurrent WaitlistEntry[] @relation("WaitlistCurrent")
   waitlistOffered WaitlistEntry[] @relation("WaitlistOffered")
   currentIn       Conversation[]  @relation("CurrentAppointment")
+  bookingRequest  BookingRequest?
+  healthForms     HealthForm[]
+  deposit         Deposit?
 
   @@index([startTime])
   @@index([customerId])
@@ -111,6 +120,11 @@ model WaitlistEntry {
   offeredAppointmentId String?
   source               AppointmentSource
   notes                String?
+  /// Offers this entry let lapse; the second removes it.
+  lapsedOffers         Int               @default(0)
+  /// Starts of the slots already offered to this entry: a slot is offered to an entry at most once.
+  offeredSlots         DateTime[]        @default([]) @db.Timestamptz
+  version              Int               @default(0)
   createdAt            DateTime          @default(now()) @db.Timestamptz
   updatedAt            DateTime          @updatedAt @db.Timestamptz
 

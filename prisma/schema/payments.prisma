@@ -28,6 +28,8 @@ model Payment {
   id            String        @id @default(cuid(2))
   projectId     String
   appointmentId String?
+  /// The deposit this proof was sent for.
+  depositId     String?
   kind          PaymentKind
   method        PaymentMethod
   /// Whole currency units (the studio's `settings.currency`).
@@ -44,8 +46,45 @@ model Payment {
   project     Project      @relation(fields: [projectId], references: [id], onDelete: Restrict)
   appointment Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
   verifiedBy  Staff?       @relation(fields: [verifiedById], references: [id], onDelete: SetNull)
+  deposit     Deposit?     @relation(fields: [depositId], references: [id], onDelete: SetNull)
 
   @@index([projectId])
   @@index([appointmentId])
+  @@index([depositId])
   @@map("payments")
+}
+
+/// docs/bot-spec/04-deposit.md. A row exists only when the appointment's kind has a deposit; the money
+/// itself is the `Payment` rows. Only staff move a deposit to verified.
+enum DepositState {
+  awaiting_form
+  required
+  proof_received
+  verified
+  to_settle
+  applied
+  refunded
+  forfeited
+  credited
+  transferred
+  void
+}
+
+model Deposit {
+  id            String       @id @default(cuid(2))
+  appointmentId String       @unique
+  state         DepositState
+  /// Whole currency units, fixed when the deposit is created.
+  amount        Int
+  /// Proofs staff rejected so far; the third hands the conversation to staff.
+  rejections    Int          @default(0)
+  version       Int          @default(0)
+  createdAt     DateTime     @default(now()) @db.Timestamptz
+  updatedAt     DateTime     @updatedAt @db.Timestamptz
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  proofs      Payment[]
+
+  @@index([state])
+  @@map("deposits")
 }

@@ -1,5 +1,18 @@
 // Studio-wide configuration: the Settings singleton, closures and FAQ.
 
+/// Which bot answers customers: the old one (flows/bot) or the machines of docs/bot-spec.
+enum BotEngine {
+  legacy
+  machines
+}
+
+/// off: the bot never writes. supervised: text the model wrote waits for staff as a draft. free: it is sent.
+enum BotLevel {
+  off
+  supervised
+  free
+}
+
 enum BotScheduleMode {
   always_on
   custom_hours
@@ -50,6 +63,34 @@ model Settings {
   aiSystemInstructions String?
   botScheduleMode      BotScheduleMode @default(always_on)
   botActiveHours       Json?
+
+  botEngine                BotEngine @default(legacy)
+  botLevel                 BotLevel  @default(supervised)
+  /// Staff approve the slot a customer chose before it is held.
+  staffApprovalBeforeHold  Boolean   @default(true)
+  /// How far ahead the bot may book.
+  bookingHorizonDays       Int       @default(90)
+  /// Real hours a held slot waits for the health form and the deposit; the clock stops while staff review.
+  holdHours                Int       @default(48)
+  /// Hours after the hold starts at which the customer is reminded.
+  holdReminderHours        Int[]     @default([12, 20])
+  /// A booking request waiting for the customer: one nudge after this many quiet hours.
+  requestNudgeHours        Int       @default(24)
+  requestAbandonHours      Int       @default(72)
+  /// Counted in bot hours.
+  waitlistOfferMinutes     Int       @default(120)
+  /// A waitlist entry without an appointment expires after this many days.
+  waitlistExpiryDays       Int       @default(30)
+  /// Staff hold a conversation and have not written for this many bot hours: a push reminder.
+  staffIdleReminderHours   Int       @default(3)
+  /// A proof of payment waits for staff this many bot hours before a reminder.
+  proofReviewReminderHours Int       @default(4)
+  /// Deposit per appointment kind, in whole currency units; null means none.
+  depositConsultation      Int?
+  depositSession           Int?
+  depositTouchUp           Int?
+  /// The fixed customer texts, edited by the studio; read and written through `botTextsSchema`.
+  botTexts                 Json      @default("{\"slotConfirmation\": \"רק מוודא שהבנתי נכון: {kind} עם {artist}, יום {weekday} {date} בשעה {time}. מאשר/ת?\", \"depositNotice\": \"אחרי שנאשר את המועד תתבקש מקדמה של {deposit}.\", \"healthFormRequest\": \"שריינתי לך את המועד. כדי לאשר אותו צריך למלא הצהרת בריאות קצרה: {link}\", \"paymentDetails\": \"המקדמה היא {deposit}. אפשר לשלם כך: {paymentInstructions}. אחרי התשלום שלח/י כאן צילום של האישור.\", \"bookingConfirmed\": \"התור נקבע! {kind} עם {artist}, יום {weekday} {date} בשעה {time}. נתראה!\", \"holdReminder\": \"תזכורת: המועד שלך ביום {weekday} {date} עדיין משוריין, והוא ישתחרר בעוד {hoursLeft} שעות אם לא נשלים את מה שחסר.\", \"holdExpired\": \"המועד שהיה משוריין לך ביום {weekday} {date} שוחרר, כי מה שחסר לא הושלם בזמן. אם תרצה/י, נמצא מועד חדש.\", \"appointmentReminder\": \"תזכורת: נתראה ביום {weekday} {date} בשעה {time} עם {artist}.\"}")
 
   paymentInstructions     String?
   depositRequired         Boolean             @default(false)

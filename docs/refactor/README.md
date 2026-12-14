@@ -31,6 +31,7 @@ Module pages: domain
 [customers](modules/domain-customers.md),
 [payments](modules/domain-payments.md),
 [appointments](modules/domain-appointments.md),
+[booking-requests](modules/domain-booking-requests.md),
 [views](modules/domain-views.md). Flows:
 [bot](modules/flows-bot.md),
 [staff-actions](modules/flows-staff-actions.md),
@@ -85,7 +86,8 @@ Dependencies point down only: `flows` -> `domain` -> `platform`, with `integrati
 | T4 | `projects` |
 | T5 | `customers`, `payments` |
 | T6 | `appointments` |
-| T7 | `views` |
+| T7 | `booking-requests` |
+| T8 | `views` |
 
 ### Inside a module
 

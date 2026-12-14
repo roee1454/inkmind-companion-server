@@ -15,6 +15,14 @@ enum ConversationState {
   COMPLETED
 }
 
+/// Who answers the customer (docs/bot-spec/06-control.md).
+enum ConversationControl {
+  bot
+  staff
+  paused
+  blocked
+}
+
 enum ConversationStatus {
   bot_active
   escalated
@@ -65,37 +73,42 @@ enum MediaCategory {
 }
 
 model Conversation {
-  id                      String             @id @default(cuid(2))
+  id                      String              @id @default(cuid(2))
   /// One conversation per customer (unique, as in PocketBase).
-  customerId              String             @unique
+  customerId              String              @unique
   assignedStaffId         String?
-  status                  ConversationStatus @default(bot_active)
-  state                   ConversationState  @default(NEW)
+  status                  ConversationStatus  @default(bot_active)
+  state                   ConversationState   @default(NEW)
   tattooInfo              Json?
-  isStaffCalled           Boolean            @default(false)
+  isStaffCalled           Boolean             @default(false)
   staffCallReason         String?
   /// Why the bot called staff, in the bot's words; `reason` guards against showing the text of an earlier call.
   staffCallContext        Json?
   /// A step the bot asked the customer to confirm and has not executed yet; see `pending-action.rules.ts`.
   pendingAction           Json?
-  lastMessageAt           DateTime?          @db.Timestamptz
-  whatsappWindowExpiresAt DateTime?          @db.Timestamptz
+  lastMessageAt           DateTime?           @db.Timestamptz
+  whatsappWindowExpiresAt DateTime?           @db.Timestamptz
   lastProcessedMessageId  String?
-  bookingSessionStartedAt DateTime?          @db.Timestamptz
+  bookingSessionStartedAt DateTime?           @db.Timestamptz
   botTurnPhase            BotTurnPhase?
   activeProjectId         String?
   /// The appointment the conversation is about now (the bot's hold, the one asked to be cancelled or moved, the one staff priced); staff actions without an id act on it.
   currentAppointmentId    String?
   lastMessagePreview      String?
   lastMessageSender       SenderType?
-  createdAt               DateTime           @default(now()) @db.Timestamptz
-  updatedAt               DateTime           @updatedAt @db.Timestamptz
+  control                 ConversationControl @default(bot)
+  pausedUntil             DateTime?           @db.Timestamptz
+  /// Null follows `Settings.botLevel`.
+  botLevelOverride        BotLevel?
+  createdAt               DateTime            @default(now()) @db.Timestamptz
+  updatedAt               DateTime            @updatedAt @db.Timestamptz
 
-  customer      Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  assignedStaff Staff?    @relation(fields: [assignedStaffId], references: [id], onDelete: SetNull)
-  activeProject Project?  @relation("ActiveProject", fields: [activeProjectId], references: [id], onDelete: SetNull)
-  currentAppointment Appointment? @relation("CurrentAppointment", fields: [currentAppointmentId], references: [id], onDelete: SetNull)
-  messages      Message[]
+  customer           Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  assignedStaff      Staff?           @relation(fields: [assignedStaffId], references: [id], onDelete: SetNull)
+  activeProject      Project?         @relation("ActiveProject", fields: [activeProjectId], references: [id], onDelete: SetNull)
+  currentAppointment Appointment?     @relation("CurrentAppointment", fields: [currentAppointmentId], references: [id], onDelete: SetNull)
+  messages           Message[]
+  bookingRequests    BookingRequest[]
 
   @@index([state])
   @@index([lastMessageAt])

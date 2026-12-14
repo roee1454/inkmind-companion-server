@@ -18,10 +18,47 @@ model Customer {
   createdAt                DateTime  @default(now()) @db.Timestamptz
   updatedAt                DateTime  @updatedAt @db.Timestamptz
 
-  conversation Conversation?
-  appointments Appointment[]
-  projects     Project[]
-  waitlist     WaitlistEntry[]
+  conversation    Conversation?
+  appointments    Appointment[]
+  projects        Project[]
+  waitlist        WaitlistEntry[]
+  bookingRequests BookingRequest[]
+  healthForms     HealthForm[]
 
   @@map("customers")
+}
+
+/// docs/bot-spec/03-health-form.md. A row exists only when a form is required; it is signed only by a
+/// submission carrying its token, never by a chat message or a photo.
+enum HealthFormState {
+  sent
+  staff_review
+  signed
+  rejected
+  void
+}
+
+model HealthForm {
+  id            String          @id @default(cuid(2))
+  customerId    String
+  appointmentId String?
+  state         HealthFormState @default(sent)
+  /// The link's secret: the form is found by it, never by a phone number.
+  token         String          @unique
+  /// Read and written through `healthFormAnswersSchema`.
+  answers       Json?
+  flagged       Boolean         @default(false)
+  sentAt        DateTime        @default(now()) @db.Timestamptz
+  signedAt      DateTime?       @db.Timestamptz
+  validUntil    DateTime?       @db.Timestamptz
+  version       Int             @default(0)
+  createdAt     DateTime        @default(now()) @db.Timestamptz
+  updatedAt     DateTime        @updatedAt @db.Timestamptz
+
+  customer    Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  appointment Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+
+  @@index([customerId, state])
+  @@index([appointmentId])
+  @@map("health_forms")
 }

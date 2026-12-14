@@ -1,4 +1,4 @@
-import { SETTINGS_DEFAULTS } from '../src/domain/settings/settings.rules.js';
+import { botTextsSchema, SETTINGS_DEFAULTS } from '../src/domain/settings/settings.rules.js';
 import {
   createTestApp,
   resetDatabase,
@@ -145,5 +145,35 @@ describe('Database invariants (e2e)', () => {
     await expect(
       t.prisma.customer.delete({ where: { id: c.id } }),
     ).rejects.toThrow();
+  });
+
+  it('a deposit per kind is none or above zero, and the default bot texts are complete', async () => {
+    const row = await t.prisma.settings.create({ data: SETTINGS_DEFAULTS });
+    expect(botTextsSchema.safeParse(row.botTexts).success).toBe(true);
+    const set = (data: object) => t.prisma.settings.update({ where: { id: row.id }, data });
+    await expect(set({ depositSession: 0 })).rejects.toThrow();
+    await set({ depositSession: 300, depositConsultation: null });
+  });
+
+  it('a customer has at most one open booking request', async () => {
+    const c = await customer();
+    const open = () => t.prisma.bookingRequest.create({ data: { customerId: c.id } });
+    const first = await open();
+    await expect(open()).rejects.toThrow();
+    await t.prisma.bookingRequest.update({ where: { id: first.id }, data: { state: 'abandoned' } });
+    await open();
+  });
+
+  it('a deposit has an amount above zero and never negative rejections', async () => {
+    const c = await customer();
+    const projectId = await projectOf(c.id);
+    const a = await t.prisma.appointment.create({
+      data: { customerId: c.id, projectId, kind: 'session', startTime: new Date() },
+    });
+    const deposit = (amount: number, rejections = 0) =>
+      t.prisma.deposit.create({ data: { appointmentId: a.id, state: 'required', amount, rejections } });
+    await expect(deposit(0)).rejects.toThrow();
+    await expect(deposit(200, -1)).rejects.toThrow();
+    await deposit(200);
   });
 });
