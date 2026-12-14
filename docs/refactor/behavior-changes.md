@@ -599,6 +599,16 @@ await this.tokens.revokeAllForStaff(id);
 
 **Status:** approved (owner, 2026-12-13).
 
+## BC-045: A hard ceiling on what the language model costs
+
+**Problem.** A live test once used up all the Anthropic credit and could not be stopped in time. Nothing in the API limits what the model may cost.
+
+**Changed.** A new optional variable, `MODEL_BUDGET_USD`. When it is set, every call through `ModelProvider` (engine interpreter and phraser, the old bot, the assistant) is counted in Redis (`model-spend:usd`, from the usage the API reports and the listed prices; a model with no listed price counts at Opus prices). Once the total reaches the budget, every further call is refused before it reaches Anthropic; with a budget set, a call whose total cannot be read is refused too. The engine treats a refused call as not understood and hands the conversation to staff. Deleting the Redis key starts a new budget. Unset (production) means no ceiling.
+
+**Touches.** `platform/config/env.schema.ts`, `.env.example`, `integrations/anthropic` (`spend-cap.client.ts`, `pricing.rules.ts`, `model-provider.client.ts`).
+
+**Status:** approved (owner, 2026-12-14).
+
 ## BC-044: One look for customer texts (✨ 🖤 📍)
 
 **Problem.** Customer messages used many emoji (🗓 💰 💳 📲 📝 🎉 🙏 🙌 💫 and more), each text in its own style. The owner wants one look: only ✨, 🖤, and 📍 where there is a location.

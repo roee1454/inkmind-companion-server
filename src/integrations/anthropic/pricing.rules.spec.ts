@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estimateCostUsd } from './pricing.rules.js';
+import { costForBudgetUsd, estimateCostUsd } from './pricing.rules.js';
 
 describe('estimateCostUsd', () => {
   it('prices fresh, cached and written input apart, and the output', () => {
@@ -22,5 +22,13 @@ describe('estimateCostUsd', () => {
         cacheWriteTokens: 0,
       }),
     ).toBeNull();
+  });
+});
+
+describe('costForBudgetUsd', () => {
+  it('prices an unlisted model at the Opus level instead of free', () => {
+    const u = { inputTokens: 1_000_000, outputTokens: 1_000_000, cacheReadTokens: 0, cacheWriteTokens: 0 };
+    expect(costForBudgetUsd('claude-something-new', u)).toBeCloseTo(30, 6);
+    expect(costForBudgetUsd('claude-haiku-5-5', u)).toBeCloseTo(0.6, 6);
   });
 });

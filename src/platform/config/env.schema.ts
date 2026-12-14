@@ -32,6 +32,10 @@ export const envSchema = z
       .default('false')
       .transform((v) => v === 'true'),
 
+    /** A hard ceiling, in USD, on what the language model may cost in total (all calls, counted in Redis). When it is
+     *  reached every model call is refused until the counter is reset. Set it for live tests; unset means no ceiling. */
+    MODEL_BUDGET_USD: z.coerce.number().positive().optional(),
+
     DATABASE_URL: z.string().min(1),
     REDIS_URL: z.string().min(1),
 
