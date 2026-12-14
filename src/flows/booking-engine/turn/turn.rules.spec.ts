@@ -179,3 +179,17 @@ describe('decideTurn: appointments', () => {
     });
   });
 });
+
+describe('decideTurn: an open project (R4)', () => {
+  const openProject = { id: 'p1' };
+  const offer: BotQuestion = { kind: 'next_session', target: { entity: 'project', id: 'p1' }, options: [], askedAt };
+  it('offers the next session first, unless a consultation was asked for', () => {
+    expect(turn(null, read({ intent: 'book' }), { openProject })).toEqual({ do: 'ask', kind: 'next_session', targetId: 'p1' });
+    expect(turn(null, read({ intent: 'book', kind: 'consultation' }), { openProject })).toMatchObject({ do: 'start_request' });
+    expect(turn(null, read({ intent: 'book' }))).toMatchObject({ do: 'start_request' });
+  });
+  it('"yes" books the next session; "no" opens a request as usual', () => {
+    expect(answer(offer, 'כן')).toEqual({ do: 'start_next_session', projectId: 'p1' });
+    expect(answer(offer, 'לא')).toEqual({ do: 'start_request', data: {}, slotText: null });
+  });
+});

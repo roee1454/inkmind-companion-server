@@ -63,6 +63,7 @@ export class ResponderService {
       customerQuestion: turn.reading?.question ?? null,
       texts: botTextsSchema.parse(settings.botTexts),
       request: await this.requestFacts(turn, settings),
+      project: await this.projectFacts(turn),
       appointment,
     });
     // With staff in control only studio texts go out; nothing is phrased in the bot's own words.
@@ -120,6 +121,14 @@ export class ResponderService {
       estimate: r.estimate === null ? null : bookingEstimateSchema.parse(r.estimate),
       staffRejectionReason: r.staffRejectionReason,
     };
+  }
+
+  /** R4: the open project whose next session the bot offers. */
+  private async projectFacts(turn: Pick<TurnResult, 'decision'>): Promise<ReplyInput['project']> {
+    const d = turn.decision;
+    if (d.do !== 'ask' || d.kind !== 'next_session' || !d.targetId) return null;
+    const p = await this.prisma.project.findUnique({ where: { id: d.targetId }, include: { primaryStaff: { select: { name: true } } } });
+    return p ? { title: p.title, artistName: p.primaryStaff?.name ?? null } : null;
   }
 
   /** R8: the date an away artist is back, when the turn asks the customer about it. */

@@ -59,6 +59,8 @@ export type RequestData = {
 
 export type TurnDecision =
   | { do: 'start_request'; data: RequestData; slotText: string | null }
+  /** R4: the next session of an open project, with its artist, straight to choosing the slot. */
+  | { do: 'start_next_session'; projectId: string }
   | { do: 'request_event'; id: string; event: BookingRequestMachineEvent; data: RequestData; slotText?: string }
   /** In choosing_slot: the code checks the slot, then sends `slot_proposed` with its verdict. */
   | { do: 'check_slot'; id: string; text: string | null; start: string | null }
@@ -90,6 +92,8 @@ export interface TurnInput {
   deposit: { id: string; state: string } | null;
   /** The focused appointment waits for its health form. */
   formPending?: boolean;
+  /** A project of the customer that waits for its next session to be booked (R4). */
+  openProject?: { id: string } | null;
 }
 
 /** Deposit states in which a file from the customer may be the proof. */
@@ -153,7 +157,11 @@ export function decideTurn(input: TurnInput): TurnDecision {
   if ((r.intent === 'cancel' || r.intent === 'reschedule') && input.appointments.length > 1)
     return { do: 'ask', kind: 'choose_target', targetId: null, purpose: r.intent };
   if (f?.entity === 'appointment') return forAppointment(input, f.id, f.state);
-  if (BOOKING_INTENTS.has(r.intent)) return { do: 'start_request', data: dataOf(r), slotText: r.slotText };
+  if (BOOKING_INTENTS.has(r.intent)) {
+    // R4: a returning customer with an open project is offered its next session first, unless they asked for a consultation.
+    if (input.openProject && r.kind !== 'consultation') return { do: 'ask', kind: 'next_session', targetId: input.openProject.id };
+    return { do: 'start_request', data: dataOf(r), slotText: r.slotText };
+  }
   return { do: 'reply', reply: r.intent === 'greeting' ? 'greeting' : 'offer_booking' };
 }
 
@@ -192,6 +200,10 @@ function answerTo(input: TurnInput, q: BotQuestion): TurnDecision {
       const purpose = value === 'cancel' || value === 'reschedule' ? value : null;
       return purpose ? { do: 'ask', kind: 'confirm_cancel', targetId: id, purpose } : { do: 'reply', reply: 'ask_again' };
     }
+    case 'next_session':
+      if (saidYes(input)) return { do: 'start_next_session', projectId: id };
+      if (saidNo(input)) return { do: 'start_request', data: {}, slotText: null };
+      return { do: 'reply', reply: 'ask_again' };
     case 'artist_return':
       if (saidYes(input)) return { do: 'request_event', id, event: 'artist_return_accepted', data: {} };
       if (saidNo(input)) return { do: 'ask', kind: 'choose_artist', targetId: id };

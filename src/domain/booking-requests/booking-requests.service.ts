@@ -4,7 +4,7 @@ import type { AppointmentKind } from '../../generated/prisma/enums.js';
 import type { MachineActor } from '../../platform/machines/machine.rules.js';
 import { nextVersion, runMachine } from '../../platform/machines/run-machine.js';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service.js';
-import { type BookingRequestDetails, bookingRequestDetailsSchema } from './booking-requests.rules.js';
+import { type BookingEstimate, bookingEstimateSchema, type BookingRequestDetails, bookingRequestDetailsSchema } from './booking-requests.rules.js';
 import {
   bookingRequestMachine,
   type BookingRequestMachineEvent,
@@ -36,7 +36,11 @@ export class BookingRequestsService {
    * A request to move an appointment to another time (A8, A15): what the customer and the artist settled
    * is kept, so it starts at choosing the slot.
    */
-  async startReplacement(tx: Tx, appointment: { id: string; customerId: string; staffId: string | null; kind: AppointmentKind }, conversationId: string | null) {
+  async startReplacement(
+    tx: Tx,
+    appointment: { id: string; customerId: string; staffId: string | null; kind: AppointmentKind; projectId: string | null },
+    conversationId: string | null,
+  ) {
     const original = await tx.bookingRequest.findUnique({ where: { appointmentId: appointment.id } });
     return tx.bookingRequest.create({
       data: {
@@ -48,7 +52,19 @@ export class BookingRequestsService {
         details: original?.details ?? undefined,
         estimate: original?.estimate ?? undefined,
         replacesAppointmentId: appointment.id,
+        projectId: appointment.projectId,
       },
+    });
+  }
+
+  /** R4: the next session of an open project, with its artist and what the last session took; it starts at choosing the slot. */
+  startNextSession(
+    tx: Tx,
+    input: { customerId: string; conversationId: string; projectId: string; staffId: string; estimate: BookingEstimate | null },
+  ) {
+    const { estimate, ...rest } = input;
+    return tx.bookingRequest.create({
+      data: { ...rest, state: 'choosing_slot', kind: 'session', ...(estimate ? { estimate: bookingEstimateSchema.parse(estimate) } : {}) },
     });
   }
 

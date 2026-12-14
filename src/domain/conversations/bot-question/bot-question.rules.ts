@@ -11,13 +11,15 @@ export const BOT_QUESTION_KINDS = [
   'artist_return',
   /** "I can't make it": cancel or move? (A12) */
   'cancel_or_move',
+  /** A customer with an open project: book its next session? (R4) */
+  'next_session',
 ] as const;
 
 export const botQuestionSchema = z.object({
   kind: z.enum(BOT_QUESTION_KINDS),
   /** The entity the question is about (the request whose slot, the appointment to cancel). Null for a `choose_target` list, whose options are the targets. */
   target: z
-    .object({ entity: z.enum(['booking_request', 'appointment', 'waitlist_entry']), id: z.string().min(1) })
+    .object({ entity: z.enum(['booking_request', 'appointment', 'waitlist_entry', 'project']), id: z.string().min(1) })
     .nullable(),
   /** In the order shown to the customer: option 1 first. `value` is what choosing it means (a kind, a staff id, an ISO start, `entity:id`). */
   options: z.array(z.object({ label: z.string().min(1), value: z.string().min(1) })).max(9),

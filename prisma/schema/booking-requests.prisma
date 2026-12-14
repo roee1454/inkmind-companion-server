@@ -36,6 +36,8 @@ model BookingRequest {
   appointmentId         String?             @unique
   /// The appointment this request moves to another time (A8, A15, W4): its form and deposit carry over, and it is released only when the new one is held.
   replacesAppointmentId String?
+  /// The open project this request books the next session of (R4): the appointment joins that project.
+  projectId             String?
   lastCustomerAt        DateTime?           @db.Timestamptz
   version               Int                 @default(0)
   createdAt             DateTime            @default(now()) @db.Timestamptz
@@ -46,6 +48,7 @@ model BookingRequest {
   staff        Staff?        @relation(fields: [staffId], references: [id], onDelete: SetNull)
   appointment  Appointment?  @relation("BookingRequestAppointment", fields: [appointmentId], references: [id], onDelete: SetNull)
   replaces     Appointment?  @relation("BookingRequestReplaces", fields: [replacesAppointmentId], references: [id], onDelete: SetNull)
+  project      Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
 
   @@index([customerId, state])
   @@index([state, proposedStart])

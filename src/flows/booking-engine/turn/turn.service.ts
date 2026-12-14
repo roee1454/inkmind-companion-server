@@ -18,6 +18,8 @@ import { isBigPiece, mergeDetails, requestFacts, slotMinutes } from './request.r
 import { decideTurn, pickFocus, type RequestData, type TurnDecision } from './turn.rules.js';
 
 const LIVE = ['pending', 'confirmed'] as const;
+/** Project stages that wait for a (next) session to be booked (R4). */
+const AWAITING_SESSION = ['quoted', 'in_progress'] as const;
 /** At most this many starts of a named day are offered as a numbered list. */
 const MAX_DAY_OPTIONS = 6;
 
@@ -123,6 +125,7 @@ export class TurnService {
       textless,
       deposit,
       formPending: focus?.entity === 'appointment' && (await this.prisma.healthForm.count({ where: { appointmentId: focus.id, state: 'sent' } })) > 0,
+      openProject: focus ? null : await this.openProject(conversation.customerId, now),
     });
 
     const ctx: Ctx = {
@@ -207,6 +210,8 @@ export class TurnService {
         if (d.data.kind) await this.requestEvent(tx, steps, request.id, 'kind_chosen', d.data, ctx);
         return request.id;
       }
+      case 'start_next_session':
+        return this.startNextSession(tx, steps, d.projectId, ctx);
       case 'request_event':
         await this.requestEvent(tx, steps, d.id, d.event, d.data, ctx, slot);
         if (d.event === 'slot_change_requested' && slot) await this.proposeSlot(tx, steps, d.id, slot, ctx);
@@ -226,6 +231,48 @@ export class TurnService {
       case 'proof':
         return null;
     }
+  }
+
+  /** The customer's project that waits for its next session, with an active artist and nothing booked ahead (R4). */
+  private openProject(customerId: string, now: Date) {
+    return this.prisma.project.findFirst({
+      where: {
+        customerId,
+        stage: { in: [...AWAITING_SESSION] },
+        primaryStaff: { active: true },
+        appointments: { none: { status: { in: [...LIVE] }, startTime: { gte: now } } },
+      },
+      orderBy: { updatedAt: 'desc' },
+      select: { id: true },
+    });
+  }
+
+  /** R4: the artist, the quote and the length of the last session are known, so the request starts at the slot. */
+  private async startNextSession(tx: Tx, steps: EngineStep[], projectId: string, ctx: Ctx): Promise<string | null> {
+    const project = await tx.project.findUnique({
+      where: { id: projectId },
+      include: {
+        appointments: {
+          where: { kind: 'session', durationMinutes: { not: null }, status: { notIn: ['cancelled', 'no_show'] } },
+          orderBy: { startTime: 'desc' },
+          take: 1,
+          select: { durationMinutes: true },
+        },
+      },
+    });
+    if (!project?.primaryStaffId) return null;
+    const minutes = project.appointments[0]?.durationMinutes ?? null;
+    const request = await this.requests.startNextSession(tx, {
+      customerId: ctx.customerId,
+      conversationId: ctx.conversationId,
+      projectId,
+      staffId: project.primaryStaffId,
+      estimate: minutes
+        ? { priceMin: project.quoteMin ?? 0, priceMax: Math.max(project.quoteMax ?? 0, project.quoteMin ?? 0), durationMinutes: minutes, sessions: project.estimatedSessions ?? 1 }
+        : null,
+    });
+    steps.push({ entity: 'booking_requests', id: request.id, event: 'next_session', from: 'choosing_slot', to: 'choosing_slot', effects: ['ask_slot'] });
+    return request.id;
   }
 
   /** D1: the deposit takes the file as a proof, and the ledger keeps each file as a payment waiting for staff. */

@@ -33,6 +33,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-035 | The bot turn log: reading, decision and outcome of each customer message | schema (new table `bot_turns`), new engine | approved |
 | BC-036 | The bot's drafts at the supervised level: see, send (as is or edited), drop | routes (3 new), new engine | approved |
 | BC-037 | Decision cards of the new engine: list, decide, tell the customer | routes (2 new), new engine | approved |
+| BC-041 | A returning customer with an open project is offered its next session first, and the session joins that project | schema (one nullable column), new engine | approved |
 | BC-040 | A booking request can replace an appointment: moving a held or confirmed appointment carries its deposit | schema (one nullable column), new engine | approved |
 | BC-039 | The new engine's timer messages: reminders 3 days and 1 day before, approved templates after 24 hours, the old lifecycle checks stand down | new engine, lifecycle when `botEngine = machines` | approved |
 | BC-038 | Settings routes of the new engine (`/settings/customer-bot`) and a bot level per conversation | routes (3 new) | approved |
@@ -596,6 +597,18 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-041: The next session of an open project
+
+**Problem.** The engine booked every request as a new project: a customer between sessions who asked to book was asked consultation or tattoo, an artist and the details again, and the session they booked opened a second project beside the open one (R4). A moved appointment also lost its project.
+
+**Changed.**
+- New nullable `booking_requests.projectId` (FK to `projects`, ON DELETE SET NULL; migration `20261214150550_booking_request_project`). The appointment a request becomes joins that project; a request that moves an appointment takes the project of the one it replaces.
+- A customer with nothing open and a project that waits for a session (stage `quoted` or `in_progress`, an active artist, nothing booked ahead) who wants to book is asked first whether to book that project's next session (a new bot question, `next_session`). Yes opens a request at choosing the slot with the project's artist, its quote and the length of its last session (two hours when none). No, or asking for a consultation, opens a request as before.
+
+**Touches.** `prisma/schema` (booking requests, projects), `domain/booking-requests` (`startNextSession`, `startReplacement`), `domain/conversations/bot-question` (question kind and target), `flows/booking-engine` (`turn`, `reply`, `hold`).
+
+**Status:** approved (owner, 2026-12-14).
 
 ## BC-040: A booking request that replaces an appointment
 

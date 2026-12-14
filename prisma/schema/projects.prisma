@@ -47,6 +47,7 @@ model Project {
   appointments Appointment[]
   payments     Payment[]
   activeIn     Conversation[] @relation("ActiveProject")
+  requests     BookingRequest[]
 
   @@index([customerId])
   @@index([stage])

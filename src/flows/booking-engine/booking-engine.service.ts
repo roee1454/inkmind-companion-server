@@ -221,6 +221,8 @@ export class BookingEngineService {
       tx,
       {
         customerId: request.customerId,
+        // R4, A15: the next session or a moved appointment stays in its project.
+        projectId: request.projectId,
         staffId: request.staffId,
         kind: request.kind,
         startTime: request.proposedStart,

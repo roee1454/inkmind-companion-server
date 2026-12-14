@@ -41,6 +41,8 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   sign_form_first: 'Say kindly that to go on with the booking they first need to fill in the health form (link below), and that after that you can help with anything.',
   form_not_received: 'Say the signed form has not reached the studio yet, and ask them to fill it in through the link below.',
   cancel_or_move: 'Say you understand, and ask whether to cancel the appointment or find another time, by number from the list below.',
+  offer_next_session:
+    'Greet them by name as a returning customer, mention their open project with the artist, and ask whether to book its next session (yes or no).',
   reference_saved: 'Thank them for the picture and say it is saved with their request for the artist.',
   nudge: 'Gently remind them the bot is waiting for their answer to continue the booking, with no pressure.',
   artist_declined: 'Say politely that this artist will not take this piece, and offer to choose another artist from the list below.',

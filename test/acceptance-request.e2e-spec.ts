@@ -2,7 +2,7 @@ import { GUARD_FALLBACK } from '../src/flows/booking-engine/reply/guard.rules.js
 import { SettingsService } from '../src/domain/settings/settings.service.js';
 import { addArtist, customer, dm, engineStudio } from './helpers/acceptance.js';
 import { inDays } from './helpers/dates.js';
-import { makeAppointment, makeCustomer } from './helpers/factories.js';
+import { makeAppointment, makeCustomer, makeProject } from './helpers/factories.js';
 import { createTestApp, resetDatabase, type SessionBody, type TestApp } from './helpers/test-app.js';
 
 /** docs/bot-spec/07-acceptance.md: general (X) and booking request (R) scenarios, through the whole customer turn. */
@@ -307,7 +307,33 @@ describe('Acceptance: general and booking request (e2e)', () => {
       expect(await c.request()).toMatchObject({ state: 'choosing_slot', softHold: false });
     });
 
-    it.todo('R4: a customer with an open project is offered the next session first');
+    it('R4: a customer with an open project is offered the next session first, and it joins that project', async () => {
+      await t.app.get(SettingsService).update({ staffApprovalBeforeHold: false });
+      const c = await customer(t);
+      const project = await makeProject(t, c.customer.id, { title: 'דרקון על הגב', primaryStaffId: owner.staff.id, stage: 'in_progress', quoteMin: 1500, quoteMax: 2500 });
+      await makeAppointment(t, c.customer.id, { projectId: project.id, staffId: owner.staff.id, kind: 'session', status: 'completed', finalPrice: 2000, startTime: inDays(-20), durationMinutes: 180 });
+      const { reply } = await c.says('היי, רוצה לקבוע', { intent: 'book' }, { phrased: 'היי דנה! לקבוע את הסשן הבא של דרקון על הגב אצל רואי?' });
+      expect(reply).toContain('דנה');
+      expect((await c.question())!.kind).toBe('next_session');
+      expect(await c.request()).toBeNull();
+      await c.says('כן', null, { phrased: 'מתי נוח לך?' });
+      expect(await c.request()).toMatchObject({ state: 'choosing_slot', kind: 'session', staffId: owner.staff.id, projectId: project.id });
+      expect((await c.request())!.estimate).toMatchObject({ durationMinutes: 180, priceMin: 1500, priceMax: 2500 });
+      const slot = tenDaysAt(10);
+      await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await c.says('כן');
+      const appt = await t.prisma.appointment.findFirstOrThrow({ where: { customerId: c.customer.id, status: 'pending' } });
+      expect(appt).toMatchObject({ projectId: project.id, durationMinutes: 180 });
+    });
+    it('R4: "no" to the next session opens a new request as usual', async () => {
+      const c = await customer(t);
+      const project = await makeProject(t, c.customer.id, { primaryStaffId: owner.staff.id, stage: 'quoted' });
+      await c.says('רוצה לקבוע', { intent: 'book' }, { phrased: 'לקבוע את הסשן הבא?' });
+      await c.says('לא', null, { phrased: 'ייעוץ או ישר לקעקוע?' });
+      expect(await c.request()).toMatchObject({ state: 'choosing_kind', projectId: null });
+      expect((await c.question())!.kind).toBe('choose_kind');
+      expect(project.id).toBeTruthy();
+    });
     it('R8: an artist away for days: the bot says from when, and "yes" goes on with that artist', async () => {
       const mia = await addArtist(t, 'מיה');
       const back = inDays(20);

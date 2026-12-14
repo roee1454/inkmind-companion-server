@@ -49,7 +49,8 @@ export type SayWhat =
   | 'reference_saved'
   | 'sign_form_first'
   | 'form_not_received'
-  | 'cancel_or_move';
+  | 'cancel_or_move'
+  | 'offer_next_session';
 
 export type ReplyPart = { kind: 'fixed'; text: string } | { kind: 'say'; what: SayWhat; facts: string[] };
 
@@ -78,6 +79,8 @@ export interface ReplyInput {
     estimate: { priceMin: number; priceMax: number; durationMinutes: number; sessions: number } | null;
     staffRejectionReason: string | null;
   } | null;
+  /** The open project whose next session is offered (R4). */
+  project?: { title: string | null; artistName: string | null } | null;
   /** The appointment a request became this turn, for the studio texts that follow the hold. */
   appointment: {
     kind: 'consultation' | 'session' | 'touch_up';
@@ -126,6 +129,11 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     else if (d.kind === 'choose_artist') say('list_artists');
     else if (d.kind === 'choose_target') say('choose_target');
     else if (d.kind === 'cancel_or_move') say('cancel_or_move');
+    else if (d.kind === 'next_session')
+      say('offer_next_session', [
+        ...(input.project?.title ? [`הפרויקט: ${input.project.title}`] : []),
+        ...(input.project?.artistName ? [`האמן: ${input.project.artistName}`] : []),
+      ]);
     else if (d.kind === 'confirm_cancel') say(d.purpose === 'reschedule' ? 'confirm_reschedule' : 'confirm_cancel');
     else if (d.kind === 'confirm_slot' && r?.proposedStart) fixed(slotConfirmation(input.texts, r));
   }
