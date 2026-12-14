@@ -9,6 +9,8 @@ export interface TransitionEntry {
   to: string;
   actor: string | null;
   reason: string | null;
+  /** The machine event that caused it (docs/bot-spec machines). */
+  event?: string;
   /** Rows of a refused move are written outside the failing transaction. */
   outcome?: 'APPLIED' | 'REJECTED';
   meta?: Prisma.InputJsonValue;

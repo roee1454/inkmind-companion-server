@@ -1,0 +1,162 @@
+import { ConversationControlService } from '../src/domain/conversations/control/control.service.js';
+import { SettingsService } from '../src/domain/settings/settings.service.js';
+import { BookingEngineService } from '../src/flows/booking-engine/booking-engine.service.js';
+import type { BookingRequestMachineFacts } from '../src/domain/booking-requests/machine/machine.rules.js';
+import { MachineConflictError, runMachine } from '../src/platform/machines/run-machine.js';
+import { bookingRequestMachine } from '../src/domain/booking-requests/machine/machine.rules.js';
+import { makeConversation, makeCustomer } from './helpers/factories.js';
+import { bootstrapOwner, createTestApp, resetDatabase, type SessionBody, type TestApp } from './helpers/test-app.js';
+
+/** The machines of docs/bot-spec on the database: versions, history and the reactions between them. */
+describe('Booking engine (e2e)', () => {
+  let t: TestApp;
+  let engine: BookingEngineService;
+  let owner: SessionBody;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    engine = t.app.get(BookingEngineService);
+  });
+  beforeEach(async () => {
+    await resetDatabase(t);
+    owner = await bootstrapOwner(t);
+    await t.app.get(SettingsService).update({ studioName: 'Inkmind' });
+  });
+  afterAll(() => t.close());
+
+  const facts = (over: Partial<BookingRequestMachineFacts> = {}): BookingRequestMachineFacts => ({
+    kind: 'session',
+    singleArtist: false,
+    artistAway: false,
+    bigPiece: false,
+    detailsComplete: true,
+    vagueAfterFollowUp: false,
+    slotCheck: 'ok',
+    staffApproval: false,
+    ...over,
+  });
+
+  /** A request at confirming_slot, then the customer's yes; approval is off, so a hold is born. */
+  const approvedRequest = async (customer: { healthDeclarationSigned?: boolean; healthDeclarationDate?: Date } = {}) => {
+    const c = await makeCustomer(t, customer);
+    const start = new Date(Date.now() + 10 * 24 * 3_600_000);
+    const request = await t.prisma.bookingRequest.create({
+      data: { customerId: c.id, kind: 'session', staffId: owner.staff.id, state: 'confirming_slot', proposedStart: start },
+    });
+    const { steps } = await engine.run((tx, s) => engine.bookingRequest(tx, s, request.id, 'slot_confirmed', facts(), 'customer'));
+    const after = await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: request.id } });
+    return { customer: c, request: after, steps, appointmentId: after.appointmentId! };
+  };
+
+  it('an approved request holds the slot with the health form and the deposit it needs', async () => {
+    await t.app.get(SettingsService).update({ depositSession: 300 });
+    const { request, appointmentId, steps } = await approvedRequest();
+    expect(request.state).toBe('approved');
+    expect(request.version).toBe(1);
+    const appointment = await t.prisma.appointment.findUniqueOrThrow({ where: { id: appointmentId } });
+    expect(appointment.status).toBe('pending');
+    const form = await t.prisma.healthForm.findFirstOrThrow({ where: { appointmentId } });
+    expect(form.state).toBe('sent');
+    expect(form.token.length).toBeGreaterThan(20);
+    const deposit = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId } });
+    expect(deposit).toMatchObject({ state: 'awaiting_form', amount: 300 });
+    expect(steps[0]).toMatchObject({ entity: 'booking_requests', to: 'approved', effects: ['create_held_appointment'] });
+    const history = await t.prisma.stateTransition.findMany({ where: { entityId: request.id } });
+    expect(history).toEqual([expect.objectContaining({ from: 'confirming_slot', to: 'approved', event: 'slot_confirmed', outcome: 'APPLIED' })]);
+  });
+
+  it('golden path: form signed, proof sent, staff verify, the appointment is confirmed', async () => {
+    await t.app.get(SettingsService).update({ depositSession: 300 });
+    const { appointmentId } = await approvedRequest();
+    const form = await t.prisma.healthForm.findFirstOrThrow({ where: { appointmentId } });
+    await engine.run((tx, s) => engine.healthForm(tx, s, form.id, 'submitted', { flagged: false }, 'system'));
+    const deposit = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId } });
+    expect(deposit.state).toBe('required');
+    await engine.run((tx, s) => engine.deposit(tx, s, deposit.id, 'proof_submitted', 'customer'));
+    const { steps } = await engine.run((tx, s) => engine.deposit(tx, s, deposit.id, 'staff_verified', 'staff', owner.staff.id));
+    expect(steps.map((s) => `${s.entity}:${s.to}`)).toEqual(['deposits:verified', 'appointments:confirmed']);
+    const appointment = await t.prisma.appointment.findUniqueOrThrow({ where: { id: appointmentId } });
+    expect(appointment).toMatchObject({ status: 'confirmed', version: 1 });
+  });
+
+  it('A7: nothing required, the appointment is confirmed at once', async () => {
+    const { appointmentId } = await approvedRequest({ healthDeclarationSigned: true, healthDeclarationDate: new Date() });
+    expect(await t.prisma.healthForm.count()).toBe(0);
+    expect(await t.prisma.deposit.count()).toBe(0);
+    expect((await t.prisma.appointment.findUniqueOrThrow({ where: { id: appointmentId } })).status).toBe('confirmed');
+  });
+
+  it('A5: the hold timer does not expire a hold while staff review a proof', async () => {
+    await t.app.get(SettingsService).update({ depositSession: 300 });
+    const { appointmentId } = await approvedRequest({ healthDeclarationSigned: true, healthDeclarationDate: new Date() });
+    const deposit = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId } });
+    await engine.run((tx, s) => engine.deposit(tx, s, deposit.id, 'proof_submitted', 'customer'));
+    const { steps } = await engine.run((tx, s) => engine.appointment(tx, s, appointmentId, 'hold_timer_due', 'timer'));
+    expect(steps).toEqual([expect.objectContaining({ to: 'held', effects: ['notify_staff'] })]);
+  });
+
+  it('an expired hold voids the unsigned form and the unpaid deposit', async () => {
+    await t.app.get(SettingsService).update({ depositSession: 300 });
+    const { appointmentId } = await approvedRequest();
+    await engine.run((tx, s) => engine.appointment(tx, s, appointmentId, 'hold_timer_due', 'timer'));
+    const appointment = await t.prisma.appointment.findUniqueOrThrow({ where: { id: appointmentId } });
+    expect(appointment).toMatchObject({ status: 'cancelled', cancelledBy: 'hold_expired' });
+    expect((await t.prisma.healthForm.findFirstOrThrow({ where: { appointmentId } })).state).toBe('void');
+    expect((await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId } })).state).toBe('void');
+  });
+
+  it('D7: the third rejected proof hands the conversation to staff', async () => {
+    await t.app.get(SettingsService).update({ depositSession: 300 });
+    const { appointmentId } = await approvedRequest({ healthDeclarationSigned: true, healthDeclarationDate: new Date() });
+    const { id } = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId } });
+    const reject = () =>
+      engine.run(async (tx, s) => {
+        await engine.deposit(tx, s, id, 'proof_submitted', 'customer');
+        await engine.deposit(tx, s, id, 'staff_rejected', 'staff');
+      });
+    await reject();
+    await reject();
+    const { steps } = await reject();
+    expect(steps[1].effects).toContain('hand_to_staff');
+    expect((await t.prisma.deposit.findUniqueOrThrow({ where: { id } })).rejections).toBe(3);
+  });
+
+  it('a refused event leaves a REJECTED row and changes nothing', async () => {
+    const c = await makeCustomer(t);
+    const request = await t.prisma.bookingRequest.create({ data: { customerId: c.id } });
+    const { steps } = await engine.run((tx, s) => engine.bookingRequest(tx, s, request.id, 'staff_approved', facts(), 'staff'));
+    expect(steps).toEqual([]);
+    const row = await t.prisma.stateTransition.findFirstOrThrow({ where: { entityId: request.id } });
+    expect(row).toMatchObject({ outcome: 'REJECTED', reason: 'event_not_accepted', event: 'staff_approved' });
+    expect((await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: request.id } })).state).toBe('choosing_kind');
+  });
+
+  it('a write on a stale version rolls back the whole transaction', async () => {
+    const c = await makeCustomer(t);
+    const request = await t.prisma.bookingRequest.create({ data: { customerId: c.id } });
+    await expect(
+      t.prisma.$transaction((tx) =>
+        runMachine(tx, {
+          def: bookingRequestMachine,
+          entity: 'booking_requests',
+          row: request,
+          event: 'cancelled',
+          facts: facts(),
+          actor: 'customer',
+          write: async () => false,
+        }),
+      ),
+    ).rejects.toBeInstanceOf(MachineConflictError);
+    expect(await t.prisma.stateTransition.count()).toBe(0);
+  });
+
+  it('C1 and C4: staff take the conversation and give it back', async () => {
+    const c = await makeCustomer(t);
+    const conversation = await makeConversation(t, c.id);
+    const control = t.app.get(ConversationControlService);
+    await t.prisma.$transaction((tx) => control.move(tx, conversation.id, 'staff_wrote', 'staff'));
+    expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: conversation.id } })).control).toBe('staff');
+    const back = await t.prisma.$transaction((tx) => control.move(tx, conversation.id, 'returned_to_bot', 'staff'));
+    expect(back).toMatchObject({ ok: true, to: 'bot', effects: ['reprompt_if_unanswered'] });
+  });
+});

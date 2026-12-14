@@ -112,3 +112,42 @@ export const appointmentMachine = defineMachine<
     },
   },
 });
+
+/** The machine state of a stored appointment; `cancelledBy` tells the cancelled states apart. */
+export function appointmentMachineState(row: {
+  status: 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'no_show';
+  cancelledBy: 'customer' | 'studio' | 'system' | 'hold_expired' | 'moved' | null;
+}): AppointmentMachineState {
+  switch (row.status) {
+    case 'pending':
+      return 'held';
+    case 'cancelled':
+      if (row.cancelledBy === 'customer') return 'cancelled_by_customer';
+      if (row.cancelledBy === 'hold_expired') return 'hold_expired';
+      if (row.cancelledBy === 'moved') return 'moved';
+      return 'cancelled_by_studio';
+    default:
+      return row.status;
+  }
+}
+
+/** The stored status, and who cancelled, for a machine state. */
+export function appointmentStatusFor(state: AppointmentMachineState): {
+  status: 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'no_show';
+  cancelledBy?: 'customer' | 'studio' | 'hold_expired' | 'moved';
+} {
+  switch (state) {
+    case 'held':
+      return { status: 'pending' };
+    case 'cancelled_by_customer':
+      return { status: 'cancelled', cancelledBy: 'customer' };
+    case 'cancelled_by_studio':
+      return { status: 'cancelled', cancelledBy: 'studio' };
+    case 'hold_expired':
+      return { status: 'cancelled', cancelledBy: 'hold_expired' };
+    case 'moved':
+      return { status: 'cancelled', cancelledBy: 'moved' };
+    default:
+      return { status: state };
+  }
+}

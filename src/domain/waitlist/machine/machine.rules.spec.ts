@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { transition, unreachableStates } from '../../../platform/machines/machine.rules.js';
-import { waitlistMachine } from './machine.rules.js';
+import { waitlistMachine, waitlistMachineState, waitlistStatusFor } from './machine.rules.js';
 
 const fresh = { slotOfferedBefore: false, lapsedOffers: 0 };
 
@@ -43,5 +43,15 @@ describe('waitlistMachine', () => {
       to: 'removed',
       effects: ['offer_next'],
     });
+  });
+});
+
+describe('waitlist machine and stored status', () => {
+  it('every machine state survives a round trip through the stored status', () => {
+    for (const s of waitlistMachine.states) expect(waitlistMachineState(waitlistStatusFor(s, 'left'))).toBe(s);
+  });
+
+  it('a declined offer is stored as declined', () => {
+    expect(waitlistStatusFor('removed', 'declined')).toBe('customer_declined');
   });
 });

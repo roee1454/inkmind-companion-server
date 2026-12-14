@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { transition, unreachableStates } from '../../../platform/machines/machine.rules.js';
-import { appointmentMachine, type AppointmentMachineFacts } from './machine.rules.js';
+import { appointmentMachine, appointmentMachineState, appointmentStatusFor, type AppointmentMachineFacts } from './machine.rules.js';
 
 const facts = (over: Partial<AppointmentMachineFacts> = {}): AppointmentMachineFacts => ({
   requirementsMet: false,
@@ -69,5 +69,18 @@ describe('appointmentMachine', () => {
       ok: false,
       reason: 'final_state',
     });
+  });
+});
+
+describe('appointment machine and stored status', () => {
+  it('every machine state survives a round trip through the stored status', () => {
+    for (const s of appointmentMachine.states) {
+      const { status, cancelledBy } = appointmentStatusFor(s);
+      expect(appointmentMachineState({ status, cancelledBy: cancelledBy ?? null })).toBe(s);
+    }
+  });
+
+  it('a legacy cancellation by the system reads as cancelled by the studio', () => {
+    expect(appointmentMachineState({ status: 'cancelled', cancelledBy: 'system' })).toBe('cancelled_by_studio');
   });
 });

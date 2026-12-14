@@ -1,0 +1,65 @@
+import type { AppointmentMachineFacts, AppointmentMachineState } from '../../domain/appointments/machine/machine.rules.js';
+import type { HealthFormMachineEvent, HealthFormMachineState } from '../../domain/customers/machine/machine.rules.js';
+import type { DepositMachineEvent, DepositMachineState } from '../../domain/payments/machine/machine.rules.js';
+
+// How the machines answer each other (docs/bot-spec README, "reactions"): a move of one entity becomes
+// an event of another, in the same transaction. The engine skips a reaction its target does not accept.
+
+export type DepositReaction = DepositMachineEvent | null;
+export type HealthFormReaction = HealthFormMachineEvent | null;
+
+/** What the deposit and the health form hear when an appointment reaches `to`. */
+export function reactionsToAppointment(to: AppointmentMachineState): { deposit: DepositReaction; healthForm: HealthFormReaction } {
+  switch (to) {
+    case 'cancelled_by_customer':
+    case 'cancelled_by_studio':
+    case 'hold_expired':
+    case 'no_show':
+      return { deposit: 'appointment_cancelled', healthForm: 'appointment_ended' };
+    case 'moved':
+      return { deposit: 'appointment_moved', healthForm: 'appointment_ended' };
+    case 'completed':
+      return { deposit: 'appointment_completed', healthForm: 'appointment_ended' };
+    default:
+      return { deposit: null, healthForm: null };
+  }
+}
+
+export interface RequirementsInput {
+  healthForm: HealthFormMachineState | null;
+  deposit: DepositMachineState | null;
+}
+
+/** No row means not required: a customer with a valid declaration, or a kind without a deposit. */
+export function requirementsMet({ healthForm, deposit }: RequirementsInput): boolean {
+  return (healthForm === null || healthForm === 'signed') && (deposit === null || deposit === 'verified');
+}
+
+export function appointmentFacts(input: {
+  healthForm: HealthFormMachineState | null;
+  deposit: DepositMachineState | null;
+  startTime: Date;
+  now: Date;
+  cancellationCutoffHours: number;
+  kind: 'consultation' | 'session' | 'touch_up';
+  finalPrice: number | null;
+  chargeWaived: boolean;
+}): AppointmentMachineFacts {
+  return {
+    requirementsMet: requirementsMet(input),
+    staffReviewPending: input.deposit === 'proof_received' || input.healthForm === 'staff_review',
+    aboveCancelCutoff: input.startTime.getTime() - input.now.getTime() > input.cancellationCutoffHours * 3_600_000,
+    closable: input.kind === 'consultation' || input.finalPrice !== null || input.chargeWaived,
+  };
+}
+
+/** The deposit a new appointment needs: none, or its amount and whether it waits for the form first. */
+export function depositFor(
+  kind: 'consultation' | 'session' | 'touch_up',
+  amounts: { depositConsultation: number | null; depositSession: number | null; depositTouchUp: number | null },
+  formNeeded: boolean,
+): { amount: number; state: 'awaiting_form' | 'required' } | null {
+  const amount = { consultation: amounts.depositConsultation, session: amounts.depositSession, touch_up: amounts.depositTouchUp }[kind];
+  if (amount === null) return null;
+  return { amount, state: formNeeded ? 'awaiting_form' : 'required' };
+}

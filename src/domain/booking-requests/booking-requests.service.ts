@@ -1,7 +1,14 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '../../generated/prisma/client.js';
 import type { AppointmentKind } from '../../generated/prisma/enums.js';
+import type { MachineActor } from '../../platform/machines/machine.rules.js';
+import { nextVersion, runMachine } from '../../platform/machines/run-machine.js';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service.js';
-import { bookingRequestMachine } from './machine/machine.rules.js';
+import {
+  bookingRequestMachine,
+  type BookingRequestMachineEvent,
+  type BookingRequestMachineFacts,
+} from './machine/machine.rules.js';
 
 const OPEN = { notIn: [...bookingRequestMachine.final] };
 
@@ -17,5 +24,38 @@ export class BookingRequestsService {
 
   start(input: { customerId: string; conversationId?: string; kind?: AppointmentKind }, db: Tx | PrismaService = this.prisma) {
     return db.bookingRequest.create({ data: input });
+  }
+
+  attachAppointment(tx: Tx, id: string, appointmentId: string) {
+    return tx.bookingRequest.update({ where: { id }, data: { appointmentId } });
+  }
+
+  /** Runs one machine event; `data` is written with the new state (details, slot, estimate...). */
+  async move(
+    tx: Tx,
+    id: string,
+    event: BookingRequestMachineEvent,
+    facts: BookingRequestMachineFacts,
+    actor: MachineActor,
+    data: Omit<Prisma.BookingRequestUncheckedUpdateInput, 'state' | 'version'> = {},
+    actorId?: string,
+  ) {
+    const row = await tx.bookingRequest.findUniqueOrThrow({ where: { id } });
+    return runMachine(tx, {
+      def: bookingRequestMachine,
+      entity: 'booking_requests',
+      row,
+      event,
+      facts,
+      actor,
+      actorId,
+      write: async (to, version) =>
+        (
+          await tx.bookingRequest.updateMany({
+            where: { id, version },
+            data: { ...data, state: to, version: nextVersion(row.state, to) },
+          })
+        ).count === 1,
+    });
   }
 }

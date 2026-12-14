@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConversationAdvanceService } from './state/advance.service.js';
+import { ConversationControlService } from './control/control.service.js';
 import { ConversationFactsLoader } from './conversation-facts.loader.js';
 import { ConversationReconciler } from './state/reconciler.service.js';
 import { ConversationStateService } from './state/state.service.js';
@@ -13,6 +14,7 @@ const SHARED = [
   ConversationsService,
   MessagesService,
   ConversationStateService,
+  ConversationControlService,
   ConversationFactsLoader,
   ConversationAdvanceService,
   ConversationReconciler,

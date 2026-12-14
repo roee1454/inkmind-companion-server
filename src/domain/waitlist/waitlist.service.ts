@@ -3,10 +3,18 @@ import type {
   AppointmentSource,
   WaitlistStatus,
 } from '../../generated/prisma/enums.js';
+import type { MachineActor } from '../../platform/machines/machine.rules.js';
+import { nextVersion, runMachine } from '../../platform/machines/run-machine.js';
 import {
   PrismaService,
   type Tx,
 } from '../../platform/prisma/prisma.service.js';
+import {
+  waitlistMachine,
+  waitlistMachineState,
+  waitlistStatusFor,
+  type WaitlistMachineEvent,
+} from './machine/machine.rules.js';
 
 export interface NewWaitlistEntry {
   customerId: string;
@@ -149,6 +157,43 @@ export class WaitlistService {
     await tx.waitlistEntry.updateMany({
       where: offeredToOthers,
       data: { offeredAppointmentId: null },
+    });
+  }
+
+  /**
+   * Runs one machine event (docs/bot-spec/05-waitlist.md). `slot` is the freed slot of `slot_freed`: it is
+   * remembered, so the same slot is never offered to this entry twice.
+   */
+  async move(
+    tx: Tx,
+    id: string,
+    event: WaitlistMachineEvent,
+    actor: MachineActor,
+    slot?: Date,
+    offeredAppointmentId?: string,
+  ) {
+    const row = await tx.waitlistEntry.findUniqueOrThrow({ where: { id } });
+    const from = waitlistMachineState(row.status);
+    const offeredBefore = slot !== undefined && row.offeredSlots.some((s) => s.getTime() === slot.getTime());
+    return runMachine(tx, {
+      def: waitlistMachine,
+      entity: 'waitlist',
+      row: { id, state: from, version: row.version },
+      event,
+      facts: { slotOfferedBefore: offeredBefore, lapsedOffers: row.lapsedOffers },
+      actor,
+      write: async (to, version) =>
+        (
+          await tx.waitlistEntry.updateMany({
+            where: { id, version },
+            data: {
+              status: waitlistStatusFor(to, event),
+              version: nextVersion(from, to),
+              ...(event === 'slot_freed' && slot ? { offeredSlots: { push: slot }, offeredAppointmentId } : {}),
+              ...(event === 'offer_timer_due' ? { lapsedOffers: { increment: 1 } } : {}),
+            },
+          })
+        ).count === 1,
     });
   }
 }

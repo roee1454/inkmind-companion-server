@@ -16,6 +16,15 @@ import {
   statusStamps,
 } from './appointment.rules.js';
 import { type Attribution } from '../../platform/history/attribution.js';
+import type { MachineActor } from '../../platform/machines/machine.rules.js';
+import { runMachine } from '../../platform/machines/run-machine.js';
+import {
+  appointmentMachine,
+  appointmentMachineState,
+  appointmentStatusFor,
+  type AppointmentMachineEvent,
+  type AppointmentMachineFacts,
+} from './machine/machine.rules.js';
 
 export type NewAppointment = Omit<
   Prisma.AppointmentUncheckedCreateInput,
@@ -216,6 +225,40 @@ export class AppointmentWriter {
   }
 
   /** For the caller to run once its transaction has committed: Google sync (and any other listener) picks the change up. */
+  /**
+   * Runs one machine event (docs/bot-spec/02-appointment.md). The state is written through `update`, so
+   * stamps, ledger and project stage follow as for any other change.
+   */
+  async move(
+    tx: Tx,
+    id: string,
+    event: AppointmentMachineEvent,
+    facts: AppointmentMachineFacts,
+    actor: MachineActor,
+    attribution: Attribution,
+    changes: AppointmentChanges = {},
+  ) {
+    await tx.$queryRaw`SELECT id FROM appointments WHERE id = ${id} FOR UPDATE`;
+    const row = await tx.appointment.findUnique({ where: { id } });
+    if (!row) throw domainError('appointment_not_found');
+    const from = appointmentMachineState(row);
+    return runMachine(tx, {
+      def: appointmentMachine,
+      entity: 'appointments',
+      row: { id, state: from, version: row.version },
+      event,
+      facts,
+      actor,
+      write: async (to) => {
+        if (from === to && Object.keys(changes).length === 0) return true;
+        const { status, cancelledBy } = appointmentStatusFor(to);
+        const version = from === to ? undefined : row.version + 1;
+        await this.update(tx, id, { ...changes, status, version }, attribution, { cancelledBy });
+        return true;
+      },
+    });
+  }
+
   announceChanged(appointmentId: string): Promise<void> {
     return this.bus.publish('appointment.changed', { appointmentId });
   }

@@ -50,3 +50,34 @@ export const waitlistMachine = defineMachine<WaitlistMachineState, WaitlistMachi
     },
   },
 });
+
+type WaitlistStatus = 'watching' | 'offered' | 'customer_accepted' | 'customer_declined' | 'booked' | 'cancelled' | 'expired';
+
+export function waitlistMachineState(status: WaitlistStatus): WaitlistMachineState {
+  switch (status) {
+    case 'watching':
+      return 'waiting';
+    case 'customer_accepted':
+    case 'booked':
+      return 'accepted';
+    case 'customer_declined':
+    case 'cancelled':
+      return 'removed';
+    default:
+      return status;
+  }
+}
+
+/** The stored status for a machine state; a declined offer keeps its own status for staff. */
+export function waitlistStatusFor(state: WaitlistMachineState, event: WaitlistMachineEvent): WaitlistStatus {
+  switch (state) {
+    case 'waiting':
+      return 'watching';
+    case 'accepted':
+      return 'customer_accepted';
+    case 'removed':
+      return event === 'declined' ? 'customer_declined' : 'cancelled';
+    default:
+      return state;
+  }
+}
