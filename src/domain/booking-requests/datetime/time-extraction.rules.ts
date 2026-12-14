@@ -19,9 +19,12 @@ export function extractTimeDetails(raw: string): {
   let timeLabel: string | undefined;
 
   // 1. Exact numeric HH:MM time: e.g. "14:00", "14.30", "ב-14:00", "בשעה 16:30", "ב 11:15"
-  const numericTimeRegex =
-    /(?:^|\s+)(?:(?:ב|ל)-?\s*|בשעה\s+)?([01]?\d|2[0-3])[:.]([0-5]\d)(?:\s+|$)/;
-  const numMatch = expr.match(numericTimeRegex);
+  // "20.12" is a date (the studio writes dates that way), not 20:12: a dot reads as a time only when what
+  // follows it cannot be a month ("14.30", "11.00"); a colon always does. Colon times are looked for first.
+  const colonTimeRegex = /(?:^|\s+)(?:(?:ב|ל)-?\s*|בשעה\s+)?([01]?\d|2[0-3]):([0-5]\d)(?:\s+|$)/;
+  const dotTimeRegex = /(?:^|\s+)(?:(?:ב|ל)-?\s*|בשעה\s+)?([01]?\d|2[0-3])\.([0-5]\d)(?=\s+|$)/g;
+  const dotMatch = [...expr.matchAll(dotTimeRegex)].find((m) => Number(m[2]) === 0 || Number(m[2]) > 12) ?? null;
+  const numMatch = expr.match(colonTimeRegex) ?? dotMatch;
   if (numMatch && numMatch[1] !== undefined && numMatch[2] !== undefined) {
     const hh = Number(numMatch[1]);
     const mm = Number(numMatch[2]);

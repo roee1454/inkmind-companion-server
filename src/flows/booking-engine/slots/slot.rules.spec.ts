@@ -12,6 +12,14 @@ describe('slot rules', () => {
     expect(readSlotWords('מתישהו', now)).toEqual({ kind: 'unknown' });
   });
 
+  it('"20.12" is a date, as the studio writes dates, and an hour can follow it; "14.30" is still a time', () => {
+    expect(readSlotWords('20.12', now)).toEqual({ kind: 'day', date: '2026-12-20' });
+    expect(readSlotWords('ראשון 20.12 ב14', now)).toEqual({ kind: 'exact', start: local(20, 14) });
+    expect(readSlotWords('23.12 ב-11:00', now)).toEqual({ kind: 'exact', start: local(23, 11) });
+    expect(readSlotWords('23.12 ב-14.30', now)).toEqual({ kind: 'exact', start: new Date(2026, 11, 23, 14, 30) });
+    expect(readSlotWords('14.30', now)).toEqual({ kind: 'exact', start: new Date(2026, 11, 14, 14, 30) });
+  });
+
   it('R30 and R33: not today, not beyond the horizon', () => {
     expect(slotRuleProblem(local(14, 18), now, 90)).toBe('same_day');
     expect(slotRuleProblem(local(14, 9), now, 90)).toBe('past');
