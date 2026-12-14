@@ -11,6 +11,23 @@ import type { Tx } from '../../platform/prisma/prisma.service.js';
  */
 @Injectable()
 export class DepositLedgerService {
+  /** A file the customer sent while a deposit was open: a possible proof, waiting for staff (D1). */
+  async recordProof(tx: Tx, proof: { projectId: string; appointmentId: string; depositId: string; amount: number; receiptUrl: string; now: Date }): Promise<void> {
+    await tx.payment.create({
+      data: {
+        projectId: proof.projectId,
+        appointmentId: proof.appointmentId,
+        depositId: proof.depositId,
+        kind: 'deposit',
+        method: 'other',
+        amount: proof.amount,
+        status: 'pending_verification',
+        receivedAt: proof.now,
+        receiptUrl: proof.receiptUrl,
+      },
+    });
+  }
+
   /** What was paid on the spot when a session was closed. */
   async recordSessionPayments(
     tx: Tx,

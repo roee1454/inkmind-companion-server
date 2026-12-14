@@ -4,6 +4,7 @@ import { BookingRequestsService } from '../../../domain/booking-requests/booking
 import { type BotQuestion, quickAnswer, readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { BotQuestionService } from '../../../domain/conversations/bot-question/bot-question.service.js';
 import { BotTurnLogService } from '../../../domain/conversations/turn-log/turn-log.service.js';
+import { DepositLedgerService } from '../../../domain/payments/deposit-ledger.service.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
 import type { EngineStep } from '../booking-engine.rules.js';
@@ -60,9 +61,19 @@ export class TurnService {
     private readonly questions: BotQuestionService,
     private readonly log: BotTurnLogService,
     private readonly settings: SettingsService,
+    private readonly ledger: DepositLedgerService,
   ) {}
 
-  async handle(input: { conversationId: string; messageId: string | null; text: string; lastBotMessage: string | null; now?: Date }): Promise<TurnResult> {
+  async handle(input: {
+    conversationId: string;
+    messageId: string | null;
+    text: string;
+    lastBotMessage: string | null;
+    now?: Date;
+    /** Files (photos, documents) the customer sent with this turn, by message id. */
+    mediaIds?: string[];
+  }): Promise<TurnResult> {
+    const mediaIds = input.mediaIds ?? [];
     const now = input.now ?? new Date();
     const conversation = await this.prisma.conversation.findUniqueOrThrow({
       where: { id: input.conversationId },
@@ -83,8 +94,13 @@ export class TurnService {
     const appointments = appointmentRows.map((a) => ({ id: a.id, state: appointmentMachineState(a), start: a.startTime }));
     const focus = pickFocus({ openRequest: openRequest && { id: openRequest.id, state: openRequest.state }, appointments });
     const question = readBotQuestion(conversation.botQuestion);
+    const deposit =
+      focus?.entity === 'appointment'
+        ? await this.prisma.deposit.findUnique({ where: { appointmentId: focus.id }, select: { id: true, state: true, amount: true } })
+        : null;
+    const textless = !input.text.trim();
     const quick = quickAnswer(question, input.text);
-    const reading: Interpretation | null = quick
+    const reading: Interpretation | null = quick || textless
       ? null
       : await this.interpreter.interpret(input.text, {
           waitingFor: focus ? `${focus.entity.replace('_', ' ')}: ${focus.state.replace('_', ' ')}` : 'nothing open',
@@ -103,6 +119,9 @@ export class TurnService {
       reading: reading ?? NOT_UNDERSTOOD,
       unclearStreak: lastDecision?.do === 'reply' && lastDecision.reply === 'ask_again' ? 1 : 0,
       artists,
+      media: mediaIds.length,
+      textless,
+      deposit,
     });
 
     const ctx: Ctx = {
@@ -118,6 +137,8 @@ export class TurnService {
     const preSlot = await this.slotBeforeRun(decision, openRequest?.id ?? null, ctx);
 
     const { result, steps } = await this.engine.run(async (tx, steps) => {
+      if (decision.do === 'proof' && deposit && focus?.entity === 'appointment') await this.proof(tx, steps, focus.id, deposit, mediaIds, now);
+      else if (mediaIds.length && openRequest) await this.requests.addReferences(tx, openRequest.id, await this.mediaKeys(tx, mediaIds));
       const requestId = await this.execute(tx, steps, decision, ctx, preSlot);
       const next = questionAfter(decision, steps, {
         requestId: requestId ?? (decision.do === 'ask' ? null : (openRequest?.id ?? null)),
@@ -201,8 +222,24 @@ export class TurnService {
       case 'ask':
       case 'reply':
       case 'external':
+      case 'proof':
         return null;
     }
+  }
+
+  /** D1: the deposit takes the file as a proof, and the ledger keeps each file as a payment waiting for staff. */
+  private async proof(tx: Tx, steps: EngineStep[], appointmentId: string, deposit: { id: string; amount: number }, mediaIds: string[], now: Date) {
+    const r = await this.engine.deposit(tx, steps, deposit.id, 'proof_submitted', 'customer');
+    if (!r.ok) return;
+    const { projectId } = await tx.appointment.findUniqueOrThrow({ where: { id: appointmentId }, select: { projectId: true } });
+    for (const id of mediaIds)
+      await this.ledger.recordProof(tx, { projectId, appointmentId, depositId: deposit.id, amount: deposit.amount, receiptUrl: `/v1/messages/${id}/media`, now });
+  }
+
+  /** The storage keys of the files, or the message id while a file is still being downloaded. */
+  private async mediaKeys(tx: Tx, ids: string[]): Promise<string[]> {
+    const rows = await tx.message.findMany({ where: { id: { in: ids } }, select: { id: true, mediaKey: true } });
+    return ids.map((id) => rows.find((r) => r.id === id)?.mediaKey ?? `message:${id}`);
   }
 
   private async proposeSlot(tx: Tx, steps: EngineStep[], id: string, slot: { start: Date; check: SlotCheck }, ctx: Ctx) {

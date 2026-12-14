@@ -42,7 +42,11 @@ export type SayWhat =
   | 'send_estimate'
   | 'consultation_needed'
   | 'artist_declined'
-  | 'nudge';
+  | 'nudge'
+  | 'proof_received'
+  | 'proof_in_review'
+  | 'remind_to_sign'
+  | 'reference_saved';
 
 export type ReplyPart = { kind: 'fixed'; text: string } | { kind: 'say'; what: SayWhat; facts: string[] };
 
@@ -144,6 +148,9 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (effects.has('open_reschedule_request') || effects.has('carry_requirements_to_request')) say('reschedule_opened');
   if (d.do === 'start_request' && input.question?.kind === 'choose_kind') say('ask_kind');
   if (effects.has('send_nudge')) say('nudge');
+  if (effects.has('ack_proof')) say('proof_received');
+  if (effects.has('tell_customer_in_review')) say('proof_in_review');
+  if (effects.has('remind_to_sign')) say('remind_to_sign');
   const a = input.appointment;
   if (a && effects.has('send_hold_expired')) fixed(fillText(input.texts.holdExpired, appointmentVars(a)));
   else if (a && effects.has('send_booking_confirmed')) fixed(fillText(input.texts.bookingConfirmed, appointmentVars(a)));
@@ -169,6 +176,8 @@ const REPLY_SAY: Record<Extract<TurnDecision, { do: 'reply' }>['reply'], SayWhat
   unknown_artist: 'unknown_artist',
   cancel_kept: 'cancel_kept',
   send_proof: 'send_proof',
+  proof_in_review: 'proof_in_review',
+  reference_saved: 'reference_saved',
   offer_booking: 'offer_booking',
 };
 

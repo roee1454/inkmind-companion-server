@@ -8,11 +8,12 @@ describe('pendingCustomerText (X3)', () => {
     expect(pendingCustomerText([m('1', 'inbound', 'היי'), m('2', 'outbound', 'שלום'), m('3', 'inbound', 'רוצה לקבוע'), m('4', 'inbound', 'ייעוץ')])).toEqual({
       text: 'רוצה לקבוע\nייעוץ',
       lastId: '4',
+      mediaIds: [],
     });
   });
-  it('has nothing to read when the bot spoke last or only media came', () => {
+  it('has nothing to read when the bot spoke last; a file alone is passed on', () => {
     expect(pendingCustomerText([m('1', 'inbound', 'היי'), m('2', 'outbound', 'שלום')])).toBeNull();
-    expect(pendingCustomerText([m('1', 'inbound', null, 'image')])).toBeNull();
+    expect(pendingCustomerText([m('1', 'inbound', null, 'image')])).toEqual({ text: '', lastId: '1', mediaIds: ['1'] });
   });
 });
 

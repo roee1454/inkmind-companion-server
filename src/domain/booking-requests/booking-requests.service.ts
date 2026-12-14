@@ -45,6 +45,13 @@ export class BookingRequestsService {
   }
 
   /** Runs one machine event; `data` is written with the new state (details, slot, estimate...). */
+  /** Inspiration images the customer sent: kept on the request, nothing moves (R17). */
+  async addReferences(tx: Tx, id: string, keys: string[]): Promise<void> {
+    const row = await tx.bookingRequest.findUniqueOrThrow({ where: { id }, select: { details: true } });
+    const details = bookingRequestDetailsSchema.parse(row.details ?? {});
+    await tx.bookingRequest.update({ where: { id }, data: { details: { ...details, references: [...details.references, ...keys] } } });
+  }
+
   async move(
     tx: Tx,
     id: string,

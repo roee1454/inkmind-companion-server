@@ -113,12 +113,15 @@ export class ResponderService {
   /** The appointment this turn created or has something to tell about, with what the customer must do to keep it. */
   private async turnAppointment(turn: Pick<TurnResult, 'steps'>, settings: Awaited<ReturnType<SettingsService['get']>>): Promise<ReplyInput['appointment']> {
     const step = turn.steps.find((s) => s.entity === 'appointments' && (s.event === 'created' || s.effects.some((e) => APPOINTMENT_NOTICES.has(e))));
-    if (!step) return null;
-    const a = await this.prisma.appointment.findUniqueOrThrow({ where: { id: step.id }, include: { staff: { select: { name: true } } } });
+    // A proof sent before the form was signed: the reply carries the form link again (D3).
+    const unsigned = turn.steps.find((s) => s.entity === 'deposits' && s.effects.includes('remind_to_sign'));
+    const appointmentId = step?.id ?? (unsigned && (await this.prisma.deposit.findUnique({ where: { id: unsigned.id }, select: { appointmentId: true } }))?.appointmentId);
+    if (!appointmentId) return null;
+    const a = await this.prisma.appointment.findUniqueOrThrow({ where: { id: appointmentId }, include: { staff: { select: { name: true } } } });
     const [form, deposit, deadline] = await Promise.all([
       this.prisma.healthForm.findFirst({ where: { appointmentId: a.id, state: 'sent' }, select: { token: true } }),
       this.prisma.deposit.findUnique({ where: { appointmentId: a.id }, select: { amount: true, state: true } }),
-      step.effects.includes('send_hold_reminder') ? this.timers.holdDeadline(a.id) : null,
+      step?.effects.includes('send_hold_reminder') ? this.timers.holdDeadline(a.id) : null,
     ]);
     return {
       kind: a.kind,

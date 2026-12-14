@@ -163,16 +163,38 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
     });
 
     it.todo('H1: a form still valid is not asked again, and the bot says until when');
-    it.todo('H2: a photo or document never signs the form');
+    it('H2: a photo or document never signs the form', async () => {
+      const c = await held();
+      await c.says('', null, { file: 'document', phrased: 'קיבלנו, הצוות בודק.' });
+      expect((await t.prisma.healthForm.findFirstOrThrow({ where: { appointmentId: c.appointment.id } })).state).toBe('sent');
+    });
     it.todo('H3: "I signed" with no form: "not received yet" and the link again');
     it.todo('H4-H8: form webhook outcomes (signed, flagged, staff talk, staff reject with refund)');
     it.todo('H10: a form after the hold expired is kept on the customer for the next appointment');
   });
 
   describe('machine 4: deposit', () => {
-    it.todo('D1, D3, D8: any photo or file is a possible proof: a card for staff and "the team is checking"');
+    it('D1, D3: a photo before the form is signed is a possible proof for staff, and the bot reminds to sign', async () => {
+      const c = await held();
+      const { reply } = await c.says('', null, { file: 'image', phrased: 'תודה! הצוות יבדוק. נשאר למלא את הצהרת הבריאות.' });
+      const deposit = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId: c.appointment.id }, include: { proofs: true } });
+      expect(deposit.state).toBe('proof_received');
+      expect(deposit.proofs).toMatchObject([{ status: 'pending_verification', amount: 200 }]);
+      expect(reply).toContain('https://forms.example.com/health?token=');
+      const { body } = await t.http().get('/v1/bot-cards').set(bearer(owner)).expect(200);
+      expect(body.cards).toMatchObject([{ kind: 'proof', entityId: deposit.id }]);
+    });
+
+    it('D4: after a proof, "did it go through?" is answered "being checked"', async () => {
+      const c = await held();
+      await c.says('', null, { file: 'image', phrased: 'תודה! הצוות יבדוק.' });
+      await c.says('עבר?', { intent: 'paid' }, { phrased: 'התשלום בבדיקה אצל הצוות, נעדכן אותך.' });
+      const turn = await t.prisma.botTurn.findFirstOrThrow({ orderBy: { createdAt: 'desc' } });
+      expect(turn.decision).toEqual({ do: 'reply', reply: 'proof_in_review' });
+    });
+
+    it.todo('D8: staff mark a file "not a payment": it is kept as a reference');
     it.todo('D2: "I paid" without a photo: a card for staff and an offer to send a photo');
-    it.todo('D4: after a proof, "did it go through?" is answered "being checked", never "yes"');
     it.todo('D9, D10: settling and offsetting a verified deposit');
   });
 

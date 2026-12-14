@@ -313,7 +313,16 @@ describe('Acceptance: general and booking request (e2e)', () => {
     it.todo('R11: tattoo, "doesn\'t matter": staff get a card to assign an artist');
     it.todo('R13: details missing the placement: only the placement is asked');
     it.todo('R14: "don\'t know the size" twice: a consultation is offered');
-    it.todo('R17: a photo is kept as a reference and nothing moves');
+    it('R17: a photo is kept as a reference and nothing moves', async () => {
+      const c = await customer(t);
+      await c.says('רוצה קעקוע', { intent: 'book', kind: 'session' });
+      const before = (await c.request())!;
+      const { reply } = await c.says('', null, { file: 'image', phrased: 'תודה על התמונה, שמרתי אותה לאמן.' });
+      const after = (await c.request())!;
+      expect(after.state).toBe(before.state);
+      expect((after.details as { references: string[] }).references).toHaveLength(1);
+      expect(reply).toContain('שמרתי');
+    });
     it.todo('R18-R21: estimate replies (covered in booking-engine-cards e2e; slot length and first session only to check)');
     it.todo('R31-R34: closed days, holidays, the booking horizon and slots that do not fit the work hours are refused with a reason');
     it.todo('R35, R36: waitlist offers from slot choosing');

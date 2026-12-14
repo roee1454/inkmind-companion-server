@@ -11,11 +11,14 @@ const artists = [
   { id: 's2', name: 'מאיה' },
 ];
 
+const noFiles = { media: 0, textless: false, deposit: null };
+
 function turn(focus: Focus, reading: Interpretation, extra: Partial<TurnInput> = {}) {
-  return decideTurn({ focus, appointments: [], question: null, quick: null, reading, unclearStreak: 0, artists, ...extra });
+  return decideTurn({ focus, appointments: [], question: null, quick: null, reading, unclearStreak: 0, artists, ...noFiles, ...extra });
 }
 function answer(question: BotQuestion, text: string, extra: Partial<TurnInput> = {}) {
   return decideTurn({
+    ...noFiles,
     focus: null,
     appointments: [],
     question,
@@ -114,6 +117,7 @@ describe('decideTurn: answers to the open question', () => {
   it('uses the interpreter number when the answer is longer', () => {
     expect(
       decideTurn({
+        ...noFiles,
         focus: req('choosing_slot'),
         appointments: [],
         question: slots,
@@ -159,6 +163,19 @@ describe('decideTurn: appointments', () => {
       do: 'appointment_event',
       id: 'a1',
       event: 'change_requested',
+    });
+  });
+
+  describe('files', () => {
+    const held: Focus = { entity: 'appointment', id: 'a1', state: 'held' };
+    it('D1, D3: any file while the deposit is open is a possible proof, whatever the text', () => {
+      expect(turn(held, read({ intent: 'greeting' }), { media: 1, deposit: { id: 'd1', state: 'awaiting_form' } })).toEqual({ do: 'proof', depositId: 'd1' });
+    });
+    it('R17: a photo alone with no deposit open is kept as a reference', () => {
+      expect(turn(null, NOT_UNDERSTOOD, { media: 1, textless: true })).toEqual({ do: 'reply', reply: 'reference_saved' });
+    });
+    it('D4: "did it go through?" while a proof is checked is never a yes', () => {
+      expect(turn(held, read({ intent: 'paid' }), { deposit: { id: 'd1', state: 'proof_received' } })).toEqual({ do: 'reply', reply: 'proof_in_review' });
     });
   });
 });

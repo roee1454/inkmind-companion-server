@@ -39,6 +39,10 @@ export type Reply =
   | 'unknown_artist'
   | 'cancel_kept'
   | 'send_proof'
+  /** A payment proof waits for staff: never say it went through (D4). */
+  | 'proof_in_review'
+  /** A photo with no text: kept as a reference (R17). */
+  | 'reference_saved'
   /** No open request or appointment and nothing to start: introduce the studio and offer to book. */
   | 'offer_booking';
 
@@ -58,6 +62,8 @@ export type TurnDecision =
   | { do: 'ask'; kind: BotQuestionKind; targetId: string | null; purpose?: 'cancel' | 'reschedule' }
   | { do: 'reply'; reply: Reply }
   | { do: 'handoff'; reason: 'unclear' | 'wants_human' | 'medical' }
+  /** A file while a deposit is open: a possible proof for staff; the bot never judges it (D1). */
+  | { do: 'proof'; depositId: string }
   /** Not a customer turn: staff or a timer moved a machine, and only its effects are said. Never returned by `decideTurn`. */
   | { do: 'external' };
 
@@ -72,7 +78,16 @@ export interface TurnInput {
   /** Low-confidence readings in a row before this one. */
   unclearStreak: number;
   artists: { id: string; name: string }[];
+  /** Files the customer sent with this turn. */
+  media: number;
+  /** The text of the turn is empty: only files came. */
+  textless: boolean;
+  /** The deposit of the focused appointment, if any. */
+  deposit: { id: string; state: string } | null;
 }
+
+/** Deposit states in which a file from the customer may be the proof. */
+const OPEN_DEPOSIT = new Set(['awaiting_form', 'required', 'proof_received']);
 
 const BOOKING_INTENTS = new Set(['book', 'choose_kind', 'give_details', 'propose_slot']);
 
@@ -111,6 +126,9 @@ function artistByName(artists: TurnInput['artists'], name: string): string | nul
 export function decideTurn(input: TurnInput): TurnDecision {
   const { reading: r, question: q } = input;
 
+  // Any file while a deposit is open goes to staff as a possible proof (D1, D3); a file never signs the form (H2).
+  if (input.media > 0 && input.deposit && OPEN_DEPOSIT.has(input.deposit.state)) return { do: 'proof', depositId: input.deposit.id };
+  if (input.media > 0 && input.textless) return { do: 'reply', reply: 'reference_saved' };
   // A bare answer to the open question wins over anything else.
   if (q && input.quick) return answerTo(input, q);
   if (r.intent === 'wants_human') return { do: 'handoff', reason: 'wants_human' };
@@ -212,7 +230,7 @@ function forAppointment(input: TurnInput, id: string, state: AppointmentMachineS
   if (r.intent === 'cancel') return { do: 'ask', kind: 'confirm_cancel', targetId: id, purpose: 'cancel' };
   if (r.intent === 'reschedule' || r.intent === 'change_slot')
     return state === 'held' ? { do: 'appointment_event', id, event: 'change_requested' } : { do: 'ask', kind: 'confirm_cancel', targetId: id, purpose: 'reschedule' };
-  if (r.intent === 'paid') return { do: 'reply', reply: 'send_proof' };
+  if (r.intent === 'paid') return { do: 'reply', reply: input.deposit?.state === 'proof_received' ? 'proof_in_review' : 'send_proof' };
   if (BOOKING_INTENTS.has(r.intent)) return { do: 'start_request', data: dataOf(r), slotText: r.slotText };
   return { do: 'reply', reply: r.intent === 'greeting' ? 'greeting' : 'answer' };
 }

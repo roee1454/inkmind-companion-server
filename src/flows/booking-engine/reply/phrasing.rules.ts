@@ -35,6 +35,10 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   handed_to_staff: 'Say someone from the team will answer them here shortly.',
   send_estimate: 'Give the artist\'s estimate (a price range, not a final price, and the duration), then ask when suits them.',
   consultation_needed: 'Say the artist would like to meet for a consultation first, and ask when suits them.',
+  proof_received: 'Thank them and say the file reached the team, who will check it and get back to them. Never say the payment arrived or went through.',
+  proof_in_review: 'Say the payment is being checked by the team and they will update them. Never say it arrived or went through.',
+  remind_to_sign: 'Remind them that to keep the slot they still need to fill in the health form; the link is below.',
+  reference_saved: 'Thank them for the picture and say it is saved with their request for the artist.',
   nudge: 'Gently remind them the bot is waiting for their answer to continue the booking, with no pressure.',
   artist_declined: 'Say politely that this artist will not take this piece, and offer to choose another artist from the list below.',
 };

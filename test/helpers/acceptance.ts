@@ -34,10 +34,15 @@ export async function customer(t: TestApp, name = 'דנה') {
   const conversation = await makeConversation(t, row.id);
   /**
    * The customer writes `text`. `reads` is what the interpreter answers (null when a bare answer is read
-   * without the model); `phrased` is what the phraser writes, when the reply has a phrased part.
+   * without the model); `phrased` is what the phraser writes, when the reply has a phrased part; `file`
+   * sends a photo or a document, with `text` as its caption.
    */
-  const says = async (text: string, reads: Reading | null = null, opts: { phrased?: string; at?: Date } = {}): Promise<Said> => {
-    await makeMessage(t, conversation.id, { body: text, timestamp: opts.at ?? new Date() });
+  const says = async (text: string, reads: Reading | null = null, opts: { phrased?: string; at?: Date; file?: 'image' | 'document' } = {}): Promise<Said> => {
+    await makeMessage(t, conversation.id, {
+      body: text || null,
+      timestamp: opts.at ?? new Date(),
+      ...(opts.file ? { type: opts.file, mediaKey: `media/${opts.file}-${Date.now()}` } : {}),
+    });
     if (reads) t.models.interpretations.push({ ...NOT_UNDERSTOOD, confidence: 'high', ...reads });
     if (opts.phrased) t.models.phrasings.push(opts.phrased);
     const outcome = await t.app.get(EngineTurnRunner).run(conversation.id, opts.at);
