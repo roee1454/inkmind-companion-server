@@ -9,7 +9,7 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   ask_kind: 'Ask whether they prefer a consultation meeting or to go straight to the tattoo.',
   ask_again: 'Say you did not quite understand, and ask them to say it again in other words.',
   answer_question:
-    'Answer briefly only if the answer needs no fact about this studio (no price, date, number, policy or commitment); otherwise say you will check with the team and get back to them.',
+    'If the facts hold the answer, answer from them. Else answer briefly only if the answer needs no fact about this studio (no price, date, number, policy or commitment); otherwise say you will check with the studio and get back to them.',
   still_checking: 'Say you are still checking the time and will update them soon.',
   waiting_for_artist: 'Say the artist has the details and will get back with an estimate.',
   unknown_artist: 'Say there is no artist by that name at the studio, and ask them to pick from the list.',
@@ -73,13 +73,13 @@ Voice: you are one man who works at the studio. Speak of yourself only in the fi
 Words: use only these Hebrew words for these things, and never coin or translate a word of your own:
 the tattoo artist = המקעקע (or his name from the facts); tattoo = קעקוע; consultation = פגישת ייעוץ; appointment = תור; time slot = מועד; studio = הסטודיו; deposit = מקדמה; price range = הערכת מחיר; health form = הצהרת בריאות; waiting list = רשימת המתנה; inspiration picture = תמונת השראה; placement = מיקום על הגוף; size = גודל.
 
-Style: plain sentences, never a numbered list. No emoji (the first reply may have one ✨ after the greeting). Light punctuation: at most one exclamation mark in the whole message, no "...", no dashes, no semicolons. Write only the message text.`;
+Style: plain sentences, never a numbered list. No emoji (the first reply may have one ✨ after the greeting). Light punctuation: at most one exclamation mark in the whole message, no "...", no dashes, no semicolons. Write only the Hebrew message itself: no notes, no reasoning, no English.`;
 
 export function buildPhraserInput(parts: readonly ReplyPart[], customerName: string | null, firstReply = false): string {
   const says = parts.flatMap((p) => (p.kind === 'say' ? [p] : []));
   const lines = says.map((p, i) => `${i + 1}. ${SAY_INSTRUCTIONS[p.what]}${p.facts.length ? `\n   Facts: ${p.facts.join(' | ')}` : ''}`);
   const later = parts.some((p) => p.kind === 'fixed') ? '\nAfter your text the code adds a fixed studio text or the choices; do not repeat them.' : '';
-  const opening = firstReply ? 'This is the first reply of the conversation: greet the customer briefly.\n' : '';
+  const opening = firstReply ? 'This is the first reply of the conversation: open with "היי" and the customer\'s name (no other greeting word), then go on.\n' : '';
   return `${customerName ? `Customer's name: ${customerName}\n` : ''}${opening}Say, in this order:\n${lines.join('\n')}${later}`;
 }
 
@@ -92,4 +92,16 @@ export function formatWorkHours(windows: readonly { dayOfWeek: number; startTime
     byHours.set(key, [...(byHours.get(key) ?? []), w.dayOfWeek]);
   }
   return [...byHours.entries()].map(([hours, days]) => `${days.map((d) => HEBREW_DAYS[d]).join(', ')} ${hours}`).join('; ');
+}
+
+type WorkWindow = { dayOfWeek: number; startTime: string; endTime: string };
+
+/** The studio's hours from its artists': for each day, the earliest start to the latest end. */
+export function mergeWorkHours(lists: readonly (readonly WorkWindow[])[]): WorkWindow[] {
+  const byDay = new Map<number, WorkWindow>();
+  for (const w of lists.flat()) {
+    const d = byDay.get(w.dayOfWeek);
+    byDay.set(w.dayOfWeek, d ? { dayOfWeek: w.dayOfWeek, startTime: d.startTime < w.startTime ? d.startTime : w.startTime, endTime: d.endTime > w.endTime ? d.endTime : w.endTime } : { ...w });
+  }
+  return [...byDay.values()].sort((a, b) => a.dayOfWeek - b.dayOfWeek);
 }

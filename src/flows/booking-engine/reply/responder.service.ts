@@ -16,7 +16,7 @@ import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { depositFor } from '../booking-engine.rules.js';
 import type { TurnResult } from '../turn/turn.rules.js';
 import { GUARD_FALLBACK, guardPhrasing, tidyPhrasing } from './guard.rules.js';
-import { buildPhraserInput, formatWorkHours, PHRASER_SYSTEM_PROMPT } from './phrasing.rules.js';
+import { buildPhraserInput, formatWorkHours, mergeWorkHours, PHRASER_SYSTEM_PROMPT } from './phrasing.rules.js';
 import { planReply, type ReplyInput } from './reply.rules.js';
 
 const PHRASER_TIMEOUT_MS = 10_000;
@@ -76,6 +76,7 @@ export class ResponderService {
       review,
       waitlist: await this.waitlistFacts(turn),
       appointment,
+      studioHours: await this.studioHours(),
     });
     // With staff in control only studio texts go out; nothing is phrased in the bot's own words.
     const parts = opts.fixedOnly ? planned.filter((p) => p.kind === 'fixed') : planned;
@@ -86,7 +87,8 @@ export class ResponderService {
     if (!says.length) return { text: fixed.join('\n\n'), needsStaff: false, ...withTemplate };
 
     const raw = await this.phrase(buildPhraserInput(parts, customerName, opts.firstReply ?? false));
-    const phrased = raw === null ? null : tidyPhrasing(raw, opts.firstReply ?? false);
+    const tidy = raw === null ? '' : tidyPhrasing(raw, opts.firstReply ?? false);
+    const phrased = tidy || null;
     const facts = says.flatMap((p) => p.facts).concat(customerName ? [customerName] : []);
     const verdict = phrased === null ? null : guardPhrasing(phrased, facts);
     if (!verdict?.ok) {
@@ -109,6 +111,12 @@ export class ResponderService {
       this.logger.warn(`phraser failed: ${String(error)}`);
       return null;
     }
+  }
+
+  /** The studio's days and hours: for each day, from the earliest artist start to the latest end. */
+  private async studioHours(): Promise<string | null> {
+    const staff = await this.prisma.staff.findMany({ where: { active: true }, select: { workHours: true } });
+    return formatWorkHours(mergeWorkHours(staff.map((s) => parseWorkHours(s.workHours))));
   }
 
   /** The request the turn was about, as the facts a reply may state. */

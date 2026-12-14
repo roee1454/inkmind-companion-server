@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guardPhrasing, keepStudioEmoji, tidyPhrasing } from './guard.rules.js';
+import { guardPhrasing, hebrewOnly, keepStudioEmoji, tidyPhrasing } from './guard.rules.js';
 
 describe('guardPhrasing (X7)', () => {
   it('lets through numbers that are in the facts', () => {
@@ -38,5 +38,19 @@ describe('tidyPhrasing', () => {
   });
   it('leaves hour ranges alone', () => {
     expect(tidyPhrasing('ראשון–חמישי 10:00–19:00', false)).toBe('ראשון–חמישי 10:00–19:00');
+  });
+});
+
+describe('hebrewOnly', () => {
+  it('drops notes the model wrote in English before the message', () => {
+    const leaked = 'This is not the first reply, so no greeting.\n\nHebrew, first person masculine.\n\nבודק את המועד מול הסטודיו ואעדכן אותך בהקדם.';
+    expect(hebrewOnly(leaked)).toBe('בודק את המועד מול הסטודיו ואעדכן אותך בהקדם.');
+    expect(tidyPhrasing('Only English here', false)).toBe('');
+  });
+  it('keeps a Hebrew line with a link or a name in English', () => {
+    expect(hebrewOnly('אפשר לראות עבודות כאן: https://instagram.com/roee.tattoo')).toBe('אפשר לראות עבודות כאן: https://instagram.com/roee.tattoo');
+  });
+  it('takes the comma before an emoji out', () => {
+    expect(tidyPhrasing('היי דור, ✨ הפרטים הועברו למקעקע', true)).toBe('היי דור ✨ הפרטים הועברו למקעקע');
   });
 });

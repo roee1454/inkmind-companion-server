@@ -75,7 +75,10 @@ const PART_OF_DAY: Record<TimeOfDay, [number, number]> = {
   night: [22, 24],
 };
 
-/** Free slots in the part of the day the customer named first, then the rest by closeness to it. */
+/**
+ * Free slots for a day with a part named ("בצהריים"): the ones in that part, and when fewer than three, the
+ * closest others to make three; no part named keeps them all.
+ */
 export function preferPartOfDay(slots: readonly Date[], part: TimeOfDay | undefined): Date[] {
   if (!part) return [...slots];
   const [from, to] = PART_OF_DAY[part];
@@ -83,7 +86,9 @@ export function preferPartOfDay(slots: readonly Date[], part: TimeOfDay | undefi
     const h = d.getHours() + d.getMinutes() / 60;
     return h < from ? from - h : h >= to ? h - to + 0.01 : 0;
   };
-  return [...slots].sort((a, b) => distance(a) - distance(b) || a.getTime() - b.getTime());
+  const sorted = [...slots].sort((a, b) => distance(a) - distance(b) || a.getTime() - b.getTime());
+  const inside = sorted.filter((d) => distance(d) === 0);
+  return inside.length >= 3 ? inside : sorted.slice(0, Math.max(3, inside.length));
 }
 
 const SAME_HOUR = /(?:ב?אותה\s+(?:שעה|השעה)|באותו\s+זמן|same\s+time)/u;

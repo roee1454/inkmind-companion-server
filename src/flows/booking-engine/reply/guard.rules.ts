@@ -54,12 +54,27 @@ const WORD_FIXES: readonly [RegExp, string][] = [
   [W('שמחה'), 'שמח'],
 ];
 
+const count = (s: string, re: RegExp) => s.match(re)?.length ?? 0;
+
+/**
+ * The lines of a reply that are Hebrew. A small model sometimes writes its notes on the instructions ("This is not
+ * the first reply...") before the message; a customer must never see them.
+ */
+export function hebrewOnly(text: string): string {
+  return text
+    .split('\n')
+    .filter((line) => count(line.replace(/https?:\/\/\S+/gu, ''), /\p{Script=Latin}/gu) <= count(line, /\p{Script=Hebrew}/gu))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 /**
  * The model's text in the studio's look: its words fixed, no emoji but one after the greeting of the first
  * reply, and light punctuation (one "!" at most, no "...", dashes or semicolons).
  */
 export function tidyPhrasing(text: string, firstReply: boolean): string {
-  let out = keepStudioEmoji(text);
+  let out = keepStudioEmoji(hebrewOnly(text));
   let kept = 0;
   out = out.replace(PICTOGRAPH, (e) => (firstReply && kept++ === 0 ? e : ''));
   for (const [from, to] of WORD_FIXES) out = out.replace(from, to);
@@ -70,6 +85,7 @@ export function tidyPhrasing(text: string, firstReply: boolean): string {
     .replace(/\s*(?:\.{2,}|…)\s*(?=[^\s.…])/gu, ', ')
     .replace(/\s*(?:\.{2,}|…)\s*$/u, '.')
     .replace(/\s+[—–]\s+/gu, ', ')
-    .replace(/;/gu, ',');
+    .replace(/;/gu, ',')
+    .replace(/,\s*(\p{Extended_Pictographic})/gu, ' $1');
   return out.replace(/ {2,}/g, ' ').replace(/ +$/gm, '').trim();
 }

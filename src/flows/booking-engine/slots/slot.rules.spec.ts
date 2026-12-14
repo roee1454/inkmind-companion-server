@@ -33,6 +33,10 @@ describe('preferPartOfDay', () => {
   it('puts the hours of the named part of the day first ("בצהריים" = 12 to 15)', () => {
     expect(preferPartOfDay(day, 'noon').slice(0, 3)).toEqual([at(12), at(13), at(14)]);
   });
+  it('offers only that part when it has three free times, else tops up with the closest others', () => {
+    expect(preferPartOfDay(day, 'noon')).toEqual([at(12), at(13), at(14)]);
+    expect(preferPartOfDay(day, 'afternoon')).toEqual([at(16), at(14), at(13)]);
+  });
   it('keeps the order when no part is named', () => {
     expect(preferPartOfDay(day, undefined)).toEqual(day);
   });

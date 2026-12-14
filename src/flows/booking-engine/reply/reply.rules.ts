@@ -76,6 +76,8 @@ export interface ReplyInput {
   review?: { studioName: string; googleReviewLink: string | null; easyReviewLink: string | null } | null;
   /** The customer's question, in a few words, when there is no FAQ answer. */
   customerQuestion: string | null;
+  /** The studio's days and hours (its artists' hours merged), a fact for questions no FAQ entry answers. */
+  studioHours?: string | null;
   /** A further question of the same message that no FAQ entry answers. */
   otherQuestion?: string | null;
   /** The FAQ answer covers the customer's (first) question; unset means it does whenever there is one. */
@@ -144,10 +146,11 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   }
   if (d.do === 'reply') {
     if (d.reply === 'answer') {
+      const studio = input.studioHours ? [`שעות הסטודיו: ${input.studioHours}`] : [];
       if (input.faqAnswer) fixed(input.faqAnswer);
       if (!(input.questionAnswered ?? Boolean(input.faqAnswer)))
-        say('answer_question', input.customerQuestion ? [`השאלה: ${input.customerQuestion}`] : []);
-      if (input.otherQuestion) say('answer_question', [`השאלה: ${input.otherQuestion}`]);
+        say('answer_question', [...(input.customerQuestion ? [`השאלה: ${input.customerQuestion}`] : []), ...studio]);
+      if (input.otherQuestion) say('answer_question', [`השאלה: ${input.otherQuestion}`, ...studio]);
     } else say(REPLY_SAY[d.reply], d.reply === 'waitlist_place' && input.waitlist?.place ? [`מקום ברשימה: ${input.waitlist.place}`] : []);
   }
   if (d.do === 'ask') {

@@ -31,6 +31,8 @@ describe('planReply', () => {
     expect(planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, faqAnswer: 'כן, אפשר באשראי.' })).toEqual([{ kind: 'fixed', text: 'כן, אפשר באשראי.' }]);
     expect(planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, customerQuestion: 'יש חניה?' })).toEqual([
       { kind: 'say', what: 'answer_question', facts: ['השאלה: יש חניה?'] },
+    ]);    expect(planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, customerQuestion: 'מה השעות?', studioHours: 'ראשון 10:00-18:00' })).toEqual([
+      { kind: 'say', what: 'answer_question', facts: ['השאלה: מה השעות?', 'שעות הסטודיו: ראשון 10:00-18:00'] },
     ]);
   });
 
