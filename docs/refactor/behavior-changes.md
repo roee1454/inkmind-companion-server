@@ -590,6 +590,19 @@ await this.tokens.revokeAllForStaff(id);
 
 **Status:** approved (owner, 2026-12-13).
 
+## BC-034: The bot's last question on the conversation
+
+**Problem.** The new engine offers choices as numbered text lists (no WhatsApp buttons, docs/bot-spec README), and asks yes-or-no questions before it acts ("לבטל את התור של יום ראשון?"). A reply of "2" or "כן" means nothing without what was asked and in which order; the machine state alone does not say it (a request in `choosing_slot` may have been offered any slots, a cancel question names one appointment of several).
+
+**Change.**
+- `Conversation.botQuestion` (JSON, nullable): the kind of question (`choose_kind`, `choose_artist`, `choose_slot`, `choose_target`, `confirm_slot`, `confirm_cancel`, `artist_return`), the entity it is about, the numbered options in the order shown (label and value), and when it was asked. Read and written only through `botQuestionSchema` by `BotQuestionService` (`domain/conversations/bot-question`); a stored value that no longer parses reads as no question.
+- `quickAnswer` reads a reply that is only an answer ("2", "אפשרות 2", "השנייה", "כן", "לא תודה") without calling the model; anything longer goes to the interpreter, which is shown the same options.
+- Additive: the old bot does not read or write it.
+
+**Status:** approved by the owner (2026-12-14).
+
+---
+
 ## BC-033: Date resolver fixes (R26 to R29)
 
 **Problem.** The Hebrew date resolver, used by the bot's `resolve_date` tool and now by the new engine, missed common slot phrases: "מחר ב־10" and "ראשון ב15" were unrecognized (the maqaf, and a bare hour after ב, were not read), and "באמצע השבוע הבא" returned this week's Tuesday and Wednesday (BUG-20).

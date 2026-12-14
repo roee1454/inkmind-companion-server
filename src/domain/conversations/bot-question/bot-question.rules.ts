@@ -1,0 +1,66 @@
+import { z } from 'zod';
+
+/** What the bot can be waiting for an answer to. A `choose_*` question has numbered options; the others are yes or no. */
+export const BOT_QUESTION_KINDS = [
+  'choose_kind',
+  'choose_artist',
+  'choose_slot',
+  'choose_target',
+  'confirm_slot',
+  'confirm_cancel',
+  'artist_return',
+] as const;
+
+export const botQuestionSchema = z.object({
+  kind: z.enum(BOT_QUESTION_KINDS),
+  /** The entity the question is about (the request whose slot, the appointment to cancel). Null for a `choose_target` list, whose options are the targets. */
+  target: z
+    .object({ entity: z.enum(['booking_request', 'appointment', 'waitlist_entry']), id: z.string().min(1) })
+    .nullable(),
+  /** In the order shown to the customer: option 1 first. `value` is what choosing it means (a kind, a staff id, an ISO start, `entity:id`). */
+  options: z.array(z.object({ label: z.string().min(1), value: z.string().min(1) })).max(9),
+  askedAt: z.iso.datetime(),
+});
+
+export type BotQuestion = z.infer<typeof botQuestionSchema>;
+export type BotQuestionKind = BotQuestion['kind'];
+
+/** A stored question that no longer parses is treated as no question, never as an error in the customer's turn. */
+export function readBotQuestion(json: unknown): BotQuestion | null {
+  const parsed = botQuestionSchema.safeParse(json);
+  return parsed.success ? parsed.data : null;
+}
+
+export type QuickAnswer = { kind: 'option'; value: string; index: number } | { kind: 'yes' } | { kind: 'no' };
+
+const YES = new Set(['כן', 'כן כן', 'כן בטח', 'בטח', 'סבבה', 'מעולה', 'אוקיי', 'אוקי', 'ok', 'okay', 'יאללה', 'מאשר', 'מאשרת', 'נכון', '👍']);
+const NO = new Set(['לא', 'לא תודה', 'לא כרגע', 'ממש לא', 'אל', '👎']);
+const ORDINALS: Record<string, number> = {
+  ראשון: 1, ראשונה: 1, הראשון: 1, הראשונה: 1,
+  שני: 2, שנייה: 2, שניה: 2, השני: 2, השנייה: 2, השניה: 2,
+  שלישי: 3, שלישית: 3, השלישי: 3, השלישית: 3,
+  רביעי: 4, רביעית: 4, הרביעי: 4, הרביעית: 4,
+  חמישי: 5, חמישית: 5, החמישי: 5, החמישית: 5,
+};
+
+/**
+ * A reply that is only an answer to the open question ("2", "אפשרות 2", "השנייה", "כן") is read here without the
+ * model. Anything longer returns null and goes to the interpreter, which sees the same options.
+ */
+export function quickAnswer(question: BotQuestion | null, text: string): QuickAnswer | null {
+  if (!question) return null;
+  const t = text
+    .trim()
+    .toLowerCase()
+    .replace(/[.!,?]+$/u, '')
+    .replace(/^(?:אפשרות|מספר|את|ב)\s*/u, '')
+    .trim();
+  if (question.options.length) {
+    const n = /^\d$/u.test(t) ? Number(t) : ORDINALS[t];
+    if (n === undefined || n < 1 || n > question.options.length) return null;
+    return { kind: 'option', value: question.options[n - 1]!.value, index: n };
+  }
+  if (YES.has(t)) return { kind: 'yes' };
+  if (NO.has(t)) return { kind: 'no' };
+  return null;
+}

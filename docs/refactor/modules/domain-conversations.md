@@ -61,6 +61,7 @@ BC-001, BC-004, BC-005, BC-008
 - The 28 writes into `Conversation` and `Message` from other modules are not converted yet. They are in files of the flows and of `appointments`, and each moves in its own step; the owner methods are added then.
 
 - `Conversation.currentAppointmentId` (bug hunt BUG-03): the appointment the conversation is about now. Written by `escalate` (its new `appointmentId` argument), and as transition `extra` by the bot's hold and the staff price quote. `stateAfterCancellation` now also looks at the other holds left (a joint booking keeps its step) and at whether the cancelled appointment's project is under way (`PROJECT_IN_PROGRESS` instead of `COMPLETED`); `stateAfterStaffCancellation` is the staff variant.
+- `Conversation.botQuestion` (BC-034): what the new engine's bot asked last and the numbered options it offered; `quickAnswer` reads a bare "2", "השנייה" or "כן" against it without the model.
 
 ## Layout
 
@@ -72,4 +73,6 @@ conversations/        module, service, controller, dto, preview.rules, facts.loa
   messages/           messages.service, status.rules, media.controller
   turns/              registry.service, inbound-routing.rules
   staff-attention/    staff-attention.rules, staff-instruction.rules
+  control/            control.service (the only writer of `control`, through the control machine)
+  bot-question/       bot-question.rules, bot-question.service (the only writer of `botQuestion`)
 ```

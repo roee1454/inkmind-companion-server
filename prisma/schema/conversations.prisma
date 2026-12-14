@@ -100,6 +100,8 @@ model Conversation {
   pausedUntil             DateTime?           @db.Timestamptz
   /// Null follows `Settings.botLevel`.
   botLevelOverride        BotLevel?
+  /// What the bot asked last and the numbered options it offered, so a reply such as "2" or "כן" reads against them; see `bot-question/bot-question.rules.ts`. Null when the bot asked nothing.
+  botQuestion             Json?
   createdAt               DateTime            @default(now()) @db.Timestamptz
   updatedAt               DateTime            @updatedAt @db.Timestamptz
 
