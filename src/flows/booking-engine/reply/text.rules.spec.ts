@@ -18,7 +18,7 @@ describe('studio texts', () => {
         options: [{ label: 'רואי', value: 's1' }, { label: 'מאיה', value: 's2' }, { label: 'לא משנה לי', value: 'any' }],
         askedAt,
       }),
-    ).toBe('האמנים שלנו: רואי או מאיה. ואם לא משנה לך, נקבע אצל מי שפנוי.');
+    ).toBe('המקעקעים בסטודיו: רואי או מאיה. ואם לא משנה לך, אקבע אצל מי שפנוי.');
     const slots = ['יום שלישי 22.12 ב־12:00', 'יום שלישי 22.12 ב־12:30', 'יום שלישי 22.12 ב־13:00'].map((label) => ({ label, value: label }));
     expect(renderOptions({ kind: 'choose_slot', target: null, options: slots, askedAt })).toBe('פנוי יום שלישי 22.12 ב־12:00, 12:30 או 13:00');
     expect(renderOptions({ kind: 'choose_kind', target: null, options: [{ label: 'פגישת ייעוץ', value: 'consultation' }], askedAt })).toBeNull();

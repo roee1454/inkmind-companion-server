@@ -88,6 +88,27 @@ export function preferPartOfDay(slots: readonly Date[], part: TimeOfDay | undefi
 
 const SAME_HOUR = /(?:ב?אותה\s+(?:שעה|השעה)|באותו\s+זמן|same\s+time)/u;
 
+const BARE_WEEKDAY = /(?:^|[\sבל])(ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)(?:$|[\s,?!.])/u;
+const DATED = /\d{1,2}[./]\d{1,2}|הבא|הקרוב|שבוע|מחר|היום/u;
+
+/**
+ * "Move it to Wednesday" about a slot already proposed means the Wednesday of that slot's week (Sunday to Saturday),
+ * not the nearest one: the day shifts by whole weeks into that week. Words with a date or "next" are left as read.
+ */
+export function inWeekOf(words: SlotWords, text: string, previous: Date | null, now: Date): SlotWords {
+  if (!previous || (words.kind !== 'exact' && words.kind !== 'day') || !BARE_WEEKDAY.test(text) || DATED.test(text)) return words;
+  const day = words.kind === 'exact' ? new Date(words.start) : new Date(`${words.date}T00:00:00`);
+  const weekStart = new Date(previous.getFullYear(), previous.getMonth(), previous.getDate() - previous.getDay());
+  const target = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + day.getDay());
+  const shift = Math.round((target.getTime() - new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime()) / 86_400_000);
+  if (shift === 0) return words;
+  const moved = new Date(day.getFullYear(), day.getMonth(), day.getDate() + shift, day.getHours(), day.getMinutes());
+  if (moved <= now) return words;
+  if (words.kind === 'exact') return { kind: 'exact', start: moved };
+  const date = `${moved.getFullYear()}-${String(moved.getMonth() + 1).padStart(2, '0')}-${String(moved.getDate()).padStart(2, '0')}`;
+  return { ...words, date };
+}
+
 /** "Wednesday at the same time": the hour of the slot the request had, written out so the words resolve to it. */
 export function withSameHour(text: string, previous: Date | null): string {
   if (!previous || !SAME_HOUR.test(text)) return text;

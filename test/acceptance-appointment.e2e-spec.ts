@@ -265,7 +265,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       const c = await confirmedIn(5 * 24);
       const day = c.appointment.startTime;
       await t.http().patch(`/v1/appointments/${c.appointment.id}`).set(bearer(owner)).send({ status: 'cancelled' }).expect(200);
-      expect(sent().at(-1)).toContain('נאלצנו לבטל');
+      expect(sent().at(-1)).toContain('הסטודיו נאלץ לבטל');
       expect(await c.request()).toMatchObject({ state: 'choosing_slot', kind: 'consultation', staffId: owner.staff.id });
       const q = (await c.question())!;
       expect(q.kind).toBe('choose_slot');

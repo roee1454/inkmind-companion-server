@@ -104,7 +104,10 @@ describe('Acceptance: general and booking request (e2e)', () => {
     it('X5: a nudge due at 02:00 goes out when the bot is back in the morning', async () => {
       await t.app.get(SettingsService).update({ botScheduleMode: 'custom_hours', botActiveHours: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, start: '09:00', end: '21:00' })) });
       const c = await customer(t);
-      await c.says('רוצה לקבוע', { intent: 'book' });
+      // Written at noon, inside the bot's hours, whatever the hour the test runs at.
+      const noon = inDays(1);
+      noon.setHours(12, 0, 0, 0);
+      await c.says('רוצה לקבוע', { intent: 'book' }, { at: noon });
       const engine = t.app.get(BookingEngineService);
       const tell = (steps: Parameters<CustomerTeller['tell']>[0]) => t.app.get(CustomerTeller).tell(steps, 'timer');
       const night = inDays(2);

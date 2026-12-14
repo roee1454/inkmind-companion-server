@@ -13,7 +13,7 @@ import type { EngineStep } from '../booking-engine.rules.js';
 import { BookingEngineService } from '../booking-engine.service.js';
 import { type Interpretation, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
 import { InterpreterService } from '../interpret/interpreter.service.js';
-import { preferPartOfDay, readSlotWords, withSameHour } from '../slots/slot.rules.js';
+import { inWeekOf, preferPartOfDay, readSlotWords, withSameHour } from '../slots/slot.rules.js';
 import { type SlotCheck, SlotService } from '../slots/slot.service.js';
 import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { WaitlistTurns } from '../waitlist/turns.service.js';
@@ -227,7 +227,7 @@ export class TurnService {
     const start = decision.do === 'check_slot' && decision.start ? new Date(decision.start) : null;
     if (start) return check(start);
     if (!text) return null;
-    const words = readSlotWords(text, ctx.now);
+    const words = inWeekOf(readSlotWords(text, ctx.now), text, request.proposedStart, ctx.now);
     if (words.kind === 'exact') return check(words.start);
     if (words.kind === 'day' || words.kind === 'choices') {
       const free = await this.slots.freeOnDaysAmong(staffIds, { ...base, dates: words.kind === 'day' ? [words.date] : words.dates });

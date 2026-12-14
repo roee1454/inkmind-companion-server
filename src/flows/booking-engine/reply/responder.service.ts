@@ -15,7 +15,7 @@ import { ModelProvider } from '../../../integrations/anthropic/model-provider.cl
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { depositFor } from '../booking-engine.rules.js';
 import type { TurnResult } from '../turn/turn.rules.js';
-import { GUARD_FALLBACK, guardPhrasing, keepStudioEmoji } from './guard.rules.js';
+import { GUARD_FALLBACK, guardPhrasing, tidyPhrasing } from './guard.rules.js';
 import { buildPhraserInput, formatWorkHours, PHRASER_SYSTEM_PROMPT } from './phrasing.rules.js';
 import { planReply, type ReplyInput } from './reply.rules.js';
 
@@ -86,7 +86,7 @@ export class ResponderService {
     if (!says.length) return { text: fixed.join('\n\n'), needsStaff: false, ...withTemplate };
 
     const raw = await this.phrase(buildPhraserInput(parts, customerName, opts.firstReply ?? false));
-    const phrased = raw === null ? null : keepStudioEmoji(raw);
+    const phrased = raw === null ? null : tidyPhrasing(raw, opts.firstReply ?? false);
     const facts = says.flatMap((p) => p.facts).concat(customerName ? [customerName] : []);
     const verdict = phrased === null ? null : guardPhrasing(phrased, facts);
     if (!verdict?.ok) {

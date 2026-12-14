@@ -15,7 +15,7 @@ export function guardPhrasing(text: string, facts: readonly string[]): GuardVerd
 }
 
 /** What goes out instead of a blocked text; the conversation is marked for staff (X7). */
-export const GUARD_FALLBACK = 'אני בודק את זה מול הצוות ונחזור אליך בהקדם 🖤';
+export const GUARD_FALLBACK = 'אני בודק את זה מול הסטודיו ואחזור אליך בהקדם 🖤';
 
 // The studio's look (Roee, 2026-12-14): customer texts use only ✨, 🖤 and 📍 (📍 next to the address).
 const STUDIO_EMOJI = new Set(['✨', '🖤', '📍']);
@@ -28,4 +28,48 @@ export function keepStudioEmoji(text: string): string {
     .replace(/ {2,}/g, ' ')
     .replace(/ +$/gm, '')
     .trim();
+}
+
+const W = (word: string) => new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, 'gu');
+
+/**
+ * Words a small model makes up or gets wrong, and slips out of the bot's one voice (Roee, 2026-12-14: one man,
+ * first person singular; the studio is "הסטודיו", never "אנחנו"). The prompt asks for this; these catch what it misses.
+ */
+const WORD_FIXES: readonly [RegExp, string][] = [
+  [W('הקעקועאים'), 'המקעקעים'],
+  [W('קעקועאים'), 'מקעקעים'],
+  [W('הקעקועאי(?:ת)?'), 'המקעקע'],
+  [W('קעקועאי(?:ת)?'), 'מקעקע'],
+  [W('אנחנו עובדים'), 'הסטודיו עובד'],
+  [W('אנחנו פתוחים'), 'הסטודיו פתוח'],
+  [W('ונחזור'), 'ואחזור'],
+  [W('נחזור'), 'אחזור'],
+  [W('ונעדכן'), 'ואעדכן'],
+  [W('נעדכן'), 'אעדכן'],
+  [W('נבדוק'), 'אבדוק'],
+  [W('נשמח'), 'אשמח'],
+  [W('בודקת'), 'בודק'],
+  [W('מוודאת'), 'מוודא'],
+  [W('שמחה'), 'שמח'],
+];
+
+/**
+ * The model's text in the studio's look: its words fixed, no emoji but one after the greeting of the first
+ * reply, and light punctuation (one "!" at most, no "...", dashes or semicolons).
+ */
+export function tidyPhrasing(text: string, firstReply: boolean): string {
+  let out = keepStudioEmoji(text);
+  let kept = 0;
+  out = out.replace(PICTOGRAPH, (e) => (firstReply && kept++ === 0 ? e : ''));
+  for (const [from, to] of WORD_FIXES) out = out.replace(from, to);
+  let bangs = 0;
+  out = out
+    .replace(/!+/gu, () => (bangs++ === 0 ? '!' : '.'))
+    .replace(/\?{2,}/gu, '?')
+    .replace(/\s*(?:\.{2,}|…)\s*(?=[^\s.…])/gu, ', ')
+    .replace(/\s*(?:\.{2,}|…)\s*$/u, '.')
+    .replace(/\s+[—–]\s+/gu, ', ')
+    .replace(/;/gu, ',');
+  return out.replace(/ {2,}/g, ' ').replace(/ +$/gm, '').trim();
 }

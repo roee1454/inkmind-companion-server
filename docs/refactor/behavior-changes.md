@@ -599,6 +599,20 @@ await this.tokens.revokeAllForStaff(id);
 
 **Status:** approved (owner, 2026-12-13).
 
+## BC-047: One voice, fixed words, and "move to Wednesday", from the second live test
+
+**Problem.** In the second live test (2026-12-14, under a few cents), "בעצם אפשר להזיז לרביעי באותה שעה?" on a request waiting for staff got the studio hours instead of Wednesday at that hour: the date reader did not read a weekday after "ל", and a bare weekday meant the nearest one, not the one in the week of the slot being moved. Roee also found the Hebrew of the phrasing model off: a made-up word for the artist ("קעקועאי"), ✨ in most messages, too much punctuation, and the bot speaking of itself as a man and a woman, "I" and "we".
+
+**Changed.**
+- A weekday after "ל" reads like one after "ב" ("לרביעי", "ליום שישי"). When a request already has a proposed slot, a bare weekday (no date, no "הבא") means that day in the proposed slot's week (Sunday to Saturday), unless that day has passed.
+- The bot has one voice (Roee): one man of the studio, first person singular masculine; never "אנחנו" or plural verbs about itself; studio facts take the studio as the subject ("הסטודיו עובד..."). The phraser prompt says so and carries a fixed glossary (המקעקע, קעקוע, פגישת ייעוץ, תור, מועד, הסטודיו, מקדמה, הערכת מחיר, הצהרת בריאות, רשימת המתנה, תמונת השראה).
+- `tidyPhrasing` runs on every phrased text: known made-up words and voice slips are replaced (קעקועאי → מקעקע, אנחנו עובדים → הסטודיו עובד, נחזור → אחזור, בודקת → בודק...), no emoji except one after the greeting of the first reply, at most one "!", no "...", dashes or semicolons.
+- Fixed texts in the same voice: the guard fallback, the artist list ("המקעקעים בסטודיו", "אקבע אצל מי שפנוי"), the review request, and the default `botTexts` (`depositNotice`, `bookingConfirmed`, `holdReminder`, `holdExpired`, `studioCancelled`); a migration updates a studio's text only where it still equals the old default.
+
+**Touches.** `domain/booking-requests/datetime`, `flows/booking-engine` (slots `inWeekOf`, turn service, reply phrasing, guard, text, reply rules, responder), `prisma/schema/studio.prisma` + migration `bot_texts_one_voice`; acceptance A20 text, X5 now writes its message at noon so it passes at any hour.
+
+**Status:** approved (owner asked for these fixes in the live test, 2026-12-14).
+
 ## BC-046: Fixes from the first live test of the new engine
 
 **Problem.** The first live test on dev (2026-12-14, about 40 simulated messages, under a cent) showed the engine talking like a form and missing things: numbered lists, a kind question after "straight to a tattoo", a greeting in every message, a handover the app did not list, one of two questions answered, "noon" answered with morning slots, "same time on Wednesday" asked again, a captioned photo not understood, details asked again.

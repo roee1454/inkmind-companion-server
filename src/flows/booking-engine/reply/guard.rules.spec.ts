@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guardPhrasing, keepStudioEmoji } from './guard.rules.js';
+import { guardPhrasing, keepStudioEmoji, tidyPhrasing } from './guard.rules.js';
 
 describe('guardPhrasing (X7)', () => {
   it('lets through numbers that are in the facts', () => {
@@ -18,5 +18,25 @@ describe('keepStudioEmoji', () => {
     expect(keepStudioEmoji('איזה כיף 🎉 נתראה ✨')).toBe('איזה כיף נתראה ✨');
     expect(keepStudioEmoji('תודה 🙏🏽')).toBe('תודה');
     expect(keepStudioEmoji('📍 שוהם מרקט 🖤')).toBe('📍 שוהם מרקט 🖤');
+  });
+});
+
+describe('tidyPhrasing', () => {
+  it('fixes made-up words and slips out of the one voice', () => {
+    expect(tidyPhrasing('הקעקועאי עובד בימי ראשון', false)).toBe('המקעקע עובד בימי ראשון');
+    expect(tidyPhrasing('אנחנו עובדים ראשון עד חמישי', false)).toBe('הסטודיו עובד ראשון עד חמישי');
+    expect(tidyPhrasing('אני בודקת ונחזור אליך בהקדם', false)).toBe('אני בודק ואחזור אליך בהקדם');
+  });
+  it('keeps no emoji, but one after the greeting of the first reply', () => {
+    expect(tidyPhrasing('בודק עם הסטודיו ✨', false)).toBe('בודק עם הסטודיו');
+    expect(tidyPhrasing('היי דנה ✨ איך אפשר לעזור? 🖤', true)).toBe('היי דנה ✨ איך אפשר לעזור?');
+  });
+  it('keeps punctuation light', () => {
+    expect(tidyPhrasing('איזה כיף!! נתראה!', false)).toBe('איזה כיף! נתראה.');
+    expect(tidyPhrasing('רגע... אני בודק — ואעדכן; תודה...', false)).toBe('רגע, אני בודק, ואעדכן, תודה.');
+    expect(tidyPhrasing('מתאים לך??', false)).toBe('מתאים לך?');
+  });
+  it('leaves hour ranges alone', () => {
+    expect(tidyPhrasing('ראשון–חמישי 10:00–19:00', false)).toBe('ראשון–חמישי 10:00–19:00');
   });
 });

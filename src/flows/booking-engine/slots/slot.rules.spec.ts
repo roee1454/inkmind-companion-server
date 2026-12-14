@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nearestAlternatives, preferPartOfDay, readSlotWords, slotRuleProblem, withSameHour } from './slot.rules.js';
+import { inWeekOf, nearestAlternatives, preferPartOfDay, readSlotWords, slotRuleProblem, withSameHour } from './slot.rules.js';
 
 const local = (d: number, h: number, mo = 12, y = 2026) => new Date(y, mo - 1, d, h);
 
@@ -49,5 +49,24 @@ describe('withSameHour', () => {
   });
   it('leaves other words alone', () => {
     expect(withSameHour('יום רביעי', new Date(2026, 11, 22, 10, 0))).toBe('יום רביעי');
+  });
+});
+
+describe('inWeekOf', () => {
+  const now = new Date(2026, 11, 14, 20, 0);
+  const tuesday = new Date(2026, 11, 22, 12, 0);
+  const read = (text: string, previous: Date | null) => inWeekOf(readSlotWords(withSameHour(text, previous), now), text, previous, now);
+
+  it('"move to Wednesday at the same time" is the Wednesday of the proposed slot\'s week', () => {
+    expect(read('לרביעי באותה שעה', tuesday)).toEqual({ kind: 'exact', start: new Date(2026, 11, 23, 12, 0) });
+    expect(read('ליום רביעי', tuesday)).toEqual({ kind: 'day', date: '2026-12-23' });
+  });
+  it('leaves words with a date or "next", and requests with no slot yet, as read', () => {
+    expect(read('רביעי הבא', tuesday)).toEqual({ kind: 'day', date: '2026-12-23' });
+    expect(read('רביעי 16.12', tuesday)).toEqual(readSlotWords('רביעי 16.12', now));
+    expect(read('רביעי', null)).toEqual({ kind: 'day', date: '2026-12-16' });
+  });
+  it('never moves a day into the past', () => {
+    expect(read('ראשון', new Date(2026, 11, 15, 12, 0))).toEqual({ kind: 'day', date: '2026-12-20' });
   });
 });

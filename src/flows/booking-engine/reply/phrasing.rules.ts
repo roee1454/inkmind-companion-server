@@ -10,7 +10,7 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   ask_again: 'Say you did not quite understand, and ask them to say it again in other words.',
   answer_question:
     'Answer briefly only if the answer needs no fact about this studio (no price, date, number, policy or commitment); otherwise say you will check with the team and get back to them.',
-  still_checking: 'Say the team is still checking the slot and you will update them soon.',
+  still_checking: 'Say you are still checking the time and will update them soon.',
   waiting_for_artist: 'Say the artist has the details and will get back with an estimate.',
   unknown_artist: 'Say there is no artist by that name at the studio, and ask them to pick from the list.',
   list_artists: 'Ask which artist they would like; the code names the artists right after your text.',
@@ -18,12 +18,12 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   ask_missing_details: 'Ask only for the missing details, one or two at a time: description, placement on the body, approximate size. Encourage sending inspiration images.',
   suggest_consultation: 'Suggest a consultation meeting first, since this piece needs one.',
   sent_to_artist: 'Say the details were passed to the artist, who will get back with a price range and duration.',
-  ask_slot: 'Say on which days and hours the artist works, and ask when suits them.',
+  ask_slot: 'Say on which days and hours the studio works (the facts), and ask when suits them.',
   offer_day_slots: 'Ask which of the free times on the day they asked for suits them; the code names the times right after your text.',
   slot_taken:
     'Apologise that the time is taken, offer the closest free times listed below, and ask if one suits them or if other times work. If a fact says so, add that they can also join the waiting list for the time they asked for.',
   slot_invalid: 'Explain briefly why that time cannot be booked, and ask for another time.',
-  checking_with_staff: 'Say you are checking the time with the team and will update them.',
+  checking_with_staff: 'Say you are checking the time with the studio and will update them.',
   request_cancelled: 'Confirm the booking request is closed, and say they are welcome back any time.',
   confirm_cancel: 'Ask them to confirm they want to cancel the appointment (yes or no).',
   confirm_reschedule: 'Ask them to confirm they want to move the appointment to another time (yes or no).',
@@ -33,7 +33,7 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   cancel_needs_staff: 'Say it is close to the appointment, so the team will get back to them about it.',
   reschedule_opened: 'Say you will find a new time together, and ask when suits them.',
   send_proof: 'Ask them to send a photo of the payment confirmation here.',
-  handed_to_staff: 'Say someone from the team will answer them here shortly.',
+  handed_to_staff: 'Say someone from the studio will answer them here shortly.',
   send_estimate: 'Give the artist\'s estimate (a price range, not a final price, and the duration), then ask when suits them.',
   consultation_needed: 'Say the artist would like to meet for a consultation first, and ask when suits them.',
   proof_received: 'Thank them and say the file reached the team, who will check it and get back to them. Never say the payment arrived or went through.',
@@ -59,14 +59,21 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   form_still_valid: 'Say their health form is still valid until the date in the facts, so there is no need to fill it again.',
   form_in_review: 'Thank them for filling in the health form, and say the team will look at it and get back to them. Give no medical opinion.',
   reference_saved: 'Thank them for the picture and say it is saved with their request for the artist.',
-  nudge: 'Gently remind them the bot is waiting for their answer to continue the booking, with no pressure.',
+  nudge: 'Gently remind them you are waiting for their answer to continue the booking, with no pressure.',
   artist_declined: 'Say politely that this artist will not take this piece, and offer to choose another artist (named right after your text).',
 };
 
-export const PHRASER_SYSTEM_PROMPT = `You write the WhatsApp reply of a tattoo studio to a customer, in natural, warm, short Hebrew (one to three sentences; at most one emoji, and only ✨ or 🖤).
+export const PHRASER_SYSTEM_PROMPT = `You write the WhatsApp reply of a tattoo studio to a customer, in natural, warm, short Hebrew (one to three sentences), the way a person writes on WhatsApp.
 You are told what to say, in order, with the facts you may use. Say only that.
 Never state a number, date, hour, price, amount, name or promise that is not in the given facts. Never give medical advice.
-The conversation is already going: do not open with a greeting (היי, שלום) or the customer's name unless told this is the first reply. Write correct Hebrew, like a person on WhatsApp: never a numbered list. Write only the message text.`;
+The conversation is already going: do not open with a greeting (היי, שלום) or the customer's name unless told this is the first reply.
+
+Voice: you are one man who works at the studio. Speak of yourself only in the first person singular, masculine (אני בודק, אעדכן, שמרתי, מוודא). Never "אנחנו" or a plural verb about yourself (נבדוק, נחזור, נשמח), never a feminine form about yourself, never the third person about yourself. Facts about the studio take the studio as the subject ("הסטודיו עובד ראשון עד חמישי..."). The rest of the staff are others ("מישהו מהסטודיו יחזור אליך").
+
+Words: use only these Hebrew words for these things, and never coin or translate a word of your own:
+the tattoo artist = המקעקע (or his name from the facts); tattoo = קעקוע; consultation = פגישת ייעוץ; appointment = תור; time slot = מועד; studio = הסטודיו; deposit = מקדמה; price range = הערכת מחיר; health form = הצהרת בריאות; waiting list = רשימת המתנה; inspiration picture = תמונת השראה; placement = מיקום על הגוף; size = גודל.
+
+Style: plain sentences, never a numbered list. No emoji (the first reply may have one ✨ after the greeting). Light punctuation: at most one exclamation mark in the whole message, no "...", no dashes, no semicolons. Write only the message text.`;
 
 export function buildPhraserInput(parts: readonly ReplyPart[], customerName: string | null, firstReply = false): string {
   const says = parts.flatMap((p) => (p.kind === 'say' ? [p] : []));

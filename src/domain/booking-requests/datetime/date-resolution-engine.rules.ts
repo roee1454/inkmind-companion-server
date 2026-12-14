@@ -279,7 +279,7 @@ export function resolveHebrewDateExpression(
 
   // --- Multiple options with "או" (e.g. "ראשון או שני", "שני או שלישי הבא") ---
   const orWeekdayMatch = expr.match(
-    /^(?:ב?יום\s+)?ב?(ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)\s+או\s+(?:ב?יום\s+)?ב?(ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)(?:\s+(הבא|הקרוב))?$/,
+    /^(?:[בל]?יום\s+)?[בל]?(ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)\s+או\s+(?:[בל]?יום\s+)?[בל]?(ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)(?:\s+(הבא|הקרוב))?$/,
   );
   if (orWeekdayMatch && orWeekdayMatch[1] && orWeekdayMatch[2]) {
     const d1Name = orWeekdayMatch[1];
@@ -348,7 +348,7 @@ export function resolveHebrewDateExpression(
 
   // --- "Next week" prefix with weekday: e.g. "שבוע הבא ביום שלישי", "שבוע הבא שלישי", "בשבוע הבא בחמישי" ---
   const nextWeekPrefixMatch = expr.match(
-    /^(?:ב?שבוע\s+הבא)\s+(?:ב?יום\s+)?ב?(ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)$/,
+    /^(?:ב?שבוע\s+הבא)\s+(?:[בל]?יום\s+)?[בל]?(ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)$/,
   );
   if (nextWeekPrefixMatch && nextWeekPrefixMatch[1]) {
     const target = DAY_NAMES.indexOf(nextWeekPrefixMatch[1]);
@@ -413,7 +413,7 @@ export function resolveHebrewDateExpression(
 
   // --- Weekday names, with optional יום/ב prefix and הבא/הקרוב suffix ---
   const weekdayMatch = expr.match(
-    /^(?:ב?יום\s+)?ב?(ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)(?:\s+(הבא|הקרוב))?$/,
+    /^(?:[בל]?יום\s+)?[בל]?(ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)(?:\s+(הבא|הקרוב))?$/,
   );
   if (weekdayMatch?.[1]) {
     const target = DAY_NAMES.indexOf(weekdayMatch[1]);

@@ -43,7 +43,7 @@ export function renderOptions(q: BotQuestion | null): string | null {
     case 'choose_artist': {
       const people = q.options.filter((o) => o.value !== 'any').map((o) => o.label);
       const any = q.options.some((o) => o.value === 'any');
-      return `${people.length > 1 ? `האמנים שלנו: ${orList(people)}` : people[0] ?? ''}${any && people.length > 1 ? '. ואם לא משנה לך, נקבע אצל מי שפנוי.' : ''}`;
+      return `${people.length > 1 ? `המקעקעים בסטודיו: ${orList(people)}` : people[0] ?? ''}${any && people.length > 1 ? '. ואם לא משנה לך, אקבע אצל מי שפנוי.' : ''}`;
     }
     case 'choose_slot':
       return slotSentence(q.options.map((o) => o.label));

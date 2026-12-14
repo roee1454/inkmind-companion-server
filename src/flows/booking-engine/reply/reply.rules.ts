@@ -268,11 +268,11 @@ function slotConfirmation(texts: BotTexts, r: NonNullable<ReplyInput['request']>
 function reviewText(r: NonNullable<ReplyInput['review']>): string {
   return [
     `תודה רבה שבחרת ב${r.studioName}! ✨`,
-    'נשמח אם תשתף/י אותנו בחוויה ותעזור/י לנו להגיע ללקוחות חדשים.',
+    'אשמח אם תשתף/י את החוויה שלך ותעזור/י לסטודיו להגיע ללקוחות חדשים.',
     ...(r.googleReviewLink ? [`לחוות דעת בגוגל: ${r.googleReviewLink}`] : []),
     ...(r.easyReviewLink ? [`ובאיזי: ${r.easyReviewLink}`] : []),
     '',
-    'תודה על הזמן והפרגון, מצפים לראות אותך שוב!',
+    'תודה על הזמן והפרגון, מחכה לראות אותך שוב 🖤',
   ].join('\n');
 }
 

@@ -427,4 +427,8 @@ describe('acceptance scenarios R25 to R29', () => {
     expect(at('ראשון ב־5', night)).toMatchObject({ date: '2026-12-20', timeSlot: '17:00' });
     expect(at('ראשון ב15', night)).toMatchObject({ timeSlot: '15:00' });
   });
+  it('reads a weekday after "ל" like after "ב" ("להזיז לרביעי")', () => {
+    expect(resolve('לרביעי')).toMatchObject({ status: 'resolved', date: '2026-07-29' });
+    expect(resolve('ליום שישי')).toMatchObject({ status: 'resolved', date: '2026-07-24' });
+  });
 });
