@@ -26,6 +26,8 @@ export interface QuestionContext {
   askedAt: string;
   /** The question open before this turn: a reply that moved nothing leaves it open. */
   previous: BotQuestion | null;
+  /** The slot the customer asked for when it was taken: kept with the alternatives for the waitlist (R35, R36). */
+  wanted?: Date | null;
 }
 
 /**
@@ -83,11 +85,14 @@ export function questionAfter(decision: TurnDecision, steps: readonly EngineStep
   // A reminder or nudge leaves every entity where it was: the open question still stands.
   if (decision.do === 'external' && steps.every((s) => s.from === s.to)) return ctx.previous;
 
+  const offer = steps.find((s) => s.entity === 'waitlist' && s.effects.includes('send_offer'));
+  if (offer) return { ...base, kind: 'waitlist_offer', target: { entity: 'waitlist_entry', id: offer.id }, options: [] };
   const effects = new Set(steps.filter((s) => s.entity === 'booking_requests').flatMap((s) => s.effects));
   if (effects.has('send_slot_confirmation')) return { ...base, kind: 'confirm_slot', target: onRequest, options: [] };
   if (effects.has('ask_artist_return_ok')) return { ...base, kind: 'artist_return', target: onRequest, options: [] };
   if (effects.has('list_artists')) return { ...base, kind: 'choose_artist', target: onRequest, options: artists };
-  if (slots.length) return { ...base, kind: 'choose_slot', target: onRequest, options: slots };
+  if (slots.length)
+    return { ...base, kind: 'choose_slot', target: onRequest, options: slots, ...(ctx.wanted ? { wanted: ctx.wanted.toISOString() } : {}) };
   const started = steps.find((s) => s.entity === 'booking_requests' && s.event === 'created');
   const kindChosen = steps.some((s) => s.entity === 'booking_requests' && s.event === 'kind_chosen');
   if (started && !kindChosen) return { ...base, kind: 'choose_kind', target: onRequest, options: KIND_OPTIONS };

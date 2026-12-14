@@ -61,6 +61,10 @@ export interface TimerContext {
   pausedUntil?: Date | null;
   /** For a waitlist entry: whether it waits for an earlier slot of an appointment it holds. */
   waitlistHasAppointment?: boolean;
+  /** For a waitlist entry with an appointment: the slot it waits for; once it passes, the entry ends. */
+  waitlistWantedStart?: Date | null;
+  /** When the waitlist entry joined: an entry without an appointment ends a set number of days later. */
+  waitlistCreatedAt?: Date;
 }
 
 const H = 3_600_000;
@@ -113,8 +117,13 @@ export function timersFor(step: StepForTimers, ctx: TimerContext): TimerSpec[] {
       break;
     case 'waitlist':
       if (entered && step.to === 'offered') out.push(t('offer_timer_due', addBotMinutes(now, s.waitlistOfferMinutes, schedule)));
-      if (step.event === 'created' && !ctx.waitlistHasAppointment)
-        out.push(t('expiry_due', new Date(now.getTime() + s.waitlistExpiryDays * 24 * H)));
+      // Set on joining, and again on each return to waiting: a timer set in another state would be stale.
+      if (step.to === 'waiting' && (step.event === 'created' || step.from === 'offered')) {
+        const ends = ctx.waitlistHasAppointment
+          ? (ctx.waitlistWantedStart ?? null)
+          : new Date((ctx.waitlistCreatedAt ?? now).getTime() + s.waitlistExpiryDays * 24 * H);
+        if (ends) out.push(t('expiry_due', ends));
+      }
       break;
     case 'conversations':
       if (entered && step.to === 'staff') out.push(t('staff_idle_due', inBotHours(s.staffIdleReminderHours)));

@@ -409,7 +409,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
     });
 
     it.todo('R32: a blocked holiday is refused with alternatives');
-    it.todo('R35, R36: waitlist offers from slot choosing');
+    // R35, R36 (the waitlist from slot choosing) are with the waitlist scenarios in acceptance-appointment.e2e-spec.ts.
     it('R39: the confirmation text has the date, day, time, artist and deposit', async () => {
       await t.app.get(SettingsService).update({ depositConsultation: 200 });
       const c = await atChoosingSlot();

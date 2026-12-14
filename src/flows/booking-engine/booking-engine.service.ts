@@ -27,7 +27,6 @@ import { PrismaService, type Tx } from '../../platform/prisma/prisma.service.js'
 import { ConversationControlService } from '../../domain/conversations/control/control.service.js';
 import type { ControlMachineEvent } from '../../domain/conversations/machine/machine.rules.js';
 import type { WaitlistMachineEvent } from '../../domain/waitlist/machine/machine.rules.js';
-import { WaitlistService } from '../../domain/waitlist/waitlist.service.js';
 import {
   appointmentFacts,
   depositFor,
@@ -36,6 +35,7 @@ import {
   type EngineStep,
 } from './booking-engine.rules.js';
 import { StaffNotifier } from './staff/notifier.service.js';
+import { WaitlistOffers } from './waitlist/offers.service.js';
 import { TimerScheduler } from './timers/scheduler.service.js';
 import type { TimerJob } from './timers/timer.rules.js';
 
@@ -58,10 +58,10 @@ export class BookingEngineService {
     private readonly forms: HealthFormService,
     private readonly deposits: DepositService,
     private readonly ledger: DepositLedgerService,
-    private readonly waitlists: WaitlistService,
     private readonly control: ConversationControlService,
     private readonly timers: TimerScheduler,
     private readonly notifier: StaffNotifier,
+    private readonly offers: WaitlistOffers,
   ) {}
 
   /** Opens the transaction; everything `work` dispatches commits together or not at all, then the timers are set. */
@@ -70,6 +70,7 @@ export class BookingEngineService {
     const result = await this.prisma.$transaction((tx) => work(tx, steps));
     await this.timers.afterCommit(steps);
     await this.notifier.afterCommit(steps);
+    await this.offers.tellAfterCommit(steps);
     return { result, steps };
   }
 
@@ -81,9 +82,7 @@ export class BookingEngineService {
   }
 
   async waitlist(tx: Tx, steps: EngineStep[], id: string, event: WaitlistMachineEvent, actor: MachineActor, slot?: Date, offeredAppointmentId?: string) {
-    const r = await this.waitlists.move(tx, id, event, actor, slot, offeredAppointmentId);
-    this.record(steps, 'waitlist', id, event, r);
-    return r;
+    return this.offers.move(tx, steps, id, event, actor, slot, offeredAppointmentId);
   }
 
   async conversationControl(tx: Tx, steps: EngineStep[], conversationId: string, event: ControlMachineEvent, actor: MachineActor, pausedUntil?: Date, actorId?: string) {
@@ -159,6 +158,7 @@ export class BookingEngineService {
     const r = await this.writer.move(tx, id, event, facts, actor, attribution(statusActor(actor), event), changes);
     this.record(steps, 'appointments', id, event, r);
     if (r.ok && (r.effects.includes('carry_requirements_to_request') || r.effects.includes('open_reschedule_request'))) await this.reopen(tx, steps, id);
+    if (r.ok && r.effects.includes('release_slot')) await this.offers.slotFreed(tx, steps, id);
     if (!r.ok || r.to === r.from) return r;
     const { deposit, healthForm } = reactionsToAppointment(r.to);
     const d = deposit && (await this.deposits.forAppointment(id, tx));
@@ -253,7 +253,8 @@ export class BookingEngineService {
     steps.push({ entity: 'appointments', id: appointment.id, event: 'created', from: 'held', to: 'held', effects: [] });
     if (request.replacesAppointmentId) {
       const old = await tx.appointment.findUnique({ where: { id: request.replacesAppointmentId } });
-      if (old && appointmentMachineState(old) === 'confirmed') await this.appointment(tx, steps, old.id, 'replacement_confirmed', 'system');
+      const oldState = old && appointmentMachineState(old);
+      if (old && (oldState === 'confirmed' || oldState === 'held')) await this.appointment(tx, steps, old.id, 'replacement_confirmed', 'system');
     }
     await this.confirmIfReady(tx, steps, appointment.id);
   }

@@ -3,6 +3,7 @@ import type { BotTexts } from '../../../domain/settings/settings.rules.js';
 import type { EngineStep } from '../booking-engine.rules.js';
 import type { SlotCheck } from '../slots/slot.service.js';
 import type { TurnDecision } from '../turn/turn.rules.js';
+import { slotLabel } from '../turn/question.rules.js';
 import { fillText, KIND_LABEL, renderOptions, slotVars } from './text.rules.js';
 
 // What the bot says after a turn (docs/bot-spec README): the machine decides what to say, the model only
@@ -50,7 +51,14 @@ export type SayWhat =
   | 'sign_form_first'
   | 'form_not_received'
   | 'cancel_or_move'
-  | 'offer_next_session';
+  | 'offer_next_session'
+  | 'waitlist_joined'
+  | 'waitlist_place'
+  | 'waitlist_offer'
+  | 'waitlist_moved'
+  | 'waitlist_left'
+  | 'waitlist_removed'
+  | 'waitlist_expired';
 
 export type ReplyPart = { kind: 'fixed'; text: string } | { kind: 'say'; what: SayWhat; facts: string[] };
 
@@ -79,6 +87,8 @@ export interface ReplyInput {
     estimate: { priceMin: number; priceMax: number; durationMinutes: number; sessions: number } | null;
     staffRejectionReason: string | null;
   } | null;
+  /** The customer's waitlist entry the turn is about: their place in line, and the slot waited for or offered. */
+  waitlist?: { place: number | null; start: Date | null; artistName: string | null } | null;
   /** The open project whose next session is offered (R4). */
   project?: { title: string | null; artistName: string | null } | null;
   /** The appointment a request became this turn, for the studio texts that follow the hold. */
@@ -122,7 +132,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     if (d.reply === 'answer') {
       if (input.faqAnswer) fixed(input.faqAnswer);
       else say('answer_question', input.customerQuestion ? [`השאלה: ${input.customerQuestion}`] : []);
-    } else say(REPLY_SAY[d.reply]);
+    } else say(REPLY_SAY[d.reply], d.reply === 'waitlist_place' && input.waitlist?.place ? [`מקום ברשימה: ${input.waitlist.place}`] : []);
   }
   if (d.do === 'ask') {
     if (d.kind === 'choose_kind') say('ask_kind');
@@ -152,7 +162,9 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     say('ask_artist_return', [...(r?.artistName ? [`האמן: ${r.artistName}`] : []), ...(r?.artistBackOn ? [`פנוי מ־${r.artistBackOn}`] : [])]);
   if (input.slot && input.slot.check !== 'ok') {
     const facts = input.slot.problem ? [PROBLEM_FACT[input.slot.problem]!] : [];
-    say(input.slot.check === 'taken' || effects.has('apologize_slot_taken') ? 'slot_taken' : 'slot_invalid', facts);
+    const taken = input.slot.check === 'taken' || effects.has('apologize_slot_taken');
+    if (taken && input.question?.wanted) facts.push('אפשר גם להיכנס לרשימת המתנה על המועד שביקשת');
+    say(taken ? 'slot_taken' : 'slot_invalid', facts);
   } else if (input.question?.kind === 'choose_slot' && !input.slot && d.do !== 'reply') say('offer_day_slots');
   if (effects.has('ask_slot') && !input.question) say('ask_slot', r?.artistHours ? [`ימים ושעות: ${r.artistHours}`] : []);
   if (effects.has('send_slot_confirmation') && r?.proposedStart) fixed(slotConfirmation(input.texts, r));
@@ -163,6 +175,14 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (effects.has('open_reschedule_request') || effects.has('carry_requirements_to_request')) say('reschedule_opened');
   if (d.do === 'start_request' && input.question?.kind === 'choose_kind') say('ask_kind');
   if (effects.has('send_nudge')) say('nudge');
+  const w = input.waitlist;
+  const wFacts = [...(w?.start ? [`המועד: ${slotLabel(w.start)}`] : []), ...(w?.artistName ? [`האמן: ${w.artistName}`] : [])];
+  if (d.do === 'join_waitlist') say('waitlist_joined', [...wFacts, ...(w?.place ? [`מקום ברשימה: ${w.place}`] : [])]);
+  if (effects.has('send_offer')) say('waitlist_offer', wFacts);
+  if (d.do === 'waitlist_event' && d.event === 'left') say('waitlist_left');
+  if (d.do === 'waitlist_event' && d.event === 'accepted' && effects.has('create_held_appointment')) say('waitlist_moved', wFacts);
+  if (effects.has('send_removed')) say('waitlist_removed');
+  if (effects.has('send_expired')) say('waitlist_expired');
   if (effects.has('ack_proof')) say('proof_received');
   if (effects.has('tell_customer_in_review')) say('proof_in_review');
   if (effects.has('remind_to_sign')) say('remind_to_sign');
@@ -196,6 +216,7 @@ const REPLY_SAY: Record<Extract<TurnDecision, { do: 'reply' }>['reply'], SayWhat
   sign_form_first: 'sign_form_first',
   form_not_received: 'form_not_received',
   offer_booking: 'offer_booking',
+  waitlist_place: 'waitlist_place',
 };
 
 function slotConfirmation(texts: BotTexts, r: NonNullable<ReplyInput['request']>): string {

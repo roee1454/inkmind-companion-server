@@ -5,7 +5,7 @@ import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { type ConversationWithCustomer, CustomerMessenger } from '../../../domain/whatsapp/customer-messenger.service.js';
 import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
-import type { EngineStep } from '../booking-engine.rules.js';
+import { type EngineStep, isWaitlistNotice } from '../booking-engine.rules.js';
 import { questionAfter } from '../turn/question.rules.js';
 import { ResponderService } from './responder.service.js';
 import type { TemplateMessage } from './template.rules.js';
@@ -32,9 +32,21 @@ export class CustomerTeller {
     private readonly notifications: NotificationsService,
   ) {}
 
-  async tell(steps: readonly EngineStep[], by: 'staff' | 'timer', customer?: string): Promise<void> {
+  async tell(all: readonly EngineStep[], by: 'staff' | 'timer', customer?: string): Promise<void> {
+    // Waitlist offers and endings belong to another customer; `tellWaitlist` says them.
+    const steps = all.filter((s) => !isWaitlistNotice(s));
     const customerId = customer ?? (await this.customerOf(steps));
     if (!customerId) return;
+    await this.say(steps, by, customerId);
+  }
+
+  /** A waitlist offer, removal or expiry, to that entry's customer (docs/bot-spec/05); said like a timer message. */
+  async tellWaitlist(step: EngineStep): Promise<void> {
+    const entry = await this.prisma.waitlistEntry.findUnique({ where: { id: step.id }, select: { customerId: true } });
+    if (entry) await this.say([step], 'timer', entry.customerId);
+  }
+
+  private async say(steps: readonly EngineStep[], by: 'staff' | 'timer', customerId: string): Promise<void> {
     const conversation = await this.prisma.conversation.findUnique({ where: { customerId }, include: { customer: true } });
     if (!conversation) return;
     const settings = await this.settings.get();

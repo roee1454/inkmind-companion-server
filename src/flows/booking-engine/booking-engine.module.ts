@@ -1,3 +1,5 @@
+import { WaitlistTurns } from './waitlist/turns.service.js';
+import { WaitlistOffers } from './waitlist/offers.service.js';
 import { Module } from '@nestjs/common';
 import { AppointmentsModule } from '../../domain/appointments/appointments.module.js';
 import { BookingRequestsModule } from '../../domain/booking-requests/booking-requests.module.js';
@@ -39,7 +41,7 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
     WaitlistModule,
     WhatsAppModule,
   ],
-  providers: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, CustomerTeller, EngineTurnRunner, EngineTurnTrigger, BotCardsService, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker],
+  providers: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, EngineTurnRunner, EngineTurnTrigger, BotCardsService, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker],
   exports: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, EngineTurnRunner],
 })
 export class BookingEngineModule {}

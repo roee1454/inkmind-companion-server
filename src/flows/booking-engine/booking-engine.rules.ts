@@ -15,6 +15,13 @@ export interface EngineStep {
   effects: readonly string[];
 }
 
+/** Waitlist effects said to that entry's customer alone, after commit (docs/bot-spec/05). */
+const WAITLIST_NOTICES = new Set(['send_offer', 'send_removed', 'send_expired']);
+
+export function isWaitlistNotice(step: EngineStep): boolean {
+  return step.entity === 'waitlist' && step.effects.some((e) => WAITLIST_NOTICES.has(e));
+}
+
 /** Timer events of a booking request need no facts; these hold no guard open by accident. */
 export const TIMER_FACTS = {
   kind: null,

@@ -5,6 +5,7 @@ import type { TimerJob } from '../src/flows/booking-engine/timers/timer.rules.js
 import { customer, dm, engineStudio } from './helpers/acceptance.js';
 import { inDays } from './helpers/dates.js';
 import { makeAppointment } from './helpers/factories.js';
+import { windowAround } from '../src/domain/waitlist/waitlist.rules.js';
 import { bearer, createTestApp, resetDatabase, type SessionBody, type TestApp } from './helpers/test-app.js';
 
 /**
@@ -313,10 +314,157 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
   });
 
   describe('machine 5: waitlist', () => {
-    it.todo('W1, W2: joining and asking tells the place in line');
-    it.todo('W3-W9: a freed slot is offered in order, held for the offer time, and passed on');
-    it.todo('W10: an entry with no appointment ends after 30 days with a message');
-    it.todo('W11: every entry is shown to staff in the app');
+    const tenDays = (hour: number) => {
+      const d = inDays(10);
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate(), hour, 0);
+    };
+    /** A customer already waiting without an appointment, for the weekday and hours around `start`. */
+    const waiting = async (start: Date) => {
+      const c = await customer(t, `ממתין ${Math.random()}`);
+      const entry = await t.prisma.waitlistEntry.create({
+        data: { customerId: c.customer.id, source: 'ai_bot', preferredStaffId: owner.staff.id, wantedStart: start, window: windowAround(start) },
+      });
+      return { ...c, entry };
+    };
+    /** Another customer's confirmed appointment on `start`, cancelled through the engine: the slot comes free. */
+    const freeUp = async (start: Date) => {
+      const other = await confirmedAt(start);
+      await t.app.get(BookingEngineService).run((tx, steps) => t.app.get(BookingEngineService).appointment(tx, steps, other.appointment.id, 'cancel_confirmed', 'customer'));
+      return other;
+    };
+    const confirmedAt = async (start: Date) => {
+      const c = await customer(t, `תפוס ${Math.random()}`);
+      const appointment = await makeAppointment(t, c.customer.id, { staffId: owner.staff.id, startTime: start, durationMinutes: 120, status: 'confirmed', kind: 'consultation' });
+      return { ...c, appointment };
+    };
+    const entryOf = (id: string) => t.prisma.waitlistEntry.findUniqueOrThrow({ where: { id } });
+    const lastPrompt = () => t.models.phraserPrompts.at(-1) ?? '';
+
+    it('W1, R36: no alternative suits: the request closes and the customer joins the waitlist, told they are third', async () => {
+      const wanted = tenDays(13);
+      await waiting(wanted);
+      await waiting(wanted);
+      await confirmedAt(wanted);
+      const c = await customer(t);
+      await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
+      const words = `${dm(wanted)} בשעה 13:00`;
+      await c.says(words, { intent: 'propose_slot', slotText: words });
+      expect((await c.question())!).toMatchObject({ kind: 'choose_slot', wanted: wanted.toISOString() });
+      expect(lastPrompt()).toContain('רשימת המתנה');
+      await c.says('אף אחד לא מתאים, תכניס אותי לרשימת המתנה', { intent: 'waitlist' });
+      const entry = await t.prisma.waitlistEntry.findFirstOrThrow({ where: { customerId: c.customer.id } });
+      expect(entry).toMatchObject({ status: 'watching', currentAppointmentId: null, preferredStaffId: owner.staff.id });
+      expect(entry.window).toMatchObject({ days: [wanted.getDay()], from: '11:00', to: '15:00' });
+      expect((await c.request())!.state).toBe('cancelled');
+      expect(lastPrompt()).toContain('מקום ברשימה: 3');
+      expect(t.bookingTimers.of('expiry_due')).toHaveLength(1);
+    });
+
+    it('W2: asking the place in line tells the current place', async () => {
+      const wanted = tenDays(13);
+      const first = await waiting(wanted);
+      const me = await waiting(wanted);
+      await me.says('באיזה מקום אני ברשימה?', { intent: 'waitlist' });
+      expect(lastPrompt()).toContain('מקום ברשימה: 2');
+      await t.prisma.waitlistEntry.update({ where: { id: first.entry.id }, data: { status: 'cancelled' } });
+      await me.says('ועכשיו?', { intent: 'waitlist' });
+      expect(lastPrompt()).toContain('מקום ברשימה: 1');
+    });
+
+    it('R35, W4: with an appointment the entry is on the wanted slot; taking it moves the appointment there', async () => {
+      const wanted = tenDays(10);
+      const c = await confirmedIn(10 * 24 + 6);
+      await c.says('אבל הייתי מעדיף את 10:00 באותו יום', { intent: 'waitlist', slotText: `${dm(wanted)} בשעה 10:00` });
+      const entry = await t.prisma.waitlistEntry.findFirstOrThrow({ where: { customerId: c.customer.id } });
+      expect(entry).toMatchObject({ currentAppointmentId: c.appointment.id, wantedStart: wanted, window: null });
+      await freeUp(wanted);
+      expect((await entryOf(entry.id)).status).toBe('offered');
+      expect((await c.question())!.kind).toBe('waitlist_offer');
+      await c.says('כן');
+      const moved = await t.prisma.appointment.findUniqueOrThrow({ where: { id: c.appointment.id } });
+      expect(moved).toMatchObject({ status: 'cancelled', cancelledBy: 'moved' });
+      const now = await t.prisma.appointment.findFirstOrThrow({ where: { customerId: c.customer.id, status: { not: 'cancelled' } } });
+      expect(now.startTime).toEqual(wanted);
+      expect(now.projectId).toBe(moved.projectId);
+      expect((await entryOf(entry.id)).status).toBe('customer_accepted');
+    });
+
+    it('W3, W5: a freed slot is offered to the first in line and held for them; taking it opens a request at confirming', async () => {
+      const slot = tenDays(13);
+      const first = await waiting(slot);
+      const second = await waiting(slot);
+      t.whatsapp.sentText.length = 0;
+      await freeUp(slot);
+      expect((await entryOf(first.entry.id)).status).toBe('offered');
+      expect((await entryOf(second.entry.id)).status).toBe('watching');
+      expect(t.whatsapp.sentText.map((m) => m.to)).toEqual([first.customer.phone]);
+      expect(lastPrompt()).toContain(dm(slot));
+      expect(t.bookingTimers.of('offer_timer_due')).toHaveLength(1);
+      // Held for the offer: another customer asking for it hears it is taken.
+      const other = await customer(t, 'אחר');
+      await other.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
+      const words = `${dm(slot)} בשעה 13:00`;
+      await other.says(words, { intent: 'propose_slot', slotText: words });
+      expect((await other.request())!.state).toBe('choosing_slot');
+      await first.says('כן');
+      expect(await first.request()).toMatchObject({ state: 'confirming_slot', proposedStart: slot, staffId: owner.staff.id });
+      expect((await first.question())!.kind).toBe('confirm_slot');
+    });
+
+    it('W6: a refused offer leaves the list and passes to the next one', async () => {
+      const slot = tenDays(13);
+      const first = await waiting(slot);
+      const second = await waiting(slot);
+      await freeUp(slot);
+      await first.says('לא');
+      expect((await entryOf(first.entry.id)).status).toBe('customer_declined');
+      expect((await entryOf(second.entry.id)).status).toBe('offered');
+    });
+
+    it('W7, W8, W9: an unanswered offer passes on and never comes back; two unanswered offers end the entry', async () => {
+      const slot = tenDays(13);
+      const first = await waiting(slot);
+      const second = await waiting(slot);
+      await freeUp(slot);
+      await fire(t.bookingTimers.of('offer_timer_due')[0]!);
+      expect((await entryOf(first.entry.id))).toMatchObject({ status: 'watching', lapsedOffers: 1 });
+      expect((await entryOf(second.entry.id)).status).toBe('offered');
+      // The second lets it lapse too: no one is left for this slot, and it is free for everyone again (W9).
+      await fire(t.bookingTimers.of('offer_timer_due')[1]!);
+      expect((await entryOf(first.entry.id)).status).toBe('watching');
+      expect((await entryOf(second.entry.id)).status).toBe('watching');
+      const later = tenDays(14);
+      await freeUp(later);
+      expect((await entryOf(first.entry.id)).status).toBe('offered');
+      t.whatsapp.sentText.length = 0;
+      await fire(t.bookingTimers.of('offer_timer_due')[2]!);
+      expect((await entryOf(first.entry.id)).status).toBe('cancelled');
+      expect(t.whatsapp.sentText.map((m) => m.to)).toContain(first.customer.phone);
+    });
+
+    it('W10: an entry with no appointment ends after the expiry days with a message', async () => {
+      const wanted = tenDays(13);
+      await confirmedAt(wanted);
+      const c = await customer(t);
+      await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
+      await c.says(`${dm(wanted)} בשעה 13:00`, { intent: 'propose_slot', slotText: `${dm(wanted)} בשעה 13:00` });
+      await c.says('רשימת המתנה', { intent: 'waitlist' });
+      const [expiry] = t.bookingTimers.of('expiry_due');
+      expect(new Date(expiry!.at).getTime() - Date.now()).toBeGreaterThan(29 * 24 * 3_600_000);
+      t.whatsapp.sentText.length = 0;
+      await fire(expiry!);
+      expect((await t.prisma.waitlistEntry.findFirstOrThrow({ where: { customerId: c.customer.id } })).status).toBe('expired');
+      expect(t.whatsapp.sentText).toHaveLength(1);
+    });
+
+    it('W11: every live entry is shown to staff, in line order', async () => {
+      const slot = tenDays(13);
+      const a = await waiting(slot);
+      await waiting(slot);
+      const res = await t.http().get('/v1/waitlist').set(bearer(owner)).expect(200);
+      expect(res.body.entries.map((e: { place: number }) => e.place)).toEqual([1, 2]);
+      expect(res.body.entries[0]).toMatchObject({ customerId: a.customer.id, status: 'watching', artistName: 'רואי', wantedStart: slot.toISOString() });
+    });
   });
 
   describe('machine 6: control', () => {

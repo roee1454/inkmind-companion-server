@@ -34,3 +34,4 @@ BC-003, BC-005
 
 - `waitlist.service.ts` has the methods the 12 writes needed: `add`, `cancel`, `attachOffer`, `markOffered`, `accept`, `decline`, `cancelWatchingFor`, `releaseFor`. `expire` and "booked" have no writer today and were not added.
 - No `waitlist.rules.ts`: nothing decides which status may follow which today, and enforcing a table would change behavior. Add it with the first rule.
+- New engine (BC-042): `waitlist.rules.ts` holds the window of an entry without an appointment (`waitlistWindowSchema`, `windowAround`), which freed slot fits which entry (`offerStart`), the offered start (`offeredAt`) and the place in line (`placeInLine`). The service adds `join`, `activeFor`, `active`, `waiting`, `offeredBlocks` and `forStaff`; `GET /v1/waitlist` (`waitlist.controller.ts`) lists live entries for staff (W11). The offer flow itself is in `flows/booking-engine/waitlist`.

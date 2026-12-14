@@ -78,15 +78,20 @@ export class ScriptedModels {
 
   /** What the booking engine's phraser writes, one text per call, in order. */
   phrasings: string[] = [];
+  /** What the phraser was asked to say, one prompt per call, as text (the facts it may use are in it). */
+  phraserPrompts: string[] = [];
 
   phraser = (): LanguageModel =>
     new MockLanguageModelV4({
-      doGenerate: async () => ({
+      doGenerate: async (options) => {
+        this.phraserPrompts.push(JSON.stringify(options.prompt));
+        return {
         content: [{ type: 'text' as const, text: this.phrasings.shift() ?? 'בסדר' }],
         finishReason: { unified: 'stop' as const, raw: undefined },
         usage: usage(),
         warnings: [],
-      }),
+        };
+      },
     });
 
   instance = (): LanguageModel => {
@@ -105,5 +110,6 @@ export class ScriptedModels {
     this.routerAnswer = 'complex';
     this.interpretations = [];
     this.phrasings = [];
+    this.phraserPrompts = [];
   }
 }

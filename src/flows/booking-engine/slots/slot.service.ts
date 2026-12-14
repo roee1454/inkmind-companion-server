@@ -4,18 +4,11 @@ import { AppointmentAvailabilityService } from '../../../domain/appointments/ava
 import { bookingEstimateSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { BookingRequestsService } from '../../../domain/booking-requests/booking-requests.service.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
+import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { fromYmd, toYmd } from '../../../platform/common/time/date-utils.js';
-import { nearestAlternatives, slotRuleProblem, type SlotRuleProblem } from './slot.rules.js';
+import { nearestAlternatives, type SlotCheck, type SlotProblem, slotRuleProblem } from './slot.rules.js';
 
-export type SlotProblem = SlotRuleProblem | 'closed' | 'outside_hours' | 'taken' | 'artist_unknown';
-
-export interface SlotCheck {
-  /** The verdict the booking request machine reads (`slotCheck`). */
-  check: 'ok' | 'taken' | 'invalid';
-  problem: SlotProblem | null;
-  /** Up to three free slots closest to the one asked for (R23). */
-  alternatives: Date[];
-}
+export type { SlotCheck, SlotProblem } from './slot.rules.js';
 
 const overlaps = (a: Date, aMin: number, b: Date, bMin: number) =>
   a.getTime() < b.getTime() + bMin * 60_000 && b.getTime() < a.getTime() + aMin * 60_000;
@@ -31,6 +24,7 @@ export class SlotService {
     private readonly requests: BookingRequestsService,
     private readonly settings: SettingsService,
     private readonly prisma: PrismaService,
+    private readonly waitlists: WaitlistService,
   ) {}
 
   /**
@@ -51,7 +45,7 @@ export class SlotService {
     return block?.endTime ?? null;
   }
 
-  async check(input: { staffId: string; start: Date; durationMinutes: number; requestId?: string; now?: Date }): Promise<SlotCheck> {
+  async check(input: { staffId: string; start: Date; durationMinutes: number; requestId?: string; customerId?: string; now?: Date }): Promise<SlotCheck> {
     const now = input.now ?? new Date();
     const { bookingHorizonDays } = await this.settings.get();
     const rule = slotRuleProblem(input.start, now, bookingHorizonDays);
@@ -70,21 +64,21 @@ export class SlotService {
   }
 
   /** Free starts for a week from the asked day (or from tomorrow), without the soft-held ones, the closest three. */
-  private async alternatives(input: { staffId: string; start: Date; durationMinutes: number; requestId?: string }, now: Date): Promise<Date[]> {
+  private async alternatives(input: { staffId: string; start: Date; durationMinutes: number; requestId?: string; customerId?: string }, now: Date): Promise<Date[]> {
     const tomorrow = startOfTomorrow(now);
     const from = input.start < tomorrow ? tomorrow : input.start;
     return nearestAlternatives(input.start, await this.freeStarts(input, from, 7, now));
   }
 
   /** The free starts of the days a customer named ("ראשון", "ראשון או שני"), from tomorrow on, in order. */
-  async freeOnDays(input: { staffId: string; dates: string[]; durationMinutes: number; requestId?: string; now?: Date }): Promise<Date[]> {
+  async freeOnDays(input: { staffId: string; dates: string[]; durationMinutes: number; requestId?: string; customerId?: string; now?: Date }): Promise<Date[]> {
     const now = input.now ?? new Date();
     const out: Date[] = [];
     for (const date of input.dates) out.push(...(await this.freeStarts(input, fromYmd(date), 1, now)));
     return out;
   }
 
-  private async freeStarts(input: { staffId: string; durationMinutes: number; requestId?: string }, from: Date, days: number, now: Date): Promise<Date[]> {
+  private async freeStarts(input: { staffId: string; durationMinutes: number; requestId?: string; customerId?: string }, from: Date, days: number, now: Date): Promise<Date[]> {
     const tomorrow = startOfTomorrow(now);
     const { availableDays } = await this.availability.availableSlots({
       staffId: input.staffId,
@@ -104,16 +98,20 @@ export class SlotService {
     return open;
   }
 
-  private async softHeld(input: { staffId: string; durationMinutes: number; requestId?: string }, start: Date): Promise<boolean> {
+  private async softHeld(input: { staffId: string; durationMinutes: number; requestId?: string; customerId?: string }, start: Date): Promise<boolean> {
     const dayStart = new Date(start);
     dayStart.setHours(0, 0, 0, 0);
     const dayEnd = new Date(dayStart);
     dayEnd.setDate(dayEnd.getDate() + 1);
     const holds = await this.requests.softHolds(input.staffId, dayStart, dayEnd, input.requestId);
-    return holds.some((h) => {
+    const held = holds.some((h) => {
       const minutes = h.estimate === null ? 120 : bookingEstimateSchema.parse(h.estimate).durationMinutes;
       return h.proposedStart !== null && overlaps(start, input.durationMinutes, h.proposedStart, minutes);
     });
+    if (held) return true;
+    // A slot offered to someone on the waitlist is theirs until they answer or the offer lapses (W3).
+    const offers = await this.waitlists.offeredBlocks(input.staffId, dayStart, dayEnd);
+    return offers.some((o) => o.customerId !== input.customerId && overlaps(start, input.durationMinutes, o.start, o.durationMinutes ?? 120));
   }
 }
 

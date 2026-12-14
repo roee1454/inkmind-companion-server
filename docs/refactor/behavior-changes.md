@@ -33,6 +33,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-035 | The bot turn log: reading, decision and outcome of each customer message | schema (new table `bot_turns`), new engine | approved |
 | BC-036 | The bot's drafts at the supervised level: see, send (as is or edited), drop | routes (3 new), new engine | approved |
 | BC-037 | Decision cards of the new engine: list, decide, tell the customer | routes (2 new), new engine | approved |
+| BC-042 | The waitlist in the new engine: joining from slot choosing, offers of freed slots in line order, a staff list | schema (two nullable columns), route (1 new), new engine | approved |
 | BC-041 | A returning customer with an open project is offered its next session first, and the session joins that project | schema (one nullable column), new engine | approved |
 | BC-040 | A booking request can replace an appointment: moving a held or confirmed appointment carries its deposit | schema (one nullable column), new engine | approved |
 | BC-039 | The new engine's timer messages: reminders 3 days and 1 day before, approved templates after 24 hours, the old lifecycle checks stand down | new engine, lifecycle when `botEngine = machines` | approved |
@@ -597,6 +598,20 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-042: The waitlist in the new engine
+
+**Problem.** The engine had the waitlist machine but nothing used it: a customer whose slot was taken could not wait for it, a freed slot was offered to no one, and staff could not see who waits (BUG-16, W11). The entry had no field for the slot waited for.
+
+**Changed.**
+- New nullable `waitlist_entries.wantedStart` (the slot waited for) and `window` (JSON: weekdays and hours; migration `20261214151417_waitlist_wanted_slot`).
+- Joining (R35, R36, W1): after a taken slot the alternatives carry the asked slot, and the bot mentions the waitlist. A customer who asks to wait joins: with a held or confirmed appointment on that slot only, keeping the appointment; without one on the same weekday two hours either side, and the open request closes. The bot says their place in line, and tells it again when asked (W2). "Take me off" leaves.
+- A slot freed by the engine (cancel, expired hold, move) is offered to the first entry in line it fits, never back to whoever freed it and never twice to the same entry; it is blocked for other customers for the offer time (setting, default two hours in bot hours) (W3). Yes with an appointment moves it there with its form and deposit (a held appointment can now be replaced too) (W4); yes without one opens a request at confirming the slot, staff approval as usual (W5). No leaves the list and passes the slot on (W6); no answer passes it on and keeps the entry waiting, and a second lapse removes it with a message (W7, W8). An entry ends with a message when its wanted slot passes or after the expiry days (setting, default 30) (W10). Offers, removals and endings go to that customer only, after the commit.
+- `GET /v1/waitlist`: live entries in line order with the place, artist, wanted slot or window, the appointment they would move and the slot offered now (W11).
+
+**Touches.** `prisma/schema/appointments.prisma`, `domain/waitlist` (rules, service, controller, DTO), `domain/appointments/machine` (held `replacement_confirmed`), `domain/booking-requests` (`startAtSlot`, `startReplacement` at a slot), `domain/conversations/bot-question` (`waitlist_offer`, `wanted`), `flows/booking-engine` (`waitlist/`, turn, reply, slots, timers). Freed slots from staff actions outside the engine are not offered yet.
+
+**Status:** approved (owner, 2026-12-14).
 
 ## BC-041: The next session of an open project
 

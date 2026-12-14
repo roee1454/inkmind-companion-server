@@ -2,7 +2,9 @@ import type { AppointmentMachineEvent, AppointmentMachineState } from '../../../
 import type { BookingRequestMachineEvent, BookingRequestMachineState } from '../../../domain/booking-requests/machine/machine.rules.js';
 import type { BookingRequestDetails } from '../../../domain/booking-requests/booking-requests.rules.js';
 import type { BotQuestion, BotQuestionKind, QuickAnswer } from '../../../domain/conversations/bot-question/bot-question.rules.js';
+import type { EngineStep } from '../booking-engine.rules.js';
 import type { Interpretation } from '../interpret/interpretation.rules.js';
+import type { SlotCheck } from '../slots/slot.rules.js';
 
 // docs/bot-spec README: the model only reads the message; these rules decide what the engine does with
 // it. Every action targets one entity by id (rule 3); anything unclear is asked again, and a second
@@ -48,7 +50,9 @@ export type Reply =
   /** "I signed" while no form arrived (H3). */
   | 'form_not_received'
   /** No open request or appointment and nothing to start: introduce the studio and offer to book. */
-  | 'offer_booking';
+  | 'offer_booking'
+  /** Already on the waitlist: their current place in line (W2). */
+  | 'waitlist_place';
 
 export type RequestData = {
   kind?: 'consultation' | 'session';
@@ -66,7 +70,10 @@ export type TurnDecision =
   | { do: 'check_slot'; id: string; text: string | null; start: string | null }
   | { do: 'appointment_event'; id: string; event: AppointmentMachineEvent }
   | { do: 'ask'; kind: BotQuestionKind; targetId: string | null; purpose?: 'cancel' | 'reschedule' }
-  | { do: 'reply'; reply: Reply; appointmentId?: string }
+  | { do: 'reply'; reply: Reply; appointmentId?: string; waitlistId?: string }
+  /** Waits for a taken slot (R35, with the appointment they hold) or for a window like it (R36, W1). */
+  | { do: 'join_waitlist'; start: string }
+  | { do: 'waitlist_event'; id: string; event: 'accepted' | 'declined' | 'left' }
   | { do: 'handoff'; reason: 'unclear' | 'wants_human' | 'medical' }
   /** A file while a deposit is open: a possible proof for staff; the bot never judges it (D1). */
   | { do: 'proof'; depositId: string }
@@ -94,6 +101,10 @@ export interface TurnInput {
   formPending?: boolean;
   /** A project of the customer that waits for its next session to be booked (R4). */
   openProject?: { id: string } | null;
+  /** The customer's entry still waiting or offered a slot. */
+  waitlist?: { id: string } | null;
+  /** The slot a waitlist request is about: the time the customer named, else the taken one they had asked for. */
+  wanted?: string | null;
 }
 
 /** Deposit states in which a file from the customer may be the proof. */
@@ -151,6 +162,11 @@ export function decideTurn(input: TurnInput): TurnDecision {
   if (r.intent === 'faq' || r.intent === 'question')
     return gated && !r.faq ? { do: 'reply', reply: 'sign_form_first', appointmentId: gated } : { do: 'reply', reply: 'answer' };
   if (r.intent === 'signed' && gated) return { do: 'reply', reply: 'form_not_received', appointmentId: gated };
+  if (r.intent === 'leave_waitlist' && input.waitlist) return { do: 'waitlist_event', id: input.waitlist.id, event: 'left' };
+  if (r.intent === 'waitlist') {
+    if (input.waitlist) return { do: 'reply', reply: 'waitlist_place', waitlistId: input.waitlist.id };
+    return input.wanted ? { do: 'join_waitlist', start: input.wanted } : { do: 'reply', reply: 'ask_again' };
+  }
 
   const f = input.focus;
   if (f?.entity === 'booking_request') return forRequest(input, f.id, f.state);
@@ -200,6 +216,10 @@ function answerTo(input: TurnInput, q: BotQuestion): TurnDecision {
       const purpose = value === 'cancel' || value === 'reschedule' ? value : null;
       return purpose ? { do: 'ask', kind: 'confirm_cancel', targetId: id, purpose } : { do: 'reply', reply: 'ask_again' };
     }
+    case 'waitlist_offer':
+      if (saidYes(input)) return { do: 'waitlist_event', id, event: 'accepted' };
+      if (saidNo(input)) return { do: 'waitlist_event', id, event: 'declined' };
+      return { do: 'reply', reply: 'ask_again' };
     case 'next_session':
       if (saidYes(input)) return { do: 'start_next_session', projectId: id };
       if (saidNo(input)) return { do: 'start_request', data: {}, slotText: null };
@@ -261,4 +281,18 @@ function forAppointment(input: TurnInput, id: string, state: AppointmentMachineS
   if (r.intent === 'paid') return { do: 'reply', reply: input.deposit?.state === 'proof_received' ? 'proof_in_review' : 'send_proof' };
   if (BOOKING_INTENTS.has(r.intent)) return { do: 'start_request', data: dataOf(r), slotText: r.slotText };
   return { do: 'reply', reply: r.intent === 'greeting' ? 'greeting' : 'answer' };
+}
+
+export interface TurnResult {
+  turnId: string;
+  decision: TurnDecision;
+  /** What the machines did; their effects are what the responder says. */
+  steps: EngineStep[];
+  /** The slot check of this turn, when there was one (its problem and alternatives are said to the customer). */
+  slot: SlotCheck | null;
+  /** What the bot now waits for; the responder ends its message with it. */
+  question: BotQuestion | null;
+  /** The studio's own answer when the interpreter matched a FAQ entry; it goes out as written (X6). */
+  faqAnswer: string | null;
+  reading: Interpretation | null;
 }

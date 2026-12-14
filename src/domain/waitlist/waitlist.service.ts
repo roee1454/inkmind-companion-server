@@ -15,6 +15,10 @@ import {
   waitlistStatusFor,
   type WaitlistMachineEvent,
 } from './machine/machine.rules.js';
+import type { WaitlistDtoShape } from './waitlist.dto.js';
+import { offeredAt, placeInLine, type WaitlistWindow, waitlistWindowSchema } from './waitlist.rules.js';
+
+const ACTIVE = ['watching', 'offered'] as const;
 
 export interface NewWaitlistEntry {
   customerId: string;
@@ -71,6 +75,85 @@ export class WaitlistService {
       include: { currentAppointment: true, customer: true },
       orderBy: { createdAt: 'asc' },
     });
+  }
+
+  /** The engine's entry (docs/bot-spec/05): on a wanted slot with an appointment, or on a window without one. */
+  join(
+    tx: Tx,
+    input: { customerId: string; preferredStaffId: string | null; currentAppointmentId?: string; wantedStart?: Date; window?: WaitlistWindow },
+  ) {
+    const { window, ...rest } = input;
+    return tx.waitlistEntry.create({
+      data: { ...rest, source: 'ai_bot', status: 'watching', ...(window ? { window: waitlistWindowSchema.parse(window) } : {}) },
+    });
+  }
+
+  /** The customer's entry still waiting or offered a slot, if any. */
+  activeFor(customerId: string, db: Tx | PrismaService = this.prisma) {
+    return db.waitlistEntry.findFirst({ where: { customerId, status: { in: [...ACTIVE] } }, orderBy: { createdAt: 'asc' } });
+  }
+
+  /** Every entry still in line, oldest first, for places in line. */
+  active(db: Tx | PrismaService = this.prisma) {
+    return db.waitlistEntry.findMany({
+      where: { status: { in: [...ACTIVE] } },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, createdAt: true, preferredStaffId: true },
+    });
+  }
+
+  /** Entries waiting with no offer in flight, oldest first (FIFO), with the appointment each would move. */
+  waiting(tx: Tx) {
+    return tx.waitlistEntry.findMany({
+      where: { status: 'watching' },
+      orderBy: { createdAt: 'asc' },
+      include: { currentAppointment: { select: { staffId: true, durationMinutes: true } } },
+    });
+  }
+
+  /** Slots offered right now to an entry: blocked for everyone else until the offer is answered or lapses (W3). */
+  async offeredBlocks(staffId: string, from: Date, to: Date) {
+    const rows = await this.prisma.waitlistEntry.findMany({
+      where: { status: 'offered', offeredAppointment: { staffId } },
+      include: { offeredAppointment: { select: { durationMinutes: true } } },
+    });
+    return rows.flatMap((r) => {
+      const start = r.offeredSlots.at(-1);
+      return start && start >= from && start < to ? [{ customerId: r.customerId, start, durationMinutes: r.offeredAppointment?.durationMinutes ?? null }] : [];
+    });
+  }
+
+  /** W11: every live entry for the staff list, oldest first, with its place in line. */
+  async forStaff(): Promise<WaitlistDtoShape> {
+    const rows = await this.prisma.waitlistEntry.findMany({
+      where: { status: { in: [...ACTIVE] } },
+      orderBy: { createdAt: 'asc' },
+      include: {
+        customer: { select: { name: true, phone: true } },
+        preferredStaff: { select: { name: true } },
+        currentAppointment: { select: { startTime: true } },
+      },
+    });
+    const iso = (d: Date | null | undefined) => d?.toISOString() ?? null;
+    return {
+      entries: rows.map((r) => {
+        const window = waitlistWindowSchema.safeParse(r.window);
+        return {
+          id: r.id,
+          customerId: r.customerId,
+          customerName: r.customer.name || null,
+          customerPhone: r.customer.phone || null,
+          status: r.status as (typeof ACTIVE)[number],
+          place: placeInLine(r, rows),
+          artistName: r.preferredStaff?.name ?? null,
+          wantedStart: iso(r.wantedStart),
+          window: window.success ? window.data : null,
+          currentAppointmentStart: iso(r.currentAppointment?.startTime),
+          offeredStart: r.status === 'offered' ? iso(offeredAt(r)) : null,
+          joinedAt: r.createdAt.toISOString(),
+        };
+      }),
+    };
   }
 
   async add(entry: NewWaitlistEntry): Promise<void> {

@@ -20,7 +20,8 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   sent_to_artist: 'Say the details were passed to the artist, who will get back with a price range and duration.',
   ask_slot: 'Say on which days and hours the artist works, and ask when suits them.',
   offer_day_slots: 'Say these are the free times on the day they asked for, and ask them to pick a number.',
-  slot_taken: 'Apologise that the time is taken, offer the closest free times listed below, and ask if one suits them or if other times work.',
+  slot_taken:
+    'Apologise that the time is taken, offer the closest free times listed below, and ask if one suits them or if other times work. If a fact says so, add that they can also join the waiting list for the time they asked for.',
   slot_invalid: 'Explain briefly why that time cannot be booked, and ask for another time.',
   checking_with_staff: 'Say you are checking the time with the team and will update them.',
   request_cancelled: 'Confirm the booking request is closed, and say they are welcome back any time.',
@@ -43,6 +44,14 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   cancel_or_move: 'Say you understand, and ask whether to cancel the appointment or find another time, by number from the list below.',
   offer_next_session:
     'Greet them by name as a returning customer, mention their open project with the artist, and ask whether to book its next session (yes or no).',
+  waitlist_joined: 'Say they are on the waiting list for the time in the facts, tell them their place in line, and that you will message them if it frees up.',
+  waitlist_place: 'Tell them their current place on the waiting list.',
+  waitlist_offer:
+    'Say a time they waited for has just freed up (the facts give it and the artist), that it is kept for them for a short while, and ask if they want it (yes or no).',
+  waitlist_moved: 'Say the appointment moved to the time in the facts.',
+  waitlist_left: 'Confirm they are off the waiting list.',
+  waitlist_removed: 'Say kindly that since the last offers went unanswered they are off the waiting list, and are welcome to ask again any time.',
+  waitlist_expired: 'Say the waiting list entry has ended with no time freeing up, and offer to help find another time.',
   reference_saved: 'Thank them for the picture and say it is saved with their request for the artist.',
   nudge: 'Gently remind them the bot is waiting for their answer to continue the booking, with no pressure.',
   artist_declined: 'Say politely that this artist will not take this piece, and offer to choose another artist from the list below.',

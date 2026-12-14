@@ -1,0 +1,50 @@
+import { Injectable } from '@nestjs/common';
+import type { WaitlistMachineEvent } from '../../../domain/waitlist/machine/machine.rules.js';
+import { offerStart } from '../../../domain/waitlist/waitlist.rules.js';
+import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
+import type { MachineActor } from '../../../platform/machines/machine.rules.js';
+import type { Tx } from '../../../platform/prisma/prisma.service.js';
+import { type EngineStep, isWaitlistNotice } from '../booking-engine.rules.js';
+import { CustomerTeller } from '../reply/teller.service.js';
+
+/** A slot with no length on record is offered as two hours, as the engine books one. */
+const DEFAULT_MINUTES = 120;
+
+/**
+ * docs/bot-spec/05-waitlist.md: a freed slot goes to the first entry in line it fits (FIFO), held for them
+ * for the offer time; a refused or lapsed offer passes it to the next one, and when no one takes it the
+ * slot is simply free again.
+ */
+@Injectable()
+export class WaitlistOffers {
+  constructor(
+    private readonly waitlists: WaitlistService,
+    private readonly teller: CustomerTeller,
+  ) {}
+
+  async move(tx: Tx, steps: EngineStep[], id: string, event: WaitlistMachineEvent, actor: MachineActor, slot?: Date, freedId?: string) {
+    const before = await tx.waitlistEntry.findUniqueOrThrow({ where: { id }, select: { offeredAppointmentId: true } });
+    const r = await this.waitlists.move(tx, id, event, actor, slot, freedId);
+    if (r.ok) steps.push({ entity: 'waitlist', id, event, from: r.from, to: r.to, effects: r.effects });
+    if (r.ok && r.effects.includes('offer_next') && before.offeredAppointmentId) await this.slotFreed(tx, steps, before.offeredAppointmentId);
+    return r;
+  }
+
+  /** The appointment's slot came free (cancelled, hold expired, moved): offered to the first entry it fits. */
+  async slotFreed(tx: Tx, steps: EngineStep[], appointmentId: string, now = new Date()): Promise<void> {
+    const a = await tx.appointment.findUnique({ where: { id: appointmentId } });
+    if (!a?.staffId) return;
+    const slot = { staffId: a.staffId, start: a.startTime, durationMinutes: a.durationMinutes ?? DEFAULT_MINUTES, customerId: a.customerId };
+    for (const e of await this.waitlists.waiting(tx)) {
+      const at = offerStart({ ...e, current: e.currentAppointment }, slot, now);
+      if (!at) continue;
+      const r = await this.move(tx, steps, e.id, 'slot_freed', 'system', slot.start, appointmentId);
+      if (r.ok) return;
+    }
+  }
+
+  /** After commit: each offer, removal or expiry is told to that entry's own customer, never to whoever freed the slot. */
+  async tellAfterCommit(steps: readonly EngineStep[]): Promise<void> {
+    for (const step of steps.filter(isWaitlistNotice)) await this.teller.tellWaitlist(step);
+  }
+}

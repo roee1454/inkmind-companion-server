@@ -13,9 +13,11 @@ import { type Interpretation, NOT_UNDERSTOOD } from '../interpret/interpretation
 import { InterpreterService } from '../interpret/interpreter.service.js';
 import { readSlotWords } from '../slots/slot.rules.js';
 import { type SlotCheck, SlotService } from '../slots/slot.service.js';
+import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
+import { WaitlistTurns } from '../waitlist/turns.service.js';
 import { questionAfter } from './question.rules.js';
 import { isBigPiece, mergeDetails, requestFacts, slotMinutes } from './request.rules.js';
-import { decideTurn, pickFocus, type RequestData, type TurnDecision } from './turn.rules.js';
+import { decideTurn, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
 
 const LIVE = ['pending', 'confirmed'] as const;
 /** Project stages that wait for a (next) session to be booked (R4). */
@@ -23,23 +25,14 @@ const AWAITING_SESSION = ['quoted', 'in_progress'] as const;
 /** At most this many starts of a named day are offered as a numbered list. */
 const MAX_DAY_OPTIONS = 6;
 
-export interface TurnResult {
-  turnId: string;
-  decision: TurnDecision;
-  /** What the machines did; their effects are what the responder says. */
-  steps: EngineStep[];
-  /** The slot check of this turn, when there was one (its problem and alternatives are said to the customer). */
-  slot: SlotCheck | null;
-  /** What the bot now waits for; the responder ends its message with it. */
-  question: BotQuestion | null;
-  /** The studio's own answer when the interpreter matched a FAQ entry; it goes out as written (X6). */
-  faqAnswer: string | null;
-  reading: Interpretation | null;
-}
+export type { TurnResult } from './turn.rules.js';
 
 interface Ctx {
   conversationId: string;
   customerId: string;
+  /** The held or confirmed appointment the turn is about, and the open request, for joining the waitlist. */
+  appointmentId: string | null;
+  openRequestId: string | null;
   artists: { id: string; name: string; portfolioUrl: string | null }[];
   staffApproval: boolean;
   now: Date;
@@ -64,6 +57,8 @@ export class TurnService {
     private readonly log: BotTurnLogService,
     private readonly settings: SettingsService,
     private readonly ledger: DepositLedgerService,
+    private readonly waitlists: WaitlistService,
+    private readonly waitlistTurns: WaitlistTurns,
   ) {}
 
   async handle(input: {
@@ -111,6 +106,8 @@ export class TurnService {
           artists: artists.map((a) => a.name),
           faqs: faqs.map((f) => f.question),
         });
+    const waitlist = await this.waitlists.activeFor(conversation.customerId);
+    const wanted = reading?.intent === 'waitlist' ? this.wantedStart(reading.slotText, question, now) : null;
     const lastDecision = lastTurn?.decision as { do?: string; reply?: string } | null;
     const decision = decideTurn({
       focus,
@@ -126,11 +123,15 @@ export class TurnService {
       deposit,
       formPending: focus?.entity === 'appointment' && (await this.prisma.healthForm.count({ where: { appointmentId: focus.id, state: 'sent' } })) > 0,
       openProject: focus ? null : await this.openProject(conversation.customerId, now),
+      waitlist: waitlist && { id: waitlist.id },
+      wanted,
     });
 
     const ctx: Ctx = {
       conversationId: input.conversationId,
       customerId: conversation.customerId,
+      appointmentId: focus?.entity === 'appointment' ? focus.id : null,
+      openRequestId: openRequest?.id ?? null,
       artists,
       staffApproval: settings.staffApprovalBeforeHold,
       now,
@@ -151,6 +152,7 @@ export class TurnService {
         targets: appointments,
         askedAt: now.toISOString(),
         previous: question,
+        wanted: ctx.slot?.check === 'taken' ? (preSlot?.start ?? null) : null,
       });
       await this.questions.set(tx, input.conversationId, next);
       const turnId = await this.log.record(tx, {
@@ -170,12 +172,13 @@ export class TurnService {
 
   /** Resolves the slot a decision names, and checks it against the calendar, outside the transaction. */
   private async slotBeforeRun(decision: TurnDecision, openRequestId: string | null, ctx: Ctx) {
+    if (decision.do === 'waitlist_event' && decision.event === 'accepted') return this.waitlistTurns.checkOffer(decision.id, ctx.customerId, ctx.now);
     const id = decision.do === 'check_slot' || decision.do === 'request_event' ? decision.id : openRequestId;
     if (!id) return null;
     const request = await this.prisma.bookingRequest.findUnique({ where: { id } });
     if (!request?.staffId) return null;
     const minutes = slotMinutes(request.estimate);
-    const base = { staffId: request.staffId, durationMinutes: minutes, requestId: id, now: ctx.now };
+    const base = { staffId: request.staffId, durationMinutes: minutes, requestId: id, customerId: ctx.customerId, now: ctx.now };
 
     if (decision.do === 'request_event' && decision.event === 'slot_confirmed' && request.proposedStart)
       return { start: request.proposedStart, check: await this.slots.check({ ...base, start: request.proposedStart }) };
@@ -212,6 +215,18 @@ export class TurnService {
       }
       case 'start_next_session':
         return this.startNextSession(tx, steps, d.projectId, ctx);
+      case 'join_waitlist':
+        await this.waitlistTurns.join(tx, steps, { customerId: ctx.customerId, start: new Date(d.start), appointmentId: ctx.appointmentId, openRequestId: ctx.openRequestId, now: ctx.now });
+        return null;
+      case 'waitlist_event': {
+        // A taken offer whose slot went meanwhile stays offered; its timer passes it on (W7).
+        if (d.event === 'accepted' && slot?.check.check !== 'ok') {
+          ctx.slot = slot?.check ?? null;
+          return null;
+        }
+        const r = await this.engine.waitlist(tx, steps, d.id, d.event, 'customer');
+        return r.ok && d.event === 'accepted' && slot ? this.waitlistTurns.take(tx, steps, d.id, slot.start, ctx.conversationId) : null;
+      }
       case 'request_event':
         await this.requestEvent(tx, steps, d.id, d.event, d.data, ctx, slot);
         if (d.event === 'slot_change_requested' && slot) await this.proposeSlot(tx, steps, d.id, slot, ctx);
@@ -231,6 +246,13 @@ export class TurnService {
       case 'proof':
         return null;
     }
+  }
+
+  /** The slot a waitlist request names: an exact time in the words, else the taken one the customer had asked for. */
+  private wantedStart(slotText: string | null, question: BotQuestion | null, now: Date): string | null {
+    const words = slotText ? readSlotWords(slotText, now) : null;
+    if (words?.kind === 'exact') return words.start.toISOString();
+    return question?.wanted ?? null;
   }
 
   /** The customer's project that waits for its next session, with an active artist and nothing booked ahead (R4). */

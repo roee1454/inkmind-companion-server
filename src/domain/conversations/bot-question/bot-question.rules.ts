@@ -13,6 +13,8 @@ export const BOT_QUESTION_KINDS = [
   'cancel_or_move',
   /** A customer with an open project: book its next session? (R4) */
   'next_session',
+  /** A freed slot offered from the waitlist: take it? (W3) */
+  'waitlist_offer',
 ] as const;
 
 export const botQuestionSchema = z.object({
@@ -25,6 +27,8 @@ export const botQuestionSchema = z.object({
   options: z.array(z.object({ label: z.string().min(1), value: z.string().min(1) })).max(9),
   /** For `choose_target`: what the customer asked to do to the one they pick. */
   purpose: z.enum(['cancel', 'reschedule']).optional(),
+  /** For a `choose_slot` list after a taken slot: the slot the customer asked for, for the waitlist (R35, R36). */
+  wanted: z.iso.datetime().optional(),
   askedAt: z.iso.datetime(),
 });
 

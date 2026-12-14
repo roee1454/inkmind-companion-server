@@ -193,3 +193,18 @@ describe('decideTurn: an open project (R4)', () => {
     expect(answer(offer, 'לא')).toEqual({ do: 'start_request', data: {}, slotText: null });
   });
 });
+
+describe('decideTurn: the waitlist', () => {
+  const wanted = '2026-12-24T11:00:00.000Z';
+  it('joins on the wanted slot, tells the place when already in line, and leaves on request', () => {
+    expect(turn(req('choosing_slot'), read({ intent: 'waitlist' }), { wanted })).toEqual({ do: 'join_waitlist', start: wanted });
+    expect(turn(req('choosing_slot'), read({ intent: 'waitlist' }))).toEqual({ do: 'reply', reply: 'ask_again' });
+    expect(turn(null, read({ intent: 'waitlist' }), { waitlist: { id: 'w1' } })).toEqual({ do: 'reply', reply: 'waitlist_place', waitlistId: 'w1' });
+    expect(turn(null, read({ intent: 'leave_waitlist' }), { waitlist: { id: 'w1' } })).toEqual({ do: 'waitlist_event', id: 'w1', event: 'left' });
+  });
+  it('an offer is taken with yes and refused with no', () => {
+    const offer: BotQuestion = { kind: 'waitlist_offer', target: { entity: 'waitlist_entry', id: 'w1' }, options: [], askedAt };
+    expect(answer(offer, 'כן')).toEqual({ do: 'waitlist_event', id: 'w1', event: 'accepted' });
+    expect(answer(offer, 'לא')).toEqual({ do: 'waitlist_event', id: 'w1', event: 'declined' });
+  });
+});

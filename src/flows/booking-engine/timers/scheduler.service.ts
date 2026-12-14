@@ -123,8 +123,8 @@ export class TimerScheduler {
       return { pausedUntil: c?.pausedUntil ?? null };
     }
     if (step.entity === 'waitlist') {
-      const w = await this.prisma.waitlistEntry.findUnique({ where: { id: step.id }, select: { currentAppointmentId: true } });
-      return { waitlistHasAppointment: Boolean(w?.currentAppointmentId) };
+      const w = await this.prisma.waitlistEntry.findUnique({ where: { id: step.id }, select: { currentAppointmentId: true, wantedStart: true, createdAt: true } });
+      return { waitlistHasAppointment: Boolean(w?.currentAppointmentId), waitlistWantedStart: w?.wantedStart ?? null, ...(w ? { waitlistCreatedAt: w.createdAt } : {}) };
     }
     if (step.effects.includes('resume_hold')) {
       const owner =

@@ -1,5 +1,7 @@
 import { type TemplateMessage, templateFor } from './template.rules.js';
 import { SlotService } from '../slots/slot.service.js';
+import { offeredAt, placeInLine } from '../../../domain/waitlist/waitlist.rules.js';
+import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { slotVars } from './text.rules.js';
 import { TimerScheduler } from '../timers/scheduler.service.js';
 import { Injectable, Logger } from '@nestjs/common';
@@ -11,7 +13,7 @@ import { parseWorkHours } from '../../../domain/staff/staff.rules.js';
 import { ModelProvider } from '../../../integrations/anthropic/model-provider.client.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { depositFor } from '../booking-engine.rules.js';
-import type { TurnResult } from '../turn/turn.service.js';
+import type { TurnResult } from '../turn/turn.rules.js';
 import { GUARD_FALLBACK, guardPhrasing } from './guard.rules.js';
 import { buildPhraserInput, formatWorkHours, PHRASER_SYSTEM_PROMPT } from './phrasing.rules.js';
 import { planReply, type ReplyInput } from './reply.rules.js';
@@ -43,6 +45,7 @@ export class ResponderService {
     private readonly models: ModelProvider,
     private readonly timers: TimerScheduler,
     private readonly slots: SlotService,
+    private readonly waitlists: WaitlistService,
   ) {}
 
   async compose(
@@ -64,6 +67,7 @@ export class ResponderService {
       texts: botTextsSchema.parse(settings.botTexts),
       request: await this.requestFacts(turn, settings),
       project: await this.projectFacts(turn),
+      waitlist: await this.waitlistFacts(turn),
       appointment,
     });
     // With staff in control only studio texts go out; nothing is phrased in the bot's own words.
@@ -120,6 +124,26 @@ export class ResponderService {
       artistBackOn: await this.backOn(turn, r.staffId),
       estimate: r.estimate === null ? null : bookingEstimateSchema.parse(r.estimate),
       staffRejectionReason: r.staffRejectionReason,
+    };
+  }
+
+  /** The waitlist entry the turn is about: place in line (W1, W2) and the slot waited for or offered (W3). */
+  private async waitlistFacts(turn: Pick<TurnResult, 'decision' | 'steps'>): Promise<ReplyInput['waitlist']> {
+    const d = turn.decision;
+    const id =
+      turn.steps.find((s) => s.entity === 'waitlist')?.id ??
+      (d.do === 'reply' ? d.waitlistId : d.do === 'waitlist_event' ? d.id : undefined);
+    if (!id) return null;
+    const e = await this.prisma.waitlistEntry.findUnique({
+      where: { id },
+      include: { offeredAppointment: { include: { staff: { select: { name: true } } } }, preferredStaff: { select: { name: true } } },
+    });
+    if (!e) return null;
+    const live = e.status === 'watching' || e.status === 'offered';
+    return {
+      place: live ? placeInLine(e, await this.waitlists.active()) : null,
+      start: e.status === 'offered' || e.status === 'customer_accepted' ? offeredAt(e) : e.wantedStart,
+      artistName: e.offeredAppointment?.staff?.name ?? e.preferredStaff?.name ?? null,
     };
   }
 

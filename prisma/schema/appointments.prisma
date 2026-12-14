@@ -125,6 +125,10 @@ model WaitlistEntry {
   lapsedOffers         Int               @default(0)
   /// Starts of the slots already offered to this entry: a slot is offered to an entry at most once.
   offeredSlots         DateTime[]        @default([]) @db.Timestamptz
+  /// With an appointment: the taken slot the customer would rather have (docs/bot-spec/05); the entry is on that slot only.
+  wantedStart          DateTime?         @db.Timestamptz
+  /// Without an appointment: the days and hours the customer waits for, read through `waitlistWindowSchema`.
+  window               Json?
   version              Int               @default(0)
   createdAt            DateTime          @default(now()) @db.Timestamptz
   updatedAt            DateTime          @updatedAt @db.Timestamptz

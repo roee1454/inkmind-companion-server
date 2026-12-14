@@ -89,6 +89,8 @@ export const appointmentMachine = defineMachine<
         { to: 'hold_expired', actors: timer, effects: ['release_slot', 'send_hold_expired'] },
       ],
       change_requested: [{ to: 'moved', actors: customer, effects: ['release_slot', 'carry_requirements_to_request'] }],
+      // A waitlist slot taken while the hold runs (W4): the new appointment is held, its deposit already moved.
+      replacement_confirmed: [{ to: 'moved', actors: system, effects: ['release_slot'] }],
       cancel_confirmed: [{ to: 'cancelled_by_customer', actors: customer, effects: ['release_slot', 'send_cancelled', 'settle_deposit_card'] }],
       studio_cancelled: [{ to: 'cancelled_by_studio', actors: staff, effects: ['release_slot', 'send_studio_apology', 'offer_new_slots', 'settle_deposit_card'] }],
       health_form_rejected: [{ to: 'cancelled_by_studio', actors: system, effects: ['release_slot', 'refund_deposit'] }],

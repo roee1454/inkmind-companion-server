@@ -40,19 +40,46 @@ export class BookingRequestsService {
     tx: Tx,
     appointment: { id: string; customerId: string; staffId: string | null; kind: AppointmentKind; projectId: string | null },
     conversationId: string | null,
+    /** A slot already settled (a waitlist offer taken, W4): the request starts at confirming it. */
+    at?: Date,
   ) {
     const original = await tx.bookingRequest.findUnique({ where: { appointmentId: appointment.id } });
     return tx.bookingRequest.create({
       data: {
         customerId: appointment.customerId,
         conversationId: conversationId ?? original?.conversationId ?? null,
-        state: 'choosing_slot',
+        state: at ? 'confirming_slot' : 'choosing_slot',
+        proposedStart: at ?? null,
         kind: appointment.kind,
         staffId: appointment.staffId,
         details: original?.details ?? undefined,
         estimate: original?.estimate ?? undefined,
         replacesAppointmentId: appointment.id,
         projectId: appointment.projectId,
+      },
+    });
+  }
+
+  /** A waitlist offer taken with no appointment (W5): a request at confirming the offered slot, like the customer's last one. */
+  startAtSlot(
+    tx: Tx,
+    input: {
+      customerId: string;
+      conversationId: string;
+      kind: AppointmentKind;
+      staffId: string | null;
+      details: unknown;
+      estimate: unknown;
+      proposedStart: Date;
+    },
+  ) {
+    const { details, estimate, ...rest } = input;
+    return tx.bookingRequest.create({
+      data: {
+        ...rest,
+        state: 'confirming_slot',
+        ...(details ? { details: bookingRequestDetailsSchema.parse(details) } : {}),
+        ...(estimate ? { estimate: bookingEstimateSchema.parse(estimate) } : {}),
       },
     });
   }

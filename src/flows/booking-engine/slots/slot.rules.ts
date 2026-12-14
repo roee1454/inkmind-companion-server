@@ -24,6 +24,16 @@ export function readSlotWords(text: string, now: Date): SlotWords {
 
 export type SlotRuleProblem = 'past' | 'same_day' | 'beyond_horizon';
 
+export type SlotProblem = SlotRuleProblem | 'closed' | 'outside_hours' | 'taken' | 'artist_unknown';
+
+export interface SlotCheck {
+  /** The verdict the booking request machine reads (`slotCheck`). */
+  check: 'ok' | 'taken' | 'invalid';
+  problem: SlotProblem | null;
+  /** Up to three free slots closest to the one asked for (R23). */
+  alternatives: Date[];
+}
+
 /** Booking is from tomorrow on, up to the horizon. */
 export function slotRuleProblem(start: Date, now: Date, horizonDays: number): SlotRuleProblem | null {
   if (start <= now) return 'past';

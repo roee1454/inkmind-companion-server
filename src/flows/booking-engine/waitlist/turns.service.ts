@@ -1,0 +1,81 @@
+import { Injectable } from '@nestjs/common';
+import { appointmentMachineState } from '../../../domain/appointments/machine/machine.rules.js';
+import { BookingRequestsService } from '../../../domain/booking-requests/booking-requests.service.js';
+import { offeredAt, windowAround } from '../../../domain/waitlist/waitlist.rules.js';
+import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
+import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
+import { TIMER_FACTS, type EngineStep } from '../booking-engine.rules.js';
+import { BookingEngineService } from '../booking-engine.service.js';
+import type { SlotCheck } from '../slots/slot.service.js';
+import { SlotService } from '../slots/slot.service.js';
+
+const DEFAULT_MINUTES = 120;
+
+/** The customer's side of the waitlist in a turn (docs/bot-spec/05): joining, and taking an offered slot. */
+@Injectable()
+export class WaitlistTurns {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly engine: BookingEngineService,
+    private readonly requests: BookingRequestsService,
+    private readonly waitlists: WaitlistService,
+    private readonly slots: SlotService,
+  ) {}
+
+  /**
+   * With a held or confirmed appointment the entry is on the wanted slot only and keeps the appointment
+   * (R35); without one it waits for a window around the wanted slot, and the open request is closed so a
+   * taken offer can open a new one (R36).
+   */
+  async join(
+    tx: Tx,
+    steps: EngineStep[],
+    input: { customerId: string; start: Date; appointmentId: string | null; openRequestId: string | null; now: Date },
+  ): Promise<void> {
+    const appointment = input.appointmentId ? await tx.appointment.findUnique({ where: { id: input.appointmentId } }) : null;
+    const request = input.openRequestId ? await tx.bookingRequest.findUnique({ where: { id: input.openRequestId } }) : null;
+    const entry = appointment
+      ? await this.waitlists.join(tx, { customerId: input.customerId, preferredStaffId: appointment.staffId, currentAppointmentId: appointment.id, wantedStart: input.start })
+      : await this.waitlists.join(tx, { customerId: input.customerId, preferredStaffId: request?.staffId ?? null, wantedStart: input.start, window: windowAround(input.start) });
+    if (!appointment && request) await this.engine.bookingRequest(tx, steps, request.id, 'cancelled', TIMER_FACTS, 'customer');
+    steps.push({ entity: 'waitlist', id: entry.id, event: 'created', from: 'waiting', to: 'waiting', effects: [] });
+  }
+
+  /** The offered slot checked against the calendar before the turn's transaction; the offer's own block does not count. */
+  async checkOffer(entryId: string, customerId: string, now: Date): Promise<{ start: Date; check: SlotCheck } | null> {
+    const e = await this.prisma.waitlistEntry.findUnique({ where: { id: entryId }, include: { offeredAppointment: true, currentAppointment: true } });
+    const start = e && offeredAt(e);
+    const staffId = e?.offeredAppointment?.staffId;
+    if (!e || !start || !staffId) return null;
+    const minutes = e.currentAppointment?.durationMinutes ?? e.offeredAppointment?.durationMinutes ?? DEFAULT_MINUTES;
+    return { start, check: await this.slots.check({ staffId, start, durationMinutes: minutes, customerId, now }) };
+  }
+
+  /**
+   * The customer took the offer (W4, W5). With an appointment it moves there now, form and deposit with it;
+   * without one a request opens at confirming the slot and goes on as usual, staff approval included.
+   * Returns the request it opened.
+   */
+  async take(tx: Tx, steps: EngineStep[], entryId: string, start: Date, conversationId: string): Promise<string | null> {
+    const e = await tx.waitlistEntry.findUniqueOrThrow({ where: { id: entryId }, include: { offeredAppointment: true, currentAppointment: true } });
+    const current = e.currentAppointment;
+    if (current && ['held', 'confirmed'].includes(appointmentMachineState(current))) {
+      const request = await this.requests.startReplacement(tx, current, conversationId, start);
+      const facts = { ...TIMER_FACTS, kind: current.kind === 'consultation' ? ('consultation' as const) : ('session' as const), slotCheck: 'ok' as const, staffApproval: false };
+      await this.engine.bookingRequest(tx, steps, request.id, 'slot_confirmed', facts, 'customer');
+      return request.id;
+    }
+    const last = await tx.bookingRequest.findFirst({ where: { customerId: e.customerId }, orderBy: { createdAt: 'desc' } });
+    const request = await this.requests.startAtSlot(tx, {
+      customerId: e.customerId,
+      conversationId,
+      kind: last?.kind ?? 'consultation',
+      staffId: e.offeredAppointment?.staffId ?? last?.staffId ?? null,
+      details: last?.details ?? null,
+      estimate: last?.estimate ?? null,
+      proposedStart: start,
+    });
+    steps.push({ entity: 'booking_requests', id: request.id, event: 'created', from: 'confirming_slot', to: 'confirming_slot', effects: ['send_slot_confirmation'] });
+    return request.id;
+  }
+}
