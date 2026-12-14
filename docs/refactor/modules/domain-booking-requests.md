@@ -10,6 +10,7 @@
 - `booking-requests.service.ts`: the only writer of `booking_requests`
 - `booking-requests.rules.ts`: the Zod schemas of the JSON columns (`details`, `estimate`) and `detailsComplete`
 - `machine/machine.rules.ts`: the booking request machine (states, events, guards, effects), pure
+- `datetime/`: the Hebrew date resolver, moved from `flows/bot` so the old bot and the new engine share it
 
 Placed at T7, above `appointments` (T6): an approved request creates a held appointment through `AppointmentWriter`, so it imports `appointments`, never the other way round.
 

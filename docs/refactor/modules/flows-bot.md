@@ -27,7 +27,7 @@ Imports that break the order once files sit where this spec places them. Each on
 - `bot.module.ts`
 - `turn/`: `bot-turn.service` (403 lines: split by responsibility), queue, scheduler, worker, timing
 - `prompts/` (state prompts, base prompt, system prompt, project context, temporal, tool explanations; pure)
-- `datetime/` (Hebrew date resolver, lexicon, time extraction; about 750 lines, pure `.rules`)
+- `datetime/` (Hebrew date resolver, lexicon, time extraction; about 750 lines, pure `.rules`), moved to `domain/booking-requests/datetime/` for the new engine (stage 5 of docs/bot-spec/08); `tools/booking/date.tools.ts` imports it from there
 - `tools/` (thin `*.tools.ts`: validate, call a domain service, format)
 - `fact-guards.rules.ts`, `booking-scope.rules.ts`
 - `bot-config.service.ts` (from `studio-agent-config`)
