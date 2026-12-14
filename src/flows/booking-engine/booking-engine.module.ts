@@ -4,6 +4,8 @@ import { StaffAppMovesListener } from './staff/app-moves.service.js';
 import { WaitlistTurns } from './waitlist/turns.service.js';
 import { WaitlistOffers } from './waitlist/offers.service.js';
 import { Module } from '@nestjs/common';
+import { StaffSimulation } from './simulation/staff-simulation.service.js';
+import { StaffSimulationTools } from './simulation/staff-simulation.tools.js';
 import { AppointmentsModule } from '../../domain/appointments/appointments.module.js';
 import { BookingRequestsModule } from '../../domain/booking-requests/booking-requests.module.js';
 import { CustomersModule } from '../../domain/customers/customers.module.js';
@@ -12,6 +14,7 @@ import { SettingsModule } from '../../domain/settings/settings.module.js';
 import { ConversationsModule } from '../../domain/conversations/conversations.module.js';
 import { NotificationsModule } from '../../domain/notifications/notifications.module.js';
 import { WaitlistModule } from '../../domain/waitlist/waitlist.module.js';
+import { StaffModule } from '../../domain/staff/staff.module.js';
 import { WhatsAppModule } from '../../domain/whatsapp/whatsapp.module.js';
 import { AnthropicModule } from '../../integrations/anthropic/anthropic.module.js';
 import { BookingEngineService } from './booking-engine.service.js';
@@ -41,10 +44,11 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
     NotificationsModule,
     PaymentsModule,
     SettingsModule,
+    StaffModule,
     WaitlistModule,
     WhatsAppModule,
   ],
-  providers: [HealthFormListener, SlotTakenListener, StaffAppMovesListener, BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, EngineTurnRunner, EngineTurnTrigger, BotCardsService, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker],
+  providers: [HealthFormListener, SlotTakenListener, StaffAppMovesListener, BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, EngineTurnRunner, EngineTurnTrigger, BotCardsService, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker, StaffSimulation, StaffSimulationTools],
   exports: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, EngineTurnRunner],
 })
 export class BookingEngineModule {}
