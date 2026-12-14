@@ -6,6 +6,7 @@
 
 - `booking-engine.module.ts`
 - `booking-engine.service.ts`: `run` opens the transaction; `bookingRequest`, `appointment`, `deposit`, `healthForm` dispatch one event each and follow its reactions; an approved request becomes a held appointment with the health form and the deposit it needs
+- `interpret/`: `interpretation.rules.ts` (the JSON a customer's message becomes, the prompt) and `interpreter.service.ts` (Haiku through `generateText` with `Output.object`; a failure or a bad answer is "not understood")
 - `timers/`: `timer.rules.ts` (which timers a move starts, the hold deadline with its pauses, the quiet-customer delay), `scheduler.service.ts` (sets them after commit), `timer.queue.ts` and `timer.worker.ts` (BullMQ `booking-timer`)
 - `booking-engine.rules.ts`: which event each move causes elsewhere, the appointment facts (requirements met, staff review pending, cutoff, closable), the deposit per kind
 
@@ -15,3 +16,4 @@ Each entity is written by its own module through a `move` method built on `platf
 
 - Stage 3: the runner, the owners' `move` methods (`BookingRequestsService`, `AppointmentWriter`, `HealthFormService`, `DepositService`, `WaitlistService`, `ConversationControlService`), the reactions, `test/booking-engine.e2e-spec.ts`. The effects come back as `EngineStep[]`; sending messages and cards from them (through the outbox) is stage 5, timers are stage 4.
 - Stage 4: timers. A timer carries the state and version it was set for and does nothing when it fires on anything else, so none is ever cancelled. The hold runs in real hours plus the time a proof or a flagged form waited for staff (from `state_transitions`); the quiet-customer timers count from `lastCustomerAt`; waits for staff and waitlist offers count in bot hours (`domain/settings/bot/bot-hours.rules.ts`, `Settings.botActiveHours` read through `botActiveHoursSchema`); timers that write to the customer wait for the bot's hours. The worker does not start under test; `FakeBookingTimerQueue` keeps the jobs.
+- Stage 5, first part: the interpreter (`ModelProvider.interpreter()`, scripted in tests by `ScriptedModels.interpretations`). The date resolver moved to `domain/booking-requests/datetime` and was fixed (BC-033).

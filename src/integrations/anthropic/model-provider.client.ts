@@ -20,6 +20,11 @@ export class ModelProvider {
     return this.instance(ROUTER_AI_MODEL);
   }
 
+  /** The model that reads a customer's message for the booking engine (flows/booking-engine/interpret). */
+  interpreter(): LanguageModel {
+    return this.instance(ROUTER_AI_MODEL);
+  }
+
   instance(model: string): LanguageModel {
     this.provider ??= createAnthropic({
       apiKey: this.config.get('ANTHROPIC_API_KEY', { infer: true }) ?? '',

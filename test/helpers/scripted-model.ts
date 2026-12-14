@@ -63,6 +63,19 @@ export class ScriptedModels {
       }),
     });
 
+  /** What the booking engine's interpreter answers, one object per call, in order. */
+  interpretations: object[] = [];
+
+  interpreter = (): LanguageModel =>
+    new MockLanguageModelV4({
+      doGenerate: async () => ({
+        content: [{ type: 'text' as const, text: JSON.stringify(this.interpretations.shift() ?? {}) }],
+        finishReason: { unified: 'stop' as const, raw: undefined },
+        usage: usage(),
+        warnings: [],
+      }),
+    });
+
   instance = (): LanguageModel => {
     if (!this.model) throw new Error('no model script set for this test');
     return this.model;
@@ -77,5 +90,6 @@ export class ScriptedModels {
     this.model = null;
     this.failWith = null;
     this.routerAnswer = 'complex';
+    this.interpretations = [];
   }
 }

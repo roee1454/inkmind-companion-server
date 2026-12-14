@@ -6,7 +6,9 @@ import { PaymentsModule } from '../../domain/payments/payments.module.js';
 import { SettingsModule } from '../../domain/settings/settings.module.js';
 import { ConversationsModule } from '../../domain/conversations/conversations.module.js';
 import { WaitlistModule } from '../../domain/waitlist/waitlist.module.js';
+import { AnthropicModule } from '../../integrations/anthropic/anthropic.module.js';
 import { BookingEngineService } from './booking-engine.service.js';
+import { InterpreterService } from './interpret/interpreter.service.js';
 import { TimerScheduler } from './timers/scheduler.service.js';
 import { BookingTimerQueue } from './timers/timer.queue.js';
 import { BookingTimerWorker } from './timers/timer.worker.js';
@@ -14,6 +16,7 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
 /** The new bot engine of docs/bot-spec. Runs only where `Settings.botEngine` is `machines`. */
 @Module({
   imports: [
+    AnthropicModule,
     AppointmentsModule,
     BookingRequestsModule,
     ConversationsModule,
@@ -22,7 +25,7 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
     SettingsModule,
     WaitlistModule,
   ],
-  providers: [BookingEngineService, TimerScheduler, BookingTimerQueue, BookingTimerWorker],
-  exports: [BookingEngineService],
+  providers: [BookingEngineService, InterpreterService, TimerScheduler, BookingTimerQueue, BookingTimerWorker],
+  exports: [BookingEngineService, InterpreterService],
 })
 export class BookingEngineModule {}
