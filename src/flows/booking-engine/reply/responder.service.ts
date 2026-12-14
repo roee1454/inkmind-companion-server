@@ -67,6 +67,7 @@ export class ResponderService {
       texts: botTextsSchema.parse(settings.botTexts),
       request: await this.requestFacts(turn, settings),
       project: await this.projectFacts(turn),
+      resume: await this.resumeFacts(turn),
       waitlist: await this.waitlistFacts(turn),
       appointment,
     });
@@ -153,6 +154,16 @@ export class ResponderService {
     if (d.do !== 'ask' || d.kind !== 'next_session' || !d.targetId) return null;
     const p = await this.prisma.project.findUnique({ where: { id: d.targetId }, include: { primaryStaff: { select: { name: true } } } });
     return p ? { title: p.title, artistName: p.primaryStaff?.name ?? null } : null;
+  }
+
+  /** R50: what the abandoned request had, when the bot offers to continue it. */
+  private async resumeFacts(turn: Pick<TurnResult, 'decision'>): Promise<ReplyInput['resume']> {
+    const d = turn.decision;
+    if (d.do !== 'ask' || d.kind !== 'resume_request' || !d.targetId) return null;
+    const r = await this.prisma.bookingRequest.findUnique({ where: { id: d.targetId }, include: { staff: { select: { name: true } } } });
+    if (!r) return null;
+    const kind = r.kind === 'consultation' ? 'ייעוץ' : r.kind === 'session' ? 'קעקוע' : null;
+    return { kind, artistName: r.staff?.name ?? null, description: bookingRequestDetailsSchema.parse(r.details ?? {}).description ?? null };
   }
 
   /** R8: the date an away artist is back, when the turn asks the customer about it. */

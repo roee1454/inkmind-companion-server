@@ -52,6 +52,7 @@ export type SayWhat =
   | 'form_not_received'
   | 'cancel_or_move'
   | 'offer_next_session'
+  | 'offer_resume'
   | 'waitlist_joined'
   | 'waitlist_place'
   | 'waitlist_offer'
@@ -91,6 +92,8 @@ export interface ReplyInput {
   } | null;
   /** The customer's waitlist entry the turn is about: their place in line, and the slot waited for or offered. */
   waitlist?: { place: number | null; start: Date | null; artistName: string | null } | null;
+  /** The abandoned request whose choices are offered again (R50). */
+  resume?: { kind: string | null; artistName: string | null; description: string | null } | null;
   /** The open project whose next session is offered (R4). */
   project?: { title: string | null; artistName: string | null } | null;
   /** The appointment a request became this turn, for the studio texts that follow the hold. */
@@ -147,6 +150,12 @@ export function planReply(input: ReplyInput): ReplyPart[] {
       say('offer_next_session', [
         ...(input.project?.title ? [`הפרויקט: ${input.project.title}`] : []),
         ...(input.project?.artistName ? [`האמן: ${input.project.artistName}`] : []),
+      ]);
+    else if (d.kind === 'resume_request')
+      say('offer_resume', [
+        ...(input.resume?.kind ? [`סוג: ${input.resume.kind}`] : []),
+        ...(input.resume?.description ? [`הקעקוע: ${input.resume.description}`] : []),
+        ...(input.resume?.artistName ? [`האמן: ${input.resume.artistName}`] : []),
       ]);
     else if (d.kind === 'confirm_cancel') say(d.purpose === 'reschedule' ? 'confirm_reschedule' : 'confirm_cancel');
     else if (d.kind === 'confirm_slot' && r?.proposedStart) fixed(slotConfirmation(input.texts, r));

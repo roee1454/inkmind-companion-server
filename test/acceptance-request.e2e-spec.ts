@@ -1,4 +1,7 @@
+import { BookingEngineService } from '../src/flows/booking-engine/booking-engine.service.js';
 import { GUARD_FALLBACK } from '../src/flows/booking-engine/reply/guard.rules.js';
+import { CustomerTeller } from '../src/flows/booking-engine/reply/teller.service.js';
+import type { TimerJob } from '../src/flows/booking-engine/timers/timer.rules.js';
 import { SettingsService } from '../src/domain/settings/settings.service.js';
 import { addArtist, customer, dm, engineStudio } from './helpers/acceptance.js';
 import { inDays } from './helpers/dates.js';
@@ -516,7 +519,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
         expect(q.kind).toBe('choose_slot');
         expect(q.options.length).toBeGreaterThan(0);
         expect(q.options.map((o) => o.value)).not.toContain(slot.start.toISOString());
-        expect(q.wanted).toBe(slot.start.toISOString());
+        expect((q as { wanted?: string }).wanted).toBe(slot.start.toISOString());
         expect(t.models.phraserPrompts.at(-1)).toContain('רשימת המתנה');
       });
     });
@@ -544,7 +547,43 @@ describe('Acceptance: general and booking request (e2e)', () => {
       expected.setHours(11, 0, 0, 0);
       expect(new Date(reminder!.at).getTime()).toBe(expected.getTime());
     });
-    it.todo('R49, R50: 24h nudge, 72h abandoned, and coming back to the earlier choices');
+    describe('a quiet customer and coming back', () => {
+      const fire = (job: TimerJob) =>
+        t.app.get(BookingEngineService).fire(job, new Date(new Date(job.at).getTime() + 60_000), (steps) => t.app.get(CustomerTeller).tell(steps, 'timer'));
+      const abandonedConsultation = async () => {
+        const c = await atChoosingSlot();
+        const first = (await c.request())!;
+        expect(await fire(t.bookingTimers.of('abandon_due').at(-1)!)).toBe('fired');
+        expect((await c.request())!.state).toBe('abandoned');
+        return { c, first };
+      };
+
+      it('R49: 72 quiet hours abandon the request', async () => {
+        await abandonedConsultation();
+      });
+
+      it('R50: back after abandoning: offered to continue, and yes starts again at the slot with the same artist', async () => {
+        const { c, first } = await abandonedConsultation();
+        const { reply } = await c.says('היי', { intent: 'greeting' }, { phrased: 'היי דנה! להמשיך את הייעוץ אצל רואי מאיפה שעצרנו?' });
+        expect(reply).toContain('להמשיך');
+        expect(t.models.phraserPrompts.at(-1)).toContain('ייעוץ');
+        expect((await c.question())!.kind).toBe('resume_request');
+        await c.says('כן');
+        const again = (await c.request())!;
+        expect(again.id).not.toBe(first.id);
+        expect(again).toMatchObject({ state: 'choosing_slot', kind: 'consultation', staffId: owner.staff.id });
+      });
+
+      it('R50: no starts over with a new request', async () => {
+        const { c, first } = await abandonedConsultation();
+        await c.says('רוצה לקבוע', { intent: 'book' });
+        expect((await c.question())!.kind).toBe('resume_request');
+        await c.says('לא');
+        const fresh = (await c.request())!;
+        expect(fresh.id).not.toBe(first.id);
+        expect(fresh).toMatchObject({ state: 'choosing_kind', kind: null });
+      });
+    });
     it.todo('R51: booking for a friend asks whether to continue the open request or open another');
   });
 });

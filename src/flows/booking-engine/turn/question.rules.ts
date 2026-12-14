@@ -76,6 +76,8 @@ export function questionAfter(decision: TurnDecision, steps: readonly EngineStep
           options: [],
           ...(decision.purpose ? { purpose: decision.purpose } : {}),
         };
+      case 'resume_request':
+        return { ...base, kind: 'resume_request', target: decision.targetId ? { entity: 'booking_request', id: decision.targetId } : null, options: [] };
       case 'next_session':
         return { ...base, kind: 'next_session', target: decision.targetId ? { entity: 'project', id: decision.targetId } : null, options: [] };
       default:

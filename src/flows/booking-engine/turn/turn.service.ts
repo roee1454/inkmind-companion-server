@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { appointmentMachineState } from '../../../domain/appointments/machine/machine.rules.js';
+import { bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { BookingRequestsService } from '../../../domain/booking-requests/booking-requests.service.js';
 import { type BotQuestion, quickAnswer, readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { BotQuestionService } from '../../../domain/conversations/bot-question/bot-question.service.js';
@@ -24,6 +25,8 @@ const LIVE = ['pending', 'confirmed'] as const;
 const AWAITING_SESSION = ['quoted', 'in_progress'] as const;
 /** At most this many starts of a named day are offered as a numbered list. */
 const MAX_DAY_OPTIONS = 6;
+/** R50: an abandoned request is offered again for this many days. */
+const RESUME_DAYS = 30;
 
 export type { TurnResult } from './turn.rules.js';
 
@@ -126,6 +129,7 @@ export class TurnService {
       deposit,
       formPending: focus?.entity === 'appointment' && (await this.prisma.healthForm.count({ where: { appointmentId: focus.id, state: 'sent' } })) > 0,
       openProject: focus ? null : await this.openProject(conversation.customerId, now),
+      abandoned: focus ? null : await this.abandoned(conversation.customerId, now),
       waitlist: waitlist && { id: waitlist.id },
       wanted,
     });
@@ -223,6 +227,8 @@ export class TurnService {
       }
       case 'start_next_session':
         return this.startNextSession(tx, steps, d.projectId, ctx);
+      case 'resume_request':
+        return this.resume(tx, steps, d.fromId, ctx);
       case 'join_waitlist':
         await this.waitlistTurns.join(tx, steps, { customerId: ctx.customerId, start: new Date(d.start), appointmentId: ctx.appointmentId, openRequestId: ctx.openRequestId, now: ctx.now });
         return null;
@@ -275,6 +281,31 @@ export class TurnService {
       orderBy: { updatedAt: 'desc' },
       select: { id: true },
     });
+  }
+
+  /** R50: the customer's last request, when it was abandoned within RESUME_DAYS and had choices worth keeping. */
+  private async abandoned(customerId: string, now: Date): Promise<{ id: string } | null> {
+    const last = await this.prisma.bookingRequest.findFirst({ where: { customerId }, orderBy: { createdAt: 'desc' } });
+    if (!last || last.state !== 'abandoned' || now.getTime() - last.updatedAt.getTime() > RESUME_DAYS * 86_400_000) return null;
+    const details = bookingRequestDetailsSchema.parse(last.details ?? {});
+    return last.kind || last.staffId || details.description ? { id: last.id } : null;
+  }
+
+  /** R50: the earlier choices come back. A request whose artist and length were settled goes straight to the slot. */
+  private async resume(tx: Tx, steps: EngineStep[], fromId: string, ctx: Ctx): Promise<string | null> {
+    const from = await tx.bookingRequest.findUnique({ where: { id: fromId } });
+    if (!from) return null;
+    const kind = from.kind === 'consultation' || from.kind === 'session' ? from.kind : null;
+    if (kind && (from.staffId || from.anyArtist) && (kind === 'consultation' || from.estimate !== null)) {
+      const request = await this.requests.resume(tx, from, { customerId: ctx.customerId, conversationId: ctx.conversationId });
+      steps.push({ entity: 'booking_requests', id: request.id, event: 'resumed', from: 'choosing_slot', to: 'choosing_slot', effects: ['ask_slot'] });
+      return request.id;
+    }
+    const details = bookingRequestDetailsSchema.parse(from.details ?? {});
+    const request = await this.engine.startRequest(tx, steps, { customerId: ctx.customerId, conversationId: ctx.conversationId, details });
+    if (kind) await this.requestEvent(tx, steps, request.id, 'kind_chosen', { kind }, ctx);
+    if (from.staffId) await this.requestEvent(tx, steps, request.id, 'artist_chosen', { artistId: from.staffId }, ctx);
+    return request.id;
   }
 
   /** R4: the artist, the quote and the length of the last session are known, so the request starts at the slot. */

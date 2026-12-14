@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '../../generated/prisma/client.js';
+import type { BookingRequest, Prisma } from '../../generated/prisma/client.js';
 import type { AppointmentKind } from '../../generated/prisma/enums.js';
 import type { MachineActor } from '../../platform/machines/machine.rules.js';
 import { nextVersion, runMachine } from '../../platform/machines/run-machine.js';
@@ -92,6 +92,22 @@ export class BookingRequestsService {
     const { estimate, ...rest } = input;
     return tx.bookingRequest.create({
       data: { ...rest, state: 'choosing_slot', kind: 'session', ...(estimate ? { estimate: bookingEstimateSchema.parse(estimate) } : {}) },
+    });
+  }
+
+  /** R50: a new request with an abandoned one's choices (kind, artist, details, estimate, project); the slot is chosen again. */
+  resume(tx: Tx, from: BookingRequest, input: { customerId: string; conversationId: string }) {
+    return tx.bookingRequest.create({
+      data: {
+        ...input,
+        state: 'choosing_slot',
+        kind: from.kind,
+        staffId: from.staffId,
+        anyArtist: from.anyArtist,
+        projectId: from.projectId,
+        ...(from.details === null ? {} : { details: bookingRequestDetailsSchema.parse(from.details) }),
+        ...(from.estimate === null ? {} : { estimate: bookingEstimateSchema.parse(from.estimate) }),
+      },
     });
   }
 

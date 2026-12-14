@@ -194,6 +194,20 @@ describe('decideTurn: an open project (R4)', () => {
   });
 });
 
+describe('decideTurn: back after an abandoned request (R50)', () => {
+  const abandoned = { id: 'r0' };
+  const offer: BotQuestion = { kind: 'resume_request', target: { entity: 'booking_request', id: 'r0' }, options: [], askedAt };
+  it('a greeting or a booking wish is asked whether to continue; an open project comes first', () => {
+    expect(turn(null, read({ intent: 'greeting' }), { abandoned })).toEqual({ do: 'ask', kind: 'resume_request', targetId: 'r0' });
+    expect(turn(null, read({ intent: 'book' }), { abandoned })).toEqual({ do: 'ask', kind: 'resume_request', targetId: 'r0' });
+    expect(turn(null, read({ intent: 'book' }), { abandoned, openProject: { id: 'p1' } })).toMatchObject({ kind: 'next_session' });
+  });
+  it('"yes" continues from the earlier choices; "no" starts over', () => {
+    expect(answer(offer, 'כן')).toEqual({ do: 'resume_request', fromId: 'r0' });
+    expect(answer(offer, 'לא')).toEqual({ do: 'start_request', data: {}, slotText: null });
+  });
+});
+
 describe('decideTurn: the waitlist', () => {
   const wanted = '2026-12-24T11:00:00.000Z';
   it('joins on the wanted slot, tells the place when already in line, and leaves on request', () => {

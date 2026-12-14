@@ -15,6 +15,8 @@ export const BOT_QUESTION_KINDS = [
   'next_session',
   /** A freed slot offered from the waitlist: take it? (W3) */
   'waitlist_offer',
+  /** A customer back after their request was abandoned: continue from the earlier choices? (R50) */
+  'resume_request',
 ] as const;
 
 export const botQuestionSchema = z.object({

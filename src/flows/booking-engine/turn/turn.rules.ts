@@ -67,6 +67,8 @@ export type TurnDecision =
   | { do: 'start_request'; data: RequestData; slotText: string | null }
   /** R4: the next session of an open project, with its artist, straight to choosing the slot. */
   | { do: 'start_next_session'; projectId: string }
+  /** R50: a new request that starts from the choices of an abandoned one. */
+  | { do: 'resume_request'; fromId: string }
   | { do: 'request_event'; id: string; event: BookingRequestMachineEvent; data: RequestData; slotText?: string }
   /** In choosing_slot: the code checks the slot, then sends `slot_proposed` with its verdict. */
   | { do: 'check_slot'; id: string; text: string | null; start: string | null }
@@ -103,6 +105,8 @@ export interface TurnInput {
   formPending?: boolean;
   /** A project of the customer that waits for its next session to be booked (R4). */
   openProject?: { id: string } | null;
+  /** The customer's last request, abandoned not long ago, with choices worth keeping (R50). */
+  abandoned?: { id: string } | null;
   /** The customer's entry still waiting or offered a slot. */
   waitlist?: { id: string } | null;
   /** The slot a waitlist request is about: the time the customer named, else the taken one they had asked for. */
@@ -181,8 +185,10 @@ export function decideTurn(input: TurnInput): TurnDecision {
   if (BOOKING_INTENTS.has(r.intent)) {
     // R4: a returning customer with an open project is offered its next session first, unless they asked for a consultation.
     if (input.openProject && r.kind !== 'consultation') return { do: 'ask', kind: 'next_session', targetId: input.openProject.id };
+    if (input.abandoned) return { do: 'ask', kind: 'resume_request', targetId: input.abandoned.id };
     return { do: 'start_request', data: dataOf(r), slotText: r.slotText };
   }
+  if (r.intent === 'greeting' && input.abandoned) return { do: 'ask', kind: 'resume_request', targetId: input.abandoned.id };
   return { do: 'reply', reply: r.intent === 'greeting' ? 'greeting' : 'offer_booking' };
 }
 
@@ -228,6 +234,10 @@ function answerTo(input: TurnInput, q: BotQuestion): TurnDecision {
       return { do: 'reply', reply: 'ask_again' };
     case 'next_session':
       if (saidYes(input)) return { do: 'start_next_session', projectId: id };
+      if (saidNo(input)) return { do: 'start_request', data: {}, slotText: null };
+      return { do: 'reply', reply: 'ask_again' };
+    case 'resume_request':
+      if (saidYes(input)) return { do: 'resume_request', fromId: id };
       if (saidNo(input)) return { do: 'start_request', data: {}, slotText: null };
       return { do: 'reply', reply: 'ask_again' };
     case 'artist_return':
