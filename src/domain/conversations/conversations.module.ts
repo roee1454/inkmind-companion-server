@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { BotTurnLogService } from './turn-log/turn-log.service.js';
 import { BotQuestionService } from './bot-question/bot-question.service.js';
 import { ConversationAdvanceService } from './state/advance.service.js';
 import { ConversationControlService } from './control/control.service.js';
@@ -17,6 +18,7 @@ const SHARED = [
   ConversationStateService,
   ConversationControlService,
   BotQuestionService,
+  BotTurnLogService,
   ConversationFactsLoader,
   ConversationAdvanceService,
   ConversationReconciler,

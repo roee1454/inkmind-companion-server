@@ -75,4 +75,5 @@ conversations/        module, service, controller, dto, preview.rules, facts.loa
   staff-attention/    staff-attention.rules, staff-instruction.rules
   control/            control.service (the only writer of `control`, through the control machine)
   bot-question/       bot-question.rules, bot-question.service (the only writer of `botQuestion`)
+  turn-log/           turn-log.rules, turn-log.service (the only writer of `bot_turns`, BC-035)
 ```

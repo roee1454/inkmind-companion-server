@@ -25,6 +25,7 @@ const OWNERS = {
   TimeBlock: 'domain/time-blocks',
   Conversation: 'domain/conversations',
   Message: 'domain/conversations',
+  BotTurn: 'domain/conversations',
   Customer: 'domain/customers',
   Project: 'domain/projects',
   Payment: 'domain/payments',

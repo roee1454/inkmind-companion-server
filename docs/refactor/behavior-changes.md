@@ -30,6 +30,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-030 | The simulated customers as MCP tools (dev only) | MCP tools | approved |
 | BC-033 | Date resolver: the maqaf, a bare hour next to a day, the middle of next week | bot (`resolve_date`), new engine | approved |
 | BC-034 | The bot's last question and its numbered options on the conversation | conversations, new engine | approved |
+| BC-035 | The bot turn log: reading, decision and outcome of each customer message | schema (new table `bot_turns`), new engine | approved |
 | BC-032 | New bot engine, stage 2 schema: booking requests, health forms, deposits, bot settings, control and bot level per conversation | schema (new tables, enums, settings columns), no behavior change while `botEngine = legacy` | approved |
 | BC-031 | Bug-hunt P0 fixes: the studio timezone at boot, the appointment a conversation is about, hold expiry from the quote, a file never signs the health declaration | schema (two nullable columns), staff actions, lifecycle, bot | approved |
 | BC-007 | Delete preview with explicit per-entity counts | internal | deferred |
@@ -590,6 +591,18 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-035: The bot turn log
+
+**Problem.** The approved improvement loop (docs/bot-spec/08, stage 9) learns from what happened to each customer message: what the interpreter read, what the engine did, and whether staff sent the reply, changed it or took over. Nothing records that today.
+
+**Change.**
+- New table `bot_turns` (owner `domain/conversations`, `BotTurnLogService`): conversation, the customer's message, the focus entity and its state, the open question, the interpreter's reading and the engine's decision (JSON, through `botTurnEntrySchema`), the model cost, and once settled an outcome (`sent`, `draft_sent`, `draft_edited`, `draft_discarded`, `handed_off`, `silent`) with the drafted text and the text staff sent instead.
+- Written only by the new engine; the old bot does not write it.
+
+**Status:** approved by the owner (2026-12-14, the turn log in stage 5 with the improvement loop as stage 9).
+
+---
 
 ## BC-034: The bot's last question on the conversation
 

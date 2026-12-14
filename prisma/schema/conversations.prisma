@@ -111,6 +111,7 @@ model Conversation {
   currentAppointment Appointment?     @relation("CurrentAppointment", fields: [currentAppointmentId], references: [id], onDelete: SetNull)
   messages           Message[]
   bookingRequests    BookingRequest[]
+  botTurns           BotTurn[]
 
   @@index([state])
   @@index([lastMessageAt])
@@ -139,8 +140,50 @@ model Message {
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   senderStaff  Staff?       @relation(fields: [senderStaffId], references: [id], onDelete: SetNull)
   appointment  Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  botTurns     BotTurn[]
 
   @@index([conversationId, timestamp])
   @@index([seen])
   @@map("messages")
+}
+
+enum BotTurnOutcome {
+  sent
+  draft_sent
+  draft_edited
+  draft_discarded
+  handed_off
+  silent
+}
+
+/// What happened to one customer message in the new engine: what the interpreter read, what the engine
+/// decided, and how it ended. The material the approved improvement loop learns from (docs/bot-spec/08, stage 9).
+model BotTurn {
+  id             String          @id @default(cuid(2))
+  conversationId String
+  /// The customer's message (several when they were debounced together: the last one).
+  messageId      String?
+  focusEntity    String?
+  focusId        String?
+  focusState     String?
+  /// The open question at the time, as `botQuestionSchema`.
+  question       Json?
+  /// The interpreter's reading, as `interpretationSchema`; null when a bare answer was read without the model.
+  interpretation Json?
+  /// The engine's action, as `TurnDecision`.
+  decision       Json
+  outcome        BotTurnOutcome?
+  /// The bot's reply as it was drafted, and the text staff sent instead when they edited it.
+  replyText      String?
+  staffText      String?
+  costUsd        Decimal?        @db.Decimal(10, 6)
+  createdAt      DateTime        @default(now()) @db.Timestamptz
+  updatedAt      DateTime        @updatedAt @db.Timestamptz
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  message      Message?     @relation(fields: [messageId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId, createdAt])
+  @@index([outcome, createdAt])
+  @@map("bot_turns")
 }

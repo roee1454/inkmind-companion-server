@@ -1,3 +1,4 @@
+import { BotTurnLogService } from '../src/domain/conversations/turn-log/turn-log.service.js';
 import { ConversationControlService } from '../src/domain/conversations/control/control.service.js';
 import { SettingsService } from '../src/domain/settings/settings.service.js';
 import { BookingEngineService } from '../src/flows/booking-engine/booking-engine.service.js';
@@ -223,5 +224,26 @@ describe('Booking engine (e2e)', () => {
       expect(await engine.fire(abandon, new Date(Date.now() + 100 * H))).toBe('fired');
       expect((await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: request.id } })).state).toBe('abandoned');
     });
+  });
+
+  it('logs a customer turn and how its draft ended (the turn log)', async () => {
+    const c = await makeCustomer(t);
+    const conv = await makeConversation(t, c.id);
+    const log = t.app.get(BotTurnLogService);
+    const id = await t.prisma.$transaction((tx) =>
+      log.record(tx, {
+        conversationId: conv.id,
+        messageId: null,
+        focus: null,
+        question: null,
+        interpretation: { intent: 'book' },
+        decision: { do: 'start_request' },
+        costUsd: 0.0002,
+      }),
+    );
+    await t.prisma.$transaction((tx) => log.end(tx, id, { outcome: 'draft_edited', replyText: 'א', staffText: 'ב' }));
+    const row = await t.prisma.botTurn.findUniqueOrThrow({ where: { id } });
+    expect(row).toMatchObject({ outcome: 'draft_edited', replyText: 'א', staffText: 'ב', decision: { do: 'start_request' } });
+    expect(row.costUsd?.toString()).toBe('0.0002');
   });
 });
