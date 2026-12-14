@@ -307,6 +307,8 @@ export class TurnService {
   ) {
     const row = await tx.bookingRequest.findUniqueOrThrow({ where: { id } });
     const details = mergeDetails(row.details, data.details);
+    // An answer with no new details: asked once more, then a consultation is suggested (R14).
+    const nothingNew = event === 'details_given' && !data.details && !data.bigPiece;
     const kind = data.kind ?? (row.kind === 'consultation' || row.kind === 'session' ? row.kind : null);
     if (event === 'slot_confirmed') {
       ctx.slot = slot?.check ?? null;
@@ -325,7 +327,7 @@ export class TurnService {
     const write = {
       ...(data.kind ? { kind: data.kind } : {}),
       ...(data.artistId ? { staffId: data.artistId } : {}),
-      ...(data.details ? { details } : {}),
+      ...(data.details || nothingNew ? { details: nothingNew ? { ...details, followUpAsked: true } : details } : {}),
       ...(event === 'slot_proposed' && slot?.check.check === 'ok' ? { proposedStart: slot.start } : {}),
       // With one artist the artist step is skipped, so the request takes that artist now.
       ...(event === 'kind_chosen' && ctx.artists.length === 1 ? { staffId: ctx.artists[0]!.id } : {}),

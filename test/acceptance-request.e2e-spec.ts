@@ -357,7 +357,17 @@ describe('Acceptance: general and booking request (e2e)', () => {
       expect((await c.request())!.state).toBe('collecting_details');
       expect(turn.replyText).toBe('איפה על הגוף?');
     });
-    it.todo('R14: "don\'t know the size" twice: a consultation is offered');
+    it('R14: "don\'t know the size" after the follow-up: a consultation is offered, and taken', async () => {
+      const c = await customer(t);
+      await c.says('רוצה קעקוע של ורד על היד', { intent: 'book', kind: 'session', description: 'ורד', placement: 'יד' }, { phrased: 'באיזה גודל בערך?' });
+      const first = await c.says('אין לי מושג', { intent: 'give_details' }, { phrased: 'בערך, קטן, בינוני או גדול?' });
+      expect(first.reply).toBe('בערך, קטן, בינוני או גדול?');
+      const second = await c.says('באמת לא יודע', { intent: 'give_details' }, { phrased: 'אולי כדאי להתחיל בפגישת ייעוץ?' });
+      expect(second.reply).toBe('אולי כדאי להתחיל בפגישת ייעוץ?');
+      expect((await c.request())!.state).toBe('collecting_details');
+      await c.says('כן, בוא נעשה ייעוץ', { intent: 'accept_consultation' });
+      expect(await c.request()).toMatchObject({ state: 'choosing_slot', kind: 'consultation' });
+    });
     it('R17: a photo is kept as a reference and nothing moves', async () => {
       const c = await customer(t);
       await c.says('רוצה קעקוע', { intent: 'book', kind: 'session' });

@@ -235,7 +235,8 @@ function forRequest(input: TurnInput, id: string, state: BookingRequestMachineSt
       return artistId ? ev('artist_chosen', { artistId }) : { do: 'reply', reply: 'unknown_artist' };
     }
     case 'collecting_details':
-      return data.details || data.bigPiece ? ev('details_given', data) : { do: 'reply', reply: 'ask_again' };
+      // "Don't know the size" is an answer too: once after the follow-up it turns to a consultation (R14).
+      return data.details || data.bigPiece || r.intent === 'give_details' ? ev('details_given', data) : { do: 'reply', reply: 'ask_again' };
     case 'awaiting_estimate':
       return data.details ? ev('details_added', data) : { do: 'reply', reply: 'waiting_for_artist' };
     case 'choosing_slot':
