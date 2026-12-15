@@ -12,14 +12,17 @@ import { GUARD_FALLBACK } from '../reply/guard.rules.js';
 import { ResponderService } from '../reply/responder.service.js';
 import { TurnService } from '../turn/turn.service.js';
 import { deliveryFor, pendingCustomerText } from './inbound.rules.js';
+import { EngineTranscriber } from './transcriber.service.js';
 
+/** A voice note that could not be transcribed (B-01). */
+export const VOICE_UNHEARD = 'קיבלתי הודעה קולית אבל לא הצלחתי לשמוע אותה. אפשר לכתוב לי במילים? 🖤';
 /** How far back the customer's unanswered messages are looked for. */
 const RECENT_MESSAGES = 30;
 /** At boot, customer messages this recent that got no turn are answered (a restart drops the in-memory wait). */
 const UNANSWERED_HOURS = 6;
 const UNANSWERED_MAX = 50;
 /** The last messages the phraser reads, so it answers the person and not a form (Roee, 2026-12-14). */
-const HISTORY_MESSAGES = 8;
+const HISTORY_MESSAGES = 12;
 
 export type RunOutcome = { ran: false; reason: 'not_bot' | 'nothing_to_read' } | { ran: false; reason: 'outside_hours'; at: Date } | { ran: true; delivery: 'send' | 'draft' };
 
@@ -41,6 +44,7 @@ export class EngineTurnRunner {
     private readonly messages: MessagesService,
     private readonly gateway: WhatsAppGateway,
     private readonly notifications: NotificationsService,
+    private readonly transcriber: EngineTranscriber,
   ) {}
 
   async run(conversationId: string, now = new Date()): Promise<RunOutcome> {
@@ -56,6 +60,7 @@ export class EngineTurnRunner {
     const at = nextBotTime(now, botSchedule(settings));
     if (at > now) return { ran: false, reason: 'outside_hours', at };
 
+    await this.transcriber.transcribePending(conversationId);
     const recent = await this.prisma.message.findMany({
       where: { conversationId },
       orderBy: { timestamp: 'desc' },
@@ -65,17 +70,32 @@ export class EngineTurnRunner {
     recent.reverse();
     const pending = pendingCustomerText(recent);
     if (!pending) return { ran: false, reason: 'nothing_to_read' };
+    // B-01: only voice notes, and none could be heard: the customer is asked to write, never left unanswered.
+    if (!pending.text && !pending.mediaIds.length && pending.unheard) {
+      await this.send(conversationId, conversation.customer.phone, VOICE_UNHEARD);
+      return { ran: true, delivery: 'send' };
+    }
     const lastBot = [...recent].reverse().find((m) => m.direction === 'outbound' && m.senderType === 'ai_bot')?.body ?? null;
+    const lines = recent
+      .filter((m) => m.body?.trim())
+      .map((m) => ({ id: m.id, from: m.direction === 'inbound' ? ('customer' as const) : m.senderType === 'ai_bot' ? ('bot' as const) : ('staff' as const), text: m.body!.trim() }));
+    // The interpreter reads the conversation before the new message; the phraser reads it with the message.
+    const before = lines.filter((l) => !pending.ids.includes(l.id)).slice(-HISTORY_MESSAGES).map(({ from, text }) => ({ from, text }));
+    const history = lines.slice(-HISTORY_MESSAGES).map(({ from, text }) => ({ from, text }));
 
-    const turn = await this.turns.handle({ conversationId, messageId: pending.lastId, text: pending.text, lastBotMessage: lastBot, now, mediaIds: pending.mediaIds });
-    const history = recent
-      .filter((m) => m.type === 'text' && m.body?.trim())
-      .slice(-HISTORY_MESSAGES)
-      .map((m) => ({ from: m.direction === 'inbound' ? ('customer' as const) : m.senderType === 'ai_bot' ? ('bot' as const) : ('staff' as const), text: m.body!.trim() }));
+    const turn = await this.turns.handle({ conversationId, messageId: pending.lastId, text: pending.text, history: before, now, mediaIds: pending.mediaIds });
     const composed = await this.responder.compose(turn, conversation.customer.name || null, { firstReply: lastBot === null, previous: lastBot, conversationId, history });
     // Never silent: a turn with nothing to say goes to staff with the fallback.
     const reply = composed.text || turn.decision.do === 'handoff' ? composed : { ...composed, text: GUARD_FALLBACK, needsStaff: true };
-    const handedOff = turn.decision.do === 'handoff' || reply.needsStaff || Boolean(reply.staffQuestion);
+    // B-24: a cancel or move too close to the appointment is told "the studio will get back to you": staff take it.
+    const closeCall = turn.steps.some((s) => s.entity === 'appointments' && s.effects.includes('hand_to_staff'));
+    const handedOff = turn.decision.do === 'handoff' || reply.needsStaff || Boolean(reply.staffQuestion) || closeCall;
+    if (closeCall) {
+      await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system', undefined, undefined, 'customer_asked_for_human'));
+      await this.notifications
+        .create({ title: 'ביטול או הזזה קרוב לתור', message: `${conversation.customer.name || 'לקוח'} ביקש לבטל או להזיז תור קרוב. הבוט אמר שהסטודיו יחזור אליו.`, type: 'warning', link: conversationLink(conversationId) })
+        .catch((e: unknown) => this.logger.warn(`close-call notice failed: ${String(e)}`));
+    }
     // "I'll check and get back to you" is a promise only staff can keep: they take the conversation (Roee, 2026-12-14).
     if (reply.staffQuestion) {
       await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system', undefined, undefined, 'unhandled_query'));

@@ -15,13 +15,18 @@ const BIG_PIECE_CM = 20;
 const DEFAULT_SLOT_MINUTES = 120;
 
 /** The stored details with what the customer just added; what was said once is not asked again. */
-export function mergeDetails(stored: unknown, patch: RequestData['details']): BookingRequestDetails {
+export function mergeDetails(stored: unknown, patch: RequestData['details'] & { bigPiece?: boolean }, opts: { append?: boolean } = {}): BookingRequestDetails {
   const current = bookingRequestDetailsSchema.parse(stored ?? {});
-  return { ...current, ...patch };
+  const merged = { ...current, ...patch, ...(current.bigPiece || patch?.bigPiece ? { bigPiece: true } : {}) };
+  // B-21: "וגם שם של אמא שלי מתחת" while the artist prepares the estimate adds to the piece; it does not replace it.
+  const before = current.description;
+  const added = patch?.description;
+  if (opts.append && before && added && !added.includes(before) && !before.includes(added)) merged.description = `${before}; ${added}`;
+  return merged;
 }
 
 export function isBigPiece(details: BookingRequestDetails, saidBig: boolean): boolean {
-  return saidBig || (typeof details.size === 'number' && details.size > BIG_PIECE_CM);
+  return saidBig || details.bigPiece === true || (typeof details.size === 'number' && details.size > BIG_PIECE_CM);
 }
 
 export function slotMinutes(estimate: unknown): number {

@@ -6,16 +6,19 @@
  */
 export function pendingCustomerText(
   messages: readonly { id: string; direction: 'inbound' | 'outbound'; type: string; body: string | null }[],
-): { text: string; lastId: string; mediaIds: string[] } | null {
+): { text: string; lastId: string; ids: string[]; mediaIds: string[]; unheard: number } | null {
   let lastOut = -1;
   messages.forEach((m, i) => {
     if (m.direction === 'outbound') lastOut = i;
   });
-  const pending = messages.slice(lastOut + 1).filter((m) => m.direction === 'inbound');
-  const texts = pending.filter((m) => m.body?.trim()).map((m) => m.body!.trim());
+  // B-94: a reaction (👍 on a bot message) is not an answer to anything; it is never read as a yes.
+  const pending = messages.slice(lastOut + 1).filter((m) => m.direction === 'inbound' && m.type !== 'reaction');
+  const texts = pending.filter((m) => m.body?.trim()).map((m) => (m.type === 'audio' ? `[הודעה קולית] ${m.body!.trim()}` : m.body!.trim()));
   const mediaIds = pending.filter((m) => MEDIA_TYPES.has(m.type)).map((m) => m.id);
-  if (!texts.length && !mediaIds.length) return null;
-  return { text: texts.join('\n'), lastId: pending[pending.length - 1]!.id, mediaIds };
+  // A voice note that could not be transcribed is still a message that waits for an answer (B-01).
+  const unheard = pending.filter((m) => m.type === 'audio' && !m.body?.trim()).length;
+  if (!texts.length && !mediaIds.length && !unheard) return null;
+  return { text: texts.join('\n'), lastId: pending[pending.length - 1]!.id, ids: pending.map((m) => m.id), mediaIds, unheard };
 }
 
 const MEDIA_TYPES = new Set(['image', 'document', 'video']);

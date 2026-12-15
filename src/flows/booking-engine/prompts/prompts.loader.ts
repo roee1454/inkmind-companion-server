@@ -1,0 +1,12 @@
+import { readFileSync } from 'node:fs';
+
+// The engine's system prompts are Markdown files beside this one, so the studio's wording can be read and
+// reviewed as text, not as strings in code. nest-cli.json copies them into dist with the build.
+
+const read = (name: string): string => readFileSync(new URL(`./${name}`, import.meta.url), 'utf8').trim();
+
+/** The interpreter's instructions (English: the model reads English instructions best; the data is Hebrew). */
+export const INTERPRETER_PROMPT = read('interpreter.md');
+
+/** The phraser's instructions in Hebrew, with the voice examples in place of `{{voice}}`. */
+export const PHRASER_PROMPT = read('phraser.md').replace('{{voice}}', read('voice.md'));

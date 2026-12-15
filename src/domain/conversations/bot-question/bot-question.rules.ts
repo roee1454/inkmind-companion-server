@@ -47,6 +47,7 @@ export type QuickAnswer = { kind: 'option'; value: string; index: number } | { k
 
 const YES = new Set(['כן', 'כן כן', 'כן בטח', 'בטח', 'סבבה', 'מעולה', 'אוקיי', 'אוקי', 'ok', 'okay', 'יאללה', 'מאשר', 'מאשרת', 'נכון', '👍']);
 const NO = new Set(['לא', 'לא תודה', 'לא כרגע', 'ממש לא', 'אל', '👎']);
+const WEEKDAYS = new Set(['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי']);
 const ORDINALS: Record<string, number> = {
   ראשון: 1, ראשונה: 1, הראשון: 1, הראשונה: 1,
   שני: 2, שנייה: 2, שניה: 2, השני: 2, השנייה: 2, השניה: 2,
@@ -57,7 +58,8 @@ const ORDINALS: Record<string, number> = {
 
 /**
  * A reply that is only an answer to the open question ("2", "אפשרות 2", "השנייה", "כן") is read here without the
- * model. Anything longer returns null and goes to the interpreter, which sees the same options.
+ * model. Only a whole message that cannot mean anything else: anything longer or less certain goes to the
+ * interpreter, which sees the same options and the conversation (research 2026-12-15, root cause 1).
  */
 export function quickAnswer(question: BotQuestion | null, text: string): QuickAnswer | null {
   if (!question) return null;
@@ -65,11 +67,13 @@ export function quickAnswer(question: BotQuestion | null, text: string): QuickAn
     .trim()
     .toLowerCase()
     .replace(/[.!,?]+$/u, '')
-    .replace(/^(?:אפשרות|מספר|את|ב)\s*/u, '')
+    .replace(/^(?:אפשרות|מספר)\s*(?=\d$)/u, '')
     .trim();
   if (question.options.length === 1 && YES.has(t)) return { kind: 'option', value: question.options[0]!.value, index: 1 };
   if (question.options.length) {
-    const n = /^\d$/u.test(t) ? Number(t) : (ORDINALS[t] ?? byLabel(question.options, t));
+    // B-17: in a list of times "ראשון" and "שני" are weekdays, not "the first" and "the second" ("השנייה" still is).
+    const ordinal = question.kind === 'choose_slot' && WEEKDAYS.has(t) ? undefined : ORDINALS[t];
+    const n = /^\d$/u.test(t) ? Number(t) : (ordinal ?? byLabel(question, t));
     if (n === undefined || n < 1 || n > question.options.length) return null;
     return { kind: 'option', value: question.options[n - 1]!.value, index: n };
   }
@@ -79,16 +83,26 @@ export function quickAnswer(question: BotQuestion | null, text: string): QuickAn
 }
 
 /**
- * The choice an answer names in words ("ישר לקעקוע", "12:30", "רואי"): the one option whose label holds the
- * answer, or whose label the answer holds. Two matches is no answer; the interpreter reads it then.
+ * The choice an answer names in words ("ישר לקעקוע", "רואי"): the one option whose label is the answer, or starts
+ * with it as whole words. Never a few characters inside a label ("1.1" is not "21.12", B-16), and never for a list
+ * of times, whose words the interpreter reads against the dates.
  */
-function byLabel(options: BotQuestion['options'], t: string): number | undefined {
-  if (t.length < 3) return undefined;
+function byLabel(question: BotQuestion, t: string): number | undefined {
   const norm = (s: string) => s.toLowerCase().replace(/[־-]/gu, ' ').replace(/\s+/gu, ' ').trim();
   const answer = norm(t);
-  const hits = options.flatMap((o, i) => {
+  if (question.kind === 'choose_slot') {
+    // A bare hour that only one offered time has ("12:30").
+    const hour = /^(\d{1,2}):(\d{2})$/u.exec(answer);
+    if (!hour) return undefined;
+    const hhmm = `${hour[1]!.padStart(2, '0')}:${hour[2]}`;
+    const hits = question.options.flatMap((o, i) => (o.label.endsWith(hhmm) ? [i + 1] : []));
+    return hits.length === 1 ? hits[0] : undefined;
+  }
+  if (answer.length < 3) return undefined;
+  const words = (s: string) => ` ${s} `;
+  const hits = question.options.flatMap((o, i) => {
     const label = norm(o.label.replace(/:\s+https?:\/\/\S+$/u, ''));
-    return label.includes(answer) || answer.includes(label) ? [i + 1] : [];
+    return words(label).includes(words(answer)) ? [i + 1] : [];
   });
   return hits.length === 1 ? hits[0] : undefined;
 }

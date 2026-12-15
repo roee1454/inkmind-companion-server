@@ -84,7 +84,8 @@ export function timersFor(step: StepForTimers, ctx: TimerContext): TimerSpec[] {
   const t = (event: string, at: Date): TimerSpec => ({ entity: step.entity as TimerEntity, id: step.id, event, state: step.to, at });
   const inBotHours = (hours: number) => addBotMinutes(now, hours * 60, schedule);
   const out: TimerSpec[] = [];
-  const entered = step.from !== step.to || step.event === 'created';
+  // B-33: a reopened, resumed or next-session request starts its wait like a new one, or it never ends and blocks every new one.
+  const entered = step.from !== step.to || ['created', 'reopened', 'resumed', 'next_session'].includes(step.event);
 
   if (ctx.resumedHold) out.push({ entity: 'appointments', id: ctx.resumedHold.appointmentId, event: 'hold_timer_due', state: 'held', at: ctx.resumedHold.deadline });
 

@@ -11,6 +11,7 @@ import type {
   BookingRequestMachineFacts,
 } from '../../domain/booking-requests/machine/machine.rules.js';
 import { bookingEstimateSchema } from '../../domain/booking-requests/booking-requests.rules.js';
+import { CustomerHealthService } from '../../domain/customers/health/health.service.js';
 import { HealthFormService } from '../../domain/customers/health/form.service.js';
 import { isHealthDeclarationValid } from '../../domain/customers/health/health-declaration.rules.js';
 import {
@@ -77,6 +78,7 @@ export class BookingEngineService {
     private readonly timers: TimerScheduler,
     private readonly notifier: StaffNotifier,
     private readonly offers: WaitlistOffers,
+    private readonly customerHealth: CustomerHealthService,
   ) {}
 
   /**
@@ -271,6 +273,11 @@ export class BookingEngineService {
     const { appointmentId } = await tx.healthForm.findUniqueOrThrow({ where: { id }, select: { appointmentId: true } });
     if (!appointmentId) return r;
     if (r.to === 'signed') {
+      // B-03: a flagged form counts for the customer only once staff approved it.
+      if (event === 'staff_approved') {
+        const form = await tx.healthForm.findUniqueOrThrow({ where: { id }, select: { customerId: true, signedAt: true } });
+        await this.customerHealth.markSigned(form.customerId, form.signedAt ?? new Date(), tx);
+      }
       const d = await this.deposits.forAppointment(appointmentId, tx);
       if (d?.state === 'awaiting_form') await this.deposit(tx, steps, d.id, 'form_satisfied', 'system');
       await this.confirmIfReady(tx, steps, appointmentId);
@@ -326,7 +333,9 @@ export class BookingEngineService {
       c.healthDeclarationSigned &&
       isHealthDeclarationValid(c.healthDeclarationDate?.toISOString(), settings.healthDeclarationValidityMonths)
     );
-    if (formNeeded) await this.forms.create(tx, { customerId: c.id, appointmentId: appointment.id });
+    // B-03: a form still open on the appointment being moved (a flagged one in staff review) moves with it, so the review is not skipped.
+    const carriedForm = request.replacesAppointmentId ? await this.forms.carryOpen(tx, request.replacesAppointmentId, appointment.id) : false;
+    if (formNeeded && !carriedForm) await this.forms.create(tx, { customerId: c.id, appointmentId: appointment.id });
     // A move carries the old deposit as it stands; the old appointment is released only now (A15, A16).
     const carried = request.replacesAppointmentId ? await this.deposits.forAppointment(request.replacesAppointmentId, tx) : null;
     if (carried && !DEPOSIT_FINAL.has(carried.state)) {

@@ -13,6 +13,11 @@ export interface HealthDeclarationFiling {
   answers: unknown;
   /** The marketing source the survey answers name, when they do. */
   source: CustomerSource | null;
+  /**
+   * The answers raise a medical alert: the declaration is kept, but the customer is not signed until staff approve
+   * it, so a moved or new appointment cannot skip the review (B-03).
+   */
+  flagged?: boolean;
 }
 
 export const DEFAULT_HEALTH_DECLARATION_VALIDITY_MONTHS = 6;

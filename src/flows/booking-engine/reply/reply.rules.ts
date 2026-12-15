@@ -70,7 +70,12 @@ export type SayWhat =
   | 'about_bot'
   | 'no_appointment'
   | 'payment_noted'
-  | 'picture_first';
+  | 'picture_first'
+  | 'haggle'
+  | 'hold_on'
+  | 'undo'
+  | 'thanks'
+  | 'other_person';
 
 export type ReplyPart = { kind: 'fixed'; text: string } | { kind: 'say'; what: SayWhat; facts: string[] };
 
@@ -90,6 +95,13 @@ export interface ReplyInput {
   otherQuestion?: string | null;
   /** Facts a free answer may use: the customer's next appointment, the price policy, an estimate given. */
   answerFacts?: string[];
+  /**
+   * B-35: a question asked beside the main thing ("כן מאשר. אפשר לבוא עם חבר?"), answered after it. The FAQ answer
+   * of such a message goes with it.
+   */
+  sideQuestion?: string | null;
+  /** The artist name the customer wrote that the studio does not have (B-54). */
+  askedArtist?: string | null;
   /** The customer named a slot that could not be offered this turn. */
   slotNote?: { kind: 'unclear' } | { kind: 'day_full'; day: string | null } | null;
   /** The FAQ answer covers the customer's (first) question; unset means it does whenever there is one. */
@@ -163,6 +175,10 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     fixed(LANGUAGE_HANDOFF);
     return parts;
   }
+  if (d.do === 'handoff' && d.reason === 'other_person') {
+    say('other_person');
+    return parts;
+  }
   if (d.do === 'handoff' || effects.has('tell_customer_staff_will_answer')) {
     say('handed_to_staff', d.do === 'handoff' && d.reason === 'complaint' ? ['הלקוח לא מרוצה ממשהו שקרה'] : []);
     return parts;
@@ -174,7 +190,9 @@ export function planReply(input: ReplyInput): ReplyPart[] {
       if (!(input.questionAnswered ?? Boolean(input.faqAnswer)))
         say('answer_question', [...(input.customerQuestion ? [`השאלה: ${input.customerQuestion}`] : []), ...studio]);
       if (input.otherQuestion) say('answer_question', [`השאלה: ${input.otherQuestion}`, ...studio]);
-    } else say(REPLY_SAY[d.reply], d.reply === 'waitlist_place' && input.waitlist?.place ? [`מקום ברשימה: ${input.waitlist.place}`] : []);
+    } else if (d.reply === 'haggle') say('haggle', [...(input.customerQuestion ? [`מה הלקוח כתב: ${input.customerQuestion}`] : []), ...(input.answerFacts ?? [])]);
+    else if (d.reply === 'unknown_artist') say('unknown_artist', input.askedArtist ? [`השם שהלקוח כתב: ${input.askedArtist}`] : []);
+    else say(REPLY_SAY[d.reply], d.reply === 'waitlist_place' && input.waitlist?.place ? [`מקום ברשימה: ${input.waitlist.place}`] : []);
   }
   if (d.do === 'ask') {
     if (d.kind === 'choose_kind') say('ask_kind');
@@ -272,6 +290,12 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     else if (a.deposit !== null) fixed(fillText(input.texts.paymentDetails, { ...appointmentVars(a), paymentInstructions: a.paymentInstructions ?? '' }));
   }
 
+  if (!(d.do === 'reply' && d.reply === 'answer') && d.do !== 'external') {
+    const studio = [...(input.studioHours ? [`שעות הסטודיו: ${input.studioHours}`] : []), ...(input.answerFacts ?? [])];
+    if (input.faqAnswer) fixed(input.faqAnswer);
+    if (input.sideQuestion && !(input.questionAnswered ?? Boolean(input.faqAnswer))) say('answer_question', [`השאלה: ${input.sideQuestion}`, ...studio]);
+    if (input.otherQuestion && input.sideQuestion) say('answer_question', [`השאלה: ${input.otherQuestion}`, ...studio]);
+  }
   const list = renderOptions(input.question);
   if (list) fixed(list);
   // A customer's message always gets an answer: a turn that found nothing to say asks again (never silent).
@@ -298,6 +322,10 @@ const REPLY_SAY: Record<Extract<TurnDecision, { do: 'reply' }>['reply'], SayWhat
   no_appointment: 'no_appointment',
   payment_noted: 'payment_noted',
   picture_first: 'picture_first',
+  haggle: 'haggle',
+  hold_on: 'hold_on',
+  undo: 'undo',
+  thanks: 'thanks',
 };
 
 /** Not Hebrew: English is the language most customers of another language read. */
@@ -344,7 +372,8 @@ function estimateFacts(e: NonNullable<NonNullable<ReplyInput['request']>['estima
 function dedupe(parts: ReplyPart[]): ReplyPart[] {
   const seen = new Set<string>();
   return parts.filter((p) => {
-    const key = p.kind === 'say' ? `say:${p.what}` : `fixed:${p.text}`;
+    // Two questions in one message are two answers (B-35); any other goal is said once.
+    const key = p.kind === 'say' ? `say:${p.what}${p.what === 'answer_question' ? `:${p.facts[0] ?? ''}` : ''}` : `fixed:${p.text}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

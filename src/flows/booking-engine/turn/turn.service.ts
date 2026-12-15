@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { appointmentMachineState } from '../../../domain/appointments/machine/machine.rules.js';
-import { bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
+import { bookingEstimateSchema, bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { BookingRequestsService } from '../../../domain/booking-requests/booking-requests.service.js';
 import { type BotQuestion, quickAnswer, readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { BotQuestionService } from '../../../domain/conversations/bot-question/bot-question.service.js';
@@ -8,29 +8,28 @@ import { BotTurnLogService } from '../../../domain/conversations/turn-log/turn-l
 import { DepositLedgerService } from '../../../domain/payments/deposit-ledger.service.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
-import { TIMER_FACTS, type EngineStep } from '../booking-engine.rules.js';
+import { isWaitlistNotice, TIMER_FACTS, type EngineStep } from '../booking-engine.rules.js';
 import { BookingEngineService } from '../booking-engine.service.js';
-import { type Interpretation, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
+import { interpreterContext } from '../interpret/context.rules.js';
+import { type ChatLine, type Interpretation, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
 import { InterpreterService } from '../interpret/interpreter.service.js';
 import { EARLIEST, earliestOptions, inWeekOf, nextDays, preferPartOfDay, readSlotWords, withSameHour } from '../slots/slot.rules.js';
 import { type SlotCheck, SlotService } from '../slots/slot.service.js';
 import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { WaitlistTurns } from '../waitlist/turns.service.js';
 import { questionAfter } from './question.rules.js';
+import { TurnReads } from './reads.service.js';
 import { dayLabel, isBigPiece, mergeDetails, requestFacts, slotMinutes, wantedStart } from './request.rules.js';
 import { artistInText, decideTurn, HANDOFF_REASON, isForeign, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
 
 const LIVE = ['pending', 'confirmed'] as const;
-/** Project stages that wait for a (next) session to be booked (R4). */
-const AWAITING_SESSION = ['quoted', 'in_progress'] as const;
 /** At most this many starts of a named day are offered as a numbered list. */
 const MAX_DAY_OPTIONS = 6;
-/** A20: for this many days after the studio cancelled, a customer who does not want another time goes to staff. */
-const STUDIO_CANCEL_DAYS = 14;
-/** R50: an abandoned request is offered again for this many days. */
-const RESUME_DAYS = 30;
 
 export type { TurnResult } from './turn.rules.js';
+
+/** Waitlist offers and endings are told to their own customer after commit (OffersService), never in this turn's reply (B-02). */
+const ownSteps = (steps: EngineStep[]) => steps.filter((s) => !isWaitlistNotice(s));
 type SlotNote = NonNullable<TurnResult['slotNote']>;
 
 /** A slot checked against the calendar; with any artist (R10), the artist free at that time. */
@@ -71,13 +70,15 @@ export class TurnService {
     private readonly ledger: DepositLedgerService,
     private readonly waitlists: WaitlistService,
     private readonly waitlistTurns: WaitlistTurns,
+    private readonly reads: TurnReads,
   ) {}
 
   async handle(input: {
     conversationId: string;
     messageId: string | null;
     text: string;
-    lastBotMessage: string | null;
+    /** The conversation before the new message, oldest first: what the interpreter reads the message against. */
+    history?: readonly ChatLine[];
     now?: Date;
     /** Files (photos, documents) the customer sent with this turn, by message id. */
     mediaIds?: string[];
@@ -93,11 +94,11 @@ export class TurnService {
       this.prisma.appointment.findMany({
         where: { customerId: conversation.customerId, status: { in: [...LIVE] }, startTime: { gte: now } },
         orderBy: { startTime: 'asc' },
-        select: { id: true, status: true, cancelledBy: true, startTime: true },
+        select: { id: true, status: true, cancelledBy: true, startTime: true, kind: true, staffId: true },
       }),
       this.prisma.staff.findMany({ where: { active: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, portfolioUrl: true } }),
       this.settings.get(),
-      this.prisma.botTurn.findFirst({ where: { conversationId: input.conversationId }, orderBy: { createdAt: 'desc' }, select: { decision: true } }),
+      this.prisma.botTurn.findFirst({ where: { conversationId: input.conversationId }, orderBy: { createdAt: 'desc' }, select: { decision: true, interpretation: true } }),
       this.prisma.faq.findMany({ orderBy: { createdAt: 'asc' }, select: { question: true, answer: true } }),
     ]);
     const appointments = appointmentRows.map((a) => ({ id: a.id, state: appointmentMachineState(a), start: a.startTime }));
@@ -106,22 +107,41 @@ export class TurnService {
     // A question about a request that is no longer the open one (closed, or reset by staff) is not answered against.
     const stale = stored?.target?.entity === 'booking_request' && stored.kind !== 'resume_request' && stored.target.id !== openRequest?.id;
     const question = stale ? null : stored;
-    const deposit =
-      focus?.entity === 'appointment'
-        ? await this.prisma.deposit.findUnique({ where: { appointmentId: focus.id }, select: { id: true, state: true, amount: true } })
-        : null;
+    // B-68: a payment photo while a request is also open still belongs to the held appointment's deposit.
+    const depositOf = focus?.entity === 'appointment' ? focus.id : appointments.find((a) => a.state === 'held')?.id;
+    const deposit = depositOf
+      ? await this.prisma.deposit.findUnique({ where: { appointmentId: depositOf }, select: { id: true, state: true, amount: true, appointmentId: true } })
+      : null;
     const textless = !input.text.trim();
     const quick = quickAnswer(question, input.text);
+    const formPending = focus?.entity === 'appointment' && (await this.prisma.healthForm.count({ where: { appointmentId: focus.id, state: 'sent' } })) > 0;
+    const waitlist = await this.waitlists.activeFor(conversation.customerId);
+    const nameOf = (id: string | null) => artists.find((a) => a.id === id)?.name ?? null;
     const reading: Interpretation | null = quick || textless
       ? null
-      : await this.interpreter.interpret(input.text, {
-          waitingFor: focus ? `${focus.entity.replace('_', ' ')}: ${focus.state.replace('_', ' ')}` : 'nothing open',
-          lastBotMessage: input.lastBotMessage,
-          options: question?.options.map((o) => o.label) ?? [],
-          artists: artists.map((a) => a.name),
-          faqs: faqs.map((f) => f.question),
-        });
-    const waitlist = await this.waitlists.activeFor(conversation.customerId);
+      : await this.interpreter.interpret(
+          input.text,
+          interpreterContext({
+            now,
+            question,
+            focus,
+            request: openRequest && {
+              state: openRequest.state,
+              kind: openRequest.kind,
+              artistName: nameOf(openRequest.staffId),
+              anyArtist: openRequest.anyArtist,
+              details: bookingRequestDetailsSchema.parse(openRequest.details ?? {}),
+              proposedStart: openRequest.proposedStart,
+              estimate: openRequest.estimate === null ? null : bookingEstimateSchema.parse(openRequest.estimate),
+            },
+            appointments: appointmentRows.map((a) => ({ start: a.startTime, state: appointmentMachineState(a), kind: a.kind, artistName: nameOf(a.staffId) })),
+            status: { deposit, formPending, waitlist: waitlist && { status: waitlist.status, wantedStart: waitlist.wantedStart } },
+            artists: artists.map((a) => a.name),
+            faqs: faqs.map((f) => f.question),
+            history: input.history ?? [],
+            attachments: mediaIds.length,
+          }),
+        );
     const wanted = reading?.intent === 'waitlist' ? wantedStart(reading.slotText, question?.wanted ?? null, openRequest?.proposedStart ?? null, now) : null;
     const lastDecision = lastTurn?.decision as { do?: string; reply?: string } | null;
     const decision = decideTurn({
@@ -131,19 +151,16 @@ export class TurnService {
       quick,
       // A bare answer is read against the open question first; the reading is not looked at.
       reading: reading ?? NOT_UNDERSTOOD,
-      unclearStreak: lastDecision?.do === 'reply' && lastDecision.reply === 'ask_again' ? 1 : 0,
+      // B-81: the last turn was unclear whether it was asked again or the reading was empty and low.
+      unclearStreak: (lastDecision?.do === 'reply' && lastDecision.reply === 'ask_again') || (lastTurn?.interpretation as { confidence?: string } | null)?.confidence === 'low' ? 1 : 0,
       artists,
       media: mediaIds.length,
       textless,
       deposit,
-      formPending: focus?.entity === 'appointment' && (await this.prisma.healthForm.count({ where: { appointmentId: focus.id, state: 'sent' } })) > 0,
-      openProject: focus ? null : await this.openProject(conversation.customerId, now),
-      abandoned: focus ? null : await this.abandoned(conversation.customerId, now),
-      studioCancelled:
-        focus?.entity === 'booking_request' &&
-        (await this.prisma.appointment.count({
-          where: { customerId: conversation.customerId, status: 'cancelled', cancelledBy: 'studio', updatedAt: { gte: new Date(now.getTime() - STUDIO_CANCEL_DAYS * 86_400_000) } },
-        })) > 0,
+      formPending,
+      openProject: focus ? null : await this.reads.openProject(conversation.customerId, now),
+      abandoned: focus ? null : await this.reads.abandoned(conversation.customerId, now),
+      studioCancelled: focus?.entity === 'booking_request' && (await this.reads.studioCancelledLately(conversation.customerId, now)),
       waitlist: waitlist && { id: waitlist.id },
       wanted,
       replaces: openRequest?.replacesAppointmentId ?? null,
@@ -167,10 +184,12 @@ export class TurnService {
     const preSlot = await this.slotBeforeRun(decision, openRequest?.id ?? null, ctx);
 
     const first = await this.engine.run(async (tx, steps) => {
-      if (decision.do === 'proof' && deposit && focus?.entity === 'appointment') await this.proof(tx, steps, focus.id, deposit, mediaIds, now);
-      else if (mediaIds.length && openRequest) await this.requests.addReferences(tx, openRequest.id, await this.mediaKeys(tx, mediaIds));
+      if (decision.do === 'proof' && deposit) await this.proof(tx, steps, deposit, mediaIds, now);
       const requestId = await this.execute(tx, steps, decision, ctx, preSlot);
-      const next = questionAfter(decision, steps, {
+      // B-73: photos in the message that opens the request are its references too.
+      const referenced = requestId ?? openRequest?.id;
+      if (decision.do !== 'proof' && mediaIds.length && referenced) await this.requests.addReferences(tx, referenced, await this.reads.mediaKeys(tx, mediaIds));
+      const next = questionAfter(decision, ownSteps(steps), {
         requestId: requestId ?? (decision.do === 'ask' ? null : (openRequest?.id ?? null)),
         artists,
         offeredSlots: ctx.offered,
@@ -192,7 +211,7 @@ export class TurnService {
       return { next, turnId };
     });
     const later = await this.savedSlot(decision, first.steps, ctx, question);
-    const steps = [...first.steps, ...(later?.steps ?? [])];
+    const steps = ownSteps([...first.steps, ...(later?.steps ?? [])]);
     const result = { ...first.result, next: later ? later.next : first.result.next };
     const asked = [reading?.faq, ...(reading?.otherFaqs ?? [])].filter((n): n is number => typeof n === 'number');
     const answers = [...new Set(asked)].map((n) => faqs[n - 1]?.answer).filter((a): a is string => Boolean(a));
@@ -218,7 +237,7 @@ export class TurnService {
     if (!slot && !ctx.offered.length) return null;
     const { result, steps: more } = await this.engine.run(async (tx, more) => {
       await this.execute(tx, more, again, ctx, slot);
-      const next = questionAfter(again, more, {
+      const next = questionAfter(again, ownSteps(more), {
         requestId: asking.id,
         artists: ctx.artists,
         offeredSlots: ctx.offered,
@@ -290,7 +309,7 @@ export class TurnService {
   ): Promise<string | null> {
     switch (d.do) {
       case 'start_request': {
-        const said = { ...d.data.details, ...(d.data.slotText ? { slotText: d.data.slotText } : {}) };
+        const said = { ...d.data.details, ...(d.data.slotText ? { slotText: d.data.slotText } : {}), ...(d.data.bigPiece ? { bigPiece: true } : {}) };
         const request = await this.engine.startRequest(tx, steps, {
           customerId: ctx.customerId,
           conversationId: ctx.conversationId,
@@ -317,6 +336,7 @@ export class TurnService {
       }
       case 'request_event':
         if (d.event === 'kind_chosen') await this.kindChosen(tx, steps, d.id, d.data, ctx);
+        else if (d.event === 'other_artist_requested') await this.otherArtist(tx, steps, d.id, d.data, ctx);
         else await this.requestEvent(tx, steps, d.id, d.event, d.data, ctx, slot);
         if (d.event === 'slot_change_requested' && slot) await this.proposeSlot(tx, steps, d.id, slot, ctx);
         return null;
@@ -343,28 +363,6 @@ export class TurnService {
     }
   }
 
-  /** The customer's project that waits for its next session, with an active artist and nothing booked ahead (R4). */
-  private openProject(customerId: string, now: Date) {
-    return this.prisma.project.findFirst({
-      where: {
-        customerId,
-        stage: { in: [...AWAITING_SESSION] },
-        primaryStaff: { active: true },
-        appointments: { none: { status: { in: [...LIVE] }, startTime: { gte: now } } },
-      },
-      orderBy: { updatedAt: 'desc' },
-      select: { id: true },
-    });
-  }
-
-  /** R50: the customer's last request, when it was abandoned within RESUME_DAYS and had choices worth keeping. */
-  private async abandoned(customerId: string, now: Date): Promise<{ id: string } | null> {
-    const last = await this.prisma.bookingRequest.findFirst({ where: { customerId }, orderBy: { createdAt: 'desc' } });
-    if (!last || last.state !== 'abandoned' || now.getTime() - last.updatedAt.getTime() > RESUME_DAYS * 86_400_000) return null;
-    const details = bookingRequestDetailsSchema.parse(last.details ?? {});
-    return last.kind || last.staffId || details.description ? { id: last.id } : null;
-  }
-
   /** R50: the earlier choices come back. A request whose artist and length were settled goes straight to the slot. */
   private async resume(tx: Tx, steps: EngineStep[], fromId: string, ctx: Ctx): Promise<string | null> {
     const from = await tx.bookingRequest.findUnique({ where: { id: fromId } });
@@ -378,7 +376,8 @@ export class TurnService {
     const details = bookingRequestDetailsSchema.parse(from.details ?? {});
     const request = await this.engine.startRequest(tx, steps, { customerId: ctx.customerId, conversationId: ctx.conversationId, details });
     if (kind) await this.requestEvent(tx, steps, request.id, 'kind_chosen', { kind }, ctx);
-    if (from.staffId) await this.requestEvent(tx, steps, request.id, 'artist_chosen', { artistId: from.staffId }, ctx);
+    // B-78: "any artist" comes back too.
+    if (from.staffId || from.anyArtist) await this.requestEvent(tx, steps, request.id, 'artist_chosen', from.staffId ? { artistId: from.staffId } : { anyArtist: true }, ctx);
     return request.id;
   }
 
@@ -410,19 +409,17 @@ export class TurnService {
     return request.id;
   }
 
-  /** D1: the deposit takes the file as a proof, and the ledger keeps each file as a payment waiting for staff. */
-  private async proof(tx: Tx, steps: EngineStep[], appointmentId: string, deposit: { id: string; amount: number }, mediaIds: string[], now: Date) {
+  /**
+   * D1: the deposit takes the files as a proof, and the ledger keeps one payment waiting for staff. Several
+   * screenshots of one transfer are one payment, never the deposit counted twice (B-04); a deposit that already has
+   * a proof waiting gets no second payment.
+   */
+  private async proof(tx: Tx, steps: EngineStep[], deposit: { id: string; amount: number; appointmentId: string }, mediaIds: string[], now: Date) {
     const r = await this.engine.deposit(tx, steps, deposit.id, 'proof_submitted', 'customer');
-    if (!r.ok) return;
-    const { projectId } = await tx.appointment.findUniqueOrThrow({ where: { id: appointmentId }, select: { projectId: true } });
-    for (const id of mediaIds)
-      await this.ledger.recordProof(tx, { projectId, appointmentId, depositId: deposit.id, amount: deposit.amount, receiptUrl: `/v1/messages/${id}/media`, now });
-  }
-
-  /** The storage keys of the files, or the message id while a file is still being downloaded. */
-  private async mediaKeys(tx: Tx, ids: string[]): Promise<string[]> {
-    const rows = await tx.message.findMany({ where: { id: { in: ids } }, select: { id: true, mediaKey: true } });
-    return ids.map((id) => rows.find((r) => r.id === id)?.mediaKey ?? `message:${id}`);
+    if (!r.ok || !mediaIds.length) return;
+    if ((await tx.payment.count({ where: { depositId: deposit.id, status: 'pending_verification' } })) > 0) return;
+    const { projectId } = await tx.appointment.findUniqueOrThrow({ where: { id: deposit.appointmentId }, select: { projectId: true } });
+    await this.ledger.recordProof(tx, { projectId, appointmentId: deposit.appointmentId, depositId: deposit.id, amount: deposit.amount, receiptUrl: `/v1/messages/${mediaIds[0]}/media`, now });
   }
 
   /** The kind, then an artist the customer already named (R12 is not asked again). */
@@ -433,6 +430,15 @@ export class TurnService {
       const state = (await tx.bookingRequest.findUniqueOrThrow({ where: { id }, select: { state: true } })).state;
       if (state === 'choosing_artist') await this.requestEvent(tx, steps, id, 'artist_chosen', artistId ? { artistId } : { anyArtist: true }, ctx);
     }
+  }
+
+  /** B-26: "רוצה דווקא אצל מאיה" mid-way: the artist changes and the named one is taken in the same turn. */
+  private async otherArtist(tx: Tx, steps: EngineStep[], id: string, data: RequestData, ctx: Ctx) {
+    const { artistId, anyArtist, ...rest } = data;
+    const r = await this.requestEvent(tx, steps, id, 'other_artist_requested', rest, ctx);
+    if (!r.ok || !(artistId || anyArtist)) return;
+    const state = (await tx.bookingRequest.findUniqueOrThrow({ where: { id }, select: { state: true } })).state;
+    if (state === 'choosing_artist') await this.requestEvent(tx, steps, id, 'artist_chosen', artistId ? { artistId } : { anyArtist: true }, ctx);
   }
 
   private async proposeSlot(tx: Tx, steps: EngineStep[], id: string, slot: CheckedSlot, ctx: Ctx) {
@@ -451,11 +457,15 @@ export class TurnService {
     slot: CheckedSlot | null = null,
   ) {
     const row = await tx.bookingRequest.findUniqueOrThrow({ where: { id } });
-    const merged = mergeDetails(row.details, { ...data.details, ...(data.slotText ? { slotText: data.slotText } : {}) });
+    const merged = mergeDetails(
+      row.details,
+      { ...data.details, ...(data.slotText ? { slotText: data.slotText } : {}), ...(data.bigPiece ? { bigPiece: true } : {}) },
+      { append: event === 'details_added' },
+    );
     // A proposed slot answers what was said earlier: it is not checked again.
     const { slotText: _used, ...withoutSlot } = merged;
     const details = event === 'slot_proposed' ? withoutSlot : merged;
-    const detailsChanged = Boolean(data.details || data.slotText) || (event === 'slot_proposed' && _used !== undefined);
+    const detailsChanged = Boolean(data.details || data.slotText || data.bigPiece) || (event === 'slot_proposed' && _used !== undefined);
     // An answer with no new details: asked once more, then a consultation is suggested (R14).
     const nothingNew = event === 'details_given' && !data.details && !data.bigPiece;
     const kind = data.kind ?? (row.kind === 'consultation' || row.kind === 'session' ? row.kind : null);

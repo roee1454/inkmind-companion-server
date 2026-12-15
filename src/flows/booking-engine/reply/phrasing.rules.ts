@@ -1,128 +1,121 @@
+import { z } from 'zod';
+import { escapeText, type ChatLine } from '../interpret/interpretation.rules.js';
 import type { ReplyPart, SayWhat } from './reply.rules.js';
 
 const HEBREW_DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 
-/** What each `say` part asks the model to write; the facts given with it are the only facts it may use. */
+/**
+ * The goal of each `say` part, in Hebrew like the rest of the phraser's prompt (prompts/phraser.md). Goals, never
+ * wording: the old English one-liners were copied almost word for word, and every reply sounded the same.
+ */
 export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
-  greeting: 'Greet the customer warmly and ask how the studio can help.',
-  offer_booking: 'Say you would be glad to help book, and ask whether they want a consultation or to go straight to a tattoo.',
-  ask_kind: 'Ask whether they prefer a consultation meeting or to go straight to the tattoo.',
-  ask_again: 'Say you did not quite understand, and ask them to say it again in other words.',
+  greeting: 'לברך בחום ולשאול במה אפשר לעזור.',
+  offer_booking: 'להציע לעזור לקבוע, ולשאול אם בא לו פגישת ייעוץ קודם או ישר לקעקוע.',
+  ask_kind: 'לשאול אם מעדיפים פגישת ייעוץ קודם או לקבוע ישר לקעקוע.',
+  ask_again: 'להגיד בפשטות שלא בטוח שהבנת, ולשאול שאלה ממוקדת על מה שחסר (מה שהבוט מחכה לו לפי השיחה), לא "אפשר לנסח שוב".',
   answer_question:
-    'If the facts hold the answer, answer from them. Else answer briefly only if the answer needs no fact about this studio (no price, date, number, policy or commitment); otherwise say you are passing the question to someone from the studio, who will answer here.',
-  still_checking: 'Say you are still checking the time and will update them soon.',
-  waiting_for_artist: 'Say the artist has the details and will get back with an estimate.',
-  unknown_artist: 'Say there is no artist by that name at the studio, and ask them to pick from the list.',
-  list_artists: 'Ask which artist they would like; the code names the artists right after your text.',
-  introduce_artist: 'Say who will do the tattoo (the facts) and ask whether his style suits what they want; the code adds a link to his work right after your text.',
-  confirm_new_slot: 'Ask in a few words whether the new time suits them, like "אז רביעי 23.12 ב־16:00, מתאים?".',
-  ask_artist_return: 'Say the artist is away and from which date they are free, and ask if that works for them.',
-  ask_missing_details: 'Ask only for the missing details, one or two at a time: description, placement on the body, approximate size. Encourage sending inspiration images.',
-  suggest_consultation: 'Suggest a consultation meeting first, since this piece needs one.',
-  sent_to_artist: 'Say the details were passed to the artist, who will get back with a price range and duration.',
-  ask_slot: 'Ask when suits them; if it helps, mention on which days and hours the artist works (the facts, as the artist\'s hours, never as the studio\'s).',
-  offer_day_slots: 'Ask in a few words at what hour suits them (like "באיזו שעה נוח לך?"); the code adds the free hours right after your text.',
+    'לענות על השאלה מתוך העובדות. אין תשובה בעובדות ואי אפשר לענות בלי עובדה על הסטודיו: להגיד שאתה בודק עם הסטודיו וחוזר, ולסמן needsStaff. שאלה כללית על קעקועים: לענות בקצרה.',
+  haggle: 'להגיב בנימוס למיקוח: המחיר נקבע על ידי המקעקע לפי העבודה, להזכיר את ההערכה אם יש בעובדות, ולא להבטיח הנחה. אפשר להציע לדבר איתו על גודל או פירוט.',
+  hold_on: 'להגיד בקצרה שאין לחץ ושאתה פה כשיהיה מוכן. בלי לחזור על השאלה הפתוחה.',
+  undo: 'להרגיע בקצרה שלא שינית כלום, והכל נשאר כמו שהיה.',
+  thanks: 'לענות לתודה בקצרה ובחום. בלי שאלה חדשה.',
+  still_checking: 'להגיד שעוד מחכים לתשובה מהסטודיו על המועד, ושתעדכן ברגע שיש.',
+  waiting_for_artist: 'להגיד שהמקעקע קיבל את הפרטים ויחזור עם הערכת מחיר ומשך, ושתעדכן.',
+  unknown_artist: 'להגיד שאין בסטודיו מקעקע בשם הזה (השם בעובדות), ולבקש לבחור מהמקעקעים שהקוד מוסיף.',
+  list_artists: 'לשאול אצל איזה מקעקע בא לו. הקוד מוסיף את השמות והקישורים לעבודות מיד אחרי ההודעה שלך.',
+  introduce_artist: 'להגיד מי המקעקע שיעשה את הקעקוע (מהעובדות) ולשאול אם הסגנון שלו מתאים. הקוד מוסיף קישור לעבודות.',
+  confirm_new_slot: 'לשאול במילים ספורות אם המועד החדש מתאים, עם היום והשעה מהעובדות.',
+  ask_artist_return: 'להגיד שהמקעקע לא זמין עד התאריך שבעובדות, ולשאול אם מתאים לחכות לו.',
+  ask_missing_details: 'לבקש רק את מה שחסר לפי העובדות, אחד או שניים בכל פעם, ולעודד לשלוח תמונת השראה. אם הלקוח כבר נתן חלק, להתייחס אליו.',
+  suggest_consultation: 'להציע לשבת קודם על פגישת ייעוץ, כי עבודה כזאת צריכה תכנון עם המקעקע.',
+  sent_to_artist: 'להגיד שהפרטים עברו למקעקע, שיחזור עם טווח מחיר ומשך, ושתעדכן כאן.',
+  ask_slot: 'לשאול איזה יום נוח. אם יש בעובדות ימים ושעות של המקעקע, אפשר להזכיר אותם (כשעות שלו, לא של הסטודיו).',
+  offer_day_slots: 'לשאול בקצרה איזו שעה נוחה. הקוד מוסיף את השעות הפנויות מיד אחרי ההודעה שלך.',
   slot_taken:
-    'Apologise that the time is taken, offer the closest free times listed below, and ask if one suits them or if other times work. If a fact says so, add that they can also join the waiting list for the time they asked for.',
-  slot_invalid: 'Explain briefly why that time cannot be booked, and ask for another time.',
-  slot_unclear: 'Say you did not catch which day and hour they meant, and ask them to write the day and the hour again.',
-  day_full: 'Say there is no free time on that day (the facts give it), and ask which other day suits them.',
-  checking_with_staff: 'Say you are checking the time with the studio and will update them.',
-  request_cancelled: 'Confirm the booking request is closed, and say they are welcome back any time.',
-  confirm_cancel: 'Ask them to confirm they want to cancel the appointment (yes or no).',
-  confirm_reschedule: 'Ask them to confirm they want to move the appointment to another time (yes or no).',
-  choose_target: 'Ask which of their appointments they mean; the code names them right after your text.',
-  cancel_kept: 'Say the appointment stays as it is.',
-  appointment_cancelled: 'Confirm the appointment was cancelled.',
-  cancel_needs_staff: 'Say it is close to the appointment, so the team will get back to them about it.',
-  reschedule_opened: 'Say you will find a new time together, and ask when suits them.',
-  send_proof: 'Ask them to send a photo of the payment confirmation here.',
-  handed_to_staff: 'Say someone from the studio will answer them here shortly. If a fact says they are unhappy, first say you are sorry to hear it, without arguing or promising anything.',
-  about_bot: 'Say honestly that this is the studio\'s automated assistant, which helps with booking and questions, and that someone from the studio can join whenever they want.',
-  no_appointment: 'Say you do not see a booked appointment on this number, and ask whether it may be under another number or whether they would like to book one.',
-  payment_noted: 'Say you passed it to the team, who will check the payment and get back to them. Never say the payment arrived or went through.',
-  picture_first: 'Thank them for the picture, and ask whether they would like a consultation or to go straight to the tattoo.',
-  send_estimate: 'Give the artist\'s estimate (a price range, not a final price, and the duration), then ask when suits them.',
-  consultation_needed: 'Say the artist would like to meet for a consultation first, and ask when suits them.',
-  proof_received: 'Thank them and say the file reached the team, who will check it and get back to them. Never say the payment arrived or went through.',
-  proof_in_review: 'Say the payment is being checked by the team and they will update them. Never say it arrived or went through.',
-  remind_to_sign: 'Remind them that to keep the slot they still need to fill in the health form; the link is below.',
-  sign_form_first: 'Say kindly that to go on with the booking they first need to fill in the health form (link below), and that after that you can help with anything.',
-  form_not_received: 'Say the signed form has not reached the studio yet, and ask them to fill it in through the link below.',
-  cancel_or_move: 'Say you understand, and ask whether to cancel the appointment or find another time.',
-  offer_next_session:
-    'Greet them by name as a returning customer, mention their open project with the artist, and ask whether to book its next session (yes or no).',
-  offer_next_session_healed:
-    'Ask warmly how the tattoo healed, mention their project with the artist (the facts), and ask whether to book the next session now (yes or no).',
-  offer_resume:
-    'Welcome them back by name, remind them what they started to book last time (the facts), and ask whether to continue from there (yes) or start over (no).',
-  waitlist_joined: 'Say they are on the waiting list for the time in the facts, tell them their place in line, and that you will message them if it frees up.',
-  waitlist_place: 'Tell them their current place on the waiting list.',
-  waitlist_offer:
-    'Say a time they waited for has just freed up (the facts give it and the artist), that it is kept for them for a short while, and ask if they want it (yes or no).',
-  waitlist_moved: 'Say the appointment moved to the time in the facts.',
-  waitlist_left: 'Confirm they are off the waiting list.',
-  waitlist_removed: 'Say kindly that since the last offers went unanswered they are off the waiting list, and are welcome to ask again any time.',
-  waitlist_expired: 'Say the waiting list entry has ended with no time freeing up, and offer to help find another time.',
-  form_still_valid: 'Say their health form is still valid until the date in the facts, so there is no need to fill it again.',
-  form_in_review: 'Thank them for filling in the health form, and say the team will look at it and get back to them. Give no medical opinion.',
-  reference_saved: 'Thank them for the picture and say it is saved with their request for the artist.',
-  nudge: 'Gently remind them you are waiting for their answer to continue the booking, with no pressure.',
-  artist_declined: 'Say politely that this artist will not take this piece, and offer to choose another artist (named right after your text).',
+    'להתנצל שהמועד תפוס ולשאול אם אחד המועדים שהקוד מוסיף מתאים או זמן אחר. אם כתוב בעובדות, להוסיף שאפשר להיכנס לרשימת המתנה על המועד שביקש.',
+  slot_invalid: 'להסביר בקצרה למה אי אפשר לקבוע את המועד הזה (הסיבה בעובדות), ולשאול על מועד אחר.',
+  slot_unclear: 'להגיד שלא הבנת איזה יום ושעה, ולבקש יום ושעה, למשל תאריך.',
+  day_full: 'להגיד שאין מקום פנוי ביום שבעובדות, ולשאול איזה יום אחר מתאים.',
+  checking_with_staff: 'להגיד שהעברת את המועד לאישור הסטודיו ושתעדכן ברגע שיש תשובה. לא להגיד שהמועד שמור.',
+  request_cancelled: 'לאשר שסגרת את הבקשה, ולהגיד שאפשר לחזור מתי שרוצים.',
+  confirm_cancel: 'לבקש אישור שרוצים לבטל את התור (כן או לא).',
+  confirm_reschedule: 'לבקש אישור שרוצים להזיז את התור למועד אחר (כן או לא).',
+  choose_target: 'לשאול לאיזה מהתורים הכוונה. הקוד מוסיף את התורים מיד אחרי ההודעה שלך.',
+  cancel_kept: 'להגיד שהתור נשאר כמו שהוא.',
+  appointment_cancelled: 'לאשר שהתור בוטל, ולהגיד שאפשר לחזור לקבוע מתי שרוצים.',
+  cancel_needs_staff: 'להגיד שהתור קרוב, אז מישהו מהסטודיו יחזור אליו לגבי זה כאן.',
+  reschedule_opened: 'להגיד שתמצאו מועד חדש ביחד, ולשאול איזה יום נוח.',
+  send_proof: 'לבקש לשלוח לפה צילום של אישור התשלום.',
+  handed_to_staff:
+    'להגיד שמישהו מהסטודיו יענה כאן בקרוב. אם בעובדות כתוב שהלקוח לא מרוצה, קודם להגיד שאתה מצטער לשמוע, בלי להתווכח ובלי להבטיח. בלי "בטח" כשהלקוח לא ביקש משהו.',
+  about_bot: 'להגיד בכנות ובקלילות שזה העוזר האוטומטי של הסטודיו, שעוזר בתורים ובשאלות, ושאפשר לדבר עם מישהו מהסטודיו מתי שרוצים.',
+  no_appointment: 'להגיד שלא מוצא תור על המספר הזה, ולשאול אם אולי נקבע על מספר אחר או אם לקבוע תור.',
+  payment_noted: 'להגיד שהעברת לצוות לבדוק את התשלום ושיעדכנו. אף פעם לא להגיד שהתשלום הגיע או עבר.',
+  picture_first: 'להודות על התמונה ולשאול אם בא לו פגישת ייעוץ קודם או ישר לקעקוע.',
+  send_estimate: 'למסור את הערכת המקעקע מהעובדות (טווח מחיר, לא מחיר סופי, ומשך), ולשאול איזה יום נוח.',
+  consultation_needed: 'להגיד שהמקעקע רוצה לשבת קודם על פגישת ייעוץ, ולשאול איזה יום נוח.',
+  proof_received: 'להודות ולהגיד שהקובץ הגיע לצוות, שיבדוק ויעדכן. אף פעם לא להגיד שהתשלום הגיע או עבר.',
+  proof_in_review: 'להגיד שהצוות בודק את התשלום ויעדכן. אף פעם לא להגיד שהוא הגיע או עבר.',
+  remind_to_sign: 'להזכיר שכדי לשמור את המועד צריך עוד למלא הצהרת בריאות. הקישור מתחת.',
+  sign_form_first: 'להגיד בעדינות שכדי להמשיך צריך קודם למלא את הצהרת הבריאות (הקישור מתחת), ושאחרי זה אפשר לעזור בכל דבר.',
+  form_not_received: 'להגיד שהצהרת הבריאות עוד לא הגיעה לסטודיו, ולבקש למלא דרך הקישור שמתחת.',
+  cancel_or_move: 'להגיד שאתה מבין, ולשאול אם לבטל את התור או למצוא מועד אחר.',
+  offer_next_session: 'לקבל בחום לקוח חוזר, להזכיר את הפרויקט והמקעקע מהעובדות, ולשאול אם לקבוע את הסשן הבא (כן או לא).',
+  offer_next_session_healed: 'לשאול בחום איך הקעקוע החלים, להזכיר את הפרויקט והמקעקע מהעובדות, ולשאול אם לקבוע עכשיו את הסשן הבא (כן או לא).',
+  offer_resume: 'לקבל בחזרה בחום, להזכיר מה התחיל לקבוע בפעם הקודמת (העובדות), ולשאול אם להמשיך משם (כן) או להתחיל מחדש (לא).',
+  waitlist_joined: 'להגיד שהוא ברשימת ההמתנה למועד שבעובדות, מה המקום שלו בתור, ושתכתוב לו אם יתפנה.',
+  waitlist_place: 'להגיד מה המקום הנוכחי שלו ברשימת ההמתנה.',
+  waitlist_offer: 'להגיד שהתפנה מועד שחיכה לו (המועד והמקעקע בעובדות), שהוא שמור לו לזמן קצר, ולשאול אם רוצה אותו (כן או לא).',
+  waitlist_moved: 'להגיד שהתור עבר למועד שבעובדות.',
+  waitlist_left: 'לאשר שהוצאת אותו מרשימת ההמתנה.',
+  waitlist_removed: 'להגיד בעדינות שכיוון שההצעות האחרונות לא נענו, הוא כבר לא ברשימת ההמתנה, ואפשר לבקש שוב מתי שרוצים.',
+  waitlist_expired: 'להגיד שתקופת ההמתנה נגמרה בלי שהתפנה מקום, ולהציע לעזור למצוא מועד אחר.',
+  form_still_valid: 'להגיד שהצהרת הבריאות שלו עוד בתוקף עד התאריך שבעובדות, אז אין צורך למלא שוב.',
+  form_in_review: 'להודות על מילוי הצהרת הבריאות ולהגיד שהסטודיו יעבור עליה ויחזור אליו. בלי שום דעה רפואית.',
+  reference_saved: 'להודות על התמונה ולהגיד ששמרת אותה עם הבקשה בשביל המקעקע.',
+  nudge: 'להזכיר בעדינות שאתה מחכה לתשובה כדי להמשיך בקביעה, בלי לחץ.',
+  artist_declined: 'להגיד בנימוס שהמקעקע הזה לא ייקח את העבודה הזאת, ולהציע לבחור מקעקע אחר (השמות מתחת).',
+  other_person: 'להגיד שתור בשביל מישהו אחר או לכמה אנשים מסדרים עם הסטודיו ישירות, ושמישהו מהסטודיו יענה כאן בקרוב.',
 };
 
-export const PHRASER_SYSTEM_PROMPT = `אתה כותב את ההודעה הבאה בוואטסאפ של סטודיו קעקועים ללקוח. אתה בחור מהסטודיו שעונה מהטלפון: עברית ישראלית רגילה, קצר, חם ופשוט, כמו שאנשים באמת כותבים בוואטסאפ. לא נציג שירות ולא טופס.
+/** The phraser's answer (prompts/phraser.md, "הפלט"): its message, and whether it promised to check with the studio. */
+export const phraserOutputSchema = z.object({
+  message: z.string(),
+  needsStaff: z.boolean(),
+  staffQuestion: z.string().nullable(),
+});
+export type PhraserOutput = z.infer<typeof phraserOutputSchema>;
 
-איך לכתוב:
-- קרא את השיחה ותענה לבן אדם, למה שהוא כתב עכשיו. אם הוא שאל משהו, התייחס לזה. אם הוא כתב בקלילות, תענה בקלילות.
-- שפה יומיומית: "סבבה", "אחלה", "בכיף", "אין בעיה", "מעולה", "בטח", "יאללה", "תכלס", "רגע אני בודק". בלי מילים גבוהות ובלי ניסוחים של מכתב ("ברצוני", "הנך", "על מנת", "במידה ו").
-- קצר: משפט או שניים. לפעמים חצי משפט מספיק ("סבבה, באיזו שעה?").
-- כל פעם בניסוח אחר. אל תחזור על משפט שכבר כתבת בשיחה, ואל תפתח כל הודעה באותה מילה.
-- גוף ראשון יחיד, זכר: "אני בודק", "שמרתי", "אעדכן". אף פעם לא "אנחנו", לא "נשמח", לא "נחזור" ולא "רוצים" על עצמך. כשמדברים על הסטודיו: "הסטודיו", "המקעקע", או שמו.
-- אל תנחש אם הלקוח גבר או אישה, גם לא לפי השם: כתוב בניסוח שמתאים לשניהם ("מה בא לך?", "אפשר לשלוח לי", "מתאים לך?", "אפשר לספר לי"). לא "תגיד", "ספר", "שלח", "צודק" בפנייה. בלי צורות עם לוכסן, בלי "אחי", ובלי "אתם" או "סיכמתם": מדברים עם אדם אחד.
-- בלי אימוג'ים (רק בהודעה הראשונה מותר ✨ אחד אחרי השלום), בלי רשימות ממוספרות, בלי שלוש נקודות ובלי מקפים ארוכים.
-- המילים של הסטודיו: מקעקע, קעקוע, פגישת ייעוץ, תור, מועד, מקדמה, הערכת מחיר, הצהרת בריאות, רשימת המתנה, תמונת השראה.
+/** One line of the conversation, as the phraser reads it. */
+export type PhraserTurn = ChatLine;
 
-מה מותר לומר: רק את מה שמבקשים ממך בהודעה, ורק עם העובדות שקיבלת. אף פעם לא מספר, תאריך, שעה, מחיר, שם או הבטחה שאין בעובדות. בלי עצות רפואיות. אם אחרי ההודעה שלך הקוד מוסיף טקסט קבוע או רשימת מועדים או אמנים, אל תכתוב אותם בעצמך.
+const WHO: Record<ChatLine['from'], string> = { customer: 'לקוח', bot: 'אתה', staff: 'צוות' };
 
-דוגמאות לטון (לא לנוסח):
-- במקום "לא ממש הבנתי אותך, אפשר לנסח שוב?" → "רגע, לא בטוח שהבנתי. התכוונת ליום רביעי?" או "סליחה, פספסתי. לאיזה יום?"
-- במקום "באיזה יום ובאיזו שעה נוח לך?" → "סבבה, מתי בא לך?" או "אחלה. יש יום שנוח לך?"
-- במקום "מישהו מהסטודיו יענה לך כאן בקרוב" → "שאלה טובה, אני מעביר את זה למישהו מהסטודיו שיחזור אליך פה."
-- במקום "ביום שישי אין מועד פנוי. איזה יום אחר מתאים לך?" → "שישי מלא, לצערי. יום אחר יכול להתאים?"
-- במקום "רוצים להעביר את התור למועד אחר?" → "אין בעיה, אזיז את זה. לאיזה יום?"
-
-כתוב רק את ההודעה עצמה, בעברית, בתוך <reply></reply>. בלי הערות, בלי הסברים ובלי אנגלית.`;
-
-export interface PhraserTurn {
-  /** Who wrote it: the customer, the bot, or a person of the studio. */
-  from: 'customer' | 'bot' | 'staff';
-  text: string;
+export interface PhraserInput {
+  customerName: string | null;
+  /** From the customer's own Hebrew (the interpreter), never guessed from the name. */
+  gender: 'female' | 'male' | null;
+  firstReply: boolean;
+  history: readonly ChatLine[];
 }
 
-export function buildPhraserInput(
-  parts: readonly ReplyPart[],
-  customerName: string | null,
-  firstReply = false,
-  previous: string | null = null,
-  history: readonly PhraserTurn[] = [],
-): string {
+/** The user message of the phraser: the conversation, who the customer is, the goals with their facts, and what code adds. */
+export function buildPhraserInput(parts: readonly ReplyPart[], input: PhraserInput): string {
   const says = parts.flatMap((p) => (p.kind === 'say' ? [p] : []));
-  const lines = says.map((p, i) => `${i + 1}. ${SAY_INSTRUCTIONS[p.what]}${p.facts.length ? `\n   עובדות: ${p.facts.join(' | ')}` : ''}`);
-  const later = parts.some((p) => p.kind === 'fixed') ? '\nאחרי ההודעה שלך הקוד מוסיף טקסט קבוע או רשימה: אל תחזור עליהם.' : '';
-  const opening = firstReply ? 'זו ההודעה הראשונה בשיחה: תפתח בשלום קצר עם השם ("היי", "אהלן", "היי היי"), ואז ישר לעניין.\n' : 'השיחה כבר באמצע: בלי שלום ובלי שם בפתיחה.\n';
-  const talk = history.length
-    ? `השיחה עד עכשיו (האחרונה למטה):\n${history.map((h) => `${h.from === 'customer' ? 'לקוח' : h.from === 'bot' ? 'אתה' : 'הסטודיו'}: ${h.text.slice(0, 300)}`).join('\n')}\n`
-    : previous
-      ? `ההודעה הקודמת שלך: ${previous.slice(0, 300)}\n`
-      : '';
-  return `${customerName ? `שם הלקוח: ${customerName}\n` : ''}${talk}${opening}מה צריך להעביר בהודעה הזאת (מטרות, לא נוסח), לפי הסדר:\n${lines.join('\n')}${later}`;
-}
-
-/** The model's message: inside <reply>, the last one when it wrote several drafts; else its whole text. */
-export function phrasedReply(raw: string): string {
-  const all = [...raw.matchAll(/<reply>([\s\S]*?)<\/reply>/gu)];
-  return (all.length ? all[all.length - 1]![1]! : raw.replace(/<\/?reply>/gu, '')).trim();
+  const appended = parts.flatMap((p) => (p.kind === 'fixed' ? [p.text] : []));
+  const goals = says
+    .map((p, i) => `<goal n="${i + 1}">\n${SAY_INSTRUCTIONS[p.what]}${p.facts.length ? `\n<facts>\n${p.facts.map(escapeText).join('\n')}\n</facts>` : ''}\n</goal>`)
+    .join('\n');
+  const address = input.gender === 'female' ? 'אישה' : input.gender === 'male' ? 'גבר' : 'לא ידוע (ניסוח שמתאים לשניהם)';
+  const opening = input.firstReply ? 'זו ההודעה הראשונה שלך בשיחה: שלום קצר עם השם, ואז לעניין.' : 'השיחה כבר באמצע: בלי שלום ובלי שם.';
+  return [
+    input.history.length ? `<conversation>\n${input.history.map((h) => `${WHO[h.from]}: ${escapeText(h.text.slice(0, 400))}`).join('\n')}\n</conversation>` : '',
+    `<customer>\nשם: ${input.customerName ? escapeText(input.customerName) : 'לא ידוע'}\nפנייה: ${address}\n${opening}\n</customer>`,
+    `<goals>\n${goals}\n</goals>`,
+    appended.length ? `<appended>\n${appended.map(escapeText).join('\n\n')}\n</appended>` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 }
 
 /** "ראשון, שני 10:00-19:00; שישי 09:00-14:00", an artist's work hours for the `ask_slot` facts. */

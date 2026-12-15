@@ -5,10 +5,12 @@ import { z } from 'zod';
 export const bookingRequestDetailsSchema = z.object({
   description: z.string().min(1).optional(),
   placement: z.string().min(1).optional(),
-  /** Centimetres, or the customer's word for it. */
-  size: z.union([z.number().positive(), z.enum(['small', 'medium', 'large'])]).optional(),
+  /** Centimetres, or the customer's own words for it ("כף יד", "3 אינץ'"; B-45). */
+  size: z.union([z.number().positive(), z.string().min(1).max(60)]).optional(),
   /** Storage keys of inspiration images. */
   references: z.array(z.string()).default([]),
+  /** A cover-up, sleeve or piece over 20 cm, said at any point: later events still know (B-49). */
+  bigPiece: z.boolean().optional(),
   /** The one follow-up question about vague details was asked. */
   followUpAsked: z.boolean().default(false),
   /** A day or hour the customer named before the request asked for a slot; checked once it does (never asked twice). */

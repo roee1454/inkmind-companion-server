@@ -63,7 +63,12 @@ export class HealthDeclarationWebhookService {
   async process(
     payload: NormalizedHealthPayload,
   ): Promise<HealthDeclarationResult> {
-    const customer = await this.customers.file(toHealthFiling(payload));
+    const flagged = extractMedicalAlerts({ answers: payload.rawAnswers, medicalNotes: payload.medicalConditions, allergies: payload.allergies }).some(
+      (a) => a.severity !== 'info',
+    );
+    // B-03: under the engine a flagged declaration waits for staff before the customer counts as signed.
+    const engine = (await this.settings.get()).botEngine === 'machines';
+    const customer = await this.customers.file({ ...toHealthFiling(payload), flagged: engine && flagged });
 
     // The active booking, else the latest appointment that is not cancelled.
     let appointment: AppointmentWithStaff | null =
@@ -118,9 +123,6 @@ export class HealthDeclarationWebhookService {
         .catch(() => null);
     }
 
-    const flagged = extractMedicalAlerts({ answers: payload.rawAnswers, medicalNotes: payload.medicalConditions, allergies: payload.allergies }).some(
-      (a) => a.severity !== 'info',
-    );
     await this.bus.publish('health-form.filed', {
       customerId: customer.id,
       token: payload.token ?? null,

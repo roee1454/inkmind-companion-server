@@ -5,7 +5,7 @@ import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { slotVars } from './text.rules.js';
 import { TimerScheduler } from '../timers/scheduler.service.js';
 import { Injectable, Logger } from '@nestjs/common';
-import { generateText } from 'ai';
+import { generateText, Output } from 'ai';
 import { bookingEstimateSchema, bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { botTextsSchema } from '../../../domain/settings/settings.rules.js';
 import { ProjectPolicyService } from '../../../domain/settings/project-policy/project-policy.service.js';
@@ -16,10 +16,13 @@ import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { depositFor } from '../booking-engine.rules.js';
 import type { TurnResult } from '../turn/turn.rules.js';
 import { GUARD_FALLBACK, guardPhrasing, tidyPhrasing } from './guard.rules.js';
-import { buildPhraserInput, formatWorkHours, mergeWorkHours, PHRASER_SYSTEM_PROMPT, phrasedReply, type PhraserTurn } from './phrasing.rules.js';
+import { PHRASER_PROMPT } from '../prompts/prompts.loader.js';
+import { buildPhraserInput, formatWorkHours, mergeWorkHours, phraserOutputSchema, type PhraserOutput, type PhraserTurn } from './phrasing.rules.js';
 import { planReply, type ReplyInput } from './reply.rules.js';
 
-const PHRASER_TIMEOUT_MS = 10_000;
+const PHRASER_TIMEOUT_MS = 15_000;
+/** Intents whose `question` is the main thing of the message, answered by the decision itself, not as a side question. */
+const MAIN_QUESTION_INTENTS = new Set(['faq', 'question', 'status', 'haggle', 'medical', 'wants_human', 'about_bot', 'complaint']);
 /** Appointment effects that send the customer a studio text. */
 const APPOINTMENT_NOTICES = new Set(['send_studio_apology', 'send_booking_confirmed', 'send_hold_reminder', 'send_hold_expired', 'send_reminder']);
 const MISSING_LABEL = { description: 'תיאור', placement: 'מיקום בגוף', size: 'גודל משוער' } as const;
@@ -38,8 +41,11 @@ export interface ComposedReply {
   staffQuestion?: string | null;
 }
 
-/** Words of a phrased answer that promise to check with the studio, which only staff can keep. */
-const WILL_CHECK = /אבדוק|אברר|אחזור אליך|אעדכן אותך|מעביר את (?:זה|השאלה)|יחזור אליך|יענה לך/u;
+/**
+ * Words of a phrased answer that promise to check with the studio, which only staff can keep. The phraser flags it
+ * itself (`needsStaff`); this catches a promise it forgot to flag (B-08).
+ */
+const WILL_CHECK = /אבדוק|אברר|אשאל|אחזור אלי|אעביר (?:את )?(?:זה|השאלה|לצוות|לסטודיו)|מעביר את (?:זה|השאלה)|יחזור אלי|יחזרו אלי|יענה לך|יענו לך/u;
 
 /** Turns what a customer turn did into the bot's message: studio texts as written, the rest phrased and guarded. */
 @Injectable()
@@ -67,16 +73,21 @@ export class ResponderService {
     const template = templateFor(new Set(turn.steps.flatMap((s) => s.effects)), appointment, customerName, new Date(), review);
     const withTemplate = template ? { template } : {};
     const request = await this.requestFacts(turn, settings);
-    const answering = turn.decision.do === 'reply' && turn.decision.reply === 'answer';
+    const reading = turn.reading;
+    const sideQuestion = reading && !MAIN_QUESTION_INTENTS.has(reading.intent) ? reading.question : null;
+    const d = turn.decision;
+    const answering = (d.do === 'reply' && (d.reply === 'answer' || d.reply === 'haggle')) || Boolean(sideQuestion) || Boolean(reading?.otherQuestion);
     const planned = planReply({
       decision: turn.decision,
       steps: turn.steps,
       slot: turn.slot,
       question: turn.question,
       faqAnswer: turn.faqAnswer,
-      customerQuestion: turn.reading?.question ?? null,
-      otherQuestion: turn.reading?.otherQuestion ?? null,
-      questionAnswered: turn.reading ? Boolean(turn.reading.faq) && Boolean(turn.faqAnswer) : Boolean(turn.faqAnswer),
+      customerQuestion: reading?.question ?? null,
+      otherQuestion: reading?.otherQuestion ?? null,
+      sideQuestion,
+      askedArtist: d.do === 'reply' && d.reply === 'unknown_artist' ? (reading?.artist ?? null) : null,
+      questionAnswered: reading ? Boolean(reading.faq) && Boolean(turn.faqAnswer) : Boolean(turn.faqAnswer),
       texts: botTextsSchema.parse(settings.botTexts),
       request,
       slotNote: turn.slotNote ?? null,
@@ -96,30 +107,32 @@ export class ResponderService {
     const says = parts.filter((p) => p.kind === 'say');
     if (!says.length) return { text: fixed.join('\n\n'), needsStaff: false, ...withTemplate };
 
-    // What the customer wrote may be said back ("20.12", "3 ס״מ"): the phraser reads the conversation now (BC-053).
-    const facts = says
-      .flatMap((p) => p.facts)
-      .concat(customerName ? [customerName] : [])
-      .concat((opts.history ?? []).filter((h) => h.from === 'customer').map((h) => h.text));
-    const prompt = buildPhraserInput(parts, customerName, opts.firstReply ?? false, opts.previous ?? null, opts.history ?? []);
+    const history = opts.history ?? [];
+    // What the studio gave may be said; what the customer wrote may be said back as a date, an hour or a size (BC-053).
+    const facts = [...says.flatMap((p) => p.facts), ...fixed, ...(customerName ? [customerName] : []), ...history.filter((h) => h.from !== 'customer').map((h) => h.text)];
+    const said = history.filter((h) => h.from === 'customer').map((h) => h.text);
+    const prompt = buildPhraserInput(parts, { customerName, gender: reading?.gender ?? null, firstReply: opts.firstReply ?? false, history });
     const attempt = async (input: string) => {
-      const raw = await this.phrase(input);
-      const text = raw === null ? null : tidyPhrasing(phrasedReply(raw), opts.firstReply ?? false) || null;
-      return { text, verdict: text === null ? null : guardPhrasing(text, facts) };
+      const out = await this.phrase(input);
+      const text = out === null ? null : tidyPhrasing(out.message, opts.firstReply ?? false) || null;
+      return { out, text, verdict: text === null ? null : guardPhrasing(text, facts, said) };
     };
-    let { text: phrased, verdict } = await attempt(prompt);
+    let { out, text: phrased, verdict } = await attempt(prompt);
     // One more try before the fallback: the model is told what it may not say (a number or a price not in the facts).
     if (verdict && !verdict.ok) {
       this.logger.warn(`phrasing blocked, retrying (${verdict.reason}: ${verdict.found})`);
-      ({ text: phrased, verdict } = await attempt(`${prompt}\n\nבניסיון הקודם כתבת "${verdict.found}", וזה לא מופיע בעובדות. כתוב שוב בלי זה.`));
+      ({ out, text: phrased, verdict } = await attempt(`${prompt}\n\nבניסיון הקודם כתבת "${verdict.found}", וזה לא מופיע בעובדות. כתוב שוב בלי זה.`));
     }
     if (!verdict?.ok) {
       if (verdict) this.logger.warn(`phrasing blocked (${verdict.reason}: ${verdict.found})`);
       return { text: GUARD_FALLBACK, needsStaff: true, ...withTemplate };
     }
     // Root cause 4 of the live test: "I'll check with the studio" was said and nobody was told.
-    const promised = says.some((p) => p.what === 'answer_question') && WILL_CHECK.test(phrased!);
-    const staffQuestion = promised ? [turn.reading?.question, turn.reading?.otherQuestion].filter(Boolean).join(' / ') || 'שאלה של הלקוח' : null;
+    const answered = says.some((p) => p.what === 'answer_question' || p.what === 'haggle');
+    const promised = out!.needsStaff || (answered && WILL_CHECK.test(phrased!));
+    const staffQuestion = promised
+      ? out!.staffQuestion?.trim() || [reading?.question, reading?.otherQuestion].filter(Boolean).join(' / ') || 'שאלה של הלקוח'
+      : null;
     return { text: [phrased, ...fixed].join('\n\n'), needsStaff: false, phrased: true, ...(staffQuestion ? { staffQuestion } : {}), ...withTemplate };
   }
 
@@ -130,6 +143,14 @@ export class ResponderService {
     settings: Awaited<ReturnType<SettingsService['get']>>,
   ): Promise<string[]> {
     const facts = ['מחיר: המקעקע נותן הערכת מחיר אחרי שהוא רואה תיאור, מיקום על הגוף וגודל; מחיר סופי נקבע בסטודיו'];
+    // B-56: the studio's own policies, so a plain question is answered instead of "I'll check".
+    if (settings.studioName.trim()) facts.push(`שם הסטודיו: ${settings.studioName.trim()}`);
+    facts.push(`ביטול או הזזה של תור: אפשר עד ${settings.cancellationCutoffHours} שעות לפני; קרוב יותר מזה הסטודיו מטפל בזה`);
+    if (settings.healingPeriodDays) facts.push(`זמן החלמה משוער: ${settings.healingPeriodDays} ימים`);
+    if (settings.touchUpPolicy === 'free_within_days' && settings.touchUpFreeDays) facts.push(`טאצ'אפ: בחינם עד ${settings.touchUpFreeDays} ימים אחרי הקעקוע`);
+    if (settings.paymentInstructions?.trim()) facts.push(`איך משלמים מקדמה: ${settings.paymentInstructions.trim()}`);
+    for (const f of await this.prisma.faq.findMany({ orderBy: { createdAt: 'asc' }, select: { question: true, answer: true } }))
+      facts.push(`שאלה נפוצה: ${f.question} תשובת הסטודיו: ${f.answer}`);
     if (request?.estimate) facts.push(...estimateLines(request.estimate));
     const session = depositFor('session', settings, false);
     if (session) facts.push(`מקדמה לתור קעקוע: ${session.amount} ₪`);
@@ -158,15 +179,18 @@ export class ResponderService {
     return facts;
   }
 
-  private async phrase(prompt: string): Promise<string | null> {
+  private async phrase(prompt: string): Promise<PhraserOutput | null> {
     try {
-      const { text } = await generateText({
+      const { output } = await generateText({
         model: this.models.phraser(),
-        system: PHRASER_SYSTEM_PROMPT,
+        // The instructions and voice examples are the same every turn: cached for an hour.
+        system: { role: 'system', content: PHRASER_PROMPT, providerOptions: { anthropic: { cacheControl: { type: 'ephemeral', ttl: '1h' } } } },
         prompt,
+        output: Output.object({ schema: phraserOutputSchema }),
+        providerOptions: { anthropic: { effort: 'low' } },
         abortSignal: AbortSignal.timeout(PHRASER_TIMEOUT_MS),
       });
-      return text.trim() || null;
+      return output.message.trim() ? output : null;
     } catch (error) {
       this.logger.warn(`phraser failed: ${String(error)}`);
       return null;

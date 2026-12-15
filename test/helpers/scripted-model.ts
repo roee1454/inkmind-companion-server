@@ -10,6 +10,11 @@ const usage = () => ({
   outputTokens: { total: 5, text: 5, reasoning: 0 },
 });
 
+/** The phraser answers JSON ({message, needsStaff, staffQuestion}); a test that scripts plain text means the message. */
+function asPhraserJson(text: string): string {
+  return text.trim().startsWith('{') ? text : JSON.stringify({ message: text, needsStaff: false, staffQuestion: null });
+}
+
 /**
  * The language model without Anthropic: answers from a script, one step per model call, and records what it
  * was asked (system prompts, tools offered, history).
@@ -86,7 +91,7 @@ export class ScriptedModels {
       doGenerate: async (options) => {
         this.phraserPrompts.push(JSON.stringify(options.prompt));
         return {
-        content: [{ type: 'text' as const, text: this.phrasings.shift() ?? 'בסדר' }],
+        content: [{ type: 'text' as const, text: asPhraserJson(this.phrasings.shift() ?? 'בסדר') }],
         finishReason: { unified: 'stop' as const, raw: undefined },
         usage: usage(),
         warnings: [],

@@ -60,7 +60,15 @@ export type Reply =
   /** "I paid" with no deposit waiting for it: staff are told to look (E6). */
   | 'payment_noted'
   /** A picture with nothing open: thanks, and what would they like to book (E5). */
-  | 'picture_first';
+  | 'picture_first'
+  /** Bargaining: the price is the artist's, said from the facts, never a discount (B-51). */
+  | 'haggle'
+  /** "רגע אני בודקת": no pressure, the open question stays open (B-79). */
+  | 'hold_on'
+  /** "לא לא טעות": nothing changed (B-80). */
+  | 'undo'
+  /** Thanks with nothing else: a short warm answer, never a handoff. */
+  | 'thanks';
 
 export type RequestData = {
   kind?: 'consultation' | 'session';
@@ -88,7 +96,7 @@ export type TurnDecision =
   /** Waits for a taken slot (R35, with the appointment they hold) or for a window like it (R36, W1). */
   | { do: 'join_waitlist'; start: string }
   | { do: 'waitlist_event'; id: string; event: 'accepted' | 'declined' | 'left' }
-  | { do: 'handoff'; reason: 'unclear' | 'wants_human' | 'medical' | 'complaint' | 'minor' | 'offensive' | 'language' }
+  | { do: 'handoff'; reason: 'unclear' | 'wants_human' | 'medical' | 'complaint' | 'minor' | 'offensive' | 'language' | 'other_person' }
   /** A file while a deposit is open: a possible proof for staff; the bot never judges it (D1). */
   | { do: 'proof'; depositId: string }
   /** Not a customer turn: staff or a timer moved a machine, and only its effects are said. Never returned by `decideTurn`. */
@@ -97,7 +105,7 @@ export type TurnDecision =
 export interface TurnInput {
   focus: Focus;
   /** Live appointments, for "which one?" when the customer cancels or moves and has more than one. */
-  appointments: { id: string; state: AppointmentMachineState }[];
+  appointments: { id: string; state: AppointmentMachineState; start?: Date }[];
   question: BotQuestion | null;
   /** A bare answer to the open question, read without the model. */
   quick: QuickAnswer | null;
@@ -131,17 +139,53 @@ export interface TurnInput {
   textArtist?: string | null;
 }
 
-/** The one artist a word of the text names, exactly or one letter apart (G3). */
+/**
+ * The one artist a word of the text names (G3). Only a word that is a name: an exact name, or one letter apart
+ * from a name of four letters or more, and never an everyday word ("רואה" is not רואי, "לוח" is not לוי; B-55).
+ */
 export function artistInText(artists: TurnInput['artists'], text: string): string | null {
-  const ids = new Set(text.split(/\s+/u).flatMap((w) => (w.replace(/[^\p{L}]/gu, '').length >= 3 ? [artistByName(artists, w)] : [])).filter((id): id is string => id !== null));
+  const ids = new Set(
+    text
+      .split(/\s+/u)
+      .map((w) => w.replace(/[^\p{L}]/gu, ''))
+      .filter((w) => w.length >= 3 && !NOT_NAMES.has(w))
+      .map((w) => artistByName(artists, w))
+      .filter((id): id is string => id !== null),
+  );
   return ids.size === 1 ? [...ids][0]! : null;
 }
 
-/** Letters of other scripts than Hebrew, when they are most of a message long enough to tell (D9). */
+/** Everyday words one letter from common Israeli names, which a message is full of. */
+const NOT_NAMES = new Set(['רואה', 'רואים', 'כאן', 'לוח', 'כהה', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'ראשון', 'בוקר', 'ערב', 'מחר', 'היום', 'אחרי', 'לפני', 'טוב', 'יופי', 'סבבה', 'אחלה', 'תודה', 'מעולה', 'אוקיי', 'קטן', 'גדול', 'יד', 'רגל', 'גב']);
+
+/**
+ * A message the bot can't answer in Hebrew (D9): no Hebrew letter at all, and Russian or Arabic, or a real English
+ * sentence. Short English the way Israelis write it ("ok perfect thanks", "cool") is read as usual (B-58).
+ */
 export function isForeign(text: string): boolean {
-  const hebrew = (text.match(/[\u0590-\u05FF]/gu) ?? []).length;
-  const other = (text.match(/[A-Za-z\u0400-\u04FF\u0600-\u06FF]/gu) ?? []).length;
-  return other >= 8 && other > hebrew * 4;
+  if (/[\u0590-\u05FF]/u.test(text)) return false;
+  const otherScript = (text.match(/[\u0400-\u04FF\u0600-\u06FF]/gu) ?? []).length;
+  const latinWords = (text.match(/[A-Za-z]{2,}/gu) ?? []).length;
+  return otherScript >= 8 || latinWords >= 6;
+}
+
+const WEEKDAY_WORDS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+
+/**
+ * The one appointment a customer's words name: its weekday ("את של שישי") or its date ("ה־25.12"). With two
+ * appointments, "cancel Friday's" is about Friday's, not "which one?" again (B-23, B-69).
+ */
+export function appointmentByWords(appointments: TurnInput['appointments'], text: string | null): string | null {
+  if (!text) return null;
+  const hits = appointments.filter((a) => {
+    if (!a.start) return false;
+    const day = WEEKDAY_WORDS[a.start.getDay()]!;
+    const date = `${a.start.getDate()}.${a.start.getMonth() + 1}`;
+    const dayHit = new RegExp(`(?<!\\p{L})(?:ב|של |ה|ל)?(?:יום )?${day}(?!\\p{L})`, 'u').test(text);
+    const dateHit = new RegExp(`(?<!\\d)${date.replace('.', '[./]')}(?!\\d)`, 'u').test(text);
+    return dayHit || dateHit;
+  });
+  return hits.length === 1 ? hits[0]!.id : null;
 }
 
 /** The reason the app shows on a handed-over conversation (its staffReasonLabel); asking for a person has none of its own. */
@@ -153,6 +197,7 @@ export const HANDOFF_REASON = {
   minor: 'consultation_alert',
   offensive: 'unhandled_query',
   language: 'unhandled_query',
+  other_person: 'customer_asked_for_human',
 } as const;
 
 /** Deposit states in which a file from the customer may be the proof. */
@@ -161,7 +206,15 @@ const OPEN_DEPOSIT = new Set(['awaiting_form', 'required', 'proof_received']);
 /** The value of the "doesn't matter" option of the artist list, and the interpreter's word for it. */
 export const ANY_ARTIST = 'any';
 
-const BOOKING_INTENTS = new Set(['book', 'choose_kind', 'give_details', 'propose_slot']);
+const BOOKING_INTENTS = new Set(['book', 'choose_kind', 'give_details', 'propose_slot', 'ask_availability', 'choose_artist']);
+
+/** The words for the earliest free time: `ask_availability` with no time named offers the three earliest days (B-50). */
+export const EARLIEST_WORDS = 'הכי מוקדם שיש';
+
+/** Something in the reading the engine can act on, whatever the model thought of its own certainty (B-11). */
+function actionable(r: Interpretation): boolean {
+  return Boolean(r.slotText || r.option || r.artist || r.description || r.placement || r.size !== null || r.kind || r.bigPiece);
+}
 
 function dataOf(r: Interpretation): RequestData {
   const details: RequestData['details'] = {};
@@ -201,12 +254,16 @@ function saidNo(input: TurnInput): boolean {
 
 function artistByName(artists: TurnInput['artists'], name: string): string | null {
   const n = name.trim().toLowerCase();
-  const exact = artists.find((a) => a.name.trim().toLowerCase() === n) ?? artists.find((a) => a.name.toLowerCase().includes(n));
+  const parts = (a: { name: string }) => a.name.trim().toLowerCase().split(/\s+/u);
+  // A whole name or a whole part of one ("רואי" of "רואי חיילי"), never a few letters inside a name.
+  const exact = artists.find((a) => a.name.trim().toLowerCase() === n) ?? artists.find((a) => parts(a).includes(n) || (n.includes(' ') && a.name.toLowerCase().includes(n)));
   if (exact) return exact.id;
-  // G3: a name spelled another way ("רועי" for "רואי חיילי", "נעם" for "נועם"), when only one artist is that close.
+  // G3: a name spelled another way ("רועי" for "רואי חיילי"), when only one artist is that close; short words are too risky (B-55).
   const word = n.replace(/[^\p{L}]/gu, '');
   if (word.length < 3) return null;
-  const close = artists.filter((a) => a.name.toLowerCase().split(/\s+/u).some((part) => oneEditApart(part.replace(/[^\p{L}]/gu, ''), word)));
+  // Three letters only as a name without its vowel letter ("נעם" for "נועם").
+  const near = (part: string) => (word.length >= 4 ? oneEditApart(part, word) : part.length === 4 && [...part].some((c, i) => 'וי'.includes(c) && part.slice(0, i) + part.slice(i + 1) === word));
+  const close = artists.filter((a) => a.name.toLowerCase().split(/\s+/u).some((part) => near(part.replace(/[^\p{L}]/gu, ''))));
   return close.length === 1 ? close[0]!.id : null;
 }
 
@@ -221,46 +278,63 @@ function oneEditApart(a: string, b: string): boolean {
 
 export function decideTurn(input: TurnInput): TurnDecision {
   const { reading: r, question: q } = input;
+  const f = input.focus;
 
-  // Any file while a deposit is open goes to staff as a possible proof (D1, D3); a file never signs the form (H2).
-  if (input.media > 0 && input.deposit && OPEN_DEPOSIT.has(input.deposit.state)) return { do: 'proof', depositId: input.deposit.id };
-  if (input.media > 0 && input.textless) return { do: 'reply', reply: input.focus ? 'reference_saved' : 'picture_first' };
+  // A file while a deposit is open goes to staff as a possible proof (D1, D3), unless the customer says it is
+  // an inspiration picture; a file never signs the form (H2).
+  if (input.media > 0 && input.deposit && OPEN_DEPOSIT.has(input.deposit.state) && r.intent !== 'give_details') return { do: 'proof', depositId: input.deposit.id };
+  if (input.media > 0 && input.textless) return { do: 'reply', reply: f ? 'reference_saved' : 'picture_first' };
   // A photo with a caption that asks nothing ("הנה תמונת השראה") is a reference too, not something to ask again.
   if (input.media > 0 && (r.confidence === 'low' || r.intent === 'other' || r.intent === 'greeting'))
-    return { do: 'reply', reply: input.focus ? 'reference_saved' : 'picture_first' };
-  // A bare answer to the open question wins over anything else.
+    return { do: 'reply', reply: f ? 'reference_saved' : 'picture_first' };
+  // A bare answer to the open question ("2", "כן") is read without the model.
   if (q && input.quick) return answerTo(input, q);
-  if (input.foreign && !input.quick) return { do: 'handoff', reason: 'language' };
-  if (r.intent === 'complaint' || r.intent === 'minor' || r.intent === 'offensive') return { do: 'handoff', reason: r.intent };
-  if (r.intent === 'about_bot') return { do: 'reply', reply: 'about_bot' };
-  if (r.intent === 'paid' && input.focus?.entity !== 'appointment') return { do: 'reply', reply: 'payment_noted' };
+  if (input.foreign) return { do: 'handoff', reason: 'language' };
+
+  // Safety first (prompts/interpreter.md): these go to a person whatever else is open.
+  if (r.intent === 'complaint' || r.intent === 'minor' || r.intent === 'offensive' || r.intent === 'other_person') return { do: 'handoff', reason: r.intent };
   if (r.intent === 'wants_human') return { do: 'handoff', reason: 'wants_human' };
   if (r.intent === 'medical') return { do: 'handoff', reason: 'medical' };
-  // Details the customer gave are taken even when the reading is unsure of the intent: asking for them again annoys.
-  const givesDetails = input.focus?.entity === 'booking_request' && input.focus.state === 'collecting_details' && Boolean(dataOf(r).details);
-  const namesArtist = input.focus?.entity === 'booking_request' && input.focus.state === 'choosing_artist' && Boolean(input.textArtist);
-  if (r.confidence === 'low' && !givesDetails && !namesArtist && !['faq', 'question', 'greeting'].includes(r.intent))
+  if (r.intent === 'about_bot') return { do: 'reply', reply: 'about_bot' };
+
+  // B-11: "low" is only a signal. A reading with something to act on goes on; only an empty one is asked again.
+  const namesArtist = f?.entity === 'booking_request' && f.state === 'choosing_artist' && Boolean(input.textArtist);
+  if (r.confidence === 'low' && !actionable(r) && !namesArtist && !['faq', 'question', 'greeting', 'thanks', 'hold_on', 'status'].includes(r.intent))
     return input.unclearStreak >= 1 ? { do: 'handoff', reason: 'unclear' } : { do: 'reply', reply: 'ask_again' };
-  if (q && (pickedOption(input) || saidYes(input) || saidNo(input))) return answerTo(input, q);
-  const f0 = input.focus;
-  const gated = f0?.entity === 'appointment' && f0.state === 'held' && input.formPending ? f0.id : null;
-  if (r.intent === 'faq' || r.intent === 'question')
-    return gated && !r.faq ? { do: 'reply', reply: 'sign_form_first', appointmentId: gated } : { do: 'reply', reply: 'answer' };
-  if (r.intent === 'signed' && gated) return { do: 'reply', reply: 'form_not_received', appointmentId: gated };
+
+  // Conversation moves that change nothing (B-79, B-80).
+  if (r.intent === 'hold_on') return { do: 'reply', reply: 'hold_on' };
+  if (r.intent === 'undo') return q?.kind === 'confirm_cancel' ? answerTo({ ...input, reading: { ...r, intent: 'decline', confidence: 'high' } }, q) : { do: 'reply', reply: 'undo' };
+  if (r.intent === 'thanks' && !actionable(r)) return { do: 'reply', reply: 'thanks' };
+
+  // B-25: "כן, תכניסו אותי לרשימה" is about the waiting list, not a yes to the slot question.
   if (r.intent === 'leave_waitlist' && input.waitlist) return { do: 'waitlist_event', id: input.waitlist.id, event: 'left' };
   if (r.intent === 'waitlist') {
     if (input.waitlist) return { do: 'reply', reply: 'waitlist_place', waitlistId: input.waitlist.id };
     return input.wanted ? { do: 'join_waitlist', start: input.wanted } : { do: 'reply', reply: 'ask_again' };
   }
+  if (r.intent === 'paid' && f?.entity !== 'appointment') return { do: 'reply', reply: input.deposit?.state === 'proof_received' ? 'proof_in_review' : 'payment_noted' };
 
-  const f = input.focus;
+  // B-23, B-69: "בטל את של שישי" names the appointment, even with another one or an open request.
+  const named = ['cancel', 'reschedule', 'cant_come'].includes(r.intent) ? appointmentByWords(input.appointments, r.slotText ?? r.question) : null;
+  if (named && !(f?.entity === 'booking_request' && input.replaces === named && r.intent !== 'cancel')) return forAppointment(input, named, input.appointments.find((a) => a.id === named)!.state);
+
+  if (q && (pickedOption(input) || saidYes(input) || saidNo(input))) return answerTo(input, q);
+  const gated = f?.entity === 'appointment' && f.state === 'held' && input.formPending ? f.id : null;
+  if (r.intent === 'status') return statusReply(input);
+  if (r.intent === 'haggle') return { do: 'reply', reply: 'haggle' };
+  if (r.intent === 'faq' || r.intent === 'question')
+    return gated && !r.faq ? { do: 'reply', reply: 'sign_form_first', appointmentId: gated } : { do: 'reply', reply: 'answer' };
+  if (r.intent === 'signed' && gated) return { do: 'reply', reply: 'form_not_received', appointmentId: gated };
+
   if (f?.entity === 'booking_request' && r.intent === 'cancel' && input.studioCancelled) return { do: 'handoff', reason: 'wants_human' };
   if (f?.entity === 'booking_request') return forRequest(input, f.id, f.state);
   if ((r.intent === 'cancel' || r.intent === 'reschedule') && input.appointments.length > 1)
     return { do: 'ask', kind: 'choose_target', targetId: null, purpose: r.intent };
   if (f?.entity === 'appointment') return forAppointment(input, f.id, f.state);
   if (r.intent === 'cancel' || r.intent === 'reschedule' || r.intent === 'cant_come') return { do: 'reply', reply: 'no_appointment' };
-  if (BOOKING_INTENTS.has(r.intent)) {
+  if (r.intent === 'withdraw') return { do: 'reply', reply: 'thanks' };
+  if (BOOKING_INTENTS.has(r.intent) || (r.intent === 'thanks' && actionable(r))) {
     // R4: a returning customer with an open project is offered its next session first, unless they asked for a consultation.
     if (input.openProject && r.kind !== 'consultation') return { do: 'ask', kind: 'next_session', targetId: input.openProject.id };
     if (input.abandoned) return { do: 'ask', kind: 'resume_request', targetId: input.abandoned.id };
@@ -268,6 +342,16 @@ export function decideTurn(input: TurnInput): TurnDecision {
   }
   if (r.intent === 'greeting' && input.abandoned) return { do: 'ask', kind: 'resume_request', targetId: input.abandoned.id };
   return { do: 'reply', reply: r.intent === 'greeting' ? 'greeting' : 'offer_booking' };
+}
+
+/** B-07: "נו, אישרו?" is answered from what is in progress, never by promising to check. */
+function statusReply(input: TurnInput): TurnDecision {
+  const f = input.focus;
+  if (f?.entity === 'booking_request' && f.state === 'awaiting_estimate') return { do: 'reply', reply: 'waiting_for_artist' };
+  if (f?.entity === 'booking_request' && f.state === 'awaiting_staff') return { do: 'reply', reply: 'still_checking' };
+  if (input.deposit?.state === 'proof_received') return { do: 'reply', reply: 'proof_in_review' };
+  if (input.waitlist) return { do: 'reply', reply: 'waitlist_place', waitlistId: input.waitlist.id };
+  return { do: 'reply', reply: 'answer' };
 }
 
 /** The customer answered the bot's open question, by number or yes/no. */
@@ -288,7 +372,8 @@ function answerTo(input: TurnInput, q: BotQuestion): TurnDecision {
     case 'choose_slot':
       return value ? { do: 'check_slot', id, text: null, start: value } : { do: 'reply', reply: 'ask_again' };
     case 'choose_target': {
-      const [, targetId] = (value ?? '').split(':');
+      const [, picked] = (value ?? '').split(':');
+      const targetId = picked ?? appointmentByWords(input.appointments, input.reading.slotText);
       if (!targetId) return { do: 'reply', reply: 'ask_again' };
       return { do: 'ask', kind: 'confirm_cancel', targetId, purpose: q.purpose ?? 'cancel' };
     }
@@ -318,11 +403,12 @@ function answerTo(input: TurnInput, q: BotQuestion): TurnDecision {
       return { do: 'reply', reply: 'ask_again' };
     case 'next_session':
       if (saidYes(input)) return { do: 'start_next_session', projectId: id };
-      if (saidNo(input)) return { do: 'start_request', data: {}, slotText: null };
+      // B-47: "לא, משהו חדש: ורד על היד" keeps what they said about the new piece.
+      if (saidNo(input)) return { do: 'start_request', data: withArtist(dataOf(input.reading), input.reading, input.artists), slotText: input.reading.slotText };
       return { do: 'reply', reply: 'ask_again' };
     case 'resume_request':
       if (saidYes(input)) return { do: 'resume_request', fromId: id };
-      if (saidNo(input)) return { do: 'start_request', data: {}, slotText: null };
+      if (saidNo(input)) return { do: 'start_request', data: withArtist(dataOf(input.reading), input.reading, input.artists), slotText: input.reading.slotText };
       return { do: 'reply', reply: 'ask_again' };
     case 'artist_return':
       if (saidYes(input)) return { do: 'request_event', id, event: 'artist_return_accepted', data: {} };
@@ -344,7 +430,12 @@ function forRequest(input: TurnInput, id: string, state: BookingRequestMachineSt
   });
   // B3 of the live test: "cancel" while moving an appointment means the appointment, asked to confirm first.
   if (r.intent === 'cancel') return input.replaces ? { do: 'ask', kind: 'confirm_cancel', targetId: input.replaces, purpose: 'cancel' } : ev('cancelled');
-  if (r.intent === 'other_artist' && state !== 'choosing_kind' && state !== 'choosing_artist') return ev('other_artist_requested');
+  // B-52: "לא אז עזוב, תודה" drops the open request; while moving an appointment it drops the move and keeps the appointment.
+  if (r.intent === 'withdraw') return ev('cancelled');
+  // B-26: a new artist named mid-way is taken, not asked for again.
+  const named = r.artist && r.artist.trim().toLowerCase() !== ANY_ARTIST ? artistByName(input.artists, r.artist) : null;
+  if ((r.intent === 'other_artist' || (r.intent === 'choose_artist' && named)) && state !== 'choosing_kind' && state !== 'choosing_artist')
+    return ev('other_artist_requested', named ? { artistId: named } : r.artist?.trim().toLowerCase() === ANY_ARTIST ? { anyArtist: true } : {});
   if (r.intent === 'accept_consultation' && ['collecting_details', 'awaiting_estimate', 'choosing_slot'].includes(state))
     return ev('consultation_accepted', { kind: 'consultation' });
 
@@ -366,12 +457,14 @@ function forRequest(input: TurnInput, id: string, state: BookingRequestMachineSt
       // "Don't know the size" is an answer too: once after the follow-up it turns to a consultation (R14).
       return data.details || data.bigPiece || r.intent === 'give_details' ? ev('details_given', data) : { do: 'reply', reply: 'ask_again' };
     case 'awaiting_estimate':
-      return data.details ? ev('details_added', data) : { do: 'reply', reply: 'waiting_for_artist' };
-    case 'choosing_slot':
-      return r.slotText ? { do: 'check_slot', id, text: r.slotText, start: null } : { do: 'reply', reply: 'ask_again' };
+      return data.details || data.bigPiece ? ev('details_added', data) : { do: 'reply', reply: 'waiting_for_artist' };
+    case 'choosing_slot': {
+      const text = r.slotText ?? (r.intent === 'ask_availability' || r.intent === 'book' ? EARLIEST_WORDS : null);
+      return text ? { do: 'check_slot', id, text, start: null } : { do: 'reply', reply: 'ask_again' };
+    }
     case 'confirming_slot':
-      if (r.intent === 'change_slot' || r.intent === 'propose_slot' || r.intent === 'reschedule' || r.slotText)
-        return ev('slot_change_requested', {}, r.slotText ?? undefined);
+      if (r.intent === 'change_slot' || r.intent === 'propose_slot' || r.intent === 'reschedule' || r.intent === 'ask_availability' || r.slotText)
+        return ev('slot_change_requested', {}, r.slotText ?? (r.intent === 'ask_availability' ? EARLIEST_WORDS : undefined));
       return { do: 'ask', kind: 'confirm_slot', targetId: id };
     case 'awaiting_staff':
       if (r.intent === 'change_slot' || r.intent === 'propose_slot' || r.intent === 'reschedule' || r.slotText)
@@ -389,6 +482,7 @@ function forAppointment(input: TurnInput, id: string, state: AppointmentMachineS
   if (r.intent === 'reschedule' || r.intent === 'change_slot')
     return state === 'held' ? { do: 'appointment_event', id, event: 'change_requested' } : { do: 'ask', kind: 'confirm_cancel', targetId: id, purpose: 'reschedule' };
   if (r.intent === 'paid') return { do: 'reply', reply: input.deposit?.state === 'proof_received' ? 'proof_in_review' : 'send_proof' };
+  if (r.intent === 'withdraw') return { do: 'reply', reply: 'thanks' };
   if (BOOKING_INTENTS.has(r.intent)) return { do: 'start_request', data: withArtist(dataOf(r), r, input.artists), slotText: r.slotText };
   return { do: 'reply', reply: r.intent === 'greeting' ? 'greeting' : 'answer' };
 }

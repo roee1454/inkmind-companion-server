@@ -19,7 +19,9 @@ import {
 } from './timer.rules.js';
 
 /** Timers that write to the customer wait for the bot's hours. */
-const CUSTOMER_MESSAGE_TIMERS = ['hold_reminder_due', 'reminder_due', 'nudge_due', 'review_due', 'next_session_due'];
+// B-86: a hold that ends, a waitlist offer passed on and a waitlist entry that ends all message a customer, so they wait
+// for the bot's hours too (a hold that would end at night lasts until the morning).
+const CUSTOMER_MESSAGE_TIMERS = ['hold_reminder_due', 'reminder_due', 'nudge_due', 'review_due', 'next_session_due', 'hold_timer_due', 'offer_timer_due', 'expiry_due'];
 
 /** Sets the timers that committed moves start. Runs after commit, so a rolled-back move sets none. */
 @Injectable()

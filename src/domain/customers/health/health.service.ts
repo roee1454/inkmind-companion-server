@@ -4,7 +4,7 @@ import {
   toCanonicalE164Phone,
 } from '../../../platform/common/phone/phone.js';
 import type { Customer, Prisma } from '../../../generated/prisma/client.js';
-import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
 import type { HealthDeclarationFiling } from './health-declaration.rules.js';
 
 /** Sources that only say "we do not know yet": a survey answer may replace them. */
@@ -32,9 +32,9 @@ export class CustomerHealthService {
       : null;
   }
 
-  /** Staff confirmed the declaration the customer sent. */
-  async markSigned(customerId: string, at: Date): Promise<void> {
-    await this.prisma.customer.update({
+  /** Staff confirmed the declaration the customer sent (in the engine's transaction when it approves a flagged form). */
+  async markSigned(customerId: string, at: Date, db: Tx | PrismaService = this.prisma): Promise<void> {
+    await db.customer.update({
       where: { id: customerId },
       data: { healthDeclarationSigned: true, healthDeclarationDate: at },
     });
@@ -43,8 +43,7 @@ export class CustomerHealthService {
   /** Marks the declaration signed on the customer, creating the customer when the form's phone is new. */
   async file(filing: HealthDeclarationFiling): Promise<Customer> {
     const signed = {
-      healthDeclarationSigned: true,
-      healthDeclarationDate: filing.submittedAt,
+      ...(filing.flagged ? {} : { healthDeclarationSigned: true, healthDeclarationDate: filing.submittedAt }),
       healthDeclarationAnswers: filing.answers as Prisma.InputJsonValue,
     };
     const existing = await this.findForForm(filing.phone, filing.name);
