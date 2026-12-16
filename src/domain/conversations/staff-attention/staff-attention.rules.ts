@@ -31,6 +31,8 @@ export const STAFF_REASON_LABELS: Record<string, string> = {
   reschedule_request: 'בקשת שינוי מועד',
   cancel_request: 'בקשת ביטול',
   complaint: 'תלונה',
+  customer_asked_for_human: 'ביקש לדבר עם אדם',
+  foreign_language: 'שפה זרה',
   unhandled_query: 'שאלה ללא מענה',
   consultation_alert: 'נדרש ייעוץ',
   security_alert: 'התראת אבטחה',

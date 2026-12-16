@@ -140,15 +140,16 @@ export interface TurnInput {
   textArtist?: string | null;
 }
 
-/** The reason the app shows on a handed-over conversation (its staffReasonLabel); asking for a person has none of its own. */
+/** The reason the app shows on a handed-over conversation (its staffReasonLabel). */
 export const HANDOFF_REASON = {
   wants_human: 'customer_asked_for_human',
   medical: 'consultation_alert',
   unclear: 'unhandled_query',
-  complaint: 'customer_asked_for_human',
+  // B-82: a complaint, a foreign language and a medical question are each named for what they are.
+  complaint: 'complaint',
   minor: 'consultation_alert',
   offensive: 'unhandled_query',
-  language: 'unhandled_query',
+  language: 'foreign_language',
   other_person: 'customer_asked_for_human',
 } as const;
 
