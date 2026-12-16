@@ -50,21 +50,18 @@ export class SlotPick {
   /**
    * The offer stands on the calendar of the moment it was made. Read again when the customer answers: the
    * options that are no longer free are dropped, and `wantedFree` says the time they first asked for, which
-   * was taken, is free now (an event removed from the calendar, an appointment cancelled, or staff saying
-   * in the chat that they are free).
+   * was taken, is free now (an event removed from the calendar, an appointment cancelled).
    */
-  async refreshOffer(q: BotQuestion, requestId: string | null, ctx: { artists: { id: string }[]; customerId: string; now: Date; staffWrote: boolean }): Promise<{ options: BotQuestion['options']; wantedFree: boolean }> {
+  async refreshOffer(q: BotQuestion, requestId: string | null, ctx: { artists: { id: string }[]; customerId: string; now: Date }): Promise<{ options: BotQuestion['options']; wantedFree: boolean }> {
     if (q.kind !== 'choose_slot' || !requestId) return { options: q.options, wantedFree: false };
     const request = await this.prisma.bookingRequest.findUnique({ where: { id: requestId } });
     const staffIds = request?.staffId ? [request.staffId] : request?.anyArtist ? ctx.artists.map((a) => a.id) : [];
     if (!request || !staffIds.length) return { options: q.options, wantedFree: false };
     const base = { durationMinutes: slotMinutes(request.estimate), requestId, customerId: ctx.customerId, now: ctx.now };
-    const isFree = async (start: Date, staffChosen = false) => (await this.slots.checkAmong(staffIds, { ...base, start, staffChosen })).check === 'ok';
+    const isFree = async (start: Date) => (await this.slots.checkAmong(staffIds, { ...base, start })).check === 'ok';
     const options: BotQuestion['options'] = [];
     for (const o of q.options) if (await isFree(new Date(o.value))) options.push(o);
-    // Staff wrote in the chat after the times were offered: the time first asked for stands as one staff chose (G4),
-    // read against studio appointments and holds only, whatever the artist's calendar shows.
-    const wantedFree = q.wanted ? await isFree(new Date(q.wanted), ctx.staffWrote) : false;
+    const wantedFree = q.wanted ? await isFree(new Date(q.wanted)) : false;
     return { options, wantedFree };
   }
 
@@ -88,7 +85,7 @@ export class SlotPick {
     const reference = said ? await this.reference(request) : null;
     const text = said ? withSameHour(said, reference) : null;
     const start = decision.do === 'check_slot' && decision.start ? new Date(decision.start) : null;
-    if (start) return check(start, decision.do === 'check_slot' && decision.staffChosen === true);
+    if (start) return check(start);
     if (!text) return null;
     const earliest = async (dates: string[]) => earliestOptions(await this.slots.freeOnDaysAmong(staffIds, { ...base, dates }));
     if (EARLIEST.test(text)) {
