@@ -40,6 +40,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-063 | A time staff offer stands on yes (G4); bounded pool waits and no parallel queries in a transaction (G1); a queued person's request gets its timers when its turn comes | new engine, `platform/prisma` | approved |
 | BC-065 | Live updates, phase 1: the rate limit counts a signed-in staff member by id, `req.ip` is the client behind the proxy, and a stored file's signed link stays the same for an hour | `domain/auth` (throttler), `app.setup`, `platform/storage` | approved |
 | BC-066 | A staff decision on a card gives the conversation back to the bot | `flows/booking-engine/staff` | approved |
+| BC-067 | Live updates, phase 2: a change log written by database triggers, and a WebSocket stream (`/v1/stream`) that sends changes in commit order with a cursor to resume from | schema (`change_log`, triggers, a function), new WebSocket route, dependencies (`@nestjs/websockets`, `@nestjs/platform-ws`, `ws`), rulebook suffix `gateway` | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
 | BC-052 | Live test, several artists: another artist while confirming or waiting for staff, "the earliest you have", artist names spelled another way | new engine, booking request machine | approved |
@@ -616,6 +617,19 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-067: Live updates, phase 2 (change log and WebSocket stream)
+
+**Problem.** The SSE stream (`/v1/events`) carries ids only and the app reloads whole lists for each event; it is announced 150 ms after a query rather than after its commit (`TableChangesService`), so a slow transaction is announced before readers can see it and the app keeps the old state; and nothing is replayed, so every reconnect reloads every screen (spec: https://claude.ai/artifact/VGYZ7DyteYrTV8c6rhFgAj).
+
+**Changed.**
+- Table `change_log` (`seq`, `txid` = `pg_current_xact_id()`, `entity`, `entityId`, `op`, `at`), written only by an AFTER row trigger on the 18 tables the apps show (`log_change`), in the writer's transaction; the trigger also `pg_notify('change_log')`, delivered after commit. Rows are read in `(txid, seq)` order and only from finished transactions (`txid < pg_snapshot_xmin(pg_current_snapshot())`), so a late commit is never skipped. Pruned after 7 days (`platform/live`).
+- `flows/live-sync`: WebSocket at `/v1/stream` (`@nestjs/platform-ws`), protocol in `docs/live-stream.md`: `hello {token, cursor?}`, then the catch-up or `reset`, then `live`, then changes as they commit, a `ping` every 20 s, 4401 for a token that is invalid, expired or deactivated. Messages and inbox rows are sent whole; other entities as ids.
+- The SSE stream stays as it is until the app moves to the new stream (phase 4 deletes it). `clientId` on a staff send moves to phase 3.
+
+**Touches.** `prisma/schema/operations.prisma`, migration `live_change_log`, `platform/live`, `flows/live-sync`, `app.setup.ts` (WebSocket adapter), `app.module.ts`, `domain/conversations` (`summaries(ids)`, `list` unchanged), `scripts/check-structure.mjs` and the rulebook (`ChangeLog` owner, suffix `gateway`), `test/live-stream.e2e-spec.ts`. No REST route or DTO change.
+
+**Status:** approved (Roee, 2026-12-16: approved the plan with WebSocket, phases 2 and 3 after phase 1; "נשמע טוב!").
 
 ## BC-066: A card decision gives the conversation back to the bot
 
