@@ -123,6 +123,7 @@ export class HealthDeclarationActionsService {
         status: target === 'AWAIT_PAYMENT' ? 'staff_handling' : 'bot_active',
         isStaffCalled: false,
         staffCallReason: null,
+        staffCallDetails: null,
       },
     });
   }

@@ -71,6 +71,7 @@ export class InboundRoutingService {
         ...status,
         isStaffCalled: false,
         staffCallReason: null,
+        staffCallDetails: null,
         ...(resetBooking
           ? { tattooInfo: Prisma.DbNull, bookingSessionStartedAt: now }
           : {}),
@@ -86,6 +87,7 @@ export class InboundRoutingService {
           ...status,
           isStaffCalled: false,
           staffCallReason: null,
+          staffCallDetails: null,
           ...(resetBooking
             ? { tattooInfo: null, bookingSessionStartedAt: now }
             : {}),

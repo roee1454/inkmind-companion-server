@@ -144,6 +144,7 @@ export class ConversationAdvanceService {
               status: 'bot_active',
               isStaffCalled: false,
               staffCallReason: null,
+              staffCallDetails: null,
             }
           : advance.to === 'PROJECT_IN_PROGRESS'
             ? { activeProjectId: advance.projectId ?? null }

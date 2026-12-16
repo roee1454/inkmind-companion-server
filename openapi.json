@@ -12368,6 +12368,10 @@
             "type": "string",
             "nullable": true
           },
+          "staffCallDetails": {
+            "type": "string",
+            "nullable": true
+          },
           "lastMessageAt": {
             "type": "string",
             "format": "date-time",
@@ -12417,6 +12421,7 @@
           "status",
           "state",
           "staffCallReason",
+          "staffCallDetails",
           "lastMessageAt",
           "lastMessagePreview",
           "lastMessageSender",

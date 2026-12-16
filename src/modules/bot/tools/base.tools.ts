@@ -84,6 +84,7 @@ export function buildBaseTools(ctx: ToolFactoryContext) {
         status: 'escalated',
         isStaffCalled: true,
         staffCallReason: 'touch_up_request',
+        staffCallDetails: `הלקוח מבקש טאץ'-אפ ל"${String(project.title)}". מדיניות הטאץ'-אפ של הסטודיו עוד לא הוגדרה.`,
         activeProjectId: project.id,
       });
       await notifyStaff(

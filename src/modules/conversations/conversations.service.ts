@@ -56,6 +56,7 @@ export class ConversationsService {
       status: c.status,
       state: c.state,
       staffCallReason: c.staffCallReason,
+      staffCallDetails: c.staffCallDetails,
       lastMessageAt: c.lastMessageAt?.toISOString() ?? null,
       lastMessagePreview: c.lastMessagePreview ?? '',
       lastMessageSender: c.lastMessageSender,

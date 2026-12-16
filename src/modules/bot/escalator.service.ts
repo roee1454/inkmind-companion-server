@@ -30,6 +30,7 @@ export class Escalator {
           status: 'escalated',
           isStaffCalled: true,
           staffCallReason: reason,
+          staffCallDetails: details,
         },
       })
       .catch(() => null);

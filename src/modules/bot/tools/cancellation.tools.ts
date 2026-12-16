@@ -64,8 +64,9 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
           .describe('מזהה התור לשינוי מועד אם ללקוח יש מספר תורים פעילים'),
         details: z
           .string()
-          .min(1)
-          .describe('המועד המועדף החדש של הלקוח ופרטים נוספים'),
+          .trim()
+          .min(5)
+          .describe('המועד המועדף החדש של הלקוח ופרטים נוספים (חובה)'),
       }),
       async ({ appointmentId, details }) => {
         const active = await bookings.activeAppointments(customerId);
@@ -86,6 +87,7 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
           status: 'escalated',
           isStaffCalled: true,
           staffCallReason: 'reschedule_request',
+          staffCallDetails: details,
         });
         await notifyStaff('בקשת שינוי מועד', details);
         return {
@@ -188,14 +190,16 @@ export function buildCancellationTools(ctx: ToolFactoryContext) {
         }
 
         // Tier 2: short notice, a person decides.
+        const shortNoticeNote = `לקוח מבקש לבטל תור מאושר בהתראה קצרה (${dateLabel}). ${depositSummary}.${details ? ` פירוט: ${details}` : ''}`;
         await updateConversation({
           status: 'escalated',
           isStaffCalled: true,
           staffCallReason: 'cancel_request',
+          staffCallDetails: shortNoticeNote,
         });
         await notifyStaff(
           `בקשת ביטול תור [דחוף: התראה קצרה - פחות מ-${cutoffHours} שעות!]`,
-          `לקוח מבקש לבטל תור מאושר בהתראה קצרה (${dateLabel}). ${depositSummary}.${details ? ` פירוט: ${details}` : ''}`,
+          shortNoticeNote,
           'warning',
           conversationLink(conversationId),
         );

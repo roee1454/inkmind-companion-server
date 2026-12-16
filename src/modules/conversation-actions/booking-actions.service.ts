@@ -84,6 +84,7 @@ export class BookingActionsService {
         status: 'bot_active',
         isStaffCalled: false,
         staffCallReason: null,
+        staffCallDetails: null,
         lastMessageAt: message.timestamp,
       },
     });
@@ -107,6 +108,7 @@ export class BookingActionsService {
         status: 'bot_active',
         isStaffCalled: false,
         staffCallReason: null,
+        staffCallDetails: null,
       },
     });
   }
@@ -148,6 +150,7 @@ export class BookingActionsService {
         status: 'bot_active',
         isStaffCalled: false,
         staffCallReason: null,
+        staffCallDetails: null,
       },
     });
   }
@@ -182,6 +185,7 @@ export class BookingActionsService {
         status: 'bot_active',
         isStaffCalled: false,
         staffCallReason: null,
+        staffCallDetails: null,
         tattooInfo: Prisma.DbNull,
         bookingSessionStartedAt: new Date(),
       },

@@ -172,6 +172,7 @@ export class ConversationActionsService {
         status: 'bot_active',
         isStaffCalled: false,
         staffCallReason: null,
+        staffCallDetails: null,
       },
     });
     if (dto.triggerTurn) {
@@ -198,6 +199,7 @@ export class ConversationActionsService {
           bookingSessionStartedAt: new Date(),
           isStaffCalled: false,
           staffCallReason: null,
+          staffCallDetails: null,
           status: 'bot_active',
         },
       }),
