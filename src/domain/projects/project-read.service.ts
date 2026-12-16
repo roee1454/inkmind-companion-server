@@ -6,6 +6,7 @@ import { toLedgerAppointment } from './ledger/ledger.mapper.js';
 import { computeProjectPositions } from './stage/position.rules.js';
 import { pickActiveProject } from './inquiry/active-project.rules.js';
 import { PipelineService } from './pipeline/pipeline.service.js';
+import { ProjectFilesService } from './files/project-files.service.js';
 import { canManageProject } from './project-access.rules.js';
 import type {
   OpenProjectsQueryDto,
@@ -20,6 +21,7 @@ export class ProjectReadService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly pipeline: PipelineService,
+    private readonly files: ProjectFilesService,
   ) {}
 
   /** A customer's projects that are neither completed nor lost, newest activity first. */
@@ -110,6 +112,7 @@ export class ProjectReadService {
       })),
       primaryStaffId: project.primaryStaffId,
       reschedules: await this.reschedules(appointments.map((a) => a.id)),
+      files: await this.files.forProject(id, appointments),
     };
   }
 

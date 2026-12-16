@@ -1,7 +1,9 @@
 import { ProjectsService } from '../src/domain/projects/projects.service.js';
 import {
   makeAppointment,
+  makeConversation,
   makeCustomer,
+  makeMessage,
   makeProject,
 } from './helpers/factories.js';
 import {
@@ -518,6 +520,54 @@ describe('Projects (e2e)', () => {
       ).body;
       expect(details.reschedules).toHaveLength(2);
       expect(details.reschedules[1].fromStart).toBe(session.startTime);
+    });
+  });
+
+  describe('files (BC-072)', () => {
+    it('shows the inspiration pictures and the payment receipts of a project, each once', async () => {
+      const customer = await makeCustomer(t);
+      const conversation = await makeConversation(t, customer.id);
+      const project = await makeProject(t, customer.id, { title: 'ורד' });
+      const file = (name: string, mime = 'image/jpeg', extra: object = {}) =>
+        makeMessage(t, conversation.id, { type: 'image', body: '', mediaKey: `messages/w/${name}`, mediaName: name, mediaMime: mime, mediaWidth: 800, mediaHeight: 600, ...extra });
+      const rose = await file('rose.jpg');
+      const sketch = await file('sketch.png', 'image/png');
+      const tagged = await file('arm.jpg');
+      const receipt = await file('bit.jpg');
+      const late = await makeMessage(t, conversation.id, { type: 'image', body: '' });
+      const other = await file('other-project.jpg');
+      const appointment = await makeAppointment(t, customer.id, {
+        projectId: project.id,
+        referenceImages: [`/v1/messages/${sketch.id}/media`, `/v1/messages/${rose.id}/media`],
+        paymentReceiptUrl: `/v1/messages/${receipt.id}/media`,
+      });
+      await t.prisma.message.update({ where: { id: tagged.id }, data: { appointmentId: appointment.id, mediaCategory: 'inspiration' } });
+      await t.prisma.bookingRequest.create({
+        data: {
+          customerId: customer.id,
+          conversationId: conversation.id,
+          projectId: project.id,
+          kind: 'session',
+          details: { description: 'ורד', references: ['messages/w/rose.jpg', `message:${late.id}`] },
+        },
+      });
+      await t.prisma.payment.create({
+        data: { projectId: project.id, appointmentId: appointment.id, kind: 'deposit', method: 'bit', amount: 300, status: 'pending_verification', receiptUrl: `/v1/messages/${receipt.id}/media` },
+      });
+      await makeAppointment(t, customer.id, { referenceImages: [`/v1/messages/${other.id}/media`] });
+
+      const { files } = (await t.http().get(`/v1/projects/${project.id}`).set(bearer(owner)).expect(200)).body;
+      expect(files.inspiration.map((f: { name: string }) => f.name)).toEqual(['rose.jpg', 'sketch.png', 'arm.jpg']);
+      expect(files.inspiration[1]).toMatchObject({ mime: 'image/png', width: 800, height: 600, payment: null });
+      expect(files.inspiration[0].downloadUrl).toContain('download=');
+      expect(files.receipts).toEqual([
+        expect.objectContaining({ name: 'bit.jpg', payment: { kind: 'deposit', status: 'pending_verification', amount: 300 } }),
+      ]);
+
+      // A picture whose file arrives later shows up then.
+      await t.prisma.message.update({ where: { id: late.id }, data: { mediaKey: 'messages/w/late.jpg' } });
+      const again = (await t.http().get(`/v1/projects/${project.id}`).set(bearer(owner)).expect(200)).body.files;
+      expect(again.inspiration.map((f: { name: string }) => f.name)).toEqual(['rose.jpg', 'late.jpg', 'sketch.png', 'arm.jpg']);
     });
   });
 
