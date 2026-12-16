@@ -10,10 +10,10 @@
 //   api(...)                                  the raw { status, body }
 //   as: 'owner' (default) | 'artist' | null   whose token to send; a fixture role in fixtures.users
 //   state                                     ids made so far; add yours, later scenarios read them
-//   fixtures                                  fixed data (users, customers, lead, quote, botReplies, inDays)
+//   fixtures                                  fixed data (users, customers, lead, quote, botReplies, engineTurn, inDays)
 //   customerWrites({ from, text })            a customer writes on WhatsApp, signed as Meta signs it
 //   whatsapp.sent / .receipts / .clear()      what the server sent through the fake Graph API
-//   model.script({ text } | { toolCalls })    what the fake model says to the next call(s); model.calls records them
+//   model.script(...fixtures.engineTurn(reading, text))  what the fake interpreter and phraser answer; model.calls records them
 //   waitFor(what, fn, { timeoutMs })          polls until fn() is truthy
 //
 // A defect that exists today goes in as { knownBug: 'what is wrong', run }: it shows as KNOWN while it fails and

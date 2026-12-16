@@ -20,7 +20,8 @@ import { WaitlistTurns } from '../waitlist/turns.service.js';
 import { questionAfter } from './question.rules.js';
 import { TurnReads } from './reads.service.js';
 import { dayLabel, isBigPiece, mergeDetails, requestFacts, slotMinutes, wantedStart } from './request.rules.js';
-import { artistInText, decideTurn, HANDOFF_REASON, isForeign, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
+import { decideTurn, HANDOFF_REASON, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
+import { artistInText, isForeign } from './words.rules.js';
 
 const LIVE = ['pending', 'confirmed'] as const;
 /** At most this many starts of a named day are offered as a numbered list. */

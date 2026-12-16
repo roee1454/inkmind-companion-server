@@ -1,5 +1,19 @@
-import type { ConversationState } from '../../../generated/prisma/enums.js';
-import type { InboundFacts } from '../turns/inbound-routing.rules.js';
+import type {
+  AppointmentKind,
+  ConversationState,
+} from '../../../generated/prisma/enums.js';
+
+/** What the reconciler knows about a conversation's project and how long it has been in its state. */
+export interface InboundFacts {
+  hasUpcomingAppointment: boolean;
+  /** The project the bot was booking for, if any. */
+  activeProject: {
+    closed: boolean;
+    lastFinishedKind: AppointmentKind | null;
+  } | null;
+  /** When the conversation entered its current state (state_transitions); null when unknown. */
+  stateEnteredAt: string | null;
+}
 
 /**
  * A conversation whose dialogue state contradicts the facts — a hold deleted by staff in the

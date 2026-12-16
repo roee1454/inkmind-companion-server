@@ -7,16 +7,13 @@ import type {
   WhatsAppInboundEvent,
 } from '../../integrations/whatsapp/whatsapp.types.js';
 import type { Customer } from '../../generated/prisma/client.js';
-import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
 import { ConversationsService } from '../../domain/conversations/conversations.service.js';
 import { advancesStatus } from '../../domain/conversations/messages/status.rules.js';
 import { MessagesService } from '../../domain/conversations/messages/messages.service.js';
-import { hasStaffActionButtons } from '../../domain/conversations/staff-attention/staff-attention.rules.js';
 import { CustomerIntakeService } from '../../domain/customers/intake/intake.service.js';
 import { NotificationsService } from '../../domain/notifications/notifications.service.js';
 import { SettingsService } from '../../domain/settings/settings.service.js';
 import { InboundMediaService } from './inbound-media.service.js';
-import { InboundRoutingService } from './inbound-routing.service.js';
 import {
   determineMediaCategory,
   extractIntroducedName,
@@ -30,7 +27,7 @@ type InboundMessageEvent = Extract<WhatsAppInboundEvent, { kind: 'message' }>;
 type StatusEvent = Extract<WhatsAppInboundEvent, { kind: 'status' }>;
 
 /**
- * Turns Meta's webhook events into stored messages and, when the bot should answer, a scheduled turn.
+ * Turns Meta's webhook events into stored messages and tells the booking engine a customer wrote.
  * Ported from `conversations/server/webhook.ts`.
  */
 @Injectable()
@@ -39,9 +36,7 @@ export class InboundMessageService {
 
   constructor(
     private readonly messages: MessagesService,
-    private readonly routing: InboundRoutingService,
     private readonly settings: SettingsService,
-    private readonly activeAppointments: ActiveAppointmentService,
     private readonly notifications: NotificationsService,
     private readonly conversations: ConversationsService,
     private readonly intake: CustomerIntakeService,
@@ -78,14 +73,6 @@ export class InboundMessageService {
           now,
           windowExpiresAt,
           aiEnabled,
-        });
-        const active = await this.activeAppointments
-          .forBot(cust.id)
-          .catch(() => null);
-        await this.routing.route(conv, {
-          hasUpcomingAppointment: Boolean(active),
-          aiEnabled,
-          now,
         });
         return { customer: cust, conversation: conv };
       },
@@ -148,20 +135,12 @@ export class InboundMessageService {
         this.logger.warn(`notification creation failed: ${String(error)}`),
       );
 
-    const needsStaff = hasStaffActionButtons(conversation);
-    if (needsStaff && conversation.status === 'bot_active') {
-      await this.conversations
-        .handOffToStaff(conversation.id)
-        .catch(() => null);
-      conversation.status = 'staff_handling';
-    }
-
-    // Only a bot-driven conversation gets a turn, so the bot never answers after a staff handoff.
+    // The engine answers only a conversation it controls (B-61: the old routing no longer flips the status after a day).
     await this.bus.publish('message.received', {
       conversationId: conversation.id,
       customerId: customer.id,
       wamid: event.wamid,
-      botShouldAnswer: conversation.status === 'bot_active' && !needsStaff,
+      botShouldAnswer: conversation.control === 'bot',
     });
   }
 

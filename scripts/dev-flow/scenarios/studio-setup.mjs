@@ -70,7 +70,7 @@ export default defineScenario({
       const p = await ok('GET', '/settings/policy');
       assert.equal(p.depositRequired, true);
       assert.equal(p.depositAmount, studio.depositAmount);
-      for (const path of ['/settings/project-policy', '/settings/ai', '/settings/ai/active-policies']) await ok('GET', path);
+      for (const path of ['/settings/project-policy', '/settings/ai', '/settings/customer-bot']) await ok('GET', path);
     },
 
     'an artist joins the team through the invite link': async ({ ok, assert, state, fixtures, setToken }) => {
@@ -103,7 +103,9 @@ export default defineScenario({
       for (const f of fixtures.faq) state.faqIds.push((await ok('POST', '/faq', { body: f })).id);
       const u = await ok('PUT', `/faq/${state.faqIds[0]}`, { body: { ...fixtures.faq[0], answer: 'מ-500 ש"ח' } });
       assert.equal(u.answer, 'מ-500 ש"ח');
-      assert.equal((await ok('GET', '/faq')).length, 2);
+      // The studio starts with the default entries a migration seeds; ours are added to them.
+      const ids = (await ok('GET', '/faq')).map((f) => f.id);
+      assert.ok(state.faqIds.every((id) => ids.includes(id)));
     },
 
     'a time block is created and removed': async ({ ok, assert, state, inDays }) => {

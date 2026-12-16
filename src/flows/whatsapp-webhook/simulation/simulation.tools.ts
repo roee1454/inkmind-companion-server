@@ -76,16 +76,5 @@ export class SimulationTools implements McpToolSet, OnModuleInit {
       },
       ({ phone: number }) => this.simulation.transcript(number),
     );
-    defineTool(
-      server,
-      {
-        name: 'simulate_staff_confirm_booking',
-        description:
-          'Do what staff\'s "confirm booking" button does to a simulated customer\'s active appointment, so chats after a confirmed booking can be tested.',
-        input: { phone },
-        effect: 'write',
-      },
-      ({ phone: number }) => this.simulation.confirmAppointment(number),
-    );
   }
 }

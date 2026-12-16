@@ -1,18 +1,27 @@
 // How a customer's messages reach the new engine (docs/bot-spec 06-control and README: bot levels).
 
 /**
- * Bot messages answer everything before them; the customer's text messages after the last one are read
- * as one (X3), and the files among them (photos, documents) are passed on by id.
+ * The customer's messages still waiting for an answer, read as one (X3); the files among them (photos,
+ * documents) are passed on by id. `messages` are in the order they reached the server.
+ *
+ * B-15, B-59: a message is answered once a bot turn read it (`lastReadId`, the turn log's message) or staff
+ * wrote after it. A bot message alone does not answer what came in while that turn was running, nor what
+ * came in the same second (Meta's timestamps are whole seconds). Without a turn in view (old conversations),
+ * any outbound message answers what is before it.
  */
 export function pendingCustomerText(
-  messages: readonly { id: string; direction: 'inbound' | 'outbound'; type: string; body: string | null }[],
+  messages: readonly { id: string; direction: 'inbound' | 'outbound'; type: string; body: string | null; senderType?: string }[],
+  lastReadId: string | null = null,
 ): { text: string; lastId: string; ids: string[]; mediaIds: string[]; unheard: number } | null {
-  let lastOut = -1;
+  const read = lastReadId ? messages.findIndex((m) => m.id === lastReadId) : -1;
+  let answered = -1;
   messages.forEach((m, i) => {
-    if (m.direction === 'outbound') lastOut = i;
+    if (m.direction !== 'outbound') return;
+    if (read === -1 || m.senderType === 'staff') answered = i;
   });
+  answered = Math.max(answered, read);
   // B-94: a reaction (👍 on a bot message) is not an answer to anything; it is never read as a yes.
-  const pending = messages.slice(lastOut + 1).filter((m) => m.direction === 'inbound' && m.type !== 'reaction');
+  const pending = messages.slice(answered + 1).filter((m) => m.direction === 'inbound' && m.type !== 'reaction');
   const texts = pending.filter((m) => m.body?.trim()).map((m) => (m.type === 'audio' ? `[הודעה קולית] ${m.body!.trim()}` : m.body!.trim()));
   const mediaIds = pending.filter((m) => MEDIA_TYPES.has(m.type)).map((m) => m.id);
   // A voice note that could not be transcribed is still a message that waits for an answer (B-01).

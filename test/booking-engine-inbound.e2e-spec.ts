@@ -25,7 +25,7 @@ const inboundText = (body: string) => ({
   ],
 });
 
-/** Customer messages through the webhook to the new engine when `botEngine` is `machines`: free sends, supervised drafts, staff silences it. */
+/** Customer messages through the webhook to the new engine: free sends, supervised drafts, staff silences it. */
 describe('Booking engine inbound (e2e)', () => {
   let t: TestApp;
   let owner: SessionBody;
@@ -37,7 +37,7 @@ describe('Booking engine inbound (e2e)', () => {
     await resetDatabase(t);
     t.models.reset();
     owner = await bootstrapOwner(t);
-    await t.app.get(SettingsService).update({ aiEnabled: true, botEngine: 'machines', botLevel: 'free' });
+    await t.app.get(SettingsService).update({ aiEnabled: true, botLevel: 'free' });
     await t.prisma.staff.update({ where: { id: owner.staff.id }, data: { workHours: openAllWeek() } });
   });
   afterAll(() => t.close());
@@ -56,7 +56,7 @@ describe('Booking engine inbound (e2e)', () => {
   };
   const read = (r: object) => t.models.interpretations.push({ ...NOT_UNDERSTOOD, confidence: 'high', ...r });
 
-  it('at level free the engine answers and the old bot stays silent', async () => {
+  it('at level free the engine answers', async () => {
     read({ intent: 'book', kind: 'consultation' });
     t.models.phrasings.push('בשמחה! מתי נוח לך?');
     const conv = await post('היי, רוצה ייעוץ');
@@ -64,7 +64,6 @@ describe('Booking engine inbound (e2e)', () => {
     expect(t.whatsapp.sentText).toEqual([{ to: `+${PHONE}`, body: 'בשמחה! מתי נוח לך?' }]);
     expect(await t.prisma.botTurn.findFirstOrThrow()).toMatchObject({ outcome: 'sent', replyText: 'בשמחה! מתי נוח לך?' });
     expect(await t.prisma.bookingRequest.count()).toBe(1);
-    expect(t.models.calls).toHaveLength(0);
   });
 
   it('at level supervised the reply waits as a draft for staff', async () => {

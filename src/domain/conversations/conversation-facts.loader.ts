@@ -2,9 +2,9 @@ import { Injectable } from '@nestjs/common';
 import type { Conversation } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { ConversationStateService } from './state/state.service.js';
-import type { InboundFacts } from './turns/inbound-routing.rules.js';
+import type { InboundFacts } from './state/drift.rules.js';
 
-/** What the routing and reconciliation rules need to know about a conversation's project and state age. */
+/** What the reconciliation rules need to know about a conversation's project and state age. */
 @Injectable()
 export class ConversationFactsLoader {
   constructor(

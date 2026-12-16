@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { quickAnswer } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { type Interpretation, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
-import { artistInText, decideTurn, type Focus, isForeign, pickFocus, type TurnInput } from './turn.rules.js';
+import { decideTurn, type Focus, pickFocus, type TurnInput } from './turn.rules.js';
+import { artistInText, isForeign } from './words.rules.js';
 
 const read = (r: Partial<Interpretation>): Interpretation => ({ ...NOT_UNDERSTOOD, confidence: 'high', ...r });
 const askedAt = '2026-12-14T10:00:00.000Z';

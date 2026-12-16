@@ -33,7 +33,6 @@ Module pages: domain
 [appointments](modules/domain-appointments.md),
 [booking-requests](modules/domain-booking-requests.md),
 [views](modules/domain-views.md). Flows:
-[bot](modules/flows-bot.md),
 [booking-engine](modules/flows-booking-engine.md),
 [staff-actions](modules/flows-staff-actions.md),
 [lifecycle](modules/flows-lifecycle.md),

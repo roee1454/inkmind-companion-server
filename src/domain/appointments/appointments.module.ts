@@ -10,7 +10,6 @@ import { StaffModule } from '../staff/staff.module.js';
 import { WaitlistModule } from '../waitlist/waitlist.module.js';
 import { ActiveAppointmentService } from './active-appointment.service.js';
 import { AppointmentAvailabilityService } from './availability/availability.service.js';
-import { AppointmentHoldsService } from './availability/holds.service.js';
 import { AppointmentWriter } from './appointment-writer.service.js';
 import { AppointmentsController } from './appointments.controller.js';
 import { AppointmentsService } from './appointments.service.js';
@@ -39,7 +38,6 @@ import { ProjectAppointmentsController } from './project-appointments.controller
   providers: [
     ActiveAppointmentService,
     AppointmentAvailabilityService,
-    AppointmentHoldsService,
     AppointmentWriter,
     AppointmentsService,
     CloseSessionService,
@@ -48,7 +46,6 @@ import { ProjectAppointmentsController } from './project-appointments.controller
   exports: [
     ActiveAppointmentService,
     AppointmentAvailabilityService,
-    AppointmentHoldsService,
     AppointmentWriter,
     AppointmentsService,
     CloseSessionService,

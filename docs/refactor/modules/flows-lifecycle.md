@@ -51,6 +51,10 @@ Files are grouped by concept; the root keeps the module, the HTTP surface, the t
 
 ```
 lifecycle/            module, controller, service, worker, lifecycle.rules, lifecycle-run.rules
-  checks/             appointments.service, projects.service, reminders.service, cleanup.service
+  checks/             projects.service, cleanup.service
   messages/           delivery.service, message-dispatcher.service, message.queue, messages.rules, job.rules
 ```
+
+## Done (BC-055)
+
+The old bot is gone, so the jobs that stood down under the engine are deleted: reminders, the stalled-conversation nudge, the healing check, end-of-project feedback and NPS, past appointments, stale holds and the drift reconciler (`checks/reminders.service.ts`, `checks/appointments.service.ts`). What is left: the consultation follow-up (bot voice, quiet while a booking request is open), losing a stalled project (the conversation is left alone; an open request or a waitlist entry keeps it) and the staff digest. The tick result is `{ consultationFollowups, projectsLost, staffDigest, total, plan }`.

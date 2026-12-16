@@ -1,12 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { conversationLock } from '../../../platform/common/concurrency/keyed-lock.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
-import { AppointmentsService } from '../../../domain/appointments/appointments.service.js';
 import { ConversationsService } from '../../../domain/conversations/conversations.service.js';
 import { ProjectsService } from '../../../domain/projects/projects.service.js';
 import { LifecycleMessageDispatcher } from './message-dispatcher.service.js';
 import type { LifecycleMessageJob } from './job.rules.js';
-import { LifecycleProjectsService } from '../checks/projects.service.js';
 
 /** Sends one queued lifecycle message and records that it went out. */
 @Injectable()
@@ -14,10 +12,8 @@ export class LifecycleDeliveryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly dispatcher: LifecycleMessageDispatcher,
-    private readonly appointments: AppointmentsService,
     private readonly conversations: ConversationsService,
     private readonly projects: ProjectsService,
-    private readonly lifecycleProjects: LifecycleProjectsService,
   ) {}
 
   /**
@@ -42,30 +38,7 @@ export class LifecycleDeliveryService {
           throw new Error(
             `lifecycle message ${params.triggerName} to customer=${customerId} was not sent`,
           );
-        const now = new Date();
-        if (onSuccess.kind === 'appointment_trigger') {
-          await this.appointments.recordLifecycleSent(
-            onSuccess.appointmentId,
-            onSuccess.trigger,
-            now,
-          );
-        } else if (onSuccess.kind === 'project_trigger') {
-          await this.projects.recordLifecycleSent(
-            onSuccess.projectId,
-            onSuccess.trigger,
-            now,
-          );
-          if (onSuccess.awaitScore && conversation)
-            await this.lifecycleProjects.awaitFeedbackScore(
-              conversation.id,
-              onSuccess.projectId,
-            );
-        } else {
-          await this.conversations.markStalledNudgeSent(
-            onSuccess.conversationId,
-            now,
-          );
-        }
+        await this.projects.recordLifecycleSent(onSuccess.projectId, onSuccess.trigger, new Date());
       },
     );
   }

@@ -9,6 +9,7 @@ import type { EngineStep } from '../booking-engine.rules.js';
 import { BookingTimerQueue } from './timer.queue.js';
 import {
   holdDeadline,
+  outdatedTimer,
   pausedIntervals,
   quietTimerDue,
   timersFor,
@@ -74,6 +75,13 @@ export class TimerScheduler {
         return c && { state: c.control, version: 0 };
       }
     }
+  }
+
+  /** A reminder or end timer set for a time staff have since moved: a newer timer stands for it. */
+  async outdated(job: TimerJob): Promise<boolean> {
+    if (job.entity !== 'appointments') return false;
+    const a = await this.prisma.appointment.findUnique({ where: { id: job.id }, select: { startTime: true, durationMinutes: true } });
+    return a !== null && outdatedTimer(job, a);
   }
 
   /** A later time for a timer that is not due yet, or null to fire it now. */

@@ -626,7 +626,8 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
 
     it('R35, W4: with an appointment the entry is on the wanted slot; taking it moves the appointment there', async () => {
       const wanted = tenDays(10);
-      const c = await confirmedIn(10 * 24 + 6);
+      // The appointment at 16:00 that day, whatever the time now (at 10 days + 6 hours it overlapped 10:00 at night).
+      const c = await confirmedIn((tenDays(16).getTime() - Date.now()) / 3_600_000);
       await c.says('אבל הייתי מעדיף את 10:00 באותו יום', { intent: 'waitlist', slotText: `${dm(wanted)} בשעה 10:00` });
       const entry = await t.prisma.waitlistEntry.findFirstOrThrow({ where: { customerId: c.customer.id } });
       expect(entry).toMatchObject({ currentAppointmentId: c.appointment.id, wantedStart: wanted, window: null });

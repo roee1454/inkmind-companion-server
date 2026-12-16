@@ -43,7 +43,6 @@ describe('SimulationTools', () => {
     expect([...forOwner.registered.keys()]).toEqual([
       'simulate_customer_message',
       'get_simulated_conversation',
-      'simulate_staff_confirm_booking',
     ]);
     const forArtist = setup(true);
     forArtist.tools.register(forArtist.server, artist);

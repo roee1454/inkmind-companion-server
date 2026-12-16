@@ -179,6 +179,7 @@ export class BookingEngineService {
   async fire(job: TimerJob, now = new Date(), then?: (steps: EngineStep[]) => Promise<void>): Promise<'stale' | 'rescheduled' | 'fired'> {
     const current = await this.timers.current(job.entity, job.id);
     if (!current || current.state !== job.state || current.version !== job.version) return 'stale';
+    if (await this.timers.outdated(job)) return 'stale';
     const later = await this.timers.postponed(job, now);
     if (later) {
       await this.timers.set({ entity: job.entity, id: job.id, event: job.event, state: job.state, at: later.at }, now, later.scheduledAt);

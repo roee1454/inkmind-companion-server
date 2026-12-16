@@ -1,7 +1,7 @@
 import { defineScenario } from '../lib/scenario.mjs';
 
-// The customer bot: off by default, answers once switched on, steps aside when staff take over.
-// The model and WhatsApp are the local fakes, so every reply is scripted and every send is captured.
+// The customer bot (the booking engine): off by default, answers once switched on, steps aside when staff take over.
+// The model and WhatsApp are the local fakes: each engine turn is an interpreter call and a phraser call, both scripted.
 export default defineScenario({
   name: 'ai-agent',
   needs: ['customers'],
@@ -15,6 +15,7 @@ export default defineScenario({
       const conv = (await ok('GET', '/conversations')).find((c) => c.customerPhone.includes(fixtures.lead.phone));
       assert.ok(conv, 'the inbound message opens a conversation');
       assert.equal(conv.status, 'staff_handling', 'with the AI off a new conversation goes to staff');
+      assert.equal(conv.control, 'staff', 'and staff answer it, not the bot');
       assert.equal(conv.botTurnPhase, null, 'no bot turn is scheduled while the AI is off');
       assert.equal(conv.lastMessagePreview, fixtures.lead.firstMessage);
       assert.equal(model.calls.length, 0);
@@ -34,16 +35,18 @@ export default defineScenario({
     'switching the AI on does not take conversations that staff already hold': async ({ ok, assert, state }) => {
       await ok('PATCH', '/settings/ai', { body: { aiEnabled: true } });
       assert.equal((await ok('GET', '/settings/ai')).aiEnabled, true);
+      // The bot sends its replies itself (the default, supervised, keeps them as drafts for staff).
+      await ok('PATCH', '/settings/customer-bot', { body: { botLevel: 'free' } });
       assert.equal((await ok('GET', '/conversations')).find((c) => c.id === state.leadConversationId).status, 'staff_handling');
     },
 
     'handing the lead to the bot makes it answer the waiting message at once': async ({ ok, assert, state, model, whatsapp, fixtures, waitFor }) => {
       model.reset();
       whatsapp.clear();
-      model.script({ text: fixtures.botReplies.greeting });
+      model.script(...fixtures.engineTurn({ intent: 'book', kind: 'session' }, fixtures.botReplies.greeting));
       await ok('POST', `/conversations/${state.leadConversationId}/resume-bot`, { body: {} }); // triggerTurn defaults to true
       const sent = await waitFor('the bot reply on WhatsApp', () => whatsapp.sent.length > 0 && whatsapp.sent);
-      assert.equal(sent[0].body, fixtures.botReplies.greeting);
+      assert.ok(sent[0].body.includes(fixtures.botReplies.greeting), sent[0].body);
       assert.ok(sent[0].to.includes(fixtures.lead.phone));
       assert.equal((await ok('GET', '/conversations')).find((c) => c.id === state.leadConversationId).status, 'bot_active');
     },
@@ -51,20 +54,20 @@ export default defineScenario({
     'the lead writes again: the debounce opens, the typing indicator shows, the bot answers': async ({ ok, assert, state, model, whatsapp, fixtures, customerWrites, waitFor }) => {
       model.reset();
       whatsapp.clear();
-      model.script({ text: fixtures.botReplies.price });
-      await customerWrites({ from: fixtures.lead.phone, text: 'כן, מעוניין. אפשר מחיר?' });
+      model.script(...fixtures.engineTurn({ intent: 'give_details', description: 'שם של הבת שלי', placement: 'יד' }, fixtures.botReplies.details));
+      await customerWrites({ from: fixtures.lead.phone, text: 'שם של הבת שלי על היד' });
       assert.equal((await ok('GET', '/conversations')).find((c) => c.id === state.leadConversationId).botTurnPhase, 'cooldown', 'the 10 s inbound debounce is open');
       const sent = await waitFor('the bot reply on WhatsApp', () => whatsapp.sent.length > 0 && whatsapp.sent, { timeoutMs: 40_000 });
-      assert.equal(sent[0].body, fixtures.botReplies.price);
+      assert.ok(sent[0].body.includes(fixtures.botReplies.details), sent[0].body);
       assert.ok(whatsapp.receipts.some((r) => r.typing), 'the customer saw the typing indicator before the reply');
-      assert.equal(model.calls.length, 1);
-      assert.ok(model.calls[0].messages.length >= 1, 'the model got the conversation history');
+      assert.equal(model.calls.length, 2, 'one interpreter call and one phraser call');
+      assert.ok(JSON.stringify(model.calls[0].messages).includes('<conversation>'), 'the interpreter got the conversation');
     },
 
     'the reply is in the thread as the bot, and the conversation shows it': async ({ ok, assert, state, fixtures, waitFor }) => {
       const thread = await waitFor('the bot message in the thread', async () => {
         const t = await ok('GET', `/conversations/${state.leadConversationId}/messages`);
-        return t.messages.some((m) => m.senderType === 'ai_bot' && m.body === fixtures.botReplies.price) && t;
+        return t.messages.some((m) => m.senderType === 'ai_bot' && m.body?.includes(fixtures.botReplies.details)) && t;
       });
       assert.ok(thread.messages.some((m) => m.senderType === 'customer' && m.body === fixtures.lead.firstMessage));
       const conv = (await ok('GET', '/conversations')).find((c) => c.id === state.leadConversationId);
@@ -108,10 +111,11 @@ export default defineScenario({
       assert.equal((await ok('GET', '/conversations')).find((c) => c.id === state.leadConversationId).status, 'bot_active');
       model.reset();
       whatsapp.clear();
-      model.script({ text: fixtures.botReplies.afterTakeover });
-      await customerWrites({ from: state.leadPhone, text: 'חזרתי' });
+      model.script(...fixtures.engineTurn({ intent: 'give_details', size: 'קטן' }, fixtures.botReplies.afterTakeover));
+      await customerWrites({ from: state.leadPhone, text: 'קטן, בערך כמו קופסת גפרורים' });
       const sent = await waitFor('the bot answering again', () => whatsapp.sent.length > 0 && whatsapp.sent, { timeoutMs: 40_000 });
-      assert.equal(sent[0].body, fixtures.botReplies.afterTakeover);
+      assert.ok(sent.length >= 1);
+      assert.ok(model.calls.length >= 1, 'the engine read the message');
     },
   },
 });

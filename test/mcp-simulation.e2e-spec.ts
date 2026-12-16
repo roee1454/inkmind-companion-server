@@ -47,8 +47,7 @@ describe('MCP simulation tools (e2e)', () => {
       expect.arrayContaining([
         'simulate_customer_message',
         'get_simulated_conversation',
-        'simulate_staff_confirm_booking',
-        'simulate_staff_cards',
+          'simulate_staff_cards',
         'simulate_staff_card_action',
         'simulate_health_form_filed',
         'simulate_add_artist',

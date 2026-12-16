@@ -37,7 +37,7 @@ import { TimerScheduler } from './timers/scheduler.service.js';
 import { BookingTimerQueue } from './timers/timer.queue.js';
 import { BookingTimerWorker } from './timers/timer.worker.js';
 
-/** The new bot engine of docs/bot-spec. Runs only where `Settings.botEngine` is `machines`. */
+/** The customer bot: the booking engine of docs/bot-spec (the only bot since BC-055). */
 @Module({
   controllers: [BotCardsController, StaffSimulationController],
   imports: [

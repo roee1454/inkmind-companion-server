@@ -73,6 +73,24 @@ export interface TimerContext {
 const H = 3_600_000;
 const REMINDER_DAYS_BEFORE = [3, 1];
 const REMINDER_HOUR = 10;
+
+/** The times of a confirmed appointment's timers, from its start: what they are now, after any edit. */
+export function confirmedTimes(a: { startTime: Date; durationMinutes: number | null }): { reminder_due: Date[]; end_passed: Date[] } {
+  const reminders = REMINDER_DAYS_BEFORE.map((days) => {
+    const reminder = new Date(a.startTime);
+    reminder.setDate(reminder.getDate() - days);
+    reminder.setHours(REMINDER_HOUR, 0, 0, 0);
+    return reminder;
+  });
+  return { reminder_due: reminders, end_passed: [new Date(a.startTime.getTime() + (a.durationMinutes ?? 120) * 60_000)] };
+}
+
+/** A confirmed appointment's timer set for a start that has since moved (staff edited it in the app). */
+export function outdatedTimer(job: { event: string; at: string }, a: { startTime: Date; durationMinutes: number | null }): boolean {
+  if (job.event !== 'reminder_due' && job.event !== 'end_passed') return false;
+  const at = new Date(job.at).getTime();
+  return !confirmedTimes(a)[job.event].some((d) => d.getTime() === at);
+}
 /** A23: the review request, this many days after the session that completed its project. */
 const REVIEW_AFTER_DAYS = 3;
 /** The engine's own timers on a completed appointment; the machine has no move for them, they only speak. */
@@ -107,13 +125,9 @@ export function timersFor(step: StepForTimers, ctx: TimerContext): TimerSpec[] {
       }
       if (entered && step.to === 'confirmed') {
         // A10, A11: three days and one day before, at 10:00 studio time; a reminder already past is not set.
-        for (const days of REMINDER_DAYS_BEFORE) {
-          const reminder = new Date(a.startTime);
-          reminder.setDate(reminder.getDate() - days);
-          reminder.setHours(REMINDER_HOUR, 0, 0, 0);
-          if (reminder > now) out.push(t('reminder_due', reminder));
-        }
-        out.push(t('end_passed', new Date(a.startTime.getTime() + (a.durationMinutes ?? 120) * 60_000)));
+        const times = confirmedTimes(a);
+        for (const reminder of times.reminder_due) if (reminder > now) out.push(t('reminder_due', reminder));
+        out.push(t('end_passed', times.end_passed[0]!));
       }
       break;
     }

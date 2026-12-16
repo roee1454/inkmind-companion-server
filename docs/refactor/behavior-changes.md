@@ -28,6 +28,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-028 | Reset buttons for test data on the development deployment: `GET /dev-tools`, `POST /dev-tools/reset` (conversations, customers, appointments, projects, payments), `DEV_TOOLS_ENABLED` | routes, env, errors | proposed |
 | BC-029 | Bot rework stages 2b to 4: FAQ in the cached prompt, deterministic rails, group bookings, a cheap model router | bot behavior, `collect_tattoo_info` input | approved |
 | BC-030 | The simulated customers as MCP tools (dev only) | MCP tools | approved |
+| BC-055 | New interpreter and phraser prompts with full context, value-based guard, bug fixes from the 2026-12-15 test round, and the old bot deleted | new engine, webhook, lifecycle, health-declaration webhook, settings, `openapi.json` (two routes trimmed) | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
 | BC-052 | Live test, several artists: another artist while confirming or waiting for staff, "the earliest you have", artist names spelled another way | new engine, booking request machine | approved |
@@ -604,6 +605,26 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-055: New prompts, the test-round fixes, and the old bot deleted
+
+**Problem.** The research of 2026-12-15 (project files `bot/prompt-engine-research-2026-12-15/`) found the new engine's model layer the weakest part: a short interpreter prompt that saw only the last bot message, a phraser prompt without the old bot's voice, a guard that compared words and so blocked the customer's own numbers, and code that read Hebrew before the model. The test round of the same day (Roee's sheet, tab "באגים", B-01..B-96) listed four P0s and many P1s. The old bot (`flows/bot`) no longer ran on dev but still interfered: the webhook's routing flipped a staff takeover back to the bot after a day, a needs-staff gate kept the engine silent, and old lifecycle jobs, the old health-declaration flow and leftovers of the old model code stayed in.
+
+**Changed.**
+- Prompts are Markdown files in `flows/booking-engine/prompts/` (`interpreter.md`, `phraser.md`, `voice.md` with 20 example messages), loaded once and cached. The interpreter gets the whole picture as XML blocks (now, what the bot waits for, options, the request, appointments, status, artists, FAQ, the last 12 lines of the conversation, attachments) and new intents (`status`, `haggle`, `hold_on`, `undo`, `withdraw`, `thanks`, `other_person`, `ask_availability`); size may be words; it reads the customer's gender. The phraser returns JSON (`message`, `needsStaff`, `staffQuestion`).
+- The guard checks values (times, dates, amounts, percents, durations), not words; the customer may not supply an amount. A quoted foreign word is kept.
+- Turn rules: safety first, the low-confidence gate only when nothing is actionable, the waitlist before yes or no, an appointment named by its day or date, status questions, haggling, "wait", "undo", "never mind", artist names matched as whole names (no everyday words), English read as usual unless it is a real sentence. Quick answers read whole messages only.
+- P0: voice notes are transcribed (Groq, as before) and a note that can't be heard is answered (B-01); the waitlist offer never goes to the canceller (B-02); a flagged health declaration waits for staff, also on a move (B-03); one payment per proof, the held appointment's deposit amount (B-04). Also B-07, B-21, B-24, B-25, B-26, B-33, B-35, B-49, B-55, B-58, B-61, B-68, B-73, B-78, B-81, B-86, B-90, B-94.
+- B-15, B-59: the engine reads messages in the order they arrived and counts a message answered only once a turn read it (or staff wrote after it), so one that came in during a turn, or in the same second as the bot's reply, is not skipped.
+- The old bot is deleted: `flows/bot`, its routes (`/settings/ai/active-policies`, `/settings/ai/test-connection`), the turn queue, `InboundRoutingService` and its rules (no status flip after a day), the needs-staff gate, the old health-declaration flow (the engine's health form answers), `simulate_staff_confirm_booking`, `AppointmentHoldsService`, the old model constants and helpers. `Settings.botEngine` stays in the schema and DTO for the app but is ignored. `aiEnabled = false` also gives a new conversation to staff (`control = staff`).
+- The engine shows "waiting for more messages" and "typing" (`botTurnPhase`) and the typing indicator, as the old trigger did. Staff notes stored with a hand-back are not read by the bot.
+- Lifecycle keeps only the consultation follow-up (in the bot's voice, quiet while a booking request is open), losing a stalled project (without closing the conversation) and the staff digest. Reminders, nudges, holds, reviews and healing checks are engine timers; an appointment staff confirm or move in the app gets the engine's reminders, and a reminder set for an old time goes stale.
+
+**Touches.** `flows/booking-engine` (prompts, interpret, reply, turn, inbound, timers, staff), `flows/whatsapp-webhook`, `flows/lifecycle`, `flows/health-declaration`, `domain/conversations`, `domain/customers/health`, `domain/booking-requests` (details: size as words, `bigPiece`), `integrations/anthropic`, `nest-cli.json` (prompt assets), `openapi.json` (two routes removed, the tick result narrowed), tests and `scripts/dev-flow`. No migration.
+
+**Follow-up in the app.** The app still shows `Conversation.state` panels, calls the old staff-action routes, has the `botEngine` switch and the old smart-assistant screen; these can go with an app change.
+
+**Status:** approved (Roee, 2026-12-15: new prompts merging the old bot's richness with the engine, every flaw found fixed, the old engine deleted once each part has a counterpart; he reviews the PR before it reaches main).
 
 ## BC-054: Fixes from the tone check of BC-053
 

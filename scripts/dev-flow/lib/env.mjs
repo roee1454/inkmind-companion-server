@@ -26,6 +26,17 @@ const redisUrl = () => {
   u.pathname = '/9'; // not the dev server's database index
   return u.toString();
 };
+/** The ids of the booking engine's timer jobs waiting in the flow's Redis (to check a timer was set). */
+export async function timerJobIds() {
+  const redis = new Redis(redisUrl(), { lazyConnect: true, maxRetriesPerRequest: 1 });
+  try {
+    await redis.connect();
+    return await redis.zrange('bull:booking-timer:delayed', 0, -1);
+  } finally {
+    redis.disconnect();
+  }
+}
+
 /** The flow's own Redis database (index 9): queues are not part of a snapshot, and a job left by a killed server would stall the worker. */
 export async function flushFlowRedis() {
   const redis = new Redis(redisUrl(), { lazyConnect: true, maxRetriesPerRequest: 1 });

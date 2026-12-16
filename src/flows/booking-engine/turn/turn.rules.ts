@@ -5,6 +5,7 @@ import type { BotQuestion, BotQuestionKind, QuickAnswer } from '../../../domain/
 import type { EngineStep } from '../booking-engine.rules.js';
 import type { Interpretation } from '../interpret/interpretation.rules.js';
 import type { SlotCheck } from '../slots/slot.rules.js';
+import { appointmentByWords, artistByName } from './words.rules.js';
 
 // docs/bot-spec README: the model only reads the message; these rules decide what the engine does with
 // it. Every action targets one entity by id (rule 3); anything unclear is asked again, and a second
@@ -139,55 +140,6 @@ export interface TurnInput {
   textArtist?: string | null;
 }
 
-/**
- * The one artist a word of the text names (G3). Only a word that is a name: an exact name, or one letter apart
- * from a name of four letters or more, and never an everyday word ("רואה" is not רואי, "לוח" is not לוי; B-55).
- */
-export function artistInText(artists: TurnInput['artists'], text: string): string | null {
-  const ids = new Set(
-    text
-      .split(/\s+/u)
-      .map((w) => w.replace(/[^\p{L}]/gu, ''))
-      .filter((w) => w.length >= 3 && !NOT_NAMES.has(w))
-      .map((w) => artistByName(artists, w))
-      .filter((id): id is string => id !== null),
-  );
-  return ids.size === 1 ? [...ids][0]! : null;
-}
-
-/** Everyday words one letter from common Israeli names, which a message is full of. */
-const NOT_NAMES = new Set(['רואה', 'רואים', 'כאן', 'לוח', 'כהה', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'ראשון', 'בוקר', 'ערב', 'מחר', 'היום', 'אחרי', 'לפני', 'טוב', 'יופי', 'סבבה', 'אחלה', 'תודה', 'מעולה', 'אוקיי', 'קטן', 'גדול', 'יד', 'רגל', 'גב']);
-
-/**
- * A message the bot can't answer in Hebrew (D9): no Hebrew letter at all, and Russian or Arabic, or a real English
- * sentence. Short English the way Israelis write it ("ok perfect thanks", "cool") is read as usual (B-58).
- */
-export function isForeign(text: string): boolean {
-  if (/[\u0590-\u05FF]/u.test(text)) return false;
-  const otherScript = (text.match(/[\u0400-\u04FF\u0600-\u06FF]/gu) ?? []).length;
-  const latinWords = (text.match(/[A-Za-z]{2,}/gu) ?? []).length;
-  return otherScript >= 8 || latinWords >= 6;
-}
-
-const WEEKDAY_WORDS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
-
-/**
- * The one appointment a customer's words name: its weekday ("את של שישי") or its date ("ה־25.12"). With two
- * appointments, "cancel Friday's" is about Friday's, not "which one?" again (B-23, B-69).
- */
-export function appointmentByWords(appointments: TurnInput['appointments'], text: string | null): string | null {
-  if (!text) return null;
-  const hits = appointments.filter((a) => {
-    if (!a.start) return false;
-    const day = WEEKDAY_WORDS[a.start.getDay()]!;
-    const date = `${a.start.getDate()}.${a.start.getMonth() + 1}`;
-    const dayHit = new RegExp(`(?<!\\p{L})(?:ב|של |ה|ל)?(?:יום )?${day}(?!\\p{L})`, 'u').test(text);
-    const dateHit = new RegExp(`(?<!\\d)${date.replace('.', '[./]')}(?!\\d)`, 'u').test(text);
-    return dayHit || dateHit;
-  });
-  return hits.length === 1 ? hits[0]!.id : null;
-}
-
 /** The reason the app shows on a handed-over conversation (its staffReasonLabel); asking for a person has none of its own. */
 export const HANDOFF_REASON = {
   wants_human: 'customer_asked_for_human',
@@ -250,30 +202,6 @@ function saidYes(input: TurnInput): boolean {
 
 function saidNo(input: TurnInput): boolean {
   return input.quick?.kind === 'no' || (input.quick === null && input.reading.intent === 'decline' && input.reading.confidence === 'high');
-}
-
-function artistByName(artists: TurnInput['artists'], name: string): string | null {
-  const n = name.trim().toLowerCase();
-  const parts = (a: { name: string }) => a.name.trim().toLowerCase().split(/\s+/u);
-  // A whole name or a whole part of one ("רואי" of "רואי חיילי"), never a few letters inside a name.
-  const exact = artists.find((a) => a.name.trim().toLowerCase() === n) ?? artists.find((a) => parts(a).includes(n) || (n.includes(' ') && a.name.toLowerCase().includes(n)));
-  if (exact) return exact.id;
-  // G3: a name spelled another way ("רועי" for "רואי חיילי"), when only one artist is that close; short words are too risky (B-55).
-  const word = n.replace(/[^\p{L}]/gu, '');
-  if (word.length < 3) return null;
-  // Three letters only as a name without its vowel letter ("נעם" for "נועם").
-  const near = (part: string) => (word.length >= 4 ? oneEditApart(part, word) : part.length === 4 && [...part].some((c, i) => 'וי'.includes(c) && part.slice(0, i) + part.slice(i + 1) === word));
-  const close = artists.filter((a) => a.name.toLowerCase().split(/\s+/u).some((part) => near(part.replace(/[^\p{L}]/gu, ''))));
-  return close.length === 1 ? close[0]!.id : null;
-}
-
-/** The two words differ by at most one letter added, dropped or changed. */
-function oneEditApart(a: string, b: string): boolean {
-  if (Math.abs(a.length - b.length) > 1 || a.length < 3) return false;
-  let i = 0;
-  while (i < a.length && i < b.length && a[i] === b[i]) i++;
-  const tail = (x: string, y: string) => x === y;
-  return tail(a.slice(i + 1), b.slice(i + 1)) || tail(a.slice(i), b.slice(i + 1)) || tail(a.slice(i + 1), b.slice(i));
 }
 
 export function decideTurn(input: TurnInput): TurnDecision {

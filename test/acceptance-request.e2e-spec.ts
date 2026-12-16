@@ -655,8 +655,9 @@ describe('Acceptance: general and booking request (e2e)', () => {
       const at = inDays(3);
       at.setHours(20, 0, 0, 0);
       const slot = tenDaysAt(10);
-      // Timers are set from the wall clock after the commit, so the clock itself is moved to the evening.
-      vi.useFakeTimers({ toFake: ['Date'] });
+      // Timers are set from the wall clock after the commit, so the clock itself is moved to the evening; it keeps
+      // running, so messages keep the order they came in (the engine reads them by arrival, B-15).
+      vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
       vi.setSystemTime(at);
       try {
         const c = await customer(t);
@@ -672,7 +673,8 @@ describe('Acceptance: general and booking request (e2e)', () => {
       const expected = new Date(at);
       expected.setDate(expected.getDate() + 1);
       expected.setHours(11, 0, 0, 0);
-      expect(new Date(reminder!.at).getTime()).toBe(expected.getTime());
+      // The clock ran on for the length of the test, so the reminder may be a moment later.
+      expect(Math.abs(new Date(reminder!.at).getTime() - expected.getTime())).toBeLessThan(5_000);
     });
     describe('a quiet customer and coming back', () => {
       const fire = (job: TimerJob) =>

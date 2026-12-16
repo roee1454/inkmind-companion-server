@@ -5,7 +5,7 @@ export default defineScenario({
   name: 'booking',
   needs: ['ai-agent'],
   order: 40,
-  describe: 'lead → appointment → price quote → deposit → confirmed → 3-day reminder',
+  describe: 'lead → appointment → price quote → deposit → confirmed → reminder timer',
   steps: {
     'a price quote is refused until the health-declaration form is configured': async ({ ok, fails, assert, state, fixtures, inDays }) => {
       const conv = (await ok('GET', '/conversations')).find((c) => c.id === state.leadConversationId);
@@ -52,14 +52,16 @@ export default defineScenario({
       assert.ok(n.items.some((i) => i.title.includes('תור')), 'an appointment notification exists');
     },
 
-    'a lifecycle tick sends the 3-day reminder': async ({ ok, assert, state, fixtures, whatsapp, waitFor }) => {
-      whatsapp.clear();
-      const r = await ok('POST', '/lifecycle/tick', { body: {} });
-      assert.equal(r.reminders3d, 1);
-      const sent = await waitFor('the reminder on WhatsApp', () => whatsapp.sent.length > 0 && whatsapp.sent, { timeoutMs: 20_000 });
-      assert.ok(sent.every((m) => m.to.includes(fixtures.lead.phone)));
-      const again = await ok('POST', '/lifecycle/tick', { body: {} });
-      assert.equal(again.reminders3d, 0, 'the reminder is not sent twice');
+    'the confirmed appointment gets the bot\'s reminder timer, and the lifecycle sends no reminder of its own': async ({ ok, assert, state, waitFor }) => {
+      const { timerJobIds } = await import('../lib/env.mjs');
+      // Starts in 3 days at 09:00 UTC: the 3-day reminder (10:00 today) has passed, the 1-day one is set.
+      const ids = await waitFor('the reminder timer', async () => {
+        const all = await timerJobIds();
+        return all.some((id) => id.startsWith(`appointments-${state.bookingId}-reminder_due-`)) && all;
+      });
+      assert.ok(ids.some((id) => id.startsWith(`appointments-${state.bookingId}-end_passed-`)));
+      const tick = await ok('POST', '/lifecycle/tick', { body: {} });
+      assert.equal(tick.total, 0, 'reminders are the engine\'s timers now (BC-055)');
     },
   },
 });

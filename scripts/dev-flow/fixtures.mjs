@@ -39,11 +39,37 @@ export const closures = [
 ];
 
 /** Hebrew texts the scripted model says. */
+/** What the fake phraser writes (the engine decides what to say, the model only words it). No amounts: the guard drops a value the facts don't hold. */
 export const botReplies = {
-  greeting: 'היי רוני! שמח שפנית. איזה קעקוע חשבת לעשות ואיפה על הגוף?',
-  price: 'קעקוע קטן על היד מתחיל ב-500 ש"ח. מתי נוח לך לקפוץ לייעוץ?',
-  afterTakeover: 'תודה שחיכית! נחזור אליך בהקדם.',
+  greeting: 'היי רוני, שמח שפנית. ספר לי עוד על הקעקוע שחשבת עליו',
+  details: 'מעולה, תודה. איזה גודל בערך חשבת?',
+  afterTakeover: 'תודה שחיכית, אני כאן',
 };
+
+/** What the fake interpreter reads from a message: the engine's reading shape (interpret/interpretation.rules.ts). */
+export const reading = (fields) => ({
+  intent: 'other',
+  confidence: 'high',
+  kind: null,
+  artist: null,
+  option: null,
+  description: null,
+  placement: null,
+  size: null,
+  bigPiece: false,
+  slotText: null,
+  question: null,
+  faq: null,
+  otherFaqs: [],
+  otherQuestion: null,
+  gender: null,
+  ...fields,
+});
+/** One engine turn for the fake model: the interpreter's reading, then the phraser's JSON. */
+export const engineTurn = (fields, message) => [
+  { text: JSON.stringify(reading(fields)) },
+  { text: JSON.stringify({ message, needsStaff: false, staffQuestion: null }) },
+];
 
 export const inDays = (n, hour = 9) => {
   const d = new Date(Date.now() + n * 864e5);

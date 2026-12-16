@@ -105,6 +105,7 @@ export class ConversationsService {
         data: {
           customerId: input.customerId,
           status: input.aiEnabled ? 'bot_active' : 'staff_handling',
+          control: input.aiEnabled ? 'bot' : 'staff',
           state: 'NEW',
           lastMessageAt: input.now,
           whatsappWindowExpiresAt: input.windowExpiresAt,

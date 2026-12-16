@@ -15,6 +15,15 @@ describe('pendingCustomerText (X3)', () => {
     expect(pendingCustomerText([m('1', 'inbound', 'היי'), m('2', 'outbound', 'שלום')])).toBeNull();
     expect(pendingCustomerText([m('1', 'inbound', null, 'image')])).toMatchObject({ text: '', lastId: '1', mediaIds: ['1'], unheard: 0 });
   });
+  it('B-15: a message that came in while the turn ran is still waiting, though the bot answered after it', () => {
+    const bot = { ...m('3', 'outbound', 'שלום'), senderType: 'ai_bot' };
+    expect(pendingCustomerText([m('1', 'inbound', 'היי'), m('2', 'inbound', 'רוצה קעקוע'), bot], '1')).toMatchObject({ text: 'רוצה קעקוע', ids: ['2'] });
+    expect(pendingCustomerText([m('1', 'inbound', 'היי'), bot], '1')).toBeNull();
+  });
+  it('a staff message answers what is before it', () => {
+    const staff = { ...m('2', 'outbound', 'כאן דנה'), senderType: 'staff' };
+    expect(pendingCustomerText([m('0', 'inbound', 'א'), m('1', 'inbound', 'היי'), staff], '0')).toBeNull();
+  });
 });
 
 describe('deliveryFor', () => {

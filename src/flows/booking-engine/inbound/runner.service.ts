@@ -5,6 +5,7 @@ import { conversationLink } from '../../../domain/notifications/notifications.ru
 import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
 import { botSchedule, nextBotTime } from '../../../domain/settings/bot/bot-hours.rules.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
+import { isStaffNote } from '../../../domain/conversations/staff-attention/staff-instruction.rules.js';
 import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.service.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { BookingEngineService } from '../booking-engine.service.js';
@@ -27,7 +28,7 @@ const HISTORY_MESSAGES = 12;
 export type RunOutcome = { ran: false; reason: 'not_bot' | 'nothing_to_read' } | { ran: false; reason: 'outside_hours'; at: Date } | { ran: true; delivery: 'send' | 'draft' };
 
 /**
- * A customer turn end to end when `Settings.botEngine` is `machines`: who answers, the bot's hours, the
+ * A customer turn end to end: who answers, the bot's hours, the
  * turn, the reply, and then send (free), keep as a draft for staff (supervised) or hand to staff.
  */
 @Injectable()
@@ -61,14 +62,19 @@ export class EngineTurnRunner {
     if (at > now) return { ran: false, reason: 'outside_hours', at };
 
     await this.transcriber.transcribePending(conversationId);
-    const recent = await this.prisma.message.findMany({
+    // In the order they reached the server, not by Meta's whole-second timestamps (B-59).
+    const rows = await this.prisma.message.findMany({
       where: { conversationId },
-      orderBy: { timestamp: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { timestamp: 'desc' }],
       take: RECENT_MESSAGES,
-      select: { id: true, direction: true, type: true, body: true, senderType: true },
+      select: { id: true, direction: true, type: true, body: true, senderType: true, whatsappMessageId: true },
     });
-    recent.reverse();
-    const pending = pendingCustomerText(recent);
+    // Staff notes are not part of the conversation the bot reads.
+    const recent = rows.filter((m) => !isStaffNote(m.whatsappMessageId)).reverse();
+    // The latest message a turn read, by its place in the conversation (B-15).
+    const read = await this.prisma.botTurn.findMany({ where: { conversationId, messageId: { in: recent.map((m) => m.id) } }, select: { messageId: true } });
+    const readIds = new Set(read.map((r) => r.messageId));
+    const pending = pendingCustomerText(recent, recent.findLast((m) => readIds.has(m.id))?.id ?? null);
     if (!pending) return { ran: false, reason: 'nothing_to_read' };
     // B-01: only voice notes, and none could be heard: the customer is asked to write, never left unanswered.
     if (!pending.text && !pending.mediaIds.length && pending.unheard) {
@@ -151,7 +157,7 @@ export class EngineTurnRunner {
     const since = new Date(now.getTime() - UNANSWERED_HOURS * 3_600_000);
     const rows = await this.prisma.conversation.findMany({
       where: { control: 'bot', messages: { some: { direction: 'inbound', timestamp: { gte: since } } } },
-      select: { id: true, messages: { orderBy: { timestamp: 'desc' }, take: 1, select: { id: true, direction: true } } },
+      select: { id: true, messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, direction: true } } },
       take: UNANSWERED_MAX,
     });
     const last = rows.flatMap((r) => (r.messages[0]?.direction === 'inbound' ? [{ conversationId: r.id, messageId: r.messages[0].id }] : []));
