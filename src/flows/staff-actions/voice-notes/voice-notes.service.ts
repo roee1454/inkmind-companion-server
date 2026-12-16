@@ -8,7 +8,11 @@ import { VoiceNotesService } from '../../../domain/conversations/messages/voice-
 import { BotTurnScheduler } from '../../../domain/conversations/turns/registry.service.js';
 import { CustomerMessenger } from '../../../domain/whatsapp/customer-messenger.service.js';
 import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.service.js';
+import { WhatsAppApiError } from '../../../integrations/whatsapp/whatsapp.client.js';
 import type { SendVoiceNoteDto } from './voice-notes.dto.js';
+
+/** Graph's "invalid parameter" error code. */
+const GRAPH_INVALID_PARAMETER = 100;
 
 const WINDOW_MESSAGE =
   'החלון של 24 שעות פג — יש לחכות להודעה חדשה מהלקוח לפני שליחת הקלטה.';
@@ -76,14 +80,18 @@ export class StaffVoiceNotes {
         'audio/ogg',
         'voice.ogg',
       );
-      ({ wamid } = await client.sendMedia({
-        to,
-        type: 'audio',
-        mediaId,
-        voice: true,
-        replyToWamid: dto.replyToWamid,
-      }));
+      const send = (voice: boolean) =>
+        client.sendMedia({ to, type: 'audio', mediaId, voice, replyToWamid: dto.replyToWamid });
+      try {
+        ({ wamid } = await send(true));
+      } catch (error) {
+        // A Graph version or account that does not take the voice flag answers #100; the recording still goes, as audio.
+        if (!(error instanceof WhatsAppApiError && error.code === GRAPH_INVALID_PARAMETER)) throw error;
+        this.logger.warn(`voice flag refused, sending as audio: ${error.message}`);
+        ({ wamid } = await send(false));
+      }
     } catch (error) {
+      this.logger.warn(`staff voice note to ${conversationId} refused by WhatsApp: ${String(error)}`);
       throw this.messenger.failure(error, WINDOW_MESSAGE, 'שליחת ההקלטה נכשלה');
     }
 

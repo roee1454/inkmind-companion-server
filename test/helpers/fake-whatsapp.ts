@@ -10,6 +10,8 @@ export class FakeWhatsAppGateway {
   failMediaDownload = false;
   /** When set, every send fails with it (e.g. a `WhatsAppApiError` 131047 for a closed window). */
   failSendWith: Error | null = null;
+  /** Thrown by a media send that carries the voice flag, as a Graph version that does not know it would. */
+  refuseVoiceWith: Error | null = null;
   sentTemplates: {
     to: string;
     templateName: string;
@@ -53,6 +55,7 @@ export class FakeWhatsAppGateway {
       },
       sendMedia: async (params: { to: string; type: string; mediaId?: string; caption?: string; filename?: string; voice?: boolean }) => {
         if (this.failSendWith) throw this.failSendWith;
+        if (params.voice && this.refuseVoiceWith) throw this.refuseVoiceWith;
         this.sentMedia.push(params);
         return { wamid: `wamid.MEDIA${++this.counter}` };
       },
@@ -81,6 +84,7 @@ export class FakeWhatsAppGateway {
     this.media.clear();
     this.failMediaDownload = false;
     this.failSendWith = null;
+    this.refuseVoiceWith = null;
     this.sentTemplates = [];
     this.uploads = 0;
     this.uploaded = [];
