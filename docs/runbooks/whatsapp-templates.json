@@ -21,25 +21,6 @@
     ]
   },
   {
-    "name": "hold_expired",
-    "language": "he",
-    "category": "UTILITY",
-    "components": [
-      {
-        "type": "BODY",
-        "text": "היי {{1}} ✨\nהשריון למועד ביום {{2}} פג, כי הפרטים לא הושלמו בזמן.\nאם תרצה/י לקבוע מועד חדש, אפשר לכתוב לנו כאן 🖤",
-        "example": {
-          "body_text": [
-            [
-              "דנה",
-              "חמישי 24.12"
-            ]
-          ]
-        }
-      }
-    ]
-  },
-  {
     "name": "booking_nudge",
     "language": "he",
     "category": "UTILITY",
@@ -136,62 +117,6 @@
     ]
   },
   {
-    "name": "waitlist_offer",
-    "language": "he",
-    "category": "UTILITY",
-    "components": [
-      {
-        "type": "BODY",
-        "text": "היי {{1}} ✨\nהתפנה מועד ביום {{2}} בשעה {{3}}, קרוב למה שחיכית לו ברשימת ההמתנה.\nהוא שמור לך לזמן קצר. רוצה אותו? אפשר לענות כן או לא 🖤",
-        "example": {
-          "body_text": [
-            [
-              "דנה",
-              "רביעי 23.12",
-              "14:00"
-            ]
-          ]
-        }
-      }
-    ]
-  },
-  {
-    "name": "waitlist_removed",
-    "language": "he",
-    "category": "UTILITY",
-    "components": [
-      {
-        "type": "BODY",
-        "text": "היי {{1}} ✨\nכמה מועדים שהתפנו עברו בלי תשובה, אז הוצאתי אותך מרשימת ההמתנה.\nאם עדיין רוצה לקבוע, אפשר לכתוב לי כאן בכל זמן 🖤",
-        "example": {
-          "body_text": [
-            [
-              "דנה"
-            ]
-          ]
-        }
-      }
-    ]
-  },
-  {
-    "name": "waitlist_expired",
-    "language": "he",
-    "category": "UTILITY",
-    "components": [
-      {
-        "type": "BODY",
-        "text": "היי {{1}} ✨\nלא התפנה מועד שמתאים למה שביקשת, ורשימת ההמתנה הסתיימה.\nאם עדיין רוצה לקבוע, אפשר לכתוב לי כאן ואמצא מועד אחר 🖤",
-        "example": {
-          "body_text": [
-            [
-              "דנה"
-            ]
-          ]
-        }
-      }
-    ]
-  },
-  {
     "name": "hold_reminder",
     "language": "en",
     "category": "UTILITY",
@@ -206,25 +131,6 @@
               "Thursday 24.12",
               "10:00",
               "36"
-            ]
-          ]
-        }
-      }
-    ]
-  },
-  {
-    "name": "hold_expired",
-    "language": "en",
-    "category": "UTILITY",
-    "components": [
-      {
-        "type": "BODY",
-        "text": "Hi {{1}} ✨\nThe hold on your slot on {{2}} has ended, since the details weren't completed in time.\nIf you'd like a new time, just write here 🖤",
-        "example": {
-          "body_text": [
-            [
-              "Dana",
-              "Thursday 24.12"
             ]
           ]
         }
@@ -328,13 +234,71 @@
     ]
   },
   {
-    "name": "waitlist_offer",
+    "name": "hold_released",
+    "language": "he",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "היי {{1}} ✨\nעדכון לגבי המועד ששמרתי לך ביום {{2}}: השריון בוטל, כי הפרטים לא הושלמו בזמן.\nלשאלות על הבקשה שלך אפשר לענות כאן 🖤",
+        "example": {
+          "body_text": [
+            [
+              "דנה",
+              "חמישי 24.12"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "hold_released",
     "language": "en",
     "category": "UTILITY",
     "components": [
       {
         "type": "BODY",
-        "text": "Hi {{1}} ✨\nA slot opened up on {{2}} at {{3}}, close to what you were waiting for on the waitlist.\nIt's held for you for a short time. Do you want it? Just reply yes or no 🖤",
+        "text": "Hi {{1}} ✨\nAn update on the slot I held for you on {{2}}: the hold was cancelled, because the details weren't completed in time.\nFor any question about your request, just reply here 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana",
+              "Thursday 24.12"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "waitlist_slot_held",
+    "language": "he",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "היי {{1}} ✨\nעדכון על הבקשה שלך ברשימת ההמתנה: התפנה מועד ביום {{2}} בשעה {{3}}, והוא שמור לבקשה שלך לזמן קצר.\nכדי לאשר אותו אפשר לענות כן, וכדי לוותר אפשר לענות לא 🖤",
+        "example": {
+          "body_text": [
+            [
+              "דנה",
+              "רביעי 23.12",
+              "14:00"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "waitlist_slot_held",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nAn update on your waitlist request: a slot opened on {{2}} at {{3}}, and it is held for your request for a short time.\nReply yes to confirm it, or no to pass 🖤",
         "example": {
           "body_text": [
             [
@@ -348,13 +312,31 @@
     ]
   },
   {
-    "name": "waitlist_removed",
+    "name": "waitlist_request_closed",
+    "language": "he",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "היי {{1}} ✨\nעדכון על הבקשה שלך ברשימת ההמתנה: הבקשה נסגרה, כי כמה מועדים שהוצעו לך עברו בלי תשובה.\nלשאלות על הבקשה אפשר לענות כאן 🖤",
+        "example": {
+          "body_text": [
+            [
+              "דנה"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "waitlist_request_closed",
     "language": "en",
     "category": "UTILITY",
     "components": [
       {
         "type": "BODY",
-        "text": "Hi {{1}} ✨\nA few freed slots went by without an answer, so I took you off the waitlist.\nIf you still want to book, write to me here anytime 🖤",
+        "text": "Hi {{1}} ✨\nAn update on your waitlist request: the request was closed, because a few slots offered to you went by without an answer.\nFor any question about it, just reply here 🖤",
         "example": {
           "body_text": [
             [
@@ -366,13 +348,31 @@
     ]
   },
   {
-    "name": "waitlist_expired",
+    "name": "waitlist_request_ended",
+    "language": "he",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "היי {{1}} ✨\nעדכון על הבקשה שלך ברשימת ההמתנה: תקופת ההמתנה הסתיימה בלי שהתפנה מועד שמתאים למה שביקשת, ולכן הבקשה נסגרה.\nלשאלות על הבקשה אפשר לענות כאן 🖤",
+        "example": {
+          "body_text": [
+            [
+              "דנה"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "waitlist_request_ended",
     "language": "en",
     "category": "UTILITY",
     "components": [
       {
         "type": "BODY",
-        "text": "Hi {{1}} ✨\nNo slot opened up that matches what you asked for, and the waitlist has ended.\nIf you still want to book, write to me here and I'll find another time 🖤",
+        "text": "Hi {{1}} ✨\nAn update on your waitlist request: the waiting period ended without a slot that matches what you asked for, so the request was closed.\nFor any question about it, just reply here 🖤",
         "example": {
           "body_text": [
             [

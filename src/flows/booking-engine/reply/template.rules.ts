@@ -13,7 +13,7 @@ export const ENGINE_TEMPLATES = {
   /** {{1}} name, {{2}} day and date, {{3}} time, {{4}} hours left. */
   holdReminder: 'hold_reminder',
   /** {{1}} name, {{2}} day and date. */
-  holdExpired: 'hold_expired',
+  holdExpired: 'hold_released',
   /** {{1}} name. */
   nudge: 'booking_nudge',
   /** {{1}} name, {{2}} Google review link (the lifecycle's template, A23). */
@@ -21,11 +21,11 @@ export const ENGINE_TEMPLATES = {
   /** {{1}} name (the lifecycle's healing check that invites the next session, A24). */
   nextSession: 'healing_check_next_session',
   /** {{1}} name, {{2}} day and date, {{3}} time (B-34: a freed slot offered from the waitlist). */
-  waitlistOffer: 'waitlist_offer',
+  waitlistOffer: 'waitlist_slot_held',
   /** {{1}} name (two offers lapsed: off the list). */
-  waitlistRemoved: 'waitlist_removed',
+  waitlistRemoved: 'waitlist_request_closed',
   /** {{1}} name (the wait ended with no slot). */
-  waitlistExpired: 'waitlist_expired',
+  waitlistExpired: 'waitlist_request_ended',
 } as const;
 
 export interface TemplateMessage {
