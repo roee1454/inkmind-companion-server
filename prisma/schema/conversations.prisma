@@ -114,6 +114,13 @@ model Message {
   type              MessageType
   body              String?
   mediaKey          String?
+  /// The file's content type, name as shown, size and, for a picture, its shown width and height (BC-069), so the app
+  /// draws the bubble before it downloads the file. Null without a file; width and height null when not a picture.
+  mediaMime         String?
+  mediaName         String?
+  mediaBytes        Int?
+  mediaWidth        Int?
+  mediaHeight       Int?
   status            MessageStatus?
   timestamp         DateTime         @db.Timestamptz
   replyToWamid      String?

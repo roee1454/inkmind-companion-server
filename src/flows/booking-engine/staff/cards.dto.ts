@@ -22,7 +22,15 @@ export const botCardSchema = z.object({
   start: z.iso.datetime().nullable(),
   details: bookingRequestDetailsSchema.nullable(),
   amount: z.number().int().nullable(),
+  /** The deposit receipt as a time-limited link to the file (BC-069); null when there is none. */
   receiptUrl: z.string().nullable(),
+  /**
+   * BC-069: the inspiration pictures of the request as time-limited links, full size, in the order the customer sent
+   * them; `downloadUrl` saves the file under its name. Empty on other cards.
+   */
+  referenceImages: z.array(
+    z.object({ url: z.string(), downloadUrl: z.string(), name: z.string() }),
+  ),
   flagged: z.boolean().nullable(),
 });
 export type BotCardDto = z.infer<typeof botCardSchema>;

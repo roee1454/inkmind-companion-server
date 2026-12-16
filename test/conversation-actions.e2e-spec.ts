@@ -126,18 +126,73 @@ describe('Staff conversation actions (e2e)', () => {
       expect(res.body.code).toBe('whatsapp_send_failed');
     });
 
-    it('sends a file with its caption through Meta and keeps a copy', async () => {
-      const { conversation } = await open();
-      const res = await post(`/conversations/${conversation.id}/messages`, {
+    const png = (width: number, height: number) => {
+      const b = Buffer.alloc(33);
+      b.writeUInt32BE(0x89504e47, 0);
+      b.writeUInt32BE(0x0d0a1a0a, 4);
+      b.writeUInt32BE(13, 8);
+      b.write('IHDR', 12, 'ascii');
+      b.writeUInt32BE(width, 16);
+      b.writeUInt32BE(height, 20);
+      return b;
+    };
+    const attach = (id: string, file: Buffer, name: string, fields: Record<string, string> = {}) => {
+      let req = t.http().post(`/v1/conversations/${id}/attachments`).set(bearer(owner));
+      for (const [k, v] of Object.entries(fields)) req = req.field(k, v);
+      return req.attach('file', file, name);
+    };
+
+    it('sends a picture with its caption, keeps a copy with its size, and takes the conversation over (BC-069)', async () => {
+      const { conversation } = await open({ status: 'bot_active' });
+      const res = await attach(conversation.id, png(800, 600), 'ref.png', { caption: 'הנה', filename: 'הדמיה.png' }).expect(201);
+      expect(res.body).toMatchObject({
+        type: 'image',
         body: 'הנה',
-        mediaData: {
-          base64: Buffer.from('png').toString('base64'),
-          filename: 'a.png',
-          mimeType: 'image/png',
-        },
-      }).expect(201);
-      expect(res.body).toMatchObject({ type: 'image', body: 'הנה' });
-      expect(res.body.mediaUrl).toContain('a.png');
+        senderType: 'staff',
+        mediaMime: 'image/png',
+        mediaName: 'הדמיה.png',
+        mediaBytes: 33,
+        mediaWidth: 800,
+        mediaHeight: 600,
+      });
+      expect(res.body.mediaUrl).toContain('storage.test/messages/staff/');
+      expect(res.body.mediaDownloadUrl).toContain('download=');
+      expect(t.whatsapp.sentMedia).toMatchObject([{ type: 'image', caption: 'הנה', filename: 'הדמיה.png' }]);
+      expect([...t.storage.objects.keys()]).toHaveLength(1);
+      expect((await reload(conversation.id)).status).toBe('staff_handling');
+    });
+
+    it('sends anything that is not a WhatsApp picture as a file, typed by its bytes', async () => {
+      const { conversation } = await open();
+      const res = await attach(conversation.id, Buffer.from('%PDF-1.7\n%âãÏÓ\n'), 'quote.pdf').expect(201);
+      expect(res.body).toMatchObject({ type: 'document', mediaMime: 'application/pdf', mediaName: 'quote.pdf', mediaWidth: null });
+      const fake = await attach(conversation.id, Buffer.from('%PDF-1.7\n'), 'not-really.png').expect(201);
+      expect(fake.body).toMatchObject({ type: 'document', mediaMime: 'application/pdf' });
+    });
+
+    it('refuses a missing file, and removes the copy when WhatsApp refuses the send', async () => {
+      const { conversation } = await open();
+      const none = await t
+        .http()
+        .post(`/v1/conversations/${conversation.id}/attachments`)
+        .set(bearer(owner))
+        .field('caption', 'x')
+        .expect(400);
+      expect(none.body.code).toBe('file_required');
+      t.whatsapp.failSendWith = windowClosed();
+      const closed = await attach(conversation.id, png(10, 10), 'a.png').expect(409);
+      expect(closed.body.code).toBe('whatsapp_window_closed');
+      expect(t.storage.objects.size).toBe(0);
+      expect(await t.prisma.message.count()).toBe(0);
+    });
+
+    it('sends a file once when the app repeats it with the same client id', async () => {
+      const { conversation } = await open();
+      const clientId = '0193d6b4-5f7e-7c3a-9b1d-2e4f6a8c0d1e';
+      const first = await attach(conversation.id, png(10, 10), 'a.png', { clientId }).expect(201);
+      const again = await attach(conversation.id, png(10, 10), 'a.png', { clientId }).expect(201);
+      expect(again.body.id).toBe(first.body.id);
+      expect(t.whatsapp.sentMedia).toHaveLength(1);
     });
 
     it('takes over without a message, and stops a pending turn without changing the conversation', async () => {

@@ -17,6 +17,7 @@ export class FakeWhatsAppGateway {
     components?: unknown;
   }[] = [];
   uploads = 0;
+  sentMedia: { to: string; type: string; mediaId?: string; caption?: string; filename?: string }[] = [];
   templates: unknown[] = [];
   private counter = 0;
 
@@ -44,7 +45,11 @@ export class FakeWhatsAppGateway {
         return { wamid: `wamid.TPL${++this.counter}` };
       },
       uploadMedia: async () => ({ mediaId: `UP${++this.uploads}` }),
-      sendMedia: async () => ({ wamid: `wamid.MEDIA${++this.counter}` }),
+      sendMedia: async (params: { to: string; type: string; mediaId?: string; caption?: string; filename?: string }) => {
+        if (this.failSendWith) throw this.failSendWith;
+        this.sentMedia.push(params);
+        return { wamid: `wamid.MEDIA${++this.counter}` };
+      },
       getApprovedTemplates: async () => this.templates,
       sendTypingIndicator: async (wamid: string) => {
         this.typing.push(wamid);
@@ -72,6 +77,7 @@ export class FakeWhatsAppGateway {
     this.failSendWith = null;
     this.sentTemplates = [];
     this.uploads = 0;
+    this.sentMedia = [];
     this.templates = [];
   }
 }

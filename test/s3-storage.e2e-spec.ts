@@ -52,6 +52,24 @@ describe.runIf(process.env.RUN_S3_TESTS === '1')(
       await storage.delete(key);
     });
 
+    it('BC-069: lets the web app read files cross-site, and a download link saves under the file name', async () => {
+      const webEnv = { ...env, WEB_ORIGIN: 'https://app.inkmind.test' };
+      const forWeb = new S3ObjectStorage({
+        get: (key: keyof Env) => webEnv[key],
+      } as unknown as ConfigService<Env, true>);
+      await forWeb.onModuleInit();
+      const key = `tests/${Date.now()}-web.txt`;
+      await forWeb.put(key, Buffer.from('picture'), 'text/plain');
+
+      const res = await fetch(await forWeb.signedUrl(key, 60), { headers: { Origin: 'https://app.inkmind.test' } });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('access-control-allow-origin')).toMatch(/^(https:\/\/app\.inkmind\.test|\*)$/);
+
+      const download = await fetch(await forWeb.signedUrl(key, 60, 'הדמיה.txt'));
+      expect(download.headers.get('content-disposition')).toContain("filename*=UTF-8''%D7%94");
+      await forWeb.delete(key);
+    });
+
     it('signs links for the public address when it differs from the one the API uses', async () => {
       const publicEnv = validateEnv({
         ...process.env,

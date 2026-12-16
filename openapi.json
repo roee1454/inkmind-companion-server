@@ -2082,6 +2082,138 @@
         ]
       }
     },
+    "/v1/conversations/{id}/attachments": {
+      "post": {
+        "description": "BC-069. JPEG and PNG up to 5 MB go as a picture, MP4 up to 16 MB as a video, anything else (or bigger, up to 25 MB) as a file. The file is kept in storage. 409 `whatsapp_window_closed` after 24 hours without a customer message.",
+        "operationId": "ConversationActionsController_sendAttachment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Up to 25 MB"
+                  },
+                  "caption": {
+                    "type": "string",
+                    "maxLength": 1024
+                  },
+                  "filename": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "replyToWamid": {
+                    "type": "string"
+                  },
+                  "clientId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "An external service (WhatsApp, Google, ...) refused or failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send a picture, a video or a file and take the conversation over",
+        "tags": [
+          "conversation-actions"
+        ]
+      }
+    },
     "/v1/conversations/{id}/block": {
       "post": {
         "description": "Their messages are kept but never answered, staff are not notified, and no bot or timer message goes out until unblocked.",
@@ -2715,7 +2847,7 @@
             "bearer": []
           }
         ],
-        "summary": "Send a staff message (text or a file) and take the conversation over",
+        "summary": "Send a staff text and take the conversation over",
         "tags": [
           "conversation-actions"
         ]
@@ -8300,6 +8432,29 @@
                   "type": "string",
                   "nullable": true
                 },
+                "referenceImages": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "url": {
+                        "type": "string"
+                      },
+                      "downloadUrl": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "url",
+                      "downloadUrl",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
                 "flagged": {
                   "type": "boolean",
                   "nullable": true
@@ -8320,6 +8475,7 @@
                 "details",
                 "amount",
                 "receiptUrl",
+                "referenceImages",
                 "flagged"
               ],
               "additionalProperties": false
@@ -10043,6 +10199,36 @@
             "type": "string",
             "nullable": true
           },
+          "mediaDownloadUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "mediaMime": {
+            "type": "string",
+            "nullable": true
+          },
+          "mediaName": {
+            "type": "string",
+            "nullable": true
+          },
+          "mediaBytes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "nullable": true
+          },
+          "mediaWidth": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "nullable": true
+          },
+          "mediaHeight": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "nullable": true
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -10100,6 +10286,12 @@
           "type",
           "body",
           "mediaUrl",
+          "mediaDownloadUrl",
+          "mediaMime",
+          "mediaName",
+          "mediaBytes",
+          "mediaWidth",
+          "mediaHeight",
           "status",
           "timestamp",
           "replyToWamid",
@@ -10169,6 +10361,36 @@
                   "type": "string",
                   "nullable": true
                 },
+                "mediaDownloadUrl": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "mediaMime": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "mediaName": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "mediaBytes": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "nullable": true
+                },
+                "mediaWidth": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "nullable": true
+                },
+                "mediaHeight": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "nullable": true
+                },
                 "status": {
                   "type": "string",
                   "enum": [
@@ -10226,6 +10448,12 @@
                 "type",
                 "body",
                 "mediaUrl",
+                "mediaDownloadUrl",
+                "mediaMime",
+                "mediaName",
+                "mediaBytes",
+                "mediaWidth",
+                "mediaHeight",
                 "status",
                 "timestamp",
                 "replyToWamid",
@@ -10763,6 +10991,7 @@
               "account_inactive",
               "already_bootstrapped",
               "appointment_not_found",
+              "attachment_too_large",
               "closure_not_found",
               "completion_requires_final_price",
               "code_invalid",
@@ -11546,7 +11775,6 @@
         "type": "object",
         "properties": {
           "body": {
-            "default": "",
             "type": "string",
             "maxLength": 4096
           },
@@ -11554,35 +11782,15 @@
             "type": "string",
             "nullable": true
           },
-          "mediaData": {
-            "type": "object",
-            "properties": {
-              "base64": {
-                "type": "string",
-                "minLength": 1
-              },
-              "filename": {
-                "type": "string",
-                "minLength": 1
-              },
-              "mimeType": {
-                "type": "string",
-                "minLength": 1
-              }
-            },
-            "required": [
-              "base64",
-              "filename",
-              "mimeType"
-            ],
-            "nullable": true
-          },
           "clientId": {
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           }
-        }
+        },
+        "required": [
+          "body"
+        ]
       },
       "SendTemplateDto": {
         "type": "object",
@@ -11924,6 +12132,36 @@
                 "type": "string",
                 "nullable": true
               },
+              "mediaDownloadUrl": {
+                "type": "string",
+                "nullable": true
+              },
+              "mediaMime": {
+                "type": "string",
+                "nullable": true
+              },
+              "mediaName": {
+                "type": "string",
+                "nullable": true
+              },
+              "mediaBytes": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "nullable": true
+              },
+              "mediaWidth": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "nullable": true
+              },
+              "mediaHeight": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "nullable": true
+              },
               "status": {
                 "type": "string",
                 "enum": [
@@ -11981,6 +12219,12 @@
               "type",
               "body",
               "mediaUrl",
+              "mediaDownloadUrl",
+              "mediaMime",
+              "mediaName",
+              "mediaBytes",
+              "mediaWidth",
+              "mediaHeight",
               "status",
               "timestamp",
               "replyToWamid",

@@ -42,6 +42,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-066 | A staff decision on a card gives the conversation back to the bot | `flows/booking-engine/staff` | approved |
 | BC-067 | Live updates, phase 2: a change log written by database triggers, and a WebSocket stream (`/v1/stream`) that sends changes in commit order with a cursor to resume from | schema (`change_log`, triggers, a function), new WebSocket route, dependencies (`@nestjs/websockets`, `@nestjs/platform-ws`, `ws`), rulebook suffix `gateway` | approved |
 | BC-068 | Live updates, phase 3: a staff send may carry the app's `clientId`; the same id again answers with the message already sent instead of sending twice | schema (`messages.clientId`, unique), `SendMessageDto.clientId`, `MessageDto.clientId` | approved |
+| BC-069 | Staff send pictures and files as an upload (any file up to 25 MB, kept in storage); every file's type, name, size and picture size are kept and sent to the app; storage allows the web app's origin; the estimate card links its inspiration pictures | schema (`messages.mediaMime`, `mediaName`, `mediaBytes`, `mediaWidth`, `mediaHeight`), new route `POST /conversations/{id}/attachments`, `SendMessageDto.mediaData` removed, `MessageDto` (media fields, `mediaDownloadUrl`), `BotCardDto.referenceImages`, `BotCardDto.receiptUrl` is a link, bucket CORS | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
 | BC-052 | Live test, several artists: another artist while confirming or waiting for staff, "the earliest you have", artist names spelled another way | new engine, booking request machine | approved |
@@ -618,6 +619,21 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-069: Pictures and files in the chat
+
+**Problem.** Roee asked to send pictures and files from the chat and to see what customers send (2026-12-16; the screenshot showed an empty frame where the customer's picture was). Three things stood in the way. A staff file went as base64 inside the JSON send, and Express takes 100 KB of JSON, so any real photo failed. The web app draws a picture by fetching its signed storage link, which the browser allows only with CORS for the app's origin, and the bucket had none, so every received picture showed the empty frame. And the app knew nothing about a file but its link, so it could not draw a file's name and size or keep a picture's shape before it loaded. He also asked to see the inspiration pictures on the estimate card at full size, to work with them ("שתמונות ההשראה יהיו מוצגות לי ברמה שאני יכול להשתמש בהן חופשי"); the card had only their count.
+
+**Changed.**
+- `POST /v1/conversations/{id}/attachments` (`multipart/form-data`: `file`, optional `caption`, `filename`, `replyToWamid`, `clientId`). The type is read from the file's bytes. JPEG and PNG up to 5 MB go as a picture, MP4 up to 16 MB as a video, anything else (other picture types, bigger files, PDFs, audio files) as a file, up to 25 MB (`attachment_too_large`, 413). The file is stored first (`messages/staff/<uuid>/<name>`) and removed again when WhatsApp refuses the send. `clientId` works as in BC-068. Voice notes are not this route.
+- `SendMessageDto.mediaData` (base64) is removed; `POST /conversations/{id}/messages` sends text only and `body` is required.
+- `messages.mediaMime`, `mediaName`, `mediaBytes`, `mediaWidth`, `mediaHeight` (nullable), set for files customers send and files staff send; the width and height of a JPEG, PNG, GIF or WebP are read from its header with the EXIF rotation applied. Older rows get the name from the key and the type from its extension. All five are on `MessageDto`, with `mediaDownloadUrl`: the same file signed with `Content-Disposition: attachment` and its name, so the browser saves it.
+- On start, with `WEB_ORIGIN` set, the bucket gets a CORS rule allowing `GET`/`HEAD` from that origin (a warning when the store refuses it).
+- `BotCardDto.referenceImages`: the request's inspiration pictures as signed links (full size and download), in order. `BotCardDto.receiptUrl` is now a signed link to the file instead of the API path `/v1/messages/{id}/media`, which the app could not load.
+
+**Touches.** `prisma/schema/conversations.prisma`, migration `message_media_facts`, `platform/storage` (`media-file.rules.ts`, `signedUrl(downloadAs)`, CORS on start), `platform/common` (error `attachment_too_large`, 413 in the problem filter), `domain/conversations` (`mediaColumns`, `messageSchema`, `toMessageDto`), `domain/whatsapp/customer-messenger.service.ts`, `flows/whatsapp-webhook` (inbound files keep their facts), `flows/staff-actions/conversation` (route, DTO, service), `flows/booking-engine/staff` (cards), `openapi.json`, tests.
+
+**Status:** approved (Roee, 2026-12-16: asked for uploading and sending pictures and files in the chat, and for the inspiration pictures at full size).
 
 ## BC-068: Live updates, phase 3 (a send the app can repeat safely)
 
