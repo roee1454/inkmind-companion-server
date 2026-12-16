@@ -313,6 +313,7 @@ export class ConversationsService {
       control: c.control,
       pausedUntil: c.pausedUntil?.toISOString() ?? null,
       botLevelOverride: c.botLevelOverride,
+      language: c.language,
       draftWaiting: drafts.has(c.id),
     }));
   }

@@ -190,5 +190,197 @@
         }
       }
     ]
+  },
+  {
+    "name": "hold_reminder",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nYour slot on {{2}} at {{3}} is still held for you. A few details are still missing to confirm it, and the hold ends in {{4}} hours.\nJust reply here and I'll take it from there 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana",
+              "Thursday 24.12",
+              "10:00",
+              "36"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "hold_expired",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nThe hold on your slot on {{2}} has ended, since the details weren't completed in time.\nIf you'd like a new time, just write here 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana",
+              "Thursday 24.12"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "booking_nudge",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nJust a reminder that you started booking a tattoo appointment.\nWhenever it suits you, reply here and I'll take it from there 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "appointment_reminder_3d",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nLooking forward to your appointment on {{2}} at {{3}} with {{4}}.\n📍 Shoham Market, floor -1. There's plenty of parking at the complex.\nIf anything needs to change, just reply here 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana",
+              "Thursday 24.12",
+              "10:00",
+              "Roee"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "appointment_reminder_1d",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nSee you tomorrow at {{2}} with {{3}}.\n📍 Shoham Market, floor -1. There's plenty of parking at the complex.\nEat and sleep well, and come in comfortable clothes. If anything changed, just reply here 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana",
+              "10:00",
+              "Roee"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "review_request",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nThank you for choosing the studio! If you enjoyed the experience, a short Google review would mean a lot:\n{{2}}\nIt really helps 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana",
+              "https://g.page/r/example/review"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "healing_check_next_session",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nIt's been a while since your session, and the healing should be well along. How does the skin feel?\nWhenever it suits you, reply here and I'll book the next session 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "waitlist_offer",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nA slot opened up on {{2}} at {{3}}, close to what you were waiting for on the waitlist.\nIt's held for you for a short time. Do you want it? Just reply yes or no 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana",
+              "Wednesday 23.12",
+              "14:00"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "waitlist_removed",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nA few freed slots went by without an answer, so I took you off the waitlist.\nIf you still want to book, write to me here anytime 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "waitlist_expired",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nNo slot opened up that matches what you asked for, and the waitlist has ended.\nIf you still want to book, write to me here and I'll find another time 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana"
+            ]
+          ]
+        }
+      }
+    ]
   }
 ]

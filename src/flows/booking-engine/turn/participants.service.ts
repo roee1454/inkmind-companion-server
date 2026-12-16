@@ -3,6 +3,7 @@ import { BookingRequestsService } from '../../../domain/booking-requests/booking
 import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { BotQuestionService } from '../../../domain/conversations/bot-question/bot-question.service.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
+import { TimerScheduler } from '../timers/scheduler.service.js';
 import { mergeDetails } from './request.rules.js';
 import { questionAfter } from './question.rules.js';
 import type { RequestData } from './turn.rules.js';
@@ -14,7 +15,7 @@ const FOR_CUSTOMER = new Set<string>(['choosing_kind', 'choosing_artist', 'colle
 /**
  * B-28 (Roee, 2026-12-16): each person a customer books for has a request of their own, and so an appointment, a
  * health form and a deposit. The requests are taken one after the other: one waiting for its turn is opened here
- * without a question, and asked about once the request before it goes to staff.
+ * without a question or timers, and asked about (with its timers) once the request before it goes to staff.
  */
 @Injectable()
 export class ParticipantRequests {
@@ -22,6 +23,7 @@ export class ParticipantRequests {
     private readonly prisma: PrismaService,
     private readonly requests: BookingRequestsService,
     private readonly questions: BotQuestionService,
+    private readonly timers: TimerScheduler,
   ) {}
 
   /** A request for `participant` that waits its turn. What was said for it (a matching piece: the kind and the details) is kept. */
@@ -69,6 +71,8 @@ export class ParticipantRequests {
       previous: null,
     })!;
     await this.prisma.$transaction((tx) => this.questions.set(tx, input.conversationId, question));
+    // Its turn starts now: the nudge and the abandon timers count from the question, as for a request just opened.
+    await this.timers.afterCommit([{ entity: 'booking_requests', id: next.id, event: 'created', from: next.state, to: next.state, effects: [] }], input.now);
     return { question, participant: next.participant };
   }
 }

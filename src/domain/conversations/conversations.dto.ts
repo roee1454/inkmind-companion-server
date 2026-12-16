@@ -35,6 +35,8 @@ export const conversationSchema = z.object({
   pausedUntil: z.iso.datetime().nullable(),
   /** New engine: this conversation's bot level; null follows the studio (`/settings/customer-bot`). */
   botLevelOverride: z.enum(['off', 'supervised', 'free']).nullable(),
+  /** The language the bot writes to this customer in (B-58). */
+  language: z.enum(['he', 'en']),
   /** B-88: a reply the bot wrote waits for staff to send, edit or discard (`/conversations/{id}/bot-draft`). */
   draftWaiting: z.boolean(),
 });

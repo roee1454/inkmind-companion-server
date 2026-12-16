@@ -112,18 +112,23 @@ export class AppointmentAvailabilityService {
     );
   }
 
+  /**
+   * Whether the slot overlaps the artist's appointments, time blocks and Google Calendar events; with
+   * `appointmentsOnly`, only the studio's appointments (a time staff chose themselves, G4).
+   */
   async overlapsExisting(
     staffId: string,
     date: string,
     timeSlot: string,
     durationHours: number,
+    { appointmentsOnly = false }: { appointmentsOnly?: boolean } = {},
   ): Promise<boolean> {
     const { start, end } = slotToRange(date, timeSlot, durationHours);
     const dayStart = new Date(start);
     dayStart.setHours(0, 0, 0, 0);
     const dayEnd = new Date(start);
     dayEnd.setHours(23, 59, 59, 999);
-    const candidates = await this.dayAppointments(staffId, dayStart, dayEnd);
+    const candidates = await this.dayAppointments(staffId, dayStart, dayEnd, !appointmentsOnly);
 
     const overlapsDb = candidates.some((item) => {
       const itemEnd = new Date(
@@ -131,7 +136,7 @@ export class AppointmentAvailabilityService {
       );
       return start < itemEnd && end > item.startTime;
     });
-    if (overlapsDb) return true;
+    if (overlapsDb || appointmentsOnly) return overlapsDb;
 
     // Personal events in the artist's Google Calendar also block the slot.
     const known = new Set(

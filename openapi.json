@@ -2476,6 +2476,72 @@
         ]
       }
     },
+    "/v1/conversations/{id}/language": {
+      "put": {
+        "operationId": "ConversationControlController_setLanguage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationLanguageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationLanguageDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set the language the bot writes to this customer in (Hebrew or English); a later customer message in the other language changes it again",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
     "/v1/conversations/{id}/messages": {
       "get": {
         "operationId": "ConversationsController_messages",
@@ -8591,6 +8657,13 @@
             ],
             "nullable": true
           },
+          "language": {
+            "type": "string",
+            "enum": [
+              "he",
+              "en"
+            ]
+          },
           "draftWaiting": {
             "type": "boolean"
           }
@@ -8613,7 +8686,39 @@
           "control",
           "pausedUntil",
           "botLevelOverride",
+          "language",
           "draftWaiting"
+        ],
+        "additionalProperties": false
+      },
+      "ConversationLanguageDto": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string",
+            "enum": [
+              "he",
+              "en"
+            ]
+          }
+        },
+        "required": [
+          "language"
+        ]
+      },
+      "ConversationLanguageDto_Output": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string",
+            "enum": [
+              "he",
+              "en"
+            ]
+          }
+        },
+        "required": [
+          "language"
         ],
         "additionalProperties": false
       },

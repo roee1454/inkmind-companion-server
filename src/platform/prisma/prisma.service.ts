@@ -4,6 +4,11 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, type Prisma } from '../../generated/prisma/client.js';
 import type { Env } from '../config/env.schema.js';
 
+/** Connections in the pool: the bot's turns, timers, webhooks and the apps share them. */
+const POOL_MAX = 20;
+/** How long a query waits for a free connection before it fails (pg's default is forever). */
+const POOL_WAIT_MS = 15_000;
+
 /** The client inside `prisma.$transaction(async (tx) => ...)`. */
 export type Tx = Prisma.TransactionClient;
 
@@ -16,6 +21,12 @@ export class PrismaService
     super({
       adapter: new PrismaPg({
         connectionString: config.get('DATABASE_URL', { infer: true }),
+        max: POOL_MAX,
+        // G1: a query that can't get a connection fails after this long instead of waiting forever. A
+        // transaction holds its connection while code in it may read outside it; with every connection held
+        // that way, the waits never ended and every turn hung, with the health check still green.
+        connectionTimeoutMillis: POOL_WAIT_MS,
+        idleTimeoutMillis: 30_000,
       }),
       log: [{ emit: 'event', level: 'query' }],
     });

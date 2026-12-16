@@ -12,7 +12,6 @@ import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { type EngineStep, isWaitlistNotice } from '../booking-engine.rules.js';
 import type { SlotCheck } from '../slots/slot.rules.js';
 import { questionAfter } from '../turn/question.rules.js';
-import { replyLanguage } from '../turn/words.rules.js';
 import { ResponderService } from './responder.service.js';
 import type { TemplateMessage } from './template.rules.js';
 
@@ -86,10 +85,8 @@ export class CustomerTeller {
     });
     const question = (await this.nextSessionQuestion(steps)) ?? asked;
     const turn = { decision: { do: 'external' as const }, steps: [...steps], slot: lost?.check ?? null, question, faqAnswer: null, reading: null };
-    // B-58: in English for a customer who writes English.
-    const said = await this.prisma.message.findMany({ where: { conversationId: conversation.id, direction: 'inbound', body: { not: null } }, orderBy: { createdAt: 'desc' }, take: 5, select: { body: true } });
-    const language = replyLanguage(said.map((m) => m.body!).reverse());
-    const reply = await this.responder.compose(turn, conversation.customer.name || null, { fixedOnly: by === 'timer' && conversation.control !== 'bot', language });
+    // B-58: in the conversation's language, the template too.
+    const reply = await this.responder.compose(turn, conversation.customer.name || null, { fixedOnly: by === 'timer' && conversation.control !== 'bot', language: conversation.language });
     await this.prisma.$transaction((tx) => this.questions.set(tx, conversation.id, question));
     if (!reply.text) return false;
     // B-32: the wording was blocked and the fallback goes out: staff take the conversation and are told.

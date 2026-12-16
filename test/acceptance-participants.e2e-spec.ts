@@ -42,6 +42,9 @@ describe('Acceptance: booking for someone else (e2e)', () => {
     expect(q).toMatchObject({ kind: 'choose_artist', target: { entity: 'booking_request', id: friend!.id } });
     const turn = await t.prisma.botTurn.findFirstOrThrow({ where: { conversationId: c.conversation.id }, orderBy: { createdAt: 'desc' } });
     expect(turn.replyText).toContain('לחברה שלך');
+    // Its turn came: it gets the nudge and abandon timers a request gets when it opens.
+    expect(t.bookingTimers.of('nudge_due').some((j) => j.id === friend!.id)).toBe(true);
+    expect(t.bookingTimers.of('abandon_due').some((j) => j.id === friend!.id)).toBe(true);
 
     // The friend's request now has the conversation's focus.
     await c.says('גם אצל מאיה', { intent: 'choose_artist', artist: 'מאיה' }, { phrased: 'מה הקעקוע שלה?' });

@@ -12,7 +12,9 @@ import { BookingEngineService } from '../booking-engine.service.js';
 import { GUARD_FALLBACK } from '../reply/guard.rules.js';
 import { ResponderService } from '../reply/responder.service.js';
 import { TurnService } from '../turn/turn.service.js';
-import { type Language, replyLanguage } from '../turn/words.rules.js';
+import { toldLanguage } from '../turn/words.rules.js';
+import { ConversationControlService } from '../../../domain/conversations/control/control.service.js';
+import type { BotLanguage } from '../../../generated/prisma/enums.js';
 import { deliveryFor, pendingCustomerText } from './inbound.rules.js';
 import { readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { EngineTranscriber } from './transcriber.service.js';
@@ -51,6 +53,7 @@ export class EngineTurnRunner {
     private readonly gateway: WhatsAppGateway,
     private readonly notifications: NotificationsService,
     private readonly transcriber: EngineTranscriber,
+    private readonly control: ConversationControlService,
   ) {}
 
   /** `pickUp`: given back by staff; with nothing unanswered the open question is asked again (B-30). */
@@ -58,7 +61,7 @@ export class EngineTurnRunner {
     const [conversation, settings] = await Promise.all([
       this.prisma.conversation.findUniqueOrThrow({
         where: { id: conversationId },
-        select: { control: true, botLevelOverride: true, botQuestion: true, customer: { select: { name: true, phone: true } } },
+        select: { control: true, botLevelOverride: true, botQuestion: true, language: true, customer: { select: { name: true, phone: true } } },
       }),
       this.settings.get(),
     ]);
@@ -81,9 +84,11 @@ export class EngineTurnRunner {
     const read = await this.prisma.botTurn.findMany({ where: { conversationId, messageId: { in: recent.map((m) => m.id) } }, select: { messageId: true } });
     const readIds = new Set(read.map((r) => r.messageId));
     const pending = pendingCustomerText(recent, recent.findLast((m) => readIds.has(m.id))?.id ?? null);
-    // B-58: answered in English when the customer writes English.
-    const language = replyLanguage(recent.flatMap((m) => (m.direction === 'inbound' && m.body?.trim() ? [m.body] : [])));
-    if (!pending) return opts.pickUp ? this.pickUp(conversationId, conversation, delivery, language) : { ran: false, reason: 'nothing_to_read' };
+    if (!pending) return opts.pickUp ? this.pickUp(conversationId, conversation, delivery, conversation.language) : { ran: false, reason: 'nothing_to_read' };
+    // B-58: the conversation's language follows the customer's messages (staff can set it too).
+    const told = pending.text ? toldLanguage([pending.text]) : null;
+    if (told && told !== conversation.language) await this.control.setLanguage(conversationId, told, conversation.language);
+    const language = told ?? conversation.language;
     // B-01: only voice notes, and none could be heard: the customer is asked to write, never left unanswered.
     if (!pending.text && !pending.mediaIds.length && pending.unheard) {
       await this.send(conversationId, conversation.customer.phone, VOICE_UNHEARD);
@@ -190,7 +195,7 @@ export class EngineTurnRunner {
     conversationId: string,
     conversation: { botQuestion: unknown; customer: { name: string | null; phone: string } },
     delivery: 'send' | 'draft',
-    language: Language,
+    language: BotLanguage,
   ): Promise<RunOutcome> {
     const question = readBotQuestion(conversation.botQuestion);
     if (!question) return { ran: false, reason: 'nothing_to_read' };

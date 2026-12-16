@@ -64,8 +64,9 @@ export class SlotService {
     return block?.endTime ?? null;
   }
 
-  async check(input: { staffId: string; start: Date; durationMinutes: number; requestId?: string; customerId?: string; now?: Date }): Promise<SlotCheck> {
+  async check(input: SlotInput & { staffId: string }): Promise<SlotCheck> {
     const now = input.now ?? new Date();
+    if (input.staffChosen) return this.checkStaffChosen(input, now);
     const { bookingHorizonDays } = await this.settings.get();
     const rule = slotRuleProblem(input.start, now, bookingHorizonDays);
     if (rule === 'beyond_horizon') {
@@ -92,7 +93,7 @@ export class SlotService {
    * R10: a consultation with any artist. The slot goes to the first artist free at that time; when none is,
    * the alternatives of all artists together, nearest first.
    */
-  async checkAmong(staffIds: string[], input: { start: Date; durationMinutes: number; requestId?: string; customerId?: string; now?: Date }): Promise<SlotCheck & { staffId: string | null }> {
+  async checkAmong(staffIds: string[], input: SlotInput): Promise<SlotCheck & { staffId: string | null }> {
     const checks: SlotCheck[] = [];
     for (const staffId of staffIds) {
       const c = await this.check({ ...input, staffId });
@@ -102,6 +103,19 @@ export class SlotService {
     const first = checks[0] ?? { check: 'invalid' as const, problem: 'artist_unknown' as const, alternatives: [] };
     const all = uniqueSorted(checks.flatMap((c) => c.alternatives));
     return { ...first, ...(checks.some((c) => c.check === 'taken') ? { check: 'taken' as const, problem: 'taken' as const } : {}), alternatives: nearestAlternatives(input.start, all), staffId: null };
+  }
+
+  /**
+   * G4: a time staff offered themselves stands when the customer says yes. They chose it knowing the artist's
+   * hours, time off and calendar, so only a studio appointment or another customer's hold booked on it since
+   * counts as taken (and a time already past).
+   */
+  private async checkStaffChosen(input: SlotInput & { staffId: string }, now: Date): Promise<SlotCheck> {
+    if (input.start <= now) return { check: 'invalid', problem: 'past', alternatives: [] };
+    const time = `${String(input.start.getHours()).padStart(2, '0')}:${String(input.start.getMinutes()).padStart(2, '0')}`;
+    const booked = await this.availability.overlapsExisting(input.staffId, toYmd(input.start), time, input.durationMinutes / 60, { appointmentsOnly: true });
+    if (booked || (await this.softHeld(input, input.start))) return { check: 'taken', problem: 'taken', alternatives: await this.alternatives(input, now) };
+    return { check: 'ok', problem: null, alternatives: [] };
   }
 
   /** The free starts of the named days for any of these artists, each start once. */
@@ -163,6 +177,16 @@ export class SlotService {
     const offers = await this.waitlists.offeredBlocks(input.staffId, dayStart, dayEnd);
     return offers.some((o) => o.customerId !== input.customerId && overlaps(start, input.durationMinutes, o.start, o.durationMinutes ?? 120));
   }
+}
+
+interface SlotInput {
+  start: Date;
+  durationMinutes: number;
+  requestId?: string;
+  customerId?: string;
+  now?: Date;
+  /** Staff offered this time themselves (card `propose_slot`): their choice, not the bot's rules (G4). */
+  staffChosen?: boolean;
 }
 
 export interface DayProblem {

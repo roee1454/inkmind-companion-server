@@ -23,6 +23,8 @@ The four older templates (the two reminders, the review request and the next-ses
 
 Before submitting this file to production, keep production's existing approved text for those four (do not resubmit them), and submit only the three new ones.
 
-**Style.** Every template opens with "היי {{1}} ✨" and ends with 🖤. 📍 is used only on the address line ("שוהם מרקט, קומה מינוס אחת") of the two appointment reminders. No other emoji.
+**English versions (B-58, BC-062).** A conversation has a language (`Conversation.language`, Hebrew or English). The server sends a template under the same name in that language (`language: "en"` in the send call), so each template above also has an English version in `whatsapp-templates.json` (the entries with `"language": "en"`), with the same parameters. The day parameter is an English weekday for an English conversation ("Wednesday 23.12"). Status: drafted 2026-12-16, waiting for Roee's OK, not submitted to any account. Until an English version is approved, a timer message to an English conversation outside the 24 hours fails, and staff are told.
+
+**Style.** Every template opens with "היי {{1}} ✨" ("Hi {{1}} ✨") and ends with 🖤. 📍 is used only on the address line ("שוהם מרקט, קומה מינוס אחת") of the two appointment reminders. No other emoji.
 
 Change a text here first, then submit it again: Meta does not allow editing an approved template's text in place in every case, and production must get the same text.

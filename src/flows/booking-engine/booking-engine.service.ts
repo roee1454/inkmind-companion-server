@@ -408,12 +408,12 @@ export class BookingEngineService {
   }
 
   private async factsFor(tx: Tx, appointmentId: string) {
-    const [a, form, deposit, settings] = await Promise.all([
-      tx.appointment.findUniqueOrThrow({ where: { id: appointmentId } }),
-      this.forms.forAppointment(appointmentId, tx),
-      this.deposits.forAppointment(appointmentId, tx),
-      this.settings.get(),
-    ]);
+    // One after another: a transaction is one connection, and pg queues (and warns about) queries sent on it at
+    // once, the warning seen right before the live test hang (G1).
+    const a = await tx.appointment.findUniqueOrThrow({ where: { id: appointmentId } });
+    const form = await this.forms.forAppointment(appointmentId, tx);
+    const deposit = await this.deposits.forAppointment(appointmentId, tx);
+    const settings = await this.settings.get();
     return appointmentFacts({
       healthForm: form?.state ?? null,
       deposit: deposit?.state ?? null,

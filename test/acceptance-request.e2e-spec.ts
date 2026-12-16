@@ -664,7 +664,19 @@ describe('Acceptance: general and booking request (e2e)', () => {
       expect(await t.prisma.appointment.count({ where: { customerId: c.customer.id } })).toBe(0);
     });
 
-    it.todo('R42: two customers confirm the same slot at the same moment: the first gets it');
+    it('R42: two customers confirm the same slot at the same moment: one gets it, the other is offered other times', async () => {
+      await t.app.get(SettingsService).update({ staffApprovalBeforeHold: false });
+      const slot = tenDaysAt(12);
+      const a = await atChoosingSlot();
+      const b = await atChoosingSlot();
+      // Both proposed before either held it: neither saw the other's choice.
+      await a.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await b.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await Promise.all([a.says('כן'), b.says('כן')]);
+      const states = [(await a.request())!.state, (await b.request())!.state].sort();
+      expect(states).toEqual(['approved', 'choosing_slot']);
+      expect(await t.prisma.appointment.count({ where: { startTime: slot.start, status: { in: ['pending', 'confirmed'] } } })).toBe(1);
+    });
     describe('staff answer a slot waiting for approval', () => {
       const waiting = async (hour = 10) => {
         const c = await atChoosingSlot();
@@ -693,6 +705,37 @@ describe('Acceptance: general and booking request (e2e)', () => {
         expect((await c.request())!.proposedStart!.getTime()).toBe(other.start.getTime());
         expect((await c.question())!.kind).toBe('confirm_slot');
         expect(lastSent()).toContain('14:00');
+      });
+
+      it('G4: the customer says yes to the time staff offered: it is held, not refused as taken', async () => {
+        const { c, r } = await waiting();
+        const other = tenDaysAt(14);
+        await card(r.id, { action: 'propose_slot', start: other.start.toISOString() });
+        await c.says('כן');
+        const after = (await c.request())!;
+        expect(after.state).toBe('approved');
+        const appt = await t.prisma.appointment.findUniqueOrThrow({ where: { id: after.appointmentId! } });
+        expect(appt.startTime.getTime()).toBe(other.start.getTime());
+      });
+
+      it('G4: a time staff offer outside the artist hours stands when the customer says yes', async () => {
+        const { c, r } = await waiting(10);
+        const late = tenDaysAt(21);
+        await card(r.id, { action: 'propose_slot', start: late.start.toISOString() });
+        await c.says('כן');
+        const after = (await c.request())!;
+        expect(after.state).toBe('approved');
+        expect((await t.prisma.appointment.findUniqueOrThrow({ where: { id: after.appointmentId! } })).startTime.getTime()).toBe(late.start.getTime());
+      });
+
+      it('G4: a time staff offered that was booked for someone else meanwhile is taken', async () => {
+        const { c, r } = await waiting(10);
+        const other = tenDaysAt(14);
+        await card(r.id, { action: 'propose_slot', start: other.start.toISOString() });
+        const someone = await makeCustomer(t, { name: 'יעל' });
+        await makeAppointment(t, someone.id, { staffId: owner.staff.id, startTime: other.start, durationMinutes: 120, status: 'confirmed' });
+        await c.says('כן');
+        expect((await c.request())!.state).toBe('choosing_slot');
       });
 
       it('R47: staff book someone else on the slot: apology, nearby slots, and the waitlist offered', async () => {

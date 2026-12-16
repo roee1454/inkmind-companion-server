@@ -57,6 +57,12 @@ enum MediaCategory {
   verification
 }
 
+/// The languages the bot speaks (B-58, Roee 2026-12-16); any other language goes to staff.
+enum BotLanguage {
+  he
+  en
+}
+
 model Conversation {
   id                      String              @id @default(cuid(2))
   /// One conversation per customer (unique, as in PocketBase).
@@ -79,6 +85,8 @@ model Conversation {
   pausedUntil             DateTime?           @db.Timestamptz
   /// Null follows `Settings.botLevel`.
   botLevelOverride        BotLevel?
+  /// The language the bot writes to this customer in (B-58): set from the customer's messages, or by staff. Templates go out in it too.
+  language                BotLanguage         @default(he)
   /// What the bot asked last and the numbered options it offered, so a reply such as "2" or "כן" reads against them; see `bot-question/bot-question.rules.ts`. Null when the bot asked nothing.
   botQuestion             Json?
   createdAt               DateTime            @default(now()) @db.Timestamptz

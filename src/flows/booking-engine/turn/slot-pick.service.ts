@@ -41,6 +41,12 @@ export class SlotPick {
     private readonly waitlistTurns: WaitlistTurns,
   ) {}
 
+  /** The time on the request is the one staff offered on the approval card (G4). */
+  private async staffProposed(id: string): Promise<boolean> {
+    const last = await this.prisma.stateTransition.findFirst({ where: { entity: 'booking_requests', entityId: id, outcome: 'APPLIED' }, orderBy: { createdAt: 'desc' }, select: { event: true } });
+    return last?.event === 'staff_proposed_slot';
+  }
+
   async beforeRun(decision: TurnDecision, openRequestId: string | null, ctx: SlotCtx): Promise<CheckedSlot | null> {
     if (decision.do === 'waitlist_event' && decision.event === 'accepted') return this.waitlistTurns.checkOffer(decision.id, ctx.customerId, ctx.now);
     const id = decision.do === 'check_slot' || decision.do === 'request_event' ? decision.id : openRequestId;
@@ -50,12 +56,12 @@ export class SlotPick {
     const staffIds = request?.staffId ? [request.staffId] : request?.anyArtist ? ctx.artists.map((a) => a.id) : [];
     if (!request || !staffIds.length) return null;
     const base = { durationMinutes: slotMinutes(request.estimate), requestId: id, customerId: ctx.customerId, now: ctx.now };
-    const check = async (start: Date) => {
-      const { staffId, ...c } = await this.slots.checkAmong(staffIds, { ...base, start });
+    const check = async (start: Date, staffChosen = false) => {
+      const { staffId, ...c } = await this.slots.checkAmong(staffIds, { ...base, start, staffChosen });
       return { start, check: c, ...(staffId && !request.staffId ? { staffId } : {}) };
     };
 
-    if (decision.do === 'request_event' && decision.event === 'slot_confirmed' && request.proposedStart) return check(request.proposedStart);
+    if (decision.do === 'request_event' && decision.event === 'slot_confirmed' && request.proposedStart) return check(request.proposedStart, await this.staffProposed(id));
 
     const said = decision.do === 'check_slot' ? decision.text : decision.do === 'request_event' ? (decision.slotText ?? null) : null;
     const reference = said ? await this.reference(request) : null;

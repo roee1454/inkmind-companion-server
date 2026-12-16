@@ -35,6 +35,8 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-059 | Details said with the artist are kept; a decision card carries its conversation and its notice opens it (B-27) | engine turn rules, bot cards, `openapi.json` | approved |
 | BC-060 | A request, an appointment and a health form for each person the customer books for (B-28) | schema, engine, `openapi.json` | approved |
 | BC-061 | The bot answers in English a customer who writes English; other languages still go to staff (B-58) | new engine (language rule, responder, interpreter prompt) | approved |
+| BC-062 | A language per conversation, set by the customer's messages or by staff; templates sent in it | schema (`conversations.language`), route `PUT /conversations/{id}/language`, `ConversationDto.language`, `openapi.json` | approved |
+| BC-063 | A time staff offer stands on yes (G4); bounded pool waits and no parallel queries in a transaction (G1); a queued person's request gets its timers when its turn comes | new engine, `platform/prisma` | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
 | BC-052 | Live test, several artists: another artist while confirming or waiting for staff, "the earliest you have", artist names spelled another way | new engine, booking request machine | approved |
@@ -611,6 +613,33 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-063: Staff-offered times, the connection hang, and a queued person's timers
+
+**Problem.** Roee saw that a time the bot or staff offered looked refused once the customer said yes (G4 in the live test of 2026-12-14): the yes ran the bot's slot rules again (the artist's hours, time blocks, the Google Calendar, the length of the estimate), so a time staff had chosen outside them was called taken. In the same test every turn hung from one moment on (G1), right after pg warned that a query was sent on a client already running one. A request queued for someone the customer books for (BC-060) got no nudge or abandon timer until the customer answered it.
+
+**Changed.**
+- A yes to a time staff offered on the approval card (`staff_proposed_slot`) checks only that it is not past and not booked meanwhile (a studio appointment or another customer's hold); the hours, blocks and calendar are staff's call (`SlotService.checkStaffChosen`, `AvailabilityService.overlapsExisting` with `appointmentsOnly`).
+- The engine's appointment facts read one query after another inside the transaction (a transaction is one connection). The pool has 20 connections, and a query waits at most 15 seconds for one instead of forever, so a starved pool fails a turn (fallback and staff) instead of hanging every turn.
+- R42 is covered by a test: two customers who say yes to the same slot at once get one hold; the second is offered other times (the advisory lock in `claimSlot`, B-14).
+- When the bot moves on to a queued person's request, that request gets its nudge and abandon timers, as a request just opened.
+
+**Touches.** `flows/booking-engine/slots/slot.service.ts`, `turn/slot-pick.service.ts`, `turn/participants.service.ts`, `booking-engine.service.ts`, `domain/appointments/availability/availability.service.ts`, `platform/prisma/prisma.service.ts`, acceptance tests (G4, R42, participants). No schema or route change.
+
+**Status:** approved (Roee, 2026-12-16: "תבדוק את זה", "תטפל").
+
+## BC-062: A language per conversation, and English templates (B-58)
+
+**Problem.** BC-061 chose the reply language from the last few customer messages, so a timer message days later, or a template outside the 24 hours, could not know it, and staff could not set it. Roee asked for one language parameter per conversation, which also tells the bot which templates to send.
+
+**Changed.**
+- `conversations.language` (`BotLanguage`: `he`, `en`; NOT NULL, default `he`). The bot's turn writes it when the customer's message tells a language (Hebrew letters, or an English sentence); a short "ok" keeps it. Staff set it with `PUT /v1/conversations/{id}/language {language}`; `ConversationDto.language`. `ConversationControlService.setLanguage` is its only writer.
+- Turns, timer messages and card decisions answer in the conversation's language. A template goes out under the same name in that language (`TemplateMessage.language`, the send call's `language.code`), with English weekdays in its parameters.
+- The ten templates have English drafts in `docs/runbooks/whatsapp-templates.json`. They need Roee's OK and Meta's approval; until then an English template fails and staff are told, as for any template that fails.
+
+**Touches.** `prisma/schema/conversations.prisma` and migration `conversation_language`, `domain/conversations` (control service, controller, dto, conversations dto and service), `domain/whatsapp/customer-messenger.service.ts`, `flows/booking-engine` (runner, teller, responder, template rules, words rules), `docs/runbooks/whatsapp-templates.*`, `openapi.json`, acceptance tests. The app shows and changes it in the conversation menu.
+
+**Status:** approved (Roee, 2026-12-16: "להגדיר פרמטר כללי כזה לכל thread של שפה").
 
 ## BC-061: The bot speaks English too (B-58)
 

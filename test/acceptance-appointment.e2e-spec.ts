@@ -272,6 +272,36 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(stored.body).toContain('תזכורת: נתראה');
     });
 
+    it('B-58: an English conversation gets the reminder in English, and the English template after 24 hours', async () => {
+      await t.app.get(SettingsService).update({ depositConsultation: null });
+      const c = await customer(t);
+      await t.prisma.customer.update({ where: { id: c.customer.id }, data: { healthDeclarationSigned: true, healthDeclarationDate: new Date() } });
+      const d = inDays(10);
+      const words = `${dm(d)} בשעה 10:00`;
+      await c.says('Hi, I would like to book a consultation please', { intent: 'book', kind: 'consultation' }, { phrased: 'מתאים לך הסגנון שלו?', translated: 'Does his style suit you?', keepArtistStep: true });
+      await c.says('yes', null, { phrased: 'מתי נוח לך?', translated: 'When suits you?' });
+      expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).language).toBe('en');
+      await c.says(`${dm(d)} at 10:00`, { intent: 'propose_slot', slotText: words }, { translated: `Wednesday ${dm(d)} at 10:00, does that work?` });
+      await c.says('yes', null, { translated: `Booked for ${dm(d)} at 10:00` });
+      await t.prisma.conversation.update({ where: { id: c.conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() - 3_600_000) } });
+      const reminders = t.bookingTimers.of('reminder_due');
+      t.models.translations.push(`Reminder: see you on ${dm(d)} at 10:00`);
+      await fire(reminders[0]!);
+      expect(t.whatsapp.sentTemplates).toMatchObject([{ templateName: 'appointment_reminder_3d', languageCode: 'en' }]);
+      const stored = await t.prisma.message.findFirstOrThrow({ where: { conversationId: c.conversation.id, type: 'template' } });
+      expect(stored.body).toContain('Reminder: see you');
+    });
+
+    it('B-58: staff set the conversation to English: the bot answers in English', async () => {
+      const c = await customer(t);
+      const { body } = await t.http().put(`/v1/conversations/${c.conversation.id}/language`).set(bearer(owner)).send({ language: 'en' }).expect(200);
+      expect(body).toEqual({ language: 'en' });
+      const { reply } = await c.says('ok', { intent: 'thanks' }, { phrased: 'בכיף', translated: 'Anytime 🖤' });
+      expect(reply).toBe('Anytime 🖤');
+      const list = await t.http().get('/v1/conversations').set(bearer(owner)).expect(200);
+      expect(JSON.stringify(list.body)).toContain('"language":"en"');
+    });
+
     it('A4 after 24 hours with no template approved: staff are told the message did not go out', async () => {
       const { conversation } = await held();
       await t.prisma.conversation.update({ where: { id: conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() - 3_600_000) } });

@@ -3,7 +3,7 @@ import type { BotQuestion } from '../../../domain/conversations/bot-question/bot
 import { quickAnswer } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { type Interpretation, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
 import { decideTurn, type Focus, pickFocus, type TurnInput } from './turn.rules.js';
-import { artistInText, languageOf, replyLanguage } from './words.rules.js';
+import { artistInText, languageOf, toldLanguage } from './words.rules.js';
 
 const read = (r: Partial<Interpretation>): Interpretation => ({ ...NOT_UNDERSTOOD, confidence: 'high', ...r });
 const askedAt = '2026-12-14T10:00:00.000Z';
@@ -110,11 +110,11 @@ describe('decideTurn: safety from the live test (BC-051)', () => {
     expect(languageOf('ok')).toBeNull();
     expect(languageOf('ok perfect thanks')).toBeNull();
   });
-  it('answers in the language of the latest message that tells (B-58)', () => {
-    expect(replyLanguage(['Hi, I would like to book a tattoo', 'ok thanks'])).toBe('en');
-    expect(replyLanguage(['Hi, I would like to book a tattoo', 'סבבה תודה'])).toBe('he');
-    expect(replyLanguage(['ok'])).toBe('he');
-    expect(replyLanguage(['Здравствуйте, хочу татуировку'])).toBe('he');
+  it('the language the latest message that tells, else nothing (B-58)', () => {
+    expect(toldLanguage(['Hi, I would like to book a tattoo', 'ok thanks'])).toBe('en');
+    expect(toldLanguage(['Hi, I would like to book a tattoo', 'סבבה תודה'])).toBe('he');
+    expect(toldLanguage(['ok'])).toBeNull();
+    expect(toldLanguage(['Здравствуйте, хочу татуировку'])).toBeNull();
   });
 });
 

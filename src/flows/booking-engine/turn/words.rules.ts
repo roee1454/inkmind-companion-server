@@ -38,16 +38,16 @@ export function languageOf(text: string): Language | 'other' | null {
 }
 
 /**
- * The language to answer in: the one of the customer's latest message that tells, so "ok thanks" in an English
- * conversation is answered in English. Hebrew when nothing tells, and for a language the bot doesn't speak
- * (staff answer those; D9).
+ * The language the customer's latest messages tell, so "ok thanks" in an English conversation tells nothing and
+ * the conversation's language stands. Null when nothing tells, and for a language the bot doesn't speak (staff
+ * answer those; D9).
  */
-export function replyLanguage(customerTexts: readonly string[]): Language {
+export function toldLanguage(customerTexts: readonly string[]): Language | null {
   for (let i = customerTexts.length - 1; i >= 0; i--) {
     const language = languageOf(customerTexts[i]!);
-    if (language) return language === 'en' ? 'en' : 'he';
+    if (language) return language === 'other' ? null : language;
   }
-  return 'he';
+  return null;
 }
 
 const WEEKDAY_WORDS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];

@@ -32,7 +32,7 @@ const MISSING_LABEL = { description: 'תיאור', placement: 'מיקום בגו
 const KIND_WORD = { consultation: 'פגישת ייעוץ', session: 'קעקוע', touch_up: 'תיקון' } as const;
 
 type ComposeTurn = Pick<TurnResult, 'decision' | 'steps' | 'slot' | 'question' | 'faqAnswer' | 'reading' | 'slotNote' | 'movedOnTo'>;
-type ComposeOptions = { fixedOnly?: boolean; firstReply?: boolean; previous?: string | null; conversationId?: string; history?: readonly PhraserTurn[]; pickUp?: boolean };
+type ComposeOptions = { fixedOnly?: boolean; firstReply?: boolean; previous?: string | null; conversationId?: string; history?: readonly PhraserTurn[]; pickUp?: boolean; language?: Language };
 
 export interface ComposedReply {
   /** The message to the customer, or null when the turn has nothing to say. */
@@ -73,7 +73,7 @@ export class ResponderService {
    * who writes English (B-58). English that lost a date, an hour, a price or a link is not sent: the customer gets
    * the fixed English line and staff answer.
    */
-  async compose(turn: ComposeTurn, customerName: string | null, opts: ComposeOptions & { language?: Language } = {}): Promise<ComposedReply> {
+  async compose(turn: ComposeTurn, customerName: string | null, opts: ComposeOptions = {}): Promise<ComposedReply> {
     const reply = await this.composeHebrew(turn, customerName, opts);
     if (opts.language !== 'en' || !reply.text) return reply;
     const english = await this.translate(reply.text);
@@ -106,7 +106,7 @@ export class ResponderService {
     const appointment = await this.turnAppointment(turn, settings);
     const review = await this.reviewFacts(turn, settings);
     const waitlist = await this.waitlistFacts(turn);
-    const template = templateFor(new Set(turn.steps.flatMap((s) => s.effects)), appointment, customerName, new Date(), review, waitlist);
+    const template = templateFor(new Set(turn.steps.flatMap((s) => s.effects)), appointment, customerName, new Date(), review, waitlist, opts.language ?? 'he');
     const withTemplate = template ? { template } : {};
     const request = await this.requestFacts(turn, settings);
     const reading = turn.reading;

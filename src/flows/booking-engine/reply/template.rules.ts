@@ -3,7 +3,7 @@ import { slotVars } from './text.rules.js';
 // Outside WhatsApp's 24-hour window only an approved Meta template reaches the customer (Roee,
 // 2026-12-14: utility templates for the engine's timer messages). The two appointment reminders reuse
 // the templates the lifecycle reminders already send; the others are new and need Meta approval
-// (the waitlist three are drafts in docs/runbooks/whatsapp-templates.md, not yet submitted).
+// (texts in docs/runbooks/whatsapp-templates.md). Each one also has an English version under the same name (B-58).
 
 export const ENGINE_TEMPLATES = {
   /** {{1}} name, {{2}} day and date, {{3}} time, {{4}} artist. */
@@ -31,7 +31,11 @@ export const ENGINE_TEMPLATES = {
 export interface TemplateMessage {
   name: string;
   params: string[];
+  /** The template's language on Meta: the same name is approved once in Hebrew and once in English (B-58). */
+  language: 'he' | 'en';
 }
+
+const ENGLISH_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const DAY = 24 * 3_600_000;
 
@@ -43,12 +47,31 @@ export function templateFor(
   now: Date,
   review?: { googleReviewLink: string | null } | null,
   waitlist?: { start: Date | null } | null,
+  language: 'he' | 'en' = 'he',
 ): TemplateMessage | null {
-  const name = customerName || 'לך';
+  const found = pick(effects, appointment, customerName, now, review, waitlist, language);
+  return found && { ...found, language };
+}
+
+function pick(
+  effects: ReadonlySet<string>,
+  appointment: { start: Date; artistName: string | null; hoursLeft: number | null } | null,
+  customerName: string | null,
+  now: Date,
+  review: { googleReviewLink: string | null } | null | undefined,
+  waitlist: { start: Date | null } | null | undefined,
+  language: 'he' | 'en',
+): Omit<TemplateMessage, 'language'> | null {
+  const en = language === 'en';
+  const name = customerName || (en ? 'there' : 'לך');
+  const vars = (start: Date) => {
+    const v = slotVars(start);
+    return en ? { ...v, weekday: ENGLISH_DAYS[start.getDay()]! } : v;
+  };
   if (appointment) {
-    const v = slotVars(appointment.start);
+    const v = vars(appointment.start);
     const day = `${v.weekday} ${v.date}`;
-    const artist = appointment.artistName || 'הסטודיו';
+    const artist = appointment.artistName || (en ? 'the studio' : 'הסטודיו');
     if (effects.has('send_reminder'))
       return appointment.start.getTime() - now.getTime() > 2 * DAY
         ? { name: ENGINE_TEMPLATES.reminder3d, params: [name, day, v.time, artist] }
@@ -57,7 +80,7 @@ export function templateFor(
     if (effects.has('send_hold_reminder')) return { name: ENGINE_TEMPLATES.holdReminder, params: [name, day, v.time, String(appointment.hoursLeft ?? '')] };
   }
   if (effects.has('send_offer') && waitlist?.start) {
-    const v = slotVars(waitlist.start);
+    const v = vars(waitlist.start);
     return { name: ENGINE_TEMPLATES.waitlistOffer, params: [name, `${v.weekday} ${v.date}`, v.time] };
   }
   if (effects.has('send_removed')) return { name: ENGINE_TEMPLATES.waitlistRemoved, params: [name] };
