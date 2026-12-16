@@ -65,7 +65,6 @@ describe('Lifecycle (e2e)', () => {
       startTime: hoursFromNow(-24 * 5),
     });
     await makeConversation(t, customer.id, {
-      state: 'WANTS_TO_BOOK',
       status: 'bot_active',
       activeProjectId: project.id,
     });
@@ -106,7 +105,6 @@ describe('Lifecycle (e2e)', () => {
         stageChangedAt: new Date(),
       });
       const conv = await makeConversation(t, customer.id, {
-        state: 'COLLECTING_INFO',
         status: 'bot_active',
         activeProjectId: project.id,
         lastMessageAt: new Date(),

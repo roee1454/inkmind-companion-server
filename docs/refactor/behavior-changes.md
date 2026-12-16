@@ -606,6 +606,22 @@ await this.tokens.revokeAllForStaff(id);
 
 **Status:** approved (owner, 2026-12-13).
 
+## BC-056: The remaining test-round bugs, and the old state machine deleted
+
+**Problem.** After BC-055 about thirty bugs of the test round (Roee's sheet, tab "באגים") were still open, and the old bot's leftovers stayed for the app: `Conversation.state` with its advance, reconciler and drift code, the old staff routes that moved it, `Settings.botEngine` and the old AI settings (`aiEnabled`, model, temperature, tokens, system instructions).
+
+**Changed.**
+- Bugs: an artist named before the kind is kept (B-09, B-10); an artist who declined an estimate is not offered again (B-22); the waitlist window follows the hours the customer said, the place in line counts only entries that overlap, and an offer that can't reach the customer starts its timer at once (B-34, B-70, B-71); the estimate is a fixed text with range, session length and sessions, before the phrased question (B-72); after an answer with nothing open the bot offers to book (B-77); handoff reasons `complaint` and `foreign_language` (B-82); the staff reminder waits for a customer left unanswered, not for any message (B-87); the seeded FAQ answers in the bot's voice (B-93, migration rewrites only untouched rows); the simulated health form signs the customer (B-96); a customer can insist on an estimate without the size (B-44); a form filled by the person being tattooed gets the link again (B-74); the inbox shows a waiting draft (`ConversationDto.draftWaiting`, B-88).
+- Three WhatsApp templates are drafted for waitlist messages outside 24 hours (`waitlist_offer`, `waitlist_removed`, `waitlist_expired`, in `docs/runbooks/whatsapp-templates.*`); not submitted to Meta yet.
+- Deleted: `domain/conversations/state`, `conversation-facts.loader`, `TurnRegistry`, `/settings/ai`, `POST /appointments/{id}/price-quote` and `confirm-slot`, and the conversation routes `reset-bot`, `active-appointment`, `deposit/confirm`, `receipt/reject`, `booking/confirm`, `cancellation/confirm`, `health-declaration/confirm` and `/resend`. Staff use the decision cards, the drafts and the appointment (`PATCH /appointments/{id}` with prices, `status`, `depositPaid`). `resume-bot` takes no instruction. `ConversationDto.state` and `CustomerBotSettingsDto.botEngine` are gone.
+- Whether the bot answers at all is `botLevel` (`off` gives a new conversation to staff), replacing `aiEnabled`.
+- A customer's file is labelled a receipt by a document or a receipt caption; the engine decides on its own whether it is a deposit proof.
+- Error codes removed: `appointment_already_confirmed`, `health_declaration_url_missing`, `invalid_state_transition`, `no_active_appointment`, `price_range_required`, `quote_slot_unavailable`.
+
+**Touches.** `flows/booking-engine`, `flows/staff-actions`, `flows/whatsapp-webhook`, `domain/conversations`, `domain/appointments`, `domain/settings` (customer-bot, ai deleted), `prisma` (migrations `drop_legacy_bot_state`, `faq_seed_voice`), `openapi.json`, tests, `scripts/dev-flow`. The app drops its state panels, old actions and the smart-assistant screen in the same change (app branch `claude/project-thread-heo444`).
+
+**Status:** approved (Roee, 2026-12-16: "בוא נעבור על השלושים באגים נכניס אותם / תמחק את הלוגיקה הישנה").
+
 ## BC-055: New prompts, the test-round fixes, and the old bot deleted
 
 **Problem.** The research of 2026-12-15 (project files `bot/prompt-engine-research-2026-12-15/`) found the new engine's model layer the weakest part: a short interpreter prompt that saw only the last bot message, a phraser prompt without the old bot's voice, a guard that compared words and so blocked the customer's own numbers, and code that read Hebrew before the model. The test round of the same day (Roee's sheet, tab "באגים", B-01..B-96) listed four P0s and many P1s. The old bot (`flows/bot`) no longer ran on dev but still interfered: the webhook's routing flipped a staff takeover back to the bot after a day, a needs-staff gate kept the engine silent, and old lifecycle jobs, the old health-declaration flow and leftovers of the old model code stayed in.

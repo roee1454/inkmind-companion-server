@@ -39,12 +39,6 @@ describe('Settings (e2e)', () => {
         logoUrl: null,
         onboardingCompleted: false,
       });
-      expect((await get('ai').expect(200)).body).toEqual({
-        aiEnabled: false,
-        temperature: 0.4,
-        maxTokens: null,
-        systemInstructions: null,
-      });
       expect((await get('policy').expect(200)).body).toMatchObject({
         cancellationCutoffHours: 48,
         healthDeclarationValidityMonths: 6,
@@ -82,7 +76,7 @@ describe('Settings (e2e)', () => {
         email: 'noa@studio.test',
       });
       await get('studio', artist).expect(200);
-      for (const path of ['studio', 'ai', 'policy', 'project-policy']) {
+      for (const path of ['studio', 'policy', 'project-policy']) {
         await patch(path, {}, artist).expect(403);
       }
       await t
@@ -183,41 +177,6 @@ describe('Settings (e2e)', () => {
         ).body.code,
       ).toBe('file_required');
       expect(t.storage.objects.size).toBe(0);
-    });
-  });
-
-  describe('AI settings', () => {
-    it('changes only the fields sent and can clear the token limit', async () => {
-      await patch('ai', {
-        temperature: 0.9,
-        maxTokens: 1500,
-        systemInstructions: '  לא קובעים מתחת לגיל 18.  ',
-      }).expect(200);
-      const second = await patch('ai', { maxTokens: null }).expect(200);
-      expect(second.body).toEqual({
-        aiEnabled: false,
-        temperature: 0.9,
-        maxTokens: null,
-        systemInstructions: 'לא קובעים מתחת לגיל 18.',
-      });
-    });
-
-    it('validates ranges', async () => {
-      await patch('ai', { temperature: 3 }).expect(400);
-      await patch('ai', { maxTokens: 0 }).expect(400);
-    });
-
-    it('tells the team when the bot is switched, once per real change', async () => {
-      await patch('ai', { aiEnabled: true }).expect(200);
-      await patch('ai', { aiEnabled: true }).expect(200);
-      await patch('ai', { aiEnabled: false }).expect(200);
-      const notes = await t.prisma.notification.findMany({
-        orderBy: { createdAt: 'asc' },
-      });
-      expect(notes.map((n) => [n.title, n.type, n.kind])).toEqual([
-        ['סוכן ה-AI הופעל', 'info', 'system'],
-        ['סוכן ה-AI הושבת', 'warning', 'system'],
-      ]);
     });
   });
 

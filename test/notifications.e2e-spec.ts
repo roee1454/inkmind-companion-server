@@ -242,7 +242,7 @@ describe('Notifications and devices (e2e)', () => {
         title: 'סוכן ה-AI הופעל',
         message: 'הבוט חזר',
         type: 'info',
-        link: '/settings/ai',
+        link: '/settings/customer-bot',
       });
       await settle();
       expect(t.webPush.sent.map((s) => s.target.endpoint).sort()).toEqual([
@@ -252,7 +252,7 @@ describe('Notifications and devices (e2e)', () => {
       expect(t.webPush.sent[0]!.payload).toEqual({
         title: 'סוכן ה-AI הופעל',
         body: 'הבוט חזר',
-        url: '/settings/ai',
+        url: '/settings/customer-bot',
       });
     });
 

@@ -83,7 +83,7 @@ export class SimulationService {
       conversation: conversation && {
         id: conversation.id,
         status: conversation.status,
-        state: conversation.state,
+        control: conversation.control,
         staffCallReason: conversation.staffCallReason,
         botTurnPhase: conversation.botTurnPhase,
       },
@@ -151,7 +151,7 @@ export class SimulationService {
       conversation: conversation && {
         id: conversation.id,
         status: conversation.status,
-        state: conversation.state,
+        control: conversation.control,
         staffCallReason: conversation.staffCallReason,
         botTurnPhase: conversation.botTurnPhase,
       },

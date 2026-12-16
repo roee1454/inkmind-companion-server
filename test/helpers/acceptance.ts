@@ -14,7 +14,7 @@ export type Reading = Partial<Interpretation>;
 export async function engineStudio(t: TestApp, settings: Record<string, unknown> = {}): Promise<SessionBody> {
   const owner = await bootstrapOwner(t);
   await t.prisma.staff.update({ where: { id: owner.staff.id }, data: { name: 'רואי', workHours: openAllWeek() } });
-  await t.app.get(SettingsService).update({ studioName: 'Inkmind', aiEnabled: true, botLevel: 'free', ...settings });
+  await t.app.get(SettingsService).update({ studioName: 'Inkmind', botLevel: 'free', ...settings });
   return owner;
 }
 

@@ -8,11 +8,6 @@ export const ERRORS = {
   access_token_not_found: { status: 404, message: 'הטוקן לא נמצא.' },
   account_inactive: { status: 401, message: 'החשבון אינו פעיל.' },
   already_bootstrapped: { status: 409, message: 'כבר קיים חשבון מנהל.' },
-  appointment_already_confirmed: {
-    status: 409,
-    message:
-      'התור כבר אושר ונסגר ביומן. לא ניתן לשלוח הצעת מחיר ראשונית לתור סגור.',
-  },
   appointment_not_found: { status: 404, message: 'התור לא נמצא.' },
   closure_not_found: { status: 404, message: 'יום הסגירה לא נמצא.' },
   completion_requires_final_price: {
@@ -70,11 +65,6 @@ export const ERRORS = {
     status: 503,
     message: 'חיבור יומן גוגל עדיין לא הוגדר בשרת.',
   },
-  health_declaration_url_missing: {
-    status: 409,
-    message:
-      'טרם הוגדר קישור לטופס הצהרת בריאות בהגדרות הסטודיו (הגדרות מדיניות ותפעול).',
-  },
   hebcal_unavailable: {
     status: 502,
     message: 'שירות החגים אינו זמין כרגע. נסו שוב מאוחר יותר.',
@@ -82,11 +72,6 @@ export const ERRORS = {
   holiday_not_found: { status: 404, message: 'החג לא נמצא.' },
   invalid_cursor: { status: 400, message: 'מצביע העמוד אינו תקין.' },
   invalid_phone: { status: 400, message: 'מספר טלפון לא תקין.' },
-  invalid_state_transition: {
-    status: 409,
-    message:
-      'השיחה עם הלקוח נמצאת בשלב שלא מאפשר לשלוח הצעת מחיר. ההודעה לא נשלחה. בדקו את השיחה (אפשר לאפס את שיחת הבוט) ונסו שוב.',
-  },
   invalid_webhook_secret: {
     status: 401,
     message: 'Unauthorized: Invalid or missing webhook secret',
@@ -110,10 +95,6 @@ export const ERRORS = {
   },
   media_not_found: { status: 404, message: 'לא נמצא קובץ להודעה.' },
   message_not_found: { status: 404, message: 'ההודעה לא נמצאה.' },
-  no_active_appointment: {
-    status: 404,
-    message: 'לא נמצא תור פעיל ללקוח הזה לאישור תשלום.',
-  },
   notification_not_found: { status: 404, message: 'ההתראה לא נמצאה.' },
   onboarding_incomplete: {
     status: 409,
@@ -122,10 +103,6 @@ export const ERRORS = {
   phone_taken: {
     status: 409,
     message: 'מספר טלפון כבר קיים במערכת (חייב להיות ייחודי).',
-  },
-  price_range_required: {
-    status: 400,
-    message: 'יש להזין טווח מחירים תקין (גבוה מ-0) עבור תור לקעקוע.',
   },
   project_already_completed: { status: 409, message: 'הפרויקט כבר הושלם.' },
   project_already_lost: { status: 409, message: 'הפרויקט כבר מסומן כאבוד.' },
@@ -151,7 +128,6 @@ export const ERRORS = {
     status: 400,
     message: 'המחיר המינימלי גבוה מהמקסימלי.',
   },
-  quote_slot_unavailable: { status: 409, message: 'המשבצת החדשה אינה זמינה.' },
   refresh_token_required: {
     status: 400,
     message: 'חסר אסימון רענון.',

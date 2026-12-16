@@ -7,86 +7,23 @@ import {
   unixSecondsToDate,
 } from './inbound-media.rules.js';
 
-describe('Deterministic media classification (inspiration vs. verification)', () => {
+describe('Media classification (inspiration vs. verification)', () => {
   it('returns null for text messages', () => {
-    expect(
-      determineMediaCategory('text', 'COLLECTING_INFO', 'שלום'),
-    ).toBeNull();
-    expect(
-      determineMediaCategory('text', 'AWAIT_PAYMENT', 'הנה האסמכתא'),
-    ).toBeNull();
+    expect(determineMediaCategory('text', 'הנה האסמכתא')).toBeNull();
   });
-
-  it('classifies images during intake stages as inspiration', () => {
-    for (const state of [
-      'NEW',
-      'WANTS_TO_BOOK',
-      'WAITLIST',
-      'AWAIT_PRICE_OFFER',
-      'AWAIT_HEALTH_NOTICE',
-    ]) {
-      expect(determineMediaCategory('image', state)).toBe('inspiration');
-    }
-    expect(
-      determineMediaCategory('image', 'COLLECTING_INFO', 'משהו כזה על הזרוע'),
-    ).toBe('inspiration');
-  });
-
-  it('classifies inbound media during AWAIT_PAYMENT as verification (receipt)', () => {
-    expect(determineMediaCategory('image', 'AWAIT_PAYMENT')).toBe(
-      'verification',
-    );
-    expect(determineMediaCategory('image', 'AWAIT_PAYMENT', '')).toBe(
-      'verification',
-    );
-  });
-
-  it('classifies documents as verification even during intake stages', () => {
-    expect(determineMediaCategory('document', 'COLLECTING_INFO')).toBe(
-      'verification',
-    );
-  });
-
-  it('classifies images with receipt keywords as verification even outside AWAIT_PAYMENT', () => {
-    expect(
-      determineMediaCategory('image', 'COLLECTING_INFO', 'הנה הקבלה'),
-    ).toBe('verification');
-    expect(determineMediaCategory('image', 'NEW', 'שילמתי בביט עכשיו')).toBe(
-      'verification',
-    );
-    expect(
-      determineMediaCategory('image', 'WANTS_TO_BOOK', 'העברתי את המקדמה'),
-    ).toBe('verification');
+  it('classifies a document or a receipt caption as verification, any other file as inspiration', () => {
+    expect(determineMediaCategory('document')).toBe('verification');
+    expect(determineMediaCategory('image', 'שילמתי בביט עכשיו')).toBe('verification');
+    expect(determineMediaCategory('image', 'משהו כזה על הזרוע')).toBe('inspiration');
+    expect(determineMediaCategory('image')).toBe('inspiration');
   });
 });
 
 describe('mediaFilingTarget', () => {
-  const filed = (type: string, state: string, caption = '') =>
-    mediaFilingTarget({
-      type,
-      state,
-      category: determineMediaCategory(type, state, caption),
-      caption,
-    });
-
-  it('files a photo or document sent while the health declaration is awaited as the declaration, for staff to check', () => {
-    expect(filed('image', 'AWAIT_HEALTH_NOTICE')).toBe('health_declaration');
-    expect(filed('document', 'AWAIT_HEALTH_NOTICE')).toBe(
-      'health_declaration',
-    );
-  });
-
-  it('never takes a voice note, sticker or video for a declaration', () => {
-    for (const type of ['audio', 'sticker', 'video'])
-      expect(filed(type, 'AWAIT_HEALTH_NOTICE')).toBe('reference');
-  });
-
-  it('keeps a receipt a receipt, in the health step too', () => {
-    expect(filed('image', 'AWAIT_HEALTH_NOTICE', 'העברתי בביט')).toBe(
-      'receipt',
-    );
-    expect(filed('image', 'AWAIT_PAYMENT')).toBe('receipt');
-    expect(filed('image', 'COLLECTING_INFO')).toBe('reference');
+  it('files a receipt as a receipt and anything else as a reference', () => {
+    expect(mediaFilingTarget('verification')).toBe('receipt');
+    expect(mediaFilingTarget('inspiration')).toBe('reference');
+    expect(mediaFilingTarget(null)).toBe('reference');
   });
 });
 

@@ -1,14 +1,11 @@
 import { WhatsAppApiError } from '../src/integrations/whatsapp/whatsapp.client.js';
-import { STAFF_INSTRUCTION_SECRET_MARKER } from '../src/domain/conversations/staff-attention/staff-instruction.rules.js';
 import {
   makeAppointment,
   makeConversation,
   makeCustomer,
   makeMessage,
-  makeProject,
 } from './helpers/factories.js';
 import {
-  addMember,
   bearer,
   bootstrapOwner,
   createTestApp,
@@ -163,28 +160,19 @@ describe('Staff conversation actions (e2e)', () => {
   });
 
   describe('handing back to the bot', () => {
-    it('stores a stamped instruction nobody sees on WhatsApp, and clears the staff call', async () => {
+    it('hands back and clears the staff call, with nothing sent', async () => {
       const { conversation } = await open({
         status: 'escalated',
         isStaffCalled: true,
         staffCallReason: 'complaint',
       });
-      await post(`/conversations/${conversation.id}/resume-bot`, {
-        instruction: 'תציע יום שלישי',
-        triggerTurn: false,
-      }).expect(200);
+      await post(`/conversations/${conversation.id}/resume-bot`, { triggerTurn: false }).expect(200);
       expect(await reload(conversation.id)).toMatchObject({
         status: 'bot_active',
         isStaffCalled: false,
         staffCallReason: null,
       });
-      const note = await t.prisma.message.findFirstOrThrow();
-      expect(note).toMatchObject({
-        senderType: 'staff',
-        direction: 'outbound',
-      });
-      expect(note.body).toContain(STAFF_INSTRUCTION_SECRET_MARKER);
-      expect(note.whatsappMessageId).toMatch(/^internal_staff_/);
+      expect(await t.prisma.message.count()).toBe(0);
       expect(t.whatsapp.sentText).toHaveLength(0);
     });
 
@@ -197,306 +185,9 @@ describe('Staff conversation actions (e2e)', () => {
       }).expect(409);
       expect(res.body.code).toBe('whatsapp_window_closed');
     });
-
-    it('resets the bot conversation (admins only)', async () => {
-      const artist = await addMember(t, owner, {
-        name: 'נועה',
-        email: 'noa@studio.test',
-      });
-      const { conversation } = await open({
-        state: 'AWAIT_PAYMENT',
-        tattooInfo: { x: 1 },
-        status: 'staff_handling',
-      });
-      await post(
-        `/conversations/${conversation.id}/reset-bot`,
-        {},
-        artist,
-      ).expect(403);
-      await post(`/conversations/${conversation.id}/reset-bot`).expect(200);
-      const after = await reload(conversation.id);
-      expect(after).toMatchObject({
-        state: 'NEW',
-        status: 'bot_active',
-        tattooInfo: null,
-        activeProjectId: null,
-      });
-      expect(after.bookingSessionStartedAt).not.toBeNull();
-    });
   });
 
-  describe('the deposit', () => {
-    const pendingBooking = async () => {
-      const staff = owner.staff;
-      const { customer, conversation } = await open({
-        state: 'AWAIT_PAYMENT',
-        status: 'staff_handling',
-      });
-      const appointment = await makeAppointment(t, customer.id, {
-        staffId: staff.id,
-        status: 'pending',
-        kind: 'session',
-        startTime: inDays(5),
-        durationMinutes: 180,
-        depositAmount: 200,
-        priceMin: 800,
-        priceMax: 1200,
-      });
-      return { customer, conversation, appointment };
-    };
-
-    it('confirms the booking, records the deposit in the ledger, tells the customer and moves the conversation on', async () => {
-      const { conversation, appointment } = await pendingBooking();
-      await post(`/conversations/${conversation.id}/deposit/confirm`).expect(
-        200,
-      );
-
-      expect(
-        await t.prisma.appointment.findUniqueOrThrow({
-          where: { id: appointment.id },
-        }),
-      ).toMatchObject({ status: 'confirmed', slotConfirmed: true });
-      expect(
-        await t.prisma.payment.findMany({
-          where: { appointmentId: appointment.id },
-        }),
-      ).toMatchObject([{ kind: 'deposit', amount: 200, status: 'verified' }]);
-      expect(t.whatsapp.sentText[0].body).toContain('המקדמה נקלטה בהצלחה');
-      expect(t.whatsapp.sentText[0].body).toContain('₪800–1200');
-      expect(await reload(conversation.id)).toMatchObject({
-        state: 'AWAITING_APPOINTMENT',
-        status: 'bot_active',
-        isStaffCalled: false,
-      });
-      expect(
-        await t.prisma.message.findFirstOrThrow({
-          where: { direction: 'outbound' },
-        }),
-      ).toMatchObject({ senderType: 'ai_bot' });
-    });
-
-    it('does nothing at all when the window is closed (no half-confirmed booking)', async () => {
-      const { conversation, appointment } = await pendingBooking();
-      await t.prisma.conversation.update({
-        where: { id: conversation.id },
-        data: { whatsappWindowExpiresAt: new Date(Date.now() - 1000) },
-      });
-      const res = await post(
-        `/conversations/${conversation.id}/deposit/confirm`,
-      ).expect(409);
-      expect(res.body.code).toBe('whatsapp_window_closed');
-      expect(
-        (
-          await t.prisma.appointment.findUniqueOrThrow({
-            where: { id: appointment.id },
-          })
-        ).status,
-      ).toBe('pending');
-      expect((await reload(conversation.id)).state).toBe('AWAIT_PAYMENT');
-    });
-
-    it('answers 404 when there is no appointment to approve', async () => {
-      const { conversation } = await open({ state: 'AWAIT_PAYMENT' });
-      const res = await post(
-        `/conversations/${conversation.id}/deposit/confirm`,
-      ).expect(404);
-      expect(res.body.code).toBe('no_active_appointment');
-    });
-
-    it('asks for a new receipt and hands back to the bot without a state change', async () => {
-      const { conversation } = await pendingBooking();
-      await post(`/conversations/${conversation.id}/receipt/reject`).expect(
-        200,
-      );
-      expect(t.whatsapp.sentText[0].body).toContain('האסמכתה אינה קריאה');
-      expect(await reload(conversation.id)).toMatchObject({
-        state: 'AWAIT_PAYMENT',
-        status: 'bot_active',
-      });
-    });
-
-    it('confirms the booking by hand', async () => {
-      const { conversation, appointment } = await pendingBooking();
-      await post(`/conversations/${conversation.id}/booking/confirm`).expect(
-        200,
-      );
-      expect(
-        (
-          await t.prisma.appointment.findUniqueOrThrow({
-            where: { id: appointment.id },
-          })
-        ).status,
-      ).toBe('confirmed');
-      expect((await reload(conversation.id)).state).toBe(
-        'AWAITING_APPOINTMENT',
-      );
-      expect(t.whatsapp.sentText[0].body).toContain('התור שלך נקבע רשמית');
-    });
-  });
-
-  describe('the health declaration', () => {
-    it('after the declaration of a paid booking: summary, how to pay, and AWAIT_PAYMENT', async () => {
-      const { customer, conversation } = await open({
-        state: 'AWAIT_HEALTH_NOTICE',
-      });
-      await makeAppointment(t, customer.id, {
-        staffId: owner.staff.id,
-        status: 'pending',
-        startTime: inDays(4),
-        depositAmount: 200,
-        priceMin: 500,
-        priceMax: 500,
-      });
-      await post(
-        `/conversations/${conversation.id}/health-declaration/confirm`,
-      ).expect(200);
-      expect(t.whatsapp.sentText).toHaveLength(2);
-      expect(t.whatsapp.sentText[0].body).toContain(
-        'הצהרת הבריאות אושרה בהצלחה',
-      );
-      expect(t.whatsapp.sentText[1].body).toContain('מקדמה בסך ₪200');
-      expect(t.whatsapp.sentText[1].body).toContain('ביט 050');
-      expect(await reload(conversation.id)).toMatchObject({
-        state: 'AWAIT_PAYMENT',
-        status: 'staff_handling',
-      });
-      expect(
-        await t.prisma.customer.findUniqueOrThrow({
-          where: { id: customer.id },
-        }),
-      ).toMatchObject({ healthDeclarationSigned: true });
-    });
-
-    it('a free sketch is booked straight away', async () => {
-      const { customer, conversation } = await open({
-        state: 'AWAIT_HEALTH_NOTICE',
-      });
-      const sketch = await makeAppointment(t, customer.id, {
-        staffId: owner.staff.id,
-        status: 'pending',
-        kind: 'consultation',
-        startTime: inDays(4),
-        durationMinutes: 30,
-      });
-      await post(
-        `/conversations/${conversation.id}/health-declaration/confirm`,
-      ).expect(200);
-      expect(
-        (
-          await t.prisma.appointment.findUniqueOrThrow({
-            where: { id: sketch.id },
-          })
-        ).status,
-      ).toBe('confirmed');
-      expect(t.whatsapp.sentText).toHaveLength(1);
-      expect(t.whatsapp.sentText[0].body).toContain('פגישת הסקיצה מאושרת');
-      expect(await reload(conversation.id)).toMatchObject({
-        state: 'AWAITING_APPOINTMENT',
-        status: 'bot_active',
-      });
-    });
-
-    it('resends the link, and says when none is configured', async () => {
-      const { conversation } = await open({ state: 'AWAIT_HEALTH_NOTICE' });
-      await post(
-        `/conversations/${conversation.id}/health-declaration/resend`,
-      ).expect(200);
-      expect(t.whatsapp.sentText[0].body).toContain('https://form.test/h');
-      await t.prisma.settings.updateMany({
-        data: { healthDeclarationFormUrl: null },
-      });
-      const res = await post(
-        `/conversations/${conversation.id}/health-declaration/resend`,
-      ).expect(409);
-      expect(res.body.code).toBe('health_declaration_url_missing');
-    });
-  });
-
-  describe('a cancellation the customer asked for', () => {
-    it('cancels the appointment, reopens booking and tells the customer', async () => {
-      const { customer, conversation } = await open({
-        state: 'AWAITING_APPOINTMENT',
-        status: 'escalated',
-        isStaffCalled: true,
-        staffCallReason: 'cancel_request',
-      });
-      const appointment = await makeAppointment(t, customer.id, {
-        staffId: owner.staff.id,
-        status: 'confirmed',
-        startTime: inDays(2),
-      });
-      await post(
-        `/conversations/${conversation.id}/cancellation/confirm`,
-        {},
-      ).expect(200);
-      expect(
-        await t.prisma.appointment.findUniqueOrThrow({
-          where: { id: appointment.id },
-        }),
-      ).toMatchObject({ status: 'cancelled', cancelledBy: 'customer' });
-      expect(await reload(conversation.id)).toMatchObject({
-        state: 'COLLECTING_INFO',
-        status: 'bot_active',
-        isStaffCalled: false,
-      });
-      expect(t.whatsapp.sentText.map((m) => m.body)).toEqual([
-        'התור בוטל במערכת לבקשתך.',
-      ]);
-    });
-  });
-
-  describe('what the cards show', () => {
-    it('summarises the appointment being priced, with the deposit read from the ledger', async () => {
-      const { customer, conversation } = await open({
-        state: 'AWAIT_PRICE_OFFER',
-      });
-      const project = await makeProject(t, customer.id);
-      const appointment = await makeAppointment(t, customer.id, {
-        projectId: project.id,
-        staffId: owner.staff.id,
-        status: 'pending',
-        startTime: inDays(3),
-        priceMin: 400,
-        priceMax: 600,
-        depositAmount: 100,
-      });
-      await t.prisma.payment.create({
-        data: {
-          projectId: project.id,
-          appointmentId: appointment.id,
-          kind: 'deposit',
-          method: 'bit',
-          amount: 100,
-          status: 'verified',
-          receivedAt: new Date(),
-        },
-      });
-      const res = await t
-        .http()
-        .get(`/v1/conversations/${conversation.id}/active-appointment`)
-        .set(bearer(owner))
-        .expect(200);
-      expect(res.body.summary).toMatchObject({
-        id: appointment.id,
-        status: 'pending',
-        priceMinIls: 400,
-        priceMaxIls: 600,
-        depositAmount: 100,
-        depositPaid: true,
-        staffName: owner.staff.name,
-      });
-    });
-
-    it('answers null when there is nothing to approve', async () => {
-      const { conversation } = await open();
-      const res = await t
-        .http()
-        .get(`/v1/conversations/${conversation.id}/active-appointment`)
-        .set(bearer(owner))
-        .expect(200);
-      expect(res.body).toEqual({ summary: null });
-    });
-
+  describe("a message's file", () => {
     it("files a message's image as a receipt of the current appointment when staff retags it", async () => {
       const { customer, conversation } = await open();
       const appointment = await makeAppointment(t, customer.id, {
@@ -621,7 +312,6 @@ describe('Staff conversation actions (e2e)', () => {
       expect(customer.name).toBe('מיכל');
       expect(await reload(res.body.conversationId)).toMatchObject({
         customerId: customer.id,
-        state: 'COLLECTING_INFO',
         status: 'bot_active',
       });
       expect(
@@ -631,7 +321,7 @@ describe('Staff conversation actions (e2e)', () => {
       ).toMatchObject([
         {
           from: null,
-          to: 'COLLECTING_INFO',
+          to: 'bot',
           actor: 'staff',
           reason: 'template_started_conversation',
         },

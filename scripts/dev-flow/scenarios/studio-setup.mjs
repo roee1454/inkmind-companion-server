@@ -9,7 +9,7 @@ export default defineScenario({
     'the server is healthy and publishes its contract': async ({ ok, assert, base }) => {
       assert.equal((await ok('GET', '/health', { as: null })).database, 'up');
       const doc = await (await fetch(`${new URL(base).origin}/docs-json`)).json();
-      assert.ok(Object.keys(doc.paths).length > 100);
+      assert.ok(Object.keys(doc.paths).length > 80);
     },
 
     'protected routes refuse a request without a token': ({ fails }) => fails('GET', '/customers', { as: null }, 401),
@@ -70,7 +70,7 @@ export default defineScenario({
       const p = await ok('GET', '/settings/policy');
       assert.equal(p.depositRequired, true);
       assert.equal(p.depositAmount, studio.depositAmount);
-      for (const path of ['/settings/project-policy', '/settings/ai', '/settings/customer-bot']) await ok('GET', path);
+      for (const path of ['/settings/project-policy', '/settings/customer-bot']) await ok('GET', path);
     },
 
     'an artist joins the team through the invite link': async ({ ok, assert, state, fixtures, setToken }) => {

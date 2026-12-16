@@ -72,7 +72,9 @@ BC-001, BC-002, BC-003, BC-004, BC-005
 Files are grouped by concept; the root keeps the module and the appointment's own files. `price-quote.rules` stays at the root: it is built for the staff quote action and the bot prompt, not by the close-session code.
 
 ```
-appointments/      module, service, controller, dto, mapper, rules, writer.service, active-appointment.service, project-appointments.controller, price-quote.rules
-  availability/    availability.service, slots.rules, google-busy.service, google-busy.rules, holds.service
+appointments/      module, service, controller, dto, mapper, rules, writer.service, active-appointment.service, project-appointments.controller
+  availability/    availability.service, slots.rules, google-busy.service, google-busy.rules
   close-session/   close-session.service, close-session.controller
 ```
+
+- BC-056: `price-quote.rules` is gone with the staff quote route; `ActiveAppointmentService` keeps the reads (`forStaff`, `activeAppointments`, the deposit marks) and lost `pastCustomerInfo` and `cancel`. Appointments no longer move `Conversation.state` (no advance or reconcile calls). `attachMedia` files a receipt or a reference image only.

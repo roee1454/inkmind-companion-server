@@ -17,7 +17,7 @@ describe('Customer bot settings (e2e)', () => {
 
   it('reads the defaults and changes only what is sent, one text at a time', async () => {
     const { body } = await t.http().get('/v1/settings/customer-bot').set(bearer(owner)).expect(200);
-    expect(body).toMatchObject({ botEngine: 'legacy', botLevel: 'supervised', holdHours: 48, holdReminderHours: [12, 20], depositSession: null });
+    expect(body).toMatchObject({ botLevel: 'supervised', holdHours: 48, holdReminderHours: [12, 20], depositSession: null });
     const updated = await t
       .http()
       .patch('/v1/settings/customer-bot')

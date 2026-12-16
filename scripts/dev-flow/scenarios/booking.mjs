@@ -1,13 +1,13 @@
 import { defineScenario } from '../lib/scenario.mjs';
 
-// A lead becomes a booked customer: staff book, quote, take the deposit, confirm, and the reminder goes out.
+// A lead becomes a booked customer: staff book, set the quote, confirm with the deposit, and the reminder goes out.
 export default defineScenario({
   name: 'booking',
   needs: ['ai-agent'],
   order: 40,
-  describe: 'lead → appointment → price quote → deposit → confirmed → reminder timer',
+  describe: 'lead → appointment → quote → confirmed with deposit → reminder timer',
   steps: {
-    'a price quote is refused until the health-declaration form is configured': async ({ ok, fails, assert, state, fixtures, inDays }) => {
+    'staff book the lead and set the quote on the appointment': async ({ ok, assert, state, fixtures, inDays }) => {
       const conv = (await ok('GET', '/conversations')).find((c) => c.id === state.leadConversationId);
       state.leadCustomerId = conv.customerId;
       const a = await ok('POST', '/appointments', {
@@ -16,21 +16,11 @@ export default defineScenario({
       assert.equal(a.status, 'pending');
       state.bookingId = a.id;
       state.bookingProjectId = a.projectId;
-      const problem = await fails('POST', `/appointments/${a.id}/price-quote`, { body: fixtures.quote }, 409);
-      assert.equal(problem.code, 'health_declaration_url_missing');
-    },
-
-    'with the form configured the quote goes to the customer on WhatsApp': async ({ ok, assert, state, fixtures, whatsapp }) => {
-      await ok('PATCH', '/settings/policy', { body: { healthDeclarationFormUrl: fixtures.studio.healthDeclarationFormUrl } });
-      whatsapp.clear();
-      await ok('POST', `/appointments/${state.bookingId}/price-quote`, { body: fixtures.quote });
-      assert.ok(whatsapp.sent.length >= 1, 'a message reached the customer');
-      const text = whatsapp.sent.map((m) => m.body ?? '').join('\n');
-      assert.ok(text.includes(String(fixtures.quote.priceMinIls)) && text.includes(String(fixtures.quote.priceMaxIls)), `the quote shows the price range: ${text.slice(0, 200)}`);
-      assert.ok(whatsapp.sent.every((m) => m.to.includes(fixtures.lead.phone)));
-      const a = await ok('GET', `/appointments/${state.bookingId}`);
-      assert.equal(a.priceMin, fixtures.quote.priceMinIls);
-      assert.equal(a.depositAmount, fixtures.quote.depositAmount);
+      const quoted = await ok('PATCH', `/appointments/${a.id}`, {
+        body: { priceMin: fixtures.quote.priceMinIls, priceMax: fixtures.quote.priceMaxIls, depositAmount: fixtures.quote.depositAmount },
+      });
+      assert.equal(quoted.priceMin, fixtures.quote.priceMinIls);
+      assert.equal(quoted.depositAmount, fixtures.quote.depositAmount);
     },
 
     'the project records the quote': async ({ ok, assert, state, fixtures }) => {
@@ -40,8 +30,8 @@ export default defineScenario({
       assert.equal(p.customer.id, state.leadCustomerId);
     },
 
-    'confirming the deposit books the appointment and puts the deposit on the project': async ({ ok, assert, state, fixtures }) => {
-      await ok('POST', `/conversations/${state.leadConversationId}/deposit/confirm`, { body: {} });
+    'confirming with the deposit paid books the appointment and puts the deposit on the project': async ({ ok, assert, state, fixtures }) => {
+      await ok('PATCH', `/appointments/${state.bookingId}`, { body: { status: 'confirmed', depositPaid: true } });
       const a = await ok('GET', `/appointments/${state.bookingId}`);
       assert.equal(a.status, 'confirmed');
       assert.equal(a.projectBalance.paid, fixtures.quote.depositAmount);

@@ -1,16 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
 import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
 import { domainError } from '../../../platform/common/errors/domain-error.js';
-import { Prisma } from '../../../generated/prisma/client.js';
 import type { MessageType } from '../../../generated/prisma/enums.js';
-import { conversationLock } from '../../../platform/common/concurrency/keyed-lock.js';
 import { EventBus } from '../../../platform/events/event-bus.service.js';
 import { ObjectStorage } from '../../../platform/storage/object-storage.js';
-import { stampStaffInstruction } from '../../../domain/conversations/staff-attention/staff-instruction.rules.js';
 import { WhatsAppApiError } from '../../../integrations/whatsapp/whatsapp.client.js';
-import { TurnRegistry } from '../../../domain/conversations/turns/registry.service.js';
-import { ConversationStateService } from '../../../domain/conversations/state/state.service.js';
+import { BotTurnScheduler } from '../../../domain/conversations/turns/registry.service.js';
 import { ConversationsService } from '../../../domain/conversations/conversations.service.js';
 import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.service.js';
 import type {
@@ -28,8 +23,7 @@ export class ConversationActionsService {
   constructor(
     private readonly gateway: WhatsAppGateway,
     private readonly messenger: CustomerMessenger,
-    private readonly machine: ConversationStateService,
-    private readonly cancellation: TurnRegistry,
+    private readonly pending: BotTurnScheduler,
     private readonly bus: EventBus,
     private readonly conversations: ConversationsService,
     private readonly storage: ObjectStorage,
@@ -45,7 +39,7 @@ export class ConversationActionsService {
     staff: AuthUser,
     dto: SendMessageDto,
   ) {
-    this.cancellation.cancelPending(conversationId);
+    this.pending.cancel(conversationId);
     const conversation = await this.messenger.load(conversationId);
     const to = this.messenger.phoneOf(conversation);
     const client = this.gateway.client();
@@ -119,7 +113,7 @@ export class ConversationActionsService {
 
   /** Explicit takeover: silences the bot without sending a message. */
   async takeOver(conversationId: string): Promise<void> {
-    this.cancellation.cancelPending(conversationId);
+    this.pending.cancel(conversationId);
     await this.conversations.handOffToStaff(conversationId).catch(() => {
       throw domainError('conversation_not_found');
     });
@@ -127,11 +121,11 @@ export class ConversationActionsService {
 
   /** Stops the turn that is waiting or running; the timer and the stored phase end together. */
   async cancelBotTurn(conversationId: string): Promise<void> {
-    this.cancellation.cancelPending(conversationId);
+    this.pending.cancel(conversationId);
     await this.conversations.setBotTurnPhase(conversationId, null);
   }
 
-  /** Hands the conversation back to the bot, optionally with a staff-only instruction, and optionally runs a turn now. */
+  /** Hands the conversation back to the bot, and optionally runs a turn now. */
   async resumeBot(
     conversationId: string,
     staff: AuthUser,
@@ -144,16 +138,6 @@ export class ConversationActionsService {
     if (dto.triggerTurn && expired) {
       throw domainError('whatsapp_window_closed');
     }
-    const instruction = dto.instruction.trim();
-    if (instruction) {
-      await this.messenger.store(
-        conversation.id,
-        `internal_staff_${Date.now()}_${randomUUID().slice(0, 8)}`,
-        stampStaffInstruction(instruction),
-        'text',
-        { senderType: 'staff', senderStaffId: staff.id },
-      );
-    }
     await this.conversations.handBackToBot(conversationId, staff.id);
     if (dto.triggerTurn)
       await this.bus.publish('bot.turn-requested', {
@@ -161,24 +145,5 @@ export class ConversationActionsService {
         customerId: conversation.customerId,
         force: true,
       });
-  }
-
-  /** Starts the bot's conversation with this customer over: NEW, nothing collected, no project attached. */
-  async resetBot(conversationId: string): Promise<void> {
-    this.cancellation.cancelPending(conversationId);
-    await conversationLock.runExclusive(conversationId, () =>
-      this.machine.transition(conversationId, 'NEW', {
-        actor: 'staff',
-        reason: 'staff_reset',
-        extra: {
-          activeProjectId: null,
-          tattooInfo: Prisma.DbNull,
-          bookingSessionStartedAt: new Date(),
-          isStaffCalled: false,
-          staffCallReason: null,
-          status: 'bot_active',
-        },
-      }),
-    );
   }
 }

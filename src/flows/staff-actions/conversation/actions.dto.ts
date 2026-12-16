@@ -21,14 +21,8 @@ export const sendMessageSchema = z.object({
 });
 
 export const resumeBotSchema = z.object({
-  /** An instruction for the bot, stamped as staff-only and never shown to the customer. */
-  instruction: z.string().default(''),
   /** Run a bot turn right away (needs the 24-hour window to be open). */
   triggerTurn: z.boolean().default(true),
-});
-
-export const confirmCancellationSchema = z.object({
-  appointmentId: z.string().optional(),
 });
 
 export const setMediaCategorySchema = z.object({
@@ -54,38 +48,6 @@ export const startWithTemplateSchema = sendTemplateSchema.extend({
 export const okSchema = z.object({ ok: z.literal(true) });
 
 export const connectionStatusSchema = z.object({ configured: z.boolean() });
-
-export const appointmentSummarySchema = z.object({
-  id: z.string(),
-  status: z.string(),
-  type: z.enum(['tattoo', 'sketch']),
-  tattooDescription: z.string(),
-  staffName: z.string().nullable(),
-  /** YYYY-MM-DD, in the studio's day. */
-  date: z.string(),
-  /** HH:MM */
-  timeSlot: z.string(),
-  durationMinutes: z.number().int(),
-  priceMinIls: z.number().int().nullable(),
-  priceMaxIls: z.number().int().nullable(),
-  depositAmount: z.number().int().nullable(),
-  depositPaid: z.boolean(),
-  slotConfirmed: z.boolean(),
-  healthDeclarationSigned: z.boolean(),
-  healthDeclarationDate: z.iso.datetime().nullable(),
-  healthDeclarationFileUrl: z.string().nullable(),
-  medicalNotes: z.string().nullable(),
-  healthDeclarationAnswers: z.record(z.string(), z.unknown()).nullable(),
-  allergies: z.string().nullable(),
-  paymentReceiptUrl: z.string().nullable(),
-  referenceImages: z.array(z.string()),
-  createdAt: z.iso.datetime().nullable(),
-});
-
-/** `null` when the customer has nothing to price or approve. */
-export const appointmentSummaryResultSchema = z.object({
-  summary: appointmentSummarySchema.nullable(),
-});
 
 export const templateParamSchema = z.object({
   index: z.number().int(),
@@ -118,9 +80,6 @@ export const startWithTemplateResultSchema = z.object({
 
 export class SendMessageDto extends createZodDto(sendMessageSchema) {}
 export class ResumeBotDto extends createZodDto(resumeBotSchema) {}
-export class ConfirmCancellationDto extends createZodDto(
-  confirmCancellationSchema,
-) {}
 export class SetMediaCategoryDto extends createZodDto(setMediaCategorySchema) {}
 export class SendTemplateDto extends createZodDto(sendTemplateSchema) {}
 export class StartWithTemplateDto extends createZodDto(
@@ -128,9 +87,6 @@ export class StartWithTemplateDto extends createZodDto(
 ) {}
 export class OkDto extends createZodDto(okSchema) {}
 export class ConnectionStatusDto extends createZodDto(connectionStatusSchema) {}
-export class AppointmentSummaryResultDto extends createZodDto(
-  appointmentSummaryResultSchema,
-) {}
 export class TemplatesDto extends createZodDto(templatesSchema) {}
 export class StartWithTemplateResultDto extends createZodDto(
   startWithTemplateResultSchema,

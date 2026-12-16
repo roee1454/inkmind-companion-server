@@ -1,5 +1,4 @@
 import { SettingsService } from '../src/domain/settings/settings.service.js';
-import type { ConversationState } from '../src/generated/prisma/enums.js';
 import {
   makeAppointment,
   makeConversation,
@@ -44,7 +43,6 @@ describe('Health declaration webhook (e2e)', () => {
     ...extra,
   });
   const waiting = async (
-    state: ConversationState,
     appointment: Parameters<typeof makeAppointment>[2] = {},
     conversation: Parameters<typeof makeConversation>[2] = {},
   ) => {
@@ -66,15 +64,12 @@ describe('Health declaration webhook (e2e)', () => {
       ...appointment,
     });
     const conv = await makeConversation(t, customer.id, {
-      state,
       status: 'bot_active',
       whatsappWindowExpiresAt: new Date(Date.now() + 3_600_000),
       ...conversation,
     });
     return { customer, appt, conv };
   };
-  const reload = (id: string) =>
-    t.prisma.conversation.findUniqueOrThrow({ where: { id } });
 
   it('refuses a missing or wrong secret and accepts the other two header forms', async () => {
     await submit(form('0501234567'), null).expect(401);
@@ -106,7 +101,7 @@ describe('Health declaration webhook (e2e)', () => {
     form(phone, { 'האם אתה סובל מאחת מהבעיות הרפואיות הבאות?': [], ...extra });
 
   it('stores a clean declaration on the customer and the booking, and leaves the customer messages to the engine', async () => {
-    const { customer, appt, conv } = await waiting('AWAIT_HEALTH_NOTICE');
+    const { customer, appt, conv } = await waiting();
     const res = await submit(
       clean('050-123-4567', { formUrl: 'https://forms.example/h' }),
     ).expect(200);
@@ -126,13 +121,12 @@ describe('Health declaration webhook (e2e)', () => {
     expect(
       await t.prisma.appointment.findUniqueOrThrow({ where: { id: appt.id } }),
     ).toMatchObject({ healthDeclarationSigned: true, status: 'pending' });
-    // The old flow moved the conversation and sent its own texts; the engine's health form does that now (H1-H10).
-    expect((await reload(conv.id)).state).toBe('AWAIT_HEALTH_NOTICE');
+    // The old flow sent its own texts; the engine's health form does that now (H1-H10).
     expect(t.whatsapp.sentText).toEqual([]);
   });
 
   it('a flagged declaration is stored, but the customer is not signed until staff approve it (B-03)', async () => {
-    const { customer } = await waiting('AWAIT_HEALTH_NOTICE');
+    const { customer } = await waiting();
     const res = await submit(form('0501234567')).expect(200);
     expect(res.body.flagged).toBe(true);
     const saved = await t.prisma.customer.findUniqueOrThrow({

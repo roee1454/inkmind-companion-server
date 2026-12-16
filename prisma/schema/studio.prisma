@@ -1,11 +1,5 @@
 // Studio-wide configuration: the Settings singleton, closures and FAQ.
 
-/// Which bot answers customers: the old one (flows/bot) or the machines of docs/bot-spec.
-enum BotEngine {
-  legacy
-  machines
-}
-
 /// off: the bot never writes. supervised: text the model wrote waits for staff as a draft. free: it is sent.
 enum BotLevel {
   off
@@ -55,16 +49,9 @@ model Settings {
   setupChecklist      Json?
   logoKey             String?
 
-  /// Off until the studio turns the bot on (WhatsApp must be configured first).
-  aiEnabled            Boolean         @default(false)
-  aiModel              String?
-  aiTemperature        Float           @default(0.4)
-  aiMaxTokens          Int?
-  aiSystemInstructions String?
   botScheduleMode      BotScheduleMode @default(always_on)
   botActiveHours       Json?
 
-  botEngine                BotEngine @default(legacy)
   botLevel                 BotLevel  @default(supervised)
   /// Staff approve the slot a customer chose before it is held.
   staffApprovalBeforeHold  Boolean   @default(true)

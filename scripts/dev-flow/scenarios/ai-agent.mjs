@@ -1,22 +1,23 @@
 import { defineScenario } from '../lib/scenario.mjs';
 
-// The customer bot (the booking engine): off by default, answers once switched on, steps aside when staff take over.
+// The customer bot (the booking engine): switched off, answers once switched on, steps aside when staff take over.
 // The model and WhatsApp are the local fakes: each engine turn is an interpreter call and a phraser call, both scripted.
 export default defineScenario({
   name: 'ai-agent',
   needs: ['customers'],
   order: 30,
-  describe: 'AI off → on → a lead writes → bot answers → staff take over → bot silent → resume',
+  describe: 'bot off → on → a lead writes → bot answers → staff take over → bot silent → resume',
   steps: {
-    'the AI is off on a new studio and a lead who writes gets no answer': async ({ ok, assert, state, model, whatsapp, fixtures, customerWrites }) => {
-      assert.equal((await ok('GET', '/settings/ai')).aiEnabled, false);
+    'with the bot off a lead who writes gets no answer': async ({ ok, assert, state, model, whatsapp, fixtures, customerWrites }) => {
+      await ok('PATCH', '/settings/customer-bot', { body: { botLevel: 'off' } });
+      assert.equal((await ok('GET', '/settings/customer-bot')).botLevel, 'off');
       model.reset();
       await customerWrites({ from: fixtures.lead.phone, name: fixtures.lead.name, text: fixtures.lead.firstMessage });
       const conv = (await ok('GET', '/conversations')).find((c) => c.customerPhone.includes(fixtures.lead.phone));
       assert.ok(conv, 'the inbound message opens a conversation');
-      assert.equal(conv.status, 'staff_handling', 'with the AI off a new conversation goes to staff');
+      assert.equal(conv.status, 'staff_handling', 'with the bot off a new conversation goes to staff');
       assert.equal(conv.control, 'staff', 'and staff answer it, not the bot');
-      assert.equal(conv.botTurnPhase, null, 'no bot turn is scheduled while the AI is off');
+      assert.equal(conv.botTurnPhase, null, 'no bot turn is scheduled while the bot is off');
       assert.equal(conv.lastMessagePreview, fixtures.lead.firstMessage);
       assert.equal(model.calls.length, 0);
       assert.equal(whatsapp.sent.length, 0);
@@ -32,11 +33,10 @@ export default defineScenario({
       await fails('POST', '/webhooks/whatsapp', { as: null, raw: bad.raw, headers: { 'x-hub-signature-256': bad.signature } }, 403);
     },
 
-    'switching the AI on does not take conversations that staff already hold': async ({ ok, assert, state }) => {
-      await ok('PATCH', '/settings/ai', { body: { aiEnabled: true } });
-      assert.equal((await ok('GET', '/settings/ai')).aiEnabled, true);
-      // The bot sends its replies itself (the default, supervised, keeps them as drafts for staff).
+    'switching the bot on does not take conversations that staff already hold': async ({ ok, assert, state }) => {
+      // The bot sends its replies itself (supervised keeps them as drafts for staff).
       await ok('PATCH', '/settings/customer-bot', { body: { botLevel: 'free' } });
+      assert.equal((await ok('GET', '/settings/customer-bot')).botLevel, 'free');
       assert.equal((await ok('GET', '/conversations')).find((c) => c.id === state.leadConversationId).status, 'staff_handling');
     },
 

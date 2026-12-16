@@ -1,6 +1,4 @@
 import { Module } from '@nestjs/common';
-import { AiSettingsController } from './ai/ai-settings.controller.js';
-import { AiSettingsService } from './ai/ai-settings.service.js';
 import { CustomerBotSettingsController } from './customer-bot/customer-bot.controller.js';
 import { CustomerBotSettingsService } from './customer-bot/customer-bot.service.js';
 import { PolicyController } from './policy/policy.controller.js';
@@ -14,7 +12,6 @@ import { StudioSettingsService } from './studio/studio-settings.service.js';
 @Module({
   controllers: [
     StudioSettingsController,
-    AiSettingsController,
     PolicyController,
     ProjectPolicyController,
     CustomerBotSettingsController,
@@ -22,7 +19,6 @@ import { StudioSettingsService } from './studio/studio-settings.service.js';
   providers: [
     SettingsService,
     StudioSettingsService,
-    AiSettingsService,
     PolicyService,
     ProjectPolicyService,
     CustomerBotSettingsService,

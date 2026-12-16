@@ -56,7 +56,7 @@ export class InboundMessageService {
     const phone = normalizePhoneNumber(event.from);
     const now = new Date();
     const windowExpiresAt = new Date(now.getTime() + WINDOW_MS);
-    const aiEnabled = (await this.settings.get()).aiEnabled;
+    const botOn = (await this.settings.get()).botLevel !== 'off';
 
     // One customer and one conversation per phone, even when two webhooks for a new number race.
     const { customer, conversation } = await phoneLock.runExclusive(
@@ -72,7 +72,7 @@ export class InboundMessageService {
           customerId: cust.id,
           now,
           windowExpiresAt,
-          aiEnabled,
+          botOn,
         });
         return { customer: cust, conversation: conv };
       },
@@ -89,11 +89,7 @@ export class InboundMessageService {
       }
     }
 
-    const mediaCategory = determineMediaCategory(
-      event.message.type,
-      conversation.state,
-      event.message.body,
-    );
+    const mediaCategory = determineMediaCategory(event.message.type, event.message.body);
     const timestamp = unixSecondsToDate(event.timestamp);
 
     // The unique WhatsApp id is the dedup guard: a redelivered event is stored once and ignored after.
@@ -114,7 +110,7 @@ export class InboundMessageService {
     if (!created) return;
 
     if (message.mediaKey) {
-      await this.media.linkToAppointment(message, customer.id, conversation);
+      await this.media.linkToAppointment(message, customer.id);
     }
 
     await this.conversations.setWhatsappWindow(

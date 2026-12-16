@@ -573,62 +573,6 @@
         ]
       }
     },
-    "/v1/appointments/{id}/confirm-slot": {
-      "post": {
-        "operationId": "AppointmentActionsController_confirmSlot",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OkDto_Output"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The thing asked for does not exist",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Lock the slot by hand: confirm the appointment and move the waiting conversation on",
-        "tags": [
-          "appointments"
-        ]
-      }
-    },
     "/v1/appointments/{id}/google-sync": {
       "post": {
         "operationId": "GoogleCalendarController_retry",
@@ -682,103 +626,6 @@
         "summary": "Try again to push an appointment to the artist’s Google calendar",
         "tags": [
           "google-calendar"
-        ]
-      }
-    },
-    "/v1/appointments/{id}/price-quote": {
-      "post": {
-        "description": "Saves the price, deposit and optional new slot, sends the quote on WhatsApp, records it on the project and moves the conversation to the next step. Nothing is saved or sent when a check fails.",
-        "operationId": "AppointmentActionsController_priceQuote",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SendPriceQuoteDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OkDto_Output"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed or the request is malformed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The thing asked for does not exist",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflicts with the current state (duplicate, last owner, ...)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "An external service (WhatsApp, Google, ...) refused or failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Price an appointment and send the customer the quote",
-        "tags": [
-          "appointments"
         ]
       }
     },
@@ -1327,7 +1174,8 @@
                 "estimate",
                 "approval",
                 "proof",
-                "health_form"
+                "health_form",
+                "settlement"
               ],
               "type": "string"
             }
@@ -2234,119 +2082,6 @@
         ]
       }
     },
-    "/v1/conversations/{id}/active-appointment": {
-      "get": {
-        "description": "What is being priced or approved, so staff never approves blind.",
-        "operationId": "ConversationActionsController_activeAppointment",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AppointmentSummaryResultDto_Output"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The thing asked for does not exist",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "The appointment behind the pricing and deposit cards",
-        "tags": [
-          "conversation-actions"
-        ]
-      }
-    },
-    "/v1/conversations/{id}/booking/confirm": {
-      "post": {
-        "operationId": "ConversationActionsController_confirmBooking",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OkDto_Output"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The thing asked for does not exist",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Confirm the appointment by hand and tell the customer",
-        "tags": [
-          "conversation-actions"
-        ]
-      }
-    },
     "/v1/conversations/{id}/bot-draft": {
       "get": {
         "operationId": "BotDraftController_pending",
@@ -2684,273 +2419,6 @@
         ]
       }
     },
-    "/v1/conversations/{id}/cancellation/confirm": {
-      "post": {
-        "description": "Cancels the appointment and tells the customer. Booking reopens (COLLECTING_INFO) unless the conversation is about another live booking of the customer, which keeps its step. Without `appointmentId`, the appointment the conversation is about.",
-        "operationId": "ConversationActionsController_confirmCancellation",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConfirmCancellationDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OkDto_Output"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The thing asked for does not exist",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Confirm a cancellation the customer asked for",
-        "tags": [
-          "conversation-actions"
-        ]
-      }
-    },
-    "/v1/conversations/{id}/deposit/confirm": {
-      "post": {
-        "description": "Records the deposit, confirms the appointment, sends the customer the booking summary and moves the conversation to AWAITING_APPOINTMENT.",
-        "operationId": "ConversationActionsController_confirmDeposit",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OkDto_Output"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The thing asked for does not exist",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflicts with the current state (duplicate, last owner, ...)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "An external service (WhatsApp, Google, ...) refused or failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Confirm the deposit was received",
-        "tags": [
-          "conversation-actions"
-        ]
-      }
-    },
-    "/v1/conversations/{id}/health-declaration/confirm": {
-      "post": {
-        "description": "A free sketch is booked; anything else goes on to the deposit step.",
-        "operationId": "ConversationActionsController_confirmHealth",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OkDto_Output"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The thing asked for does not exist",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Confirm the health declaration",
-        "tags": [
-          "conversation-actions"
-        ]
-      }
-    },
-    "/v1/conversations/{id}/health-declaration/resend": {
-      "post": {
-        "operationId": "ConversationActionsController_resendHealth",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OkDto_Output"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The thing asked for does not exist",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflicts with the current state (duplicate, last owner, ...)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Send the health declaration link again",
-        "tags": [
-          "conversation-actions"
-        ]
-      }
-    },
     "/v1/conversations/{id}/messages": {
       "get": {
         "operationId": "ConversationsController_messages",
@@ -3187,151 +2655,9 @@
         ]
       }
     },
-    "/v1/conversations/{id}/receipt/reject": {
-      "post": {
-        "operationId": "ConversationActionsController_rejectReceipt",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OkDto_Output"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The thing asked for does not exist",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflicts with the current state (duplicate, last owner, ...)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "An external service (WhatsApp, Google, ...) refused or failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "The payment screenshot was unreadable: ask for a new one",
-        "tags": [
-          "conversation-actions"
-        ]
-      }
-    },
-    "/v1/conversations/{id}/reset-bot": {
-      "post": {
-        "operationId": "ConversationActionsController_reset",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OkDto_Output"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The signed-in member is not allowed to do this",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The thing asked for does not exist",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Start the bot's conversation with this customer over (state NEW, nothing collected)",
-        "tags": [
-          "conversation-actions"
-        ]
-      }
-    },
     "/v1/conversations/{id}/resume-bot": {
       "post": {
-        "description": "Optionally with an instruction only the bot sees, and optionally running a turn now (needs the 24-hour window open).",
+        "description": "Optionally running a turn now (needs the 24-hour window open): the bot answers what the customer left unanswered, or asks its open question again.",
         "operationId": "ConversationActionsController_resume",
         "parameters": [
           {
@@ -5886,116 +5212,6 @@
         ]
       }
     },
-    "/v1/settings/ai": {
-      "get": {
-        "operationId": "AiSettingsController_get",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AiSettingsDto_Output"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The signed-in member is not allowed to do this",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "settings"
-        ]
-      },
-      "patch": {
-        "operationId": "AiSettingsController_update",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateAiSettingsDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Only the fields sent are changed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AiSettingsDto_Output"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed or the request is malformed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The signed-in member is not allowed to do this",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "settings"
-        ]
-      }
-    },
     "/v1/settings/customer-bot": {
       "get": {
         "operationId": "CustomerBotSettingsController_get",
@@ -8110,34 +7326,6 @@
         ],
         "additionalProperties": false
       },
-      "AiSettingsDto_Output": {
-        "type": "object",
-        "properties": {
-          "aiEnabled": {
-            "type": "boolean"
-          },
-          "temperature": {
-            "type": "number"
-          },
-          "maxTokens": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991,
-            "nullable": true
-          },
-          "systemInstructions": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "aiEnabled",
-          "temperature",
-          "maxTokens",
-          "systemInstructions"
-        ],
-        "additionalProperties": false
-      },
       "AppointmentDto_Output": {
         "type": "object",
         "properties": {
@@ -8421,146 +7609,6 @@
         ],
         "additionalProperties": false
       },
-      "AppointmentSummaryResultDto_Output": {
-        "type": "object",
-        "properties": {
-          "summary": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "status": {
-                "type": "string"
-              },
-              "type": {
-                "type": "string",
-                "enum": [
-                  "tattoo",
-                  "sketch"
-                ]
-              },
-              "tattooDescription": {
-                "type": "string"
-              },
-              "staffName": {
-                "type": "string",
-                "nullable": true
-              },
-              "date": {
-                "type": "string"
-              },
-              "timeSlot": {
-                "type": "string"
-              },
-              "durationMinutes": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              "priceMinIls": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "nullable": true
-              },
-              "priceMaxIls": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "nullable": true
-              },
-              "depositAmount": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "nullable": true
-              },
-              "depositPaid": {
-                "type": "boolean"
-              },
-              "slotConfirmed": {
-                "type": "boolean"
-              },
-              "healthDeclarationSigned": {
-                "type": "boolean"
-              },
-              "healthDeclarationDate": {
-                "type": "string",
-                "format": "date-time",
-                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
-                "nullable": true
-              },
-              "healthDeclarationFileUrl": {
-                "type": "string",
-                "nullable": true
-              },
-              "medicalNotes": {
-                "type": "string",
-                "nullable": true
-              },
-              "healthDeclarationAnswers": {
-                "type": "object",
-                "propertyNames": {
-                  "type": "string"
-                },
-                "additionalProperties": {},
-                "nullable": true
-              },
-              "allergies": {
-                "type": "string",
-                "nullable": true
-              },
-              "paymentReceiptUrl": {
-                "type": "string",
-                "nullable": true
-              },
-              "referenceImages": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "createdAt": {
-                "type": "string",
-                "format": "date-time",
-                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
-                "nullable": true
-              }
-            },
-            "required": [
-              "id",
-              "status",
-              "type",
-              "tattooDescription",
-              "staffName",
-              "date",
-              "timeSlot",
-              "durationMinutes",
-              "priceMinIls",
-              "priceMaxIls",
-              "depositAmount",
-              "depositPaid",
-              "slotConfirmed",
-              "healthDeclarationSigned",
-              "healthDeclarationDate",
-              "healthDeclarationFileUrl",
-              "medicalNotes",
-              "healthDeclarationAnswers",
-              "allergies",
-              "paymentReceiptUrl",
-              "referenceImages",
-              "createdAt"
-            ],
-            "additionalProperties": false,
-            "nullable": true
-          }
-        },
-        "required": [
-          "summary"
-        ],
-        "additionalProperties": false
-      },
       "BootstrapDto": {
         "type": "object",
         "properties": {
@@ -8784,6 +7832,48 @@
                 "required": [
                   "action"
                 ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "refund"
+                    ]
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "forfeit"
+                    ]
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "credit"
+                    ]
+                  }
+                },
+                "required": [
+                  "action"
+                ]
               }
             ]
           }
@@ -8806,7 +7896,8 @@
                     "estimate",
                     "approval",
                     "proof",
-                    "health_form"
+                    "health_form",
+                    "settlement"
                   ]
                 },
                 "entityId": {
@@ -8892,6 +7983,15 @@
                     "slotText": {
                       "type": "string",
                       "minLength": 1
+                    },
+                    "insistEstimate": {
+                      "type": "boolean"
+                    },
+                    "declinedArtists": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   },
                   "required": [
@@ -9141,14 +8241,6 @@
           "code"
         ]
       },
-      "ConfirmCancellationDto": {
-        "type": "object",
-        "properties": {
-          "appointmentId": {
-            "type": "string"
-          }
-        }
-      },
       "ConnectResultDto_Output": {
         "type": "object",
         "properties": {
@@ -9200,23 +8292,6 @@
               "escalated",
               "staff_handling",
               "closed"
-            ]
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "NEW",
-              "WANTS_TO_BOOK",
-              "COLLECTING_INFO",
-              "WAITLIST",
-              "AWAIT_PRICE_OFFER",
-              "AWAIT_HEALTH_NOTICE",
-              "AWAIT_PAYMENT",
-              "AWAIT_FINAL_CONFIRMATION",
-              "AWAITING_APPOINTMENT",
-              "PROJECT_IN_PROGRESS",
-              "AWAIT_NPS_SCORE",
-              "COMPLETED"
             ]
           },
           "staffCallReason": {
@@ -9284,6 +8359,9 @@
               null
             ],
             "nullable": true
+          },
+          "draftWaiting": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -9293,7 +8371,6 @@
           "customerPhone",
           "customerSource",
           "status",
-          "state",
           "staffCallReason",
           "staffCallDetails",
           "lastMessageAt",
@@ -9303,7 +8380,8 @@
           "unreadCount",
           "botTurnPhase",
           "control",
-          "botLevelOverride"
+          "botLevelOverride",
+          "draftWaiting"
         ],
         "additionalProperties": false
       },
@@ -9790,13 +8868,6 @@
       "CustomerBotSettingsDto_Output": {
         "type": "object",
         "properties": {
-          "botEngine": {
-            "type": "string",
-            "enum": [
-              "legacy",
-              "machines"
-            ]
-          },
           "botLevel": {
             "type": "string",
             "enum": [
@@ -9963,7 +9034,6 @@
           }
         },
         "required": [
-          "botEngine",
           "botLevel",
           "botScheduleMode",
           "botActiveHours",
@@ -11332,7 +10402,6 @@
               "access_token_not_found",
               "account_inactive",
               "already_bootstrapped",
-              "appointment_already_confirmed",
               "appointment_not_found",
               "closure_not_found",
               "completion_requires_final_price",
@@ -11359,12 +10428,10 @@
               "forbidden",
               "mcp_disabled",
               "google_not_configured",
-              "health_declaration_url_missing",
               "hebcal_unavailable",
               "holiday_not_found",
               "invalid_cursor",
               "invalid_phone",
-              "invalid_state_transition",
               "invalid_webhook_secret",
               "invite_already_accepted",
               "invite_expired",
@@ -11373,11 +10440,9 @@
               "last_owner",
               "media_not_found",
               "message_not_found",
-              "no_active_appointment",
               "notification_not_found",
               "onboarding_incomplete",
               "phone_taken",
-              "price_range_required",
               "project_already_completed",
               "project_already_lost",
               "project_already_open",
@@ -11386,7 +10451,6 @@
               "project_is_lost",
               "project_not_found",
               "quote_range_invalid",
-              "quote_slot_unavailable",
               "refresh_token_required",
               "refresh_invalid",
               "session_already_closed",
@@ -12086,10 +11150,6 @@
       "ResumeBotDto": {
         "type": "object",
         "properties": {
-          "instruction": {
-            "default": "",
-            "type": "string"
-          },
           "triggerTurn": {
             "default": true,
             "type": "boolean"
@@ -12156,50 +11216,6 @@
             "nullable": true
           }
         }
-      },
-      "SendPriceQuoteDto": {
-        "type": "object",
-        "properties": {
-          "priceMinIls": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
-          "priceMaxIls": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
-          "depositAmount": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 9007199254740991
-          },
-          "durationMinutes": {
-            "type": "integer",
-            "minimum": 15,
-            "maximum": 9007199254740991
-          },
-          "date": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-          },
-          "timeSlot": {
-            "type": "string",
-            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
-          },
-          "estimatedSessions": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 50,
-            "nullable": true
-          }
-        },
-        "required": [
-          "priceMinIls",
-          "priceMaxIls",
-          "depositAmount"
-        ]
       },
       "SendTemplateDto": {
         "type": "object",
@@ -12873,29 +11889,6 @@
         ],
         "additionalProperties": false
       },
-      "UpdateAiSettingsDto": {
-        "type": "object",
-        "properties": {
-          "aiEnabled": {
-            "type": "boolean"
-          },
-          "temperature": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 2
-          },
-          "maxTokens": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 200000,
-            "nullable": true
-          },
-          "systemInstructions": {
-            "type": "string",
-            "maxLength": 20000
-          }
-        }
-      },
       "UpdateAppointmentDto": {
         "type": "object",
         "properties": {
@@ -13030,13 +12023,6 @@
       "UpdateCustomerBotSettingsDto": {
         "type": "object",
         "properties": {
-          "botEngine": {
-            "type": "string",
-            "enum": [
-              "legacy",
-              "machines"
-            ]
-          },
           "botLevel": {
             "type": "string",
             "enum": [

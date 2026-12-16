@@ -24,7 +24,7 @@ export interface NewNotification {
   title: string;
   message: string;
   type: NotificationType;
-  /** An app route, e.g. `/settings/ai`. */
+  /** An app route, e.g. `/settings/customer-bot`. */
   link?: string;
 }
 

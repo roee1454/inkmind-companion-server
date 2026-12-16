@@ -51,7 +51,7 @@ describe('WhatsApp webhook (e2e)', () => {
   beforeEach(async () => {
     await resetDatabase(t);
     owner = await bootstrapOwner(t);
-    await t.app.get(SettingsService).update({ aiEnabled: true });
+    await t.app.get(SettingsService).update({ botLevel: 'free' });
   });
   afterAll(() => t.close());
 
@@ -163,7 +163,6 @@ describe('WhatsApp webhook (e2e)', () => {
         whatsappChatId: `+${PHONE}`,
       });
       expect(conversation).toMatchObject({
-        state: 'NEW',
         status: 'bot_active',
         botTurnPhase: 'cooldown',
       });
@@ -212,8 +211,8 @@ describe('WhatsApp webhook (e2e)', () => {
       expect(await t.prisma.message.count()).toBe(2);
     });
 
-    it('puts the conversation with staff when the AI is off', async () => {
-      await t.app.get(SettingsService).update({ aiEnabled: false });
+    it('puts the conversation with staff when the bot is off', async () => {
+      await t.app.get(SettingsService).update({ botLevel: 'off' });
       await post(inboundText('wamid.A', 'שלום'));
       const conversation = await conversationOf();
       expect(conversation).toMatchObject({ status: 'staff_handling', control: 'staff', botTurnPhase: null });
@@ -351,7 +350,7 @@ describe('WhatsApp webhook (e2e)', () => {
         bytes: Buffer.from('jpegbytes'),
       });
       const customer = await makeCustomer(t, { phone: `+${PHONE}` });
-      await makeConversation(t, customer.id, { state: 'COLLECTING_INFO' });
+      await makeConversation(t, customer.id);
       const appointment = await makeAppointment(t, customer.id, {
         status: 'pending',
         startTime: new Date(Date.now() + 3 * 86_400_000),
@@ -377,18 +376,18 @@ describe('WhatsApp webhook (e2e)', () => {
       ]);
     });
 
-    it('files media sent while waiting for the deposit as the payment receipt', async () => {
+    it('files media with a receipt caption as the payment receipt', async () => {
       t.whatsapp.media.set('MEDIA1', {
         mime: 'image/jpeg',
         bytes: Buffer.from('x'),
       });
       const customer = await makeCustomer(t, { phone: `+${PHONE}` });
-      await makeConversation(t, customer.id, { state: 'AWAIT_PAYMENT' });
+      await makeConversation(t, customer.id);
       const appointment = await makeAppointment(t, customer.id, {
         status: 'pending',
         startTime: new Date(Date.now() + 3 * 86_400_000),
       });
-      await post(imageEvent('wamid.IMG'));
+      await post(imageEvent('wamid.IMG', 'העברתי את המקדמה'));
       const message = await t.prisma.message.findFirstOrThrow();
       expect(message.mediaCategory).toBe('verification');
       expect(

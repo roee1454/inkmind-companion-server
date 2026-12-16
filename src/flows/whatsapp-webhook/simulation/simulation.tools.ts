@@ -45,7 +45,7 @@ export class SimulationTools implements McpToolSet, OnModuleInit {
       {
         name: 'simulate_customer_message',
         description:
-          "Send a WhatsApp message as a simulated customer, through the same path as Meta's webhook, and wait for the bot's answer. A new +999 number is a new customer; the same number continues its conversation. Returns the bot's replies and the conversation's status and state; `timedOut` means the bot was still working (read the rest with get_simulated_conversation).",
+          "Send a WhatsApp message as a simulated customer, through the same path as Meta's webhook, and wait for the bot's answer. A new +999 number is a new customer; the same number continues its conversation. Returns the bot's replies and the conversation's status and who controls it (bot, staff, paused, blocked); `timedOut` means the bot was still working (read the rest with get_simulated_conversation).",
         input: {
           ...simulatedMessageSchema.shape,
           phone,
@@ -70,7 +70,7 @@ export class SimulationTools implements McpToolSet, OnModuleInit {
       {
         name: 'get_simulated_conversation',
         description:
-          'The whole conversation of a simulated customer (every message, status and state) and the appointments the bot made.',
+          'The whole conversation of a simulated customer (every message, status and control) and the appointments the bot made.',
         input: { phone },
         effect: 'read',
       },
