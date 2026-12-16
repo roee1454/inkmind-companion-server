@@ -80,6 +80,8 @@ export type RequestData = {
   bigPiece?: boolean;
   /** A day or hour said before the request asks for a slot: kept on the request and checked when it does (spec 01 §1). */
   slotText?: string;
+  /** B-44: "no, I want an estimate" to the details or the consultation suggestion. */
+  insistEstimate?: boolean;
 };
 
 export type TurnDecision =
@@ -383,6 +385,8 @@ function forRequest(input: TurnInput, id: string, state: BookingRequestMachineSt
       return artistId ? ev('artist_chosen', { artistId, ...keep }) : { do: 'reply', reply: 'unknown_artist' };
     }
     case 'collecting_details':
+      // B-44: "no" to the consultation suggested after the follow-up goes on to the artist's estimate without the size.
+      if (saidNo(input) || r.intent === 'decline') return ev('details_given', { ...data, insistEstimate: true });
       // "Don't know the size" is an answer too: once after the follow-up it turns to a consultation (R14).
       return data.details || data.bigPiece || r.intent === 'give_details' ? ev('details_given', data) : { do: 'reply', reply: 'ask_again' };
     case 'awaiting_estimate':

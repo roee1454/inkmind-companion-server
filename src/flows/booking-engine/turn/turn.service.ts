@@ -427,7 +427,7 @@ export class TurnService {
     const row = await tx.bookingRequest.findUniqueOrThrow({ where: { id } });
     const merged = mergeDetails(
       row.details,
-      { ...data.details, ...(data.slotText ? { slotText: data.slotText } : {}), ...(data.bigPiece ? { bigPiece: true } : {}) },
+      { ...data.details, ...(data.slotText ? { slotText: data.slotText } : {}), ...(data.bigPiece ? { bigPiece: true } : {}), ...(data.insistEstimate ? { insistEstimate: true } : {}) },
       { append: event === 'details_added' },
     );
     // A proposed slot answers what was said earlier: it is not checked again.

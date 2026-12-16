@@ -14,7 +14,7 @@ import { DEFAULT_SLOT_MINUTES } from '../booking-engine.rules.js';
 const BIG_PIECE_CM = 20;
 
 /** The stored details with what the customer just added; what was said once is not asked again. */
-export function mergeDetails(stored: unknown, patch: RequestData['details'] & { bigPiece?: boolean }, opts: { append?: boolean } = {}): BookingRequestDetails {
+export function mergeDetails(stored: unknown, patch: RequestData['details'] & { bigPiece?: boolean; insistEstimate?: boolean }, opts: { append?: boolean } = {}): BookingRequestDetails {
   const current = bookingRequestDetailsSchema.parse(stored ?? {});
   const merged = { ...current, ...patch, ...(current.bigPiece || patch?.bigPiece ? { bigPiece: true } : {}) };
   // B-21: "וגם שם של אמא שלי מתחת" while the artist prepares the estimate adds to the piece; it does not replace it.

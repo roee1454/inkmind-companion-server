@@ -541,6 +541,14 @@ describe('Acceptance: general and booking request (e2e)', () => {
       await c.says('כן, בוא נעשה ייעוץ', { intent: 'accept_consultation' });
       expect(await c.request()).toMatchObject({ state: 'choosing_slot', kind: 'consultation' });
     });
+    it('B-44: "no, I want an estimate" after the consultation is suggested goes on to the artist without the size', async () => {
+      const c = await customer(t);
+      await c.says('רוצה קעקוע של ורד על היד', { intent: 'book', kind: 'session', description: 'ורד', placement: 'יד' }, { phrased: 'באיזה גודל בערך?' });
+      await c.says('אין לי מושג', { intent: 'give_details' }, { phrased: 'בערך, קטן, בינוני או גדול?' });
+      await c.says('באמת לא יודע', { intent: 'give_details' }, { phrased: 'אולי כדאי להתחיל בפגישת ייעוץ?' });
+      await c.says('לא, אני רוצה הערכה של המקעקע', { intent: 'decline' }, { phrased: 'העברתי למקעקע, הוא יחזור אליך עם הערכה' });
+      expect(await c.request()).toMatchObject({ state: 'awaiting_estimate', kind: 'session', details: { insistEstimate: true } });
+    });
     it('R17: a photo is kept as a reference and nothing moves', async () => {
       const c = await customer(t);
       await c.says('רוצה קעקוע', { intent: 'book', kind: 'session' });
