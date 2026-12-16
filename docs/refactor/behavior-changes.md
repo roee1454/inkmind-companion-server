@@ -36,6 +36,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-060 | A request, an appointment and a health form for each person the customer books for (B-28) | schema, engine, `openapi.json` | approved |
 | BC-061 | The bot answers in English a customer who writes English; other languages still go to staff (B-58) | new engine (language rule, responder, interpreter prompt) | approved |
 | BC-062 | A language per conversation, set by the customer's messages or by staff; templates sent in it | schema (`conversations.language`), route `PUT /conversations/{id}/language`, `ConversationDto.language`, `openapi.json` | approved |
+| BC-064 | The health form is matched without a token (the Google Form cannot hide one); staff are told when it cannot be; a companion's form no longer signs the customer | `flows/booking-engine/inbound`, `flows/health-declaration` | approved |
 | BC-063 | A time staff offer stands on yes (G4); bounded pool waits and no parallel queries in a transaction (G1); a queued person's request gets its timers when its turn comes | new engine, `platform/prisma` | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
@@ -613,6 +614,19 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-064: A health form without a token, and a companion's form
+
+**Problem.** The bot finds the form a declaration belongs to by the token in its link (H4-H6), but the studio's Google Form cannot carry it: Google Forms has no hidden question, and a prefilled answer in a section the respondent skips comes back blank. A declaration without a token was taken only when the customer had exactly one form waiting, and otherwise dropped with a log line nobody reads. A companion's form (BC-060) that did carry the token was filed on the booking customer: it marked them signed and appended the companion's medical answers to their record.
+
+**Changed.**
+- Roee decided on 2026-12-16 to add no token question to the form: a declaration is matched by the phone it gives (the customer) and that customer's single waiting form.
+- When it cannot be matched, staff get a notification (linked to the customer's conversation) instead of silence: the customer has several forms waiting, or none while some companion's form waits (it may be the companion's, from their own phone). A declaration with no waiting form anywhere (filled at the studio, or after a hold ended) is kept on the customer as before and tells no one.
+- A form whose appointment is for a companion is kept on that appointment only: the booking customer is neither signed nor given the companion's answers.
+
+**Touches.** `flows/booking-engine/inbound/form-listener.service.ts`, `flows/health-declaration/health-declaration-webhook.service.ts`, `domain/customers/health/form.service.ts`, `test/acceptance-participants.e2e-spec.ts`. No schema or route change.
+
+**Status:** approved (Roee, 2026-12-16: chose "No token, match by phone").
 
 ## BC-063: Staff-offered times, the connection hang, and a queued person's timers
 

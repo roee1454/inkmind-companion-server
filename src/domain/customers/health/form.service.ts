@@ -21,7 +21,7 @@ export class HealthFormService {
   }
 
   byToken(token: string) {
-    return this.prisma.healthForm.findUnique({ where: { token } });
+    return this.prisma.healthForm.findUnique({ where: { token }, include: { appointment: { select: { participant: true } } } });
   }
 
   /** A move to another time carries a form still open (sent, or flagged and in review) to the new appointment (B-03). */

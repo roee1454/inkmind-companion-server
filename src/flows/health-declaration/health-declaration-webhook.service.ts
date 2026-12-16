@@ -38,8 +38,13 @@ export class HealthDeclarationWebhookService {
     );
     // B-75: the link's form names whose declaration it is and for which appointment, whoever filled it in.
     const form = payload.token ? await this.forms.byToken(payload.token) : null;
+    // B-28: the form of someone the customer booked for is kept on that appointment only, so the customer is
+    // neither signed nor given another person's medical answers.
+    const forParticipant = form?.appointment?.participant != null;
     // B-03: a flagged declaration waits for staff before the customer counts as signed.
-    const customer = await this.customers.file({ ...toHealthFiling(payload), flagged, ...(form ? { customerId: form.customerId } : {}) });
+    const customer = forParticipant
+      ? { id: form.customerId }
+      : await this.customers.file({ ...toHealthFiling(payload), flagged, ...(form ? { customerId: form.customerId } : {}) });
 
     // The link's appointment, else the active booking, else the latest appointment that is not cancelled.
     const appointment = form?.appointmentId ? { id: form.appointmentId } : await this.active.forHealthDeclaration(customer.id);
