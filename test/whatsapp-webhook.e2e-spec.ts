@@ -330,6 +330,19 @@ describe('WhatsApp webhook (e2e)', () => {
     });
   });
 
+  describe('a blocked customer (B-60)', () => {
+    it('keeps the message, tells nobody and does not answer', async () => {
+      const customer = await makeCustomer(t, { phone: `+${PHONE}` });
+      const conv = await makeConversation(t, customer.id, { control: 'blocked', lastMessageAt: new Date() });
+      await post(inboundText('wamid.A', 'שלום'));
+      expect(await t.prisma.message.count()).toBe(1);
+      expect(await t.prisma.notification.count({ where: { kind: 'whatsapp_message' } })).toBe(0);
+      await flushTurn(conv.id);
+      expect(t.whatsapp.typing).toEqual([]);
+      expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: conv.id } })).control).toBe('blocked');
+    });
+  });
+
   describe('media', () => {
     const imageEvent = (id: string, caption = '') =>
       envelope({

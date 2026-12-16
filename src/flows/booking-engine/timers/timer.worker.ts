@@ -2,6 +2,7 @@ import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@ne
 import { ConfigService } from '@nestjs/config';
 import { Worker, type Job } from 'bullmq';
 import type { Env } from '../../../platform/config/env.schema.js';
+import { EventBus } from '../../../platform/events/event-bus.service.js';
 import { BookingEngineService } from '../booking-engine.service.js';
 import { CustomerTeller } from '../reply/teller.service.js';
 import { BOOKING_TIMER_QUEUE, BookingTimerQueue } from './timer.queue.js';
@@ -18,6 +19,7 @@ export class BookingTimerWorker implements OnApplicationBootstrap, OnModuleDestr
     private readonly queue: BookingTimerQueue,
     private readonly engine: BookingEngineService,
     private readonly teller: CustomerTeller,
+    private readonly bus: EventBus,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -36,7 +38,12 @@ export class BookingTimerWorker implements OnApplicationBootstrap, OnModuleDestr
   }
 
   async process(job: Pick<Job<TimerJob>, 'data'>): Promise<void> {
-    const outcome = await this.engine.fire(job.data, new Date(), (steps) => this.teller.tell(steps, 'timer'));
+    const outcome = await this.engine.fire(job.data, new Date(), async (steps) => {
+      await this.teller.tell(steps, 'timer');
+      // B-60: a pause is over: the bot answers what the customer wrote meanwhile (as on "back to the bot").
+      const ended = steps.find((s) => s.entity === 'conversations' && s.event === 'pause_ended' && s.to === 'bot');
+      if (ended) await this.bus.publish('bot.turn-requested', { conversationId: ended.id });
+    });
     this.logger.log(`timer ${job.data.entity}:${job.data.id} ${job.data.event}: ${outcome}`);
   }
 }

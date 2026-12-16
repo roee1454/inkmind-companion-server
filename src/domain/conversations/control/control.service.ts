@@ -39,7 +39,8 @@ export class ConversationControlService {
         (
           await tx.conversation.updateMany({
             where: { id: conversationId, control: row.control },
-            data: { control: to, pausedUntil: to === 'paused' ? (pausedUntil ?? null) : null, ...legacyStatus(event, to, reason) },
+            // Staff writing during a pause keeps its time (undefined leaves the column).
+            data: { control: to, pausedUntil: to === 'paused' ? pausedUntil : null, ...legacyStatus(event, to, reason) },
           })
         ).count === 1,
     });

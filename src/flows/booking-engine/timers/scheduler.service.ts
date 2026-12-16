@@ -80,6 +80,10 @@ export class TimerScheduler {
   /** A reminder or end timer set for a time staff have since moved: a newer timer stands for it. */
   async outdated(job: TimerJob): Promise<boolean> {
     if (job.entity === 'conversations' && job.event === 'staff_idle_due') return this.staffAnswered(job);
+    if (job.entity === 'conversations' && job.event === 'pause_ended') {
+      const c = await this.prisma.conversation.findUnique({ where: { id: job.id }, select: { pausedUntil: true } });
+      return c?.pausedUntil?.getTime() !== new Date(job.at).getTime();
+    }
     if (job.entity !== 'appointments') return false;
     // B-85: while a proof or a flagged form waits for staff the hold clock is stopped: no "hours left" to remind of.
     if (job.event === 'hold_reminder_due') return (await this.holdDeadline(job.id)) === null;

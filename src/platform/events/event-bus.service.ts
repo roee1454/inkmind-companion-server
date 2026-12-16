@@ -8,11 +8,9 @@ import { Injectable, Logger } from '@nestjs/common';
 export interface AppEvents {
   'staff.deactivated': { staffId: string };
   'appointment.changed': { appointmentId: string };
-  /** Staff handed the conversation back and asked for the bot's turn now, whether or not the customer wrote. */
+  /** The bot may answer again (staff handed the conversation back, a pause ended): it answers what the customer left unanswered. */
   'bot.turn-requested': {
     conversationId: string;
-    customerId: string;
-    force: boolean;
   };
   /** A customer's message was stored; `botShouldAnswer` says the conversation is the bot's, not staff's. */
   'message.received': {

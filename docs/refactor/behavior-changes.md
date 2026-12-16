@@ -606,6 +606,21 @@ await this.tokens.revokeAllForStaff(id);
 
 **Status:** approved (owner, 2026-12-13).
 
+## BC-057: Staff pause the bot until a time, and block a customer (B-60)
+
+**Problem.** The control machine had `paused` and `blocked` (docs/bot-spec/06) but nothing moved a conversation there: no route, no timer end, and a staff message during a pause would have been refused by the machine. Roee decided on 2026-12-16 (spec question B-60) that staff can pause the bot in a conversation for a set time and block a customer.
+
+**Changed.**
+- Routes: `POST /conversations/{id}/pause` `{until}` (400 `pause_in_past`), `POST /conversations/{id}/block`, `POST /conversations/{id}/unblock`. `ConversationDto.pausedUntil`.
+- Control machine: a pause takes a new time, staff writing keeps it paused, "back to the bot" ends it early, its timer `pause_ended` returns it to the bot, which then answers what the customer left unanswered. A blocked conversation stays blocked when staff write; take-over, resume-bot and pause answer 409 `conversation_blocked`.
+- A pause timer whose time no longer matches `pausedUntil` is stale, so a changed pause never ends early.
+- A blocked customer's message is stored without a staff notification. Timer messages already stayed silent while paused or blocked.
+- `bot.turn-requested` carries only the conversation id.
+
+**Touches.** `domain/conversations` (machine, control, service, dto), `flows/staff-actions/conversation`, `flows/booking-engine/timers` (rules, scheduler, worker), `flows/whatsapp-webhook/inbound-message.service.ts`, `platform/events`, `docs/bot-spec/06-control.md`, `openapi.json`, acceptance C11 and a webhook test. No migration (`control` and `pausedUntil` exist). The app gets the pause and block actions in the same change.
+
+**Status:** approved (Roee, 2026-12-16, card "השהיה בזמן וחסימה").
+
 ## BC-056: The remaining test-round bugs, and the old state machine deleted
 
 **Problem.** After BC-055 about thirty bugs of the test round (Roee's sheet, tab "באגים") were still open, and the old bot's leftovers stayed for the app: `Conversation.state` with its advance, reconciler and drift code, the old staff routes that moved it, `Settings.botEngine` and the old AI settings (`aiEnabled`, model, temperature, tokens, system instructions).

@@ -10,6 +10,7 @@ import { ConversationsService } from '../../../domain/conversations/conversation
 import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.service.js';
 import type {
   ConnectionStatusDto,
+  PauseBotDto,
   ResumeBotDto,
   SendMessageDto,
 } from './actions.dto.js';
@@ -114,9 +115,24 @@ export class ConversationActionsService {
   /** Explicit takeover: silences the bot without sending a message. */
   async takeOver(conversationId: string): Promise<void> {
     this.pending.cancel(conversationId);
-    await this.conversations.handOffToStaff(conversationId).catch(() => {
-      throw domainError('conversation_not_found');
-    });
+    await this.conversations.handOffToStaff(conversationId);
+  }
+
+  /** B-60: silences the bot until `until`; a turn waiting to run is dropped. */
+  async pause(conversationId: string, staff: AuthUser, dto: PauseBotDto): Promise<void> {
+    const until = new Date(dto.until);
+    if (until.getTime() <= Date.now()) throw domainError('pause_in_past');
+    this.pending.cancel(conversationId);
+    await this.conversations.pause(conversationId, until, staff.id);
+  }
+
+  async block(conversationId: string, staff: AuthUser): Promise<void> {
+    this.pending.cancel(conversationId);
+    await this.conversations.block(conversationId, staff.id);
+  }
+
+  async unblock(conversationId: string, staff: AuthUser): Promise<void> {
+    await this.conversations.unblock(conversationId, staff.id);
   }
 
   /** Stops the turn that is waiting or running; the timer and the stored phase end together. */
@@ -140,10 +156,6 @@ export class ConversationActionsService {
     }
     await this.conversations.handBackToBot(conversationId, staff.id);
     if (dto.triggerTurn)
-      await this.bus.publish('bot.turn-requested', {
-        conversationId: conversation.id,
-        customerId: conversation.customerId,
-        force: true,
-      });
+      await this.bus.publish('bot.turn-requested', { conversationId: conversation.id });
   }
 }

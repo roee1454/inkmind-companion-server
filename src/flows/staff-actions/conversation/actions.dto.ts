@@ -25,6 +25,11 @@ export const resumeBotSchema = z.object({
   triggerTurn: z.boolean().default(true),
 });
 
+export const pauseBotSchema = z.object({
+  /** When the bot answers again (B-60). */
+  until: z.iso.datetime(),
+});
+
 export const setMediaCategorySchema = z.object({
   category: z.enum(MediaCategory).nullable(),
 });
@@ -80,6 +85,7 @@ export const startWithTemplateResultSchema = z.object({
 
 export class SendMessageDto extends createZodDto(sendMessageSchema) {}
 export class ResumeBotDto extends createZodDto(resumeBotSchema) {}
+export class PauseBotDto extends createZodDto(pauseBotSchema) {}
 export class SetMediaCategoryDto extends createZodDto(setMediaCategorySchema) {}
 export class SendTemplateDto extends createZodDto(sendTemplateSchema) {}
 export class StartWithTemplateDto extends createZodDto(

@@ -28,6 +28,8 @@ export const ERRORS = {
     message: 'פגישת ייעוץ לא נסגרת עם מחיר סופי — מסמנים אותה כהושלמה.',
   },
   conversation_not_found: { status: 404, message: 'השיחה לא נמצאה.' },
+  conversation_blocked: { status: 409, message: 'הלקוח חסום. יש לבטל את החסימה קודם.' },
+  pause_in_past: { status: 400, message: 'זמן סיום ההשהיה צריך להיות בעתיד.' },
   bot_settings_invalid: { status: 400, message: 'הגדרות הבוט אינן תקינות.' },
   bot_card_not_open: { status: 409, message: 'הכרטיס כבר טופל.' },
   bot_card_action_invalid: { status: 400, message: 'הפעולה לא מתאימה לכרטיס הזה.' },

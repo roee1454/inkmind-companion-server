@@ -110,8 +110,9 @@ export class ConversationsService {
     });
   }
 
-  /** Staff gave the conversation back to the bot: the staff call is over. */
+  /** Staff gave the conversation back to the bot: the staff call is over. Also ends a pause early. */
   async handBackToBot(conversationId: string, staffId?: string): Promise<void> {
+    await this.refuseBlocked(conversationId);
     await this.prisma.$transaction(async (tx) => {
       await tx.conversation.update({
         where: { id: conversationId },
@@ -142,6 +143,7 @@ export class ConversationsService {
   /** Staff answer from now on: they wrote to the customer (C1) or took the conversation. */
   async handOffToStaff(conversationId: string, by: 'wrote' | 'took' = 'took', staffId?: string): Promise<void> {
     const event = by === 'wrote' ? 'staff_wrote' : 'staff_took';
+    if (by === 'took') await this.refuseBlocked(conversationId);
     const moved = await this.prisma.$transaction(async (tx) => {
       await tx.conversation.update({
         where: { id: conversationId },
@@ -152,6 +154,40 @@ export class ConversationsService {
     this.events.emit({ type: 'conversation.updated', conversationId });
     // The engine sets its timers from it (C3: staff are reminded while they keep the conversation).
     if (moved.ok && moved.to !== moved.from) await this.bus.publish('conversation.control-moved', { conversationId, event, from: moved.from, to: moved.to });
+  }
+
+  /**
+   * B-60: the bot and its timer messages stay silent until `until`, then the bot answers what the customer left
+   * unanswered. Staff can still write; "take over" or "back to the bot" ends the pause early.
+   */
+  async pause(conversationId: string, until: Date, staffId: string): Promise<void> {
+    await this.refuseBlocked(conversationId);
+    await this.moveControl(conversationId, 'paused', staffId, until);
+  }
+
+  /** B-60: the customer's messages are kept, never answered, and staff are not notified, until unblocked. */
+  async block(conversationId: string, staffId: string): Promise<void> {
+    await this.moveControl(conversationId, 'blocked', staffId);
+  }
+
+  async unblock(conversationId: string, staffId: string): Promise<void> {
+    await this.moveControl(conversationId, 'unblocked', staffId);
+  }
+
+  private async moveControl(conversationId: string, event: 'paused' | 'blocked' | 'unblocked', staffId: string, until?: Date): Promise<void> {
+    const moved = await this.prisma.$transaction(async (tx) => {
+      await tx.conversation.update({ where: { id: conversationId }, data: { botTurnPhase: null } });
+      return this.control.move(tx, conversationId, event, 'staff', until, staffId);
+    });
+    this.events.emit({ type: 'conversation.updated', conversationId });
+    // The engine sets the pause's end timer from it.
+    if (moved.ok) await this.bus.publish('conversation.control-moved', { conversationId, event, from: moved.from, to: moved.to });
+  }
+
+  private async refuseBlocked(conversationId: string): Promise<void> {
+    const c = await this.prisma.conversation.findUnique({ where: { id: conversationId }, select: { control: true } });
+    if (!c) throw domainError('conversation_not_found');
+    if (c.control === 'blocked') throw domainError('conversation_blocked');
   }
 
   async reactivateBot(conversationId: string): Promise<void> {
@@ -275,6 +311,7 @@ export class ConversationsService {
       unreadCount: unreadBy.get(c.id) ?? 0,
       botTurnPhase: c.botTurnPhase,
       control: c.control,
+      pausedUntil: c.pausedUntil?.toISOString() ?? null,
       botLevelOverride: c.botLevelOverride,
       draftWaiting: drafts.has(c.id),
     }));

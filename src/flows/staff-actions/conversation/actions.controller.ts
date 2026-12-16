@@ -17,6 +17,7 @@ import { MediaCategoryService } from './media-category.service.js';
 import {
   ConnectionStatusDto,
   OkDto,
+  PauseBotDto,
   ResumeBotDto,
   SendMessageDto,
   SendTemplateDto,
@@ -91,6 +92,7 @@ export class ConversationActionsController {
   @Post(':id/take-over')
   @HttpCode(200)
   @ApiOperation({ summary: 'Silence the bot without sending a message' })
+  @ApiProblems(409)
   @ZodResponse({ status: 200, type: OkDto })
   async takeOver(@Param('id') id: string): Promise<OkDto> {
     await this.actions.takeOver(id);
@@ -123,6 +125,40 @@ export class ConversationActionsController {
     @Body() dto: ResumeBotDto,
   ): Promise<OkDto> {
     await this.actions.resumeBot(id, staff, dto);
+    return OK;
+  }
+
+  @Post(':id/pause')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Pause the bot in this conversation until a time (B-60)',
+    description: 'The bot and its timer messages stay silent until then, and it then answers what the customer left unanswered. Staff can still write; take-over or resume-bot ends the pause early.',
+  })
+  @ApiProblems(400, 409)
+  @ZodResponse({ status: 200, type: OkDto })
+  async pause(@Param('id') id: string, @CurrentUser() staff: AuthUser, @Body() dto: PauseBotDto): Promise<OkDto> {
+    await this.actions.pause(id, staff, dto);
+    return OK;
+  }
+
+  @Post(':id/block')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Block the customer (B-60)',
+    description: 'Their messages are kept but never answered, staff are not notified, and no bot or timer message goes out until unblocked.',
+  })
+  @ZodResponse({ status: 200, type: OkDto })
+  async block(@Param('id') id: string, @CurrentUser() staff: AuthUser): Promise<OkDto> {
+    await this.actions.block(id, staff);
+    return OK;
+  }
+
+  @Post(':id/unblock')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Unblock the customer: the bot answers their next message (B-60)' })
+  @ZodResponse({ status: 200, type: OkDto })
+  async unblock(@Param('id') id: string, @CurrentUser() staff: AuthUser): Promise<OkDto> {
+    await this.actions.unblock(id, staff);
     return OK;
   }
 

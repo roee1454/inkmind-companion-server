@@ -4,6 +4,7 @@ import { BookingEngineService } from '../src/flows/booking-engine/booking-engine
 import { CustomerTeller } from '../src/flows/booking-engine/reply/teller.service.js';
 import type { TimerJob } from '../src/flows/booking-engine/timers/timer.rules.js';
 import { TimerScheduler } from '../src/flows/booking-engine/timers/scheduler.service.js';
+import { BookingTimerWorker } from '../src/flows/booking-engine/timers/timer.worker.js';
 import { customer, dm, engineStudio } from './helpers/acceptance.js';
 import { inDays } from './helpers/dates.js';
 import { makeAppointment, makeProject } from './helpers/factories.js';
@@ -899,6 +900,83 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(sent()).toHaveLength(1);
       expect(sent()[0]).toContain('מתאים לך?');
     });
-    it.todo('C11: paused until 20.12: no messages or reminders until then');
+    describe('C11, B-60: pause until a time and block', () => {
+      const pause = (id: string, until: Date) =>
+        t.http().post(`/v1/conversations/${id}/pause`).set(bearer(owner)).send({ until: until.toISOString() });
+      const opened = async () => {
+        const c = await customer(t);
+        await t.prisma.conversation.update({ where: { id: c.conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() + 3_600_000) } });
+        return c;
+      };
+
+      it('paused: the bot is silent, staff may write, and at the end the bot answers what was left', async () => {
+        const c = await opened();
+        const until = new Date(Date.now() + 2 * 3_600_000);
+        await pause(c.conversation.id, until).expect(200);
+        expect(await conversationOf(c.conversation.id)).toMatchObject({ control: 'paused', pausedUntil: until });
+        const { body } = await t.http().get('/v1/conversations').set(bearer(owner)).expect(200);
+        expect(body.find((x: { id: string }) => x.id === c.conversation.id)).toMatchObject({ control: 'paused', pausedUntil: until.toISOString() });
+        await t.http().post(`/v1/conversations/${c.conversation.id}/messages`).set(bearer(owner)).send({ body: 'כאן רואי' }).expect(201);
+        expect((await conversationOf(c.conversation.id)).control).toBe('paused');
+        await new Promise((r) => setTimeout(r, 20));
+        const { outcome } = await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
+        expect(outcome).toEqual({ ran: false, reason: 'not_bot' });
+        expect(sent()).toEqual(['כאן רואי']);
+
+        const job = t.bookingTimers.of('pause_ended').at(-1)!;
+        expect(new Date(job.at)).toEqual(until);
+        t.models.interpretations.push({ ...(await import('../src/flows/booking-engine/interpret/interpretation.rules.js')).NOT_UNDERSTOOD, confidence: 'high', intent: 'book', kind: 'consultation' });
+        t.models.phrasings.push('בשמחה! מתי נוח לך?');
+        await t.app.get(BookingTimerWorker).process({ data: job });
+        expect(await conversationOf(c.conversation.id)).toMatchObject({ control: 'bot', pausedUntil: null });
+        expect(sent()).toEqual(['כאן רואי', 'בשמחה! מתי נוח לך?']);
+      });
+
+      it('paused: no timer message goes out', async () => {
+        const c = await opened();
+        await pause(c.conversation.id, new Date(Date.now() + 3_600_000)).expect(200);
+        t.models.phrasings.push('היי, עדיין מחפשים מועד?');
+        await t.app.get(CustomerTeller).tell([{ entity: 'booking_requests', id: 'r1', event: 'nudge_due', from: 'choosing_slot', to: 'choosing_slot', effects: ['send_nudge'] }], 'timer', c.customer.id);
+        expect(sent()).toEqual([]);
+        t.models.phrasings = [];
+      });
+
+      it('a new pause time makes the old end stale; back to the bot ends it early', async () => {
+        const c = await opened();
+        await pause(c.conversation.id, new Date(Date.now() + 3_600_000)).expect(200);
+        const first = t.bookingTimers.of('pause_ended').at(-1)!;
+        await pause(c.conversation.id, new Date(Date.now() + 5 * 3_600_000)).expect(200);
+        expect(t.bookingTimers.of('pause_ended')).toHaveLength(2);
+        expect(await fire(first)).toBe('stale');
+        expect((await conversationOf(c.conversation.id)).control).toBe('paused');
+        await t.http().post(`/v1/conversations/${c.conversation.id}/resume-bot`).set(bearer(owner)).send({ triggerTurn: false }).expect(200);
+        expect(await conversationOf(c.conversation.id)).toMatchObject({ control: 'bot', pausedUntil: null });
+        expect(await fire(t.bookingTimers.of('pause_ended').at(-1)!)).toBe('stale');
+      });
+
+      it('a pause must end in the future', async () => {
+        const c = await opened();
+        const { body } = await pause(c.conversation.id, new Date(Date.now() - 60_000)).expect(400);
+        expect(body.code).toBe('pause_in_past');
+      });
+
+      it('blocked: the bot never answers, take-over and pause are refused, until unblocked', async () => {
+        const c = await opened();
+        const id = c.conversation.id;
+        await t.http().post(`/v1/conversations/${id}/block`).set(bearer(owner)).expect(200);
+        expect((await conversationOf(id)).control).toBe('blocked');
+        const { outcome } = await c.says('היי', { intent: 'greeting' });
+        expect(outcome).toEqual({ ran: false, reason: 'not_bot' });
+        expect((await t.http().post(`/v1/conversations/${id}/take-over`).set(bearer(owner)).expect(409)).body.code).toBe('conversation_blocked');
+        expect((await t.http().post(`/v1/conversations/${id}/resume-bot`).set(bearer(owner)).send({ triggerTurn: false }).expect(409)).body.code).toBe('conversation_blocked');
+        expect((await pause(id, new Date(Date.now() + 3_600_000)).expect(409)).body.code).toBe('conversation_blocked');
+        await t.http().post(`/v1/conversations/${id}/messages`).set(bearer(owner)).send({ body: 'כאן רואי' }).expect(201);
+        expect((await conversationOf(id)).control).toBe('blocked');
+        await t.http().post(`/v1/conversations/${id}/unblock`).set(bearer(owner)).expect(200);
+        expect((await conversationOf(id)).control).toBe('bot');
+        await c.says('היי', { intent: 'greeting' }, { phrased: 'היי!' });
+        expect(sent()).toEqual(['כאן רואי', 'היי!']);
+      });
+    });
   });
 });

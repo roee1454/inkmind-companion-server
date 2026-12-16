@@ -121,15 +121,17 @@ export class InboundMessageService {
     await this.learnName(customer, event.message);
 
     const senderName = customer.name || normalizePhoneNumber(event.from);
-    await this.notifications
-      .createWhatsAppMessage({
-        sender: senderName,
-        preview: notificationPreview(event.message.type, event.message.body),
-        conversationId: conversation.id,
-      })
-      .catch((error) =>
-        this.logger.warn(`notification creation failed: ${String(error)}`),
-      );
+    // B-60: a blocked customer's message is kept, and nobody is told.
+    if (conversation.control !== 'blocked')
+      await this.notifications
+        .createWhatsAppMessage({
+          sender: senderName,
+          preview: notificationPreview(event.message.type, event.message.body),
+          conversationId: conversation.id,
+        })
+        .catch((error) =>
+          this.logger.warn(`notification creation failed: ${String(error)}`),
+        );
 
     // The engine answers only a conversation it controls (B-61: the old routing no longer flips the status after a day).
     await this.bus.publish('message.received', {

@@ -2082,6 +2082,63 @@
         ]
       }
     },
+    "/v1/conversations/{id}/block": {
+      "post": {
+        "description": "Their messages are kept but never answered, staff are not notified, and no bot or timer message goes out until unblocked.",
+        "operationId": "ConversationActionsController_block",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Block the customer (B-60)",
+        "tags": [
+          "conversation-actions"
+        ]
+      }
+    },
     "/v1/conversations/{id}/bot-draft": {
       "get": {
         "operationId": "BotDraftController_pending",
@@ -2598,6 +2655,93 @@
         ]
       }
     },
+    "/v1/conversations/{id}/pause": {
+      "post": {
+        "description": "The bot and its timer messages stay silent until then, and it then answers what the customer left unanswered. Staff can still write; take-over or resume-bot ends the pause early.",
+        "operationId": "ConversationActionsController_pause",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseBotDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Pause the bot in this conversation until a time (B-60)",
+        "tags": [
+          "conversation-actions"
+        ]
+      }
+    },
     "/v1/conversations/{id}/project": {
       "get": {
         "description": "The open project with the soonest upcoming appointment, else the one whose stage moved last; null when there is none.",
@@ -2830,6 +2974,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2924,6 +3078,62 @@
           }
         ],
         "summary": "Send an approved WhatsApp template to the conversation",
+        "tags": [
+          "conversation-actions"
+        ]
+      }
+    },
+    "/v1/conversations/{id}/unblock": {
+      "post": {
+        "operationId": "ConversationActionsController_unblock",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Unblock the customer: the bot answers their next message (B-60)",
         "tags": [
           "conversation-actions"
         ]
@@ -8350,6 +8560,12 @@
               "blocked"
             ]
           },
+          "pausedUntil": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "nullable": true
+          },
           "botLevelOverride": {
             "type": "string",
             "enum": [
@@ -8380,6 +8596,7 @@
           "unreadCount",
           "botTurnPhase",
           "control",
+          "pausedUntil",
           "botLevelOverride",
           "draftWaiting"
         ],
@@ -10073,6 +10290,19 @@
         ],
         "additionalProperties": false
       },
+      "PauseBotDto": {
+        "type": "object",
+        "properties": {
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "until"
+        ]
+      },
       "PendingBotDraftDto_Output": {
         "type": "object",
         "properties": {
@@ -10409,6 +10639,8 @@
               "code_rate_limited",
               "consultation_not_closable",
               "conversation_not_found",
+              "conversation_blocked",
+              "pause_in_past",
               "bot_settings_invalid",
               "bot_card_not_open",
               "bot_card_action_invalid",

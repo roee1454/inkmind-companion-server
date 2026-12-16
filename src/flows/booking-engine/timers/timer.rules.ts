@@ -159,7 +159,8 @@ export function timersFor(step: StepForTimers, ctx: TimerContext): TimerSpec[] {
       break;
     case 'conversations':
       if (entered && step.to === 'staff') out.push(t('staff_idle_due', inBotHours(s.staffIdleReminderHours)));
-      if (entered && step.to === 'paused' && ctx.pausedUntil) out.push(t('pause_ended', ctx.pausedUntil));
+      // A new pause, or a changed time, sets its own timer; the old one goes stale (`outdated`).
+      if (step.event === 'paused' && step.to === 'paused' && ctx.pausedUntil) out.push(t('pause_ended', ctx.pausedUntil));
       break;
   }
   return out;
