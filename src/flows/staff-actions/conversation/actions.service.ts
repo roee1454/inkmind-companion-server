@@ -7,6 +7,8 @@ import { ObjectStorage } from '../../../platform/storage/object-storage.js';
 import { WhatsAppApiError } from '../../../integrations/whatsapp/whatsapp.client.js';
 import { BotTurnScheduler } from '../../../domain/conversations/turns/registry.service.js';
 import { ConversationsService } from '../../../domain/conversations/conversations.service.js';
+import type { MessageDto } from '../../../domain/conversations/conversations.dto.js';
+import { MessagesService } from '../../../domain/conversations/messages/messages.service.js';
 import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.service.js';
 import type {
   ConnectionStatusDto,
@@ -20,6 +22,8 @@ import { CustomerMessenger } from '../../../domain/whatsapp/customer-messenger.s
 @Injectable()
 export class ConversationActionsService {
   private readonly logger = new Logger(ConversationActionsService.name);
+  /** Sends still on their way to WhatsApp, by the app's id: a retry waits for the first instead of sending again. */
+  private readonly inFlight = new Map<string, Promise<MessageDto>>();
 
   constructor(
     private readonly gateway: WhatsAppGateway,
@@ -28,18 +32,45 @@ export class ConversationActionsService {
     private readonly bus: EventBus,
     private readonly conversations: ConversationsService,
     private readonly storage: ObjectStorage,
+    private readonly messages: MessagesService,
   ) {}
 
   connectionStatus(): ConnectionStatusDto {
     return { configured: this.gateway.isConfigured() };
   }
 
-  /** Sends a staff message (text or a file) and takes the conversation over. */
+  /**
+   * Sends a staff message (text or a file) and takes the conversation over. With the app's `clientId`, a send that
+   * was already made (or is on its way) answers with that message instead of sending again (BC-068): a retry after a
+   * lost answer cannot reach the customer twice. One API instance, so the in-flight map is enough for the race.
+   */
   async sendMessage(
     conversationId: string,
     staff: AuthUser,
     dto: SendMessageDto,
-  ) {
+  ): Promise<MessageDto> {
+    const clientId = dto.clientId;
+    if (!clientId) return this.send(conversationId, staff, dto);
+    const running = this.inFlight.get(clientId);
+    if (running) return running;
+    const sent = (async () => {
+      const existing = await this.messages.findByClientId(clientId);
+      if (existing) return this.conversations.toMessageDto(existing);
+      return this.send(conversationId, staff, dto);
+    })();
+    this.inFlight.set(clientId, sent);
+    try {
+      return await sent;
+    } finally {
+      this.inFlight.delete(clientId);
+    }
+  }
+
+  private async send(
+    conversationId: string,
+    staff: AuthUser,
+    dto: SendMessageDto,
+  ): Promise<MessageDto> {
     this.pending.cancel(conversationId);
     const conversation = await this.messenger.load(conversationId);
     const to = this.messenger.phoneOf(conversation);
@@ -105,6 +136,7 @@ export class ConversationActionsService {
         senderType: 'staff',
         senderStaffId: staff.id,
         replyToWamid: dto.replyToWamid ?? undefined,
+        clientId: dto.clientId,
       },
       mediaKey,
     );

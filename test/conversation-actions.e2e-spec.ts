@@ -80,6 +80,24 @@ describe('Staff conversation actions (e2e)', () => {
       );
     });
 
+    it('BC-068: a send repeated with the same clientId reaches the customer once and answers with the same message', async () => {
+      const { conversation } = await open({ status: 'bot_active' });
+      const clientId = '0193f9a2-7c4e-7b1a-8f00-0123456789ab';
+      const [a, b] = await Promise.all([
+        post(`/conversations/${conversation.id}/messages`, { body: 'היי', clientId }).expect(201),
+        post(`/conversations/${conversation.id}/messages`, { body: 'היי', clientId }).expect(201),
+      ]);
+      const again = await post(`/conversations/${conversation.id}/messages`, { body: 'היי', clientId }).expect(201);
+      expect(t.whatsapp.sentText).toHaveLength(1);
+      expect(new Set([a.body.id, b.body.id, again.body.id]).size).toBe(1);
+      expect(again.body.clientId).toBe(clientId);
+      expect(await t.prisma.message.count()).toBe(1);
+      // Without a clientId every send is its own, and a clientId must be a UUID.
+      await post(`/conversations/${conversation.id}/messages`, { body: 'היי' }).expect(201);
+      expect(t.whatsapp.sentText).toHaveLength(2);
+      await post(`/conversations/${conversation.id}/messages`, { body: 'היי', clientId: 'x' }).expect(400);
+    });
+
     it('explains a closed 24-hour window instead of the raw Meta error, and stores nothing', async () => {
       const { conversation } = await open();
       t.whatsapp.failSendWith = windowClosed();
