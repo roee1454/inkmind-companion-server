@@ -39,6 +39,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-064 | The health form is matched without a token (the Google Form cannot hide one); staff are told when it cannot be; a companion's form no longer signs the customer | `flows/booking-engine/inbound`, `flows/health-declaration` | approved |
 | BC-063 | A time staff offer stands on yes (G4); bounded pool waits and no parallel queries in a transaction (G1); a queued person's request gets its timers when its turn comes | new engine, `platform/prisma` | approved |
 | BC-065 | Live updates, phase 1: the rate limit counts a signed-in staff member by id, `req.ip` is the client behind the proxy, and a stored file's signed link stays the same for an hour | `domain/auth` (throttler), `app.setup`, `platform/storage` | approved |
+| BC-066 | A staff decision on a card gives the conversation back to the bot | `flows/booking-engine/staff` | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
 | BC-052 | Live test, several artists: another artist while confirming or waiting for staff, "the earliest you have", artist names spelled another way | new engine, booking request machine | approved |
@@ -615,6 +616,16 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-066: A card decision gives the conversation back to the bot
+
+**Problem.** Roee saw that after staff sent an estimate or approved something, the bot stayed silent and the conversation was left with staff (2026-12-16). A card decision never moved the conversation, but the conversation was often with staff already when the card was decided: the bot had promised the customer to check with the studio ("אני בודק עם הסטודיו ... ואחזור אליך", B-08 hands that to staff), or staff had written a line in the chat while waiting. The decision then went out to the customer, and the customer's answer to it was never read, since staff held the conversation.
+
+**Changed.** A decision on a card (estimate, approval, proof, health form, settlement) moves a conversation held by staff back to the bot (`returned_to_bot`, by the staff member who decided), in the same transaction, before the decision is said to the customer. The bot then answers the customer's next message. Unchanged: "I'll talk to them" on a health form, or turning the form down, hands the conversation to staff (H7); a paused or blocked conversation stays so.
+
+**Touches.** `flows/booking-engine/staff/cards.service.ts`, `test/booking-engine-cards.e2e-spec.ts`, `docs/bot-spec/06-control.md`. No schema or route change.
+
+**Status:** approved (Roee, 2026-12-16: "צריך שהבוט ימשיך אחרי שהנציג לוחץ על הכפתורים").
 
 ## BC-065: Live updates, phase 1 (rate limit per staff member, stable file links)
 
