@@ -211,6 +211,8 @@ describe('Booking engine (e2e)', () => {
     });
 
     it('a quiet-customer timer moves when the customer writes', async () => {
+      // Bot hours would also postpone the nudge when the moved time falls at night; this test is about the customer's move only.
+      await t.app.get(SettingsService).update({ botScheduleMode: 'always_on' });
       const c = await makeCustomer(t);
       const { result: request } = await engine.run((tx, s) => engine.startRequest(tx, s, { customerId: c.id }));
       const [nudge] = t.bookingTimers.of('nudge_due');
