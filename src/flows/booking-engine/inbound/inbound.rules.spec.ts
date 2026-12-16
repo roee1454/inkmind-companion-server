@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deliveryFor, pendingCustomerText } from './inbound.rules.js';
+import { deliveryFor, pendingCustomerText, readableBody } from './inbound.rules.js';
 
 const m = (id: string, direction: 'inbound' | 'outbound', body: string | null, type = 'text') => ({ id, direction, type, body });
 
@@ -39,5 +39,16 @@ describe('deliveryFor', () => {
     expect(pendingCustomerText([m('1', 'outbound', 'מתי נוח?'), m('2', 'inbound', 'ראשון בבוקר', 'audio')])).toMatchObject({ text: '[הודעה קולית] ראשון בבוקר' });
     expect(pendingCustomerText([m('1', 'outbound', 'מתי נוח?'), m('2', 'inbound', '', 'audio')])).toMatchObject({ text: '', unheard: 1 });
     expect(pendingCustomerText([m('1', 'outbound', 'מתאים?'), m('2', 'inbound', '👍', 'reaction')])).toBeNull();
+  });
+});
+
+describe('readableBody (BC-070)', () => {
+  it('reads a voice note as its transcript, never its empty body', () => {
+    expect(readableBody({ type: 'audio', body: '', transcript: 'אפשר מחר?' })).toBe('אפשר מחר?');
+    expect(readableBody({ type: 'audio', body: '', transcript: null })).toBeNull();
+  });
+
+  it('reads every other message as its body', () => {
+    expect(readableBody({ type: 'text', body: 'שלום', transcript: null })).toBe('שלום');
   });
 });

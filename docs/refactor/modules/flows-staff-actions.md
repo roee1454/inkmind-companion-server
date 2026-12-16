@@ -60,6 +60,7 @@ Files are grouped by concept; the root keeps only the module. `customer-messages
 staff-actions/        staff-actions.module
   conversation/       actions.controller, actions.dto, actions.service, draft.controller, draft.dto, draft.service, media-category.service
   templates/          template-actions.service, templates.rules
+  voice-notes/        voice-notes.controller, voice-notes.dto, voice-notes.service (`StaffVoiceNotes`)
 ```
 
 - BC-036: the bot's drafts at the supervised level (`conversation/draft.controller.ts`, `draft.service.ts`, `draft.dto.ts`): see, send as is or edited, drop. The turn log (`domain/conversations/turn-log`) is the draft's store.
@@ -67,3 +68,5 @@ staff-actions/        staff-actions.module
 - BC-056: the old manual steps are gone with `Conversation.state`: the appointment routes (price quote, confirm slot), the conversation routes `reset-bot`, `active-appointment`, `deposit/confirm`, `receipt/reject`, `booking/confirm`, `cancellation/confirm`, `health-declaration/confirm|resend`, and their services. Staff act through the engine's decision cards (BC-037), drafts (BC-036) and the appointment itself (`PATCH /appointments/{id}` with prices, `status` and `depositPaid`). `resume-bot` no longer takes an instruction. Tagging a file (`media-category.service.ts`) files it on the conversation's current appointment as before.
 - BC-057 (B-60): `pause` (until a time), `block` and `unblock` on the conversation controller; they move control through `ConversationsService` and drop a turn waiting to run.
 - BC-069: `POST /conversations/{id}/attachments` sends a file staff picked (multipart; `sendAttachment` in `actions.service.ts`, the same once-only `clientId` gate as a text). The file's type comes from its bytes and decides how it goes out (`platform/storage/media-file.rules.ts`); it is stored before WhatsApp is called and removed when the send fails. The base64 `mediaData` of the text send is gone.
+
+- BC-070: `POST /conversations/{id}/voice-notes` (`voice-notes/`): a staff recording becomes a WhatsApp voice note (Ogg Opus, `voice: true`), takes the conversation over, repeats safely with `clientId`.

@@ -15,7 +15,7 @@ import { TurnService } from '../turn/turn.service.js';
 import { toldLanguage } from '../turn/words.rules.js';
 import { ConversationControlService } from '../../../domain/conversations/control/control.service.js';
 import type { BotLanguage } from '../../../generated/prisma/enums.js';
-import { deliveryFor, pendingCustomerText } from './inbound.rules.js';
+import { deliveryFor, pendingCustomerText, readableBody } from './inbound.rules.js';
 import { readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { EngineTranscriber } from './transcriber.service.js';
 
@@ -76,10 +76,11 @@ export class EngineTurnRunner {
       where: { conversationId },
       orderBy: [{ createdAt: 'desc' }, { timestamp: 'desc' }],
       take: RECENT_MESSAGES,
-      select: { id: true, direction: true, type: true, body: true, senderType: true, whatsappMessageId: true, timestamp: true },
+      select: { id: true, direction: true, type: true, body: true, transcript: true, senderType: true, whatsappMessageId: true, timestamp: true },
     });
     // Staff notes are not part of the conversation the bot reads.
-    const recent = rows.filter((m) => !isStaffNote(m.whatsappMessageId)).reverse();
+    // A voice note reads as its transcript (BC-070).
+    const recent = rows.filter((m) => !isStaffNote(m.whatsappMessageId)).map((m) => ({ ...m, body: readableBody(m) })).reverse();
     // The latest message a turn read, by its place in the conversation (B-15).
     const read = await this.prisma.botTurn.findMany({ where: { conversationId, messageId: { in: recent.map((m) => m.id) } }, select: { messageId: true } });
     const readIds = new Set(read.map((r) => r.messageId));

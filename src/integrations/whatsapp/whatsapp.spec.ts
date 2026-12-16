@@ -209,6 +209,23 @@ describe('createWhatsAppClient error mapping', () => {
     expect(res.wamid).toBe('wamid.OUT');
   });
 
+  it('BC-070: sends a voice note as audio with voice: true, uploaded under an .ogg name', async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      url.endsWith('/media')
+        ? new Response(JSON.stringify({ id: 'MEDIA1' }), { status: 200 })
+        : new Response(JSON.stringify({ messages: [{ id: 'wamid.VOICE' }] }), { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const client = createWhatsAppClient({ phoneNumberId: 'PNID', accessToken: 'T' });
+    const { mediaId } = await client.uploadMedia(new Blob([new Uint8Array([1])]), 'audio/ogg', 'voice.ogg');
+    const form = (fetchMock.mock.calls[0] as unknown as [string, { body: FormData }])[1].body;
+    expect((form.get('file') as File).name).toBe('voice.ogg');
+    await client.sendMedia({ to: '+972501234567', type: 'audio', mediaId, voice: true });
+    const sent = JSON.parse((fetchMock.mock.calls[1] as unknown as [string, { body: string }])[1].body);
+    expect(sent.type).toBe('audio');
+    expect(sent.audio).toEqual({ id: 'MEDIA1', voice: true });
+  });
+
   it('surfaces Graph error 131047 as a typed WhatsAppApiError (the 24h-window branch)', async () => {
     vi.stubGlobal(
       'fetch',
