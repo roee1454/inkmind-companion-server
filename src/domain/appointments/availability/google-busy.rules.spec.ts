@@ -32,6 +32,19 @@ describe('Google Busy Intervals Filtering (busyIntervalsForDay)', () => {
     expect(intervals).toHaveLength(0);
   });
 
+  it("ignores the studio's own marked events even when their appointment is gone", () => {
+    const events = [
+      {
+        id: 'orphan',
+        summary: 'נועה — תור קעקוע',
+        extendedProperties: { private: { inkmindStudioEvent: '1' } },
+        start: { dateTime: '2026-04-15T13:00:00+03:00' },
+        end: { dateTime: '2026-04-15T15:00:00+03:00' },
+      },
+    ];
+    expect(busyIntervalsForDay(events, '2026-04-15')).toHaveLength(0);
+  });
+
   it('ignores cancelled events', () => {
     const events = [
       {

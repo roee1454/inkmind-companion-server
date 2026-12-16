@@ -9,6 +9,14 @@ import { makeConversation, makeCustomer } from './helpers/factories.js';
 import { bootstrapOwner, createTestApp, resetDatabase, type SessionBody, type TestApp } from './helpers/test-app.js';
 
 /** The machines of docs/bot-spec on the database: versions, history and the reactions between them. */
+/** The first noon after a moment: a timer that messages the customer waits for the bot's active hours, so the test fires it inside them, whatever time CI runs. */
+function atNoonAfter(from: Date): Date {
+  const noon = new Date(from);
+  noon.setHours(12, 0, 0, 0);
+  if (noon <= from) noon.setDate(noon.getDate() + 1);
+  return noon;
+}
+
 describe('Booking engine (e2e)', () => {
   let t: TestApp;
   let engine: BookingEngineService;
@@ -219,9 +227,9 @@ describe('Booking engine (e2e)', () => {
       expect(await engine.fire(nudge, new Date(new Date(nudge.at).getTime() + 1))).toBe('rescheduled');
       const [, moved] = t.bookingTimers.of('nudge_due');
       expect(new Date(moved.at).getTime() - new Date(nudge.at).getTime()).toBeGreaterThan(4 * H);
-      expect(await engine.fire(moved, new Date(new Date(moved.at).getTime() + 1))).toBe('fired');
+      expect(await engine.fire(moved, atNoonAfter(new Date(moved.at)))).toBe('fired');
       const abandon = t.bookingTimers.of('abandon_due')[0];
-      expect(await engine.fire(abandon, new Date(Date.now() + 100 * H))).toBe('fired');
+      expect(await engine.fire(abandon, atNoonAfter(new Date(Date.now() + 100 * H)))).toBe('fired');
       expect((await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: request.id } })).state).toBe('abandoned');
     });
   });
