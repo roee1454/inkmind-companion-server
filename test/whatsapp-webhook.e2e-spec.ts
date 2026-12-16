@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { SettingsService } from '../src/domain/settings/settings.service.js';
 import { BotTurnScheduler } from '../src/domain/conversations/turns/registry.service.js';
+import { MediaRetryWorker } from '../src/flows/whatsapp-webhook/media/media-retry.worker.js';
 import {
   makeConversation,
   makeCustomer,
@@ -420,6 +421,26 @@ describe('WhatsApp webhook (e2e)', () => {
         mediaKey: null,
         errorDetail: 'Media download failed: boom',
       });
+      // BC-071: fetched again later instead of lost; the retry files it like a file that arrived at once.
+      expect(t.mediaRetry.jobs).toHaveLength(1);
+      const customer = await t.prisma.customer.findFirstOrThrow();
+      const appointment = await makeAppointment(t, customer.id, {
+        status: 'pending',
+        startTime: new Date(Date.now() + 3 * 86_400_000),
+      });
+      const worker = t.app.get(MediaRetryWorker);
+      await expect(worker.process({ data: t.mediaRetry.jobs[0]! })).rejects.toThrow('boom');
+      t.whatsapp.failMediaDownload = false;
+      t.whatsapp.media.set('MEDIA1', { mime: 'image/jpeg', bytes: Buffer.from('late') });
+      await worker.process({ data: t.mediaRetry.jobs[0]! });
+      const message = await t.prisma.message.findFirstOrThrow();
+      expect(message).toMatchObject({ mediaKey: 'messages/wamid.IMG/MEDIA1.jpg', mediaMime: 'image/jpeg', errorDetail: null });
+      expect(t.storage.objects.get('messages/wamid.IMG/MEDIA1.jpg')?.body.toString()).toBe('late');
+      expect((await t.prisma.appointment.findUniqueOrThrow({ where: { id: appointment.id } })).referenceImages).toEqual([
+        `/v1/messages/${message.id}/media`,
+      ]);
+      // A job that runs again after the file is in does nothing.
+      await worker.process({ data: t.mediaRetry.jobs[0]! });
     });
   });
 

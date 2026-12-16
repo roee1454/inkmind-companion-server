@@ -52,3 +52,4 @@ BC-003, BC-005
 ## Done (BC-055)
 
 `InboundRoutingService` and `domain/conversations/turns/inbound-routing.rules.ts` are deleted: a customer's message no longer moves `Conversation.state`, and a staff takeover is never handed back to the bot after a day (B-61). The needs-staff gate is gone; `botShouldAnswer` is `control === 'bot'`. `simulate_staff_confirm_booking` and `POST /simulation/conversations/:phone/confirm` are removed (staff cards stand for them).
+- BC-071 (2026-12-16): a customer's file that failed to download is fetched again by `media/media-retry.worker.ts` (queue `inbound-media-retry`, 12 tries over about 36 hours) and filed as on arrival.

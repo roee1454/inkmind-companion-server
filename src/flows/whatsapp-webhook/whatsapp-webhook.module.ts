@@ -6,6 +6,8 @@ import { SettingsModule } from '../../domain/settings/settings.module.js';
 import { WhatsAppModule } from '../../domain/whatsapp/whatsapp.module.js';
 import { InboundMediaService } from './inbound-media.service.js';
 import { InboundMessageService } from './inbound-message.service.js';
+import { MediaRetryQueue } from './media/media-retry.queue.js';
+import { MediaRetryWorker } from './media/media-retry.worker.js';
 import { SimulationController } from './simulation/simulation.controller.js';
 import { SimulationService } from './simulation/simulation.service.js';
 import { SimulationTools } from './simulation/simulation.tools.js';
@@ -25,6 +27,8 @@ import { WhatsAppWebhookController } from './whatsapp-webhook.controller.js';
   providers: [
     InboundMessageService,
     InboundMediaService,
+    MediaRetryQueue,
+    MediaRetryWorker,
     SimulationService,
     SimulationTokenGuard,
     SimulationTools,
