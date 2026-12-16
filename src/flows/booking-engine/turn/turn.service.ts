@@ -109,10 +109,18 @@ export class TurnService {
     let question = stale ? null : stored;
     // The times on offer were free when offered; the calendar may have changed since (a taken slot freed, a block removed).
     let wantedFree = false;
+    let staffChosen = false;
     if (question?.kind === 'choose_slot') {
-      const fresh = await this.pick.refreshOffer(question, openRequest?.id ?? null, { artists, customerId: conversation.customerId, now });
+      const staffWrote = Boolean(
+        await this.prisma.message.findFirst({
+          where: { conversationId: input.conversationId, direction: 'outbound', senderType: 'staff', timestamp: { gt: new Date(question.askedAt) } },
+          select: { id: true },
+        }),
+      );
+      const fresh = await this.pick.refreshOffer(question, openRequest?.id ?? null, { artists, customerId: conversation.customerId, now, staffWrote });
       question = { ...question, options: fresh.options };
       wantedFree = fresh.wantedFree;
+      staffChosen = staffWrote && fresh.wantedFree;
     }
     // B-68: a payment photo while a request is also open still belongs to the held appointment's deposit.
     const depositOf = focus?.entity === 'appointment' ? focus.id : appointments.find((a) => a.state === 'held')?.id;
@@ -178,7 +186,7 @@ export class TurnService {
     });
     // The time they asked for first is free now and this message moved nothing: it is offered again, checked, instead of the old list.
     const decision: TurnDecision =
-      wantedFree && decided.do === 'reply' && openRequest && question?.wanted ? { do: 'check_slot', id: openRequest.id, text: null, start: question.wanted } : decided;
+      wantedFree && decided.do === 'reply' && openRequest && question?.wanted ? { do: 'check_slot', id: openRequest.id, text: null, start: question.wanted, ...(staffChosen ? { staffChosen: true as const } : {}) } : decided;
 
     const ctx: Ctx = {
       conversationId: input.conversationId,

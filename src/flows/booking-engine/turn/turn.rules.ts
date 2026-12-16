@@ -97,7 +97,7 @@ export type TurnDecision =
   | { do: 'resume_request'; fromId: string }
   | { do: 'request_event'; id: string; event: BookingRequestMachineEvent; data: RequestData; slotText?: string }
   /** In choosing_slot: the code checks the slot, then sends `slot_proposed` with its verdict. */
-  | { do: 'check_slot'; id: string; text: string | null; start: string | null }
+  | { do: 'check_slot'; id: string; text: string | null; start: string | null; /** Staff said in the chat they are free: checked as a time staff chose (G4). */ staffChosen?: true }
   | { do: 'appointment_event'; id: string; event: AppointmentMachineEvent }
   | { do: 'ask'; kind: BotQuestionKind; targetId: string | null; purpose?: 'cancel' | 'reschedule' }
   | { do: 'reply'; reply: Reply; appointmentId?: string; waitlistId?: string }
