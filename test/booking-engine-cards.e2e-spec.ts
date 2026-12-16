@@ -35,13 +35,14 @@ describe('Booking engine cards (e2e)', () => {
     const { body } = await t.http().get('/v1/bot-cards').set(bearer(owner)).expect(200);
     expect(body.cards).toMatchObject([{ kind: 'estimate', entityId: r.id, customerName: 'דנה', details: { placement: 'אמה' } }]);
 
-    t.models.phrasings.push('רואי העריך 800-1200 ₪ ו־3 שעות. מתי נוח לך?');
+    t.models.phrasings.push('מתי נוח לך?');
     await decide('estimate', r.id, { action: 'estimate', estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180 } }, 204);
     expect(await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: r.id } })).toMatchObject({
       state: 'choosing_slot',
       estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, sessions: 1 },
     });
-    expect(t.whatsapp.sentText.map((m) => m.body)).toEqual(['רואי העריך 800-1200 ₪ ו־3 שעות. מתי נוח לך?']);
+    // B-72: the estimate itself is a fixed text; only the question after it is phrased.
+    expect(t.whatsapp.sentText.map((m) => m.body)).toEqual([`${owner.staff.name} העריך: 800-1200 ₪ (טווח, לא מחיר סופי), וסשן של כ־3 שעות.\n\nמתי נוח לך?`]);
     await decide('estimate', r.id, { action: 'decline' }, 409);
   });
 

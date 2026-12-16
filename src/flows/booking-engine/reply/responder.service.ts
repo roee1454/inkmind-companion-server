@@ -135,7 +135,9 @@ export class ResponderService {
     const staffQuestion = promised
       ? out!.staffQuestion?.trim() || [reading?.question, reading?.otherQuestion].filter(Boolean).join(' / ') || 'שאלה של הלקוח'
       : null;
-    return { text: [phrased, ...fixed].join('\n\n'), needsStaff: false, phrased: true, ...(staffQuestion ? { staffQuestion } : {}), ...withTemplate };
+    const lead = parts.flatMap((p) => (p.kind === 'fixed' && p.first ? [p.text] : []));
+    const after = parts.flatMap((p) => (p.kind === 'fixed' && !p.first ? [p.text] : []));
+    return { text: [...lead, phrased, ...after].join('\n\n'), needsStaff: false, phrased: true, ...(staffQuestion ? { staffQuestion } : {}), ...withTemplate };
   }
 
   /** What a free answer may state: the customer's next appointment, how prices are given, an estimate already given. */

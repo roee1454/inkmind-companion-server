@@ -45,7 +45,6 @@ export type SayWhat =
   | 'cancel_needs_staff'
   | 'reschedule_opened'
   | 'handed_to_staff'
-  | 'send_estimate'
   | 'consultation_needed'
   | 'artist_declined'
   | 'nudge'
@@ -81,7 +80,8 @@ export type SayWhat =
   | 'other_person'
   | 'pick_up';
 
-export type ReplyPart = { kind: 'fixed'; text: string } | { kind: 'say'; what: SayWhat; facts: string[] };
+/** A fixed text goes after the phrased part, unless `first` (a text the phrased question follows, such as the estimate). */
+export type ReplyPart = { kind: 'fixed'; text: string; first?: boolean } | { kind: 'say'; what: SayWhat; facts: string[] };
 
 export interface ReplyInput {
   decision: TurnDecision;
@@ -202,7 +202,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     if (only) say('introduce_artist', [`המקעקע: ${only.label.split(/:\s+(?=https?:)/u)[0]}`]);
     else say('list_artists');
   };
-  const fixed = (text: string) => parts.push({ kind: 'fixed', text });
+  const fixed = (text: string, first = false) => parts.push({ kind: 'fixed', text, ...(first ? { first } : {}) });
   const r = input.request;
   const effects = new Set(input.steps.flatMap((s) => s.effects));
   const d = input.decision;
@@ -264,7 +264,8 @@ export function planReply(input: ReplyInput): ReplyPart[] {
       ...(input.project?.title ? [`הפרויקט: ${input.project.title}`] : []),
       ...(input.project?.artistName ? [`האמן: ${input.project.artistName}`] : []),
     ]);
-  if (effects.has('send_estimate') && r?.estimate) say('send_estimate', estimateFacts(r.estimate));
+  // B-72: the estimate is a fixed text (docs/bot-spec/01 §4), never re-worded: the range, the session length, the sessions.
+  if (effects.has('send_estimate') && r?.estimate) fixed(estimateText(r.estimate, r.artistName), true);
   if (effects.has('tell_consultation_needed')) say('consultation_needed');
   if (effects.has('tell_artist_declined')) say('artist_declined');
   // B-05: a proof staff turned down is said, and the third time staff take it from there.
@@ -421,9 +422,27 @@ function appointmentVars(a: NonNullable<ReplyInput['appointment']>): Record<stri
   };
 }
 
-function estimateFacts(e: NonNullable<NonNullable<ReplyInput['request']>['estimate']>): string[] {
-  const hours = e.durationMinutes % 60 === 0 ? `${e.durationMinutes / 60} שעות` : `${e.durationMinutes} דקות`;
-  return [`טווח מחיר: ${e.priceMin}-${e.priceMax} ₪`, `משך: ${hours}`, ...(e.sessions > 1 ? [`מספר סשנים משוער: ${e.sessions}`] : [])];
+/** "שעתיים", "3 שעות", "שעה וחצי", "45 דקות". */
+export function durationWords(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  const hours = h === 1 ? 'שעה' : h === 2 ? 'שעתיים' : `${h} שעות`;
+  if (h === 0) return `${m} דקות`;
+  if (m === 0) return hours;
+  if (m === 30) return `${hours} וחצי`;
+  return `${hours} ו־${m} דקות`;
+}
+
+/**
+ * The artist's estimate as said to the customer (B-72). The range is for the whole piece, the length is of one
+ * session, and with several sessions only the first is booked now.
+ */
+export function estimateText(e: NonNullable<NonNullable<ReplyInput['request']>['estimate']>, artistName: string | null): string {
+  const who = artistName ? `${artistName} העריך` : 'ההערכה';
+  const range = `${e.priceMin === e.priceMax ? `${e.priceMin}` : `${e.priceMin}-${e.priceMax}`} ₪`;
+  if (e.sessions > 1)
+    return `${who}: ${range} לכל העבודה (טווח, לא מחיר סופי), בערך ${e.sessions} סשנים של כ־${durationWords(e.durationMinutes)} כל אחד. עכשיו נקבע את הסשן הראשון.`;
+  return `${who}: ${range} (טווח, לא מחיר סופי), וסשן של כ־${durationWords(e.durationMinutes)}.`;
 }
 
 /** The same `say` twice (an effect and the decision naming the same thing) is said once. */
