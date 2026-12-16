@@ -13,6 +13,7 @@ import {
   type Tx,
 } from '../../platform/prisma/prisma.service.js';
 import { ObjectStorage } from '../../platform/storage/object-storage.js';
+import { nameOfKey } from '../../platform/storage/media-file.rules.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import type {
   ConversationDto,
@@ -419,6 +420,14 @@ export class ConversationsService {
       type: m.type,
       body: m.body ?? '',
       mediaUrl: m.mediaKey ? await this.storage.signedUrl(m.mediaKey) : null,
+      mediaDownloadUrl: m.mediaKey
+        ? await this.storage.signedUrl(m.mediaKey, undefined, m.mediaName ?? nameOfKey(m.mediaKey))
+        : null,
+      mediaMime: m.mediaMime,
+      mediaName: m.mediaName,
+      mediaBytes: m.mediaBytes,
+      mediaWidth: m.mediaWidth,
+      mediaHeight: m.mediaHeight,
       status: m.status,
       timestamp: m.timestamp.toISOString(),
       replyToWamid: m.replyToWamid,

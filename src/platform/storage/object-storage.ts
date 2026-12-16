@@ -9,8 +9,11 @@ export abstract class ObjectStorage {
     key: string,
   ): Promise<{ body: Buffer; contentType: string } | null>;
   abstract delete(key: string): Promise<void>;
-  /** A time-limited GET link. The object stays private; the link is the only way to read it. */
-  abstract signedUrl(key: string, ttlSeconds?: number): Promise<string>;
+  /**
+   * A time-limited GET link. The object stays private; the link is the only way to read it. With `downloadAs` the
+   * browser saves the file under that name instead of showing it.
+   */
+  abstract signedUrl(key: string, ttlSeconds?: number, downloadAs?: string): Promise<string>;
 }
 
 export const DEFAULT_SIGNED_URL_TTL_SECONDS = 60 * 60;

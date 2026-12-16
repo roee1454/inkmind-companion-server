@@ -6,8 +6,12 @@ import {
   Param,
   Patch,
   Post,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ATTACHMENT_MAX_BYTES } from '../../../platform/storage/media-file.rules.js';
 import { ZodResponse } from 'nestjs-zod';
 import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
 import { CurrentUser } from '../../../platform/common/auth/current-user.decorator.js';
@@ -19,6 +23,7 @@ import {
   OkDto,
   PauseBotDto,
   ResumeBotDto,
+  SendAttachmentDto,
   SendMessageDto,
   SendTemplateDto,
   SetMediaCategoryDto,
@@ -26,7 +31,7 @@ import {
   StartWithTemplateResultDto,
   TemplatesDto,
 } from './actions.dto.js';
-import { ConversationActionsService } from './actions.service.js';
+import { ConversationActionsService, type UploadedFile as Upload } from './actions.service.js';
 import { TemplateActionsService } from '../templates/template-actions.service.js';
 
 const OK: OkDto = { ok: true };
@@ -58,10 +63,41 @@ export class ConversationActionsController {
     return this.templates.startWithTemplate(staff, dto);
   }
 
+  @Post(':id/attachments')
+  @ApiOperation({
+    summary: 'Send a picture, a video or a file and take the conversation over',
+    description:
+      'BC-069. JPEG and PNG up to 5 MB go as a picture, MP4 up to 16 MB as a video, anything else (or bigger, up to 25 MB) as a file. The file is kept in storage. 409 `whatsapp_window_closed` after 24 hours without a customer message.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: {
+        file: { type: 'string', format: 'binary', description: 'Up to 25 MB' },
+        caption: { type: 'string', maxLength: 1024 },
+        filename: { type: 'string', maxLength: 200 },
+        replyToWamid: { type: 'string' },
+        clientId: { type: 'string', format: 'uuid' },
+      },
+    },
+  })
+  @ApiProblems(400, 409, 413, 502)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: ATTACHMENT_MAX_BYTES, files: 1 } }))
+  @ZodResponse({ status: 201, type: MessageDto })
+  sendAttachment(
+    @Param('id') id: string,
+    @CurrentUser() staff: AuthUser,
+    @UploadedFile() file: Upload | undefined,
+    @Body() dto: SendAttachmentDto,
+  ) {
+    return this.actions.sendAttachment(id, staff, file, dto);
+  }
+
   @Post(':id/messages')
   @ApiOperation({
-    summary:
-      'Send a staff message (text or a file) and take the conversation over',
+    summary: 'Send a staff text and take the conversation over',
     description:
       'Cancels a pending bot turn and sets the conversation to staff handling. 409 `whatsapp_window_closed` after 24 hours without a customer message: use a template.',
   })

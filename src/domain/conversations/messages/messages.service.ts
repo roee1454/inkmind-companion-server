@@ -6,10 +6,24 @@ import { EventsService } from '../../../platform/events/events.service.js';
 import { isUniqueViolation } from '../../../platform/prisma/prisma-errors.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { previewOf } from '../conversation-preview.rules.js';
+import type { MediaFacts } from '../../../platform/storage/media-file.rules.js';
 
 /** Where a stored media file is served (a stable, authenticated link; the file itself sits in private storage). */
 export const messageMediaPath = (messageId: string) =>
   `/v1/messages/${messageId}/media`;
+
+/** A stored file and what the app shows about it before downloading it (BC-069), as the message columns hold them. */
+export function mediaColumns(key: string, facts: MediaFacts) {
+  return {
+    mediaKey: key,
+    mediaMime: facts.mime,
+    mediaName: facts.name,
+    mediaBytes: facts.bytes,
+    mediaWidth: facts.width,
+    mediaHeight: facts.height,
+  };
+}
+export type MediaColumns = ReturnType<typeof mediaColumns>;
 
 export type RecordMessageInput = Pick<
   Prisma.MessageUncheckedCreateInput,
@@ -26,6 +40,11 @@ export type RecordMessageInput = Pick<
       | 'senderStaffId'
       | 'body'
       | 'mediaKey'
+      | 'mediaMime'
+      | 'mediaName'
+      | 'mediaBytes'
+      | 'mediaWidth'
+      | 'mediaHeight'
       | 'status'
       | 'replyToWamid'
       | 'errorDetail'

@@ -18,7 +18,8 @@ export class InMemoryObjectStorage extends ObjectStorage {
     this.objects.delete(key);
   }
 
-  async signedUrl(key: string, ttlSeconds = 3600): Promise<string> {
-    return `https://storage.test/${key}?expires=${ttlSeconds}`;
+  async signedUrl(key: string, ttlSeconds = 3600, downloadAs?: string): Promise<string> {
+    const download = downloadAs ? `&download=${encodeURIComponent(downloadAs)}` : '';
+    return `https://storage.test/${key}?expires=${ttlSeconds}${download}`;
   }
 }

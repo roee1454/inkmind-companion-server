@@ -18,6 +18,8 @@ const STATUS_CODES: Record<number, ErrorCode> = {
   403: 'forbidden',
   404: 'not_found',
   409: 'conflict',
+  // The only bodies that can be this big are staff attachments; the upload refuses them before reading them all.
+  413: 'attachment_too_large',
   422: 'unprocessable',
   429: 'rate_limited',
 };

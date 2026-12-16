@@ -5,9 +5,12 @@ import type { InboundMedia } from '../../integrations/whatsapp/whatsapp.types.js
 import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
 import { AppointmentsService } from '../../domain/appointments/appointments.service.js';
 import {
+  type MediaColumns,
   MessagesService,
+  mediaColumns,
   messageMediaPath,
 } from '../../domain/conversations/messages/messages.service.js';
+import { mediaFacts, safeFileName } from '../../platform/storage/media-file.rules.js';
 import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
 import { extensionFor, mediaFilingTarget } from './inbound-media.rules.js';
 
@@ -24,16 +27,17 @@ export class InboundMediaService {
     private readonly messages: MessagesService,
   ) {}
 
-  /** Meta's download link is short-lived, so the file is fetched once and kept. Returns its storage key. */
-  async store(wamid: string, media: InboundMedia): Promise<string> {
+  /** Meta's download link is short-lived, so the file is fetched once and kept. Returns its key and what the app shows of it. */
+  async store(wamid: string, media: InboundMedia): Promise<MediaColumns> {
     const client = this.gateway.client();
     const { url, mimeType } = await client.getMediaUrl(media.mediaId);
     const blob = await client.downloadMedia(url);
-    const mime = media.mimeType ?? mimeType ?? 'application/octet-stream';
-    const filename = media.filename ?? `${media.mediaId}${extensionFor(mime)}`;
+    const mime = (media.mimeType ?? mimeType ?? 'application/octet-stream').split(';')[0]!.trim();
+    const filename = safeFileName(media.filename, `${media.mediaId}${extensionFor(mime)}`);
     const key = `messages/${wamid}/${filename}`;
-    await this.storage.put(key, Buffer.from(await blob.arrayBuffer()), mime);
-    return key;
+    const bytes = Buffer.from(await blob.arrayBuffer());
+    await this.storage.put(key, bytes, mime);
+    return mediaColumns(key, mediaFacts(bytes, mime, filename));
   }
 
   /** Files the media under the customer's current appointment, as a receipt or an inspiration image, for staff to see. */

@@ -9,7 +9,7 @@ import type {
 import type { Customer } from '../../generated/prisma/client.js';
 import { ConversationsService } from '../../domain/conversations/conversations.service.js';
 import { advancesStatus } from '../../domain/conversations/messages/status.rules.js';
-import { MessagesService } from '../../domain/conversations/messages/messages.service.js';
+import { type MediaColumns, MessagesService } from '../../domain/conversations/messages/messages.service.js';
 import { CustomerIntakeService } from '../../domain/customers/intake/intake.service.js';
 import { NotificationsService } from '../../domain/notifications/notifications.service.js';
 import { SettingsService } from '../../domain/settings/settings.service.js';
@@ -79,11 +79,11 @@ export class InboundMessageService {
     );
 
     // Media is fetched once and kept (Meta's download link is short-lived).
-    let mediaKey: string | null = null;
+    let media: MediaColumns | null = null;
     let errorDetail: string | undefined;
     if (event.message.media) {
       try {
-        mediaKey = await this.media.store(event.wamid, event.message.media);
+        media = await this.media.store(event.wamid, event.message.media);
       } catch (error) {
         errorDetail = `Media download failed: ${error instanceof Error ? error.message : String(error)}`;
       }
@@ -104,7 +104,7 @@ export class InboundMessageService {
       timestamp,
       replyToWamid: event.message.replyToWamid,
       errorDetail,
-      mediaKey,
+      ...media,
       mediaCategory,
     });
     if (!created) return;
