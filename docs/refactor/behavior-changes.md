@@ -42,6 +42,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-066 | A staff decision on a card gives the conversation back to the bot | `flows/booking-engine/staff` | approved |
 | BC-067 | Live updates, phase 2: a change log written by database triggers, and a WebSocket stream (`/v1/stream`) that sends changes in commit order with a cursor to resume from | schema (`change_log`, triggers, a function), new WebSocket route, dependencies (`@nestjs/websockets`, `@nestjs/platform-ws`, `ws`), rulebook suffix `gateway` | approved |
 | BC-068 | Live updates, phase 3: a staff send may carry the app's `clientId`; the same id again answers with the message already sent instead of sending twice | schema (`messages.clientId`, unique), `SendMessageDto.clientId`, `MessageDto.clientId` | approved |
+| BC-070 | Voice notes: the transcript leaves `body` for a bot-only `transcript`, a playable copy with length and waveform for the app, and staff record and send WhatsApp voice notes (`POST /conversations/{id}/voice-notes`) | schema (four message columns, backfill), route (1 new), `MessageDto.audio`, `MessageDto.mediaUrl` for audio, Dockerfile (ffmpeg), errors | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
 | BC-052 | Live test, several artists: another artist while confirming or waiting for staff, "the earliest you have", artist names spelled another way | new engine, booking request machine | approved |
@@ -618,6 +619,21 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-070: Voice notes (transcript for the bot only, a player, staff recordings)
+
+**Problem.** A customer's voice note was transcribed into `messages.body` (`EngineTranscriber`), so the app showed Whisper's guess ("הנה חכה, אני שולח כה תמונת השוואה") as if the customer had written it, and there was no way to listen. The file is WhatsApp's Ogg Opus, which iPhone cannot play. Staff could not send a voice note.
+
+**Changed.**
+- `messages.transcript` (nullable): what a voice note says. Only the bot reads it (`readableBody` in `flows/booking-engine/inbound/inbound.rules.ts`); it is not on `MessageDto` and never sent. The migration moves existing audio bodies into it and empties `body`.
+- `messages.playbackKey`, `audioDurationMs`, `audioWaveform` (Int[], 40 bars 0..100): an AAC copy beside the original (`<mediaKey>.m4a`), made by ffmpeg (`integrations/audio/voice-codec.ts`) after an inbound voice note is stored (off the webhook path), and for old voice notes in the background at startup. `MessageDto.audio` is `{ durationMs, waveform }` or null; `mediaUrl` of a voice note is the playable copy once it exists.
+- `POST /v1/conversations/{id}/voice-notes` (multipart `file`, optional `clientId`, `replyToWamid`): any common recording format, encoded to Ogg Opus mono 24 kbps and sent with `voice: true` (a real WhatsApp voice note, play button up to 512 KB, about 2.5 minutes). Takes the conversation over like a text, repeats safely with `clientId` (BC-068), and is transcribed in the background so the bot knows what staff said. Errors `voice_note_unreadable` (415) and `voice_note_too_large` (413, WhatsApp's 16 MB).
+- Cost: inside the 24-hour window every non-template message is free on WhatsApp, so a voice note costs the same as a text (nothing); outside it nothing free-form can be sent.
+- The Docker image installs ffmpeg; CI installs it when the runner lacks it.
+
+**Touches.** `prisma/schema/conversations.prisma`, migration `voice_notes`, `integrations/audio` (codec, waveform rules), `integrations/whatsapp/whatsapp.client.ts` (`voice`, upload file name), `domain/conversations` (`messages/voice-notes.service.ts`, `MessagesService.setTranscript`/`setVoiceNote`, `messageSchema`, `toMessageDto`; `SpeechToText` moves here from the engine module), `flows/booking-engine/inbound` (transcriber, runner), `flows/whatsapp-webhook` (prepare after ingest), `flows/staff-actions/voice-notes`, `Dockerfile`, CI, `openapi.json`, `test/voice-notes.e2e-spec.ts`.
+
+**Status:** approved (Roee, 2026-12-16: transcripts only in the conversation history, a voice message component, record and send WhatsApp voice notes with a hold-to-record button).
 
 ## BC-068: Live updates, phase 3 (a send the app can repeat safely)
 

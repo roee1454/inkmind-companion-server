@@ -69,6 +69,8 @@ export interface SendMediaParams {
   caption?: string;
   filename?: string;
   replyToWamid?: string;
+  /** Audio only: shown as a voice note (play button, waveform). Needs Ogg Opus, mono. */
+  voice?: boolean;
 }
 
 export type TemplateParameter =
@@ -204,6 +206,7 @@ export function createWhatsAppClient(
       }
       if (params.filename && params.type === 'document')
         mediaObject.filename = params.filename;
+      if (params.voice && params.type === 'audio') mediaObject.voice = true;
 
       return postMessage({
         recipient_type: 'individual',
@@ -248,15 +251,16 @@ export function createWhatsAppClient(
       if (!res.ok) await throwGraphError(res);
     },
 
-    /** Uploads a file to WhatsApp, returning a Media ID reusable for 30 days. */
+    /** Uploads a file to WhatsApp, returning a Media ID reusable for 30 days. A voice note's name must end in `.ogg`. */
     async uploadMedia(
       file: Blob,
       mimeType: string,
+      filename = 'upload',
     ): Promise<{ mediaId: string }> {
       const form = new FormData();
       form.append('messaging_product', 'whatsapp');
       form.append('type', mimeType);
-      form.append('file', file, 'upload');
+      form.append('file', file, filename);
       const res = await fetch(`${graphBase}/${creds.phoneNumberId}/media`, {
         method: 'POST',
         headers: authHeader,

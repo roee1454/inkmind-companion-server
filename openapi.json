@@ -3205,6 +3205,140 @@
         ]
       }
     },
+    "/v1/conversations/{id}/voice-notes": {
+      "post": {
+        "description": "The recording in any common format (AAC/M4A, WebM, Ogg, MP3); the customer gets a WhatsApp voice note. Cancels a pending bot turn. 409 `whatsapp_window_closed` after 24 hours without a customer message.",
+        "operationId": "VoiceNotesController_send",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "The recording, up to 16 MB"
+                  },
+                  "clientId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "replyToWamid": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "An external service (WhatsApp, Google, ...) refused or failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send a staff voice note and take the conversation over",
+        "tags": [
+          "conversation-actions"
+        ]
+      }
+    },
     "/v1/customers": {
       "get": {
         "operationId": "CustomersController_list",
@@ -10043,6 +10177,30 @@
             "type": "string",
             "nullable": true
           },
+          "audio": {
+            "type": "object",
+            "properties": {
+              "durationMs": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "waveform": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              }
+            },
+            "required": [
+              "durationMs",
+              "waveform"
+            ],
+            "additionalProperties": false,
+            "nullable": true
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -10100,6 +10258,7 @@
           "type",
           "body",
           "mediaUrl",
+          "audio",
           "status",
           "timestamp",
           "replyToWamid",
@@ -10169,6 +10328,30 @@
                   "type": "string",
                   "nullable": true
                 },
+                "audio": {
+                  "type": "object",
+                  "properties": {
+                    "durationMs": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "waveform": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    }
+                  },
+                  "required": [
+                    "durationMs",
+                    "waveform"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                },
                 "status": {
                   "type": "string",
                   "enum": [
@@ -10226,6 +10409,7 @@
                 "type",
                 "body",
                 "mediaUrl",
+                "audio",
                 "status",
                 "timestamp",
                 "replyToWamid",
@@ -10825,6 +11009,8 @@
               "unauthorized",
               "unsupported_image",
               "validation_failed",
+              "voice_note_too_large",
+              "voice_note_unreadable",
               "whatsapp_connection_failed",
               "whatsapp_not_configured",
               "whatsapp_send_failed",
@@ -11924,6 +12110,30 @@
                 "type": "string",
                 "nullable": true
               },
+              "audio": {
+                "type": "object",
+                "properties": {
+                  "durationMs": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "waveform": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  }
+                },
+                "required": [
+                  "durationMs",
+                  "waveform"
+                ],
+                "additionalProperties": false,
+                "nullable": true
+              },
               "status": {
                 "type": "string",
                 "enum": [
@@ -11981,6 +12191,7 @@
               "type",
               "body",
               "mediaUrl",
+              "audio",
               "status",
               "timestamp",
               "replyToWamid",

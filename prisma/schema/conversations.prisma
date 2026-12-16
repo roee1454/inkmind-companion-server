@@ -123,6 +123,14 @@ model Message {
   appointmentId     String?
   /// The id the app gave a staff send, so a retried send is not sent twice (BC-068).
   clientId          String?          @unique
+  /// What a voice note says (Groq Whisper). The bot reads it as the message; the app never shows it and it is never sent (BC-070).
+  transcript        String?
+  /// An AAC copy of a voice note: iPhone cannot play WhatsApp's Ogg Opus. Null until it is made, or when the file is not audio.
+  playbackKey       String?
+  /// A voice note's length, set with `playbackKey`.
+  audioDurationMs   Int?
+  /// A voice note's bar heights (0..100) for the player, set with `playbackKey`; empty for every other message.
+  audioWaveform     Int[]            @default([])
   createdAt         DateTime         @default(now()) @db.Timestamptz
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)

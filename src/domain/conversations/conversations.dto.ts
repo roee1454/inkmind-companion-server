@@ -50,8 +50,16 @@ export const messageSchema = z.object({
   senderStaffName: z.string().nullable(),
   type: z.enum(MessageType),
   body: z.string(),
-  /** A time-limited link to the attached file; null when there is none. */
+  /** A time-limited link to the attached file; null when there is none. For a voice note, a copy every phone can play. */
   mediaUrl: z.string().nullable(),
+  /** A voice note's length and waveform for the player (BC-070); null for every other message and until they are made. */
+  audio: z
+    .object({
+      durationMs: z.number().int(),
+      /** Bar heights from 0 to 100, oldest sound first. */
+      waveform: z.array(z.number().int()),
+    })
+    .nullable(),
   status: z.enum(MessageStatus).nullable(),
   timestamp: z.iso.datetime(),
   replyToWamid: z.string().nullable(),

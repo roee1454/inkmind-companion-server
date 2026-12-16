@@ -33,6 +33,9 @@ export type RecordMessageInput = Pick<
       | 'appointmentId'
       | 'seen'
       | 'clientId'
+      | 'playbackKey'
+      | 'audioDurationMs'
+      | 'audioWaveform'
     >
   >;
 
@@ -57,12 +60,17 @@ export class MessagesService {
     private readonly events: EventsService,
   ) {}
 
-  /** The text of a voice note, once transcribed. */
-  async setTranscript(id: string, body: string): Promise<void> {
-    const message = await this.prisma.message.update({
-      where: { id },
-      data: { body },
-    });
+  /** What a voice note says, once transcribed. Only the bot reads it (BC-070); the app is not told, it shows the player. */
+  async setTranscript(id: string, transcript: string): Promise<void> {
+    await this.prisma.message.update({ where: { id }, data: { transcript } });
+  }
+
+  /** A voice note's playable copy, length and waveform, made after it was stored; the app swaps in the player. */
+  async setVoiceNote(
+    id: string,
+    voice: { playbackKey: string; audioDurationMs: number; audioWaveform: number[] },
+  ): Promise<void> {
+    const message = await this.prisma.message.update({ where: { id }, data: voice });
     this.events.emit({
       type: 'message.updated',
       conversationId: message.conversationId,

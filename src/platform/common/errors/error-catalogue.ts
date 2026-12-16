@@ -154,6 +154,11 @@ export const ERRORS = {
     message: 'ניתן להעלות תמונות PNG, JPEG או WebP בלבד.',
   },
   validation_failed: { status: 400, message: 'הנתונים שנשלחו אינם תקינים.' },
+  voice_note_too_large: { status: 413, message: 'ההקלטה ארוכה מדי (עד 16MB).' },
+  voice_note_unreadable: {
+    status: 415,
+    message: 'לא הצלחתי לקרוא את ההקלטה. כדאי להקליט שוב.',
+  },
   whatsapp_connection_failed: {
     status: 502,
     message: 'בדיקת החיבור לוואטסאפ נכשלה.',

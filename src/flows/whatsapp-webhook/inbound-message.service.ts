@@ -10,6 +10,7 @@ import type { Customer } from '../../generated/prisma/client.js';
 import { ConversationsService } from '../../domain/conversations/conversations.service.js';
 import { advancesStatus } from '../../domain/conversations/messages/status.rules.js';
 import { MessagesService } from '../../domain/conversations/messages/messages.service.js';
+import { VoiceNotesService } from '../../domain/conversations/messages/voice-notes.service.js';
 import { CustomerIntakeService } from '../../domain/customers/intake/intake.service.js';
 import { NotificationsService } from '../../domain/notifications/notifications.service.js';
 import { SettingsService } from '../../domain/settings/settings.service.js';
@@ -42,6 +43,7 @@ export class InboundMessageService {
     private readonly intake: CustomerIntakeService,
     private readonly media: InboundMediaService,
     private readonly bus: EventBus,
+    private readonly voiceNotes: VoiceNotesService,
   ) {}
 
   async process(event: WhatsAppInboundEvent): Promise<void> {
@@ -108,6 +110,9 @@ export class InboundMessageService {
       mediaCategory,
     });
     if (!created) return;
+
+    // The player's copy is made off the webhook's path; the app swaps it in when it is ready (BC-070).
+    if (message.type === 'audio' && message.mediaKey) void this.voiceNotes.prepare(message.id);
 
     if (message.mediaKey) {
       await this.media.linkToAppointment(message, customer.id);
