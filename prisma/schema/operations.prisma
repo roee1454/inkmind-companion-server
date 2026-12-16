@@ -60,7 +60,7 @@ model WhatsappErrorLog {
 }
 
 /// Every write to a table the apps show, recorded by a database trigger in the same transaction, so a row
-/// exists only once its change committed (BC-066). The live stream reads it in commit order (txid, then seq)
+/// exists only once its change committed (BC-067). The live stream reads it in commit order (txid, then seq)
 /// and a reconnecting app catches up from its cursor. Rows hold ids, never content: what is sent is the
 /// entity as it is now. Pruned after a week by platform/live; nothing else writes it.
 model ChangeLog {

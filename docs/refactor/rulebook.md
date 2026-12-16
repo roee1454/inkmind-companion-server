@@ -34,7 +34,7 @@ One line per rule. The right column says what enforces it. `review` means a pers
 |---|---|---|
 | 10 | Entry points (controller, AI tool, webhook, worker, scheduled job) validate input, call domain services, format output. No Prisma, no business rule. | check script: no `PrismaService` in `*.controller`, `*.tools`, `*.worker`, webhook files |
 | 11 | `*.rules.ts` is pure: no Nest, Prisma, network or file imports. Business decisions live there as plain functions. | `dependency-cruiser` |
-| 12 | Every file ends with a role suffix from this list: `module`, `controller`, `service`, `dto`, `rules`, `mapper`, `tools`, `worker`, `queue`, `client`, `guard`, `decorator`, `loader`, `gateway` (a WebSocket entry point, BC-066). A new suffix is added here on purpose. | check script |
+| 12 | Every file ends with a role suffix from this list: `module`, `controller`, `service`, `dto`, `rules`, `mapper`, `tools`, `worker`, `queue`, `client`, `guard`, `decorator`, `loader`, `gateway` (a WebSocket entry point, BC-067). A new suffix is added here on purpose. | check script |
 | 13 | No `abstract class`, port, factory or base class unless two real implementations exist today. A cycle is fixed by moving code down, never by an indirection. | check script with an allow-list reviewed by the owner |
 | 14 | Files: 300 lines warns, 500 fails. A split follows responsibilities already in the file, never `part1`, a helper per function, or a file of one export. | check script, review |
 | 15 | `views` never writes. | check script |

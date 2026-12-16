@@ -18,7 +18,7 @@ CREATE INDEX "change_log_at_idx" ON "change_log"("at");
 
 ALTER TABLE "change_log" ADD CONSTRAINT "change_log_op_check" CHECK ("op" IN ('upsert', 'delete'));
 
--- One row per written row of a table the apps show (BC-066). It is part of the writer's transaction, so it
+-- One row per written row of a table the apps show (BC-067). It is part of the writer's transaction, so it
 -- exists only if that commits; NOTIFY is delivered only after commit too, and identical notifications in one
 -- transaction are sent once.
 CREATE FUNCTION log_change() RETURNS trigger LANGUAGE plpgsql AS $$

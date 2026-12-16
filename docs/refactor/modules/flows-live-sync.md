@@ -1,6 +1,6 @@
 # live-sync (flow)
 
-> The live stream to the apps: the change log, relayed over one WebSocket (BC-066).
+> The live stream to the apps: the change log, relayed over one WebSocket (BC-067).
 
 **Owns:** nothing (reads `change_log` through `platform/live`)
 
@@ -15,5 +15,5 @@ The protocol, for the apps: [docs/live-stream.md](../../live-stream.md).
 
 ## Done
 
-- BC-066 (2026-12-16). The SSE stream (`platform/events`, `TableChangesService`) stays beside it until the app has moved to the new stream (plan phase 4), then it is deleted.
+- BC-067 (2026-12-16). The SSE stream (`platform/events`, `TableChangesService`) stays beside it until the app has moved to the new stream (plan phase 4), then it is deleted.
 - Not yet: `clientId` on a staff send (idempotent retries, the app's bubble matched by it) comes with the app's switch (phase 3), as it needs the Dart client regenerated.

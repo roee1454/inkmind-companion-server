@@ -31,7 +31,7 @@ const MAX_CATCH_UP = 2_000;
 const GATHER_MS = 40;
 
 /**
- * Sends the change log to every connected app (BC-066). One queue runs everything in order: reading new
+ * Sends the change log to every connected app (BC-067). One queue runs everything in order: reading new
  * rows and broadcasting them, and the catch-up of an app that just said hello, so an app never gets a
  * change twice or misses one between its catch-up and the next broadcast.
  */

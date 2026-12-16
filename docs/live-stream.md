@@ -1,4 +1,4 @@
-# Live stream (BC-066)
+# Live stream (BC-067)
 
 One WebSocket at `wss://<api host>/v1/stream`. JSON text frames. It replaces the SSE stream at `/v1/events`, which stays until the app has moved.
 

@@ -6,7 +6,7 @@ import { RelayService } from './relay.service.js';
 import { StreamAuthService } from './stream-auth.service.js';
 import { StreamGateway } from './stream.gateway.js';
 
-/** The live stream to the apps: the change log, relayed over a WebSocket (BC-066). */
+/** The live stream to the apps: the change log, relayed over a WebSocket (BC-067). */
 @Module({
   imports: [LiveModule, ConversationsModule],
   providers: [EntityLoader, RelayService, StreamAuthService, StreamGateway],

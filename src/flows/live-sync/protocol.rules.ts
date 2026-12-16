@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * The live stream's frames (BC-066), JSON over one WebSocket at `/v1/stream`. Documented for the apps in
+ * The live stream's frames (BC-067), JSON over one WebSocket at `/v1/stream`. Documented for the apps in
  * docs/live-stream.md; this file is the source of truth.
  */
 

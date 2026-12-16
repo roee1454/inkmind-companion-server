@@ -21,7 +21,7 @@ const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 const PRUNE_EVERY_MS = 60 * 60 * 1000;
 
 /**
- * Reads the change log the database triggers write (BC-066), in commit order, and prunes it. Only rows of
+ * Reads the change log the database triggers write (BC-067), in commit order, and prunes it. Only rows of
  * finished transactions are read: `txid < xmin` of the current snapshot means no transaction that could
  * still add a row below that point is running.
  */

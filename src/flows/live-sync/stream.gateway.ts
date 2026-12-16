@@ -27,7 +27,7 @@ interface Connection extends LiveClient {
 }
 
 /**
- * `/v1/stream`: the live stream (BC-066, docs/live-stream.md). The first frame is `hello {token, cursor?}`;
+ * `/v1/stream`: the live stream (BC-067, docs/live-stream.md). The first frame is `hello {token, cursor?}`;
  * the server answers with the catch-up (or `reset`), then `live`, then every change as it commits. A `ping`
  * frame every 20 seconds keeps proxies from closing it and lets the app notice a dead link.
  */

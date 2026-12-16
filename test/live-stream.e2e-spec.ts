@@ -88,7 +88,7 @@ class StreamClient {
   }
 }
 
-describe('Live stream over WebSocket (e2e, BC-066)', () => {
+describe('Live stream over WebSocket (e2e, BC-067)', () => {
   let t: TestApp;
   let owner: SessionBody;
   let url: string;
