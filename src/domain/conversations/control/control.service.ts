@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { MachineActor } from '../../../platform/machines/machine.rules.js';
 import { runMachine } from '../../../platform/machines/run-machine.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
-import type { BotLevel } from '../../../generated/prisma/enums.js';
+import type { BotLanguage, BotLevel } from '../../../generated/prisma/enums.js';
 import { domainError } from '../../../platform/common/errors/domain-error.js';
 import { controlMachine, type ControlMachineEvent } from '../machine/machine.rules.js';
 
@@ -19,6 +19,16 @@ export class ConversationControlService {
     const r = await this.prisma.conversation.updateMany({ where: { id: conversationId }, data: { botLevelOverride: level } });
     if (r.count === 0) throw domainError('conversation_not_found');
     return level;
+  }
+
+  /**
+   * The only writer of `Conversation.language`: the language of the customer's message (the bot's turn), or the
+   * one staff chose. `ifIs` writes only over that language, so a turn never undoes what staff set meanwhile.
+   */
+  async setLanguage(conversationId: string, language: BotLanguage, ifIs?: BotLanguage): Promise<BotLanguage> {
+    const r = await this.prisma.conversation.updateMany({ where: { id: conversationId, ...(ifIs ? { language: ifIs } : {}) }, data: { language } });
+    if (r.count === 0 && !ifIs) throw domainError('conversation_not_found');
+    return language;
   }
 
   /**
@@ -39,7 +49,8 @@ export class ConversationControlService {
         (
           await tx.conversation.updateMany({
             where: { id: conversationId, control: row.control },
-            data: { control: to, pausedUntil: to === 'paused' ? (pausedUntil ?? null) : null, ...legacyStatus(event, to, reason) },
+            // Staff writing during a pause keeps its time (undefined leaves the column).
+            data: { control: to, pausedUntil: to === 'paused' ? pausedUntil : null, ...legacyStatus(event, to, reason) },
           })
         ).count === 1,
     });

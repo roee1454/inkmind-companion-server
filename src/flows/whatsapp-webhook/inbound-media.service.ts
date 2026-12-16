@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { Conversation, Message } from '../../generated/prisma/client.js';
+import type { Message } from '../../generated/prisma/client.js';
 import { ObjectStorage } from '../../platform/storage/object-storage.js';
 import type { InboundMedia } from '../../integrations/whatsapp/whatsapp.types.js';
 import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
@@ -8,8 +8,6 @@ import {
   MessagesService,
   messageMediaPath,
 } from '../../domain/conversations/messages/messages.service.js';
-import { conversationLink } from '../../domain/notifications/notifications.rules.js';
-import { NotificationsService } from '../../domain/notifications/notifications.service.js';
 import { WhatsAppGateway } from '../../domain/whatsapp/whatsapp.gateway.service.js';
 import { extensionFor, mediaFilingTarget } from './inbound-media.rules.js';
 
@@ -24,7 +22,6 @@ export class InboundMediaService {
     private readonly active: ActiveAppointmentService,
     private readonly appointments: AppointmentsService,
     private readonly messages: MessagesService,
-    private readonly notifications: NotificationsService,
   ) {}
 
   /** Meta's download link is short-lived, so the file is fetched once and kept. Returns its storage key. */
@@ -39,42 +36,16 @@ export class InboundMediaService {
     return key;
   }
 
-  /**
-   * Files the media under the customer's current appointment: receipt, health declaration or
-   * inspiration image. A file that may be the signed health declaration waits for staff to confirm it.
-   */
-  async linkToAppointment(
-    message: Pick<Message, 'id' | 'type' | 'body' | 'mediaCategory'>,
-    customerId: string,
-    conversation: Conversation,
-  ): Promise<void> {
+  /** Files the media under the customer's current appointment, as a receipt or an inspiration image, for staff to see. */
+  async linkToAppointment(message: Pick<Message, 'id' | 'type' | 'body' | 'mediaCategory'>, customerId: string): Promise<void> {
     const appointment = await this.active.forBot(customerId).catch(() => null);
     if (!appointment) return;
     const url = messageMediaPath(message.id);
-    await this.messages
-      .attachToAppointment([message.id], appointment.id)
-      .catch(() => null);
-
-    const target = mediaFilingTarget({
-      type: message.type,
-      state: conversation.state,
-      category: message.mediaCategory,
-      caption: message.body,
-    });
+    await this.messages.attachToAppointment([message.id], appointment.id).catch(() => null);
     try {
-      await this.appointments.attachMedia(appointment.id, target, url);
+      await this.appointments.attachMedia(appointment.id, mediaFilingTarget(message.mediaCategory), url);
     } catch (error) {
       this.logger.warn(`failed to link media to appointment: ${String(error)}`);
     }
-    if (target === 'health_declaration')
-      await this.notifications
-        .create({
-          title: 'התקבל קובץ בשלב הצהרת הבריאות',
-          message:
-            'הלקוח שלח קובץ בזמן שהשיחה ממתינה להצהרת בריאות. ההצהרה לא סומנה כחתומה: אם זו הצהרה חתומה, יש לבדוק אותה ולאשר בשיחה.',
-          type: 'warning',
-          link: conversationLink(conversation.id),
-        })
-        .catch(() => null);
   }
 }

@@ -48,3 +48,7 @@ BC-003, BC-005
 - The module no longer imports `bot` or `conversation-actions` (flows may not import flows); it never used them.
 - `validity.ts` had already moved to `customers` in step 4.
 - Found while moving: `extractMedicalAlerts` and `buildQuestionAnswerList` are used by nothing but their own spec. They were kept as the spec says. Deleting them is the owner's call.
+
+## Done (BC-055)
+
+The webhook stores the declaration on the customer and the booking, and publishes `health-form.filed`; the engine's health form (`flows/booking-engine/inbound/form-listener.service.ts`) moves the form and talks to the customer. The old flow that moved `Conversation.state`, confirmed a free sketch and sent its own texts is deleted with `health-declaration-messages.rules.ts`. A flagged declaration does not mark the customer signed (B-03). The result is `{ ok, customerId, appointmentId, conversationId, flagged }`.

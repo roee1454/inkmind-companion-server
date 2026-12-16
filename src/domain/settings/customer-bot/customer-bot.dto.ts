@@ -8,8 +8,7 @@ const deposit = z.number().int().min(1).max(100_000).nullable();
 
 /** The "בוט לקוחות" screen: the new engine's settings (docs/bot-spec). */
 export const customerBotSettingsSchema = z.object({
-  /** Which bot answers: the old one, or the machines of docs/bot-spec. */
-  botEngine: z.enum(['legacy', 'machines']),
+  /** Ignored since BC-055: the booking engine is the only bot. Kept until the app stops sending it. */
   /** off: silent; supervised: replies wait as drafts for staff; free: replies are sent. */
   botLevel: z.enum(['off', 'supervised', 'free']),
   botScheduleMode: z.enum(['always_on', 'custom_hours']),
@@ -35,7 +34,7 @@ export const customerBotSettingsSchema = z.object({
 export type CustomerBotSettings = z.infer<typeof customerBotSettingsSchema>;
 
 export const updateCustomerBotSettingsSchema = z.object({
-  botEngine: z.enum(['legacy', 'machines']).optional(),
+  /** Ignored since BC-055 (stored, never read). */
   botLevel: z.enum(['off', 'supervised', 'free']).optional(),
   botScheduleMode: z.enum(['always_on', 'custom_hours']).optional(),
   botActiveHours: botActiveHoursSchema.optional(),

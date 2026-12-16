@@ -11,6 +11,7 @@ import type {
   BookingRequestMachineFacts,
 } from '../../domain/booking-requests/machine/machine.rules.js';
 import { bookingEstimateSchema } from '../../domain/booking-requests/booking-requests.rules.js';
+import { CustomerHealthService } from '../../domain/customers/health/health.service.js';
 import { HealthFormService } from '../../domain/customers/health/form.service.js';
 import { isHealthDeclarationValid } from '../../domain/customers/health/health-declaration.rules.js';
 import {
@@ -31,7 +32,9 @@ import type { ControlMachineEvent } from '../../domain/conversations/machine/mac
 import type { WaitlistMachineEvent } from '../../domain/waitlist/machine/machine.rules.js';
 import {
   appointmentFacts,
+  DEFAULT_SLOT_MINUTES,
   depositFor,
+  SlotTakenMeanwhileError,
   reactionsToAppointment,
   TIMER_FACTS,
   type EngineStep,
@@ -77,6 +80,7 @@ export class BookingEngineService {
     private readonly timers: TimerScheduler,
     private readonly notifier: StaffNotifier,
     private readonly offers: WaitlistOffers,
+    private readonly customerHealth: CustomerHealthService,
   ) {}
 
   /**
@@ -177,6 +181,7 @@ export class BookingEngineService {
   async fire(job: TimerJob, now = new Date(), then?: (steps: EngineStep[]) => Promise<void>): Promise<'stale' | 'rescheduled' | 'fired'> {
     const current = await this.timers.current(job.entity, job.id);
     if (!current || current.state !== job.state || current.version !== job.version) return 'stale';
+    if (await this.timers.outdated(job)) return 'stale';
     const later = await this.timers.postponed(job, now);
     if (later) {
       await this.timers.set({ entity: job.entity, id: job.id, event: job.event, state: job.state, at: later.at }, now, later.scheduledAt);
@@ -199,7 +204,21 @@ export class BookingEngineService {
     const r = await this.requests.move(tx, id, event, facts, actor, data);
     this.record(steps, 'booking_requests', id, event, r);
     if (r.ok && r.effects.includes('create_held_appointment')) await this.hold(tx, steps, id);
+    if (r.ok && r.to !== r.from && (r.to === 'cancelled' || r.to === 'abandoned')) await this.moveDropped(tx, steps, id);
     return r;
+  }
+
+  /**
+   * B-63: a held appointment whose move ended with no new slot leaves its deposit behind. It is settled like a
+   * cancelled appointment's: a paid deposit goes to staff to refund, forfeit or credit, an unpaid one is void.
+   */
+  private async moveDropped(tx: Tx, steps: EngineStep[], requestId: string): Promise<void> {
+    const { replacesAppointmentId } = await tx.bookingRequest.findUniqueOrThrow({ where: { id: requestId }, select: { replacesAppointmentId: true } });
+    if (!replacesAppointmentId) return;
+    const old = await tx.appointment.findUnique({ where: { id: replacesAppointmentId } });
+    if (!old || appointmentMachineState(old) !== 'moved') return;
+    const d = await this.deposits.forAppointment(old.id, tx);
+    if (d && acceptedEvents(depositMachine, d.state).includes('appointment_cancelled')) await this.deposit(tx, steps, d.id, 'appointment_cancelled', 'system');
   }
 
   async appointment(
@@ -242,6 +261,11 @@ export class BookingEngineService {
       // D8: not a payment: the file is kept on the request the appointment came from, as an inspiration image.
       if (r.ok && r.effects.includes('keep_file_as_reference') && receipts.length) await this.keepAsReference(tx, id, receipts);
     }
+    // B-05: the third proof turned down: staff take the conversation.
+    if (r.ok && r.effects.includes('hand_to_staff')) {
+      const d = await tx.deposit.findUniqueOrThrow({ where: { id }, select: { appointment: { select: { customerId: true } } } });
+      await this.toStaff(tx, steps, d.appointment.customerId, actorId);
+    }
     if (r.ok && r.to === 'verified') {
       const { appointmentId } = await tx.deposit.findUniqueOrThrow({ where: { id }, select: { appointmentId: true } });
       await this.confirmIfReady(tx, steps, appointmentId);
@@ -261,22 +285,33 @@ export class BookingEngineService {
   ) {
     const r = await this.forms.move(tx, id, event, facts, actor, data, actorId);
     this.record(steps, 'health_forms', id, event, r);
-    if (r.ok && r.effects.includes('hand_to_staff')) {
-      // H7: staff will talk to the customer: the conversation is theirs, the form stays in review.
+    // H7: staff will talk to the customer, or turned the form down (B-06): the conversation is theirs.
+    if (r.ok && (r.effects.includes('hand_to_staff') || r.effects.includes('reject_appointment'))) {
       const { customerId } = await tx.healthForm.findUniqueOrThrow({ where: { id }, select: { customerId: true } });
-      const conversation = await tx.conversation.findUnique({ where: { customerId }, select: { id: true, control: true } });
-      if (conversation?.control === 'bot') await this.conversationControl(tx, steps, conversation.id, 'staff_took', 'staff', undefined, actorId);
+      await this.toStaff(tx, steps, customerId, actorId);
     }
     if (!r.ok || r.to === r.from) return r;
     const { appointmentId } = await tx.healthForm.findUniqueOrThrow({ where: { id }, select: { appointmentId: true } });
     if (!appointmentId) return r;
     if (r.to === 'signed') {
+      // B-03: a flagged form counts for the customer only once staff approved it.
+      // B-28: a form filled for someone else the customer booked for does not sign the customer.
+      const forOther = (await tx.appointment.findUnique({ where: { id: appointmentId }, select: { participant: true } }))?.participant;
+      if (event === 'staff_approved' && !forOther) {
+        const form = await tx.healthForm.findUniqueOrThrow({ where: { id }, select: { customerId: true, signedAt: true } });
+        await this.customerHealth.markSigned(form.customerId, form.signedAt ?? new Date(), tx);
+      }
       const d = await this.deposits.forAppointment(appointmentId, tx);
       if (d?.state === 'awaiting_form') await this.deposit(tx, steps, d.id, 'form_satisfied', 'system');
       await this.confirmIfReady(tx, steps, appointmentId);
     }
     if (r.to === 'rejected') await this.appointment(tx, steps, appointmentId, 'health_form_rejected', 'system');
     return r;
+  }
+
+  private async toStaff(tx: Tx, steps: EngineStep[], customerId: string, actorId?: string): Promise<void> {
+    const conversation = await tx.conversation.findUnique({ where: { customerId }, select: { id: true, control: true } });
+    if (conversation?.control === 'bot') await this.conversationControl(tx, steps, conversation.id, 'staff_took', 'staff', undefined, actorId);
   }
 
   private async keepAsReference(tx: Tx, depositId: string, receipts: string[]): Promise<void> {
@@ -302,6 +337,7 @@ export class BookingEngineService {
     if (!request.kind || !request.proposedStart) throw new Error(`booking request ${requestId} approved without a kind or a slot`);
     const settings = await this.settings.get();
     const estimate = request.estimate === null ? null : bookingEstimateSchema.parse(request.estimate);
+    if (request.staffId) await this.claimSlot(tx, request.staffId, request.proposedStart, estimate?.durationMinutes ?? null, request.replacesAppointmentId);
     const appointment = await this.writer.create(
       tx,
       {
@@ -316,17 +352,21 @@ export class BookingEngineService {
         priceMax: estimate?.priceMax ?? null,
         source: 'ai_bot',
         status: 'pending',
+        ...(request.participant ? { participant: request.participant } : {}),
       },
       attribution('bot', 'booking_request_approved'),
     );
     await this.requests.attachAppointment(tx, requestId, appointment.id);
     await this.offers.attachHeld(tx, request.customerId, appointment.id);
     const c = request.customer;
-    const formNeeded = !(
+    // B-28: someone the customer books for fills a form of their own; the customer's signed one does not cover them.
+    const formNeeded = Boolean(request.participant) || !(
       c.healthDeclarationSigned &&
       isHealthDeclarationValid(c.healthDeclarationDate?.toISOString(), settings.healthDeclarationValidityMonths)
     );
-    if (formNeeded) await this.forms.create(tx, { customerId: c.id, appointmentId: appointment.id });
+    // B-03: a form still open on the appointment being moved (a flagged one in staff review) moves with it, so the review is not skipped.
+    const carriedForm = request.replacesAppointmentId ? await this.forms.carryOpen(tx, request.replacesAppointmentId, appointment.id) : false;
+    if (formNeeded && !carriedForm) await this.forms.create(tx, { customerId: c.id, appointmentId: appointment.id });
     // A move carries the old deposit as it stands; the old appointment is released only now (A15, A16).
     const carried = request.replacesAppointmentId ? await this.deposits.forAppointment(request.replacesAppointmentId, tx) : null;
     if (carried && !DEPOSIT_FINAL.has(carried.state)) {
@@ -345,6 +385,21 @@ export class BookingEngineService {
     await this.confirmIfReady(tx, steps, appointment.id);
   }
 
+  /**
+   * B-14: holds of one artist wait on a transaction lock, so of two customers confirming the same slot at once
+   * the second sees the first one's appointment, and its slot is checked again instead of booked twice.
+   */
+  private async claimSlot(tx: Tx, staffId: string, start: Date, minutes: number | null, replaces: string | null): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`hold:${staffId}`}))`;
+    const length = (m: number | null) => (m ?? DEFAULT_SLOT_MINUTES) * 60_000;
+    const end = new Date(start.getTime() + length(minutes));
+    const nearby = await tx.appointment.findMany({
+      where: { staffId, status: { in: ['pending', 'confirmed'] }, startTime: { lt: end, gt: new Date(start.getTime() - 24 * 3_600_000) }, ...(replaces ? { id: { not: replaces } } : {}) },
+      select: { startTime: true, durationMinutes: true },
+    });
+    if (nearby.some((a) => a.startTime.getTime() + length(a.durationMinutes) > start.getTime())) throw new SlotTakenMeanwhileError(start);
+  }
+
   private async confirmIfReady(tx: Tx, steps: EngineStep[], appointmentId: string) {
     const a = await tx.appointment.findUniqueOrThrow({ where: { id: appointmentId } });
     if (appointmentMachineState(a) !== 'held') return;
@@ -353,12 +408,12 @@ export class BookingEngineService {
   }
 
   private async factsFor(tx: Tx, appointmentId: string) {
-    const [a, form, deposit, settings] = await Promise.all([
-      tx.appointment.findUniqueOrThrow({ where: { id: appointmentId } }),
-      this.forms.forAppointment(appointmentId, tx),
-      this.deposits.forAppointment(appointmentId, tx),
-      this.settings.get(),
-    ]);
+    // One after another: a transaction is one connection, and pg queues (and warns about) queries sent on it at
+    // once, the warning seen right before the live test hang (G1).
+    const a = await tx.appointment.findUniqueOrThrow({ where: { id: appointmentId } });
+    const form = await this.forms.forAppointment(appointmentId, tx);
+    const deposit = await this.deposits.forAppointment(appointmentId, tx);
+    const settings = await this.settings.get();
     return appointmentFacts({
       healthForm: form?.state ?? null,
       deposit: deposit?.state ?? null,

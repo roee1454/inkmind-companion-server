@@ -16,6 +16,19 @@ export interface EngineStep {
 }
 
 /** Waitlist effects said to that entry's customer alone, after commit (docs/bot-spec/05). */
+/** A slot with no estimate yet (a consultation) is checked as two hours, as the appointment will be booked. */
+export const DEFAULT_SLOT_MINUTES = 120;
+
+/**
+ * B-14: two customers confirmed the same slot at once. The second hold finds the first one committed (holds of
+ * one artist are serialized in the database) and the turn checks its slot again.
+ */
+export class SlotTakenMeanwhileError extends Error {
+  constructor(readonly start: Date) {
+    super(`slot ${start.toISOString()} was taken meanwhile`);
+  }
+}
+
 const WAITLIST_NOTICES = new Set(['send_offer', 'send_removed', 'send_expired']);
 
 export function isWaitlistNotice(step: EngineStep): boolean {

@@ -45,7 +45,6 @@ describe('Conversations (e2e)', () => {
         lastMessageAt: new Date('2026-06-01T10:00:00Z'),
         lastMessagePreview: 'היי',
         lastMessageSender: 'customer',
-        state: 'COLLECTING_INFO',
         botTurnPhase: 'typing',
       });
       const fresh = await makeConversation(t, b.id, {
@@ -79,8 +78,8 @@ describe('Conversations (e2e)', () => {
         customerName: 'ישן',
         customerSource: 'instagram',
         customerId: a.id,
-        state: 'COLLECTING_INFO',
         status: 'bot_active',
+        draftWaiting: false,
         lastMessagePreview: 'היי',
         lastMessageSender: 'customer',
         botTurnPhase: 'typing',

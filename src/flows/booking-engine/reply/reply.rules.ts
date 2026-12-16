@@ -4,7 +4,7 @@ import type { EngineStep } from '../booking-engine.rules.js';
 import type { SlotCheck } from '../slots/slot.service.js';
 import type { TurnDecision } from '../turn/turn.rules.js';
 import { slotLabel } from '../turn/question.rules.js';
-import { fillText, KIND_LABEL, renderOptions, slotVars } from './text.rules.js';
+import { fillText, KIND_LABEL, renderOptions, slotVars, yourWords } from './text.rules.js';
 
 // What the bot says after a turn (docs/bot-spec README): the machine decides what to say, the model only
 // phrases the `say` parts, and sensitive texts (the slot confirmation, booking confirmed, payment) go out
@@ -12,11 +12,15 @@ import { fillText, KIND_LABEL, renderOptions, slotVars } from './text.rules.js';
 
 /** Things the model may phrase, each with the facts it may use. */
 export type SayWhat =
+  | 'participant_queued'
+  | 'participant_next'
   | 'greeting'
   | 'offer_booking'
   | 'ask_kind'
   | 'ask_again'
   | 'answer_question'
+  /** B-77: after an answer to someone with nothing open, a short offer to book. */
+  | 'invite_booking'
   | 'still_checking'
   | 'waiting_for_artist'
   | 'unknown_artist'
@@ -33,6 +37,8 @@ export type SayWhat =
   | 'slot_invalid'
   | 'slot_unclear'
   | 'day_full'
+  | 'part_full'
+  | 'ask_which_day'
   | 'checking_with_staff'
   | 'request_cancelled'
   | 'confirm_cancel'
@@ -42,9 +48,7 @@ export type SayWhat =
   | 'appointment_cancelled'
   | 'cancel_needs_staff'
   | 'reschedule_opened'
-  | 'send_proof'
   | 'handed_to_staff'
-  | 'send_estimate'
   | 'consultation_needed'
   | 'artist_declined'
   | 'nudge'
@@ -54,6 +58,7 @@ export type SayWhat =
   | 'reference_saved'
   | 'sign_form_first'
   | 'form_not_received'
+  | 'form_by_other'
   | 'cancel_or_move'
   | 'offer_next_session'
   | 'offer_resume'
@@ -70,9 +75,18 @@ export type SayWhat =
   | 'about_bot'
   | 'no_appointment'
   | 'payment_noted'
-  | 'picture_first';
+  | 'no_deposit_due'
+  | 'claim_received'
+  | 'picture_first'
+  | 'haggle'
+  | 'hold_on'
+  | 'undo'
+  | 'thanks'
+  | 'other_person'
+  | 'pick_up';
 
-export type ReplyPart = { kind: 'fixed'; text: string } | { kind: 'say'; what: SayWhat; facts: string[] };
+/** A fixed text goes after the phrased part, unless `first` (a text the phrased question follows, such as the estimate). */
+export type ReplyPart = { kind: 'fixed'; text: string; first?: boolean } | { kind: 'say'; what: SayWhat; facts: string[] };
 
 export interface ReplyInput {
   decision: TurnDecision;
@@ -88,15 +102,28 @@ export interface ReplyInput {
   studioHours?: string | null;
   /** A further question of the same message that no FAQ entry answers. */
   otherQuestion?: string | null;
+  /** B-77: the customer has no open request and no appointment, so an answer ends with an offer to book. */
+  inviteBooking?: boolean;
   /** Facts a free answer may use: the customer's next appointment, the price policy, an estimate given. */
   answerFacts?: string[];
+  /**
+   * B-35: a question asked beside the main thing ("כן מאשר. אפשר לבוא עם חבר?"), answered after it. The FAQ answer
+   * of such a message goes with it.
+   */
+  sideQuestion?: string | null;
+  /** The artist name the customer wrote that the studio does not have (B-54). */
+  askedArtist?: string | null;
   /** The customer named a slot that could not be offered this turn. */
-  slotNote?: { kind: 'unclear' } | { kind: 'day_full'; day: string | null } | null;
+  slotNote?: { kind: 'unclear'; said?: string } | { kind: 'which_day' } | { kind: 'part_full'; day: string } | { kind: 'day_full'; day: string | null; why?: string; lastDay?: string; note?: string | null } | null;
+  /** Given back to the bot with nothing unanswered (B-30): the open question is asked again. */
+  pickUp?: boolean;
   /** The FAQ answer covers the customer's (first) question; unset means it does whenever there is one. */
   questionAnswered?: boolean;
   texts: BotTexts;
   /** The request after the turn, for the slot confirmation and the facts of the `say` parts. */
   request: {
+    /** B-28: who the request is for when it is not the customer. */
+    participant?: string | null;
     kind: 'consultation' | 'session' | 'touch_up' | null;
     artistName: string | null;
     proposedStart: Date | null;
@@ -112,13 +139,17 @@ export interface ReplyInput {
     staffRejectionReason: string | null;
   } | null;
   /** The customer's waitlist entry the turn is about: their place in line, and the slot waited for or offered. */
-  waitlist?: { place: number | null; start: Date | null; artistName: string | null } | null;
+  waitlist?: { place: number | null; start: Date | null; artistName: string | null; asked?: Date | null } | null;
   /** The abandoned request whose choices are offered again (R50). */
   resume?: { kind: string | null; artistName: string | null; description: string | null } | null;
   /** The open project whose next session is offered (R4). */
   project?: { title: string | null; artistName: string | null } | null;
+  /** B-28: the bot moved on to the next person's request this turn (null: the customer's own). */
+  movedOnTo?: string | null;
   /** The appointment a request became this turn, for the studio texts that follow the hold. */
   appointment: {
+    /** B-28: who the appointment is for when it is not the customer; their health form is theirs to fill. */
+    participant?: string | null;
     kind: 'consultation' | 'session' | 'touch_up';
     artistName: string | null;
     start: Date;
@@ -134,6 +165,37 @@ export interface ReplyInput {
   } | null;
 }
 
+/** Why a named day has nothing (B-38): the day with its date, the reason, and whether nearer days follow. */
+function dayFullFacts(note: Extract<NonNullable<ReplyInput['slotNote']>, { kind: 'day_full' }>, alternatives: boolean): string[] {
+  const why: Record<string, string> = {
+    past: 'היום הזה כבר עבר',
+    same_day: 'אי אפשר לקבוע לאותו יום, רק ממחר והלאה',
+    beyond_horizon: `אפשר לקבוע רק עד ${note.lastDay ?? ''}`,
+    closed: `הסטודיו סגור ביום הזה${note.note ? ` (${note.note})` : ''}`,
+    off_day: 'אין מקעקע שעובד ביום הזה',
+    full: 'אין מקום פנוי ביום הזה',
+  };
+  return [
+    ...(note.day ? [`היום: ${note.day}`] : []),
+    ...(note.why ? [why[note.why] ?? why.full!] : []),
+    ...(alternatives ? ['המועדים הקרובים הפנויים מופיעים מיד אחרי'] : []),
+  ];
+}
+
+const OPEN_QUESTION: Record<BotQuestion['kind'], string> = {
+  choose_kind: 'פגישת ייעוץ או ישר לקעקוע',
+  choose_artist: 'אצל איזה מקעקע',
+  choose_slot: 'איזה מהמועדים מתאים',
+  choose_target: 'על איזה תור מדובר',
+  confirm_slot: 'האם לאשר את המועד',
+  confirm_cancel: 'האם לבטל את התור',
+  artist_return: 'האם מתאים לחכות עד שהמקעקע יחזור',
+  cancel_or_move: 'לבטל את התור או לקבוע מועד אחר',
+  next_session: 'האם לקבוע את הסשן הבא בפרויקט',
+  waitlist_offer: 'האם לקחת את המועד שהתפנה',
+  resume_request: 'האם להמשיך את הבקשה הקודמת',
+};
+
 const PROBLEM_FACT: Record<string, string> = {
   past: 'המועד כבר עבר',
   same_day: 'אי אפשר לקבוע לאותו יום, רק ממחר והלאה',
@@ -146,21 +208,31 @@ const PROBLEM_FACT: Record<string, string> = {
 
 export function planReply(input: ReplyInput): ReplyPart[] {
   const parts: ReplyPart[] = [];
-  const say = (what: SayWhat, facts: string[] = []) => parts.push({ kind: 'say', what, facts });
+  // B-28: a request for someone else says so in every phrased part, so the bot never talks as if it were the customer's.
+  const forWhom = input.request?.participant && input.movedOnTo === undefined ? [`הבקשה בשביל: ${yourWords(input.request.participant)}`] : [];
+  const say = (what: SayWhat, facts: string[] = []) => parts.push({ kind: 'say', what, facts: [...facts, ...forWhom] });
   // R12: one artist is introduced with his work; several are listed.
   const sayArtists = () => {
     const only = input.question?.kind === 'choose_artist' && input.question.options.length === 1 ? input.question.options[0]! : null;
     if (only) say('introduce_artist', [`המקעקע: ${only.label.split(/:\s+(?=https?:)/u)[0]}`]);
     else say('list_artists');
   };
-  const fixed = (text: string) => parts.push({ kind: 'fixed', text });
+  const fixed = (text: string, first = false) => parts.push({ kind: 'fixed', text, ...(first ? { first } : {}) });
   const r = input.request;
   const effects = new Set(input.steps.flatMap((s) => s.effects));
   const d = input.decision;
 
+  if (input.pickUp && input.question) {
+    const slot = input.question.kind === 'confirm_slot' && r?.proposedStart ? [`המועד: ${slotLabel(r.proposedStart)}`] : [];
+    say('pick_up', [`השאלה הפתוחה: ${OPEN_QUESTION[input.question.kind]}`, ...slot]);
+  }
   // D9: a customer writing in another language gets one fixed line they can read, and staff.
   if (d.do === 'handoff' && d.reason === 'language') {
     fixed(LANGUAGE_HANDOFF);
+    return parts;
+  }
+  if (d.do === 'handoff' && d.reason === 'other_person') {
+    say('other_person');
     return parts;
   }
   if (d.do === 'handoff' || effects.has('tell_customer_staff_will_answer')) {
@@ -170,11 +242,14 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (d.do === 'reply') {
     if (d.reply === 'answer') {
       const studio = [...(input.studioHours ? [`שעות הסטודיו: ${input.studioHours}`] : []), ...(input.answerFacts ?? [])];
-      if (input.faqAnswer) fixed(input.faqAnswer);
+      if (input.faqAnswer) fixed(input.faqAnswer, true);
       if (!(input.questionAnswered ?? Boolean(input.faqAnswer)))
         say('answer_question', [...(input.customerQuestion ? [`השאלה: ${input.customerQuestion}`] : []), ...studio]);
       if (input.otherQuestion) say('answer_question', [`השאלה: ${input.otherQuestion}`, ...studio]);
-    } else say(REPLY_SAY[d.reply], d.reply === 'waitlist_place' && input.waitlist?.place ? [`מקום ברשימה: ${input.waitlist.place}`] : []);
+      if (input.inviteBooking && !input.question) say('invite_booking');
+    } else if (d.reply === 'haggle') say('haggle', [...(input.customerQuestion ? [`מה הלקוח כתב: ${input.customerQuestion}`] : []), ...(input.answerFacts ?? [])]);
+    else if (d.reply === 'unknown_artist') say('unknown_artist', input.askedArtist ? [`השם שהלקוח כתב: ${input.askedArtist}`] : []);
+    else say(REPLY_SAY[d.reply], d.reply === 'waitlist_place' && input.waitlist?.place ? [`מקום ברשימה: ${input.waitlist.place}`] : []);
   }
   if (d.do === 'ask') {
     if (d.kind === 'choose_kind') say('ask_kind');
@@ -205,11 +280,18 @@ export function planReply(input: ReplyInput): ReplyPart[] {
       ...(input.project?.title ? [`הפרויקט: ${input.project.title}`] : []),
       ...(input.project?.artistName ? [`האמן: ${input.project.artistName}`] : []),
     ]);
-  if (effects.has('send_estimate') && r?.estimate) say('send_estimate', estimateFacts(r.estimate));
+  // B-72: the estimate is a fixed text (docs/bot-spec/01 §4), never re-worded: the range, the session length, the sessions.
+  if (effects.has('send_estimate') && r?.estimate) fixed(estimateText(r.estimate, r.artistName), true);
   if (effects.has('tell_consultation_needed')) say('consultation_needed');
   if (effects.has('tell_artist_declined')) say('artist_declined');
-  if (effects.has('send_rejection_reason') && r?.staffRejectionReason) fixed(r.staffRejectionReason);
-  if (effects.has('switch_to_consultation')) say('suggest_consultation');
+  // B-05: a proof staff turned down is said, and the third time staff take it from there.
+  const proofRejected = input.steps.find((s) => s.entity === 'deposits' && s.effects.includes('send_rejection_reason'));
+  if (proofRejected) fixed(proofRejected.effects.includes('hand_to_staff') ? PROOF_REJECTED_LAST : PROOF_REJECTED);
+  else if (effects.has('send_rejection_reason') && r?.staffRejectionReason) fixed(r.staffRejectionReason);
+  // B-06: a health form staff turned down cancels the appointment; the customer hears it, and staff explain.
+  if (effects.has('reject_appointment')) fixed(FORM_REJECTED);
+  // B-95: "needs a consultation" is said once, not also as a suggestion.
+  if (effects.has('switch_to_consultation') && !effects.has('tell_consultation_needed')) say('suggest_consultation');
   if (effects.has('suggest_consultation')) say('suggest_consultation');
   if (effects.has('tell_sent_to_artist')) say('sent_to_artist', r?.artistName ? [`האמן: ${r.artistName}`] : []);
   if (effects.has('ask_missing_details')) say('ask_missing_details', r?.missing.length ? [`חסר: ${r.missing.join(', ')}`] : []);
@@ -218,15 +300,19 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (effects.has('list_artists') && !artistTaken && !(d.do === 'ask' && d.kind === 'choose_artist')) sayArtists();
   if (effects.has('ask_artist_return_ok'))
     say('ask_artist_return', [...(r?.artistName ? [`האמן: ${r.artistName}`] : []), ...(r?.artistBackOn ? [`פנוי מ־${r.artistBackOn}`] : [])]);
+  const note = input.slotNote;
   if (input.slot && input.slot.check !== 'ok') {
-    const facts = input.slot.problem ? [PROBLEM_FACT[input.slot.problem]!] : [];
+    const facts = input.slot.problem === 'beyond_horizon' && input.slot.lastDay ? [`אפשר לקבוע רק עד ${input.slot.lastDay}`] : input.slot.problem ? [PROBLEM_FACT[input.slot.problem]!] : [];
+    // B-41: the waitlist is offered once the customer turns the alternatives down, not with them.
     const taken = input.slot.check === 'taken' || effects.has('apologize_slot_taken');
-    if (taken && input.question?.wanted) facts.push('אפשר גם להיכנס לרשימת המתנה על המועד שביקשת');
     say(taken ? 'slot_taken' : 'slot_invalid', facts);
-  } else if (input.question?.kind === 'choose_slot' && !input.slot && d.do !== 'reply') say('offer_day_slots');
-  else if (input.slotNote?.kind === 'unclear') say('slot_unclear');
-  else if (input.slotNote?.kind === 'day_full') say('day_full', input.slotNote.day ? [`היום: ${input.slotNote.day}`] : []);
-  if (effects.has('ask_slot') && !input.question)
+  } else if (note?.kind === 'day_full') say('day_full', dayFullFacts(note, input.question?.kind === 'choose_slot'));
+  else if (note?.kind === 'part_full') say('part_full', [`היום: ${note.day}`]);
+  else if (input.question?.kind === 'choose_slot' && !input.slot && d.do !== 'reply') say('offer_day_slots');
+  else if (note?.kind === 'unclear') say('slot_unclear', note.said ? [`התאריך ${note.said} לא קיים`] : []);
+  else if (note?.kind === 'which_day') say('ask_which_day');
+  // B-95: a rejection reason already asks for another time.
+  if (effects.has('ask_slot') && !input.question && !effects.has('send_rejection_reason'))
     say('ask_slot', r?.artistHours ? [`הימים והשעות של ${r.artistName ?? 'המקעקע'}: ${r.artistHours}`] : []);
   if (effects.has('send_slot_confirmation') && r?.proposedStart) {
     // A changed time is confirmed in a few words, not with the full confirmation again (Roee, 2026-12-14).
@@ -242,6 +328,14 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (effects.has('open_reschedule_request') || effects.has('carry_requirements_to_request')) say('reschedule_opened');
   if (d.do === 'start_request' && input.question?.kind === 'choose_kind') say('ask_kind');
   if (effects.has('send_nudge')) say('nudge');
+  // B-28: someone else to book for waits until the open request goes to staff; then the bot moves on to them.
+  if (d.do === 'add_participant')
+    say('participant_queued', [`גם בשביל: ${yourWords(d.participant)}`, ...(input.question ? [`השאלה הפתוחה עכשיו: ${OPEN_QUESTION[input.question.kind]}`] : [])]);
+  if (input.movedOnTo !== undefined && input.question) {
+    say('participant_next', [`עוברים עכשיו לבקשה של: ${input.movedOnTo ? yourWords(input.movedOnTo) : 'הלקוח עצמו'}`]);
+    if (input.question.kind === 'choose_kind') say('ask_kind');
+    else if (input.question.kind === 'choose_artist') sayArtists();
+  }
   const w = input.waitlist;
   const wFacts = [...(w?.start ? [`המועד: ${slotLabel(w.start)}`] : []), ...(w?.artistName ? [`האמן: ${w.artistName}`] : [])];
   if (d.do === 'join_waitlist') say('waitlist_joined', [...wFacts, ...(w?.place ? [`מקום ברשימה: ${w.place}`] : [])]);
@@ -249,12 +343,12 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     const v = slotVars(r.proposedStart);
     say('confirm_new_slot', [`המועד: יום ${v.weekday} ${v.date} ב־${v.time}`]);
   }
-  if (effects.has('send_offer')) say('waitlist_offer', wFacts);
+  if (effects.has('send_offer')) say('waitlist_offer', [...wFacts, ...(w?.asked ? [`המועד שביקש: ${slotLabel(w.asked)} (המועד שהתפנה קרוב אליו, לא בדיוק הוא)`] : [])]);
   if (d.do === 'waitlist_event' && d.event === 'left') say('waitlist_left');
   if (d.do === 'waitlist_event' && d.event === 'accepted' && effects.has('create_held_appointment')) say('waitlist_moved', wFacts);
   if (effects.has('send_removed')) say('waitlist_removed');
   if (effects.has('send_expired')) say('waitlist_expired');
-  if (effects.has('ack_proof')) say('proof_received');
+  if (effects.has('ack_proof')) say(d.do === 'proof' && d.claimed ? 'claim_received' : 'proof_received');
   if (effects.has('tell_customer_in_review')) say('proof_in_review');
   if (effects.has('remind_to_sign')) say('remind_to_sign');
   if (effects.has('tell_customer_staff_will_call')) say('form_in_review');
@@ -268,10 +362,22 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     // A hold reminder says what is still missing (A3): the form first, then the deposit.
     if (effects.has('send_hold_reminder')) fixed(fillText(input.texts.holdReminder, { ...appointmentVars(a), hoursLeft: String(a.hoursLeft ?? '') }));
     if (a.formValidUntil && !a.formLink) say('form_still_valid', [`בתוקף עד ${a.formValidUntil.getDate()}.${a.formValidUntil.getMonth() + 1}.${a.formValidUntil.getFullYear()}`]);
-    if (a.formLink) fixed(fillText(input.texts.healthFormRequest, { ...appointmentVars(a), link: a.formLink }));
+    // B-92: a reminder gives the link in a short line; "I held the slot for you" is said once, when it is held.
+    if (a.formLink && (effects.has('send_hold_reminder') || (d.do === 'reply' && d.reply === 'form_by_other'))) fixed(`הקישור להצהרת הבריאות: ${a.formLink}`);
+    else if (a.formLink) {
+      // B-28: each person fills their own form; the link of someone else's appointment says whose it is.
+      if (a.participant) fixed(`הקישור הבא הוא להצהרת הבריאות של ${yourWords(a.participant)}. ממלאים אותה בפרטים של ${yourWords(a.participant)}.`);
+      fixed(fillText(input.texts.healthFormRequest, { ...appointmentVars(a), link: a.formLink }));
+    }
     else if (a.deposit !== null) fixed(fillText(input.texts.paymentDetails, { ...appointmentVars(a), paymentInstructions: a.paymentInstructions ?? '' }));
   }
 
+  if (!(d.do === 'reply' && d.reply === 'answer') && d.do !== 'external') {
+    const studio = [...(input.studioHours ? [`שעות הסטודיו: ${input.studioHours}`] : []), ...(input.answerFacts ?? [])];
+    if (input.faqAnswer) fixed(input.faqAnswer);
+    if (input.sideQuestion && !(input.questionAnswered ?? Boolean(input.faqAnswer))) say('answer_question', [`השאלה: ${input.sideQuestion}`, ...studio]);
+    if (input.otherQuestion && input.sideQuestion) say('answer_question', [`השאלה: ${input.otherQuestion}`, ...studio]);
+  }
   const list = renderOptions(input.question);
   if (list) fixed(list);
   // A customer's message always gets an answer: a turn that found nothing to say asks again (never silent).
@@ -287,18 +393,28 @@ const REPLY_SAY: Record<Extract<TurnDecision, { do: 'reply' }>['reply'], SayWhat
   waiting_for_artist: 'waiting_for_artist',
   unknown_artist: 'unknown_artist',
   cancel_kept: 'cancel_kept',
-  send_proof: 'send_proof',
   proof_in_review: 'proof_in_review',
   reference_saved: 'reference_saved',
   sign_form_first: 'sign_form_first',
   form_not_received: 'form_not_received',
+  form_by_other: 'form_by_other',
   offer_booking: 'offer_booking',
   waitlist_place: 'waitlist_place',
   about_bot: 'about_bot',
   no_appointment: 'no_appointment',
   payment_noted: 'payment_noted',
+  no_deposit_due: 'no_deposit_due',
   picture_first: 'picture_first',
+  haggle: 'haggle',
+  hold_on: 'hold_on',
+  undo: 'undo',
+  thanks: 'thanks',
 };
+
+/** Sensitive texts said as written (bot voice: one man, first person; Roee, 2026-12-14). */
+export const PROOF_REJECTED = 'בדקתי את האסמכתא ששלחת ולא מצאתי את התשלום. אפשר לשלוח צילום ברור של ההעברה, עם התאריך והסכום?';
+export const PROOF_REJECTED_LAST = 'עדיין לא מצאתי את התשלום. העברתי את זה לצוות הסטודיו, ומישהו יחזור אליך כאן בהקדם 🖤';
+export const FORM_REJECTED = 'עברתי על הצהרת הבריאות, ולצערי לא אוכל לקבוע את התור הזה. מישהו מהסטודיו יחזור אליך כאן כדי להסביר 🖤';
 
 /** Not Hebrew: English is the language most customers of another language read. */
 export const LANGUAGE_HANDOFF = 'Thanks for your message. Someone from the studio will answer you here shortly 🖤';
@@ -335,16 +451,35 @@ function appointmentVars(a: NonNullable<ReplyInput['appointment']>): Record<stri
   };
 }
 
-function estimateFacts(e: NonNullable<NonNullable<ReplyInput['request']>['estimate']>): string[] {
-  const hours = e.durationMinutes % 60 === 0 ? `${e.durationMinutes / 60} שעות` : `${e.durationMinutes} דקות`;
-  return [`טווח מחיר: ${e.priceMin}-${e.priceMax} ₪`, `משך: ${hours}`, ...(e.sessions > 1 ? [`מספר סשנים משוער: ${e.sessions}`] : [])];
+/** "שעתיים", "3 שעות", "שעה וחצי", "45 דקות". */
+export function durationWords(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  const hours = h === 1 ? 'שעה' : h === 2 ? 'שעתיים' : `${h} שעות`;
+  if (h === 0) return `${m} דקות`;
+  if (m === 0) return hours;
+  if (m === 30) return `${hours} וחצי`;
+  return `${hours} ו־${m} דקות`;
+}
+
+/**
+ * The artist's estimate as said to the customer (B-72). The range is for the whole piece, the length is of one
+ * session, and with several sessions only the first is booked now.
+ */
+export function estimateText(e: NonNullable<NonNullable<ReplyInput['request']>['estimate']>, artistName: string | null): string {
+  const who = artistName ? `${artistName} העריך` : 'ההערכה';
+  const range = `${e.priceMin === e.priceMax ? `${e.priceMin}` : `${e.priceMin}-${e.priceMax}`} ₪`;
+  if (e.sessions > 1)
+    return `${who}: ${range} לכל העבודה (טווח, לא מחיר סופי), בערך ${e.sessions} סשנים של כ־${durationWords(e.durationMinutes)} כל אחד. עכשיו נקבע את הסשן הראשון.`;
+  return `${who}: ${range} (טווח, לא מחיר סופי), וסשן של כ־${durationWords(e.durationMinutes)}.`;
 }
 
 /** The same `say` twice (an effect and the decision naming the same thing) is said once. */
 function dedupe(parts: ReplyPart[]): ReplyPart[] {
   const seen = new Set<string>();
   return parts.filter((p) => {
-    const key = p.kind === 'say' ? `say:${p.what}` : `fixed:${p.text}`;
+    // Two questions in one message are two answers (B-35); any other goal is said once.
+    const key = p.kind === 'say' ? `say:${p.what}${p.what === 'answer_question' ? `:${p.facts[0] ?? ''}` : ''}` : `fixed:${p.text}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

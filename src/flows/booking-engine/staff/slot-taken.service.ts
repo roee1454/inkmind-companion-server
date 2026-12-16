@@ -29,10 +29,9 @@ export class SlotTakenListener implements OnModuleInit {
   }
 
   async onChanged(appointmentId: string): Promise<void> {
-    const settings = await this.settings.get();
-    if (settings.botEngine !== 'machines') return;
     const appt = await this.prisma.appointment.findUnique({ where: { id: appointmentId } });
     if (!appt?.staffId || (appt.status !== 'pending' && appt.status !== 'confirmed')) return;
+    const settings = await this.settings.get();
     const dayStart = new Date(appt.startTime);
     dayStart.setHours(0, 0, 0, 0);
     const dayEnd = new Date(dayStart);
@@ -44,10 +43,11 @@ export class SlotTakenListener implements OnModuleInit {
       const minutes = r.estimate === null ? 120 : bookingEstimateSchema.parse(r.estimate).durationMinutes;
       if (!r.proposedStart || !overlaps(r.proposedStart, minutes, appt.startTime, appt.durationMinutes ?? 120)) continue;
       const wanted = r.proposedStart;
+      const details = bookingRequestDetailsSchema.parse(r.details ?? {});
       const facts = requestFacts({
         kind: r.kind === 'consultation' || r.kind === 'session' ? r.kind : null,
-        details: bookingRequestDetailsSchema.parse(r.details ?? {}),
-        bigPiece: false,
+        details,
+        bigPiece: details.bigPiece === true,
         slotCheck: 'taken',
         staffApproval: settings.staffApprovalBeforeHold,
       });

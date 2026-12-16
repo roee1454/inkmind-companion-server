@@ -13,11 +13,16 @@ export function fillText(template: string, vars: Record<string, string>): string
     .trim();
 }
 
+/** "12.1", with the year when it is not this year ("12.1.2027", B-42). */
+export function dayMonth(d: Date, now = new Date()): string {
+  return `${d.getDate()}.${d.getMonth() + 1}${d.getFullYear() === now.getFullYear() ? '' : `.${d.getFullYear()}`}`;
+}
+
 /** The date placeholders of a slot, in studio time (the process runs in the studio timezone). */
 export function slotVars(start: Date): { weekday: string; date: string; time: string } {
   return {
     weekday: HEBREW_DAYS[start.getDay()]!,
-    date: `${start.getDate()}.${start.getMonth() + 1}`,
+    date: dayMonth(start),
     time: `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`,
   };
 }
@@ -82,4 +87,9 @@ function slotSentence(labels: readonly string[]): string {
   }
   const days = [...byDay].map(([day, times]) => (times.every(Boolean) ? `${day.replace(/^יום /u, 'ביום ')} ${timesSentence(times)}` : day));
   return days.length === 1 ? `יש מקום ${days[0]}` : `יש מקום:\n${days.join('\n')}`;
+}
+
+/** B-28: the person a customer books for, as the bot says it back: "הבן שלי" becomes "הבן שלך"; a name stays. */
+export function yourWords(participant: string): string {
+  return participant.trim().replace(/(^|\s)שלי(?=$|\s|[.,!?])/gu, '$1שלך');
 }

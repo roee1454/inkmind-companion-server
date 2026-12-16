@@ -34,6 +34,17 @@ describe('controlMachine', () => {
     });
   });
 
+  it('B-60: a pause takes a new time, survives staff writing, and ends by its timer or by staff', () => {
+    expect(transition(controlMachine, 'paused', 'paused', {}, 'staff')).toMatchObject({ ok: true, to: 'paused' });
+    expect(transition(controlMachine, 'paused', 'staff_wrote', {}, 'staff')).toMatchObject({ ok: true, to: 'paused' });
+    expect(transition(controlMachine, 'paused', 'pause_ended', {}, 'timer')).toMatchObject({ ok: true, to: 'bot', effects: ['reprompt_if_unanswered'] });
+    expect(transition(controlMachine, 'paused', 'returned_to_bot', {}, 'staff')).toMatchObject({ ok: true, to: 'bot' });
+  });
+
+  it('B-60: staff may write to a blocked customer; it stays blocked', () => {
+    expect(transition(controlMachine, 'blocked', 'staff_wrote', {}, 'staff')).toMatchObject({ ok: true, to: 'blocked' });
+  });
+
   it('a blocked conversation only leaves by unblocking', () => {
     expect(transition(controlMachine, 'blocked', 'staff_took', {}, 'staff')).toMatchObject({ ok: false, reason: 'event_not_accepted' });
     expect(transition(controlMachine, 'blocked', 'unblocked', {}, 'staff')).toMatchObject({ ok: true, to: 'bot' });

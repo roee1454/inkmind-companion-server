@@ -34,12 +34,31 @@ describe('placeInLine', () => {
   it('counts the entries ahead for the same artist or any', () => {
     const at = (d: number) => new Date(2026, 11, d);
     const active = [
-      { createdAt: at(1), preferredStaffId: 's1' },
-      { createdAt: at(2), preferredStaffId: 's2' },
-      { createdAt: at(3), preferredStaffId: null },
+      { createdAt: at(1), preferredStaffId: 's1', wantedStart: null, window: null },
+      { createdAt: at(2), preferredStaffId: 's2', wantedStart: null, window: null },
+      { createdAt: at(3), preferredStaffId: null, wantedStart: null, window: null },
     ];
-    expect(placeInLine({ createdAt: at(4), preferredStaffId: 's1' }, active)).toBe(3);
-    expect(placeInLine({ createdAt: at(4), preferredStaffId: null }, active)).toBe(4);
-    expect(placeInLine({ createdAt: at(1), preferredStaffId: 's1' }, active)).toBe(1);
+    expect(placeInLine({ createdAt: at(4), preferredStaffId: 's1', wantedStart: null, window: null }, active)).toBe(3);
+    expect(placeInLine({ createdAt: at(4), preferredStaffId: null, wantedStart: null, window: null }, active)).toBe(4);
+    expect(placeInLine({ createdAt: at(1), preferredStaffId: 's1', wantedStart: null, window: null }, active)).toBe(1);
+  });
+  it('B-71: counts only the entries waiting for an overlapping time', () => {
+    const at = (d: number) => new Date(2026, 11, d);
+    const tuesdayMorning = { days: [2], from: '09:00', to: '12:00' };
+    const fridayEvening = { days: [5], from: '18:00', to: '22:00' };
+    const active = [
+      { createdAt: at(1), preferredStaffId: null, wantedStart: null, window: tuesdayMorning },
+      { createdAt: at(2), preferredStaffId: null, wantedStart: new Date(2026, 11, 25, 19, 0), window: null },
+      { createdAt: at(3), preferredStaffId: null, wantedStart: new Date(2026, 11, 22, 10, 0), window: null },
+    ];
+    expect(placeInLine({ createdAt: at(4), preferredStaffId: null, wantedStart: null, window: fridayEvening }, active)).toBe(2);
+    expect(placeInLine({ createdAt: at(4), preferredStaffId: null, wantedStart: null, window: tuesdayMorning }, active)).toBe(3);
+  });
+});
+
+describe('windowAround with the hours the customer said (B-70)', () => {
+  it('keeps "בערב" as the evening, not two hours around one start', () => {
+    expect(windowAround(new Date(2026, 11, 24, 18, 0), { from: 18, to: 22 })).toEqual({ days: [4], from: '18:00', to: '22:00' });
+    expect(windowAround(new Date(2026, 11, 24, 17, 0), { from: 17, to: 24 })).toEqual({ days: [4], from: '17:00', to: '23:59' });
   });
 });

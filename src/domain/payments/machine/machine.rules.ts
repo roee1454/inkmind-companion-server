@@ -34,6 +34,8 @@ export type DepositMachineEvent =
 export interface DepositMachineFacts {
   /** Rejections of proofs on this deposit so far, before this one. */
   readonly rejections: number;
+  /** Review reminders since the proof came in, before this one: the customer hears "being checked" once (B-66). */
+  readonly reviewReminders?: number;
 }
 
 export type DepositMachineEffect =
@@ -73,13 +75,17 @@ export const depositMachine = defineMachine<DepositMachineState, DepositMachineE
     },
     proof_received: {
       proof_submitted: [{ to: 'proof_received', actors: ['customer'], effects: ['attach_proof', 'ack_proof'] }],
-      staff_verified: [{ to: 'verified', actors: staff, effects: ['check_appointment_requirements'] }],
+      // B-64: the hold clock runs again; when the requirements are met the appointment is confirmed and it goes stale.
+      staff_verified: [{ to: 'verified', actors: staff, effects: ['resume_hold', 'check_appointment_requirements'] }],
       staff_rejected: [
         { to: 'required', guard: (f) => f.rejections >= 2, actors: staff, effects: ['resume_hold', 'send_rejection_reason', 'hand_to_staff'] },
         { to: 'required', actors: staff, effects: ['resume_hold', 'send_rejection_reason'] },
       ],
       staff_marked_unrelated: [{ to: 'required', actors: staff, effects: ['resume_hold', 'keep_file_as_reference'] }],
-      review_timer_due: [{ to: 'proof_received', actors: ['timer'], effects: ['remind_staff', 'tell_customer_in_review'] }],
+      review_timer_due: [
+        { to: 'proof_received', guard: (f) => (f.reviewReminders ?? 0) >= 1, actors: ['timer'], effects: ['remind_staff'] },
+        { to: 'proof_received', actors: ['timer'], effects: ['remind_staff', 'tell_customer_in_review'] },
+      ],
       appointment_cancelled: [{ to: 'to_settle', actors: system, effects: ['open_settlement_card'] }],
     },
     verified: {

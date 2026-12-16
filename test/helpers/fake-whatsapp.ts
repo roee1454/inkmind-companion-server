@@ -1,4 +1,3 @@
-import type { ConversationTurnJobData } from '../../src/flows/bot/queue/turn.queue.js';
 import type { WhatsAppClient } from '../../src/integrations/whatsapp/whatsapp.client.js';
 
 /** WhatsApp without the network: records what would be sent and serves canned media. */
@@ -77,16 +76,3 @@ export class FakeWhatsAppGateway {
   }
 }
 
-/** The turn queue without Redis: remembers the jobs it was given. */
-export class FakeTurnQueue {
-  jobs: ConversationTurnJobData[] = [];
-  enqueueTurn = async (data: ConversationTurnJobData) => {
-    this.jobs.push(data);
-  };
-  createConnection = () => {
-    throw new Error('no Redis in tests');
-  };
-  reset(): void {
-    this.jobs = [];
-  }
-}

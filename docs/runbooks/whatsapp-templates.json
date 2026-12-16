@@ -21,25 +21,6 @@
     ]
   },
   {
-    "name": "hold_expired",
-    "language": "he",
-    "category": "UTILITY",
-    "components": [
-      {
-        "type": "BODY",
-        "text": "היי {{1}} ✨\nהשריון למועד ביום {{2}} פג, כי הפרטים לא הושלמו בזמן.\nאם תרצה/י לקבוע מועד חדש, אפשר לכתוב לנו כאן 🖤",
-        "example": {
-          "body_text": [
-            [
-              "דנה",
-              "חמישי 24.12"
-            ]
-          ]
-        }
-      }
-    ]
-  },
-  {
     "name": "booking_nudge",
     "language": "he",
     "category": "UTILITY",
@@ -129,6 +110,273 @@
           "body_text": [
             [
               "דנה"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "hold_reminder",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nYour slot on {{2}} at {{3}} is still held for you. A few details are still missing to confirm it, and the hold ends in {{4}} hours.\nJust reply here and I'll take it from there 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana",
+              "Thursday 24.12",
+              "10:00",
+              "36"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "booking_nudge",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nJust a reminder that you started booking a tattoo appointment.\nWhenever it suits you, reply here and I'll take it from there 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "appointment_reminder_3d",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nLooking forward to your appointment on {{2}} at {{3}} with {{4}}.\n📍 Shoham Market, floor -1. There's plenty of parking at the complex.\nIf anything needs to change, just reply here 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana",
+              "Thursday 24.12",
+              "10:00",
+              "Roee"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "appointment_reminder_1d",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nSee you tomorrow at {{2}} with {{3}}.\n📍 Shoham Market, floor -1. There's plenty of parking at the complex.\nEat and sleep well, and come in comfortable clothes. If anything changed, just reply here 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana",
+              "10:00",
+              "Roee"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "review_request",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nThank you for choosing the studio! If you enjoyed the experience, a short Google review would mean a lot:\n{{2}}\nIt really helps 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana",
+              "https://g.page/r/example/review"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "healing_check_next_session",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nIt's been a while since your session, and the healing should be well along. How does the skin feel?\nWhenever it suits you, reply here and I'll book the next session 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "hold_released",
+    "language": "he",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "היי {{1}} ✨\nעדכון לגבי המועד ששמרתי לך ביום {{2}}: השריון בוטל, כי הפרטים לא הושלמו בזמן.\nלשאלות על הבקשה שלך אפשר לענות כאן 🖤",
+        "example": {
+          "body_text": [
+            [
+              "דנה",
+              "חמישי 24.12"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "hold_released",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nAn update on the slot I held for you on {{2}}: the hold was cancelled, because the details weren't completed in time.\nFor any question about your request, just reply here 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana",
+              "Thursday 24.12"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "waitlist_slot_held",
+    "language": "he",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "היי {{1}} ✨\nעדכון על הבקשה שלך ברשימת ההמתנה: התפנה מועד ביום {{2}} בשעה {{3}}, והוא שמור לבקשה שלך לזמן קצר.\nכדי לאשר אותו אפשר לענות כן, וכדי לוותר אפשר לענות לא 🖤",
+        "example": {
+          "body_text": [
+            [
+              "דנה",
+              "רביעי 23.12",
+              "14:00"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "waitlist_slot_held",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nAn update on your waitlist request: a slot opened on {{2}} at {{3}}, and it is held for your request for a short time.\nReply yes to confirm it, or no to pass 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana",
+              "Wednesday 23.12",
+              "14:00"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "waitlist_request_closed",
+    "language": "he",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "היי {{1}} ✨\nעדכון על הבקשה שלך ברשימת ההמתנה: הבקשה נסגרה, כי כמה מועדים שהוצעו לך עברו בלי תשובה.\nלשאלות על הבקשה אפשר לענות כאן 🖤",
+        "example": {
+          "body_text": [
+            [
+              "דנה"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "waitlist_request_closed",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nAn update on your waitlist request: the request was closed, because a few slots offered to you went by without an answer.\nFor any question about it, just reply here 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "waitlist_request_ended",
+    "language": "he",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "היי {{1}} ✨\nעדכון על הבקשה שלך ברשימת ההמתנה: תקופת ההמתנה הסתיימה בלי שהתפנה מועד שמתאים למה שביקשת, ולכן הבקשה נסגרה.\nלשאלות על הבקשה אפשר לענות כאן 🖤",
+        "example": {
+          "body_text": [
+            [
+              "דנה"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "waitlist_request_ended",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nAn update on your waitlist request: the waiting period ended without a slot that matches what you asked for, so the request was closed.\nFor any question about it, just reply here 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana"
             ]
           ]
         }

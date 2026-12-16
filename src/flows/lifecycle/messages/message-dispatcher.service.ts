@@ -143,7 +143,6 @@ export class LifecycleMessageDispatcher {
       });
       conversation ??= await this.conversations.startForCustomer({
         customerId,
-        state: 'AWAITING_APPOINTMENT',
         reason: 'lifecycle_message_to_booked_customer',
         now,
       });

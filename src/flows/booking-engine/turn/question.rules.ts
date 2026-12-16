@@ -1,5 +1,6 @@
 import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import type { EngineStep } from '../booking-engine.rules.js';
+import { dayMonth } from '../reply/text.rules.js';
 import { ANY_ARTIST, type TurnDecision } from './turn.rules.js';
 
 const HEBREW_DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
@@ -8,7 +9,7 @@ const HEBREW_DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמי
 export function slotLabel(start: Date): string {
   const hh = String(start.getHours()).padStart(2, '0');
   const mm = String(start.getMinutes()).padStart(2, '0');
-  return `יום ${HEBREW_DAYS[start.getDay()]} ${start.getDate()}.${start.getMonth() + 1} ב־${hh}:${mm}`;
+  return `יום ${HEBREW_DAYS[start.getDay()]} ${dayMonth(start)} ב־${hh}:${mm}`;
 }
 
 export const KIND_OPTIONS: BotQuestion['options'] = [
@@ -87,6 +88,8 @@ export function questionAfter(decision: TurnDecision, steps: readonly EngineStep
 
   // R35 while confirming a slot: the list is joined for another one, and the slot still waits for a yes.
   if (decision.do === 'join_waitlist' && ctx.previous?.kind === 'confirm_slot') return ctx.previous;
+  // B-28: someone else to book for waits their turn; the open question still stands.
+  if (decision.do === 'add_participant') return ctx.previous;
   // An answer, "ask again" or "no such artist" moves nothing: the customer still owes the same answer (R9, R24, R38).
   if (decision.do === 'reply' && steps.length === 0) return ctx.previous;
   // A reminder or nudge leaves every entity where it was: the open question still stands.
@@ -97,7 +100,9 @@ export function questionAfter(decision: TurnDecision, steps: readonly EngineStep
   const effects = new Set(steps.filter((s) => s.entity === 'booking_requests').flatMap((s) => s.effects));
   if (effects.has('send_slot_confirmation')) return { ...base, kind: 'confirm_slot', target: onRequest, options: [] };
   if (effects.has('ask_artist_return_ok')) return { ...base, kind: 'artist_return', target: onRequest, options: [] };
-  if (effects.has('list_artists')) return { ...base, kind: 'choose_artist', target: onRequest, options: artists };
+  // B-09, B-10: an artist named in the same turn is taken: the list is not asked again.
+  const artistTaken = steps.some((s) => s.entity === 'booking_requests' && s.event === 'artist_chosen');
+  if (effects.has('list_artists') && !artistTaken) return { ...base, kind: 'choose_artist', target: onRequest, options: artists };
   if (slots.length)
     return { ...base, kind: 'choose_slot', target: onRequest, options: slots, ...(ctx.wanted ? { wanted: ctx.wanted.toISOString() } : {}) };
   const started = steps.find((s) => s.entity === 'booking_requests' && s.event === 'created');

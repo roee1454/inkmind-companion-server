@@ -107,7 +107,7 @@ export class CustomerMessenger {
    */
   async sendTemplate(
     conversation: ConversationWithCustomer,
-    template: { name: string; params: string[] },
+    template: { name: string; params: string[]; language?: string },
     shownAs: string,
     options: { senderType: SenderType },
   ): Promise<Message> {
@@ -117,7 +117,7 @@ export class CustomerMessenger {
       ({ wamid } = await client.sendTemplate({
         to: this.phoneOf(conversation),
         templateName: template.name,
-        languageCode: 'he',
+        languageCode: template.language ?? 'he',
         components: template.params.length ? [{ type: 'body', parameters: template.params.map((text) => ({ type: 'text', text })) }] : [],
       }));
     } catch (error) {

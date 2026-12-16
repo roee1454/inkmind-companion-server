@@ -82,11 +82,35 @@ describe('Acceptance: general and booking request (e2e)', () => {
   });
 
   describe('live test 2026-12-14, safety (BC-051)', () => {
-    it('another language gets one English line and staff take the conversation', async () => {
+    it('a language the bot does not speak gets one English line and staff take the conversation (B-58)', async () => {
       const c = await customer(t);
-      const { reply } = await c.says('Hi, I would like to book a tattoo next week', { intent: 'book' });
+      const { reply } = await c.says('Здравствуйте, хочу записаться на татуировку', { intent: 'book' });
       expect(reply).toBe(LANGUAGE_HANDOFF);
       expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).control).toBe('staff');
+    });
+
+    it('B-58: a customer who writes English is answered in English, also a short "ok" after it', async () => {
+      const c = await customer(t, 'Dana');
+      const english = 'Hi Dana ✨ Happy to help. Is it a consultation you are after, or straight to the tattoo?';
+      const first = await c.says('Hi, I would like to book a tattoo next week', { intent: 'book' }, { phrased: 'היי דנה ✨ בכיף, מה בא לך?', translated: english });
+      expect(first.reply).toBe(english);
+      expect(t.models.translatorInputs.at(-1)).toContain('היי דנה');
+      const second = await c.says('ok thanks', { intent: 'thanks' }, { phrased: 'בכיף', translated: 'Anytime 🖤' });
+      expect(second.reply).toBe('Anytime 🖤');
+      expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).control).toBe('bot');
+    });
+
+    it('B-58: English that could not be checked is not sent: the English line, and staff answer', async () => {
+      const c = await customer(t);
+      const { reply } = await c.says('Hi, I would like to book a tattoo next week', { intent: 'book' }, { phrased: 'היי ✨ בכיף, מה בא לך?' });
+      expect(reply).toBe(LANGUAGE_HANDOFF);
+      expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).control).toBe('staff');
+    });
+
+    it('B-58: a Hebrew customer is never translated', async () => {
+      const c = await customer(t);
+      await c.says('היי רוצה לקבוע קעקוע', { intent: 'book' }, { phrased: 'היי ✨ בכיף, מה בא לך?' });
+      expect(t.models.translatorInputs).toEqual([]);
     });
 
     it('"I already paid" with nothing waiting for a payment tells staff', async () => {
@@ -149,11 +173,12 @@ describe('Acceptance: general and booking request (e2e)', () => {
       expect(t.whatsapp.sentText).toEqual([]);
     });
 
-    it('X6: a question the FAQ answers gets the answer as written, and nothing moves', async () => {
+    it('X6, B-77: a question the FAQ answers gets the answer as written, then an offer to book, and nothing moves', async () => {
       await t.prisma.faq.create({ data: { question: 'אפשר לשלם באשראי?', answer: 'כן, אפשר לשלם באשראי בסטודיו.' } });
       const c = await customer(t);
-      const { reply } = await c.says('אפשר באשראי?', { intent: 'faq', question: 'אשראי', faq: 1 });
-      expect(reply).toBe('כן, אפשר לשלם באשראי בסטודיו.');
+      const { reply } = await c.says('אפשר באשראי?', { intent: 'faq', question: 'אשראי', faq: 1 }, { phrased: 'אם תרצה, אפשר לקבוע ייעוץ או קעקוע' });
+      expect(reply).toBe('כן, אפשר לשלם באשראי בסטודיו.\n\nאם תרצה, אפשר לקבוע ייעוץ או קעקוע');
+      expect(t.models.phraserPrompts.at(-1)).toContain('להציע לקבוע');
       expect(await t.prisma.bookingRequest.count()).toBe(0);
     });
 
@@ -228,6 +253,20 @@ describe('Acceptance: general and booking request (e2e)', () => {
       expect(await t.prisma.bookingRequest.count()).toBe(0);
     });
 
+    it('B-27: details said with the artist\'s name go with the choice, and the request reaches the artist', async () => {
+      await addArtist(t, 'מאיה לוי');
+      const c = await customer(t, 'רוני');
+      await c.says('אני והחברה שלי רוצות קעקוע תואם', { intent: 'book', kind: 'session' }, { phrased: 'איזה מקעקע?' });
+      expect((await c.request())!.state).toBe('choosing_artist');
+      await c.says('מאיה. גל קטן על הקרסול, בערך 5 ס"מ שחור', { intent: 'choose_artist', artist: 'מאיה', description: 'גל קטן שחור', placement: 'קרסול', size: 5 });
+      const request = (await c.request())!;
+      expect(request.state).toBe('awaiting_estimate');
+      expect(request.details).toMatchObject({ description: 'גל קטן שחור', placement: 'קרסול', size: 5 });
+      // The new card's notice opens the customer's conversation, where the app shows the card.
+      const notice = await t.prisma.notification.findFirstOrThrow({ where: { title: 'בקשה להערכת מחיר' } });
+      expect(notice.link).toContain(c.conversation.id);
+    });
+
     it('R2: "want a tattoo, how much" opens a request at choosing the kind', async () => {
       const c = await customer(t);
       await c.says('אהלן רוצה קעקוע כמה עולה', { intent: 'book', question: 'מחיר' });
@@ -272,6 +311,22 @@ describe('Acceptance: general and booking request (e2e)', () => {
       expect(reply).not.toMatch(/^\d\./mu);
       expect(reply).toContain('מיה');
       expect((await c.request())!.state).toBe('choosing_artist');
+    });
+
+    it('B-09: an artist named with the kind is taken; the artist list is not asked', async () => {
+      const mia = await addArtist(t, 'מיה');
+      const c = await customer(t);
+      await c.says('רוצה ייעוץ אצל מיה', { intent: 'book', kind: 'consultation', artist: 'מיה' });
+      expect(await c.request()).toMatchObject({ state: 'choosing_slot', staffId: mia.id });
+      expect((await c.question())?.kind).not.toBe('choose_artist');
+    });
+
+    it('B-10: an artist named before the kind is kept when the kind is chosen', async () => {
+      const mia = await addArtist(t, 'מיה');
+      const c = await customer(t);
+      await c.says('רוצה לקבוע אצל מיה', { intent: 'book', artist: 'מיה' });
+      await c.says('ייעוץ', { intent: 'choose_kind', kind: 'consultation' });
+      expect(await c.request()).toMatchObject({ state: 'choosing_slot', staffId: mia.id });
     });
 
     it('R12: a studio with one artist shows him and asks; "כן" takes him', async () => {
@@ -524,6 +579,14 @@ describe('Acceptance: general and booking request (e2e)', () => {
       await c.says('כן, בוא נעשה ייעוץ', { intent: 'accept_consultation' });
       expect(await c.request()).toMatchObject({ state: 'choosing_slot', kind: 'consultation' });
     });
+    it('B-44: "no, I want an estimate" after the consultation is suggested goes on to the artist without the size', async () => {
+      const c = await customer(t);
+      await c.says('רוצה קעקוע של ורד על היד', { intent: 'book', kind: 'session', description: 'ורד', placement: 'יד' }, { phrased: 'באיזה גודל בערך?' });
+      await c.says('אין לי מושג', { intent: 'give_details' }, { phrased: 'בערך, קטן, בינוני או גדול?' });
+      await c.says('באמת לא יודע', { intent: 'give_details' }, { phrased: 'אולי כדאי להתחיל בפגישת ייעוץ?' });
+      await c.says('לא, אני רוצה הערכה של המקעקע', { intent: 'decline' }, { phrased: 'העברתי למקעקע, הוא יחזור אליך עם הערכה' });
+      expect(await c.request()).toMatchObject({ state: 'awaiting_estimate', kind: 'session', details: { insistEstimate: true } });
+    });
     it('R17: a photo is kept as a reference and nothing moves', async () => {
       const c = await customer(t);
       await c.says('רוצה קעקוע', { intent: 'book', kind: 'session' });
@@ -601,7 +664,19 @@ describe('Acceptance: general and booking request (e2e)', () => {
       expect(await t.prisma.appointment.count({ where: { customerId: c.customer.id } })).toBe(0);
     });
 
-    it.todo('R42: two customers confirm the same slot at the same moment: the first gets it');
+    it('R42: two customers confirm the same slot at the same moment: one gets it, the other is offered other times', async () => {
+      await t.app.get(SettingsService).update({ staffApprovalBeforeHold: false });
+      const slot = tenDaysAt(12);
+      const a = await atChoosingSlot();
+      const b = await atChoosingSlot();
+      // Both proposed before either held it: neither saw the other's choice.
+      await a.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await b.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await Promise.all([a.says('כן'), b.says('כן')]);
+      const states = [(await a.request())!.state, (await b.request())!.state].sort();
+      expect(states).toEqual(['approved', 'choosing_slot']);
+      expect(await t.prisma.appointment.count({ where: { startTime: slot.start, status: { in: ['pending', 'confirmed'] } } })).toBe(1);
+    });
     describe('staff answer a slot waiting for approval', () => {
       const waiting = async (hour = 10) => {
         const c = await atChoosingSlot();
@@ -632,6 +707,37 @@ describe('Acceptance: general and booking request (e2e)', () => {
         expect(lastSent()).toContain('14:00');
       });
 
+      it('G4: the customer says yes to the time staff offered: it is held, not refused as taken', async () => {
+        const { c, r } = await waiting();
+        const other = tenDaysAt(14);
+        await card(r.id, { action: 'propose_slot', start: other.start.toISOString() });
+        await c.says('כן');
+        const after = (await c.request())!;
+        expect(after.state).toBe('approved');
+        const appt = await t.prisma.appointment.findUniqueOrThrow({ where: { id: after.appointmentId! } });
+        expect(appt.startTime.getTime()).toBe(other.start.getTime());
+      });
+
+      it('G4: a time staff offer outside the artist hours stands when the customer says yes', async () => {
+        const { c, r } = await waiting(10);
+        const late = tenDaysAt(21);
+        await card(r.id, { action: 'propose_slot', start: late.start.toISOString() });
+        await c.says('כן');
+        const after = (await c.request())!;
+        expect(after.state).toBe('approved');
+        expect((await t.prisma.appointment.findUniqueOrThrow({ where: { id: after.appointmentId! } })).startTime.getTime()).toBe(late.start.getTime());
+      });
+
+      it('G4: a time staff offered that was booked for someone else meanwhile is taken', async () => {
+        const { c, r } = await waiting(10);
+        const other = tenDaysAt(14);
+        await card(r.id, { action: 'propose_slot', start: other.start.toISOString() });
+        const someone = await makeCustomer(t, { name: 'יעל' });
+        await makeAppointment(t, someone.id, { staffId: owner.staff.id, startTime: other.start, durationMinutes: 120, status: 'confirmed' });
+        await c.says('כן');
+        expect((await c.request())!.state).toBe('choosing_slot');
+      });
+
       it('R47: staff book someone else on the slot: apology, nearby slots, and the waitlist offered', async () => {
         const { c, slot } = await waiting();
         const other = await makeCustomer(t, { name: 'יעל' });
@@ -655,8 +761,9 @@ describe('Acceptance: general and booking request (e2e)', () => {
       const at = inDays(3);
       at.setHours(20, 0, 0, 0);
       const slot = tenDaysAt(10);
-      // Timers are set from the wall clock after the commit, so the clock itself is moved to the evening.
-      vi.useFakeTimers({ toFake: ['Date'] });
+      // Timers are set from the wall clock after the commit, so the clock itself is moved to the evening; it keeps
+      // running, so messages keep the order they came in (the engine reads them by arrival, B-15).
+      vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
       vi.setSystemTime(at);
       try {
         const c = await customer(t);
@@ -672,7 +779,8 @@ describe('Acceptance: general and booking request (e2e)', () => {
       const expected = new Date(at);
       expected.setDate(expected.getDate() + 1);
       expected.setHours(11, 0, 0, 0);
-      expect(new Date(reminder!.at).getTime()).toBe(expected.getTime());
+      // The clock ran on for the length of the test, so the reminder may be a moment later.
+      expect(Math.abs(new Date(reminder!.at).getTime() - expected.getTime())).toBeLessThan(5_000);
     });
     describe('a quiet customer and coming back', () => {
       const fire = (job: TimerJob) =>

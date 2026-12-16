@@ -35,10 +35,9 @@ export class CustomerBotSettingsService {
 }
 
 const toDto = (row: Settings): CustomerBotSettings => ({
-  botEngine: row.botEngine,
   botLevel: row.botLevel,
   botScheduleMode: row.botScheduleMode,
-  botActiveHours: botActiveHoursSchema.catch([]).parse(row.botActiveHours ?? []),
+  botActiveHours: botActiveHoursSchema.parse(row.botActiveHours),
   staffApprovalBeforeHold: row.staffApprovalBeforeHold,
   bookingHorizonDays: row.bookingHorizonDays,
   holdHours: row.holdHours,

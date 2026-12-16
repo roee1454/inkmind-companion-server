@@ -1,0 +1,63 @@
+import { Injectable } from '@nestjs/common';
+import { bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
+import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
+
+const LIVE = ['pending', 'confirmed'] as const;
+/** Project stages that wait for a (next) session to be booked (R4). */
+const AWAITING_SESSION = ['quoted', 'in_progress'] as const;
+/** A20: for this many days after the studio cancelled, a customer who does not want another time goes to staff. */
+const STUDIO_CANCEL_DAYS = 14;
+/** R50: an abandoned request is offered again for this many days. */
+const RESUME_DAYS = 30;
+
+/** What a customer turn reads about the customer's past: open projects, abandoned requests, studio cancellations, files. */
+@Injectable()
+export class TurnReads {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** The customer's project that waits for its next session, with an active artist and nothing booked ahead (R4). */
+  openProject(customerId: string, now: Date) {
+    return this.prisma.project.findFirst({
+      where: {
+        customerId,
+        stage: { in: [...AWAITING_SESSION] },
+        primaryStaff: { active: true },
+        appointments: { none: { status: { in: [...LIVE] }, startTime: { gte: now } } },
+      },
+      orderBy: { updatedAt: 'desc' },
+      select: { id: true },
+    });
+  }
+
+  /** B-28: who the customer's open requests are for (null: the customer). */
+  async openParticipants(customerId: string): Promise<(string | null)[]> {
+    const open = await this.prisma.bookingRequest.findMany({ where: { customerId, state: { notIn: ['approved', 'cancelled', 'abandoned'] } }, select: { participant: true } });
+    return open.map((r) => r.participant);
+  }
+
+  /** R50: the customer's last request, when it was abandoned within RESUME_DAYS and had choices worth keeping. */
+  async abandoned(customerId: string, now: Date): Promise<{ id: string } | null> {
+    const last = await this.prisma.bookingRequest.findFirst({ where: { customerId }, orderBy: { createdAt: 'desc' } });
+    if (!last || last.state !== 'abandoned' || now.getTime() - last.updatedAt.getTime() > RESUME_DAYS * 86_400_000) return null;
+    const details = bookingRequestDetailsSchema.parse(last.details ?? {});
+    return last.kind || last.staffId || details.description ? { id: last.id } : null;
+  }
+
+  /** A20: the studio cancelled one of the customer's appointments lately. */
+  async studioCancelledLately(customerId: string, now: Date): Promise<boolean> {
+    const since = new Date(now.getTime() - STUDIO_CANCEL_DAYS * 86_400_000);
+    return (await this.prisma.appointment.count({ where: { customerId, status: 'cancelled', cancelledBy: 'studio', updatedAt: { gte: since } } })) > 0;
+  }
+
+  /** The storage keys of the files, or the message id while a file is still being downloaded. */
+  async mediaKeys(tx: Tx, ids: string[]): Promise<string[]> {
+    const rows = await tx.message.findMany({ where: { id: { in: ids } }, select: { id: true, mediaKey: true } });
+    return ids.map((id) => rows.find((r) => r.id === id)?.mediaKey ?? `message:${id}`);
+  }
+
+  /** The last event that moved the request (a self-move counts), from its history. */
+  async lastRequestEvent(tx: Tx, id: string): Promise<string | null> {
+    const last = await tx.stateTransition.findFirst({ where: { entity: 'booking_requests', entityId: id, outcome: 'APPLIED' }, orderBy: { createdAt: 'desc' }, select: { event: true } });
+    return last?.event ?? null;
+  }
+}

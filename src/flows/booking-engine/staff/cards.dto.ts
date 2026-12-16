@@ -8,7 +8,11 @@ export const botCardSchema = z.object({
   /** The request, deposit or health form the card decides on. */
   entityId: z.string(),
   customerId: z.string(),
+  /** The customer's conversation, where the app shows the card beside the messages; null without one. */
+  conversationId: z.string().nullable(),
   customerName: z.string().nullable(),
+  /** B-28: who the request or appointment is for when it is not the customer. */
+  participant: z.string().nullable(),
   /** Since when the card waits. */
   since: z.iso.datetime(),
   actions: z.array(z.string()),

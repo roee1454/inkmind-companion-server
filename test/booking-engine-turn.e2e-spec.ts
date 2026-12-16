@@ -31,7 +31,7 @@ describe('Booking engine turns (e2e)', () => {
     const c = await makeCustomer(t);
     return { customer: c, conversation: await makeConversation(t, c.id) };
   };
-  const say = (conversationId: string, text: string) => turns.handle({ conversationId, messageId: null, text, lastBotMessage: null });
+  const say = (conversationId: string, text: string) => turns.handle({ conversationId, messageId: null, text });
   /** "d.m בשעה 10:00", ten days ahead: a slot the rules accept. */
   const tenDaysAt10 = () => {
     const d = inDays(10);

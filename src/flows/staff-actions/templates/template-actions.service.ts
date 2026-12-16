@@ -131,7 +131,6 @@ export class TemplateActionsService {
         )
       : await this.conversations.startForCustomer({
           customerId: customer.id,
-          state: 'COLLECTING_INFO',
           reason: 'template_started_conversation',
           now,
           status: dto.initialStatus,

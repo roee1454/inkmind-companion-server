@@ -18,9 +18,8 @@ import {
   type WebPushTarget,
 } from '../../src/integrations/web-push/web-push.client.js';
 import { WhatsAppGateway } from '../../src/domain/whatsapp/whatsapp.gateway.service.js';
-import { ConversationTurnQueue } from '../../src/flows/bot/queue/turn.queue.js';
 import { ModelProvider } from '../../src/integrations/anthropic/model-provider.client.js';
-import { FakeTurnQueue, FakeWhatsAppGateway } from './fake-whatsapp.js';
+import { FakeWhatsAppGateway } from './fake-whatsapp.js';
 import { FakeLifecycleQueue } from './fake-lifecycle-queue.js';
 import { FakeBookingTimerQueue } from './fake-booking-timer-queue.js';
 import { BookingTimerQueue } from '../../src/flows/booking-engine/timers/timer.queue.js';
@@ -77,7 +76,6 @@ export interface TestApp {
   webPush: FakeWebPushClient;
   fcm: FakeFcmClient;
   whatsapp: FakeWhatsAppGateway;
-  turnQueue: FakeTurnQueue;
   lifecycleQueue: FakeLifecycleQueue;
   bookingTimers: FakeBookingTimerQueue;
   google: FakeGoogleCalendarApi;
@@ -93,7 +91,6 @@ export async function createTestApp(): Promise<TestApp> {
   const webPush = new FakeWebPushClient();
   const fcm = new FakeFcmClient();
   const whatsapp = new FakeWhatsAppGateway();
-  const turnQueue = new FakeTurnQueue();
   const lifecycleQueue = new FakeLifecycleQueue();
   const bookingTimers = new FakeBookingTimerQueue();
   const google = new FakeGoogleCalendarApi();
@@ -110,8 +107,6 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(fcm)
     .overrideProvider(WhatsAppGateway)
     .useValue(whatsapp)
-    .overrideProvider(ConversationTurnQueue)
-    .useValue(turnQueue)
     .overrideProvider(GoogleCalendarApi)
     .useValue(google)
     .overrideProvider(LifecycleQueue)
@@ -138,7 +133,6 @@ export async function createTestApp(): Promise<TestApp> {
     webPush,
     fcm,
     whatsapp,
-    turnQueue,
     lifecycleQueue,
     bookingTimers,
     google,
@@ -160,7 +154,6 @@ export async function resetDatabase(t: TestApp): Promise<void> {
   t.webPush.reset();
   t.fcm.reset();
   t.whatsapp.reset();
-  t.turnQueue.reset();
   t.bookingTimers.reset();
   t.models.reset();
   t.hebcal.fetchHolidays = async () => [];

@@ -6,3 +6,9 @@ export const botLevelOverrideSchema = z.object({
   level: z.enum(['off', 'supervised', 'free']).nullable(),
 });
 export class BotLevelOverrideDto extends createZodDto(botLevelOverrideSchema) {}
+
+export const conversationLanguageSchema = z.object({
+  /** The language the bot writes to this customer in: Hebrew or English (B-58). */
+  language: z.enum(['he', 'en']),
+});
+export class ConversationLanguageDto extends createZodDto(conversationLanguageSchema) {}

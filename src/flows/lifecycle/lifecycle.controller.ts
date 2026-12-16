@@ -15,17 +15,9 @@ const tickQuerySchema = z.object({
 class TickQueryDto extends createZodDto(tickQuerySchema) {}
 
 const tickResultSchema = z.object({
-  reminders3d: z.number().int(),
-  reminders1d: z.number().int(),
-  healingChecks: z.number().int(),
-  stalledNudges: z.number().int(),
-  projectFeedback: z.number().int(),
   consultationFollowups: z.number().int(),
   projectsLost: z.number().int(),
-  pastCompleted: z.number().int(),
-  stalePendingCancelled: z.number().int(),
   staffDigest: z.number().int(),
-  reconciled: z.number().int(),
   total: z.number().int(),
   plan: z.array(z.record(z.string(), z.unknown())).optional(),
 });

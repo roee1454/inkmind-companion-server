@@ -28,7 +28,6 @@ export class HealthFormListener implements OnModuleInit {
   }
 
   async onFiled(filed: AppEvents['health-form.filed']): Promise<void> {
-    if ((await this.settings.get()).botEngine !== 'machines') return;
     const form = filed.token ? await this.prisma.healthForm.findUnique({ where: { token: filed.token } }) : await this.onlyWaiting(filed.customerId);
     if (!form) {
       this.logger.warn(`health declaration of customer ${filed.customerId} matches no waiting form`);

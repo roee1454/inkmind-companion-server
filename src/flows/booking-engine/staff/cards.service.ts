@@ -25,7 +25,7 @@ export class BotCardsService {
   ) {}
 
   async list(): Promise<BotCardsDtoShape> {
-    const [requests, deposits, forms] = await Promise.all([
+    const [requests, deposits, forms, settlements] = await Promise.all([
       this.prisma.bookingRequest.findMany({
         where: { state: { in: ['awaiting_estimate', 'awaiting_staff'] } },
         include: { customer: { select: { name: true } }, staff: { select: { name: true } } },
@@ -34,18 +34,23 @@ export class BotCardsService {
       this.prisma.deposit.findMany({
         where: { state: 'proof_received' },
         include: {
-          appointment: { select: { customerId: true, startTime: true, customer: { select: { name: true } } } },
+          appointment: { select: { customerId: true, startTime: true, participant: true, customer: { select: { name: true } } } },
           proofs: { where: { status: 'pending_verification' }, orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, receiptUrl: true } },
         },
         orderBy: { updatedAt: 'asc' },
       }),
       this.prisma.healthForm.findMany({
         where: { state: 'staff_review' },
-        include: { customer: { select: { name: true } } },
+        include: { customer: { select: { name: true } }, appointment: { select: { participant: true } } },
         orderBy: { createdAt: 'asc' },
       }),
+      this.prisma.deposit.findMany({
+        where: { state: 'to_settle' },
+        include: { appointment: { select: { customerId: true, startTime: true, kind: true, participant: true, customer: { select: { name: true } }, staff: { select: { name: true } } } } },
+        orderBy: { updatedAt: 'asc' },
+      }),
     ]);
-    const cards: BotCardDto[] = [
+    const cards: Omit<BotCardDto, 'conversationId'>[] = [
       ...requests.map((r) => {
         const kind: CardKind = r.state === 'awaiting_estimate' ? 'estimate' : 'approval';
         return {
@@ -53,6 +58,7 @@ export class BotCardsService {
           entityId: r.id,
           customerId: r.customerId,
           customerName: r.customer.name,
+          participant: r.participant,
           since: r.updatedAt.toISOString(),
           actions: [...CARD_ACTIONS[kind]],
           appointmentKind: r.kind,
@@ -69,6 +75,7 @@ export class BotCardsService {
         entityId: d.id,
         customerId: d.appointment.customerId,
         customerName: d.appointment.customer.name,
+        participant: d.appointment.participant,
         since: d.updatedAt.toISOString(),
         actions: [...CARD_ACTIONS.proof],
         appointmentKind: null,
@@ -84,6 +91,7 @@ export class BotCardsService {
         entityId: f.id,
         customerId: f.customerId,
         customerName: f.customer.name,
+        participant: f.appointment?.participant ?? null,
         since: f.createdAt.toISOString(),
         actions: [...CARD_ACTIONS.health_form],
         appointmentKind: null,
@@ -94,8 +102,29 @@ export class BotCardsService {
         receiptUrl: null,
         flagged: f.flagged,
       })),
+      ...settlements.map((d) => ({
+        kind: 'settlement' as const,
+        entityId: d.id,
+        customerId: d.appointment.customerId,
+        customerName: d.appointment.customer.name,
+        participant: d.appointment.participant,
+        since: d.updatedAt.toISOString(),
+        actions: [...CARD_ACTIONS.settlement],
+        appointmentKind: d.appointment.kind,
+        artistName: d.appointment.staff?.name ?? null,
+        start: d.appointment.startTime.toISOString(),
+        details: null,
+        amount: d.amount,
+        receiptUrl: null,
+        flagged: null,
+      })),
     ];
-    return { cards };
+    const conversations = await this.prisma.conversation.findMany({
+      where: { customerId: { in: [...new Set(cards.map((c) => c.customerId))] } },
+      select: { id: true, customerId: true },
+    });
+    const conversationOf = new Map(conversations.map((c) => [c.customerId, c.id]));
+    return { cards: cards.map((c) => ({ ...c, conversationId: conversationOf.get(c.customerId) ?? null })) };
   }
 
   /** Runs a staff decision; refuses an action the card does not take or a card that is no longer open (409). */
@@ -103,7 +132,8 @@ export class BotCardsService {
     if (!CARD_ACTIONS[kind].includes(action.action)) throw domainError('bot_card_action_invalid');
     const { result: customerId, steps } = await this.engine.run(async (tx, steps) => {
       const customer = await this.dispatch(tx, steps, kind, id, action, staff);
-      const moved = steps.some((s) => s.to !== s.from || s.event === 'created');
+      // B-95: "I'll talk to them" leaves the form in review and only hands the conversation over: still a decision.
+      const moved = steps.some((s) => s.to !== s.from || s.event === 'created' || s.effects.length > 0);
       if (!moved) throw domainError('bot_card_not_open');
       return customer;
     });
@@ -132,9 +162,13 @@ export class BotCardsService {
         case 'needs_consultation':
           await go('staff_needs_consultation', { kind: 'consultation', ...(r.staffId ? {} : { staffId: staff.id }) });
           break;
-        case 'decline':
-          await go('staff_declined', { staffId: null });
+        case 'decline': {
+          // B-22: the artist who said no is not offered again for this request.
+          const details = bookingRequestDetailsSchema.parse(r.details ?? {});
+          const declinedArtists = [...new Set([...(details.declinedArtists ?? []), ...(r.staffId ? [r.staffId] : [])])];
+          await go('staff_declined', { staffId: null, details: { ...details, declinedArtists } });
           break;
+        }
         case 'approve':
           await go('staff_approved');
           break;
@@ -152,6 +186,13 @@ export class BotCardsService {
       }
       return r.customerId;
     }
+    if (kind === 'settlement') {
+      const d = await tx.deposit.findUnique({ where: { id }, include: { appointment: { select: { customerId: true } } } });
+      if (!d) throw domainError('bot_card_not_open');
+      const event = a.action === 'refund' ? 'staff_refunded' : a.action === 'forfeit' ? 'staff_forfeited' : 'staff_credited';
+      await this.engine.deposit(tx, steps, id, event, 'staff', staff.id);
+      return d.appointment.customerId;
+    }
     if (kind === 'proof') {
       const d = await tx.deposit.findUnique({ where: { id }, include: { appointment: { select: { customerId: true } } } });
       if (!d) throw domainError('bot_card_not_open');
@@ -165,7 +206,5 @@ export class BotCardsService {
     await this.engine.healthForm(tx, steps, id, event, { flagged: f.flagged }, 'staff', {}, staff.id);
     return f.customerId;
   }
-
-  /** Says what the decision changed for the customer, and stores what the bot now waits for. */
 
 }

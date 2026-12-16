@@ -41,13 +41,17 @@ export class StaffAppMovesListener implements OnModuleInit {
 
   /** C3: a conversation staff took in the app gets the engine's timers, as if the engine had moved it. */
   async onControl(moved: AppEvents['conversation.control-moved']): Promise<void> {
-    if ((await this.settings.get()).botEngine !== 'machines') return;
     await this.timers.afterCommit([{ entity: 'conversations', id: moved.conversationId, event: moved.event, from: moved.from, to: moved.to, effects: [] }]);
   }
 
   async onChanged(appointmentId: string): Promise<void> {
-    if ((await this.settings.get()).botEngine !== 'machines') return;
     const a = await this.prisma.appointment.findUnique({ where: { id: appointmentId }, select: { status: true } });
+    // An appointment staff confirmed or moved in the app gets the engine's reminders for its time, as the old
+    // lifecycle reminders did for every confirmed appointment (a timer for an old time goes stale).
+    if (a?.status === 'confirmed') {
+      await this.timers.afterCommit([{ entity: 'appointments', id: appointmentId, event: 'changed_in_app', from: 'held', to: 'confirmed', effects: [] }]);
+      return;
+    }
     const to = a && ENDED[a.status];
     if (!to) return;
     await this.engine.run(async (tx, steps) => {
@@ -58,7 +62,6 @@ export class StaffAppMovesListener implements OnModuleInit {
   }
 
   async onFreed(freed: AppEvents['appointment.slot-freed']): Promise<void> {
-    if ((await this.settings.get()).botEngine !== 'machines') return;
     await this.engine.run((tx, steps) =>
       this.offers.slotFreed(tx, steps, freed.appointmentId, new Date(), { staffId: freed.staffId, start: freed.startTime, durationMinutes: freed.durationMinutes }),
     );

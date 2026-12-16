@@ -1,8 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { ConversationState } from '../../../generated/prisma/enums.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { ActiveAppointmentService } from '../../../domain/appointments/active-appointment.service.js';
-import { ConversationStateService } from '../../../domain/conversations/state/state.service.js';
 import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
 import { ProjectsService } from '../../../domain/projects/projects.service.js';
 import type { ProjectPolicy } from '../../../domain/settings/project-policy/project-policy.rules.js';
@@ -14,18 +12,6 @@ import { effect, type LifecycleRunOptions } from '../lifecycle-run.rules.js';
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const STAFF_DIGEST_TITLE = 'סשנים שממתינים לסגירה';
 
-/** Conversation states a lost project closes: the bot was booking it. */
-const CLOSES_WITH_PROJECT: ConversationState[] = [
-  'NEW',
-  'WANTS_TO_BOOK',
-  'COLLECTING_INFO',
-  'AWAIT_PRICE_OFFER',
-  'AWAIT_HEALTH_NOTICE',
-  'AWAIT_PAYMENT',
-  'AWAIT_FINAL_CONFIRMATION',
-  'AWAITING_APPOINTMENT',
-];
-
 /** The lifecycle clean-up of the funnel: a project that stopped moving is lost, and staff get a daily list of sessions waiting to be closed. */
 @Injectable()
 export class LifecycleCleanupService {
@@ -34,7 +20,6 @@ export class LifecycleCleanupService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly active: ActiveAppointmentService,
-    private readonly machine: ConversationStateService,
     private readonly projects: ProjectsService,
     private readonly policy: ProjectPolicyService,
     private readonly settings: SettingsService,
@@ -43,7 +28,8 @@ export class LifecycleCleanupService {
 
   /**
    * A project that stopped moving is lost for lack of response, so the funnel knows why customers did
-   * not go on, and the conversation that was booking it closes.
+   * not go on. A customer still talking to the bot about a booking request is not lost; the conversation
+   * itself is left alone (the bot's control decides who answers it).
    */
   async stalledProjects(
     now: Date,
@@ -63,9 +49,11 @@ export class LifecycleCleanupService {
       const conversation = await this.prisma.conversation.findUnique({
         where: { customerId: project.customerId },
       });
-      const watching = await this.prisma.waitlistEntry.count({
-        where: { customerId: project.customerId, status: 'watching' },
-      });
+      const [watching, openRequests] = await Promise.all([
+        this.prisma.waitlistEntry.count({ where: { customerId: project.customerId, status: 'watching' } }),
+        this.prisma.bookingRequest.count({ where: { customerId: project.customerId, state: { notIn: ['approved', 'cancelled', 'abandoned'] } } }),
+      ]);
+      if (openRequests > 0) continue;
       const lost = staleProjectLost({
         stage: project.stage,
         stageChangedAt: project.stageChangedAt?.toISOString() ?? null,
@@ -74,7 +62,7 @@ export class LifecycleCleanupService {
         consultationLostAfterDays,
         // A lost project cannot keep appointments, so any booking counts.
         hasUpcoming: await this.active.hasBooked(project.customerId),
-        onWaitlist: conversation?.state === 'WAITLIST' || watching > 0,
+        onWaitlist: watching > 0,
         now,
       });
       if (!lost) continue;
@@ -96,31 +84,6 @@ export class LifecycleCleanupService {
             ),
       );
       count++;
-
-      if (
-        conversation &&
-        conversation.activeProjectId === project.id &&
-        CLOSES_WITH_PROJECT.includes(conversation.state)
-      ) {
-        const reason = 'project_lost_no_response';
-        await effect(
-          options,
-          {
-            kind: 'transition_conversation',
-            conversationId: conversation.id,
-            to: 'COMPLETED',
-            reason,
-          },
-          () =>
-            this.machine
-              .transition(conversation.id, 'COMPLETED', {
-                actor: 'system',
-                reason,
-                extra: { status: 'closed' },
-              })
-              .catch(() => null),
-        );
-      }
     }
     return count;
   }

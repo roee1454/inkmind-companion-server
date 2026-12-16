@@ -3,10 +3,6 @@ import { Injectable } from '@nestjs/common';
 import { domainError } from '../../../platform/common/errors/domain-error.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { isSimulatedPhone } from '../../../domain/whatsapp/simulated-phone.rules.js';
-import { attribution } from '../../../platform/history/attribution.js';
-import { ActiveAppointmentService } from '../../../domain/appointments/active-appointment.service.js';
-import { AppointmentWriter } from '../../../domain/appointments/appointment-writer.service.js';
-import { ConversationStateService } from '../../../domain/conversations/state/state.service.js';
 import { InboundMessageService } from '../inbound-message.service.js';
 import type { SimulatedMessageDto } from './simulation.dto.js';
 
@@ -24,9 +20,6 @@ export class SimulationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly inbound: InboundMessageService,
-    private readonly active: ActiveAppointmentService,
-    private readonly writer: AppointmentWriter,
-    private readonly machine: ConversationStateService,
   ) {}
 
   async send(input: SimulatedMessageDto) {
@@ -90,48 +83,13 @@ export class SimulationService {
       conversation: conversation && {
         id: conversation.id,
         status: conversation.status,
-        state: conversation.state,
+        control: conversation.control,
         staffCallReason: conversation.staffCallReason,
         botTurnPhase: conversation.botTurnPhase,
       },
       messages: (conversation?.messages ?? []).map(toMessage),
       appointments,
     };
-  }
-
-  /** What staff's "confirm booking" button does to the customer's active appointment, so confirmed-booking chats can be tested. */
-  async confirmAppointment(rawPhone: string) {
-    const phone = this.phoneOf(rawPhone);
-    const customer = await this.prisma.customer.findUnique({
-      where: { phone },
-    });
-    if (!customer) throw domainError('customer_not_found');
-    const conversation = await this.prisma.conversation.findUnique({
-      where: { customerId: customer.id },
-    });
-    if (!conversation) throw domainError('conversation_not_found');
-    const appointment = await this.active.forBot(customer.id);
-    if (!appointment)
-      throw domainError('no_active_appointment', 'לא נמצא תור פעיל ללקוח.');
-    await this.prisma.$transaction((tx) =>
-      this.writer.update(
-        tx,
-        appointment.id,
-        { status: 'confirmed' },
-        attribution('staff', 'manual_final_booking_confirm'),
-      ),
-    );
-    await this.writer.announceChanged(appointment.id);
-    await this.machine.transition(conversation.id, 'AWAITING_APPOINTMENT', {
-      actor: 'staff',
-      reason: 'manualFinalBookingConfirm',
-      extra: {
-        status: 'bot_active',
-        isStaffCalled: false,
-        staffCallReason: null,
-      },
-    });
-    return this.transcript(phone);
   }
 
   private phoneOf(raw: string): string {
@@ -193,7 +151,7 @@ export class SimulationService {
       conversation: conversation && {
         id: conversation.id,
         status: conversation.status,
-        state: conversation.state,
+        control: conversation.control,
         staffCallReason: conversation.staffCallReason,
         botTurnPhase: conversation.botTurnPhase,
       },

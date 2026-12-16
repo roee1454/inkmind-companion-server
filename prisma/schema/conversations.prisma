@@ -1,19 +1,4 @@
-// WhatsApp conversations and messages, including the bot's dialogue state.
-
-enum ConversationState {
-  NEW
-  WANTS_TO_BOOK
-  COLLECTING_INFO
-  WAITLIST
-  AWAIT_PRICE_OFFER
-  AWAIT_HEALTH_NOTICE
-  AWAIT_PAYMENT
-  AWAIT_FINAL_CONFIRMATION
-  AWAITING_APPOINTMENT
-  PROJECT_IN_PROGRESS
-  AWAIT_NPS_SCORE
-  COMPLETED
-}
+// WhatsApp conversations and messages.
 
 /// Who answers the customer (docs/bot-spec/06-control.md).
 enum ConversationControl {
@@ -72,24 +57,24 @@ enum MediaCategory {
   verification
 }
 
+/// The languages the bot speaks (B-58, Roee 2026-12-16); any other language goes to staff.
+enum BotLanguage {
+  he
+  en
+}
+
 model Conversation {
   id                      String              @id @default(cuid(2))
   /// One conversation per customer (unique, as in PocketBase).
   customerId              String              @unique
   assignedStaffId         String?
   status                  ConversationStatus  @default(bot_active)
-  state                   ConversationState   @default(NEW)
-  tattooInfo              Json?
   isStaffCalled           Boolean             @default(false)
   staffCallReason         String?
   /// Why the bot called staff, in the bot's words; `reason` guards against showing the text of an earlier call.
   staffCallContext        Json?
-  /// A step the bot asked the customer to confirm and has not executed yet; see `pending-action.rules.ts`.
-  pendingAction           Json?
   lastMessageAt           DateTime?           @db.Timestamptz
   whatsappWindowExpiresAt DateTime?           @db.Timestamptz
-  lastProcessedMessageId  String?
-  bookingSessionStartedAt DateTime?           @db.Timestamptz
   botTurnPhase            BotTurnPhase?
   activeProjectId         String?
   /// The appointment the conversation is about now (the bot's hold, the one asked to be cancelled or moved, the one staff priced); staff actions without an id act on it.
@@ -100,6 +85,8 @@ model Conversation {
   pausedUntil             DateTime?           @db.Timestamptz
   /// Null follows `Settings.botLevel`.
   botLevelOverride        BotLevel?
+  /// The language the bot writes to this customer in (B-58): set from the customer's messages, or by staff. Templates go out in it too.
+  language                BotLanguage         @default(he)
   /// What the bot asked last and the numbered options it offered, so a reply such as "2" or "כן" reads against them; see `bot-question/bot-question.rules.ts`. Null when the bot asked nothing.
   botQuestion             Json?
   createdAt               DateTime            @default(now()) @db.Timestamptz
@@ -113,7 +100,6 @@ model Conversation {
   bookingRequests    BookingRequest[]
   botTurns           BotTurn[]
 
-  @@index([state])
   @@index([lastMessageAt])
   @@map("conversations")
 }

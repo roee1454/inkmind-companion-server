@@ -28,6 +28,15 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-028 | Reset buttons for test data on the development deployment: `GET /dev-tools`, `POST /dev-tools/reset` (conversations, customers, appointments, projects, payments), `DEV_TOOLS_ENABLED` | routes, env, errors | proposed |
 | BC-029 | Bot rework stages 2b to 4: FAQ in the cached prompt, deterministic rails, group bookings, a cheap model router | bot behavior, `collect_tattoo_info` input | approved |
 | BC-030 | The simulated customers as MCP tools (dev only) | MCP tools | approved |
+| BC-055 | New interpreter and phraser prompts with full context, value-based guard, bug fixes from the 2026-12-15 test round, and the old bot deleted | new engine, webhook, lifecycle, health-declaration webhook, settings, `openapi.json` (two routes trimmed) | approved |
+| BC-056 | The remaining test-round bugs; old state machine, old staff routes, `botEngine` and AI settings deleted | engine, conversations, staff-actions, settings, schema, `openapi.json` | approved |
+| BC-057 | Staff pause the bot until a time and block a customer (B-60) | conversations, staff-actions, timers, `openapi.json` | approved |
+| BC-058 | Fixed bot hours 09:00-21:00 by default (B-87) | settings schema and migration | approved |
+| BC-059 | Details said with the artist are kept; a decision card carries its conversation and its notice opens it (B-27) | engine turn rules, bot cards, `openapi.json` | approved |
+| BC-060 | A request, an appointment and a health form for each person the customer books for (B-28) | schema, engine, `openapi.json` | approved |
+| BC-061 | The bot answers in English a customer who writes English; other languages still go to staff (B-58) | new engine (language rule, responder, interpreter prompt) | approved |
+| BC-062 | A language per conversation, set by the customer's messages or by staff; templates sent in it | schema (`conversations.language`), route `PUT /conversations/{id}/language`, `ConversationDto.language`, `openapi.json` | approved |
+| BC-063 | A time staff offer stands on yes (G4); bounded pool waits and no parallel queries in a transaction (G1); a queued person's request gets its timers when its turn comes | new engine, `platform/prisma` | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
 | BC-052 | Live test, several artists: another artist while confirming or waiting for staff, "the earliest you have", artist names spelled another way | new engine, booking request machine | approved |
@@ -604,6 +613,138 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-063: Staff-offered times, the connection hang, and a queued person's timers
+
+**Problem.** Roee saw that a time the bot or staff offered looked refused once the customer said yes (G4 in the live test of 2026-12-14): the yes ran the bot's slot rules again (the artist's hours, time blocks, the Google Calendar, the length of the estimate), so a time staff had chosen outside them was called taken. In the same test every turn hung from one moment on (G1), right after pg warned that a query was sent on a client already running one. A request queued for someone the customer books for (BC-060) got no nudge or abandon timer until the customer answered it.
+
+**Changed.**
+- A yes to a time staff offered on the approval card (`staff_proposed_slot`) checks only that it is not past and not booked meanwhile (a studio appointment or another customer's hold); the hours, blocks and calendar are staff's call (`SlotService.checkStaffChosen`, `AvailabilityService.overlapsExisting` with `appointmentsOnly`).
+- The engine's appointment facts read one query after another inside the transaction (a transaction is one connection). The pool has 20 connections, and a query waits at most 15 seconds for one instead of forever, so a starved pool fails a turn (fallback and staff) instead of hanging every turn.
+- R42 is covered by a test: two customers who say yes to the same slot at once get one hold; the second is offered other times (the advisory lock in `claimSlot`, B-14).
+- When the bot moves on to a queued person's request, that request gets its nudge and abandon timers, as a request just opened.
+
+**Touches.** `flows/booking-engine/slots/slot.service.ts`, `turn/slot-pick.service.ts`, `turn/participants.service.ts`, `booking-engine.service.ts`, `domain/appointments/availability/availability.service.ts`, `platform/prisma/prisma.service.ts`, acceptance tests (G4, R42, participants). No schema or route change.
+
+**Status:** approved (Roee, 2026-12-16: "תבדוק את זה", "תטפל").
+
+## BC-062: A language per conversation, and English templates (B-58)
+
+**Problem.** BC-061 chose the reply language from the last few customer messages, so a timer message days later, or a template outside the 24 hours, could not know it, and staff could not set it. Roee asked for one language parameter per conversation, which also tells the bot which templates to send.
+
+**Changed.**
+- `conversations.language` (`BotLanguage`: `he`, `en`; NOT NULL, default `he`). The bot's turn writes it when the customer's message tells a language (Hebrew letters, or an English sentence); a short "ok" keeps it. Staff set it with `PUT /v1/conversations/{id}/language {language}`; `ConversationDto.language`. `ConversationControlService.setLanguage` is its only writer.
+- Turns, timer messages and card decisions answer in the conversation's language. A template goes out under the same name in that language (`TemplateMessage.language`, the send call's `language.code`), with English weekdays in its parameters.
+- The ten templates have English drafts in `docs/runbooks/whatsapp-templates.json`. They need Roee's OK and Meta's approval; until then an English template fails and staff are told, as for any template that fails.
+
+**Touches.** `prisma/schema/conversations.prisma` and migration `conversation_language`, `domain/conversations` (control service, controller, dto, conversations dto and service), `domain/whatsapp/customer-messenger.service.ts`, `flows/booking-engine` (runner, teller, responder, template rules, words rules), `docs/runbooks/whatsapp-templates.*`, `openapi.json`, acceptance tests. The app shows and changes it in the conversation menu.
+
+**Status:** approved (Roee, 2026-12-16: "להגדיר פרמטר כללי כזה לכל thread של שפה").
+
+## BC-061: The bot speaks English too (B-58)
+
+**Problem.** Any message that was a real English sentence went to staff with one fixed English line (BC-051, D9), so a tourist or an English-speaking customer could never book with the bot. Roee decided on 2026-12-16 that the bot speaks Hebrew and English, and that any other language goes to staff.
+
+**Changed.**
+- `turn/words.rules.ts`: `languageOf` tells Hebrew (any Hebrew letter), English (four English words or more, no Hebrew), another script (eight letters or more of Cyrillic, Arabic or any other non-Latin script), or nothing for a short message. Only another script hands the conversation to staff now. `replyLanguage` answers in the language of the latest customer message that tells, so a short "ok thanks" in an English conversation stays English.
+- The reply is still planned, phrased and checked in Hebrew (X7 and the studio texts unchanged); for an English customer `ResponderService.compose` then puts the final text into English with `ModelProvider.translator()` (the phraser model, `prompts/translator.md`). English that lost a number or a link of the Hebrew (`reply/translate.rules.ts`), an empty answer or a model failure is not sent: the customer gets the fixed English line and staff take the conversation. An English reply counts as the model's wording, so at the supervised level it waits as a draft.
+- Turns, cards and timer messages (the teller reads the customer's last messages) all answer in English. Meta templates outside the 24-hour window stay Hebrew.
+- The interpreter reads English like Hebrew and writes `slotText` in Hebrew words, since the date resolver reads Hebrew. A bare "yes", "sure", "no", "nope" answers an open question without the model.
+
+**Touches.** `flows/booking-engine/turn/words.rules.ts`, `turn/turn.service.ts`, `reply/responder.service.ts`, `reply/translate.rules.ts`, `reply/teller.service.ts`, `inbound/runner.service.ts`, `prompts/interpreter.md`, `prompts/translator.md`, `integrations/anthropic/model-provider.client.ts`, `domain/conversations/bot-question/bot-question.rules.ts`, `docs/bot-spec/README.md`, acceptance tests. No schema, route or DTO change. A customer turn in English costs one more Haiku call.
+
+**Status:** approved (Roee, 2026-12-16: Hebrew and English, any other language to staff: "בדיוק").
+
+## BC-060: A request for each person the customer books for (B-28)
+
+**Problem.** "גם לחבר שלי", "בשביל הבן שלי" and "אני והחברה שלי" were not understood or were handed to staff: a customer had one open request (`booking_requests_one_open_per_customer`), and a request, an appointment and a health form were always the customer's own. Roee decided on 2026-12-16 that each person gets a request of their own, and that the bot may send the customer one health form link for each, one at a time.
+
+**Changed.**
+- Schema: `booking_requests.participant` and `appointments.participant` (who it is for, in the customer's words; null for the customer). The partial unique index is now one open request per customer and participant (`COALESCE(participant, '')`).
+- The interpreter gives `participant` and `withSelf`. With nothing open the request starts for that person; "me and my friend" starts the customer's own and queues the friend's with the same kind; with a request open the new one waits its turn and the open question stands. A person already being booked for is not opened twice. A minor still goes to staff; `other_person` now means a group, or someone else filling the form (B-74).
+- The open request the bot talks about is the oldest one that waits for the customer, then the oldest that waits for staff. When a turn leaves the request at the artist or with staff, the bot moves on to the next person's request and says whose it is.
+- An appointment for someone else always gets its own health form (the customer's valid one does not cover them), the link says whose form it is, and a form approved for them does not sign the customer.
+- `AppointmentDto.participant`, `BotCardDto.participant`.
+
+**Touches.** `prisma/schema` (booking requests, appointments) and a migration, `domain/booking-requests`, `domain/appointments` (dto, mapper), `flows/booking-engine` (interpreter prompt and schema, turn rules, `turn/participants.service.ts`, reads, question rules, reply rules, responder, booking engine hold and form signing, cards), `docs/bot-spec/01-booking-request.md`, `openapi.json`, `test/acceptance-participants.e2e-spec.ts`, a db invariant. Known gap: a queued request gets its nudge and abandon timers only once the customer answers it.
+
+**Status:** approved (Roee, 2026-12-16: "בקשה נפרדת לכל אחד", the bot sends a link to each in turn).
+
+## BC-059: Details said with the artist are kept; a decision card lives in its conversation (B-27)
+
+**Problem.** B-27 (T-108): "מאיה. גל קטן על הקרסול, 5 ס\"מ" answered the artist question, and only the artist was taken (`turn.rules.ts`, the `choose_artist` answer and `choosing_artist`): the details were dropped, the request stayed at collecting the details, no estimate card opened, and the bot still said it had everything. Roee also pointed out that the decision cards and the conversation were not connected: a card was only on `/bot-cards` and its notice opened that list, while the conversation showed nothing of it.
+
+**Changed.**
+- An artist choice carries what was said with it: the details, a big piece and the day words. Complete details go straight to the artist's estimate.
+- `BotCardDto.conversationId`: the customer's conversation (null without one). The card is still the request, deposit or health form itself, so the list and the conversation show and decide the same record.
+- A notice about a card (new, more details, reminder) links to the customer's conversation, and to `/bot-cards` only when there is none.
+
+**Touches.** `flows/booking-engine/turn/turn.rules.ts`, `flows/booking-engine/staff` (cards dto and service, notify rules, notifier), `openapi.json`, acceptance B-27 and the cards e2e test. The app shows a conversation's open cards in the thread in the same change.
+
+**Status:** approved (Roee, 2026-12-16: cards and decisions in the thread should be the same records).
+
+## BC-058: Fixed bot hours by default (B-87)
+
+**Problem.** A new studio's bot answered around the clock (`botScheduleMode` `always_on`, `botActiveHours` null), so customers got answers and timer messages at night unless staff set hours first.
+
+**Changed.**
+- `Settings.botScheduleMode` defaults to `custom_hours` and `botActiveHours` is `NOT NULL` with 09:00-21:00 every day. Staff still change both in "בוט לקוחות", and `always_on` stays a choice.
+- The migration moves a studio that never set hours (`always_on` with no windows) to those hours; one that chose hours keeps them.
+
+**Touches.** `prisma/schema/studio.prisma`, migration `bot_hours_default`, `domain/settings/bot/bot-hours.rules.ts`, `domain/settings/customer-bot/customer-bot.service.ts` (no null fallbacks). No route or DTO change.
+
+**Status:** approved (Roee, 2026-12-16: "לקבוע שעות קבועות שהן הגדרה בסטודיו, באופן דיפולט 9:00-21:00").
+
+## BC-057: Staff pause the bot until a time, and block a customer (B-60)
+
+**Problem.** The control machine had `paused` and `blocked` (docs/bot-spec/06) but nothing moved a conversation there: no route, no timer end, and a staff message during a pause would have been refused by the machine. Roee decided on 2026-12-16 (spec question B-60) that staff can pause the bot in a conversation for a set time and block a customer.
+
+**Changed.**
+- Routes: `POST /conversations/{id}/pause` `{until}` (400 `pause_in_past`), `POST /conversations/{id}/block`, `POST /conversations/{id}/unblock`. `ConversationDto.pausedUntil`.
+- Control machine: a pause takes a new time, staff writing keeps it paused, "back to the bot" ends it early, its timer `pause_ended` returns it to the bot, which then answers what the customer left unanswered. A blocked conversation stays blocked when staff write; take-over, resume-bot and pause answer 409 `conversation_blocked`.
+- A pause timer whose time no longer matches `pausedUntil` is stale, so a changed pause never ends early.
+- A blocked customer's message is stored without a staff notification. Timer messages already stayed silent while paused or blocked.
+- `bot.turn-requested` carries only the conversation id.
+
+**Touches.** `domain/conversations` (machine, control, service, dto), `flows/staff-actions/conversation`, `flows/booking-engine/timers` (rules, scheduler, worker), `flows/whatsapp-webhook/inbound-message.service.ts`, `platform/events`, `docs/bot-spec/06-control.md`, `openapi.json`, acceptance C11 and a webhook test. No migration (`control` and `pausedUntil` exist). The app gets the pause and block actions in the same change.
+
+**Status:** approved (Roee, 2026-12-16, card "השהיה בזמן וחסימה").
+
+## BC-056: The remaining test-round bugs, and the old state machine deleted
+
+**Problem.** After BC-055 about thirty bugs of the test round (Roee's sheet, tab "באגים") were still open, and the old bot's leftovers stayed for the app: `Conversation.state` with its advance, reconciler and drift code, the old staff routes that moved it, `Settings.botEngine` and the old AI settings (`aiEnabled`, model, temperature, tokens, system instructions).
+
+**Changed.**
+- Bugs: an artist named before the kind is kept (B-09, B-10); an artist who declined an estimate is not offered again (B-22); the waitlist window follows the hours the customer said, the place in line counts only entries that overlap, and an offer that can't reach the customer starts its timer at once (B-34, B-70, B-71); the estimate is a fixed text with range, session length and sessions, before the phrased question (B-72); after an answer with nothing open the bot offers to book (B-77); handoff reasons `complaint` and `foreign_language` (B-82); the staff reminder waits for a customer left unanswered, not for any message (B-87); the seeded FAQ answers in the bot's voice (B-93, migration rewrites only untouched rows); the simulated health form signs the customer (B-96); a customer can insist on an estimate without the size (B-44); a form filled by the person being tattooed gets the link again (B-74); the inbox shows a waiting draft (`ConversationDto.draftWaiting`, B-88).
+- Three WhatsApp templates are drafted for waitlist messages outside 24 hours (`waitlist_offer`, `waitlist_removed`, `waitlist_expired`, in `docs/runbooks/whatsapp-templates.*`); not submitted to Meta yet.
+- Deleted: `domain/conversations/state`, `conversation-facts.loader`, `TurnRegistry`, `/settings/ai`, `POST /appointments/{id}/price-quote` and `confirm-slot`, and the conversation routes `reset-bot`, `active-appointment`, `deposit/confirm`, `receipt/reject`, `booking/confirm`, `cancellation/confirm`, `health-declaration/confirm` and `/resend`. Staff use the decision cards, the drafts and the appointment (`PATCH /appointments/{id}` with prices, `status`, `depositPaid`). `resume-bot` takes no instruction. `ConversationDto.state` and `CustomerBotSettingsDto.botEngine` are gone.
+- Whether the bot answers at all is `botLevel` (`off` gives a new conversation to staff), replacing `aiEnabled`.
+- A customer's file is labelled a receipt by a document or a receipt caption; the engine decides on its own whether it is a deposit proof.
+- Error codes removed: `appointment_already_confirmed`, `health_declaration_url_missing`, `invalid_state_transition`, `no_active_appointment`, `price_range_required`, `quote_slot_unavailable`.
+
+**Touches.** `flows/booking-engine`, `flows/staff-actions`, `flows/whatsapp-webhook`, `domain/conversations`, `domain/appointments`, `domain/settings` (customer-bot, ai deleted), `prisma` (migrations `drop_legacy_bot_state`, `faq_seed_voice`), `openapi.json`, tests, `scripts/dev-flow`. The app drops its state panels, old actions and the smart-assistant screen in the same change (app branch `claude/project-thread-heo444`).
+
+**Status:** approved (Roee, 2026-12-16: "בוא נעבור על השלושים באגים נכניס אותם / תמחק את הלוגיקה הישנה").
+
+## BC-055: New prompts, the test-round fixes, and the old bot deleted
+
+**Problem.** The research of 2026-12-15 (project files `bot/prompt-engine-research-2026-12-15/`) found the new engine's model layer the weakest part: a short interpreter prompt that saw only the last bot message, a phraser prompt without the old bot's voice, a guard that compared words and so blocked the customer's own numbers, and code that read Hebrew before the model. The test round of the same day (Roee's sheet, tab "באגים", B-01..B-96) listed four P0s and many P1s. The old bot (`flows/bot`) no longer ran on dev but still interfered: the webhook's routing flipped a staff takeover back to the bot after a day, a needs-staff gate kept the engine silent, and old lifecycle jobs, the old health-declaration flow and leftovers of the old model code stayed in.
+
+**Changed.**
+- Prompts are Markdown files in `flows/booking-engine/prompts/` (`interpreter.md`, `phraser.md`, `voice.md` with 20 example messages), loaded once and cached. The interpreter gets the whole picture as XML blocks (now, what the bot waits for, options, the request, appointments, status, artists, FAQ, the last 12 lines of the conversation, attachments) and new intents (`status`, `haggle`, `hold_on`, `undo`, `withdraw`, `thanks`, `other_person`, `ask_availability`); size may be words; it reads the customer's gender. The phraser returns JSON (`message`, `needsStaff`, `staffQuestion`).
+- The guard checks values (times, dates, amounts, percents, durations), not words; the customer may not supply an amount. A quoted foreign word is kept.
+- Turn rules: safety first, the low-confidence gate only when nothing is actionable, the waitlist before yes or no, an appointment named by its day or date, status questions, haggling, "wait", "undo", "never mind", artist names matched as whole names (no everyday words), English read as usual unless it is a real sentence. Quick answers read whole messages only.
+- P0: voice notes are transcribed (Groq, as before) and a note that can't be heard is answered (B-01); the waitlist offer never goes to the canceller (B-02); a flagged health declaration waits for staff, also on a move (B-03); one payment per proof, the held appointment's deposit amount (B-04). Also B-07, B-21, B-24, B-25, B-26, B-33, B-35, B-49, B-55, B-58, B-61, B-68, B-73, B-78, B-81, B-86, B-90, B-94.
+- B-15, B-59: the engine reads messages in the order they arrived and counts a message answered only once a turn read it (or staff wrote after it), so one that came in during a turn, or in the same second as the bot's reply, is not skipped.
+- The old bot is deleted: `flows/bot`, its routes (`/settings/ai/active-policies`, `/settings/ai/test-connection`), the turn queue, `InboundRoutingService` and its rules (no status flip after a day), the needs-staff gate, the old health-declaration flow (the engine's health form answers), `simulate_staff_confirm_booking`, `AppointmentHoldsService`, the old model constants and helpers. `Settings.botEngine` stays in the schema and DTO for the app but is ignored. `aiEnabled = false` also gives a new conversation to staff (`control = staff`).
+- The engine shows "waiting for more messages" and "typing" (`botTurnPhase`) and the typing indicator, as the old trigger did. Staff notes stored with a hand-back are not read by the bot.
+- Lifecycle keeps only the consultation follow-up (in the bot's voice, quiet while a booking request is open), losing a stalled project (without closing the conversation) and the staff digest. Reminders, nudges, holds, reviews and healing checks are engine timers; an appointment staff confirm or move in the app gets the engine's reminders, and a reminder set for an old time goes stale.
+
+**Touches.** `flows/booking-engine` (prompts, interpret, reply, turn, inbound, timers, staff), `flows/whatsapp-webhook`, `flows/lifecycle`, `flows/health-declaration`, `domain/conversations`, `domain/customers/health`, `domain/booking-requests` (details: size as words, `bigPiece`), `integrations/anthropic`, `nest-cli.json` (prompt assets), `openapi.json` (two routes removed, the tick result narrowed), tests and `scripts/dev-flow`. No migration.
+
+**Follow-up in the app.** The app still shows `Conversation.state` panels, calls the old staff-action routes, has the `botEngine` switch and the old smart-assistant screen; these can go with an app change.
+
+**Status:** approved (Roee, 2026-12-15: new prompts merging the old bot's richness with the engine, every flaw found fixed, the old engine deleted once each part has a counterpart; he reviews the PR before it reaches main).
 
 ## BC-054: Fixes from the tone check of BC-053
 

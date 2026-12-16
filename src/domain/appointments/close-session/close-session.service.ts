@@ -7,8 +7,6 @@ import { domainError } from '../../../platform/common/errors/domain-error.js';
 import { EventsService } from '../../../platform/events/events.service.js';
 import { attribution } from '../../../platform/history/attribution.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
-import { ConversationAdvanceService } from '../../conversations/state/advance.service.js';
-import { ConversationReconciler } from '../../conversations/state/reconciler.service.js';
 import { DepositLedgerService } from '../../payments/deposit-ledger.service.js';
 import type {
   CloseSessionDto,
@@ -27,8 +25,6 @@ export class CloseSessionService {
     private readonly ledger: DepositLedgerService,
     private readonly payments: PaymentsService,
     private readonly events: EventsService,
-    private readonly advance: ConversationAdvanceService,
-    private readonly reconciler: ConversationReconciler,
   ) {}
 
   /**
@@ -99,10 +95,6 @@ export class CloseSessionService {
       );
       return appointment;
     });
-    // The customer's conversation advances after a closed session (or stays, if it is about something
-    // else) and follows the calendar.
-    await this.advance.afterClosedSession(closed, now);
-    await this.reconciler.reconcileCustomer(closed.customerId, now);
     this.events.emit({ type: 'appointment.updated', appointmentId });
     // The new engine hears the completion from here (its deposit, and the timers after the session, BC-043).
     await this.writer.announceChanged(appointmentId);

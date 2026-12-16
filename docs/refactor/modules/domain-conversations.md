@@ -68,10 +68,9 @@ BC-001, BC-004, BC-005, BC-008
 Files are grouped by concept; the root keeps the module and the conversation's own files.
 
 ```
-conversations/        module, service, controller, dto, preview.rules, facts.loader
-  state/              state.service, state.rules, advance.service, reconciler.service, drift.rules, after-cancellation.rules
+conversations/        module, service, controller, dto, preview.rules
   messages/           messages.service, status.rules, media.controller
-  turns/              registry.service, inbound-routing.rules
+  turns/              registry.service (`BotTurnScheduler`, the inbound debounce)
   staff-attention/    staff-attention.rules, staff-instruction.rules
   control/            control.service (the only writer of `control`, through the control machine)
   bot-question/       bot-question.rules, bot-question.service (the only writer of `botQuestion`)
@@ -79,3 +78,5 @@ conversations/        module, service, controller, dto, preview.rules, facts.loa
 ```
 
 - BC-038: `PUT /v1/conversations/{id}/bot-level` (`control/control.controller.ts`); `ConversationControlService.setBotLevel` is the only writer of `botLevelOverride`.
+
+- BC-056: the old state machine is gone with the old bot: `state/` (state service, advance, reconciler, drift, after-cancellation), `conversation-facts.loader`, `TurnRegistry` (the engine's turn lock replaces it), and the columns `state`, `tattooInfo`, `pendingAction`, `lastProcessedMessageId`, `bookingSessionStartedAt`. What a conversation is doing is `control` and the engine's machines. The inbox list carries `draftWaiting` (a supervised draft waits for staff, B-88). `staff-attention` keeps only the staff-call details and the staff-note prefix.

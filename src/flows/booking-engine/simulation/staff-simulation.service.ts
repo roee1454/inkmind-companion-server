@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { z } from 'zod';
 import type { workWindowSchema } from '../../../domain/staff/staff.dto.js';
 import { StaffService } from '../../../domain/staff/staff.service.js';
+import { CustomerHealthService } from '../../../domain/customers/health/health.service.js';
 import { isSimulatedPhone } from '../../../domain/whatsapp/simulated-phone.rules.js';
 import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
 import { domainError } from '../../../platform/common/errors/domain-error.js';
@@ -18,6 +19,7 @@ export class StaffSimulation {
     private readonly cardsService: BotCardsService,
     private readonly bus: EventBus,
     private readonly staff: StaffService,
+    private readonly health: CustomerHealthService,
   ) {}
 
   async cards(phone?: string) {
@@ -36,7 +38,21 @@ export class StaffSimulation {
 
   async fileHealthForm(phone: string, flagged: boolean) {
     const customer = await this.customer(phone);
-    await this.bus.publish('health-form.filed', { customerId: customer.id, token: null, flagged, signedAt: new Date(), answers: { simulated: true } });
+    const signedAt = new Date();
+    // B-96: filed on the customer like the real webhook does, so a clean form signs them.
+    await this.health.file({
+      customerId: customer.id,
+      name: customer.name ?? '',
+      phone: customer.phone ?? phone,
+      notes: '',
+      allergies: null,
+      formUrl: null,
+      submittedAt: signedAt,
+      answers: { simulated: true },
+      source: null,
+      flagged,
+    });
+    await this.bus.publish('health-form.filed', { customerId: customer.id, token: null, flagged, signedAt, answers: { simulated: true } });
     return { filed: true, recent: await this.recent(customer.id) };
   }
 

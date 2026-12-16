@@ -7,16 +7,13 @@ import type {
   WhatsAppInboundEvent,
 } from '../../integrations/whatsapp/whatsapp.types.js';
 import type { Customer } from '../../generated/prisma/client.js';
-import { ActiveAppointmentService } from '../../domain/appointments/active-appointment.service.js';
 import { ConversationsService } from '../../domain/conversations/conversations.service.js';
 import { advancesStatus } from '../../domain/conversations/messages/status.rules.js';
 import { MessagesService } from '../../domain/conversations/messages/messages.service.js';
-import { hasStaffActionButtons } from '../../domain/conversations/staff-attention/staff-attention.rules.js';
 import { CustomerIntakeService } from '../../domain/customers/intake/intake.service.js';
 import { NotificationsService } from '../../domain/notifications/notifications.service.js';
 import { SettingsService } from '../../domain/settings/settings.service.js';
 import { InboundMediaService } from './inbound-media.service.js';
-import { InboundRoutingService } from './inbound-routing.service.js';
 import {
   determineMediaCategory,
   extractIntroducedName,
@@ -30,7 +27,7 @@ type InboundMessageEvent = Extract<WhatsAppInboundEvent, { kind: 'message' }>;
 type StatusEvent = Extract<WhatsAppInboundEvent, { kind: 'status' }>;
 
 /**
- * Turns Meta's webhook events into stored messages and, when the bot should answer, a scheduled turn.
+ * Turns Meta's webhook events into stored messages and tells the booking engine a customer wrote.
  * Ported from `conversations/server/webhook.ts`.
  */
 @Injectable()
@@ -39,9 +36,7 @@ export class InboundMessageService {
 
   constructor(
     private readonly messages: MessagesService,
-    private readonly routing: InboundRoutingService,
     private readonly settings: SettingsService,
-    private readonly activeAppointments: ActiveAppointmentService,
     private readonly notifications: NotificationsService,
     private readonly conversations: ConversationsService,
     private readonly intake: CustomerIntakeService,
@@ -61,7 +56,7 @@ export class InboundMessageService {
     const phone = normalizePhoneNumber(event.from);
     const now = new Date();
     const windowExpiresAt = new Date(now.getTime() + WINDOW_MS);
-    const aiEnabled = (await this.settings.get()).aiEnabled;
+    const botOn = (await this.settings.get()).botLevel !== 'off';
 
     // One customer and one conversation per phone, even when two webhooks for a new number race.
     const { customer, conversation } = await phoneLock.runExclusive(
@@ -77,15 +72,7 @@ export class InboundMessageService {
           customerId: cust.id,
           now,
           windowExpiresAt,
-          aiEnabled,
-        });
-        const active = await this.activeAppointments
-          .forBot(cust.id)
-          .catch(() => null);
-        await this.routing.route(conv, {
-          hasUpcomingAppointment: Boolean(active),
-          aiEnabled,
-          now,
+          botOn,
         });
         return { customer: cust, conversation: conv };
       },
@@ -102,11 +89,7 @@ export class InboundMessageService {
       }
     }
 
-    const mediaCategory = determineMediaCategory(
-      event.message.type,
-      conversation.state,
-      event.message.body,
-    );
+    const mediaCategory = determineMediaCategory(event.message.type, event.message.body);
     const timestamp = unixSecondsToDate(event.timestamp);
 
     // The unique WhatsApp id is the dedup guard: a redelivered event is stored once and ignored after.
@@ -127,7 +110,7 @@ export class InboundMessageService {
     if (!created) return;
 
     if (message.mediaKey) {
-      await this.media.linkToAppointment(message, customer.id, conversation);
+      await this.media.linkToAppointment(message, customer.id);
     }
 
     await this.conversations.setWhatsappWindow(
@@ -138,30 +121,24 @@ export class InboundMessageService {
     await this.learnName(customer, event.message);
 
     const senderName = customer.name || normalizePhoneNumber(event.from);
-    await this.notifications
-      .createWhatsAppMessage({
-        sender: senderName,
-        preview: notificationPreview(event.message.type, event.message.body),
-        conversationId: conversation.id,
-      })
-      .catch((error) =>
-        this.logger.warn(`notification creation failed: ${String(error)}`),
-      );
+    // B-60: a blocked customer's message is kept, and nobody is told.
+    if (conversation.control !== 'blocked')
+      await this.notifications
+        .createWhatsAppMessage({
+          sender: senderName,
+          preview: notificationPreview(event.message.type, event.message.body),
+          conversationId: conversation.id,
+        })
+        .catch((error) =>
+          this.logger.warn(`notification creation failed: ${String(error)}`),
+        );
 
-    const needsStaff = hasStaffActionButtons(conversation);
-    if (needsStaff && conversation.status === 'bot_active') {
-      await this.conversations
-        .handOffToStaff(conversation.id)
-        .catch(() => null);
-      conversation.status = 'staff_handling';
-    }
-
-    // Only a bot-driven conversation gets a turn, so the bot never answers after a staff handoff.
+    // The engine answers only a conversation it controls (B-61: the old routing no longer flips the status after a day).
     await this.bus.publish('message.received', {
       conversationId: conversation.id,
       customerId: customer.id,
       wamid: event.wamid,
-      botShouldAnswer: conversation.status === 'bot_active' && !needsStaff,
+      botShouldAnswer: conversation.control === 'bot',
     });
   }
 

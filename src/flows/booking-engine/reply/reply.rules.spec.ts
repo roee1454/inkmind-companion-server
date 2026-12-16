@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BotTexts } from '../../../domain/settings/settings.rules.js';
-import { planReply, type ReplyInput } from './reply.rules.js';
+import { durationWords, estimateText, planReply, type ReplyInput } from './reply.rules.js';
 
 const texts = {
   slotConfirmation: 'רק מוודא: {kind} עם {artist}, יום {weekday} {date} בשעה {time}. מאשר/ת?',
@@ -28,10 +28,13 @@ describe('planReply', () => {
   });
 
   it('a FAQ answer goes out as written (X6); without one the model phrases it', () => {
-    expect(planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, faqAnswer: 'כן, אפשר באשראי.' })).toEqual([{ kind: 'fixed', text: 'כן, אפשר באשראי.' }]);
+    expect(planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, faqAnswer: 'כן, אפשר באשראי.' })).toEqual([{ kind: 'fixed', text: 'כן, אפשר באשראי.', first: true }]);
+    // B-77: with nothing open, the answer ends with an offer to book.
+    expect(planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, faqAnswer: 'כן.', inviteBooking: true }).map((p) => (p.kind === 'say' ? p.what : p.text))).toEqual(['כן.', 'invite_booking']);
     expect(planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, customerQuestion: 'יש חניה?' })).toEqual([
       { kind: 'say', what: 'answer_question', facts: ['השאלה: יש חניה?'] },
-    ]);    expect(planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, customerQuestion: 'מה השעות?', studioHours: 'ראשון 10:00-18:00' })).toEqual([
+    ]);
+    expect(planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, customerQuestion: 'מה השעות?', studioHours: 'ראשון 10:00-18:00' })).toEqual([
       { kind: 'say', what: 'answer_question', facts: ['השאלה: מה השעות?', 'שעות הסטודיו: ראשון 10:00-18:00'] },
     ]);
   });
@@ -87,5 +90,20 @@ describe('planReply', () => {
       request: { ...request, proposedStart: new Date(2026, 11, 23, 16, 0) },
     });
     expect(moved).toEqual([{ kind: 'say', what: 'confirm_new_slot', facts: ['המועד: יום רביעי 23.12 ב־16:00'] }]);
+  });
+});
+
+describe('estimateText (B-72)', () => {
+  const e = { priceMin: 800, priceMax: 1200, durationMinutes: 180, sessions: 1 };
+  it('says the range, that it is not final, and the session length, the same way every time', () => {
+    expect(estimateText(e, 'רואי')).toBe('רואי העריך: 800-1200 ₪ (טווח, לא מחיר סופי), וסשן של כ־3 שעות.');
+  });
+  it('with several sessions the range is for the whole piece and only the first is booked now', () => {
+    expect(estimateText({ ...e, sessions: 3, durationMinutes: 150 }, null)).toBe(
+      'ההערכה: 800-1200 ₪ לכל העבודה (טווח, לא מחיר סופי), בערך 3 סשנים של כ־שעתיים וחצי כל אחד. עכשיו נקבע את הסשן הראשון.',
+    );
+  });
+  it('reads lengths as words', () => {
+    expect([60, 90, 120, 45, 200].map(durationWords)).toEqual(['שעה', 'שעה וחצי', 'שעתיים', '45 דקות', '3 שעות ו־20 דקות']);
   });
 });

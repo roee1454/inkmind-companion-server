@@ -11,16 +11,13 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
 import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
 import { CurrentUser } from '../../../platform/common/auth/current-user.decorator.js';
-import { AdminOnly } from '../../../platform/common/auth/roles.decorator.js';
 import { ApiProblems } from '../../../platform/common/http/api-problems.decorator.js';
 import { MessageDto } from '../../../domain/conversations/conversations.dto.js';
-import { AppointmentSummaryService } from './summary.service.js';
-import { BookingActionsService } from '../appointment/booking-actions.service.js';
+import { MediaCategoryService } from './media-category.service.js';
 import {
-  AppointmentSummaryResultDto,
-  ConfirmCancellationDto,
   ConnectionStatusDto,
   OkDto,
+  PauseBotDto,
   ResumeBotDto,
   SendMessageDto,
   SendTemplateDto,
@@ -30,12 +27,11 @@ import {
   TemplatesDto,
 } from './actions.dto.js';
 import { ConversationActionsService } from './actions.service.js';
-import { HealthDeclarationActionsService } from '../appointment/health-declaration-actions.service.js';
 import { TemplateActionsService } from '../templates/template-actions.service.js';
 
 const OK: OkDto = { ok: true };
 
-/** What staff do to a conversation: reply, take over, hand back to the bot, and the one-click booking actions. */
+/** What staff do to a conversation: reply, take over, hand back to the bot. Booking decisions are the bot cards (`/v1/bot-cards`). */
 @ApiTags('conversation-actions')
 @ApiBearerAuth()
 @ApiProblems(401, 404)
@@ -43,9 +39,7 @@ const OK: OkDto = { ok: true };
 export class ConversationActionsController {
   constructor(
     private readonly actions: ConversationActionsService,
-    private readonly booking: BookingActionsService,
-    private readonly health: HealthDeclarationActionsService,
-    private readonly summary: AppointmentSummaryService,
+    private readonly media: MediaCategoryService,
     private readonly templates: TemplateActionsService,
   ) {}
 
@@ -98,6 +92,7 @@ export class ConversationActionsController {
   @Post(':id/take-over')
   @HttpCode(200)
   @ApiOperation({ summary: 'Silence the bot without sending a message' })
+  @ApiProblems(409)
   @ZodResponse({ status: 200, type: OkDto })
   async takeOver(@Param('id') id: string): Promise<OkDto> {
     await this.actions.takeOver(id);
@@ -120,8 +115,7 @@ export class ConversationActionsController {
   @HttpCode(200)
   @ApiOperation({
     summary: 'Hand the conversation back to the bot',
-    description:
-      'Optionally with an instruction only the bot sees, and optionally running a turn now (needs the 24-hour window open).',
+    description: 'Optionally running a turn now (needs the 24-hour window open): the bot answers what the customer left unanswered, or asks its open question again.',
   })
   @ApiProblems(409)
   @ZodResponse({ status: 200, type: OkDto })
@@ -134,106 +128,37 @@ export class ConversationActionsController {
     return OK;
   }
 
-  @Post(':id/reset-bot')
-  @AdminOnly()
+  @Post(':id/pause')
   @HttpCode(200)
   @ApiOperation({
-    summary:
-      "Start the bot's conversation with this customer over (state NEW, nothing collected)",
+    summary: 'Pause the bot in this conversation until a time (B-60)',
+    description: 'The bot and its timer messages stay silent until then, and it then answers what the customer left unanswered. Staff can still write; take-over or resume-bot ends the pause early.',
   })
-  @ApiProblems(403)
+  @ApiProblems(400, 409)
   @ZodResponse({ status: 200, type: OkDto })
-  async reset(@Param('id') id: string): Promise<OkDto> {
-    await this.actions.resetBot(id);
+  async pause(@Param('id') id: string, @CurrentUser() staff: AuthUser, @Body() dto: PauseBotDto): Promise<OkDto> {
+    await this.actions.pause(id, staff, dto);
     return OK;
   }
 
-  @Get(':id/active-appointment')
-  @ApiOperation({
-    summary: 'The appointment behind the pricing and deposit cards',
-    description:
-      'What is being priced or approved, so staff never approves blind.',
-  })
-  @ZodResponse({ status: 200, type: AppointmentSummaryResultDto })
-  activeAppointment(
-    @Param('id') id: string,
-  ): Promise<AppointmentSummaryResultDto> {
-    return this.summary.appointmentSummary(id);
-  }
-
-  @Post(':id/deposit/confirm')
+  @Post(':id/block')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Confirm the deposit was received',
-    description:
-      'Records the deposit, confirms the appointment, sends the customer the booking summary and moves the conversation to AWAITING_APPOINTMENT.',
+    summary: 'Block the customer (B-60)',
+    description: 'Their messages are kept but never answered, staff are not notified, and no bot or timer message goes out until unblocked.',
   })
-  @ApiProblems(409, 502)
   @ZodResponse({ status: 200, type: OkDto })
-  async confirmDeposit(@Param('id') id: string): Promise<OkDto> {
-    await this.booking.confirmDeposit(id);
+  async block(@Param('id') id: string, @CurrentUser() staff: AuthUser): Promise<OkDto> {
+    await this.actions.block(id, staff);
     return OK;
   }
 
-  @Post(':id/receipt/reject')
+  @Post(':id/unblock')
   @HttpCode(200)
-  @ApiOperation({
-    summary: 'The payment screenshot was unreadable: ask for a new one',
-  })
-  @ApiProblems(409, 502)
+  @ApiOperation({ summary: 'Unblock the customer: the bot answers their next message (B-60)' })
   @ZodResponse({ status: 200, type: OkDto })
-  async rejectReceipt(@Param('id') id: string): Promise<OkDto> {
-    await this.booking.rejectReceipt(id);
-    return OK;
-  }
-
-  @Post(':id/booking/confirm')
-  @HttpCode(200)
-  @ApiOperation({
-    summary: 'Confirm the appointment by hand and tell the customer',
-  })
-  @ZodResponse({ status: 200, type: OkDto })
-  async confirmBooking(@Param('id') id: string): Promise<OkDto> {
-    await this.booking.confirmBooking(id);
-    return OK;
-  }
-
-  @Post(':id/cancellation/confirm')
-  @HttpCode(200)
-  @ApiOperation({
-    summary: 'Confirm a cancellation the customer asked for',
-    description:
-      'Cancels the appointment and tells the customer. Booking reopens (COLLECTING_INFO) unless the conversation is about another live booking of the customer, which keeps its step. Without `appointmentId`, the appointment the conversation is about.',
-  })
-  @ZodResponse({ status: 200, type: OkDto })
-  async confirmCancellation(
-    @Param('id') id: string,
-    @Body() dto: ConfirmCancellationDto,
-  ): Promise<OkDto> {
-    await this.booking.confirmCancellation(id, dto.appointmentId);
-    return OK;
-  }
-
-  @Post(':id/health-declaration/confirm')
-  @HttpCode(200)
-  @ApiOperation({
-    summary: 'Confirm the health declaration',
-    description:
-      'A free sketch is booked; anything else goes on to the deposit step.',
-  })
-  @ZodResponse({ status: 200, type: OkDto })
-  async confirmHealth(@Param('id') id: string): Promise<OkDto> {
-    await this.health.confirmHealthDeclaration(id);
-    return OK;
-  }
-
-  @Post(':id/health-declaration/resend')
-  @HttpCode(200)
-  @ApiOperation({ summary: 'Send the health declaration link again' })
-  @ApiProblems(409)
-  @ZodResponse({ status: 200, type: OkDto })
-  async resendHealth(@Param('id') id: string): Promise<OkDto> {
-    await this.health.resendHealthDeclarationLink(id);
+  async unblock(@Param('id') id: string, @CurrentUser() staff: AuthUser): Promise<OkDto> {
+    await this.actions.unblock(id, staff);
     return OK;
   }
 
@@ -246,7 +171,7 @@ export class ConversationActionsController {
     @Param('messageId') messageId: string,
     @Body() dto: SetMediaCategoryDto,
   ): Promise<OkDto> {
-    await this.summary.setMediaCategory(messageId, dto.category);
+    await this.media.setMediaCategory(messageId, dto.category);
     return OK;
   }
 }

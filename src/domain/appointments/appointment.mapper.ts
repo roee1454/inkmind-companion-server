@@ -104,6 +104,7 @@ export function toAppointmentDto(
     status: a.status,
     createdAt: a.createdAt.toISOString(),
     leadName: customer.name ?? a.customerNameOverride,
+    participant: a.participant,
     leadPhone: customer.phone || a.customerPhoneOverride,
     staffName: a.staff?.name ?? null,
     style: a.tattooDescription,

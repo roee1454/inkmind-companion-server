@@ -1,0 +1,82 @@
+import { addArtist, customer, engineStudio } from './helpers/acceptance.js';
+import { inDays } from './helpers/dates.js';
+import { bearer, createTestApp, resetDatabase, type SessionBody, type TestApp } from './helpers/test-app.js';
+
+/** B-28 (Roee, 2026-12-16): a request for each person the customer books for, taken one after the other. */
+describe('Acceptance: booking for someone else (e2e)', () => {
+  let t: TestApp;
+  let owner: SessionBody;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+  });
+  beforeEach(async () => {
+    await resetDatabase(t);
+    t.models.reset();
+    owner = await engineStudio(t, { healthDeclarationFormUrl: 'https://forms.example.com/health' });
+    await addArtist(t, 'מאיה לוי');
+  });
+  afterAll(() => t.close());
+
+  const requests = (customerId: string) => t.prisma.bookingRequest.findMany({ where: { customerId }, orderBy: { createdAt: 'asc' } });
+
+  it('"for my son" opens a request for him, not for the customer', async () => {
+    const c = await customer(t, 'דנה');
+    await c.says('רוצה לקבוע קעקוע בשביל הבן שלי, הוא בן 25', { intent: 'book', kind: 'session', participant: 'הבן שלי' }, { phrased: 'איזה מקעקע?' });
+    const [r] = await requests(c.customer.id);
+    expect(r).toMatchObject({ participant: 'הבן שלי', kind: 'session', state: 'choosing_artist' });
+  });
+
+  it('"me and my friend": the customer\'s request first, then the friend\'s, with the same piece', async () => {
+    const c = await customer(t, 'רוני');
+    await c.says('אני והחברה שלי רוצות קעקוע תואם', { intent: 'book', kind: 'session', participant: 'החברה שלי', withSelf: true }, { phrased: 'איזה מקעקע?' });
+    const [own, friend] = await requests(c.customer.id);
+    expect(own).toMatchObject({ participant: null, state: 'choosing_artist' });
+    expect(friend).toMatchObject({ participant: 'החברה שלי', kind: 'session', state: 'choosing_artist' });
+    expect((await c.question())).toMatchObject({ kind: 'choose_artist' });
+
+    // Her own request goes to the artist: the bot moves on to the friend's, asking the artist for it.
+    await c.says('מאיה. גל קטן על הקרסול, 5 ס"מ', { intent: 'choose_artist', artist: 'מאיה', description: 'גל קטן', placement: 'קרסול', size: 5 }, { phrased: 'שלחתי למאיה. ועכשיו לחברה שלך, אצל מי?' });
+    expect((await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: own!.id } })).state).toBe('awaiting_estimate');
+    const q = await c.question();
+    expect(q).toMatchObject({ kind: 'choose_artist', target: { entity: 'booking_request', id: friend!.id } });
+    const turn = await t.prisma.botTurn.findFirstOrThrow({ where: { conversationId: c.conversation.id }, orderBy: { createdAt: 'desc' } });
+    expect(turn.replyText).toContain('לחברה שלך');
+    // Its turn came: it gets the nudge and abandon timers a request gets when it opens.
+    expect(t.bookingTimers.of('nudge_due').some((j) => j.id === friend!.id)).toBe(true);
+    expect(t.bookingTimers.of('abandon_due').some((j) => j.id === friend!.id)).toBe(true);
+
+    // The friend's request now has the conversation's focus.
+    await c.says('גם אצל מאיה', { intent: 'choose_artist', artist: 'מאיה' }, { phrased: 'מה הקעקוע שלה?' });
+    expect((await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: friend!.id } })).state).toBe('collecting_details');
+    await c.says('אותו דבר, גל קטן על הקרסול 5 ס"מ', { intent: 'give_details', description: 'גל קטן', placement: 'קרסול', size: 5 }, { phrased: 'שלחתי גם את שלה' });
+    expect((await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: friend!.id } })).state).toBe('awaiting_estimate');
+  });
+
+  it('"also for my friend" while a request is open: his waits its turn, and the open question still stands', async () => {
+    const c = await customer(t, 'דנה');
+    await c.says('רוצה קעקוע', { intent: 'book', kind: 'session' }, { phrased: 'איזה מקעקע?' });
+    const before = await c.question();
+    const { reply } = await c.says('אה וגם לחבר שלי', { intent: 'book', participant: 'החבר שלי' }, { phrased: 'רשמתי גם את החבר שלך. קודם נסיים את שלך: איזה מקעקע?' });
+    expect(reply).toContain('החבר שלך');
+    expect((await requests(c.customer.id)).map((r) => r.participant)).toEqual([null, 'החבר שלי']);
+    expect(await c.question()).toEqual(before);
+    // Said again, the same person is not opened twice.
+    await c.says('והחבר שלי רוצה גם', { intent: 'book', participant: 'החבר שלי' }, { phrased: 'רשום' });
+    expect(await requests(c.customer.id)).toHaveLength(2);
+  });
+
+  it('a held appointment for someone else needs their own form, and the link says whose it is', async () => {
+    const c = await customer(t, 'דנה');
+    await c.says('היי', { intent: 'greeting' }, { phrased: 'היי' });
+    await t.prisma.customer.update({ where: { id: c.customer.id }, data: { healthDeclarationSigned: true, healthDeclarationDate: new Date() } });
+    const r = await t.prisma.bookingRequest.create({
+      data: { customerId: c.customer.id, conversationId: c.conversation.id, participant: 'הבן שלי', kind: 'consultation', state: 'awaiting_staff', staffId: owner.staff.id, proposedStart: inDays(10), softHold: true },
+    });
+    await t.http().post(`/v1/bot-cards/approval/${r.id}`).set(bearer(owner)).send({ decision: { action: 'approve' } }).expect(204);
+    const appointment = await t.prisma.appointment.findFirstOrThrow({ where: { customerId: c.customer.id } });
+    expect(appointment.participant).toBe('הבן שלי');
+    expect(await t.prisma.healthForm.count({ where: { appointmentId: appointment.id } })).toBe(1);
+    expect(t.whatsapp.sentText.at(-1)!.body).toContain('להצהרת הבריאות של הבן שלך');
+  });
+});

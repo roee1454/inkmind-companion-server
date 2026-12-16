@@ -17,7 +17,6 @@ import { StorageModule } from './platform/storage/storage.module.js';
 import { EventsModule } from './platform/events/events.module.js';
 import { EventsApiModule } from './platform/events/events-api.module.js';
 import { StaffActionsModule } from './flows/staff-actions/staff-actions.module.js';
-import { BotModule } from './flows/bot/bot.module.js';
 import { BookingEngineModule } from './flows/booking-engine/booking-engine.module.js';
 import { WhatsAppWebhookModule } from './flows/whatsapp-webhook/whatsapp-webhook.module.js';
 import { ViewsModule } from './domain/views/views.module.js';
@@ -65,7 +64,6 @@ import { WellKnownModule } from './platform/well-known/well-known.module.js';
     ViewsModule,
     GoogleSyncModule,
     WhatsAppWebhookModule,
-    BotModule,
     BookingEngineModule,
     StaffActionsModule,
     EventsApiModule,

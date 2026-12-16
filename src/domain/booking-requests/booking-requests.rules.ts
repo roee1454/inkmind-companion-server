@@ -5,14 +5,20 @@ import { z } from 'zod';
 export const bookingRequestDetailsSchema = z.object({
   description: z.string().min(1).optional(),
   placement: z.string().min(1).optional(),
-  /** Centimetres, or the customer's word for it. */
-  size: z.union([z.number().positive(), z.enum(['small', 'medium', 'large'])]).optional(),
+  /** Centimetres, or the customer's own words for it ("כף יד", "3 אינץ'"; B-45). */
+  size: z.union([z.number().positive(), z.string().min(1).max(60)]).optional(),
   /** Storage keys of inspiration images. */
   references: z.array(z.string()).default([]),
+  /** A cover-up, sleeve or piece over 20 cm, said at any point: later events still know (B-49). */
+  bigPiece: z.boolean().optional(),
   /** The one follow-up question about vague details was asked. */
   followUpAsked: z.boolean().default(false),
   /** A day or hour the customer named before the request asked for a slot; checked once it does (never asked twice). */
   slotText: z.string().min(1).optional(),
+  /** B-44: the customer wants the artist's estimate though the size or details stay vague after the follow-up. */
+  insistEstimate: z.boolean().optional(),
+  /** Artists who turned this request down: not offered again for it (B-22). */
+  declinedArtists: z.array(z.string()).optional(),
 });
 export type BookingRequestDetails = z.infer<typeof bookingRequestDetailsSchema>;
 
@@ -28,6 +34,7 @@ export const bookingEstimateSchema = z
 export type BookingEstimate = z.infer<typeof bookingEstimateSchema>;
 
 /** Description, placement and size are required before the artist is asked for an estimate. */
+/** Enough for the artist's estimate: all three, or a description once the customer insisted after the follow-up (B-44). */
 export function detailsComplete(d: BookingRequestDetails): boolean {
-  return Boolean(d.description && d.placement && d.size !== undefined);
+  return Boolean(d.description && d.placement && d.size !== undefined) || Boolean(d.insistEstimate && d.followUpAsked && d.description);
 }

@@ -51,7 +51,7 @@ describe('WhatsApp webhook (e2e)', () => {
   beforeEach(async () => {
     await resetDatabase(t);
     owner = await bootstrapOwner(t);
-    await t.app.get(SettingsService).update({ aiEnabled: true });
+    await t.app.get(SettingsService).update({ botLevel: 'free' });
   });
   afterAll(() => t.close());
 
@@ -67,10 +67,14 @@ describe('WhatsApp webhook (e2e)', () => {
   };
   const conversationOf = async () =>
     t.prisma.conversation.findFirstOrThrow({ include: { customer: true } });
-  /** Fires the pending debounced bot turn now instead of waiting ten seconds. */
+  /** Fires the pending debounced bot turn now instead of waiting ten seconds, and waits for it to end. */
   const flushTurn = async (conversationId: string) => {
     scheduler.cancelAndRunNow(conversationId, () => {});
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    for (let i = 0; i < 100; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      const c = await t.prisma.conversation.findUnique({ where: { id: conversationId } });
+      if (!c?.botTurnPhase) return;
+    }
   };
 
   describe('verification handshake', () => {
@@ -159,7 +163,6 @@ describe('WhatsApp webhook (e2e)', () => {
         whatsappChatId: `+${PHONE}`,
       });
       expect(conversation).toMatchObject({
-        state: 'NEW',
         status: 'bot_active',
         botTurnPhase: 'cooldown',
       });
@@ -180,17 +183,11 @@ describe('WhatsApp webhook (e2e)', () => {
           where: { kind: 'whatsapp_message' },
         }),
       ).toBe(1);
-      expect(t.turnQueue.jobs).toHaveLength(0);
+      expect(t.whatsapp.typing).toEqual([]);
 
       await flushTurn(conversation.id);
-      expect(t.turnQueue.jobs).toEqual([
-        {
-          conversationId: conversation.id,
-          customerId: conversation.customerId,
-        },
-      ]);
       expect(t.whatsapp.typing).toEqual(['wamid.A']);
-      expect((await conversationOf()).botTurnPhase).toBe('typing');
+      expect((await conversationOf()).botTurnPhase).toBeNull();
     });
 
     it('handles a redelivered event once: one message, one notification', async () => {
@@ -214,13 +211,13 @@ describe('WhatsApp webhook (e2e)', () => {
       expect(await t.prisma.message.count()).toBe(2);
     });
 
-    it('puts the conversation with staff when the AI is off', async () => {
-      await t.app.get(SettingsService).update({ aiEnabled: false });
+    it('puts the conversation with staff when the bot is off', async () => {
+      await t.app.get(SettingsService).update({ botLevel: 'off' });
       await post(inboundText('wamid.A', 'שלום'));
       const conversation = await conversationOf();
-      expect(conversation.status).toBe('staff_handling');
+      expect(conversation).toMatchObject({ status: 'staff_handling', control: 'staff', botTurnPhase: null });
       await flushTurn(conversation.id);
-      expect(t.turnQueue.jobs).toHaveLength(0);
+      expect(t.whatsapp.typing).toEqual([]);
     });
 
     it('ignores a reaction completely', async () => {
@@ -305,91 +302,44 @@ describe('WhatsApp webhook (e2e)', () => {
   });
 
   describe('when staff has to act', () => {
-    it('hands a conversation waiting for a price to staff and schedules no bot turn', async () => {
-      const customer = await makeCustomer(t, { phone: `+${PHONE}` });
-      const conv = await makeConversation(t, customer.id, {
-        state: 'AWAIT_PRICE_OFFER',
-      });
-      await post(inboundText('wamid.A', 'כמה זה עולה?'));
-      expect((await conversationOf()).status).toBe('staff_handling');
-      await flushTurn(conv.id);
-      expect(t.turnQueue.jobs).toHaveLength(0);
-    });
-
     it('stays quiet when staff already took the conversation over', async () => {
       const customer = await makeCustomer(t, { phone: `+${PHONE}` });
       const conv = await makeConversation(t, customer.id, {
         status: 'staff_handling',
+        control: 'staff',
         lastMessageAt: new Date(),
       });
       await post(inboundText('wamid.A', 'שלום'));
       await flushTurn(conv.id);
-      expect(t.turnQueue.jobs).toHaveLength(0);
+      expect(t.whatsapp.typing).toEqual([]);
     });
 
-    it('hands a takeover nobody touched for a day back to the bot', async () => {
+    it('keeps a takeover with staff however old it is (B-61)', async () => {
       const customer = await makeCustomer(t, { phone: `+${PHONE}` });
       const conv = await makeConversation(t, customer.id, {
         status: 'staff_handling',
+        control: 'staff',
         lastMessageAt: new Date(Date.now() - 30 * 3_600_000),
       });
       await post(inboundText('wamid.A', 'שלום'));
       expect(
-        (
-          await t.prisma.conversation.findUniqueOrThrow({
-            where: { id: conv.id },
-          })
-        ).status,
-      ).toBe('bot_active');
+        await t.prisma.conversation.findUniqueOrThrow({ where: { id: conv.id } }),
+      ).toMatchObject({ status: 'staff_handling', control: 'staff' });
       await flushTurn(conv.id);
-      expect(t.turnQueue.jobs).toHaveLength(1);
+      expect(t.whatsapp.typing).toEqual([]);
     });
   });
 
-  describe('a customer writing again after a finished booking', () => {
-    it('starts over through the state machine and detaches the finished project', async () => {
+  describe('a blocked customer (B-60)', () => {
+    it('keeps the message, tells nobody and does not answer', async () => {
       const customer = await makeCustomer(t, { phone: `+${PHONE}` });
-      const conv = await makeConversation(t, customer.id, {
-        state: 'COMPLETED',
-        tattooInfo: { x: 1 },
-      });
-      await post(inboundText('wamid.A', 'היי שוב'));
-      const after = await t.prisma.conversation.findUniqueOrThrow({
-        where: { id: conv.id },
-      });
-      expect(after.state).toBe('NEW');
-      expect(after.tattooInfo).toBeNull();
-      expect(
-        await t.prisma.stateTransition.findMany({
-          where: { entityId: conv.id },
-        }),
-      ).toMatchObject([
-        {
-          from: 'COMPLETED',
-          to: 'NEW',
-          actor: 'customer',
-          reason: 'inbound_after_completed',
-        },
-      ]);
-    });
-
-    it('moves nothing while the customer still has an upcoming appointment', async () => {
-      const customer = await makeCustomer(t, { phone: `+${PHONE}` });
-      const conv = await makeConversation(t, customer.id, {
-        state: 'AWAITING_APPOINTMENT',
-      });
-      await makeAppointment(t, customer.id, {
-        status: 'confirmed',
-        startTime: new Date(Date.now() + 5 * 86_400_000),
-      });
+      const conv = await makeConversation(t, customer.id, { control: 'blocked', lastMessageAt: new Date() });
       await post(inboundText('wamid.A', 'שלום'));
-      expect(
-        (
-          await t.prisma.conversation.findUniqueOrThrow({
-            where: { id: conv.id },
-          })
-        ).state,
-      ).toBe('AWAITING_APPOINTMENT');
+      expect(await t.prisma.message.count()).toBe(1);
+      expect(await t.prisma.notification.count({ where: { kind: 'whatsapp_message' } })).toBe(0);
+      await flushTurn(conv.id);
+      expect(t.whatsapp.typing).toEqual([]);
+      expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: conv.id } })).control).toBe('blocked');
     });
   });
 
@@ -413,7 +363,7 @@ describe('WhatsApp webhook (e2e)', () => {
         bytes: Buffer.from('jpegbytes'),
       });
       const customer = await makeCustomer(t, { phone: `+${PHONE}` });
-      await makeConversation(t, customer.id, { state: 'COLLECTING_INFO' });
+      await makeConversation(t, customer.id);
       const appointment = await makeAppointment(t, customer.id, {
         status: 'pending',
         startTime: new Date(Date.now() + 3 * 86_400_000),
@@ -439,18 +389,18 @@ describe('WhatsApp webhook (e2e)', () => {
       ]);
     });
 
-    it('files media sent while waiting for the deposit as the payment receipt', async () => {
+    it('files media with a receipt caption as the payment receipt', async () => {
       t.whatsapp.media.set('MEDIA1', {
         mime: 'image/jpeg',
         bytes: Buffer.from('x'),
       });
       const customer = await makeCustomer(t, { phone: `+${PHONE}` });
-      await makeConversation(t, customer.id, { state: 'AWAIT_PAYMENT' });
+      await makeConversation(t, customer.id);
       const appointment = await makeAppointment(t, customer.id, {
         status: 'pending',
         startTime: new Date(Date.now() + 3 * 86_400_000),
       });
-      await post(imageEvent('wamid.IMG'));
+      await post(imageEvent('wamid.IMG', 'העברתי את המקדמה'));
       const message = await t.prisma.message.findFirstOrThrow();
       expect(message.mediaCategory).toBe('verification');
       expect(

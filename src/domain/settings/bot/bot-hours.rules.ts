@@ -66,6 +66,6 @@ export function addBotMinutes(from: Date, minutes: number, schedule: BotSchedule
 export function botSchedule(settings: { botScheduleMode: 'always_on' | 'custom_hours'; botActiveHours: unknown }): BotSchedule {
   return {
     mode: settings.botScheduleMode,
-    hours: settings.botActiveHours === null ? [] : botActiveHoursSchema.parse(settings.botActiveHours),
+    hours: botActiveHoursSchema.parse(settings.botActiveHours),
   };
 }

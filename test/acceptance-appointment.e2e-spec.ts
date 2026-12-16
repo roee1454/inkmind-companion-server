@@ -1,7 +1,10 @@
 import { SettingsService } from '../src/domain/settings/settings.service.js';
+import { FORM_REJECTED, PROOF_REJECTED, PROOF_REJECTED_LAST } from '../src/flows/booking-engine/reply/reply.rules.js';
 import { BookingEngineService } from '../src/flows/booking-engine/booking-engine.service.js';
 import { CustomerTeller } from '../src/flows/booking-engine/reply/teller.service.js';
 import type { TimerJob } from '../src/flows/booking-engine/timers/timer.rules.js';
+import { TimerScheduler } from '../src/flows/booking-engine/timers/scheduler.service.js';
+import { BookingTimerWorker } from '../src/flows/booking-engine/timers/timer.worker.js';
 import { customer, dm, engineStudio } from './helpers/acceptance.js';
 import { inDays } from './helpers/dates.js';
 import { makeAppointment, makeProject } from './helpers/factories.js';
@@ -269,6 +272,36 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(stored.body).toContain('תזכורת: נתראה');
     });
 
+    it('B-58: an English conversation gets the reminder in English, and the English template after 24 hours', async () => {
+      await t.app.get(SettingsService).update({ depositConsultation: null });
+      const c = await customer(t);
+      await t.prisma.customer.update({ where: { id: c.customer.id }, data: { healthDeclarationSigned: true, healthDeclarationDate: new Date() } });
+      const d = inDays(10);
+      const words = `${dm(d)} בשעה 10:00`;
+      await c.says('Hi, I would like to book a consultation please', { intent: 'book', kind: 'consultation' }, { phrased: 'מתאים לך הסגנון שלו?', translated: 'Does his style suit you?', keepArtistStep: true });
+      await c.says('yes', null, { phrased: 'מתי נוח לך?', translated: 'When suits you?' });
+      expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).language).toBe('en');
+      await c.says(`${dm(d)} at 10:00`, { intent: 'propose_slot', slotText: words }, { translated: `Wednesday ${dm(d)} at 10:00, does that work?` });
+      await c.says('yes', null, { translated: `Booked for ${dm(d)} at 10:00` });
+      await t.prisma.conversation.update({ where: { id: c.conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() - 3_600_000) } });
+      const reminders = t.bookingTimers.of('reminder_due');
+      t.models.translations.push(`Reminder: see you on ${dm(d)} at 10:00`);
+      await fire(reminders[0]!);
+      expect(t.whatsapp.sentTemplates).toMatchObject([{ templateName: 'appointment_reminder_3d', languageCode: 'en' }]);
+      const stored = await t.prisma.message.findFirstOrThrow({ where: { conversationId: c.conversation.id, type: 'template' } });
+      expect(stored.body).toContain('Reminder: see you');
+    });
+
+    it('B-58: staff set the conversation to English: the bot answers in English', async () => {
+      const c = await customer(t);
+      const { body } = await t.http().put(`/v1/conversations/${c.conversation.id}/language`).set(bearer(owner)).send({ language: 'en' }).expect(200);
+      expect(body).toEqual({ language: 'en' });
+      const { reply } = await c.says('ok', { intent: 'thanks' }, { phrased: 'בכיף', translated: 'Anytime 🖤' });
+      expect(reply).toBe('Anytime 🖤');
+      const list = await t.http().get('/v1/conversations').set(bearer(owner)).expect(200);
+      expect(JSON.stringify(list.body)).toContain('"language":"en"');
+    });
+
     it('A4 after 24 hours with no template approved: staff are told the message did not go out', async () => {
       const { conversation } = await held();
       await t.prisma.conversation.update({ where: { id: conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() - 3_600_000) } });
@@ -421,6 +454,12 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(reply).toContain('עוד לא קיבלנו');
       expect(reply).toContain('https://forms.example.com/health?token=');
     });
+    it('B-74: "the tattoo is for my daughter, I\'ll send her the link": the link again, no handoff', async () => {
+      const c = await held();
+      const { reply } = await c.says('הקעקוע לבת שלי, אשלח לה את הקישור', { intent: 'other_person' }, { phrased: 'בסדר גמור, את ההצהרה ממלא מי שמקעקע.' });
+      expect(reply).toContain('https://forms.example.com/health?token=');
+      expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).control).toBe('bot');
+    });
     /** The studio's form webhook, with the customer's answers; `token` is the one in the link the bot sent. */
     const fileForm = (phone: string, token: string | null, answers: Record<string, unknown> = {}) =>
       t
@@ -476,6 +515,9 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       await t.http().post(`/v1/bot-cards/health_form/${form.id}`).set(bearer(owner)).send({ decision: { action: 'reject', reason: 'other', text: 'לא נוכל לקעקע הפעם' } }).expect(204);
       expect((await formOf(c.appointment.id)).state).toBe('rejected');
       expect(await t.prisma.appointment.findUniqueOrThrow({ where: { id: c.appointment.id } })).toMatchObject({ status: 'cancelled', cancelledBy: 'studio' });
+      // B-06: the customer is told, and staff explain from here.
+      expect(sent().at(-1)).toBe(FORM_REJECTED);
+      expect((await conversationOf(c.conversation.id)).control).toBe('staff');
     });
 
     it('H10: a form after the hold expired is kept on the customer, and the next appointment needs none', async () => {
@@ -524,6 +566,17 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect((request.details as { references: string[] }).references).toHaveLength(1);
     });
 
+    it('B-05: a proof staff turn down is said to the customer; the third time staff take the conversation', async () => {
+      const c = await held();
+      const deposit = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId: c.appointment.id } });
+      for (let i = 1; i <= 3; i++) {
+        await c.says('', null, { file: 'image', phrased: 'תודה! הצוות יבדוק.' });
+        await t.http().post(`/v1/bot-cards/proof/${deposit.id}`).set(bearer(owner)).send({ decision: { action: 'reject', reason: 'other', text: 'x' } }).expect(204);
+        expect(sent().at(-1)).toBe(i < 3 ? PROOF_REJECTED : PROOF_REJECTED_LAST);
+      }
+      expect((await conversationOf(c.conversation.id)).control).toBe('staff');
+    });
+
     it('a verified proof is a verified payment, by the staff member who checked it', async () => {
       const c = await held();
       await c.says('', null, { file: 'image', phrased: 'תודה! הצוות יבדוק.' });
@@ -531,12 +584,15 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       await t.http().post(`/v1/bot-cards/proof/${deposit.id}`).set(bearer(owner)).send({ decision: { action: 'verify' } }).expect(204);
       expect(await t.prisma.payment.findMany({ where: { depositId: deposit.id } })).toMatchObject([{ status: 'verified', verifiedById: owner.staff.id }]);
     });
-    it('D2: "I paid" without a photo: the bot asks for a photo and staff are told to check', async () => {
+    it('D2, B-62: "I paid" without a photo is a proof for staff to check: the hold clock stops, and a photo is offered', async () => {
       const c = await held();
-      const { reply } = await c.says('שילמתי', { intent: 'paid' }, { phrased: 'תודה! אפשר לשלוח צילום של האישור?' });
+      const { reply } = await c.says('שילמתי', { intent: 'paid' }, { phrased: 'העברתי לצוות לבדוק. אם יש צילום של האישור אפשר לשלוח לכאן.' });
       expect(reply).toContain('צילום');
-      expect((await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId: c.appointment.id } })).state).not.toBe('proof_received');
-      expect(await t.prisma.notification.findMany({ where: { title: 'לקוח אומר ששילם מקדמה' } })).toMatchObject([{ link: `/conversations/${c.conversation.id}` }]);
+      const deposit = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId: c.appointment.id }, include: { proofs: true } });
+      expect(deposit.state).toBe('proof_received');
+      expect(deposit.proofs).toMatchObject([{ status: 'pending_verification', receiptUrl: null }]);
+      const { body } = await t.http().get('/v1/bot-cards').set(bearer(owner)).expect(200);
+      expect(body.cards).toMatchObject([{ kind: 'proof', entityId: deposit.id, receiptUrl: null }]);
     });
     describe('staff end the appointment in the app', () => {
       const verified = async () => {
@@ -613,6 +669,18 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(t.bookingTimers.of('expiry_due')).toHaveLength(1);
     });
 
+    it('B-70: the hours the customer said ("בצהריים") are the window, not two hours around one start', async () => {
+      const wanted = tenDays(13);
+      await confirmedAt(wanted);
+      const c = await customer(t);
+      await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
+      const words = `${dm(wanted)} בשעה 13:00`;
+      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says('תכניס אותי לרשימה לאותו יום בצהריים', { intent: 'waitlist', slotText: `${dm(wanted)} בצהריים` });
+      const entry = await t.prisma.waitlistEntry.findFirstOrThrow({ where: { customerId: c.customer.id } });
+      expect(entry.window).toMatchObject({ days: [wanted.getDay()], from: '12:00', to: '15:00' });
+    });
+
     it('W2: asking the place in line tells the current place', async () => {
       const wanted = tenDays(13);
       const first = await waiting(wanted);
@@ -626,7 +694,8 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
 
     it('R35, W4: with an appointment the entry is on the wanted slot; taking it moves the appointment there', async () => {
       const wanted = tenDays(10);
-      const c = await confirmedIn(10 * 24 + 6);
+      // The appointment at 16:00 that day, whatever the time now (at 10 days + 6 hours it overlapped 10:00 at night).
+      const c = await confirmedIn((tenDays(16).getTime() - Date.now()) / 3_600_000);
       await c.says('אבל הייתי מעדיף את 10:00 באותו יום', { intent: 'waitlist', slotText: `${dm(wanted)} בשעה 10:00` });
       const entry = await t.prisma.waitlistEntry.findFirstOrThrow({ where: { customerId: c.customer.id } });
       expect(entry).toMatchObject({ currentAppointmentId: c.appointment.id, wantedStart: wanted, window: null });
@@ -778,11 +847,17 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(t.whatsapp.sentText).toEqual([]);
     });
 
-    it('C3: hours of staff silence: a push to staff, never back to the bot by itself', async () => {
+    it('C3, B-87: the customer waits through hours of staff silence: a push to staff, never back to the bot by itself', async () => {
       const c = await customer(t);
       await t.prisma.conversation.update({ where: { id: c.conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() + 3_600_000) } });
       await t.http().post(`/v1/conversations/${c.conversation.id}/messages`).set(bearer(owner)).send({ body: 'היי, כאן רואי' }).expect(201);
-      const [idle] = t.bookingTimers.of('staff_idle_due');
+      // B-87: staff wrote last, so nobody is waiting: no reminder.
+      const [first] = t.bookingTimers.of('staff_idle_due');
+      expect(await fire(first!)).toBe('stale');
+      await new Promise((r) => setTimeout(r, 1_100));
+      await c.says('אז מה עם התור?', { intent: 'status' });
+      await t.app.get(TimerScheduler).remindStaff(c.conversation.id);
+      const idle = t.bookingTimers.of('staff_idle_due').at(-1);
       expect(await fire(idle!)).toBe('fired');
       expect((await conversationOf(c.conversation.id)).control).toBe('staff');
       expect(await t.prisma.notification.findMany({ where: { title: 'תזכורת: שיחה מחכה' } })).toMatchObject([{ link: `/conversations/${c.conversation.id}` }]);
@@ -817,6 +892,33 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect((await conversationOf(c.conversation.id)).control).toBe('bot');
       expect(sent()).toHaveLength(before);
     });
+    it('B-30: given back with a question still open, the bot asks it again', async () => {
+      const c = await customer(t);
+      await t.prisma.conversation.update({ where: { id: c.conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() + 3_600_000) } });
+      await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' }, { phrased: 'מתי נוח לך?' });
+      const words = `${dm(inDays(10))} בשעה 10:00`;
+      await c.says(words, { intent: 'propose_slot', slotText: words });
+      expect((await c.question())!.kind).toBe('confirm_slot');
+      await t.http().post(`/v1/conversations/${c.conversation.id}/messages`).set(bearer(owner)).send({ body: 'כאן רואי, רגע בודק' }).expect(201);
+      const before = sent().length;
+      t.models.phrasings.push('אז נשאר רק לאשר את המועד, מתאים לך?');
+      await t.http().post(`/v1/conversations/${c.conversation.id}/resume-bot`).set(bearer(owner)).send({}).expect(200);
+      expect(sent().slice(before)).toEqual(['אז נשאר רק לאשר את המועד, מתאים לך?']);
+    });
+
+    it('B-31: staff writing while the turn runs: the bot does not send over them', async () => {
+      const c = await customer(t);
+      await t.prisma.conversation.update({ where: { id: c.conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() + 3_600_000) } });
+      const before = sent().length;
+      t.models.duringPhrase = async () => {
+        await t.prisma.message.create({
+          data: { conversationId: c.conversation.id, whatsappMessageId: 'wamid.staff.race', direction: 'outbound', senderType: 'staff', type: 'text', body: 'כאן רואי', status: 'sent', seen: true, timestamp: new Date() },
+        });
+      };
+      await c.says('היי', { intent: 'greeting' }, { phrased: 'היי!' });
+      expect(sent()).toHaveLength(before);
+    });
+
     it('C8: at supervised, a reply of studio texts only (the slot confirmation) goes out by itself', async () => {
       await t.app.get(SettingsService).update({ botLevel: 'supervised' });
       const c = await customer(t);
@@ -828,6 +930,83 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(sent()).toHaveLength(1);
       expect(sent()[0]).toContain('מתאים לך?');
     });
-    it.todo('C11: paused until 20.12: no messages or reminders until then');
+    describe('C11, B-60: pause until a time and block', () => {
+      const pause = (id: string, until: Date) =>
+        t.http().post(`/v1/conversations/${id}/pause`).set(bearer(owner)).send({ until: until.toISOString() });
+      const opened = async () => {
+        const c = await customer(t);
+        await t.prisma.conversation.update({ where: { id: c.conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() + 3_600_000) } });
+        return c;
+      };
+
+      it('paused: the bot is silent, staff may write, and at the end the bot answers what was left', async () => {
+        const c = await opened();
+        const until = new Date(Date.now() + 2 * 3_600_000);
+        await pause(c.conversation.id, until).expect(200);
+        expect(await conversationOf(c.conversation.id)).toMatchObject({ control: 'paused', pausedUntil: until });
+        const { body } = await t.http().get('/v1/conversations').set(bearer(owner)).expect(200);
+        expect(body.find((x: { id: string }) => x.id === c.conversation.id)).toMatchObject({ control: 'paused', pausedUntil: until.toISOString() });
+        await t.http().post(`/v1/conversations/${c.conversation.id}/messages`).set(bearer(owner)).send({ body: 'כאן רואי' }).expect(201);
+        expect((await conversationOf(c.conversation.id)).control).toBe('paused');
+        await new Promise((r) => setTimeout(r, 20));
+        const { outcome } = await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
+        expect(outcome).toEqual({ ran: false, reason: 'not_bot' });
+        expect(sent()).toEqual(['כאן רואי']);
+
+        const job = t.bookingTimers.of('pause_ended').at(-1)!;
+        expect(new Date(job.at)).toEqual(until);
+        t.models.interpretations.push({ ...(await import('../src/flows/booking-engine/interpret/interpretation.rules.js')).NOT_UNDERSTOOD, confidence: 'high', intent: 'book', kind: 'consultation' });
+        t.models.phrasings.push('בשמחה! מתי נוח לך?');
+        await t.app.get(BookingTimerWorker).process({ data: job });
+        expect(await conversationOf(c.conversation.id)).toMatchObject({ control: 'bot', pausedUntil: null });
+        expect(sent()).toEqual(['כאן רואי', 'בשמחה! מתי נוח לך?']);
+      });
+
+      it('paused: no timer message goes out', async () => {
+        const c = await opened();
+        await pause(c.conversation.id, new Date(Date.now() + 3_600_000)).expect(200);
+        t.models.phrasings.push('היי, עדיין מחפשים מועד?');
+        await t.app.get(CustomerTeller).tell([{ entity: 'booking_requests', id: 'r1', event: 'nudge_due', from: 'choosing_slot', to: 'choosing_slot', effects: ['send_nudge'] }], 'timer', c.customer.id);
+        expect(sent()).toEqual([]);
+        t.models.phrasings = [];
+      });
+
+      it('a new pause time makes the old end stale; back to the bot ends it early', async () => {
+        const c = await opened();
+        await pause(c.conversation.id, new Date(Date.now() + 3_600_000)).expect(200);
+        const first = t.bookingTimers.of('pause_ended').at(-1)!;
+        await pause(c.conversation.id, new Date(Date.now() + 5 * 3_600_000)).expect(200);
+        expect(t.bookingTimers.of('pause_ended')).toHaveLength(2);
+        expect(await fire(first)).toBe('stale');
+        expect((await conversationOf(c.conversation.id)).control).toBe('paused');
+        await t.http().post(`/v1/conversations/${c.conversation.id}/resume-bot`).set(bearer(owner)).send({ triggerTurn: false }).expect(200);
+        expect(await conversationOf(c.conversation.id)).toMatchObject({ control: 'bot', pausedUntil: null });
+        expect(await fire(t.bookingTimers.of('pause_ended').at(-1)!)).toBe('stale');
+      });
+
+      it('a pause must end in the future', async () => {
+        const c = await opened();
+        const { body } = await pause(c.conversation.id, new Date(Date.now() - 60_000)).expect(400);
+        expect(body.code).toBe('pause_in_past');
+      });
+
+      it('blocked: the bot never answers, take-over and pause are refused, until unblocked', async () => {
+        const c = await opened();
+        const id = c.conversation.id;
+        await t.http().post(`/v1/conversations/${id}/block`).set(bearer(owner)).expect(200);
+        expect((await conversationOf(id)).control).toBe('blocked');
+        const { outcome } = await c.says('היי', { intent: 'greeting' });
+        expect(outcome).toEqual({ ran: false, reason: 'not_bot' });
+        expect((await t.http().post(`/v1/conversations/${id}/take-over`).set(bearer(owner)).expect(409)).body.code).toBe('conversation_blocked');
+        expect((await t.http().post(`/v1/conversations/${id}/resume-bot`).set(bearer(owner)).send({ triggerTurn: false }).expect(409)).body.code).toBe('conversation_blocked');
+        expect((await pause(id, new Date(Date.now() + 3_600_000)).expect(409)).body.code).toBe('conversation_blocked');
+        await t.http().post(`/v1/conversations/${id}/messages`).set(bearer(owner)).send({ body: 'כאן רואי' }).expect(201);
+        expect((await conversationOf(id)).control).toBe('blocked');
+        await t.http().post(`/v1/conversations/${id}/unblock`).set(bearer(owner)).expect(200);
+        expect((await conversationOf(id)).control).toBe('bot');
+        await c.says('היי', { intent: 'greeting' }, { phrased: 'היי!' });
+        expect(sent()).toEqual(['כאן רואי', 'היי!']);
+      });
+    });
   });
 });

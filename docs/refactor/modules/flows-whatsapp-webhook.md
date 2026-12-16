@@ -48,3 +48,7 @@ BC-003, BC-005
 - The signature check is `webhook-signature.guard.ts` (`createHmac` is not allowed in a `*.rules.ts`); it logs and answers 403 exactly as the controller did, before the body is read.
 - The module imports neither `bot` nor `conversation-turns`; `app.module.ts` imports `ConversationTurnsModule` directly for now, because the webhook used to pull it in.
 - Bug hunt BUG-02: a file never marks the health declaration signed. In AWAIT_HEALTH_NOTICE a photo or document (not captioned as a receipt) is filed on the appointment as the declaration and staff get a notification to check it and confirm it in the conversation; a voice note, sticker or video is filed as a reference (`mediaFilingTarget`). `CustomerHealthService.fileSignedPhoto` is gone.
+
+## Done (BC-055)
+
+`InboundRoutingService` and `domain/conversations/turns/inbound-routing.rules.ts` are deleted: a customer's message no longer moves `Conversation.state`, and a staff takeover is never handed back to the bot after a day (B-61). The needs-staff gate is gone; `botShouldAnswer` is `control === 'bot'`. `simulate_staff_confirm_booking` and `POST /simulation/conversations/:phone/confirm` are removed (staff cards stand for them).

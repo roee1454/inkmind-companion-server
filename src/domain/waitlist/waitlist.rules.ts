@@ -14,8 +14,12 @@ const WINDOW_SPREAD_HOURS = 2;
 const pad = (n: number) => String(n).padStart(2, '0');
 const minutesOf = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
 
-/** The window of an entry with no appointment: the weekday of the slot the customer asked for, two hours either side. */
-export function windowAround(start: Date): WaitlistWindow {
+/**
+ * The window of an entry with no appointment: the weekday of the slot the customer asked for, and the hours they
+ * said ("בערב", "אחרי חמש") when they said some (B-70), else two hours either side of the asked time.
+ */
+export function windowAround(start: Date, hours?: { from: number; to: number }): WaitlistWindow {
+  if (hours) return { days: [start.getDay()], from: `${pad(hours.from)}:00`, to: `${pad(Math.min(23, hours.to))}:${hours.to >= 24 ? '59' : '00'}` };
   const h = start.getHours();
   return {
     days: [start.getDay()],
@@ -68,10 +72,45 @@ export function offerStart(e: WaitlistCandidate, slot: FreedSlot, now: Date): Da
   return w.data.days.includes(slot.start.getDay()) && m >= minutesOf(w.data.from) && m <= minutesOf(w.data.to) ? slot.start : null;
 }
 
-/** The customer's place in line: entries still waiting for the same artist (or any) that joined before, plus one (W1, W2). */
-export function placeInLine(entry: { createdAt: Date; preferredStaffId: string | null }, active: { createdAt: Date; preferredStaffId: string | null }[]): number {
+export interface LineEntry {
+  createdAt: Date;
+  preferredStaffId: string | null;
+  wantedStart: Date | null;
+  window: unknown;
+}
+
+/** What an entry waits for, as minutes of the week ([day, from, to]) for a window, or an exact stretch of time. */
+function wants(e: LineEntry): { days: number[]; from: number; to: number } | { at: Date } | null {
+  const w = waitlistWindowSchema.safeParse(e.window);
+  if (w.success) return { days: w.data.days, from: minutesOf(w.data.from), to: minutesOf(w.data.to) };
+  return e.wantedStart ? { at: e.wantedStart } : null;
+}
+
+/** Whether two entries could be offered the same freed slot. An entry with nothing to compare waits for anything. */
+function competes(a: LineEntry, b: LineEntry): boolean {
+  const x = wants(a);
+  const y = wants(b);
+  if (!x || !y) return true;
+  const spread = WINDOW_SPREAD_HOURS * 60;
+  const ofDay = (d: Date) => d.getHours() * 60 + d.getMinutes();
+  if ('at' in x && 'at' in y) return Math.abs(x.at.getTime() - y.at.getTime()) < spread * 60_000;
+  if ('at' in x || 'at' in y) {
+    const [at, w] = 'at' in x ? [x.at, y as { days: number[]; from: number; to: number }] : [(y as { at: Date }).at, x];
+    return w.days.includes(at.getDay()) && ofDay(at) >= w.from && ofDay(at) <= w.to;
+  }
+  return x.days.some((d) => y.days.includes(d)) && x.from <= y.to && y.from <= x.to;
+}
+
+/**
+ * The customer's place in line (W1, W2): entries ahead that wait for the same artist (or any) and for a time that
+ * overlaps this one's (B-71), plus one. Someone waiting for Tuesday morning is not ahead of a Friday evening wait.
+ */
+export function placeInLine(entry: LineEntry, active: LineEntry[]): number {
   const ahead = active.filter(
-    (o) => o.createdAt < entry.createdAt && (!entry.preferredStaffId || !o.preferredStaffId || o.preferredStaffId === entry.preferredStaffId),
+    (o) =>
+      o.createdAt < entry.createdAt &&
+      (!entry.preferredStaffId || !o.preferredStaffId || o.preferredStaffId === entry.preferredStaffId) &&
+      competes(entry, o),
   );
   return ahead.length + 1;
 }

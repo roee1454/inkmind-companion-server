@@ -17,7 +17,7 @@ export class DepositLedgerService {
   }
 
   /** A file the customer sent while a deposit was open: a possible proof, waiting for staff (D1). */
-  async recordProof(tx: Tx, proof: { projectId: string; appointmentId: string; depositId: string; amount: number; receiptUrl: string; now: Date }): Promise<void> {
+  async recordProof(tx: Tx, proof: { projectId: string; appointmentId: string; depositId: string; amount: number; receiptUrl: string | null; now: Date }): Promise<void> {
     await tx.payment.create({
       data: {
         projectId: proof.projectId,

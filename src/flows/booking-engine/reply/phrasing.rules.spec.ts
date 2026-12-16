@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPhraserInput, formatWorkHours, mergeWorkHours, phrasedReply } from './phrasing.rules.js';
+import { buildPhraserInput, formatWorkHours, mergeWorkHours } from './phrasing.rules.js';
 
 describe('mergeWorkHours', () => {
   it('spans each day from the earliest artist start to the latest end', () => {
@@ -9,16 +9,26 @@ describe('mergeWorkHours', () => {
   });
 });
 
-describe('the phraser answers the person (BC-053)', () => {
-  it('reads the conversation and takes only the last <reply>', () => {
-    const input = buildPhraserInput([{ kind: 'say', what: 'ask_again', facts: [] }], 'דנה', false, null, [
-      { from: 'customer', text: 'אפשר ביום שלישי?' },
-      { from: 'bot', text: 'בטח, באיזו שעה?' },
-      { from: 'customer', text: 'אחרי העבודה' },
-    ]);
-    expect(input).toContain('לקוח: אחרי העבודה');
+describe('the phraser input', () => {
+  it('reads the conversation, the goals with their facts, and what the code adds', () => {
+    const input = buildPhraserInput(
+      [
+        { kind: 'say', what: 'slot_taken', facts: ['המועד תפוס'] },
+        { kind: 'fixed', text: 'יום רביעי 23.12 ב־12:00' },
+      ],
+      { customerName: 'דנה', gender: null, firstReply: false, history: [
+        { from: 'customer', text: 'אפשר ביום שלישי?' },
+        { from: 'bot', text: 'בטח, באיזו שעה?' },
+      ] },
+    );
+    expect(input).toContain('לקוח: אפשר ביום שלישי?');
     expect(input).toContain('אתה: בטח, באיזו שעה?');
-    expect(phrasedReply('<reply>טיוטה</reply> note <reply>סבבה, בסביבות שש?</reply>')).toBe('סבבה, בסביבות שש?');
-    expect(phrasedReply('סבבה, מתי?')).toBe('סבבה, מתי?');
+    expect(input).toContain('<facts>\nהמועד תפוס\n</facts>');
+    expect(input).toContain('<appended>\nיום רביעי 23.12 ב־12:00\n</appended>');
+    expect(input).toContain('פנייה: לא ידוע');
+  });
+
+  it('addresses the customer by the gender they wrote in, never by the name', () => {
+    expect(buildPhraserInput([{ kind: 'say', what: 'greeting', facts: [] }], { customerName: 'נועה', gender: 'female', firstReply: true, history: [] })).toContain('פנייה: אישה');
   });
 });

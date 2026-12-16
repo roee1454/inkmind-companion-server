@@ -1,16 +1,145 @@
 // X7 (docs/bot-spec/07): the model phrases, it never states facts of its own. Every number in its text
-// (a date, an hour, a price, a size) must come from the facts it was given; otherwise the text is not sent.
+// (a date, an hour, a price, a size) must come from what it was given; otherwise the text is not sent.
+// Numbers are compared by value, not as substrings (B-12, B-13): "1,200" is the 1200 of "800-1200", "13:00"
+// is the "ב־13" the customer wrote and "3 שעות" is 180 minutes, but "5" is not allowed because "15" is.
 
-const NUMBER = /\d+(?:[.:/,]\d+)*/gu;
 const MONEY_WORDS = /₪|ש"ח|ש״ח|שקל|מקדמה של|מחיר של/u;
+const MONEY_AFTER = /^\s?(?:₪|ש"ח|ש״ח|שקל|שח\b)/u;
+const MONEY_BEFORE = /(?:₪|מחיר של|מקדמה של)\s?$/u;
+const HOUR_BEFORE = /(?:ב[־-]|בשעה\s|משעה\s|עד\s|מ[־-])$/u;
+const HOURS_AFTER = /^\s?(?:שעות|שעה)/u;
+const MINUTES_AFTER = /^\s?(?:דקות|דק')/u;
+const TOKEN = /\d{1,2}:\d{2}|\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?(?!\d)|\d{1,3}(?:,\d{3})+|\d+/gu;
+
+export interface Values {
+  nums: Set<number>;
+  hours: Set<number>;
+  times: Set<string>;
+  dates: Set<string>;
+  minutes: Set<number>;
+  percents: Set<number>;
+  money: Set<number>;
+}
+
+type Token = { raw: string; kind: 'time' | 'date' | 'money' | 'percent' | 'minutes' | 'hour' | 'num'; key: string | number };
+
+function tokens(text: string): Token[] {
+  const out: Token[] = [];
+  for (const m of text.matchAll(TOKEN)) {
+    const raw = m[0];
+    const at = m.index;
+    const before = text.slice(Math.max(0, at - 8), at);
+    const after = text.slice(at + raw.length, at + raw.length + 6);
+    if (raw.includes(':')) {
+      const [h, mm] = raw.split(':').map(Number) as [number, number];
+      out.push({ raw, kind: 'time', key: `${h}:${String(mm).padStart(2, '0')}` });
+      continue;
+    }
+    const dotted = /^(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?$/u.exec(raw);
+    if (dotted) {
+      const [d, mo] = [Number(dotted[1]), Number(dotted[2])];
+      if (d >= 1 && d <= 31 && mo >= 1 && mo <= 12) out.push({ raw, kind: 'date', key: `${d}.${mo}` });
+      // "10.30" is not a date: an hour written with a dot.
+      else if (d <= 23 && mo <= 59) out.push({ raw, kind: 'time', key: `${d}:${String(mo).padStart(2, '0')}` });
+      else out.push({ raw, kind: 'num', key: Number(raw.replace(/[./]/gu, '')) });
+      continue;
+    }
+    const n = Number(raw.replace(/,/gu, ''));
+    if (after.startsWith('%') || /אחוז/u.test(after)) out.push({ raw, kind: 'percent', key: n });
+    else if (MONEY_AFTER.test(after) || MONEY_BEFORE.test(before)) out.push({ raw, kind: 'money', key: n });
+    else if (HOURS_AFTER.test(after)) out.push({ raw, kind: 'minutes', key: n * 60 });
+    else if (MINUTES_AFTER.test(after)) out.push({ raw, kind: 'minutes', key: n });
+    else if (HOUR_BEFORE.test(before) && n <= 23) out.push({ raw, kind: 'hour', key: n });
+    else out.push({ raw, kind: 'num', key: n });
+  }
+  return out;
+}
+
+/** Every value a text states, in each form it may be said back. */
+export function valuesOf(texts: readonly string[], opts: { money: boolean } = { money: true }): Values {
+  const v: Values = { nums: new Set(), hours: new Set(), times: new Set(), dates: new Set(), minutes: new Set(), percents: new Set(), money: new Set() };
+  for (const text of texts)
+    for (const t of tokens(text)) {
+      if (t.kind === 'time') {
+        v.times.add(t.key as string);
+        const [h, mm] = (t.key as string).split(':').map(Number) as [number, number];
+        if (mm === 0) v.hours.add(h);
+        v.nums.add(h);
+      } else if (t.kind === 'date') {
+        v.dates.add(t.key as string);
+        const [d, mo] = (t.key as string).split('.').map(Number) as [number, number];
+        v.nums.add(d).add(mo);
+        const year = /[./](\d{4})$/u.exec(t.raw)?.[1];
+        if (year) v.nums.add(Number(year));
+      } else if (t.kind === 'hour') {
+        v.hours.add(t.key as number);
+        v.times.add(`${t.key as number}:00`);
+        v.nums.add(t.key as number);
+      } else if (t.kind === 'minutes') {
+        v.minutes.add(t.key as number);
+      } else if (t.kind === 'percent') {
+        if (opts.money) v.percents.add(t.key as number);
+      } else if (t.kind === 'money') {
+        if (opts.money) v.money.add(t.key as number);
+      } else {
+        const n = t.key as number;
+        v.nums.add(n);
+        // A bare number in the facts may be a duration in minutes ("משך: 180") or a price ("800-1200 ₪" splits).
+        v.minutes.add(n);
+        if (opts.money) v.money.add(n);
+        if (n <= 23) v.hours.add(n);
+      }
+    }
+  return v;
+}
+
+function merge(a: Values, b: Values): Values {
+  const m = <T>(x: Set<T>, y: Set<T>) => new Set([...x, ...y]);
+  return {
+    nums: m(a.nums, b.nums),
+    hours: m(a.hours, b.hours),
+    times: m(a.times, b.times),
+    dates: m(a.dates, b.dates),
+    minutes: m(a.minutes, b.minutes),
+    percents: m(a.percents, b.percents),
+    money: m(a.money, b.money),
+  };
+}
+
+function allowed(t: Token, v: Values): boolean {
+  switch (t.kind) {
+    case 'time': {
+      const [h, mm] = (t.key as string).split(':').map(Number) as [number, number];
+      return v.times.has(t.key as string) || (mm === 0 && v.hours.has(h));
+    }
+    case 'date':
+      return v.dates.has(t.key as string);
+    case 'hour':
+      return v.hours.has(t.key as number) || v.times.has(`${t.key as number}:00`);
+    case 'minutes':
+      return v.minutes.has(t.key as number);
+    case 'percent':
+      return v.percents.has(t.key as number);
+    case 'money':
+      return v.money.has(t.key as number);
+    case 'num': {
+      const n = t.key as number;
+      return v.nums.has(n) || v.money.has(n) || v.minutes.has(n) || v.minutes.has(n * 60) || (n <= 23 && v.hours.has(n));
+    }
+  }
+}
 
 export type GuardVerdict = { ok: true } | { ok: false; reason: 'number' | 'money'; found: string };
 
-export function guardPhrasing(text: string, facts: readonly string[]): GuardVerdict {
-  const allowed = facts.join('\n');
-  for (const n of text.match(NUMBER) ?? []) if (!allowed.includes(n)) return { ok: false, reason: 'number', found: n };
+/**
+ * `facts` are what the studio gave (the goals' facts, the fixed texts, FAQ answers, the bot's earlier messages);
+ * `said` is what the customer wrote, which may be said back as a date, an hour or a size, never as a price or a percent.
+ */
+export function guardPhrasing(text: string, facts: readonly string[], said: readonly string[] = []): GuardVerdict {
+  const values = merge(valuesOf(facts), valuesOf(said, { money: false }));
+  for (const t of tokens(text)) if (!allowed(t, values)) return { ok: false, reason: t.kind === 'money' || t.kind === 'percent' ? 'money' : 'number', found: t.raw };
   const money = text.match(MONEY_WORDS);
-  if (money && !MONEY_WORDS.test(allowed)) return { ok: false, reason: 'money', found: money[0] };
+  if (money && !MONEY_WORDS.test(facts.join('\n'))) return { ok: false, reason: 'money', found: money[0] };
   return { ok: true };
 }
 
@@ -63,14 +192,18 @@ const count = (s: string, re: RegExp) => s.match(re)?.length ?? 0;
  * the first reply...") before the message; a customer must never see them.
  */
 export function hebrewOnly(text: string): string {
-  return text
+  // B-90: English the customer wants tattooed ("Carpe Diem") is quoted back; quoted text is never a note of the model.
+  const quoted: string[] = [];
+  const kept = text.replace(/["“”״]([^"“”״\n]{1,80})["“”״]/gu, (m) => `\u0000${quoted.push(m) - 1}\u0000`);
+  const out = kept
     // A note of the model in English inside a Hebrew line (live test S1-1: "...none. Good.הסטודיו"): three Latin words or more.
     .replace(/(?:https?:\/\/\S+)|(?:[\p{Script=Latin}][\p{Script=Latin}'’-]*[\s,.;:!?]+){2,}[\p{Script=Latin}][\p{Script=Latin}'’-]*[.,;:!?]*/gu, (m) => (m.startsWith('http') ? m : ''))
     .split('\n')
-    .filter((line) => count(line.replace(/https?:\/\/\S+/gu, ''), /\p{Script=Latin}/gu) <= count(line, /\p{Script=Hebrew}/gu))
+    .filter((line) => count(line.replace(/https?:\/\/\S+/gu, ''), /\p{Script=Latin}/gu) <= count(line, /\p{Script=Hebrew}/gu) || line.includes('\u0000'))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+  return out.replace(/\u0000(\d+)\u0000/gu, (_m, i: string) => quoted[Number(i)]!);
 }
 
 /**

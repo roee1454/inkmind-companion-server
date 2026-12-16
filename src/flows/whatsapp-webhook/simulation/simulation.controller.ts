@@ -32,12 +32,6 @@ export class SimulationController {
     return this.simulation.send(dto);
   }
 
-  @Post('conversations/:phone/confirm')
-  @HttpCode(200)
-  confirm(@Param('phone') phone: string) {
-    return this.simulation.confirmAppointment(phone);
-  }
-
   @Get('conversations/:phone')
   transcript(@Param('phone') phone: string) {
     return this.simulation.transcript(phone);

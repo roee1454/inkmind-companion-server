@@ -4,7 +4,6 @@ import { domainError } from '../../platform/common/errors/domain-error.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { Conversation, Message } from '../../generated/prisma/client.js';
 import { staffCallDetailsOf } from './staff-attention/staff-attention.rules.js';
-import type { ConversationState } from '../../generated/prisma/enums.js';
 import { recordTransition } from '../../platform/history/history.js';
 import { ConversationControlService } from './control/control.service.js';
 import { EventBus } from '../../platform/events/event-bus.service.js';
@@ -42,10 +41,9 @@ export class ConversationsService {
     await tx.conversation.delete({ where: { id: conversationId } });
   }
 
-  /** A conversation for a customer who has none yet, opened in `state` with the transition that explains why. */
+  /** A conversation for a customer who has none yet, opened by staff or a lifecycle message, with the transition that explains why. */
   async startForCustomer(input: {
     customerId: string;
-    state: ConversationState;
     reason: string;
     now: Date;
     /** Who answers: unset leaves the database default (the bot). */
@@ -57,16 +55,15 @@ export class ConversationsService {
       const created = await tx.conversation.create({
         data: {
           customerId: input.customerId,
-          state: input.state,
           lastMessageAt: input.now,
-          ...(input.status ? { status: input.status } : {}),
+          ...(input.status ? { status: input.status, control: input.status === 'bot_active' ? 'bot' : 'staff' } : {}),
         },
       });
       await recordTransition(tx, {
         entity: 'conversations',
         entityId: created.id,
         from: null,
-        to: input.state,
+        to: created.control,
         actor: input.actor ?? 'system',
         reason: input.reason,
       });
@@ -74,29 +71,12 @@ export class ConversationsService {
     });
   }
 
-  /** The stalled-conversation nudge went out: remembered in the conversation's booking info so it is sent once. */
-  async markStalledNudgeSent(conversationId: string, at: Date): Promise<void> {
-    const conversation = await this.prisma.conversation.findUniqueOrThrow({
-      where: { id: conversationId },
-    });
-    await this.prisma.conversation.update({
-      where: { id: conversationId },
-      data: {
-        tattooInfo: {
-          ...(conversation.tattooInfo as object | null),
-          stalledNudgeSent: true,
-          stalledNudgeAt: at.toISOString(),
-        },
-      },
-    });
-  }
-
-  /** The customer's conversation, opened (in `NEW`, with the bot or staff answering by the studio's AI setting) when this is their first message. */
+  /** The customer's conversation, opened when this is their first message: staff answer it when the bot is off. */
   async findOrCreateForCustomer(input: {
     customerId: string;
     now: Date;
     windowExpiresAt: Date;
-    aiEnabled: boolean;
+    botOn: boolean;
   }): Promise<Conversation> {
     const existing = await this.findByCustomer(input.customerId);
     if (existing) return existing;
@@ -104,8 +84,8 @@ export class ConversationsService {
       return await this.prisma.conversation.create({
         data: {
           customerId: input.customerId,
-          status: input.aiEnabled ? 'bot_active' : 'staff_handling',
-          state: 'NEW',
+          status: input.botOn ? 'bot_active' : 'staff_handling',
+          control: input.botOn ? 'bot' : 'staff',
           lastMessageAt: input.now,
           whatsappWindowExpiresAt: input.windowExpiresAt,
         },
@@ -130,8 +110,9 @@ export class ConversationsService {
     });
   }
 
-  /** Staff gave the conversation back to the bot: the staff call is over. */
+  /** Staff gave the conversation back to the bot: the staff call is over. Also ends a pause early. */
   async handBackToBot(conversationId: string, staffId?: string): Promise<void> {
+    await this.refuseBlocked(conversationId);
     await this.prisma.$transaction(async (tx) => {
       await tx.conversation.update({
         where: { id: conversationId },
@@ -162,6 +143,7 @@ export class ConversationsService {
   /** Staff answer from now on: they wrote to the customer (C1) or took the conversation. */
   async handOffToStaff(conversationId: string, by: 'wrote' | 'took' = 'took', staffId?: string): Promise<void> {
     const event = by === 'wrote' ? 'staff_wrote' : 'staff_took';
+    if (by === 'took') await this.refuseBlocked(conversationId);
     const moved = await this.prisma.$transaction(async (tx) => {
       await tx.conversation.update({
         where: { id: conversationId },
@@ -172,6 +154,40 @@ export class ConversationsService {
     this.events.emit({ type: 'conversation.updated', conversationId });
     // The engine sets its timers from it (C3: staff are reminded while they keep the conversation).
     if (moved.ok && moved.to !== moved.from) await this.bus.publish('conversation.control-moved', { conversationId, event, from: moved.from, to: moved.to });
+  }
+
+  /**
+   * B-60: the bot and its timer messages stay silent until `until`, then the bot answers what the customer left
+   * unanswered. Staff can still write; "take over" or "back to the bot" ends the pause early.
+   */
+  async pause(conversationId: string, until: Date, staffId: string): Promise<void> {
+    await this.refuseBlocked(conversationId);
+    await this.moveControl(conversationId, 'paused', staffId, until);
+  }
+
+  /** B-60: the customer's messages are kept, never answered, and staff are not notified, until unblocked. */
+  async block(conversationId: string, staffId: string): Promise<void> {
+    await this.moveControl(conversationId, 'blocked', staffId);
+  }
+
+  async unblock(conversationId: string, staffId: string): Promise<void> {
+    await this.moveControl(conversationId, 'unblocked', staffId);
+  }
+
+  private async moveControl(conversationId: string, event: 'paused' | 'blocked' | 'unblocked', staffId: string, until?: Date): Promise<void> {
+    const moved = await this.prisma.$transaction(async (tx) => {
+      await tx.conversation.update({ where: { id: conversationId }, data: { botTurnPhase: null } });
+      return this.control.move(tx, conversationId, event, 'staff', until, staffId);
+    });
+    this.events.emit({ type: 'conversation.updated', conversationId });
+    // The engine sets the pause's end timer from it.
+    if (moved.ok) await this.bus.publish('conversation.control-moved', { conversationId, event, from: moved.from, to: moved.to });
+  }
+
+  private async refuseBlocked(conversationId: string): Promise<void> {
+    const c = await this.prisma.conversation.findUnique({ where: { id: conversationId }, select: { control: true } });
+    if (!c) throw domainError('conversation_not_found');
+    if (c.control === 'blocked') throw domainError('conversation_blocked');
   }
 
   async reactivateBot(conversationId: string): Promise<void> {
@@ -217,28 +233,6 @@ export class ConversationsService {
       },
     });
     this.events.emit({ type: 'conversation.updated', conversationId });
-  }
-
-  /** Remembers a step the customer was asked to confirm, or forgets it (null). */
-  async setPendingAction(
-    conversationId: string,
-    action: Prisma.InputJsonValue | null,
-  ): Promise<void> {
-    await this.prisma.conversation.update({
-      where: { id: conversationId },
-      data: { pendingAction: action ?? Prisma.DbNull },
-    });
-  }
-
-  /** The newest inbound message the bot has answered, so a repeated turn for it is skipped. */
-  async markProcessed(
-    conversationId: string,
-    messageId: string,
-  ): Promise<void> {
-    await this.prisma.conversation.update({
-      where: { id: conversationId },
-      data: { lastProcessedMessageId: messageId },
-    });
   }
 
   find(conversationId: string): Promise<Conversation | null> {
@@ -291,6 +285,16 @@ export class ConversationsService {
     const unreadBy = new Map(
       unseen.map((u) => [u.conversationId, u._count._all]),
     );
+    // B-88: a supervised draft waiting for staff puts the conversation among the ones that need someone.
+    const drafts = new Set(
+      (
+        await this.prisma.botTurn.findMany({
+          where: { outcome: null, replyText: { not: null } },
+          distinct: ['conversationId'],
+          select: { conversationId: true },
+        })
+      ).map((d) => d.conversationId),
+    );
     return rows.map((c) => ({
       id: c.id,
       customerId: c.customerId,
@@ -298,7 +302,6 @@ export class ConversationsService {
       customerPhone: c.customer.phone,
       customerSource: c.customer.source,
       status: c.status,
-      state: c.state,
       staffCallReason: c.staffCallReason,
       staffCallDetails: staffCallDetailsOf(c),
       lastMessageAt: c.lastMessageAt?.toISOString() ?? null,
@@ -308,7 +311,10 @@ export class ConversationsService {
       unreadCount: unreadBy.get(c.id) ?? 0,
       botTurnPhase: c.botTurnPhase,
       control: c.control,
+      pausedUntil: c.pausedUntil?.toISOString() ?? null,
       botLevelOverride: c.botLevelOverride,
+      language: c.language,
+      draftWaiting: drafts.has(c.id),
     }));
   }
 

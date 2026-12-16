@@ -2,9 +2,10 @@ import { z } from 'zod';
 import { bookingEstimateSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
 
 // Decision cards (docs/bot-spec, stage 6): a card is not stored, it is an entity waiting for staff.
-// A request waiting for an estimate or for approval, a payment proof, a flagged health form.
+// A request waiting for an estimate or for approval, a payment proof, a flagged health form, and a deposit of
+// a cancelled appointment to settle (B-65).
 
-export const CARD_KINDS = ['estimate', 'approval', 'proof', 'health_form'] as const;
+export const CARD_KINDS = ['estimate', 'approval', 'proof', 'health_form', 'settlement'] as const;
 export type CardKind = (typeof CARD_KINDS)[number];
 
 export const REJECTION_REASONS = {
@@ -28,6 +29,9 @@ export const cardActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('verify') }),
   z.object({ action: z.literal('unrelated') }),
   z.object({ action: z.literal('will_talk') }),
+  z.object({ action: z.literal('refund') }),
+  z.object({ action: z.literal('forfeit') }),
+  z.object({ action: z.literal('credit') }),
 ]);
 export type CardAction = z.infer<typeof cardActionSchema>;
 
@@ -37,6 +41,7 @@ export const CARD_ACTIONS: Record<CardKind, readonly CardAction['action'][]> = {
   approval: ['approve', 'propose_slot', 'reject'],
   proof: ['verify', 'reject', 'unrelated'],
   health_form: ['approve', 'reject', 'will_talk'],
+  settlement: ['refund', 'forfeit', 'credit'],
 };
 
 /** The text the customer hears for a rejected slot: a fixed reason, or the staff's own words for "other". */

@@ -14,11 +14,14 @@ enum BookingRequestState {
 }
 
 /// A customer's way to a held appointment. No money here, so it can change or be dropped freely;
-/// on approval it becomes an appointment (`appointmentId`). One open request per customer
+/// on approval it becomes an appointment (`appointmentId`). One open request per customer and participant
 /// (partial unique index in the migration).
 model BookingRequest {
   id                    String              @id @default(cuid(2))
   customerId            String
+  /// B-28: who the tattoo is for when it is not the customer who writes ("הבן שלי", "נועה"); null for the customer.
+  /// Each participant has a request of their own, and so an appointment, a health form and a deposit of their own.
+  participant           String?
   conversationId        String?
   state                 BookingRequestState @default(choosing_kind)
   kind                  AppointmentKind?

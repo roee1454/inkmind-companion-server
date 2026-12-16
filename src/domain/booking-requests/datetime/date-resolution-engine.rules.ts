@@ -12,69 +12,11 @@ import {
   HEBREW_MONTHS,
   HEBREW_WORD_NUMBERS,
 } from './hebrew-lexicon.rules.js';
-import {
-  extractTimeDetails,
-  normalize,
-  type TimeOfDay,
-} from './time-extraction.rules.js';
+import { extractTimeDetails, normalize } from './time-extraction.rules.js';
+import { type DateResolution, describe, noSuchDate, realDate, resolved, startOfDay } from './resolution.rules.js';
 
-export interface ResolvedDate {
-  status: 'resolved';
-  date: string; // YYYY-MM-DD, for tool calls
-  dayName: string;
-  spoken: string; // "ראשון, 26.7" — how to say it to the customer
-  note?: string;
-  timeOfDay?: TimeOfDay;
-  timeSlot?: string; // "14:00" (HH:MM 24-hour format)
-}
+export type { AmbiguousDate, DateResolution, ResolvedDate, TimeOnly, UnrecognizedDate } from './resolution.rules.js';
 
-export interface AmbiguousDate {
-  status: 'ambiguous';
-  message: string;
-  candidates?: Array<{
-    date: string;
-    dayName: string;
-    spoken: string;
-    timeSlot?: string;
-  }>;
-}
-
-export interface UnrecognizedDate {
-  status: 'unrecognized';
-  message: string;
-}
-
-export type DateResolution = ResolvedDate | AmbiguousDate | UnrecognizedDate;
-
-function startOfDay(d: Date): Date {
-  const out = new Date(d);
-  out.setHours(0, 0, 0, 0);
-  return out;
-}
-
-function describe(d: Date): { date: string; dayName: string; spoken: string } {
-  const dayName = DAY_NAMES[d.getDay()] ?? '';
-  return {
-    date: toYmd(d),
-    dayName,
-    spoken: `${dayName}, ${d.getDate()}.${d.getMonth() + 1}`,
-  };
-}
-
-function resolved(
-  d: Date,
-  note?: string,
-  timeOfDay?: TimeOfDay,
-  timeSlot?: string,
-): ResolvedDate {
-  return {
-    status: 'resolved',
-    ...describe(d),
-    ...(note ? { note } : {}),
-    ...(timeOfDay ? { timeOfDay } : {}),
-    ...(timeSlot ? { timeSlot } : {}),
-  };
-}
 
 export function resolveHebrewDateExpression(
   rawExpression: string,
@@ -83,7 +25,7 @@ export function resolveHebrewDateExpression(
   const today = startOfDay(now);
 
   // 1. Extract exact timeSlot (14:00) and time-of-day period first
-  const { cleanedExpr, timeSlot, timeOfDay, timeLabel } =
+  const { cleanedExpr, timeSlot, timeOfDay, timeLabel, fromHour } =
     extractTimeDetails(rawExpression);
   const expr = normalize(cleanedExpr);
 
@@ -102,19 +44,19 @@ export function resolveHebrewDateExpression(
       ...(note ? { note } : {}),
       ...(timeOfDay ? { timeOfDay } : {}),
       ...(timeSlot ? { timeSlot } : {}),
+      ...(fromHour !== undefined ? { fromHour } : {}),
     };
   };
 
   if (!expr) {
-    if (timeSlot) {
-      // If customer ONLY specified an hour without a date ("ב-14:00"), resolve to today with note or ask
-      return wrapResult(
-        resolved(
-          today,
-          'הלקוח ציין שעה ללא תאריך — פורש כהיום. ודא תאריך מול הלקוח.',
-        ),
-      );
-    }
+    // An hour with no day is not today: the caller reads it on the day being talked about, or asks (B-37).
+    if (timeSlot || timeOfDay || fromHour !== undefined)
+      return {
+        status: 'time_only',
+        ...(timeSlot ? { timeSlot } : {}),
+        ...(timeOfDay ? { timeOfDay } : {}),
+        ...(fromHour !== undefined ? { fromHour } : {}),
+      };
     return {
       status: 'unrecognized',
       message: 'ביטוי ריק — שאל את הלקוח לאיזה יום הוא מתכוון.',
@@ -123,6 +65,26 @@ export function resolveHebrewDateExpression(
 
   // --- Fixed relative words ---
   if (/^(היום|עכשיו)$/.test(expr)) return wrapResult(resolved(today));
+  // "מוצ״ש" is Saturday evening (B-36).
+  if (/^(?:ב?מוצש|ב?מוצאי\s+שבת)$/.test(expr)) {
+    const saturday = addDays(today, (6 - today.getDay() + 7) % 7 || 7);
+    return wrapResult({ ...resolved(saturday, 'מוצאי שבת: שבת בערב.'), timeOfDay: timeOfDay ?? 'evening' });
+  }
+  // "מחר 16.12": a relative word with a date. When both name the same day it is that day; otherwise ask (B-36).
+  const relWithDate = expr.match(/^(היום|מחר|מחרתיים)\s+(.+)$/);
+  if (relWithDate?.[1] && relWithDate[2]) {
+    const rel = addDays(today, relWithDate[1] === 'היום' ? 0 : relWithDate[1] === 'מחר' ? 1 : 2);
+    const other = resolveHebrewDateExpression(relWithDate[2], now);
+    if (other.status === 'resolved') {
+      if (other.date === toYmd(rel)) return wrapResult(resolved(rel));
+      return {
+        status: 'ambiguous',
+        message: `הלקוח כתב "${relWithDate[1]}" וגם ${other.spoken} — שאל לאיזה מהם הוא מתכוון.`,
+        candidates: [describe(rel), { date: other.date, dayName: other.dayName, spoken: other.spoken }],
+      };
+    }
+    if (other.status === 'unrecognized' && other.noSuchDate) return other;
+  }
   if (/^(מחר|למחר|בּ?מחר)$/.test(expr))
     return wrapResult(resolved(addDays(today, 1)));
   if (/^מחרתיים$/.test(expr)) return wrapResult(resolved(addDays(today, 2)));
@@ -329,6 +291,7 @@ export function resolveHebrewDateExpression(
         isFirstFormat ? weekdayWithDateMatch[4] : weekdayWithDateMatch[3],
       ) || today.getFullYear();
     if (year < 100) year += 2000;
+    if (month < 1 || month > 12 || !realDate(year, month, day)) return noSuchDate(day, month);
 
     let d = new Date(year, month - 1, day);
     let note: string | undefined;
@@ -357,7 +320,10 @@ export function resolveHebrewDateExpression(
   }
 
   // --- Hebrew Month Names: e.g. "15 באוגוסט", "15 לאוגוסט", "ב-15 לאוגוסט", "10 ביולי", "הראשון באוגוסט" ---
-  const hebrewMonthMatch = expr.match(
+  // "יום שני 4 בינואר": the weekday is checked against the date (B-36).
+  const weekdayLead = expr.match(/^(?:ב?יום\s+)?(ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)\s+(?=(?:ה-?|ב-?|ל-?)?\d)/);
+  const monthExpr = weekdayLead ? expr.slice(weekdayLead[0].length) : expr;
+  const hebrewMonthMatch = monthExpr.match(
     /^(?:ה-?|ב-?|ל-?)?(\d{1,2}|ראשון|הראשון|שני|השני|שלישי|השלישי|רביעי|עשירי|העשירי|עשרים|העשרים|שלושים|השלושים)\s+(?:ב|ל|ה)?(ינואר|פברואר|מרץ|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר)(?:\s+(\d{4}))?$/,
   );
   if (hebrewMonthMatch && hebrewMonthMatch[1] && hebrewMonthMatch[2]) {
@@ -370,13 +336,16 @@ export function resolveHebrewDateExpression(
       const year = hebrewMonthMatch[3]
         ? Number(hebrewMonthMatch[3])
         : today.getFullYear();
-      let d = new Date(year, month - 1, day);
+      if (!realDate(year, month, day) && (hebrewMonthMatch[3] || !realDate(year + 1, month, day))) return noSuchDate(day, month);
+      let d = realDate(year, month, day) ? new Date(year, month - 1, day) : new Date(year + 1, month - 1, day);
       let note: string | undefined;
 
       if (!hebrewMonthMatch[3] && d < today) {
         d = new Date(year + 1, month - 1, day);
         note = 'התאריך כבר חלף השנה, אז פורש כשנה הבאה. אשר עם הלקוח.';
       }
+      if (weekdayLead?.[1] && DAY_NAMES.indexOf(weekdayLead[1]) !== d.getDay())
+        note = `שים לב: ${day}.${month} הוא יום ${DAY_NAMES[d.getDay()]} ולא יום ${weekdayLead[1]}. אשר מול הלקוח.`;
       return wrapResult(resolved(d, note));
     }
   }
@@ -401,6 +370,21 @@ export function resolveHebrewDateExpression(
         ),
       );
     }
+  }
+
+  // --- A month alone ("בינואר", "בחודש מרץ"): any of its days from tomorrow (B-36) ---
+  const monthOnly = expr.match(/^(?:ב|ל)?(?:חודש\s+)?(ינואר|פברואר|מרץ|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר)$/);
+  if (monthOnly?.[1]) {
+    const month = HEBREW_MONTHS[monthOnly[1]]!;
+    const year = month < today.getMonth() + 1 ? today.getFullYear() + 1 : today.getFullYear();
+    const days: Date[] = [];
+    for (let d = new Date(year, month - 1, 1); d.getMonth() === month - 1; d = addDays(d, 1)) if (d > today) days.push(d);
+    return {
+      status: 'ambiguous',
+      range: true,
+      message: `חודש ${monthOnly[1]} — הצע את הימים הפנויים הראשונים בו.`,
+      candidates: days.map(describe),
+    };
   }
 
   // --- Vague expressions ---
@@ -460,8 +444,13 @@ export function resolveHebrewDateExpression(
     }
     let year = numeric[3] ? Number(numeric[3]) : today.getFullYear();
     if (year < 100) year += 2000;
+    if (!realDate(year, month, day)) {
+      if (numeric[3] || !realDate(year + 1, month, day)) return noSuchDate(day, month);
+      year += 1;
+    }
     let d = new Date(year, month - 1, day);
     if (!numeric[3] && d < today) {
+      if (!realDate(year + 1, month, day)) return noSuchDate(day, month);
       d = new Date(year + 1, month - 1, day);
       return wrapResult(
         resolved(

@@ -2,8 +2,12 @@ import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { BotQuestionService } from '../../../domain/conversations/bot-question/bot-question.service.js';
 import { type BotQuestion, readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
+import { bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { type ConversationWithCustomer, CustomerMessenger } from '../../../domain/whatsapp/customer-messenger.service.js';
 import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
+import { conversationLink } from '../../../domain/notifications/notifications.rules.js';
+import { ConversationControlService } from '../../../domain/conversations/control/control.service.js';
+import { BotTurnLogService } from '../../../domain/conversations/turn-log/turn-log.service.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { type EngineStep, isWaitlistNotice } from '../booking-engine.rules.js';
 import type { SlotCheck } from '../slots/slot.rules.js';
@@ -39,6 +43,8 @@ export class CustomerTeller {
     private readonly messenger: CustomerMessenger,
     private readonly questions: BotQuestionService,
     private readonly notifications: NotificationsService,
+    private readonly control: ConversationControlService,
+    private readonly log: BotTurnLogService,
   ) {}
 
   async tell(all: readonly EngineStep[], by: 'staff' | 'timer', customer?: string, extra: TellExtra = {}): Promise<void> {
@@ -50,20 +56,24 @@ export class CustomerTeller {
   }
 
   /** A waitlist offer, removal or expiry, to that entry's customer (docs/bot-spec/05); said like a timer message. */
-  async tellWaitlist(step: EngineStep): Promise<void> {
+  async tellWaitlist(step: EngineStep): Promise<boolean> {
     const entry = await this.prisma.waitlistEntry.findUnique({ where: { id: step.id }, select: { customerId: true } });
-    if (entry) await this.say([step], 'timer', entry.customerId);
+    return entry ? this.say([step], 'timer', entry.customerId) : false;
   }
 
-  private async say(steps: readonly EngineStep[], by: 'staff' | 'timer', customerId: string, { lost, offered }: TellExtra = {}): Promise<void> {
+  /** Whether the message reached the customer (or waits for staff as a draft). */
+  private async say(steps: readonly EngineStep[], by: 'staff' | 'timer', customerId: string, { lost, offered }: TellExtra = {}): Promise<boolean> {
     const conversation = await this.prisma.conversation.findUnique({ where: { customerId }, include: { customer: true } });
-    if (!conversation) return;
+    if (!conversation) return false;
     const settings = await this.settings.get();
     const level = conversation.botLevelOverride ?? settings.botLevel;
-    if (by === 'timer' && (level === 'off' || conversation.control === 'paused' || conversation.control === 'blocked')) return;
+    if (by === 'timer' && (level === 'off' || conversation.control === 'paused' || conversation.control === 'blocked')) return false;
 
     const requestId = steps.find((s) => s.entity === 'booking_requests')?.id ?? null;
-    const artists = await this.prisma.staff.findMany({ where: { active: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, portfolioUrl: true } });
+    // B-22: an artist who turned the request down is not listed for it again.
+    const request = requestId ? await this.prisma.bookingRequest.findUnique({ where: { id: requestId }, select: { details: true } }) : null;
+    const declined = bookingRequestDetailsSchema.parse(request?.details ?? {}).declinedArtists ?? [];
+    const artists = await this.prisma.staff.findMany({ where: { active: true, id: { notIn: declined } }, orderBy: { name: 'asc' }, select: { id: true, name: true, portfolioUrl: true } });
     const asked = questionAfter({ do: 'external' }, steps, {
       requestId,
       artists,
@@ -75,27 +85,54 @@ export class CustomerTeller {
     });
     const question = (await this.nextSessionQuestion(steps)) ?? asked;
     const turn = { decision: { do: 'external' as const }, steps: [...steps], slot: lost?.check ?? null, question, faqAnswer: null, reading: null };
-    const reply = await this.responder.compose(turn, conversation.customer.name || null, { fixedOnly: by === 'timer' && conversation.control !== 'bot' });
+    // B-58: in the conversation's language, the template too.
+    const reply = await this.responder.compose(turn, conversation.customer.name || null, { fixedOnly: by === 'timer' && conversation.control !== 'bot', language: conversation.language });
     await this.prisma.$transaction((tx) => this.questions.set(tx, conversation.id, question));
-    if (!reply.text) return;
+    if (!reply.text) return false;
+    // B-32: the wording was blocked and the fallback goes out: staff take the conversation and are told.
+    if (reply.needsStaff && conversation.control === 'bot') await this.handToStaff(conversation);
+    // B-29: at the supervised level the bot's own wording waits for staff, a timer's or a card's like a turn's.
+    if (level === 'supervised' && conversation.control === 'bot' && reply.phrased && !reply.needsStaff) {
+      await this.keepDraft(conversation, by, reply.text);
+      return true;
+    }
     const windowClosed = conversation.whatsappWindowExpiresAt !== null && conversation.whatsappWindowExpiresAt < new Date();
     if (by === 'timer' && windowClosed) return this.viaTemplate(conversation, reply.template ?? null, reply.text);
     try {
       await this.messenger.sendText(conversation, reply.text, { senderType: 'ai_bot' });
+      return true;
     } catch (error) {
       if (by === 'staff') throw error;
       // The window closed though the stored expiry said it was open: try the template.
       if (isWindowClosed(error)) return this.viaTemplate(conversation, reply.template ?? null, reply.text);
       this.logger.warn(`conv=${conversation.id} timer message not sent: ${String(error)}`);
+      return false;
     }
   }
 
+  private async handToStaff(conversation: ConversationWithCustomer): Promise<void> {
+    await this.prisma.$transaction((tx) => this.control.move(tx, conversation.id, 'bot_escalated', 'system', undefined, undefined, 'unhandled_query'));
+    await this.notifications
+      .create({ title: 'הבוט העביר שיחה לצוות', message: `ההודעה ל${conversation.customer.name || 'לקוח'} לא נוסחה כמו שצריך ונשלח נוסח כללי. השיחה עברה אליכם.`, type: 'warning', link: conversationLink(conversation.id) })
+      .catch(() => null);
+  }
+
+  private async keepDraft(conversation: ConversationWithCustomer, by: 'staff' | 'timer', text: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const id = await this.log.record(tx, { conversationId: conversation.id, messageId: null, focus: null, question: null, interpretation: null, decision: { do: 'external', by }, costUsd: null });
+      await this.log.draft(tx, id, text);
+    });
+    await this.notifications
+      .create({ title: 'טיוטה של הבוט מחכה לאישור', message: `הודעה ל${conversation.customer.name || 'לקוח'} מחכה שתשלחו, תערכו או תמחקו.`, type: 'info', link: conversationLink(conversation.id) })
+      .catch(() => null);
+  }
+
   /** A timer message after the 24-hour window: its approved template, or staff are told it did not go out. The move stands either way. */
-  private async viaTemplate(conversation: ConversationWithCustomer, template: TemplateMessage | null, text: string): Promise<void> {
+  private async viaTemplate(conversation: ConversationWithCustomer, template: TemplateMessage | null, text: string): Promise<boolean> {
     if (template) {
       try {
         await this.messenger.sendTemplate(conversation, template, text, { senderType: 'ai_bot' });
-        return;
+        return true;
       } catch (error) {
         this.logger.warn(`conv=${conversation.id} template ${template.name} failed: ${String(error)}`);
       }
@@ -108,6 +145,7 @@ export class CustomerTeller {
         link: `/conversations/${conversation.id}`,
       })
       .catch(() => null);
+    return false;
   }
 
   /** A24: after healing the bot asks whether to book the project's next session; yes or no reads like R4. */

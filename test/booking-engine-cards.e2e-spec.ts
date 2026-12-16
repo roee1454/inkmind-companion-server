@@ -15,7 +15,7 @@ describe('Booking engine cards (e2e)', () => {
     await resetDatabase(t);
     t.models.reset();
     owner = await bootstrapOwner(t);
-    await t.app.get(SettingsService).update({ studioName: 'Inkmind', healthDeclarationFormUrl: 'https://forms.example.com/health' });
+    await t.app.get(SettingsService).update({ studioName: 'Inkmind', healthDeclarationFormUrl: 'https://forms.example.com/health', botLevel: 'free' });
     await t.prisma.staff.update({ where: { id: owner.staff.id }, data: { workHours: openAllWeek() } });
   });
   afterAll(() => t.close());
@@ -33,15 +33,17 @@ describe('Booking engine cards (e2e)', () => {
   it('an estimate card: listed, decided, and the range said to the customer', async () => {
     const r = await request({ state: 'awaiting_estimate' });
     const { body } = await t.http().get('/v1/bot-cards').set(bearer(owner)).expect(200);
-    expect(body.cards).toMatchObject([{ kind: 'estimate', entityId: r.id, customerName: 'דנה', details: { placement: 'אמה' } }]);
+    // B-27: the card names the customer's conversation, where the app shows it beside the messages.
+    expect(body.cards).toMatchObject([{ kind: 'estimate', entityId: r.id, customerName: 'דנה', conversationId: r.conversationId, details: { placement: 'אמה' } }]);
 
-    t.models.phrasings.push('רואי העריך 800-1200 ₪ ו־3 שעות. מתי נוח לך?');
+    t.models.phrasings.push('מתי נוח לך?');
     await decide('estimate', r.id, { action: 'estimate', estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180 } }, 204);
     expect(await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: r.id } })).toMatchObject({
       state: 'choosing_slot',
       estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, sessions: 1 },
     });
-    expect(t.whatsapp.sentText.map((m) => m.body)).toEqual(['רואי העריך 800-1200 ₪ ו־3 שעות. מתי נוח לך?']);
+    // B-72: the estimate itself is a fixed text; only the question after it is phrased.
+    expect(t.whatsapp.sentText.map((m) => m.body)).toEqual([`${owner.staff.name} העריך: 800-1200 ₪ (טווח, לא מחיר סופי), וסשן של כ־3 שעות.\n\nמתי נוח לך?`]);
     await decide('estimate', r.id, { action: 'decline' }, 409);
   });
 
@@ -62,5 +64,26 @@ describe('Booking engine cards (e2e)', () => {
     await decide('approval', r.id, { action: 'reject', reason: 'other', text: 'רואי בחופש באותו שבוע' }, 204);
     expect(await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: r.id } })).toMatchObject({ state: 'choosing_slot', proposedStart: null });
     expect(t.whatsapp.sentText[0]!.body).toContain('רואי בחופש באותו שבוע');
+  });
+
+  it('B-22: an artist who declines is remembered and not offered again for the request', async () => {
+    const other = await t.prisma.staff.create({ data: { name: 'מאיה', email: 'maya@example.com', role: 'staff', workHours: openAllWeek() } });
+    const r = await request({ state: 'awaiting_estimate' });
+    t.models.phrasings.push('רואי לא יוכל לקחת את זה. אפשר עם מאיה');
+    await decide('estimate', r.id, { action: 'decline' }, 204);
+    const after = await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: r.id } });
+    expect(after).toMatchObject({ state: 'choosing_artist', staffId: null, details: { declinedArtists: [owner.staff.id] } });
+    const question = (await t.prisma.conversation.findUniqueOrThrow({ where: { id: r.conversationId! } })).botQuestion as { options?: { value: string }[] } | null;
+    expect(question?.options?.map((o) => o.value)).toEqual([other.id]);
+  });
+
+  it('B-29: at the supervised level the phrased answer to a card waits for staff as a draft', async () => {
+    await t.app.get(SettingsService).update({ botLevel: 'supervised' });
+    const r = await request({ state: 'awaiting_estimate' });
+    t.models.phrasings.push('רואי העריך 800-1200 ₪ ו־3 שעות. מתי נוח לך?');
+    await decide('estimate', r.id, { action: 'estimate', estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180 } }, 204);
+    expect(t.whatsapp.sentText).toEqual([]);
+    const draft = await t.prisma.botTurn.findFirst({ where: { conversationId: r.conversationId!, outcome: null } });
+    expect(draft?.replyText).toContain('800-1200');
   });
 });

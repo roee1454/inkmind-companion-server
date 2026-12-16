@@ -2,7 +2,6 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import {
   BotTurnPhase,
-  ConversationState,
   ConversationStatus,
   MediaCategory,
   MessageDirection,
@@ -18,8 +17,6 @@ export const conversationSchema = z.object({
   customerPhone: z.string(),
   customerSource: z.string().nullable(),
   status: z.enum(ConversationStatus),
-  /** The booking funnel state; drives the pricing and deposit cards in the thread. */
-  state: z.enum(ConversationState),
   staffCallReason: z.string().nullable(),
   /** Why the bot called staff, for the reason sheet; null when it gave no explanation. */
   staffCallDetails: z.string().nullable(),
@@ -34,8 +31,14 @@ export const conversationSchema = z.object({
   botTurnPhase: z.enum(BotTurnPhase).nullable(),
   /** New engine: who answers the customer now. */
   control: z.enum(['bot', 'staff', 'paused', 'blocked']),
+  /** B-60: while `control` is `paused`, when the bot answers again. */
+  pausedUntil: z.iso.datetime().nullable(),
   /** New engine: this conversation's bot level; null follows the studio (`/settings/customer-bot`). */
   botLevelOverride: z.enum(['off', 'supervised', 'free']).nullable(),
+  /** The language the bot writes to this customer in (B-58). */
+  language: z.enum(['he', 'en']),
+  /** B-88: a reply the bot wrote waits for staff to send, edit or discard (`/conversations/{id}/bot-draft`). */
+  draftWaiting: z.boolean(),
 });
 
 export const messageSchema = z.object({

@@ -44,12 +44,18 @@ export const controlMachine = defineMachine<ControlMachineState, ControlMachineE
       paused: [{ to: 'paused', actors: staff }],
       blocked: [{ to: 'blocked', actors: staff }],
     },
+    // B-60: a pause keeps the bot and its timer messages silent until its time; staff writing does not end it.
     paused: {
-      pause_ended: [{ to: 'bot', actors: ['timer'] }],
+      pause_ended: [{ to: 'bot', actors: ['timer'], effects: ['reprompt_if_unanswered'] }],
+      paused: [{ to: 'paused', actors: staff }],
+      staff_wrote: [{ to: 'paused', actors: staff }],
       staff_took: [{ to: 'staff', actors: staff }],
+      returned_to_bot: [{ to: 'bot', actors: staff, effects: ['reprompt_if_unanswered'] }],
       blocked: [{ to: 'blocked', actors: staff }],
     },
+    // B-60: a blocked customer's messages are kept and nobody is told; staff may still write to them.
     blocked: {
+      staff_wrote: [{ to: 'blocked', actors: staff }],
       unblocked: [{ to: 'bot', actors: staff }],
     },
   },

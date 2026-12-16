@@ -60,7 +60,7 @@ describe('KeyedLock', () => {
     expect(res).toBe('recovered');
   });
 
-  it('times out if operation takes longer than timeoutMs and does not block next operation', async () => {
+  it('times out the waiting caller, but the next operation still waits for the slow one to finish (B-31)', async () => {
     const key = `timeout-key-${Date.now()}`;
 
     // Start an operation that would take 500ms, with a 50ms timeout
@@ -77,12 +77,14 @@ describe('KeyedLock', () => {
       `KeyedLock timeout after 50ms for key "${key}"`,
     );
 
-    // Next operation should run cleanly and succeed
+    // The next operation never overlaps the slow one: it starts only once that one is done.
+    const started = Date.now();
     const res = await conversationLock.runExclusive(
       key,
       async () => 'next-op',
-      200,
+      2_000,
     );
     expect(res).toBe('next-op');
+    expect(Date.now() - started).toBeGreaterThanOrEqual(400);
   });
 });

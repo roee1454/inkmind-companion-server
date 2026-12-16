@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { quickAnswer } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { type Interpretation, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
-import { artistInText, decideTurn, type Focus, isForeign, pickFocus, type TurnInput } from './turn.rules.js';
+import { decideTurn, type Focus, pickFocus, type TurnInput } from './turn.rules.js';
+import { artistInText, languageOf, toldLanguage } from './words.rules.js';
 
 const read = (r: Partial<Interpretation>): Interpretation => ({ ...NOT_UNDERSTOOD, confidence: 'high', ...r });
 const askedAt = '2026-12-14T10:00:00.000Z';
@@ -101,11 +102,19 @@ describe('decideTurn: safety from the live test (BC-051)', () => {
     expect(artistInText(ours, 'סבבה תודה')).toBeNull();
     expect(turn(req('choosing_artist'), NOT_UNDERSTOOD, { artists: ours, textArtist: 's1' })).toMatchObject({ event: 'artist_chosen', data: { artistId: 's1' } });
   });
-  it('tells another language from Hebrew', () => {
-    expect(isForeign('Hi, I would like to book a tattoo')).toBe(true);
-    expect(isForeign('Здравствуйте, хочу татуировку')).toBe(true);
-    expect(isForeign('היי, אפשר תור ב-14:00 OK?')).toBe(false);
-    expect(isForeign('ok')).toBe(false);
+  it('tells Hebrew, English and a language the bot does not speak apart (B-58)', () => {
+    expect(languageOf('Hi, I would like to book a tattoo')).toBe('en');
+    expect(languageOf('Здравствуйте, хочу татуировку')).toBe('other');
+    expect(languageOf('مرحبا، أريد أن أحجز موعدا للوشم')).toBe('other');
+    expect(languageOf('היי, אפשר תור ב-14:00 OK?')).toBe('he');
+    expect(languageOf('ok')).toBeNull();
+    expect(languageOf('ok perfect thanks')).toBeNull();
+  });
+  it('the language the latest message that tells, else nothing (B-58)', () => {
+    expect(toldLanguage(['Hi, I would like to book a tattoo', 'ok thanks'])).toBe('en');
+    expect(toldLanguage(['Hi, I would like to book a tattoo', 'סבבה תודה'])).toBe('he');
+    expect(toldLanguage(['ok'])).toBeNull();
+    expect(toldLanguage(['Здравствуйте, хочу татуировку'])).toBeNull();
   });
 });
 

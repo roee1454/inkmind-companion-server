@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { appointmentMachineState } from '../../../domain/appointments/machine/machine.rules.js';
-import { botSchedule, nextBotTime } from '../../../domain/settings/bot/bot-hours.rules.js';
+import { addBotMinutes, botSchedule, nextBotTime } from '../../../domain/settings/bot/bot-hours.rules.js';
 import { ProjectPolicyService } from '../../../domain/settings/project-policy/project-policy.service.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { waitlistMachineState } from '../../../domain/waitlist/machine/machine.rules.js';
@@ -9,6 +9,7 @@ import type { EngineStep } from '../booking-engine.rules.js';
 import { BookingTimerQueue } from './timer.queue.js';
 import {
   holdDeadline,
+  outdatedTimer,
   pausedIntervals,
   quietTimerDue,
   timersFor,
@@ -19,7 +20,9 @@ import {
 } from './timer.rules.js';
 
 /** Timers that write to the customer wait for the bot's hours. */
-const CUSTOMER_MESSAGE_TIMERS = ['hold_reminder_due', 'reminder_due', 'nudge_due', 'review_due', 'next_session_due'];
+// B-86: a hold that ends, a waitlist offer passed on and a waitlist entry that ends all message a customer, so they wait
+// for the bot's hours too (a hold that would end at night lasts until the morning).
+const CUSTOMER_MESSAGE_TIMERS = ['hold_reminder_due', 'reminder_due', 'nudge_due', 'review_due', 'next_session_due', 'hold_timer_due', 'offer_timer_due', 'expiry_due'];
 
 /** Sets the timers that committed moves start. Runs after commit, so a rolled-back move sets none. */
 @Injectable()
@@ -72,6 +75,44 @@ export class TimerScheduler {
         return c && { state: c.control, version: 0 };
       }
     }
+  }
+
+  /** A reminder or end timer set for a time staff have since moved: a newer timer stands for it. */
+  async outdated(job: TimerJob): Promise<boolean> {
+    if (job.entity === 'conversations' && job.event === 'staff_idle_due') return this.staffAnswered(job);
+    if (job.entity === 'conversations' && job.event === 'pause_ended') {
+      const c = await this.prisma.conversation.findUnique({ where: { id: job.id }, select: { pausedUntil: true } });
+      return c?.pausedUntil?.getTime() !== new Date(job.at).getTime();
+    }
+    if (job.entity !== 'appointments') return false;
+    // B-85: while a proof or a flagged form waits for staff the hold clock is stopped: no "hours left" to remind of.
+    if (job.event === 'hold_reminder_due') return (await this.holdDeadline(job.id)) === null;
+    const a = await this.prisma.appointment.findUnique({ where: { id: job.id }, select: { startTime: true, durationMinutes: true } });
+    return a !== null && outdatedTimer(job, a);
+  }
+
+  /**
+   * B-87: the staff reminder is for a customer left waiting. It is dropped when staff wrote after the customer's
+   * last message, or when a newer customer message set a newer reminder (`remindStaff`).
+   */
+  private async staffAnswered(job: TimerJob): Promise<boolean> {
+    const last = (direction: 'inbound' | 'outbound') =>
+      this.prisma.message.findFirst({
+        where: { conversationId: job.id, direction, ...(direction === 'outbound' ? { senderType: 'staff' as const } : {}) },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true },
+      });
+    const [customer, staff] = await Promise.all([last('inbound'), last('outbound')]);
+    if (!customer) return true;
+    if (staff && staff.createdAt > customer.createdAt) return true;
+    return new Date(job.scheduledAt).getTime() < customer.createdAt.getTime() - 1_000;
+  }
+
+  /** B-87: a customer writes while staff hold the conversation: staff are reminded if nobody answers in time. */
+  async remindStaff(conversationId: string, now = new Date()): Promise<void> {
+    const settings = await this.settings.get();
+    const at = addBotMinutes(now, settings.staffIdleReminderHours * 60, botSchedule(settings));
+    await this.set({ entity: 'conversations', id: conversationId, event: 'staff_idle_due', state: 'staff', at }, now);
   }
 
   /** A later time for a timer that is not due yet, or null to fire it now. */

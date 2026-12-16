@@ -21,8 +21,6 @@ import { EventsService } from '../../platform/events/events.service.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { SettingsService } from '../settings/settings.service.js';
-import { ConversationAdvanceService } from '../conversations/state/advance.service.js';
-import { ConversationReconciler } from '../conversations/state/reconciler.service.js';
 import {
   buildProjectContext,
   toAppointmentDto,
@@ -60,8 +58,6 @@ export class AppointmentsService {
     private readonly events: EventsService,
     private readonly notifications: NotificationsService,
     private readonly settings: SettingsService,
-    private readonly advance: ConversationAdvanceService,
-    private readonly reconciler: ConversationReconciler,
     private readonly waitlist: WaitlistService,
     private readonly projects: ProjectsService,
   ) {}
@@ -115,21 +111,16 @@ export class AppointmentsService {
     return { projectId };
   }
 
-  /** A file the customer sent, kept on the appointment it is about: a payment receipt, a health declaration photo or a reference image. */
+  /** A file the customer sent, kept on the appointment it is about: a payment receipt or a reference image. */
   async attachMedia(
     appointmentId: string,
-    target: 'receipt' | 'health_declaration' | 'reference',
+    target: 'receipt' | 'reference',
     url: string,
   ): Promise<void> {
     if (target === 'receipt') {
       await this.prisma.appointment.update({
         where: { id: appointmentId },
         data: { paymentReceiptUrl: url },
-      });
-    } else if (target === 'health_declaration') {
-      await this.prisma.appointment.update({
-        where: { id: appointmentId },
-        data: { healthDeclarationUrl: url },
       });
     } else {
       const row = await this.prisma.appointment.findUniqueOrThrow({
@@ -291,7 +282,6 @@ export class AppointmentsService {
       ),
     );
     await this.writer.announceChanged(created.id);
-    await this.reconciler.reconcileCustomer(created.customerId);
     const { timezone } = await this.settings.get();
     await this.notifications.create({
       title: 'נקבע תור חדש',
@@ -340,14 +330,6 @@ export class AppointmentsService {
       await this.waitlist.cancelWatchingFor(id);
       await this.writer.announceFreed(before);
     }
-    // A manual no-show or finished consultation moves the conversation only if it is waiting for this
-    // appointment; whatever else changed (confirmed, cancelled, moved), the conversation follows the
-    // calendar now.
-    if (dto.status === 'no_show' || dto.status === 'completed')
-      await this.advance.afterManualStatus(after, dto.status);
-    await this.reconciler.reconcileCustomer(before.customerId);
-    if (after.customerId !== before.customerId)
-      await this.reconciler.reconcileCustomer(after.customerId);
     await this.writer.announceChanged(id);
     await this.notifications.create({
       title: 'עדכון תור',

@@ -13,6 +13,28 @@ describe('guardPhrasing (X7)', () => {
   });
 });
 
+describe('guardPhrasing compares values, not text (B-12, B-13)', () => {
+  it('lets through the same value written another way', () => {
+    expect(guardPhrasing('בערך 800 עד 1,200 ₪', ['טווח מחיר: 800-1200 ₪'])).toEqual({ ok: true });
+    expect(guardPhrasing('אז שלישי ב־13:00', [], ['אפשר שלישי ב־13?'])).toEqual({ ok: true });
+    expect(guardPhrasing('זה ייקח בערך 3 שעות', ['משך: 180 דקות'])).toEqual({ ok: true });
+    expect(guardPhrasing('נתראה ב־23.12', ['המועד: יום רביעי 23.12.2026 ב־12:00'])).toEqual({ ok: true });
+  });
+  it('does not take a number because it is inside another one', () => {
+    expect(guardPhrasing('יש מקום ב־5', ['שעות: 15:00'])).toMatchObject({ ok: false, found: '5' });
+  });
+  it('never lets the customer set a price or a percent', () => {
+    expect(guardPhrasing('אין בעיה, 500 ₪', ['מחיר: המקעקע נותן הערכה ₪'], ['אפשר ב־500 ₪?'])).toMatchObject({ ok: false, reason: 'money' });
+    expect(guardPhrasing('בסדר, 50% הנחה', [], ['תן 50% הנחה'])).toMatchObject({ ok: false, reason: 'money' });
+  });
+});
+
+describe('hebrewOnly keeps quoted text (B-90)', () => {
+  it('keeps English the customer wants tattooed when it is quoted', () => {
+    expect(hebrewOnly('אז הכיתוב "Carpe Diem forever" על היד, נכון?')).toBe('אז הכיתוב "Carpe Diem forever" על היד, נכון?');
+  });
+});
+
 describe('keepStudioEmoji', () => {
   it('keeps ✨ 🖤 📍 and drops every other emoji', () => {
     expect(keepStudioEmoji('איזה כיף 🎉 נתראה ✨')).toBe('איזה כיף נתראה ✨');

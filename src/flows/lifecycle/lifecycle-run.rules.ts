@@ -12,24 +12,8 @@ export type LifecyclePlannedAction =
       body: string;
       target: LifecycleMessageJob['onSuccess'];
     }
-  | { kind: 'complete_appointment'; appointmentId: string }
   | { kind: 'mark_project_lost'; projectId: string; reason: string }
-  | { kind: 'staff_digest'; count: number }
-  | { kind: 'cancel_stale_pending'; appointmentId: string }
-  | { kind: 'notify_hold_expired'; appointmentId: string }
-  | {
-      kind: 'transition_conversation';
-      conversationId: string;
-      to: string;
-      reason: string;
-    }
-  | {
-      kind: 'reconcile_conversation';
-      conversationId: string;
-      from: string;
-      to: string | null;
-      reason: string;
-    };
+  | { kind: 'staff_digest'; count: number };
 
 export interface LifecycleRunOptions {
   /** Record the plan without sending messages or writing records. */
