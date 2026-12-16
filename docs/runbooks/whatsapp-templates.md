@@ -10,10 +10,10 @@ Outside WhatsApp's 24-hour window only a template that Meta approved reaches the
 | `appointment_reminder_1d` | 1 day before | name, time, artist | submitted 2026-12-14, APPROVED (id 2307708166797135); text written for dev, not copied from production |
 | `hold_reminder` | a held slot still misses the form or the deposit | name, day and date, time, hours left | submitted 2026-12-14, APPROVED (id 1198613499532443) |
 | `booking_nudge` | a customer went quiet in the middle of booking | name | submitted 2026-12-14, APPROVED (id 1682064777293539) |
-| `hold_released` | a held slot was released | name, day and date | replaces `hold_expired` (2026-12-16) |
-| `waitlist_slot_held` | a freed slot offered from the waitlist (B-34) | name, day and date, time | replaces `waitlist_offer` (2026-12-16) |
-| `waitlist_request_closed` | two offers lapsed with no answer | name | replaces `waitlist_removed` (2026-12-16) |
-| `waitlist_request_ended` | the wait ended with no slot | name | replaces `waitlist_expired` (2026-12-16) |
+| `hold_released` | a held slot was released | name, day and date | replaces `hold_expired`; submitted 2026-12-16 as UTILITY, PENDING (he 1497126355942229, en 1488632880048699) |
+| `waitlist_slot_held` | a freed slot offered from the waitlist (B-34) | name, day and date, time | replaces `waitlist_offer`; submitted 2026-12-16 as UTILITY, PENDING (he 1712215907191040, en 1648733937286953) |
+| `waitlist_request_closed` | two offers lapsed with no answer | name | replaces `waitlist_removed`; submitted 2026-12-16 as UTILITY, PENDING (he 1697315268697606, en 1148811411380104) |
+| `waitlist_request_ended` | the wait ended with no slot | name | replaces `waitlist_expired`; submitted 2026-12-16 as UTILITY, PENDING (he 2080880525960139, en 2684649295281200) |
 | `review_request` | the end of a project, with the Google review link | name, review link | submitted 2026-12-14, APPROVED (id 1194494200196104); text written for dev, not copied from production |
 | `healing_check_next_session` | the end of the healing period in a multi-session project | name | submitted 2026-12-14, APPROVED (id 1934164464628797); text written for dev, not copied from production |
 
