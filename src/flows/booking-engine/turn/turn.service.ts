@@ -372,10 +372,10 @@ export class TurnService {
    */
   private async proof(tx: Tx, steps: EngineStep[], deposit: { id: string; amount: number; appointmentId: string }, mediaIds: string[], now: Date) {
     const r = await this.engine.deposit(tx, steps, deposit.id, 'proof_submitted', 'customer');
-    if (!r.ok || !mediaIds.length) return;
+    if (!r.ok) return;
     if ((await tx.payment.count({ where: { depositId: deposit.id, status: 'pending_verification' } })) > 0) return;
     const { projectId } = await tx.appointment.findUniqueOrThrow({ where: { id: deposit.appointmentId }, select: { projectId: true } });
-    await this.ledger.recordProof(tx, { projectId, appointmentId: deposit.appointmentId, depositId: deposit.id, amount: deposit.amount, receiptUrl: `/v1/messages/${mediaIds[0]}/media`, now });
+    await this.ledger.recordProof(tx, { projectId, appointmentId: deposit.appointmentId, depositId: deposit.id, amount: deposit.amount, receiptUrl: mediaIds[0] ? `/v1/messages/${mediaIds[0]}/media` : null, now });
   }
 
   /** The kind, then an artist the customer already named (R12 is not asked again). */
@@ -430,12 +430,14 @@ export class TurnService {
       // R40: taken meanwhile: the nearest free slots are offered with the apology.
       if (slot && slot.check.check !== 'ok') ctx.offered = slot.check.alternatives;
     }
+    // B-95: a slot staff proposed themselves needs no second approval once the customer says yes.
+    const byStaff = event === 'slot_confirmed' && (await this.reads.lastRequestEvent(tx, id)) === 'staff_proposed_slot';
     const facts = requestFacts({
       kind,
       details,
       bigPiece: isBigPiece(details, data.bigPiece ?? false),
       slotCheck: slot?.check.check,
-      staffApproval: ctx.staffApproval,
+      staffApproval: ctx.staffApproval && !byStaff,
       artistAway: event === 'artist_chosen' && data.artistId ? (await this.slots.awayUntil(data.artistId, ctx.now)) !== null : false,
     });
     const write = {

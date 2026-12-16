@@ -204,7 +204,21 @@ export class BookingEngineService {
     const r = await this.requests.move(tx, id, event, facts, actor, data);
     this.record(steps, 'booking_requests', id, event, r);
     if (r.ok && r.effects.includes('create_held_appointment')) await this.hold(tx, steps, id);
+    if (r.ok && r.to !== r.from && (r.to === 'cancelled' || r.to === 'abandoned')) await this.moveDropped(tx, steps, id);
     return r;
+  }
+
+  /**
+   * B-63: a held appointment whose move ended with no new slot leaves its deposit behind. It is settled like a
+   * cancelled appointment's: a paid deposit goes to staff to refund, forfeit or credit, an unpaid one is void.
+   */
+  private async moveDropped(tx: Tx, steps: EngineStep[], requestId: string): Promise<void> {
+    const { replacesAppointmentId } = await tx.bookingRequest.findUniqueOrThrow({ where: { id: requestId }, select: { replacesAppointmentId: true } });
+    if (!replacesAppointmentId) return;
+    const old = await tx.appointment.findUnique({ where: { id: replacesAppointmentId } });
+    if (!old || appointmentMachineState(old) !== 'moved') return;
+    const d = await this.deposits.forAppointment(old.id, tx);
+    if (d && acceptedEvents(depositMachine, d.state).includes('appointment_cancelled')) await this.deposit(tx, steps, d.id, 'appointment_cancelled', 'system');
   }
 
   async appointment(
@@ -247,6 +261,11 @@ export class BookingEngineService {
       // D8: not a payment: the file is kept on the request the appointment came from, as an inspiration image.
       if (r.ok && r.effects.includes('keep_file_as_reference') && receipts.length) await this.keepAsReference(tx, id, receipts);
     }
+    // B-05: the third proof turned down: staff take the conversation.
+    if (r.ok && r.effects.includes('hand_to_staff')) {
+      const d = await tx.deposit.findUniqueOrThrow({ where: { id }, select: { appointment: { select: { customerId: true } } } });
+      await this.toStaff(tx, steps, d.appointment.customerId, actorId);
+    }
     if (r.ok && r.to === 'verified') {
       const { appointmentId } = await tx.deposit.findUniqueOrThrow({ where: { id }, select: { appointmentId: true } });
       await this.confirmIfReady(tx, steps, appointmentId);
@@ -266,11 +285,10 @@ export class BookingEngineService {
   ) {
     const r = await this.forms.move(tx, id, event, facts, actor, data, actorId);
     this.record(steps, 'health_forms', id, event, r);
-    if (r.ok && r.effects.includes('hand_to_staff')) {
-      // H7: staff will talk to the customer: the conversation is theirs, the form stays in review.
+    // H7: staff will talk to the customer, or turned the form down (B-06): the conversation is theirs.
+    if (r.ok && (r.effects.includes('hand_to_staff') || r.effects.includes('reject_appointment'))) {
       const { customerId } = await tx.healthForm.findUniqueOrThrow({ where: { id }, select: { customerId: true } });
-      const conversation = await tx.conversation.findUnique({ where: { customerId }, select: { id: true, control: true } });
-      if (conversation?.control === 'bot') await this.conversationControl(tx, steps, conversation.id, 'staff_took', 'staff', undefined, actorId);
+      await this.toStaff(tx, steps, customerId, actorId);
     }
     if (!r.ok || r.to === r.from) return r;
     const { appointmentId } = await tx.healthForm.findUniqueOrThrow({ where: { id }, select: { appointmentId: true } });
@@ -287,6 +305,11 @@ export class BookingEngineService {
     }
     if (r.to === 'rejected') await this.appointment(tx, steps, appointmentId, 'health_form_rejected', 'system');
     return r;
+  }
+
+  private async toStaff(tx: Tx, steps: EngineStep[], customerId: string, actorId?: string): Promise<void> {
+    const conversation = await tx.conversation.findUnique({ where: { customerId }, select: { id: true, control: true } });
+    if (conversation?.control === 'bot') await this.conversationControl(tx, steps, conversation.id, 'staff_took', 'staff', undefined, actorId);
   }
 
   private async keepAsReference(tx: Tx, depositId: string, receipts: string[]): Promise<void> {

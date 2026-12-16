@@ -34,7 +34,7 @@ export class DepositService {
     actorId?: string,
   ) {
     const row = await tx.deposit.findUniqueOrThrow({ where: { id } });
-    const facts: DepositMachineFacts = { rejections: row.rejections };
+    const facts: DepositMachineFacts = { rejections: row.rejections, ...(event === 'review_timer_due' ? { reviewReminders: await this.reviewReminders(tx, id) } : {}) };
     return runMachine(tx, {
       def: depositMachine,
       entity: 'deposits',
@@ -58,5 +58,15 @@ export class DepositService {
         return r.count === 1;
       },
     });
+  }
+
+  private async reviewReminders(tx: Tx, id: string): Promise<number> {
+    const entered = await tx.stateTransition.findFirst({
+      where: { entity: 'deposits', entityId: id, to: 'proof_received', outcome: 'APPLIED', NOT: { from: 'proof_received' } },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    });
+    if (!entered) return 0;
+    return tx.stateTransition.count({ where: { entity: 'deposits', entityId: id, event: 'review_timer_due', outcome: 'APPLIED', createdAt: { gte: entered.createdAt } } });
   }
 }

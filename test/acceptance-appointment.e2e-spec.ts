@@ -1,4 +1,5 @@
 import { SettingsService } from '../src/domain/settings/settings.service.js';
+import { FORM_REJECTED, PROOF_REJECTED, PROOF_REJECTED_LAST } from '../src/flows/booking-engine/reply/reply.rules.js';
 import { BookingEngineService } from '../src/flows/booking-engine/booking-engine.service.js';
 import { CustomerTeller } from '../src/flows/booking-engine/reply/teller.service.js';
 import type { TimerJob } from '../src/flows/booking-engine/timers/timer.rules.js';
@@ -476,6 +477,9 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       await t.http().post(`/v1/bot-cards/health_form/${form.id}`).set(bearer(owner)).send({ decision: { action: 'reject', reason: 'other', text: 'לא נוכל לקעקע הפעם' } }).expect(204);
       expect((await formOf(c.appointment.id)).state).toBe('rejected');
       expect(await t.prisma.appointment.findUniqueOrThrow({ where: { id: c.appointment.id } })).toMatchObject({ status: 'cancelled', cancelledBy: 'studio' });
+      // B-06: the customer is told, and staff explain from here.
+      expect(sent().at(-1)).toBe(FORM_REJECTED);
+      expect((await conversationOf(c.conversation.id)).control).toBe('staff');
     });
 
     it('H10: a form after the hold expired is kept on the customer, and the next appointment needs none', async () => {
@@ -524,6 +528,17 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect((request.details as { references: string[] }).references).toHaveLength(1);
     });
 
+    it('B-05: a proof staff turn down is said to the customer; the third time staff take the conversation', async () => {
+      const c = await held();
+      const deposit = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId: c.appointment.id } });
+      for (let i = 1; i <= 3; i++) {
+        await c.says('', null, { file: 'image', phrased: 'תודה! הצוות יבדוק.' });
+        await t.http().post(`/v1/bot-cards/proof/${deposit.id}`).set(bearer(owner)).send({ decision: { action: 'reject', reason: 'other', text: 'x' } }).expect(204);
+        expect(sent().at(-1)).toBe(i < 3 ? PROOF_REJECTED : PROOF_REJECTED_LAST);
+      }
+      expect((await conversationOf(c.conversation.id)).control).toBe('staff');
+    });
+
     it('a verified proof is a verified payment, by the staff member who checked it', async () => {
       const c = await held();
       await c.says('', null, { file: 'image', phrased: 'תודה! הצוות יבדוק.' });
@@ -531,12 +546,15 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       await t.http().post(`/v1/bot-cards/proof/${deposit.id}`).set(bearer(owner)).send({ decision: { action: 'verify' } }).expect(204);
       expect(await t.prisma.payment.findMany({ where: { depositId: deposit.id } })).toMatchObject([{ status: 'verified', verifiedById: owner.staff.id }]);
     });
-    it('D2: "I paid" without a photo: the bot asks for a photo and staff are told to check', async () => {
+    it('D2, B-62: "I paid" without a photo is a proof for staff to check: the hold clock stops, and a photo is offered', async () => {
       const c = await held();
-      const { reply } = await c.says('שילמתי', { intent: 'paid' }, { phrased: 'תודה! אפשר לשלוח צילום של האישור?' });
+      const { reply } = await c.says('שילמתי', { intent: 'paid' }, { phrased: 'העברתי לצוות לבדוק. אם יש צילום של האישור אפשר לשלוח לכאן.' });
       expect(reply).toContain('צילום');
-      expect((await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId: c.appointment.id } })).state).not.toBe('proof_received');
-      expect(await t.prisma.notification.findMany({ where: { title: 'לקוח אומר ששילם מקדמה' } })).toMatchObject([{ link: `/conversations/${c.conversation.id}` }]);
+      const deposit = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId: c.appointment.id }, include: { proofs: true } });
+      expect(deposit.state).toBe('proof_received');
+      expect(deposit.proofs).toMatchObject([{ status: 'pending_verification', receiptUrl: null }]);
+      const { body } = await t.http().get('/v1/bot-cards').set(bearer(owner)).expect(200);
+      expect(body.cards).toMatchObject([{ kind: 'proof', entityId: deposit.id, receiptUrl: null }]);
     });
     describe('staff end the appointment in the app', () => {
       const verified = async () => {

@@ -44,7 +44,6 @@ export type SayWhat =
   | 'appointment_cancelled'
   | 'cancel_needs_staff'
   | 'reschedule_opened'
-  | 'send_proof'
   | 'handed_to_staff'
   | 'send_estimate'
   | 'consultation_needed'
@@ -72,6 +71,8 @@ export type SayWhat =
   | 'about_bot'
   | 'no_appointment'
   | 'payment_noted'
+  | 'no_deposit_due'
+  | 'claim_received'
   | 'picture_first'
   | 'haggle'
   | 'hold_on'
@@ -266,8 +267,14 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (effects.has('send_estimate') && r?.estimate) say('send_estimate', estimateFacts(r.estimate));
   if (effects.has('tell_consultation_needed')) say('consultation_needed');
   if (effects.has('tell_artist_declined')) say('artist_declined');
-  if (effects.has('send_rejection_reason') && r?.staffRejectionReason) fixed(r.staffRejectionReason);
-  if (effects.has('switch_to_consultation')) say('suggest_consultation');
+  // B-05: a proof staff turned down is said, and the third time staff take it from there.
+  const proofRejected = input.steps.find((s) => s.entity === 'deposits' && s.effects.includes('send_rejection_reason'));
+  if (proofRejected) fixed(proofRejected.effects.includes('hand_to_staff') ? PROOF_REJECTED_LAST : PROOF_REJECTED);
+  else if (effects.has('send_rejection_reason') && r?.staffRejectionReason) fixed(r.staffRejectionReason);
+  // B-06: a health form staff turned down cancels the appointment; the customer hears it, and staff explain.
+  if (effects.has('reject_appointment')) fixed(FORM_REJECTED);
+  // B-95: "needs a consultation" is said once, not also as a suggestion.
+  if (effects.has('switch_to_consultation') && !effects.has('tell_consultation_needed')) say('suggest_consultation');
   if (effects.has('suggest_consultation')) say('suggest_consultation');
   if (effects.has('tell_sent_to_artist')) say('sent_to_artist', r?.artistName ? [`האמן: ${r.artistName}`] : []);
   if (effects.has('ask_missing_details')) say('ask_missing_details', r?.missing.length ? [`חסר: ${r.missing.join(', ')}`] : []);
@@ -287,7 +294,8 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   else if (input.question?.kind === 'choose_slot' && !input.slot && d.do !== 'reply') say('offer_day_slots');
   else if (note?.kind === 'unclear') say('slot_unclear', note.said ? [`התאריך ${note.said} לא קיים`] : []);
   else if (note?.kind === 'which_day') say('ask_which_day');
-  if (effects.has('ask_slot') && !input.question)
+  // B-95: a rejection reason already asks for another time.
+  if (effects.has('ask_slot') && !input.question && !effects.has('send_rejection_reason'))
     say('ask_slot', r?.artistHours ? [`הימים והשעות של ${r.artistName ?? 'המקעקע'}: ${r.artistHours}`] : []);
   if (effects.has('send_slot_confirmation') && r?.proposedStart) {
     // A changed time is confirmed in a few words, not with the full confirmation again (Roee, 2026-12-14).
@@ -315,7 +323,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (d.do === 'waitlist_event' && d.event === 'accepted' && effects.has('create_held_appointment')) say('waitlist_moved', wFacts);
   if (effects.has('send_removed')) say('waitlist_removed');
   if (effects.has('send_expired')) say('waitlist_expired');
-  if (effects.has('ack_proof')) say('proof_received');
+  if (effects.has('ack_proof')) say(d.do === 'proof' && d.claimed ? 'claim_received' : 'proof_received');
   if (effects.has('tell_customer_in_review')) say('proof_in_review');
   if (effects.has('remind_to_sign')) say('remind_to_sign');
   if (effects.has('tell_customer_staff_will_call')) say('form_in_review');
@@ -329,7 +337,9 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     // A hold reminder says what is still missing (A3): the form first, then the deposit.
     if (effects.has('send_hold_reminder')) fixed(fillText(input.texts.holdReminder, { ...appointmentVars(a), hoursLeft: String(a.hoursLeft ?? '') }));
     if (a.formValidUntil && !a.formLink) say('form_still_valid', [`בתוקף עד ${a.formValidUntil.getDate()}.${a.formValidUntil.getMonth() + 1}.${a.formValidUntil.getFullYear()}`]);
-    if (a.formLink) fixed(fillText(input.texts.healthFormRequest, { ...appointmentVars(a), link: a.formLink }));
+    // B-92: a reminder gives the link in a short line; "I held the slot for you" is said once, when it is held.
+    if (a.formLink && effects.has('send_hold_reminder')) fixed(`הקישור להצהרת הבריאות: ${a.formLink}`);
+    else if (a.formLink) fixed(fillText(input.texts.healthFormRequest, { ...appointmentVars(a), link: a.formLink }));
     else if (a.deposit !== null) fixed(fillText(input.texts.paymentDetails, { ...appointmentVars(a), paymentInstructions: a.paymentInstructions ?? '' }));
   }
 
@@ -354,7 +364,6 @@ const REPLY_SAY: Record<Extract<TurnDecision, { do: 'reply' }>['reply'], SayWhat
   waiting_for_artist: 'waiting_for_artist',
   unknown_artist: 'unknown_artist',
   cancel_kept: 'cancel_kept',
-  send_proof: 'send_proof',
   proof_in_review: 'proof_in_review',
   reference_saved: 'reference_saved',
   sign_form_first: 'sign_form_first',
@@ -364,12 +373,18 @@ const REPLY_SAY: Record<Extract<TurnDecision, { do: 'reply' }>['reply'], SayWhat
   about_bot: 'about_bot',
   no_appointment: 'no_appointment',
   payment_noted: 'payment_noted',
+  no_deposit_due: 'no_deposit_due',
   picture_first: 'picture_first',
   haggle: 'haggle',
   hold_on: 'hold_on',
   undo: 'undo',
   thanks: 'thanks',
 };
+
+/** Sensitive texts said as written (bot voice: one man, first person; Roee, 2026-12-14). */
+export const PROOF_REJECTED = 'בדקתי את האסמכתא ששלחת ולא מצאתי את התשלום. אפשר לשלוח צילום ברור של ההעברה, עם התאריך והסכום?';
+export const PROOF_REJECTED_LAST = 'עדיין לא מצאתי את התשלום. העברתי את זה לצוות הסטודיו, ומישהו יחזור אליך כאן בהקדם 🖤';
+export const FORM_REJECTED = 'עברתי על הצהרת הבריאות, ולצערי לא אוכל לקבוע את התור הזה. מישהו מהסטודיו יחזור אליך כאן כדי להסביר 🖤';
 
 /** Not Hebrew: English is the language most customers of another language read. */
 export const LANGUAGE_HANDOFF = 'Thanks for your message. Someone from the studio will answer you here shortly 🖤';

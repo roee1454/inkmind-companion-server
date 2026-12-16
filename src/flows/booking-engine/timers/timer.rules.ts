@@ -73,6 +73,8 @@ export interface TimerContext {
 const H = 3_600_000;
 const REMINDER_DAYS_BEFORE = [3, 1];
 const REMINDER_HOUR = 10;
+/** A27: staff are told two hours after the end that the appointment was not marked (docs/bot-spec/02). */
+const END_GRACE_HOURS = 2;
 
 /** The times of a confirmed appointment's timers, from its start: what they are now, after any edit. */
 export function confirmedTimes(a: { startTime: Date; durationMinutes: number | null }): { reminder_due: Date[]; end_passed: Date[] } {
@@ -82,7 +84,7 @@ export function confirmedTimes(a: { startTime: Date; durationMinutes: number | n
     reminder.setHours(REMINDER_HOUR, 0, 0, 0);
     return reminder;
   });
-  return { reminder_due: reminders, end_passed: [new Date(a.startTime.getTime() + (a.durationMinutes ?? 120) * 60_000)] };
+  return { reminder_due: reminders, end_passed: [new Date(a.startTime.getTime() + (a.durationMinutes ?? 120) * 60_000 + END_GRACE_HOURS * H)] };
 }
 
 /** A confirmed appointment's timer set for a start that has since moved (staff edited it in the app). */

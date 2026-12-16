@@ -4,6 +4,7 @@ import { ActiveAppointmentService } from '../../domain/appointments/active-appoi
 import { AppointmentsService } from '../../domain/appointments/appointments.service.js';
 import { ConversationsService } from '../../domain/conversations/conversations.service.js';
 import { CustomerHealthService } from '../../domain/customers/health/health.service.js';
+import { HealthFormService } from '../../domain/customers/health/form.service.js';
 import { EventBus } from '../../platform/events/event-bus.service.js';
 import { extractMedicalAlerts } from './health-alerts.rules.js';
 import { toHealthFiling } from './health-filing.rules.js';
@@ -28,17 +29,20 @@ export class HealthDeclarationWebhookService {
     private readonly appointments: AppointmentsService,
     private readonly conversations: ConversationsService,
     private readonly bus: EventBus,
+    private readonly forms: HealthFormService,
   ) {}
 
   async process(payload: NormalizedHealthPayload): Promise<HealthDeclarationResult> {
     const flagged = extractMedicalAlerts({ answers: payload.rawAnswers, medicalNotes: payload.medicalConditions, allergies: payload.allergies }).some(
       (a) => a.severity !== 'info',
     );
+    // B-75: the link's form names whose declaration it is and for which appointment, whoever filled it in.
+    const form = payload.token ? await this.forms.byToken(payload.token) : null;
     // B-03: a flagged declaration waits for staff before the customer counts as signed.
-    const customer = await this.customers.file({ ...toHealthFiling(payload), flagged });
+    const customer = await this.customers.file({ ...toHealthFiling(payload), flagged, ...(form ? { customerId: form.customerId } : {}) });
 
-    // The active booking, else the latest appointment that is not cancelled.
-    const appointment = await this.active.forHealthDeclaration(customer.id);
+    // The link's appointment, else the active booking, else the latest appointment that is not cancelled.
+    const appointment = form?.appointmentId ? { id: form.appointmentId } : await this.active.forHealthDeclaration(customer.id);
     if (appointment)
       await this.appointments.recordHealthDeclaration(appointment.id, {
         signedAt: new Date(payload.submittedAt),

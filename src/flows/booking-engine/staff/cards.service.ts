@@ -25,7 +25,7 @@ export class BotCardsService {
   ) {}
 
   async list(): Promise<BotCardsDtoShape> {
-    const [requests, deposits, forms] = await Promise.all([
+    const [requests, deposits, forms, settlements] = await Promise.all([
       this.prisma.bookingRequest.findMany({
         where: { state: { in: ['awaiting_estimate', 'awaiting_staff'] } },
         include: { customer: { select: { name: true } }, staff: { select: { name: true } } },
@@ -43,6 +43,11 @@ export class BotCardsService {
         where: { state: 'staff_review' },
         include: { customer: { select: { name: true } } },
         orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.deposit.findMany({
+        where: { state: 'to_settle' },
+        include: { appointment: { select: { customerId: true, startTime: true, kind: true, customer: { select: { name: true } }, staff: { select: { name: true } } } } },
+        orderBy: { updatedAt: 'asc' },
       }),
     ]);
     const cards: BotCardDto[] = [
@@ -94,6 +99,21 @@ export class BotCardsService {
         receiptUrl: null,
         flagged: f.flagged,
       })),
+      ...settlements.map((d) => ({
+        kind: 'settlement' as const,
+        entityId: d.id,
+        customerId: d.appointment.customerId,
+        customerName: d.appointment.customer.name,
+        since: d.updatedAt.toISOString(),
+        actions: [...CARD_ACTIONS.settlement],
+        appointmentKind: d.appointment.kind,
+        artistName: d.appointment.staff?.name ?? null,
+        start: d.appointment.startTime.toISOString(),
+        details: null,
+        amount: d.amount,
+        receiptUrl: null,
+        flagged: null,
+      })),
     ];
     return { cards };
   }
@@ -103,7 +123,8 @@ export class BotCardsService {
     if (!CARD_ACTIONS[kind].includes(action.action)) throw domainError('bot_card_action_invalid');
     const { result: customerId, steps } = await this.engine.run(async (tx, steps) => {
       const customer = await this.dispatch(tx, steps, kind, id, action, staff);
-      const moved = steps.some((s) => s.to !== s.from || s.event === 'created');
+      // B-95: "I'll talk to them" leaves the form in review and only hands the conversation over: still a decision.
+      const moved = steps.some((s) => s.to !== s.from || s.event === 'created' || s.effects.length > 0);
       if (!moved) throw domainError('bot_card_not_open');
       return customer;
     });
@@ -152,6 +173,13 @@ export class BotCardsService {
       }
       return r.customerId;
     }
+    if (kind === 'settlement') {
+      const d = await tx.deposit.findUnique({ where: { id }, include: { appointment: { select: { customerId: true } } } });
+      if (!d) throw domainError('bot_card_not_open');
+      const event = a.action === 'refund' ? 'staff_refunded' : a.action === 'forfeit' ? 'staff_forfeited' : 'staff_credited';
+      await this.engine.deposit(tx, steps, id, event, 'staff', staff.id);
+      return d.appointment.customerId;
+    }
     if (kind === 'proof') {
       const d = await tx.deposit.findUnique({ where: { id }, include: { appointment: { select: { customerId: true } } } });
       if (!d) throw domainError('bot_card_not_open');
@@ -165,7 +193,5 @@ export class BotCardsService {
     await this.engine.healthForm(tx, steps, id, event, { flagged: f.flagged }, 'staff', {}, staff.id);
     return f.customerId;
   }
-
-  /** Says what the decision changed for the customer, and stores what the bot now waits for. */
 
 }

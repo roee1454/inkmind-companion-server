@@ -115,7 +115,7 @@ export class EngineTurnRunner {
       await this.askStaff(conversationId, conversation.customer.name, reply.staffQuestion);
     }
     // D2, E6: "I paid" with no photo: staff are told to look, since the money may have come in another way.
-    if (turn.decision.do === 'reply' && (turn.decision.reply === 'send_proof' || turn.decision.reply === 'payment_noted'))
+    if (turn.decision.do === 'reply' && turn.decision.reply === 'payment_noted')
       await this.notifications
         .create({ title: 'לקוח אומר ששילם מקדמה', message: `${conversation.customer.name || 'לקוח'} כתב ששילם, בלי צילום. כדאי לבדוק אם הכסף הגיע.`, type: 'info', link: conversationLink(conversationId) })
         .catch((e: unknown) => this.logger.warn(`payment notice failed: ${String(e)}`));

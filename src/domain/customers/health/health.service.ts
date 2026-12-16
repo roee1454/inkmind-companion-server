@@ -46,7 +46,7 @@ export class CustomerHealthService {
       ...(filing.flagged ? {} : { healthDeclarationSigned: true, healthDeclarationDate: filing.submittedAt }),
       healthDeclarationAnswers: filing.answers as Prisma.InputJsonValue,
     };
-    const existing = await this.findForForm(filing.phone, filing.name);
+    const existing = filing.customerId ? await this.prisma.customer.findUnique({ where: { id: filing.customerId } }) : await this.findForForm(filing.phone, filing.name);
     if (!existing) {
       const phone = toCanonicalE164Phone(filing.phone);
       return this.prisma.customer.create({

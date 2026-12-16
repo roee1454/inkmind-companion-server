@@ -18,6 +18,8 @@ export interface HealthDeclarationFiling {
    * it, so a moved or new appointment cannot skip the review (B-03).
    */
   flagged?: boolean;
+  /** The customer of the form's link (B-75): filed on them, whoever filled it in and from whatever phone. */
+  customerId?: string;
 }
 
 export const DEFAULT_HEALTH_DECLARATION_VALIDITY_MONTHS = 6;

@@ -41,7 +41,6 @@ export type Reply =
   | 'waiting_for_artist'
   | 'unknown_artist'
   | 'cancel_kept'
-  | 'send_proof'
   /** A payment proof waits for staff: never say it went through (D4). */
   | 'proof_in_review'
   /** A photo with no text: kept as a reference (R17). */
@@ -60,6 +59,7 @@ export type Reply =
   | 'no_appointment'
   /** "I paid" with no deposit waiting for it: staff are told to look (E6). */
   | 'payment_noted'
+  | 'no_deposit_due'
   /** A picture with nothing open: thanks, and what would they like to book (E5). */
   | 'picture_first'
   /** Bargaining: the price is the artist's, said from the facts, never a discount (B-51). */
@@ -99,7 +99,7 @@ export type TurnDecision =
   | { do: 'waitlist_event'; id: string; event: 'accepted' | 'declined' | 'left' }
   | { do: 'handoff'; reason: 'unclear' | 'wants_human' | 'medical' | 'complaint' | 'minor' | 'offensive' | 'language' | 'other_person' }
   /** A file while a deposit is open: a possible proof for staff; the bot never judges it (D1). */
-  | { do: 'proof'; depositId: string }
+  | { do: 'proof'; depositId: string; /** B-62: "I paid" with no file, for staff to check. */ claimed?: boolean }
   /** Not a customer turn: staff or a timer moved a machine, and only its effects are said. Never returned by `decideTurn`. */
   | { do: 'external' };
 
@@ -409,7 +409,11 @@ function forAppointment(input: TurnInput, id: string, state: AppointmentMachineS
   if (r.intent === 'cant_come') return { do: 'ask', kind: 'cancel_or_move', targetId: id };
   if (r.intent === 'reschedule' || r.intent === 'change_slot')
     return state === 'held' ? { do: 'appointment_event', id, event: 'change_requested' } : { do: 'ask', kind: 'confirm_cancel', targetId: id, purpose: 'reschedule' };
-  if (r.intent === 'paid') return { do: 'reply', reply: input.deposit?.state === 'proof_received' ? 'proof_in_review' : 'send_proof' };
+  if (r.intent === 'paid') {
+    if (input.deposit?.state === 'proof_received') return { do: 'reply', reply: 'proof_in_review' };
+    // B-62: "I paid" with no photo stops the hold clock like a photo would, and staff check; with nothing to pay, it is said.
+    return input.deposit && OPEN_DEPOSIT.has(input.deposit.state) ? { do: 'proof', depositId: input.deposit.id, claimed: true } : { do: 'reply', reply: 'no_deposit_due' };
+  }
   if (r.intent === 'withdraw') return { do: 'reply', reply: 'thanks' };
   if (BOOKING_INTENTS.has(r.intent)) return { do: 'start_request', data: withArtist(dataOf(r), r, input.artists), slotText: r.slotText };
   return { do: 'reply', reply: r.intent === 'greeting' ? 'greeting' : 'answer' };

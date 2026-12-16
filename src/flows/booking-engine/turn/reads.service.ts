@@ -48,4 +48,10 @@ export class TurnReads {
     const rows = await tx.message.findMany({ where: { id: { in: ids } }, select: { id: true, mediaKey: true } });
     return ids.map((id) => rows.find((r) => r.id === id)?.mediaKey ?? `message:${id}`);
   }
+
+  /** The last event that moved the request (a self-move counts), from its history. */
+  async lastRequestEvent(tx: Tx, id: string): Promise<string | null> {
+    const last = await tx.stateTransition.findFirst({ where: { entity: 'booking_requests', entityId: id, outcome: 'APPLIED' }, orderBy: { createdAt: 'desc' }, select: { event: true } });
+    return last?.event ?? null;
+  }
 }
