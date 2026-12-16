@@ -20,9 +20,9 @@ describe('Booking engine cards (e2e)', () => {
   });
   afterAll(() => t.close());
 
-  const request = async (data: object) => {
+  const request = async (data: object, conversation: Parameters<typeof makeConversation>[2] = {}) => {
     const c = await makeCustomer(t, { name: 'דנה' });
-    const conv = await makeConversation(t, c.id);
+    const conv = await makeConversation(t, c.id, conversation);
     return t.prisma.bookingRequest.create({
       data: { customerId: c.id, conversationId: conv.id, kind: 'session', staffId: owner.staff.id, details: { description: 'ורד', placement: 'אמה', size: 8 }, ...data },
     });
@@ -85,5 +85,23 @@ describe('Booking engine cards (e2e)', () => {
     expect(t.whatsapp.sentText).toEqual([]);
     const draft = await t.prisma.botTurn.findFirst({ where: { conversationId: r.conversationId!, outcome: null } });
     expect(draft?.replyText).toContain('800-1200');
+  });
+  it('BC-066: a decision gives a conversation staff held back to the bot, which goes on with the customer', async () => {
+    const r = await request({ state: 'awaiting_estimate' }, { control: 'staff', status: 'escalated', isStaffCalled: true, staffCallReason: 'unhandled_query' });
+    t.models.phrasings.push('מתי נוח לך?');
+    await decide('estimate', r.id, { action: 'estimate', estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180 } }, 204);
+    expect(await t.prisma.conversation.findUniqueOrThrow({ where: { id: r.conversationId! } })).toMatchObject({
+      control: 'bot',
+      status: 'bot_active',
+      isStaffCalled: false,
+    });
+    expect(t.whatsapp.sentText).toHaveLength(1);
+  });
+
+  it('BC-066: a paused conversation stays paused after a decision', async () => {
+    const until = inDays(1);
+    const r = await request({ state: 'awaiting_staff', softHold: true, proposedStart: inDays(10), estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, sessions: 1 } }, { control: 'paused', pausedUntil: until });
+    await decide('approval', r.id, { action: 'approve' }, 204);
+    expect(await t.prisma.conversation.findUniqueOrThrow({ where: { id: r.conversationId! } })).toMatchObject({ control: 'paused' });
   });
 });

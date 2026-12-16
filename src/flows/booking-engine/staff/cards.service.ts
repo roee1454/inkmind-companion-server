@@ -135,9 +135,23 @@ export class BotCardsService {
       // B-95: "I'll talk to them" leaves the form in review and only hands the conversation over: still a decision.
       const moved = steps.some((s) => s.to !== s.from || s.event === 'created' || s.effects.length > 0);
       if (!moved) throw domainError('bot_card_not_open');
+      await this.backToBot(tx, steps, customer, staff.id);
       return customer;
     });
     await this.teller.tell(steps, 'staff', customerId);
+  }
+
+  /**
+   * BC-066: staff answered what the bot was waiting for, so the bot carries on with the customer (Roee, 2026-12-16),
+   * also when the bot had handed the conversation over to ask it. A decision that hands it to staff (H7) keeps it there;
+   * a pause or a block is left alone.
+   */
+  private async backToBot(tx: Tx, steps: EngineStep[], customerId: string, staffId: string): Promise<void> {
+    const toStaff = (s: EngineStep) =>
+      (s.entity === 'conversations' && s.to === 'staff') || s.effects.includes('hand_to_staff') || (s.entity === 'health_forms' && s.effects.includes('reject_appointment'));
+    if (steps.some(toStaff)) return;
+    const conversation = await tx.conversation.findUnique({ where: { customerId }, select: { id: true, control: true } });
+    if (conversation?.control === 'staff') await this.engine.conversationControl(tx, steps, conversation.id, 'returned_to_bot', 'staff', undefined, staffId);
   }
 
   private async dispatch(tx: Tx, steps: EngineStep[], kind: CardKind, id: string, a: CardAction, staff: AuthUser): Promise<string> {
