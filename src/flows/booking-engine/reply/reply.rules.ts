@@ -130,7 +130,7 @@ export interface ReplyInput {
     staffRejectionReason: string | null;
   } | null;
   /** The customer's waitlist entry the turn is about: their place in line, and the slot waited for or offered. */
-  waitlist?: { place: number | null; start: Date | null; artistName: string | null } | null;
+  waitlist?: { place: number | null; start: Date | null; artistName: string | null; asked?: Date | null } | null;
   /** The abandoned request whose choices are offered again (R50). */
   resume?: { kind: string | null; artistName: string | null; description: string | null } | null;
   /** The open project whose next session is offered (R4). */
@@ -318,7 +318,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     const v = slotVars(r.proposedStart);
     say('confirm_new_slot', [`המועד: יום ${v.weekday} ${v.date} ב־${v.time}`]);
   }
-  if (effects.has('send_offer')) say('waitlist_offer', wFacts);
+  if (effects.has('send_offer')) say('waitlist_offer', [...wFacts, ...(w?.asked ? [`המועד שביקש: ${slotLabel(w.asked)} (המועד שהתפנה קרוב אליו, לא בדיוק הוא)`] : [])]);
   if (d.do === 'waitlist_event' && d.event === 'left') say('waitlist_left');
   if (d.do === 'waitlist_event' && d.event === 'accepted' && effects.has('create_held_appointment')) say('waitlist_moved', wFacts);
   if (effects.has('send_removed')) say('waitlist_removed');

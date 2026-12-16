@@ -18,7 +18,7 @@ import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { WaitlistTurns } from '../waitlist/turns.service.js';
 import { questionAfter } from './question.rules.js';
 import { TurnReads } from './reads.service.js';
-import { isBigPiece, mergeDetails, requestFacts, wantedStart } from './request.rules.js';
+import { isBigPiece, mergeDetails, requestFacts, wantedHours, wantedStart } from './request.rules.js';
 import { type CheckedSlot, SlotPick, type SlotCtx } from './slot-pick.service.js';
 import { decideTurn, HANDOFF_REASON, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
 import { artistInText, isForeign } from './words.rules.js';
@@ -39,6 +39,8 @@ interface Ctx extends SlotCtx {
   staffApproval: boolean;
   /** Filled while executing: the slot check. */
   slot: SlotCheck | null;
+  /** B-70: the hours the customer said they wait for ("בערב"), the waitlist window. */
+  waitHours?: { from: number; to: number };
 }
 
 /**
@@ -177,6 +179,7 @@ export class TurnService {
       offered: [],
       slot: null,
       slotNote: null,
+      ...(wanted && reading ? { waitHours: wantedHours(reading.slotText, new Date(wanted), now) } : {}),
     };
     // The slot is checked before the transaction: the calendar reads go through their own client.
     let preSlot = await this.pick.beforeRun(decision, openRequest?.id ?? null, ctx);
@@ -284,7 +287,7 @@ export class TurnService {
       case 'resume_request':
         return this.resume(tx, steps, d.fromId, ctx);
       case 'join_waitlist':
-        await this.waitlistTurns.join(tx, steps, { customerId: ctx.customerId, start: new Date(d.start), appointmentId: ctx.appointmentId, openRequestId: ctx.openRequestId, now: ctx.now });
+        await this.waitlistTurns.join(tx, steps, { customerId: ctx.customerId, start: new Date(d.start), appointmentId: ctx.appointmentId, openRequestId: ctx.openRequestId, now: ctx.now, hours: ctx.waitHours });
         return null;
       case 'waitlist_event': {
         // A taken offer whose slot went meanwhile stays offered; its timer passes it on (W7).

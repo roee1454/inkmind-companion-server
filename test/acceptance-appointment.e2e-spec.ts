@@ -631,6 +631,18 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(t.bookingTimers.of('expiry_due')).toHaveLength(1);
     });
 
+    it('B-70: the hours the customer said ("בצהריים") are the window, not two hours around one start', async () => {
+      const wanted = tenDays(13);
+      await confirmedAt(wanted);
+      const c = await customer(t);
+      await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
+      const words = `${dm(wanted)} בשעה 13:00`;
+      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says('תכניס אותי לרשימה לאותו יום בצהריים', { intent: 'waitlist', slotText: `${dm(wanted)} בצהריים` });
+      const entry = await t.prisma.waitlistEntry.findFirstOrThrow({ where: { customerId: c.customer.id } });
+      expect(entry.window).toMatchObject({ days: [wanted.getDay()], from: '12:00', to: '15:00' });
+    });
+
     it('W2: asking the place in line tells the current place', async () => {
       const wanted = tenDays(13);
       const first = await waiting(wanted);

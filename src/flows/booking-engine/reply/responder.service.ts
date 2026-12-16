@@ -70,7 +70,8 @@ export class ResponderService {
     const settings = await this.settings.get();
     const appointment = await this.turnAppointment(turn, settings);
     const review = await this.reviewFacts(turn, settings);
-    const template = templateFor(new Set(turn.steps.flatMap((s) => s.effects)), appointment, customerName, new Date(), review);
+    const waitlist = await this.waitlistFacts(turn);
+    const template = templateFor(new Set(turn.steps.flatMap((s) => s.effects)), appointment, customerName, new Date(), review, waitlist);
     const withTemplate = template ? { template } : {};
     const request = await this.requestFacts(turn, settings);
     const reading = turn.reading;
@@ -96,7 +97,7 @@ export class ResponderService {
       project: await this.projectFacts(turn),
       resume: await this.resumeFacts(turn),
       review,
-      waitlist: await this.waitlistFacts(turn),
+      waitlist,
       appointment,
       studioHours: await this.studioHours(),
     });
@@ -241,9 +242,12 @@ export class ResponderService {
     });
     if (!e) return null;
     const live = e.status === 'watching' || e.status === 'offered';
+    const start = e.status === 'offered' || e.status === 'customer_accepted' ? offeredAt(e) : e.wantedStart;
     return {
       place: live ? placeInLine(e, await this.waitlists.active()) : null,
-      start: e.status === 'offered' || e.status === 'customer_accepted' ? offeredAt(e) : e.wantedStart,
+      start,
+      // B-70: an offer at another hour than the one asked for is not said as "exactly the slot you waited for".
+      asked: start && e.wantedStart && start.getTime() !== e.wantedStart.getTime() ? e.wantedStart : null,
       artistName: e.offeredAppointment?.staff?.name ?? e.preferredStaff?.name ?? null,
     };
   }

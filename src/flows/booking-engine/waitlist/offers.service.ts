@@ -6,6 +6,7 @@ import type { MachineActor } from '../../../platform/machines/machine.rules.js';
 import type { Tx } from '../../../platform/prisma/prisma.service.js';
 import { type EngineStep, isWaitlistNotice } from '../booking-engine.rules.js';
 import { CustomerTeller } from '../reply/teller.service.js';
+import { TimerScheduler } from '../timers/scheduler.service.js';
 
 /** A slot with no length on record is offered as two hours, as the engine books one. */
 const DEFAULT_MINUTES = 120;
@@ -20,6 +21,7 @@ export class WaitlistOffers {
   constructor(
     private readonly waitlists: WaitlistService,
     private readonly teller: CustomerTeller,
+    private readonly timers: TimerScheduler,
   ) {}
 
   /** A request with a waitlist entry beside it became an appointment: the entry now follows it (R35). */
@@ -52,6 +54,12 @@ export class WaitlistOffers {
 
   /** After commit: each offer, removal or expiry is told to that entry's own customer, never to whoever freed the slot. */
   async tellAfterCommit(steps: readonly EngineStep[]): Promise<void> {
-    for (const step of steps.filter(isWaitlistNotice)) await this.teller.tellWaitlist(step);
+    for (const step of steps.filter(isWaitlistNotice)) {
+      const reached = await this.teller.tellWaitlist(step);
+      // B-34: an offer the customer never got (no template outside the 24 hours, bot off) does not hold the slot
+      // for them: it lapses now and passes to the next in line.
+      if (!reached && step.effects.includes('send_offer'))
+        await this.timers.set({ entity: 'waitlist', id: step.id, event: 'offer_timer_due', state: 'offered', at: new Date() });
+    }
   }
 }

@@ -110,7 +110,7 @@ export class WaitlistService {
     return db.waitlistEntry.findMany({
       where: { status: { in: [...ACTIVE] } },
       orderBy: { createdAt: 'asc' },
-      select: { id: true, createdAt: true, preferredStaffId: true },
+      select: { id: true, createdAt: true, preferredStaffId: true, wantedStart: true, window: true },
     });
   }
 

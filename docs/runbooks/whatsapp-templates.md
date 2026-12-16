@@ -13,10 +13,15 @@ Outside WhatsApp's 24-hour window only a template that Meta approved reaches the
 | `booking_nudge` | a customer went quiet in the middle of booking | name | submitted 2026-12-14, PENDING (id 1682064777293539) |
 | `review_request` | the end of a project, with the Google review link | name, review link | submitted 2026-12-14, PENDING (id 1194494200196104); text written for dev, not copied from production |
 | `healing_check_next_session` | the end of the healing period in a multi-session project | name | submitted 2026-12-14, PENDING (id 1934164464628797); text written for dev, not copied from production |
+| `waitlist_offer` | a freed slot offered from the waitlist (B-34) | name, day and date, time | draft 2026-12-16, waits for Roee's OK, not submitted |
+| `waitlist_removed` | two offers lapsed with no answer | name | draft 2026-12-16, waits for Roee's OK, not submitted |
+| `waitlist_expired` | the wait ended with no slot | name | draft 2026-12-16, waits for Roee's OK, not submitted |
 
 The dev account (WABA 3586407461540128) had only Meta's sample templates. On 2026-12-14 all seven templates of this table were submitted to it, and all are pending.
 
-The four older templates (the two reminders, the review request and the next-session check) already exist in the production account with their own approved text, which is not stored in this repo. The texts in `whatsapp-templates.json` for those four were written fresh for the dev account from their parameters; they follow the same parameter order the code sends (`ENGINE_TEMPLATES`). Before submitting this file to production, keep production's existing approved text for those four (do not resubmit them), and submit only the three new ones.
+The four older templates (the two reminders, the review request and the next-session check) already exist in the production account with their own approved text, which is not stored in this repo. The texts in `whatsapp-templates.json` for those four were written fresh for the dev account from their parameters; they follow the same parameter order the code sends (`ENGINE_TEMPLATES`). Until the three waitlist templates are approved, an offer that cannot reach the customer outside the 24 hours lapses at once and passes to the next in line (it does not hold the slot), and staff are told.
+
+Before submitting this file to production, keep production's existing approved text for those four (do not resubmit them), and submit only the three new ones.
 
 **Style.** Every template opens with "היי {{1}} ✨" and ends with 🖤. 📍 is used only on the address line ("שוהם מרקט, קומה מינוס אחת") of the two appointment reminders. No other emoji.
 

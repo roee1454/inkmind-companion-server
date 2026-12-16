@@ -6,7 +6,7 @@ import {
 } from '../../../domain/booking-requests/booking-requests.rules.js';
 import type { BookingRequestMachineFacts } from '../../../domain/booking-requests/machine/machine.rules.js';
 import { slotVars } from '../reply/text.rules.js';
-import { readSlotWords } from '../slots/slot.rules.js';
+import { partHours, readSlotWords } from '../slots/slot.rules.js';
 import type { RequestData } from './turn.rules.js';
 import { DEFAULT_SLOT_MINUTES } from '../booking-engine.rules.js';
 
@@ -64,6 +64,12 @@ export function wantedStart(slotText: string | null, askedFor: string | null, pr
   const start = words?.kind === 'exact' ? words.start : null;
   if (start && !sameDay(start, now) && start > now) return start.toISOString();
   return askedFor;
+}
+
+/** B-70: the hours the customer said with the waitlist ask ("ברביעי בערב"), kept as the entry's window. */
+export function wantedHours(slotText: string | null, anchor: Date | null, now: Date): { from: number; to: number } | undefined {
+  const words = slotText ? readSlotWords(slotText, now, anchor) : null;
+  return words?.kind === 'day' ? partHours(words.timeOfDay, words.fromHour) : undefined;
 }
 
 /** "רביעי 23.12" for a YYYY-MM-DD day. */

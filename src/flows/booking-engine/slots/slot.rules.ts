@@ -115,6 +115,14 @@ const PART_OF_DAY: Record<TimeOfDay, [number, number]> = {
   night: [22, 24],
 };
 
+/** The hours of the day the customer said ("בערב" 18 to 22, "אחרי חמש" 17 to the end), or none. */
+export function partHours(part: TimeOfDay | undefined, fromHour?: number): { from: number; to: number } | undefined {
+  if (fromHour !== undefined) return { from: fromHour, to: 24 };
+  if (!part) return undefined;
+  const [from, to] = PART_OF_DAY[part];
+  return { from, to };
+}
+
 /**
  * Free slots for a day with a part named ("בצהריים"): the ones in that part, and when fewer than three, the
  * closest others to make three; no part named keeps them all.

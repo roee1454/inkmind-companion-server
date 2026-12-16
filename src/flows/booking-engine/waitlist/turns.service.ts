@@ -33,7 +33,7 @@ export class WaitlistTurns {
   async join(
     tx: Tx,
     steps: EngineStep[],
-    input: { customerId: string; start: Date; appointmentId: string | null; openRequestId: string | null; now: Date },
+    input: { customerId: string; start: Date; appointmentId: string | null; openRequestId: string | null; now: Date; hours?: { from: number; to: number } },
   ): Promise<void> {
     const appointment = input.appointmentId ? await tx.appointment.findUnique({ where: { id: input.appointmentId } }) : null;
     const request = input.openRequestId ? await tx.bookingRequest.findUnique({ where: { id: input.openRequestId } }) : null;
@@ -42,7 +42,7 @@ export class WaitlistTurns {
       ? await this.waitlists.join(tx, { customerId: input.customerId, preferredStaffId: appointment.staffId, currentAppointmentId: appointment.id, wantedStart: input.start })
       : keepsRequest
         ? await this.waitlists.join(tx, { customerId: input.customerId, preferredStaffId: request.staffId, wantedStart: input.start })
-        : await this.waitlists.join(tx, { customerId: input.customerId, preferredStaffId: request?.staffId ?? null, wantedStart: input.start, window: windowAround(input.start) });
+        : await this.waitlists.join(tx, { customerId: input.customerId, preferredStaffId: request?.staffId ?? null, wantedStart: input.start, window: windowAround(input.start, input.hours) });
     if (!appointment && request && !keepsRequest) await this.engine.bookingRequest(tx, steps, request.id, 'cancelled', TIMER_FACTS, 'customer');
     steps.push({ entity: 'waitlist', id: entry.id, event: 'created', from: 'waiting', to: 'waiting', effects: [] });
   }
