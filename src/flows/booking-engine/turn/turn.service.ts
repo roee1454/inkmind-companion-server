@@ -106,7 +106,14 @@ export class TurnService {
     const stored = readBotQuestion(conversation.botQuestion);
     // A question about a request that is no longer the open one (closed, or reset by staff) is not answered against.
     const stale = stored?.target?.entity === 'booking_request' && stored.kind !== 'resume_request' && stored.target.id !== openRequest?.id;
-    const question = stale ? null : stored;
+    let question = stale ? null : stored;
+    // The times on offer were free when offered; the calendar may have changed since (a taken slot freed, a block removed).
+    let wantedFree = false;
+    if (question?.kind === 'choose_slot') {
+      const fresh = await this.pick.refreshOffer(question, openRequest?.id ?? null, { artists, customerId: conversation.customerId, now });
+      question = { ...question, options: fresh.options };
+      wantedFree = fresh.wantedFree;
+    }
     // B-68: a payment photo while a request is also open still belongs to the held appointment's deposit.
     const depositOf = focus?.entity === 'appointment' ? focus.id : appointments.find((a) => a.state === 'held')?.id;
     const deposit = depositOf
@@ -145,7 +152,7 @@ export class TurnService {
         );
     const wanted = reading?.intent === 'waitlist' ? wantedStart(reading.slotText, question?.wanted ?? null, openRequest?.proposedStart ?? null, now) : null;
     const lastDecision = lastTurn?.decision as { do?: string; reply?: string } | null;
-    const decision = decideTurn({
+    const decided = decideTurn({
       focus,
       appointments,
       question,
@@ -169,6 +176,9 @@ export class TurnService {
       textArtist: artistInText(artists, input.text),
       participants: await this.reads.openParticipants(conversation.customerId),
     });
+    // The time they asked for first is free now and this message moved nothing: it is offered again, checked, instead of the old list.
+    const decision: TurnDecision =
+      wantedFree && decided.do === 'reply' && openRequest && question?.wanted ? { do: 'check_slot', id: openRequest.id, text: null, start: question.wanted } : decided;
 
     const ctx: Ctx = {
       conversationId: input.conversationId,

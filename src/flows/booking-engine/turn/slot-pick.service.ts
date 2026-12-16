@@ -47,6 +47,24 @@ export class SlotPick {
     return last?.event === 'staff_proposed_slot';
   }
 
+  /**
+   * The offer stands on the calendar of the moment it was made. Read again when the customer answers: the
+   * options that are no longer free are dropped, and `wantedFree` says the time they first asked for, which
+   * was taken, is free now (an event removed from the calendar, an appointment cancelled).
+   */
+  async refreshOffer(q: BotQuestion, requestId: string | null, ctx: { artists: { id: string }[]; customerId: string; now: Date }): Promise<{ options: BotQuestion['options']; wantedFree: boolean }> {
+    if (q.kind !== 'choose_slot' || !requestId) return { options: q.options, wantedFree: false };
+    const request = await this.prisma.bookingRequest.findUnique({ where: { id: requestId } });
+    const staffIds = request?.staffId ? [request.staffId] : request?.anyArtist ? ctx.artists.map((a) => a.id) : [];
+    if (!request || !staffIds.length) return { options: q.options, wantedFree: false };
+    const base = { durationMinutes: slotMinutes(request.estimate), requestId, customerId: ctx.customerId, now: ctx.now };
+    const isFree = async (start: Date) => (await this.slots.checkAmong(staffIds, { ...base, start })).check === 'ok';
+    const options: BotQuestion['options'] = [];
+    for (const o of q.options) if (await isFree(new Date(o.value))) options.push(o);
+    const wantedFree = q.wanted ? await isFree(new Date(q.wanted)) : false;
+    return { options, wantedFree };
+  }
+
   async beforeRun(decision: TurnDecision, openRequestId: string | null, ctx: SlotCtx): Promise<CheckedSlot | null> {
     if (decision.do === 'waitlist_event' && decision.event === 'accepted') return this.waitlistTurns.checkOffer(decision.id, ctx.customerId, ctx.now);
     const id = decision.do === 'check_slot' || decision.do === 'request_event' ? decision.id : openRequestId;
