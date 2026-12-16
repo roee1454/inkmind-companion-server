@@ -32,6 +32,14 @@ export function pendingCustomerText(
 
 const MEDIA_TYPES = new Set(['image', 'document', 'video']);
 
+/**
+ * What the bot reads as a message's text: a voice note's transcript, since its body is empty (BC-070); the body for
+ * everything else. Null for a voice note not yet heard.
+ */
+export function readableBody(m: { type: string; body: string | null; transcript: string | null }): string | null {
+  return m.type === 'audio' ? m.transcript : m.body;
+}
+
 export type Delivery = 'send' | 'draft' | 'none';
 
 /** Who answers: only a conversation the bot controls gets a reply, sent at level free and drafted for staff at supervised. */

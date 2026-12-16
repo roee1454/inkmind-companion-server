@@ -17,7 +17,9 @@ export class FakeWhatsAppGateway {
     components?: unknown;
   }[] = [];
   uploads = 0;
-  sentMedia: { to: string; type: string; mediaId?: string; caption?: string; filename?: string }[] = [];
+  /** What each upload was called and its type, in order. */
+  uploaded: { mimeType: string; filename?: string }[] = [];
+  sentMedia: { to: string; type: string; mediaId?: string; caption?: string; filename?: string; voice?: boolean }[] = [];
   templates: unknown[] = [];
   private counter = 0;
 
@@ -44,8 +46,12 @@ export class FakeWhatsAppGateway {
         this.sentTemplates.push(params);
         return { wamid: `wamid.TPL${++this.counter}` };
       },
-      uploadMedia: async () => ({ mediaId: `UP${++this.uploads}` }),
-      sendMedia: async (params: { to: string; type: string; mediaId?: string; caption?: string; filename?: string }) => {
+      uploadMedia: async (_file: Blob, mimeType: string, filename?: string) => {
+        if (this.failSendWith) throw this.failSendWith;
+        this.uploaded.push({ mimeType, filename });
+        return { mediaId: `UP${++this.uploads}` };
+      },
+      sendMedia: async (params: { to: string; type: string; mediaId?: string; caption?: string; filename?: string; voice?: boolean }) => {
         if (this.failSendWith) throw this.failSendWith;
         this.sentMedia.push(params);
         return { wamid: `wamid.MEDIA${++this.counter}` };
@@ -77,8 +83,8 @@ export class FakeWhatsAppGateway {
     this.failSendWith = null;
     this.sentTemplates = [];
     this.uploads = 0;
+    this.uploaded = [];
     this.sentMedia = [];
     this.templates = [];
   }
 }
-
