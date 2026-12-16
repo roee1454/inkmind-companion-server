@@ -1,7 +1,13 @@
 name: ci
 on:
   push:
+    branches: [main, dev]
   pull_request:
+
+# A newer push to the same branch or PR supersedes the older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   server:
@@ -40,8 +46,9 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Voice notes are encoded with ffmpeg (BC-070); the image installs it, the runner may not have it.
-      - run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      # Voice notes are encoded with ffmpeg (BC-070). A cached static build instead of apt-get, which
+      # once took 20 minutes on a slow mirror.
+      - uses: FedericoCarboni/setup-ffmpeg@v3
       # Variables come from the example file; CI needs shape, not secrets.
       - run: cp .env.example .env && sed -i '/=$/d' .env && echo "ENCRYPTION_KEY=$(openssl rand -base64 32)" >> .env
       - run: pnpm prisma validate
