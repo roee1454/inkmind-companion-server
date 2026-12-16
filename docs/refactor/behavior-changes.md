@@ -29,6 +29,9 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-029 | Bot rework stages 2b to 4: FAQ in the cached prompt, deterministic rails, group bookings, a cheap model router | bot behavior, `collect_tattoo_info` input | approved |
 | BC-030 | The simulated customers as MCP tools (dev only) | MCP tools | approved |
 | BC-055 | New interpreter and phraser prompts with full context, value-based guard, bug fixes from the 2026-12-15 test round, and the old bot deleted | new engine, webhook, lifecycle, health-declaration webhook, settings, `openapi.json` (two routes trimmed) | approved |
+| BC-056 | The remaining test-round bugs; old state machine, old staff routes, `botEngine` and AI settings deleted | engine, conversations, staff-actions, settings, schema, `openapi.json` | approved |
+| BC-057 | Staff pause the bot until a time and block a customer (B-60) | conversations, staff-actions, timers, `openapi.json` | approved |
+| BC-058 | Fixed bot hours 09:00-21:00 by default (B-87) | settings schema and migration | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
 | BC-052 | Live test, several artists: another artist while confirming or waiting for staff, "the earliest you have", artist names spelled another way | new engine, booking request machine | approved |
@@ -605,6 +608,18 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-058: Fixed bot hours by default (B-87)
+
+**Problem.** A new studio's bot answered around the clock (`botScheduleMode` `always_on`, `botActiveHours` null), so customers got answers and timer messages at night unless staff set hours first.
+
+**Changed.**
+- `Settings.botScheduleMode` defaults to `custom_hours` and `botActiveHours` is `NOT NULL` with 09:00-21:00 every day. Staff still change both in "בוט לקוחות", and `always_on` stays a choice.
+- The migration moves a studio that never set hours (`always_on` with no windows) to those hours; one that chose hours keeps them.
+
+**Touches.** `prisma/schema/studio.prisma`, migration `bot_hours_default`, `domain/settings/bot/bot-hours.rules.ts`, `domain/settings/customer-bot/customer-bot.service.ts` (no null fallbacks). No route or DTO change.
+
+**Status:** approved (Roee, 2026-12-16: "לקבוע שעות קבועות שהן הגדרה בסטודיו, באופן דיפולט 9:00-21:00").
 
 ## BC-057: Staff pause the bot until a time, and block a customer (B-60)
 
