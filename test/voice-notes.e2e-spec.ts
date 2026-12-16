@@ -119,6 +119,13 @@ describe('Voice notes (BC-070, e2e)', () => {
       expect(after.control).toBe('staff');
     });
 
+    it('still sends the recording, as audio, when WhatsApp refuses the voice flag', async () => {
+      const conversation = await open();
+      t.whatsapp.refuseVoiceWith = new WhatsAppApiError('(#100) Unexpected key "voice" on param "audio"', 100, null, 400);
+      await sendVoice(conversation.id, recording()).expect(201);
+      expect(t.whatsapp.sentMedia).toEqual([expect.objectContaining({ type: 'audio', voice: false })]);
+    });
+
     it('sends once for a repeated client id', async () => {
       const conversation = await open();
       const clientId = randomUUID();
