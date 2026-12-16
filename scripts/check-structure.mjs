@@ -38,6 +38,7 @@ const OWNERS = {
   StateTransition: 'platform/history',
   OutboxEvent: 'platform/outbox',
   DeletionLog: 'platform/history',
+  ChangeLog: 'platform/live',
 };
 
 // Rule 12. A new suffix is an edit to the rulebook first. Checked in domain/ and flows/ (the modules); platform/ and
@@ -57,6 +58,7 @@ const ROLE_SUFFIXES = [
   'guard',
   'decorator',
   'loader',
+  'gateway',
 ];
 
 // Rule 13: abstractions with two real implementations today. Reviewed by the owner.

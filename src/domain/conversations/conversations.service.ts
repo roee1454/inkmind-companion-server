@@ -265,9 +265,16 @@ export class ConversationsService {
   }
 
   /** The inbox, newest message first; conversations that never had a message come last. */
-  async list(): Promise<ConversationDto[]> {
+  list(): Promise<ConversationDto[]> {
+    return this.summaries();
+  }
+
+  /** Inbox rows of the given conversations (all of them when `ids` is omitted), as `list` gives them. */
+  async summaries(ids?: string[]): Promise<ConversationDto[]> {
+    const only = ids ? { id: { in: ids } } : {};
     const [rows, unseen] = await Promise.all([
       this.prisma.conversation.findMany({
+        where: only,
         orderBy: [
           { lastMessageAt: { sort: 'desc', nulls: 'last' } },
           { id: 'desc' },
@@ -278,7 +285,11 @@ export class ConversationsService {
       }),
       this.prisma.message.groupBy({
         by: ['conversationId'],
-        where: { seen: false, direction: 'inbound' },
+        where: {
+          seen: false,
+          direction: 'inbound',
+          ...(ids ? { conversationId: { in: ids } } : {}),
+        },
         _count: { _all: true },
       }),
     ]);
@@ -289,7 +300,11 @@ export class ConversationsService {
     const drafts = new Set(
       (
         await this.prisma.botTurn.findMany({
-          where: { outcome: null, replyText: { not: null } },
+          where: {
+            outcome: null,
+            replyText: { not: null },
+            ...(ids ? { conversationId: { in: ids } } : {}),
+          },
           distinct: ['conversationId'],
           select: { conversationId: true },
         })

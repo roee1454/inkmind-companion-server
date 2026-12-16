@@ -35,6 +35,7 @@ import { TimeBlocksModule } from './domain/time-blocks/time-blocks.module.js';
 import { DevToolsModule } from './flows/dev-tools/dev-tools.module.js';
 import { McpModule } from './flows/mcp/mcp.module.js';
 import { WellKnownModule } from './platform/well-known/well-known.module.js';
+import { LiveSyncModule } from './flows/live-sync/live-sync.module.js';
 
 @Module({
   imports: [
@@ -69,6 +70,7 @@ import { WellKnownModule } from './platform/well-known/well-known.module.js';
     EventsApiModule,
     TimeBlocksModule,
     WellKnownModule,
+    LiveSyncModule,
     McpModule,
     DevToolsModule,
   ],

@@ -58,3 +58,20 @@ model WhatsappErrorLog {
   @@index([createdAt])
   @@map("whatsapp_error_log")
 }
+
+/// Every write to a table the apps show, recorded by a database trigger in the same transaction, so a row
+/// exists only once its change committed (BC-066). The live stream reads it in commit order (txid, then seq)
+/// and a reconnecting app catches up from its cursor. Rows hold ids, never content: what is sent is the
+/// entity as it is now. Pruned after a week by platform/live; nothing else writes it.
+model ChangeLog {
+  seq      BigInt                @id @default(autoincrement())
+  txid     Unsupported("xid8")   @default(dbgenerated("pg_current_xact_id()"))
+  entity   String
+  entityId String
+  op       String
+  at       DateTime              @default(now()) @db.Timestamptz
+
+  @@index([txid, seq])
+  @@index([at])
+  @@map("change_log")
+}
