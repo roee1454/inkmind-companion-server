@@ -4,20 +4,20 @@ Outside WhatsApp's 24-hour window only a template that Meta approved reaches the
 
 `whatsapp-templates.json` holds every template the server sends, in the body format of the Graph API: `POST https://graph.facebook.com/v21.0/{WABA_ID}/message_templates`, one call per entry, with the account's system-user token. Each account (dev, production) needs its own submission, and approval takes from minutes to a day or two. The token and the WABA id are in the Dokploy environment of each project (`WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_BUSINESS_ACCOUNT_ID`); never write them here.
 
-| Template | Sent when | Parameters | Status (dev WABA, checked 2026-12-14) |
+| Template | Sent when | Parameters | Status (dev WABA, checked 2026-12-16) |
 |---|---|---|---|
-| `appointment_reminder_3d` | 3 days before a confirmed appointment | name, day and date, time, artist | submitted 2026-12-14, PENDING (id 1878100026538696); text written for dev, not copied from production |
-| `appointment_reminder_1d` | 1 day before | name, time, artist | submitted 2026-12-14, PENDING (id 2307708166797135); text written for dev, not copied from production |
-| `hold_reminder` | a held slot still misses the form or the deposit | name, day and date, time, hours left | submitted 2026-12-14, PENDING (id 1198613499532443) |
-| `hold_expired` | a held slot was released | name, day and date | submitted 2026-12-14, PENDING (id 1175533974968757) |
-| `booking_nudge` | a customer went quiet in the middle of booking | name | submitted 2026-12-14, PENDING (id 1682064777293539) |
-| `review_request` | the end of a project, with the Google review link | name, review link | submitted 2026-12-14, PENDING (id 1194494200196104); text written for dev, not copied from production |
-| `healing_check_next_session` | the end of the healing period in a multi-session project | name | submitted 2026-12-14, PENDING (id 1934164464628797); text written for dev, not copied from production |
-| `waitlist_offer` | a freed slot offered from the waitlist (B-34) | name, day and date, time | draft 2026-12-16, waits for Roee's OK, not submitted |
-| `waitlist_removed` | two offers lapsed with no answer | name | draft 2026-12-16, waits for Roee's OK, not submitted |
-| `waitlist_expired` | the wait ended with no slot | name | draft 2026-12-16, waits for Roee's OK, not submitted |
+| `appointment_reminder_3d` | 3 days before a confirmed appointment | name, day and date, time, artist | submitted 2026-12-14, APPROVED (id 1878100026538696); text written for dev, not copied from production |
+| `appointment_reminder_1d` | 1 day before | name, time, artist | submitted 2026-12-14, APPROVED (id 2307708166797135); text written for dev, not copied from production |
+| `hold_reminder` | a held slot still misses the form or the deposit | name, day and date, time, hours left | submitted 2026-12-14, APPROVED (id 1198613499532443) |
+| `hold_expired` | a held slot was released | name, day and date | submitted 2026-12-14, APPROVED (id 1175533974968757) |
+| `booking_nudge` | a customer went quiet in the middle of booking | name | submitted 2026-12-14, APPROVED (id 1682064777293539) |
+| `review_request` | the end of a project, with the Google review link | name, review link | submitted 2026-12-14, APPROVED (id 1194494200196104); text written for dev, not copied from production |
+| `healing_check_next_session` | the end of the healing period in a multi-session project | name | submitted 2026-12-14, APPROVED (id 1934164464628797); text written for dev, not copied from production |
+| `waitlist_offer` | a freed slot offered from the waitlist (B-34) | name, day and date, time | submitted 2026-12-16 (Roee's OK), PENDING (id 2164319097778792) |
+| `waitlist_removed` | two offers lapsed with no answer | name | submitted 2026-12-16 (Roee's OK), PENDING (id 2459532798154249) |
+| `waitlist_expired` | the wait ended with no slot | name | submitted 2026-12-16 (Roee's OK), PENDING (id 1502282835191472) |
 
-The dev account (WABA 3586407461540128) had only Meta's sample templates. On 2026-12-14 all seven templates of this table were submitted to it, and all are pending.
+The dev account (WABA 3586407461540128) had only Meta's sample templates. On 2026-12-14 the first seven templates of this table were submitted to it, and all seven were approved by 2026-12-16. The three waitlist templates were submitted on 2026-12-16 and are pending.
 
 The four older templates (the two reminders, the review request and the next-session check) already exist in the production account with their own approved text, which is not stored in this repo. The texts in `whatsapp-templates.json` for those four were written fresh for the dev account from their parameters; they follow the same parameter order the code sends (`ENGINE_TEMPLATES`). Until the three waitlist templates are approved, an offer that cannot reach the customer outside the 24 hours lapses at once and passes to the next in line (it does not hold the slot), and staff are told.
 
