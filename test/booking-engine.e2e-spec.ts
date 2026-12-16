@@ -29,7 +29,7 @@ describe('Booking engine (e2e)', () => {
   beforeEach(async () => {
     await resetDatabase(t);
     owner = await bootstrapOwner(t);
-    await t.app.get(SettingsService).update({ studioName: 'Inkmind' });
+    await t.app.get(SettingsService).update({ studioName: 'Inkmind', botScheduleMode: 'always_on' });
   });
   afterAll(() => t.close());
 

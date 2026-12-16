@@ -37,7 +37,7 @@ describe('Booking engine inbound (e2e)', () => {
     await resetDatabase(t);
     t.models.reset();
     owner = await bootstrapOwner(t);
-    await t.app.get(SettingsService).update({ botLevel: 'free' });
+    await t.app.get(SettingsService).update({ botLevel: 'free', botScheduleMode: 'always_on' });
     await t.prisma.staff.update({ where: { id: owner.staff.id }, data: { workHours: openAllWeek() } });
   });
   afterAll(() => t.close());
