@@ -18,7 +18,8 @@ export class StaffNotifier {
   async afterCommit(steps: readonly EngineStep[]): Promise<void> {
     for (const { notice, step } of staffNoticesFor(steps)) {
       try {
-        const link = notice.link === 'cards' ? '/bot-cards' : await this.conversationOf(step).then((id) => (id ? conversationLink(id) : undefined));
+        const conversationId = notice.link === 'cards' ? null : await this.conversationOf(step);
+        const link = conversationId ? conversationLink(conversationId) : notice.link === 'conversation' ? undefined : '/bot-cards';
         await this.notifications.create({ title: notice.title, message: notice.message, type: notice.type, ...(link ? { link } : {}) });
       } catch (error) {
         // A notice never fails the move that caused it.

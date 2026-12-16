@@ -8116,6 +8116,10 @@
                 "customerId": {
                   "type": "string"
                 },
+                "conversationId": {
+                  "type": "string",
+                  "nullable": true
+                },
                 "customerName": {
                   "type": "string",
                   "nullable": true
@@ -8230,6 +8234,7 @@
                 "kind",
                 "entityId",
                 "customerId",
+                "conversationId",
                 "customerName",
                 "since",
                 "actions",

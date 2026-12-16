@@ -32,6 +32,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-056 | The remaining test-round bugs; old state machine, old staff routes, `botEngine` and AI settings deleted | engine, conversations, staff-actions, settings, schema, `openapi.json` | approved |
 | BC-057 | Staff pause the bot until a time and block a customer (B-60) | conversations, staff-actions, timers, `openapi.json` | approved |
 | BC-058 | Fixed bot hours 09:00-21:00 by default (B-87) | settings schema and migration | approved |
+| BC-059 | Details said with the artist are kept; a decision card carries its conversation and its notice opens it (B-27) | engine turn rules, bot cards, `openapi.json` | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
 | BC-052 | Live test, several artists: another artist while confirming or waiting for staff, "the earliest you have", artist names spelled another way | new engine, booking request machine | approved |
@@ -608,6 +609,19 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-059: Details said with the artist are kept; a decision card lives in its conversation (B-27)
+
+**Problem.** B-27 (T-108): "מאיה. גל קטן על הקרסול, 5 ס\"מ" answered the artist question, and only the artist was taken (`turn.rules.ts`, the `choose_artist` answer and `choosing_artist`): the details were dropped, the request stayed at collecting the details, no estimate card opened, and the bot still said it had everything. Roee also pointed out that the decision cards and the conversation were not connected: a card was only on `/bot-cards` and its notice opened that list, while the conversation showed nothing of it.
+
+**Changed.**
+- An artist choice carries what was said with it: the details, a big piece and the day words. Complete details go straight to the artist's estimate.
+- `BotCardDto.conversationId`: the customer's conversation (null without one). The card is still the request, deposit or health form itself, so the list and the conversation show and decide the same record.
+- A notice about a card (new, more details, reminder) links to the customer's conversation, and to `/bot-cards` only when there is none.
+
+**Touches.** `flows/booking-engine/turn/turn.rules.ts`, `flows/booking-engine/staff` (cards dto and service, notify rules, notifier), `openapi.json`, acceptance B-27 and the cards e2e test. The app shows a conversation's open cards in the thread in the same change.
+
+**Status:** approved (Roee, 2026-12-16: cards and decisions in the thread should be the same records).
 
 ## BC-058: Fixed bot hours by default (B-87)
 

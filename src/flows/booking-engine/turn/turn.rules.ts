@@ -186,6 +186,15 @@ function dataOf(r: Interpretation): RequestData {
   };
 }
 
+/**
+ * B-27: what the customer said with the artist's name ("מאיה. גל קטן על הקרסול, 5 ס\"מ") goes with the choice:
+ * the details, a big piece and the day. Without it the details were dropped and asked for again.
+ */
+function alongArtist(r: Interpretation): Omit<RequestData, 'kind'> {
+  const { kind: _kind, ...rest } = dataOf(r);
+  return rest;
+}
+
 /** An artist named before the bot asked for one (in the first message, with the kind) is taken, not asked again. */
 function withArtist(data: RequestData, r: Interpretation, artists: TurnInput['artists']): RequestData {
   if (!r.artist) return data;
@@ -300,10 +309,10 @@ function answerTo(input: TurnInput, q: BotQuestion): TurnDecision {
         : { do: 'reply', reply: 'ask_again' };
     case 'choose_artist':
       // R12: one artist offered: yes takes him, no goes to staff.
-      if (!value && q.options.length === 1 && saidYes(input)) return { do: 'request_event', id, event: 'artist_chosen', data: { artistId: q.options[0]!.value } };
+      if (!value && q.options.length === 1 && saidYes(input)) return { do: 'request_event', id, event: 'artist_chosen', data: { ...alongArtist(input.reading), artistId: q.options[0]!.value } };
       if (!value && q.options.length === 1 && saidNo(input)) return { do: 'handoff', reason: 'unclear' };
-      if (value === ANY_ARTIST) return { do: 'request_event', id, event: 'artist_chosen', data: { anyArtist: true } };
-      return value ? { do: 'request_event', id, event: 'artist_chosen', data: { artistId: value } } : { do: 'reply', reply: 'ask_again' };
+      if (value === ANY_ARTIST) return { do: 'request_event', id, event: 'artist_chosen', data: { ...alongArtist(input.reading), anyArtist: true } };
+      return value ? { do: 'request_event', id, event: 'artist_chosen', data: { ...alongArtist(input.reading), artistId: value } } : { do: 'reply', reply: 'ask_again' };
     case 'choose_slot':
       return value ? { do: 'check_slot', id, text: null, start: value } : { do: 'reply', reply: 'ask_again' };
     case 'choose_target': {
@@ -355,7 +364,7 @@ function answerTo(input: TurnInput, q: BotQuestion): TurnDecision {
 function forRequest(input: TurnInput, id: string, state: BookingRequestMachineState): TurnDecision {
   const r = input.reading;
   const data = dataOf(r);
-  const keep = data.slotText ? { slotText: data.slotText } : {};
+  const keep = alongArtist(r);
   const ev = (event: BookingRequestMachineEvent, d: RequestData = {}, slotText?: string): TurnDecision => ({
     do: 'request_event',
     id,

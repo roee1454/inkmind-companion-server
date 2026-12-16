@@ -33,7 +33,8 @@ describe('Booking engine cards (e2e)', () => {
   it('an estimate card: listed, decided, and the range said to the customer', async () => {
     const r = await request({ state: 'awaiting_estimate' });
     const { body } = await t.http().get('/v1/bot-cards').set(bearer(owner)).expect(200);
-    expect(body.cards).toMatchObject([{ kind: 'estimate', entityId: r.id, customerName: 'דנה', details: { placement: 'אמה' } }]);
+    // B-27: the card names the customer's conversation, where the app shows it beside the messages.
+    expect(body.cards).toMatchObject([{ kind: 'estimate', entityId: r.id, customerName: 'דנה', conversationId: r.conversationId, details: { placement: 'אמה' } }]);
 
     t.models.phrasings.push('מתי נוח לך?');
     await decide('estimate', r.id, { action: 'estimate', estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180 } }, 204);

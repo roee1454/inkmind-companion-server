@@ -229,6 +229,20 @@ describe('Acceptance: general and booking request (e2e)', () => {
       expect(await t.prisma.bookingRequest.count()).toBe(0);
     });
 
+    it('B-27: details said with the artist\'s name go with the choice, and the request reaches the artist', async () => {
+      await addArtist(t, 'מאיה לוי');
+      const c = await customer(t, 'רוני');
+      await c.says('אני והחברה שלי רוצות קעקוע תואם', { intent: 'book', kind: 'session' }, { phrased: 'איזה מקעקע?' });
+      expect((await c.request())!.state).toBe('choosing_artist');
+      await c.says('מאיה. גל קטן על הקרסול, בערך 5 ס"מ שחור', { intent: 'choose_artist', artist: 'מאיה', description: 'גל קטן שחור', placement: 'קרסול', size: 5 });
+      const request = (await c.request())!;
+      expect(request.state).toBe('awaiting_estimate');
+      expect(request.details).toMatchObject({ description: 'גל קטן שחור', placement: 'קרסול', size: 5 });
+      // The new card's notice opens the customer's conversation, where the app shows the card.
+      const notice = await t.prisma.notification.findFirstOrThrow({ where: { title: 'בקשה להערכת מחיר' } });
+      expect(notice.link).toContain(c.conversation.id);
+    });
+
     it('R2: "want a tattoo, how much" opens a request at choosing the kind', async () => {
       const c = await customer(t);
       await c.says('אהלן רוצה קעקוע כמה עולה', { intent: 'book', question: 'מחיר' });

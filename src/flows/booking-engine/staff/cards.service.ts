@@ -50,7 +50,7 @@ export class BotCardsService {
         orderBy: { updatedAt: 'asc' },
       }),
     ]);
-    const cards: BotCardDto[] = [
+    const cards: Omit<BotCardDto, 'conversationId'>[] = [
       ...requests.map((r) => {
         const kind: CardKind = r.state === 'awaiting_estimate' ? 'estimate' : 'approval';
         return {
@@ -115,7 +115,12 @@ export class BotCardsService {
         flagged: null,
       })),
     ];
-    return { cards };
+    const conversations = await this.prisma.conversation.findMany({
+      where: { customerId: { in: [...new Set(cards.map((c) => c.customerId))] } },
+      select: { id: true, customerId: true },
+    });
+    const conversationOf = new Map(conversations.map((c) => [c.customerId, c.id]));
+    return { cards: cards.map((c) => ({ ...c, conversationId: conversationOf.get(c.customerId) ?? null })) };
   }
 
   /** Runs a staff decision; refuses an action the card does not take or a card that is no longer open (409). */
