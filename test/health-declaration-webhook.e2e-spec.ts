@@ -1,4 +1,3 @@
-import { WhatsAppApiError } from '../src/integrations/whatsapp/whatsapp.client.js';
 import { SettingsService } from '../src/domain/settings/settings.service.js';
 import type { ConversationState } from '../src/generated/prisma/enums.js';
 import {

@@ -5,7 +5,9 @@ import { bookingEstimateSchema } from '../../../domain/booking-requests/booking-
 import { BookingRequestsService } from '../../../domain/booking-requests/booking-requests.service.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
-import { fromYmd, toYmd } from '../../../platform/common/time/date-utils.js';
+import { ClosuresService } from '../../../domain/closures/closures.service.js';
+import { parseWorkHours } from '../../../domain/staff/staff.rules.js';
+import { addDays, fromYmd, toYmd } from '../../../platform/common/time/date-utils.js';
 import { nearestAlternatives, overlaps, type SlotCheck, type SlotProblem, slotRuleProblem } from './slot.rules.js';
 
 export type { SlotCheck, SlotProblem } from './slot.rules.js';
@@ -22,7 +24,27 @@ export class SlotService {
     private readonly settings: SettingsService,
     private readonly prisma: PrismaService,
     private readonly waitlists: WaitlistService,
+    private readonly closures: ClosuresService,
   ) {}
+
+  /**
+   * Why a day the customer named has nothing free (B-38, B-40): today or past, past the booking horizon (with
+   * the last day that can be booked), the studio closed (with its reason), no artist working that weekday, or full.
+   */
+  async whyNoneOn(staffIds: string[], date: string, now: Date): Promise<DayProblem> {
+    const { bookingHorizonDays } = await this.settings.get();
+    const tomorrow = startOfTomorrow(now);
+    const horizon = addDays(tomorrow, bookingHorizonDays);
+    const lastDay = toYmd(addDays(horizon, -1));
+    const day = fromYmd(date);
+    if (day < tomorrow) return { reason: day < addDays(tomorrow, -1) ? 'past' : 'same_day', lastDay, note: null };
+    if (day >= horizon) return { reason: 'beyond_horizon', lastDay, note: null };
+    const closure = await this.closures.isClosedOn(date);
+    if (closure.closed) return { reason: 'closed', lastDay, note: closure.reason };
+    const staff = await this.prisma.staff.findMany({ where: { id: { in: staffIds } }, select: { workHours: true } });
+    const works = staff.some((s) => parseWorkHours(s.workHours).some((w) => w.dayOfWeek === day.getDay()));
+    return { reason: works ? 'full' : 'off_day', lastDay, note: null };
+  }
 
   /**
    * R8: the artist is away when a time block covers all of tomorrow and runs on for days; returns the day
@@ -46,6 +68,12 @@ export class SlotService {
     const now = input.now ?? new Date();
     const { bookingHorizonDays } = await this.settings.get();
     const rule = slotRuleProblem(input.start, now, bookingHorizonDays);
+    if (rule === 'beyond_horizon') {
+      // B-40: the last week that can be booked is offered, with its last day.
+      const last = addDays(startOfTomorrow(now), bookingHorizonDays - 1);
+      const alternatives = await this.alternatives({ ...input, start: addDays(last, -6) }, now);
+      return { check: 'invalid', problem: rule, alternatives, lastDay: `${last.getDate()}.${last.getMonth() + 1}.${last.getFullYear()}` };
+    }
     if (rule) return { check: 'invalid', problem: rule, alternatives: rule === 'same_day' ? await this.alternatives(input, now) : [] };
 
     const date = toYmd(input.start);
@@ -100,6 +128,8 @@ export class SlotService {
 
   private async freeStarts(input: { staffId: string; durationMinutes: number; requestId?: string; customerId?: string }, from: Date, days: number, now: Date): Promise<Date[]> {
     const tomorrow = startOfTomorrow(now);
+    // Nothing past the booking horizon is offered (B-40).
+    const horizon = addDays(tomorrow, (await this.settings.get()).bookingHorizonDays);
     const { availableDays } = await this.availability.availableSlots({
       staffId: input.staffId,
       fromDate: toYmd(from),
@@ -114,7 +144,7 @@ export class SlotService {
       }),
     );
     const open: Date[] = [];
-    for (const s of free) if (s >= tomorrow && !(await this.softHeld(input, s))) open.push(s);
+    for (const s of free) if (s >= tomorrow && s < horizon && !(await this.softHeld(input, s))) open.push(s);
     return open;
   }
 
@@ -133,6 +163,14 @@ export class SlotService {
     const offers = await this.waitlists.offeredBlocks(input.staffId, dayStart, dayEnd);
     return offers.some((o) => o.customerId !== input.customerId && overlaps(start, input.durationMinutes, o.start, o.durationMinutes ?? 120));
   }
+}
+
+export interface DayProblem {
+  reason: 'past' | 'same_day' | 'beyond_horizon' | 'closed' | 'off_day' | 'full';
+  /** The last day that can be booked, YYYY-MM-DD. */
+  lastDay: string;
+  /** The closure's reason ("ערב חג"), when the studio is closed. */
+  note: string | null;
 }
 
 function uniqueSorted(dates: Date[]): Date[] {

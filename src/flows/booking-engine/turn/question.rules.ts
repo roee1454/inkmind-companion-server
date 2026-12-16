@@ -1,5 +1,6 @@
 import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import type { EngineStep } from '../booking-engine.rules.js';
+import { dayMonth } from '../reply/text.rules.js';
 import { ANY_ARTIST, type TurnDecision } from './turn.rules.js';
 
 const HEBREW_DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
@@ -8,7 +9,7 @@ const HEBREW_DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמי
 export function slotLabel(start: Date): string {
   const hh = String(start.getHours()).padStart(2, '0');
   const mm = String(start.getMinutes()).padStart(2, '0');
-  return `יום ${HEBREW_DAYS[start.getDay()]} ${start.getDate()}.${start.getMonth() + 1} ב־${hh}:${mm}`;
+  return `יום ${HEBREW_DAYS[start.getDay()]} ${dayMonth(start)} ב־${hh}:${mm}`;
 }
 
 export const KIND_OPTIONS: BotQuestion['options'] = [

@@ -428,5 +428,5 @@ export interface TurnResult {
   faqAnswer: string | null;
   reading: Interpretation | null;
   /** The customer named a slot that could not be offered: not understood, or a day with nothing free (never silent). */
-  slotNote?: { kind: 'unclear' } | { kind: 'day_full'; day: string | null } | null;
+  slotNote?: { kind: 'unclear'; said?: string } | { kind: 'which_day' } | { kind: 'part_full'; day: string } | { kind: 'day_full'; day: string | null; why?: string; lastDay?: string; note?: string | null } | null;
 }

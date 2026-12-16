@@ -13,43 +13,32 @@ import { BookingEngineService } from '../booking-engine.service.js';
 import { interpreterContext } from '../interpret/context.rules.js';
 import { type ChatLine, type Interpretation, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
 import { InterpreterService } from '../interpret/interpreter.service.js';
-import { EARLIEST, earliestOptions, inWeekOf, nextDays, preferPartOfDay, readSlotWords, withSameHour } from '../slots/slot.rules.js';
 import { type SlotCheck, SlotService } from '../slots/slot.service.js';
 import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { WaitlistTurns } from '../waitlist/turns.service.js';
 import { questionAfter } from './question.rules.js';
 import { TurnReads } from './reads.service.js';
-import { dayLabel, isBigPiece, mergeDetails, requestFacts, slotMinutes, wantedStart } from './request.rules.js';
+import { isBigPiece, mergeDetails, requestFacts, wantedStart } from './request.rules.js';
+import { type CheckedSlot, SlotPick, type SlotCtx } from './slot-pick.service.js';
 import { decideTurn, HANDOFF_REASON, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
 import { artistInText, isForeign } from './words.rules.js';
 
 const LIVE = ['pending', 'confirmed'] as const;
-/** At most this many starts of a named day are offered as a numbered list. */
-const MAX_DAY_OPTIONS = 6;
 
 export type { TurnResult } from './turn.rules.js';
 
 /** Waitlist offers and endings are told to their own customer after commit (OffersService), never in this turn's reply (B-02). */
 const ownSteps = (steps: EngineStep[]) => steps.filter((s) => !isWaitlistNotice(s));
-type SlotNote = NonNullable<TurnResult['slotNote']>;
 
-/** A slot checked against the calendar; with any artist (R10), the artist free at that time. */
-type CheckedSlot = { start: Date; check: SlotCheck; staffId?: string };
-
-interface Ctx {
+interface Ctx extends SlotCtx {
   conversationId: string;
-  customerId: string;
   /** The held or confirmed appointment the turn is about, and the open request, for joining the waitlist. */
   appointmentId: string | null;
   openRequestId: string | null;
   artists: { id: string; name: string; portfolioUrl: string | null }[];
   staffApproval: boolean;
-  now: Date;
-  /** Filled while executing: slots offered as a numbered list, and the slot check. */
-  offered: Date[];
+  /** Filled while executing: the slot check. */
   slot: SlotCheck | null;
-  /** The customer named a slot that could not be offered: not understood, or a day with nothing free. */
-  slotNote: SlotNote | null;
 }
 
 /**
@@ -72,6 +61,7 @@ export class TurnService {
     private readonly waitlists: WaitlistService,
     private readonly waitlistTurns: WaitlistTurns,
     private readonly reads: TurnReads,
+    private readonly pick: SlotPick,
   ) {}
 
   async handle(input: {
@@ -177,12 +167,13 @@ export class TurnService {
       artists,
       staffApproval: settings.staffApprovalBeforeHold,
       now,
+      question,
       offered: [],
       slot: null,
       slotNote: null,
     };
     // The slot is checked before the transaction: the calendar reads go through their own client.
-    const preSlot = await this.slotBeforeRun(decision, openRequest?.id ?? null, ctx);
+    const preSlot = await this.pick.beforeRun(decision, openRequest?.id ?? null, ctx);
 
     const first = await this.engine.run(async (tx, steps) => {
       if (decision.do === 'proof' && deposit) await this.proof(tx, steps, deposit, mediaIds, now);
@@ -232,7 +223,7 @@ export class TurnService {
     const text = bookingRequestDetailsSchema.parse(row?.details ?? {}).slotText;
     if (!text) return null;
     const again: TurnDecision = { do: 'check_slot', id: asking.id, text, start: null };
-    const slot = await this.slotBeforeRun(again, asking.id, ctx);
+    const slot = await this.pick.beforeRun(again, asking.id, ctx);
     // Not understood or nothing free that day: the request just asks for a slot, as it would have.
     ctx.slotNote = null;
     if (!slot && !ctx.offered.length) return null;
@@ -251,53 +242,6 @@ export class TurnService {
       return next;
     });
     return { steps: more, next: result };
-  }
-
-  /** The time the request's slot is talked about from: its proposed slot, else the appointment it moves (B2). */
-  private async reference(request: { proposedStart: Date | null; replacesAppointmentId: string | null }): Promise<Date | null> {
-    const moved = request.proposedStart || !request.replacesAppointmentId ? null : await this.prisma.appointment.findUnique({ where: { id: request.replacesAppointmentId } });
-    return request.proposedStart ?? moved?.startTime ?? null;
-  }
-
-  /** Resolves the slot a decision names, and checks it against the calendar, outside the transaction. */
-  private async slotBeforeRun(decision: TurnDecision, openRequestId: string | null, ctx: Ctx) {
-    if (decision.do === 'waitlist_event' && decision.event === 'accepted') return this.waitlistTurns.checkOffer(decision.id, ctx.customerId, ctx.now);
-    const id = decision.do === 'check_slot' || decision.do === 'request_event' ? decision.id : openRequestId;
-    if (!id) return null;
-    const request = await this.prisma.bookingRequest.findUnique({ where: { id } });
-    // R10: no artist chosen: every active artist, and the slot takes the first one free.
-    const staffIds = request?.staffId ? [request.staffId] : request?.anyArtist ? ctx.artists.map((a) => a.id) : [];
-    if (!request || !staffIds.length) return null;
-    const minutes = slotMinutes(request.estimate);
-    const base = { durationMinutes: minutes, requestId: id, customerId: ctx.customerId, now: ctx.now };
-    const check = async (start: Date) => {
-      const { staffId, ...c } = await this.slots.checkAmong(staffIds, { ...base, start });
-      return { start, check: c, ...(staffId && !request.staffId ? { staffId } : {}) };
-    };
-
-    if (decision.do === 'request_event' && decision.event === 'slot_confirmed' && request.proposedStart) return check(request.proposedStart);
-
-    const said = decision.do === 'check_slot' ? decision.text : decision.do === 'request_event' ? (decision.slotText ?? null) : null;
-    const reference = said ? await this.reference(request) : null;
-    const text = said ? withSameHour(said, reference) : null;
-    const start = decision.do === 'check_slot' && decision.start ? new Date(decision.start) : null;
-    if (start) return check(start);
-    if (!text) return null;
-    if (EARLIEST.test(text)) {
-      ctx.offered = earliestOptions(await this.slots.freeOnDaysAmong(staffIds, { ...base, dates: nextDays(ctx.now) }));
-      ctx.slotNote = ctx.offered.length ? null : { kind: 'day_full', day: null };
-      return null;
-    }
-    const words = inWeekOf(readSlotWords(text, ctx.now), text, reference, ctx.now);
-    if (words.kind === 'exact') return check(words.start);
-    if (words.kind === 'day' || words.kind === 'choices') {
-      const free = await this.slots.freeOnDaysAmong(staffIds, { ...base, dates: words.kind === 'day' ? [words.date] : words.dates });
-      ctx.offered = preferPartOfDay(free, words.kind === 'day' ? words.timeOfDay : undefined)
-        .slice(0, MAX_DAY_OPTIONS)
-        .sort((a, b) => a.getTime() - b.getTime());
-      if (!ctx.offered.length) ctx.slotNote = { kind: 'day_full', day: words.kind === 'day' ? dayLabel(words.date) : null };
-    } else ctx.slotNote = { kind: 'unclear' };
-    return null;
   }
 
   /** Runs the decision; returns the id of the request it opened, if any. */

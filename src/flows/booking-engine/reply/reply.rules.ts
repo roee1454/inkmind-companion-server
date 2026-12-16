@@ -33,6 +33,8 @@ export type SayWhat =
   | 'slot_invalid'
   | 'slot_unclear'
   | 'day_full'
+  | 'part_full'
+  | 'ask_which_day'
   | 'checking_with_staff'
   | 'request_cancelled'
   | 'confirm_cancel'
@@ -103,7 +105,7 @@ export interface ReplyInput {
   /** The artist name the customer wrote that the studio does not have (B-54). */
   askedArtist?: string | null;
   /** The customer named a slot that could not be offered this turn. */
-  slotNote?: { kind: 'unclear' } | { kind: 'day_full'; day: string | null } | null;
+  slotNote?: { kind: 'unclear'; said?: string } | { kind: 'which_day' } | { kind: 'part_full'; day: string } | { kind: 'day_full'; day: string | null; why?: string; lastDay?: string; note?: string | null } | null;
   /** The FAQ answer covers the customer's (first) question; unset means it does whenever there is one. */
   questionAnswered?: boolean;
   texts: BotTexts;
@@ -144,6 +146,23 @@ export interface ReplyInput {
     /** A new appointment that needs no form: until when the signed one is valid (H1). */
     formValidUntil?: Date | null;
   } | null;
+}
+
+/** Why a named day has nothing (B-38): the day with its date, the reason, and whether nearer days follow. */
+function dayFullFacts(note: Extract<NonNullable<ReplyInput['slotNote']>, { kind: 'day_full' }>, alternatives: boolean): string[] {
+  const why: Record<string, string> = {
+    past: 'היום הזה כבר עבר',
+    same_day: 'אי אפשר לקבוע לאותו יום, רק ממחר והלאה',
+    beyond_horizon: `אפשר לקבוע רק עד ${note.lastDay ?? ''}`,
+    closed: `הסטודיו סגור ביום הזה${note.note ? ` (${note.note})` : ''}`,
+    off_day: 'אין מקעקע שעובד ביום הזה',
+    full: 'אין מקום פנוי ביום הזה',
+  };
+  return [
+    ...(note.day ? [`היום: ${note.day}`] : []),
+    ...(note.why ? [why[note.why] ?? why.full!] : []),
+    ...(alternatives ? ['המועדים הקרובים הפנויים מופיעים מיד אחרי'] : []),
+  ];
 }
 
 const PROBLEM_FACT: Record<string, string> = {
@@ -236,14 +255,17 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (effects.has('list_artists') && !artistTaken && !(d.do === 'ask' && d.kind === 'choose_artist')) sayArtists();
   if (effects.has('ask_artist_return_ok'))
     say('ask_artist_return', [...(r?.artistName ? [`האמן: ${r.artistName}`] : []), ...(r?.artistBackOn ? [`פנוי מ־${r.artistBackOn}`] : [])]);
+  const note = input.slotNote;
   if (input.slot && input.slot.check !== 'ok') {
-    const facts = input.slot.problem ? [PROBLEM_FACT[input.slot.problem]!] : [];
+    const facts = input.slot.problem === 'beyond_horizon' && input.slot.lastDay ? [`אפשר לקבוע רק עד ${input.slot.lastDay}`] : input.slot.problem ? [PROBLEM_FACT[input.slot.problem]!] : [];
+    // B-41: the waitlist is offered once the customer turns the alternatives down, not with them.
     const taken = input.slot.check === 'taken' || effects.has('apologize_slot_taken');
-    if (taken && input.question?.wanted) facts.push('אפשר גם להיכנס לרשימת המתנה על המועד שביקשת');
     say(taken ? 'slot_taken' : 'slot_invalid', facts);
-  } else if (input.question?.kind === 'choose_slot' && !input.slot && d.do !== 'reply') say('offer_day_slots');
-  else if (input.slotNote?.kind === 'unclear') say('slot_unclear');
-  else if (input.slotNote?.kind === 'day_full') say('day_full', input.slotNote.day ? [`היום: ${input.slotNote.day}`] : []);
+  } else if (note?.kind === 'day_full') say('day_full', dayFullFacts(note, input.question?.kind === 'choose_slot'));
+  else if (note?.kind === 'part_full') say('part_full', [`היום: ${note.day}`]);
+  else if (input.question?.kind === 'choose_slot' && !input.slot && d.do !== 'reply') say('offer_day_slots');
+  else if (note?.kind === 'unclear') say('slot_unclear', note.said ? [`התאריך ${note.said} לא קיים`] : []);
+  else if (note?.kind === 'which_day') say('ask_which_day');
   if (effects.has('ask_slot') && !input.question)
     say('ask_slot', r?.artistHours ? [`הימים והשעות של ${r.artistName ?? 'המקעקע'}: ${r.artistHours}`] : []);
   if (effects.has('send_slot_confirmation') && r?.proposedStart) {

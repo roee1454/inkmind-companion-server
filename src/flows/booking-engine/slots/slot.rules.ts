@@ -6,21 +6,54 @@ import type { TimeOfDay } from '../../../domain/booking-requests/datetime/time-e
 
 export type SlotWords =
   | { kind: 'exact'; start: Date }
-  | { kind: 'day'; date: string; timeOfDay?: TimeOfDay }
+  | { kind: 'day'; date: string; timeOfDay?: TimeOfDay; fromHour?: number }
   | { kind: 'choices'; dates: string[] }
+  /** A stretch of days ("בינואר"): the earliest free days in it are offered. */
+  | { kind: 'range'; dates: string[] }
+  /** An hour with no day and no day talked about (B-37): the day is asked. */
+  | { kind: 'hour_only' }
+  /** "30.2": a date that does not exist (B-19). */
+  | { kind: 'no_such_date'; said: string }
   | { kind: 'unknown' };
 
-/** The customer's slot words as a start, a day without an hour, a few candidate days, or nothing. */
-export function readSlotWords(text: string, now: Date): SlotWords {
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/**
+ * The customer's slot words as a start, a day without an hour, a few candidate days, or nothing. An hour
+ * with no day is read on `anchor`, the day being talked about ("באותו יום ב־10", or after slots of one day).
+ */
+export function readSlotWords(text: string, now: Date, anchor: Date | null = null): SlotWords {
+  const relative = anchor ? relativeToSlot(text, anchor) : null;
+  if (relative) return { kind: 'exact', start: relative };
   const r = resolveHebrewDateExpression(text, now);
+  if (r.status === 'time_only') {
+    if (!anchor) return { kind: 'hour_only' };
+    if (!r.timeSlot) return { kind: 'day', date: ymd(anchor), ...(r.timeOfDay ? { timeOfDay: r.timeOfDay } : {}), ...(r.fromHour !== undefined ? { fromHour: r.fromHour } : {}) };
+    const [hh, mm] = r.timeSlot.split(':').map(Number);
+    return { kind: 'exact', start: new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate(), hh, mm) };
+  }
   if (r.status === 'resolved') {
-    if (!r.timeSlot) return { kind: 'day', date: r.date, ...(r.timeOfDay ? { timeOfDay: r.timeOfDay } : {}) };
+    if (!r.timeSlot)
+      return { kind: 'day', date: r.date, ...(r.timeOfDay ? { timeOfDay: r.timeOfDay } : {}), ...(r.fromHour !== undefined ? { fromHour: r.fromHour } : {}) };
     const [y, m, d] = r.date.split('-').map(Number);
     const [hh, mm] = r.timeSlot.split(':').map(Number);
     return { kind: 'exact', start: new Date(y, m - 1, d, hh, mm) };
   }
-  if (r.status === 'ambiguous' && r.candidates?.length) return { kind: 'choices', dates: r.candidates.map((c) => c.date) };
+  if (r.status === 'ambiguous' && r.candidates?.length) return { kind: r.range ? 'range' : 'choices', dates: r.candidates.map((c) => c.date) };
+  if (r.status === 'unrecognized' && r.noSuchDate) return { kind: 'no_such_date', said: r.noSuchDate };
   return { kind: 'unknown' };
+}
+
+const SHIFT_AMOUNT: Record<string, number> = { 'רבע שעה': 15, 'חצי שעה': 30, שעה: 60, 'שעה וחצי': 90, שעתיים: 120 };
+const SHIFT = /(רבע\s+שעה|חצי\s+שעה|שעה\s+וחצי|שעתיים|שעה)\s+(אחרי|אחר\s+כך|מאוחר\s+יותר|יותר\s+מאוחר|לפני|קודם|מוקדם\s+יותר|יותר\s+מוקדם)/u;
+
+/** "חצי שעה אחרי", "שעה קודם": a shift from the slot talked about (B-43). */
+export function relativeToSlot(text: string, slot: Date): Date | null {
+  const m = SHIFT.exec(text);
+  if (!m?.[1] || !m[2]) return null;
+  const minutes = SHIFT_AMOUNT[m[1].replace(/\s+/gu, ' ')] ?? 0;
+  const later = /אחרי|אחר|מאוחר/u.test(m[2]);
+  return new Date(slot.getTime() + (later ? 1 : -1) * minutes * 60_000);
 }
 
 export type SlotRuleProblem = 'past' | 'same_day' | 'beyond_horizon';
@@ -33,6 +66,8 @@ export interface SlotCheck {
   problem: SlotProblem | null;
   /** Up to three free slots closest to the one asked for (R23). */
   alternatives: Date[];
+  /** Past the booking horizon: the last day that can be booked, as d.m (B-40). */
+  lastDay?: string;
 }
 
 /** Booking is from tomorrow on, up to the horizon. */
@@ -59,7 +94,12 @@ export function nearestAlternatives(requested: Date, free: Date[], n = 3): Date[
     const dayGap = Math.round(Math.abs(new Date(d).setHours(0, 0, 0, 0) - new Date(requested).setHours(0, 0, 0, 0)) / dayMs);
     return (sameDay ? 0 : 1) * 1e6 + dayGap * 1e4 + Math.abs(minutes(d) - minutes(requested));
   };
-  return [...free].sort((a, b) => score(a) - score(b) || a.getTime() - b.getTime()).slice(0, n);
+  const sorted = [...free].sort((a, b) => score(a) - score(b) || a.getTime() - b.getTime());
+  // Three real choices, not one stretch: starts closer than an hour to one already picked come last (B-41).
+  const picked: Date[] = [];
+  for (const d of sorted) if (picked.length < n && !picked.some((p) => Math.abs(p.getTime() - d.getTime()) < 60 * 60_000)) picked.push(d);
+  for (const d of sorted) if (picked.length < n && !picked.includes(d)) picked.push(d);
+  return picked.sort((a, b) => a.getTime() - b.getTime());
 }
 
 /** Whether two stretches of time, each a start and minutes, share any minute. */
@@ -79,9 +119,9 @@ const PART_OF_DAY: Record<TimeOfDay, [number, number]> = {
  * Free slots for a day with a part named ("בצהריים"): the ones in that part, and when fewer than three, the
  * closest others to make three; no part named keeps them all.
  */
-export function preferPartOfDay(slots: readonly Date[], part: TimeOfDay | undefined): Date[] {
+export function preferPartOfDay(slots: readonly Date[], part: TimeOfDay | undefined, fromHour?: number): Date[] {
   if (!part) return [...slots];
-  const [from, to] = PART_OF_DAY[part];
+  const [from, to] = fromHour !== undefined ? [fromHour, 24] : PART_OF_DAY[part];
   const distance = (d: Date) => {
     const h = d.getHours() + d.getMinutes() / 60;
     return h < from ? from - h : h >= to ? h - to + 0.01 : 0;
@@ -89,6 +129,16 @@ export function preferPartOfDay(slots: readonly Date[], part: TimeOfDay | undefi
   const sorted = [...slots].sort((a, b) => distance(a) - distance(b) || a.getTime() - b.getTime());
   const inside = sorted.filter((d) => distance(d) === 0);
   return inside.length >= 3 ? inside : sorted.slice(0, Math.max(3, inside.length));
+}
+
+/** Whether any of the slots is in the part of the day asked for ("שישי בערב" with only morning free is not, B-38). */
+export function hasPartOfDay(slots: readonly Date[], part: TimeOfDay | undefined, fromHour?: number): boolean {
+  if (!part) return true;
+  const [from, to] = fromHour !== undefined ? [fromHour, 24] : PART_OF_DAY[part];
+  return slots.some((d) => {
+    const h = d.getHours() + d.getMinutes() / 60;
+    return h >= from && h < to;
+  });
 }
 
 const SAME_HOUR = /(?:ב?אותה\s+(?:שעה|השעה)|באותו\s+זמן|same\s+time)/u;

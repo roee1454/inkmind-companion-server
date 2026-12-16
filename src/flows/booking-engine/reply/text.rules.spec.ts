@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fillText, renderOptions, slotVars, timesSentence } from './text.rules.js';
+import { dayMonth, fillText, renderOptions, slotVars, timesSentence } from './text.rules.js';
 
 describe('studio texts', () => {
   it('fills placeholders and drops unknown ones without braces', () => {
@@ -28,5 +28,13 @@ describe('studio texts', () => {
   it('says times half an hour apart as a stretch, and others one by one', () => {
     expect(timesSentence(['10:00', '10:30', '11:00', '11:30', '12:00', '16:00'])).toBe('בין 10:00 ל־12:00 או ב־16:00');
     expect(timesSentence(['10:00', '10:30', '14:00'])).toBe('ב־10:00, ב־10:30 או ב־14:00');
+  });
+});
+
+describe('dayMonth (B-42)', () => {
+  it('adds the year only when it is not this year', () => {
+    const now = new Date(2026, 11, 20);
+    expect(dayMonth(new Date(2026, 11, 28), now)).toBe('28.12');
+    expect(dayMonth(new Date(2027, 0, 12), now)).toBe('12.1.2027');
   });
 });
