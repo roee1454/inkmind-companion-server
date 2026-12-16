@@ -32,6 +32,8 @@ export class WellKnownController {
           },
         ],
       },
+      // Lets the app use passkeys for this host (the RP ID). iOS also needs the Associated Domains entitlement.
+      webcredentials: { apps: [`${team}.${bundle}`] },
     };
   }
 
@@ -47,7 +49,11 @@ export class WellKnownController {
     if (!pkg || fingerprints.length === 0) throw new NotFoundException();
     return [
       {
-        relation: ['delegate_permission/common.handle_all_urls'],
+        // handle_all_urls opens links in the app; get_login_creds lets the app use this host's passkeys.
+        relation: [
+          'delegate_permission/common.handle_all_urls',
+          'delegate_permission/common.get_login_creds',
+        ],
         target: {
           namespace: 'android_app',
           package_name: pkg,

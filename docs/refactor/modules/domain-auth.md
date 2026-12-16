@@ -47,3 +47,10 @@ BC-005, BC-006, BC-017, BC-018, BC-019, BC-065
 ### Rate limit per staff member (BC-065)
 
 - The throttler's tracker is `throttle.rules.ts`: a valid access token counts against `staff:<id>`, anything else against the address. `app.setup.ts` trusts loopback and private proxy hops, so the address is the client's behind Traefik.
+
+### Passkeys (`passkeys/`)
+
+- Biometric sign-in through WebAuthn (`@simplewebauthn/server`). Registration needs a signed-in member (`POST /auth/passkeys/register/options|verify`); sign-in (`POST /auth/passkeys/login/options|verify`, public, throttled) ends in the same `SessionDto` through `AuthService.signInStaff`, which keeps `canSignIn`. `WebSessionDelivery` (shared with `AuthController`) puts the refresh token in the cookie for web clients.
+- Tables `passkey_credentials` (public key, counter, revoked never deleted) and `passkey_challenges` (one-time, 5 minutes, deleted when spent).
+- `WEBAUTHN_RP_ID` and `WEBAUTHN_ORIGINS` (web origin plus `android:apk-key-hash:<hash>`) turn it on; unset, the routes answer 503. The RP ID is the host that serves `/.well-known`; the AASA gains `webcredentials` and `assetlinks.json` gains `get_login_creds`.
+- Tests use a software authenticator (`test/helpers/software-authenticator.ts`).

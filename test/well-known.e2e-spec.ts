@@ -45,10 +45,16 @@ describe('Universal and app link files (e2e)', () => {
     expect(apple.body.applinks.details[0].components).toContainEqual({
       '/': '/invite',
     });
+    expect(apple.body.webcredentials).toEqual({
+      apps: ['ABCDE12345.com.inkmind.app'],
+    });
     const android = await t
       .http()
       .get('/.well-known/assetlinks.json')
       .expect(200);
+    expect(android.body[0].relation).toContain(
+      'delegate_permission/common.get_login_creds',
+    );
     expect(android.body[0].target).toEqual({
       namespace: 'android_app',
       package_name: 'com.inkmind.app',

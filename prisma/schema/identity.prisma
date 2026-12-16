@@ -11,6 +11,11 @@ enum LoginCodePurpose {
   bootstrap
 }
 
+enum PasskeyChallengePurpose {
+  register
+  login
+}
+
 enum PushPlatform {
   web_push
   apns
@@ -37,6 +42,7 @@ model Staff {
 
   refreshTokens         RefreshToken[]
   accessTokens          AccessToken[]
+  passkeys              PasskeyCredential[]
   googleCredential      GoogleCredential?
   deviceTokens          DeviceToken[]
   assignedConversations Conversation[]
@@ -105,6 +111,42 @@ model LoginCode {
 
   @@index([email, purpose, createdAt])
   @@map("login_codes")
+}
+
+/// A passkey (WebAuthn credential) a member registered on one device. Only the public key is stored. Revoked, never deleted,
+/// so the list keeps the history; a revoked one cannot sign in.
+model PasskeyCredential {
+  id           String    @id @default(cuid(2))
+  staffId      String
+  /// Base64url credential id the authenticator reports; what a sign-in looks the row up by.
+  credentialId String    @unique
+  publicKey    Bytes
+  counter      Int       @default(0)
+  transports   String[]
+  deviceName   String
+  backedUp     Boolean   @default(false)
+  createdAt    DateTime  @default(now()) @db.Timestamptz
+  lastUsedAt   DateTime? @db.Timestamptz
+  revokedAt    DateTime? @db.Timestamptz
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([staffId])
+  @@map("passkey_credentials")
+}
+
+/// The one-time challenge of a passkey ceremony. Deleted when spent; `staffId` is set for a registration (the signed-in
+/// member) and empty for a sign-in (nobody is known yet).
+model PasskeyChallenge {
+  id        String                    @id @default(cuid(2))
+  challenge String
+  purpose   PasskeyChallengePurpose
+  staffId   String?
+  expiresAt DateTime                  @db.Timestamptz
+  createdAt DateTime                  @default(now()) @db.Timestamptz
+
+  @@index([expiresAt])
+  @@map("passkey_challenges")
 }
 
 /// Google Calendar OAuth credentials, one per staff member. Tokens are encrypted at rest

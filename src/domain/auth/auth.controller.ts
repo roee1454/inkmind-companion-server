@@ -7,7 +7,6 @@ import {
   Post,
   Res,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import {
   ApiBearerAuth,
   ApiNoContentResponse,
@@ -18,7 +17,6 @@ import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { ZodResponse } from 'nestjs-zod';
 import { domainError } from '../../platform/common/errors/domain-error.js';
-import type { Env } from '../../platform/config/env.schema.js';
 import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
 import type { AuthUser } from '../../platform/common/auth/auth-user.js';
 import { CurrentUser } from '../../platform/common/auth/current-user.decorator.js';
@@ -37,13 +35,8 @@ import {
   SessionStaffDto,
 } from './auth.dto.js';
 import { AuthService } from './auth.service.js';
-import { REFRESH_TOKEN_TTL_MS } from './token.service.js';
-import {
-  REFRESH_COOKIE,
-  isWebClient,
-  readRefreshCookie,
-  refreshCookieOptions,
-} from './web-session.rules.js';
+import { WebSessionDelivery } from './web-session.service.js';
+import { REFRESH_COOKIE, readRefreshCookie } from './web-session.rules.js';
 
 /** Credential endpoints are limited per client address; the limit is off in tests. */
 const STRICT = { default: { limit: 10, ttl: 60_000 } };
@@ -51,21 +44,13 @@ const STRICT = { default: { limit: 10, ttl: 60_000 } };
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  private readonly webMode: boolean;
-  private readonly cookie: ReturnType<typeof refreshCookieOptions>;
-
   constructor(
     private readonly auth: AuthService,
-    config: ConfigService<Env, true>,
-  ) {
-    const webOrigin = config.get('WEB_ORIGIN', { infer: true });
-    this.webMode = webOrigin !== undefined;
-    this.cookie = refreshCookieOptions(webOrigin);
-  }
+    private readonly delivery: WebSessionDelivery,
+  ) {}
 
-  /** A web client (`X-Client: web`) gets the refresh token as a cookie and never in the body. */
   private isWeb(client: string | undefined): boolean {
-    return this.webMode && isWebClient(client);
+    return this.delivery.isWeb(client);
   }
 
   private deliver(
@@ -73,14 +58,7 @@ export class AuthController {
     web: boolean,
     res: Response,
   ): SessionDto {
-    if (!web) return session;
-    const { refreshToken, ...rest } = session;
-    if (refreshToken)
-      res.cookie(REFRESH_COOKIE, refreshToken, {
-        ...this.cookie,
-        maxAge: REFRESH_TOKEN_TTL_MS,
-      });
-    return rest;
+    return this.delivery.deliver(session, web, res);
   }
 
   /** The cookie for a web client, the body for everyone else. */
@@ -232,7 +210,7 @@ export class AuthController {
   ): Promise<void> {
     const web = this.isWeb(client);
     const token = this.refreshTokenOf(web, dto, cookie);
-    if (web) res.clearCookie(REFRESH_COOKIE, this.cookie);
+    if (web) res.clearCookie(REFRESH_COOKIE, this.delivery.cookie);
     await this.auth.logout(token);
   }
 
