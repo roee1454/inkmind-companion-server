@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { MachineActor } from '../../../platform/machines/machine.rules.js';
 import { runMachine } from '../../../platform/machines/run-machine.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
+import { Prisma } from '../../../generated/prisma/client.js';
 import type { BotLanguage, BotLevel } from '../../../generated/prisma/enums.js';
 import { domainError } from '../../../platform/common/errors/domain-error.js';
 import { controlMachine, type ControlMachineEvent } from '../machine/machine.rules.js';
@@ -35,7 +36,9 @@ export class ConversationControlService {
    * `reason` is why the bot handed over (`staffCallReason`). The app still lists and explains a handover by the old
    * `status` and `staffCallReason`, so a move keeps them in step until the cutover removes them.
    */
-  async move(tx: Tx, conversationId: string, event: ControlMachineEvent, actor: MachineActor, pausedUntil?: Date, actorId?: string, reason?: string) {
+  async move(tx: Tx, conversationId: string, event: ControlMachineEvent, actor: MachineActor, pausedUntil?: Date, actorId?: string, reason?: string, details?: string) {
+    // A handover always says why: staff read this text in the app (Roee, 2026-12-16).
+    if (event === 'bot_escalated' && !details?.trim()) throw new Error('A handover to staff needs an explanation (details)');
     const row = await tx.conversation.findUniqueOrThrow({ where: { id: conversationId }, select: { id: true, control: true } });
     return runMachine(tx, {
       def: controlMachine,
@@ -50,16 +53,19 @@ export class ConversationControlService {
           await tx.conversation.updateMany({
             where: { id: conversationId, control: row.control },
             // Staff writing during a pause keeps its time (undefined leaves the column).
-            data: { control: to, pausedUntil: to === 'paused' ? pausedUntil : null, ...legacyStatus(event, to, reason) },
+            data: { control: to, pausedUntil: to === 'paused' ? pausedUntil : null, ...legacyStatus(event, to, reason, details) },
           })
         ).count === 1,
     });
   }
 }
 
-function legacyStatus(event: ControlMachineEvent, to: string, reason?: string) {
-  if (event === 'bot_escalated') return { status: 'escalated' as const, isStaffCalled: true, staffCallReason: reason ?? 'unhandled_query' };
+function legacyStatus(event: ControlMachineEvent, to: string, reason?: string, details?: string) {
+  if (event === 'bot_escalated') {
+    const why = reason ?? 'unhandled_query';
+    return { status: 'escalated' as const, isStaffCalled: true, staffCallReason: why, staffCallContext: { reason: why, details: details!.trim() } };
+  }
   if (to === 'staff') return { status: 'staff_handling' as const };
-  if (to === 'bot') return { status: 'bot_active' as const, isStaffCalled: false, staffCallReason: null };
+  if (to === 'bot') return { status: 'bot_active' as const, isStaffCalled: false, staffCallReason: null, staffCallContext: Prisma.DbNull };
   return {};
 }
