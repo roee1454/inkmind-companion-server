@@ -274,6 +274,22 @@ describe('Acceptance: general and booking request (e2e)', () => {
       expect((await c.request())!.state).toBe('choosing_artist');
     });
 
+    it('B-09: an artist named with the kind is taken; the artist list is not asked', async () => {
+      const mia = await addArtist(t, 'מיה');
+      const c = await customer(t);
+      await c.says('רוצה ייעוץ אצל מיה', { intent: 'book', kind: 'consultation', artist: 'מיה' });
+      expect(await c.request()).toMatchObject({ state: 'choosing_slot', staffId: mia.id });
+      expect((await c.question())?.kind).not.toBe('choose_artist');
+    });
+
+    it('B-10: an artist named before the kind is kept when the kind is chosen', async () => {
+      const mia = await addArtist(t, 'מיה');
+      const c = await customer(t);
+      await c.says('רוצה לקבוע אצל מיה', { intent: 'book', artist: 'מיה' });
+      await c.says('ייעוץ', { intent: 'choose_kind', kind: 'consultation' });
+      expect(await c.request()).toMatchObject({ state: 'choosing_slot', staffId: mia.id });
+    });
+
     it('R12: a studio with one artist shows him and asks; "כן" takes him', async () => {
       const c = await customer(t);
       await t.prisma.staff.update({ where: { id: owner.staff.id }, data: { portfolioUrl: 'https://example.com/roee' } });

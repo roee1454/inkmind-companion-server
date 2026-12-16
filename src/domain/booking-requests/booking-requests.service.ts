@@ -25,7 +25,7 @@ export class BookingRequestsService {
 
   /** `details` are what the customer said before the request opened (size, description); they are not asked again. */
   start(
-    input: { customerId: string; conversationId?: string; kind?: AppointmentKind; details?: BookingRequestDetails },
+    input: { customerId: string; conversationId?: string; kind?: AppointmentKind; details?: BookingRequestDetails; staffId?: string; anyArtist?: boolean },
     db: Tx | PrismaService = this.prisma,
   ) {
     const { details, ...rest } = input;

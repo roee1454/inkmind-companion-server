@@ -2,6 +2,7 @@ import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { BotQuestionService } from '../../../domain/conversations/bot-question/bot-question.service.js';
 import { type BotQuestion, readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
+import { bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { type ConversationWithCustomer, CustomerMessenger } from '../../../domain/whatsapp/customer-messenger.service.js';
 import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
 import { conversationLink } from '../../../domain/notifications/notifications.rules.js';
@@ -68,7 +69,10 @@ export class CustomerTeller {
     if (by === 'timer' && (level === 'off' || conversation.control === 'paused' || conversation.control === 'blocked')) return;
 
     const requestId = steps.find((s) => s.entity === 'booking_requests')?.id ?? null;
-    const artists = await this.prisma.staff.findMany({ where: { active: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, portfolioUrl: true } });
+    // B-22: an artist who turned the request down is not listed for it again.
+    const request = requestId ? await this.prisma.bookingRequest.findUnique({ where: { id: requestId }, select: { details: true } }) : null;
+    const declined = bookingRequestDetailsSchema.parse(request?.details ?? {}).declinedArtists ?? [];
+    const artists = await this.prisma.staff.findMany({ where: { active: true, id: { notIn: declined } }, orderBy: { name: 'asc' }, select: { id: true, name: true, portfolioUrl: true } });
     const asked = questionAfter({ do: 'external' }, steps, {
       requestId,
       artists,

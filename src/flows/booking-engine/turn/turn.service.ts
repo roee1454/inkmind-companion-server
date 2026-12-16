@@ -82,7 +82,7 @@ export class TurnService {
       where: { id: input.conversationId },
       select: { id: true, customerId: true, botQuestion: true, customer: { select: { name: true } } },
     });
-    const [openRequest, appointmentRows, artists, settings, lastTurn, faqs] = await Promise.all([
+    const [openRequest, appointmentRows, allArtists, settings, lastTurn, faqs] = await Promise.all([
       this.requests.openFor(conversation.customerId),
       this.prisma.appointment.findMany({
         where: { customerId: conversation.customerId, status: { in: [...LIVE] }, startTime: { gte: now } },
@@ -94,6 +94,9 @@ export class TurnService {
       this.prisma.botTurn.findFirst({ where: { conversationId: input.conversationId }, orderBy: { createdAt: 'desc' }, select: { decision: true, interpretation: true } }),
       this.prisma.faq.findMany({ orderBy: { createdAt: 'asc' }, select: { question: true, answer: true } }),
     ]);
+    // B-22: an artist who turned the open request down is not offered for it again.
+    const declined = new Set(bookingRequestDetailsSchema.parse(openRequest?.details ?? {}).declinedArtists ?? []);
+    const artists = allArtists.filter((a) => !declined.has(a.id));
     const appointments = appointmentRows.map((a) => ({ id: a.id, state: appointmentMachineState(a), start: a.startTime }));
     const focus = pickFocus({ openRequest: openRequest && { id: openRequest.id, state: openRequest.state }, appointments });
     const stored = readBotQuestion(conversation.botQuestion);
@@ -109,7 +112,7 @@ export class TurnService {
     const quick = quickAnswer(question, input.text);
     const formPending = focus?.entity === 'appointment' && (await this.prisma.healthForm.count({ where: { appointmentId: focus.id, state: 'sent' } })) > 0;
     const waitlist = await this.waitlists.activeFor(conversation.customerId);
-    const nameOf = (id: string | null) => artists.find((a) => a.id === id)?.name ?? null;
+    const nameOf = (id: string | null) => allArtists.find((a) => a.id === id)?.name ?? null;
     const reading: Interpretation | null = quick || textless
       ? null
       : await this.interpreter.interpret(
@@ -270,6 +273,8 @@ export class TurnService {
           customerId: ctx.customerId,
           conversationId: ctx.conversationId,
           ...(Object.keys(said).length ? { details: mergeDetails(null, said) } : {}),
+          // B-10: an artist named before the kind is kept on the request and taken once the kind is chosen.
+          ...(d.data.artistId ? { staffId: d.data.artistId } : d.data.anyArtist ? { anyArtist: true } : {}),
         });
         if (d.data.kind) await this.kindChosen(tx, steps, request.id, d.data, ctx);
         return request.id;
@@ -380,7 +385,11 @@ export class TurnService {
 
   /** The kind, then an artist the customer already named (R12 is not asked again). */
   private async kindChosen(tx: Tx, steps: EngineStep[], id: string, data: RequestData, ctx: Ctx) {
-    const { artistId, anyArtist, ...rest } = data;
+    const { artistId: named, anyArtist: anyNamed, ...rest } = data;
+    // B-10: an artist the request already has (named before the kind) is not asked for again.
+    const had = await tx.bookingRequest.findUniqueOrThrow({ where: { id }, select: { staffId: true, anyArtist: true } });
+    const artistId = named ?? had.staffId ?? undefined;
+    const anyArtist = anyNamed ?? (had.anyArtist || undefined);
     const r = await this.requestEvent(tx, steps, id, 'kind_chosen', rest, ctx);
     if (r.ok && (artistId || anyArtist)) {
       const state = (await tx.bookingRequest.findUniqueOrThrow({ where: { id }, select: { state: true } })).state;

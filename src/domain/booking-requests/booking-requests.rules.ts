@@ -15,6 +15,8 @@ export const bookingRequestDetailsSchema = z.object({
   followUpAsked: z.boolean().default(false),
   /** A day or hour the customer named before the request asked for a slot; checked once it does (never asked twice). */
   slotText: z.string().min(1).optional(),
+  /** Artists who turned this request down: not offered again for it (B-22). */
+  declinedArtists: z.array(z.string()).optional(),
 });
 export type BookingRequestDetails = z.infer<typeof bookingRequestDetailsSchema>;
 

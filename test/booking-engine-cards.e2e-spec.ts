@@ -64,6 +64,17 @@ describe('Booking engine cards (e2e)', () => {
     expect(t.whatsapp.sentText[0]!.body).toContain('רואי בחופש באותו שבוע');
   });
 
+  it('B-22: an artist who declines is remembered and not offered again for the request', async () => {
+    const other = await t.prisma.staff.create({ data: { name: 'מאיה', email: 'maya@example.com', role: 'staff', workHours: openAllWeek() } });
+    const r = await request({ state: 'awaiting_estimate' });
+    t.models.phrasings.push('רואי לא יוכל לקחת את זה. אפשר עם מאיה');
+    await decide('estimate', r.id, { action: 'decline' }, 204);
+    const after = await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: r.id } });
+    expect(after).toMatchObject({ state: 'choosing_artist', staffId: null, details: { declinedArtists: [owner.staff.id] } });
+    const question = (await t.prisma.conversation.findUniqueOrThrow({ where: { id: r.conversationId! } })).botQuestion as { options?: { value: string }[] } | null;
+    expect(question?.options?.map((o) => o.value)).toEqual([other.id]);
+  });
+
   it('B-29: at the supervised level the phrased answer to a card waits for staff as a draft', async () => {
     await t.app.get(SettingsService).update({ botLevel: 'supervised' });
     const r = await request({ state: 'awaiting_estimate' });

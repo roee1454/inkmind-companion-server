@@ -153,9 +153,13 @@ export class BotCardsService {
         case 'needs_consultation':
           await go('staff_needs_consultation', { kind: 'consultation', ...(r.staffId ? {} : { staffId: staff.id }) });
           break;
-        case 'decline':
-          await go('staff_declined', { staffId: null });
+        case 'decline': {
+          // B-22: the artist who said no is not offered again for this request.
+          const details = bookingRequestDetailsSchema.parse(r.details ?? {});
+          const declinedArtists = [...new Set([...(details.declinedArtists ?? []), ...(r.staffId ? [r.staffId] : [])])];
+          await go('staff_declined', { staffId: null, details: { ...details, declinedArtists } });
           break;
+        }
         case 'approve':
           await go('staff_approved');
           break;

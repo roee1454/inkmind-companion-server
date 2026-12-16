@@ -98,7 +98,9 @@ export function questionAfter(decision: TurnDecision, steps: readonly EngineStep
   const effects = new Set(steps.filter((s) => s.entity === 'booking_requests').flatMap((s) => s.effects));
   if (effects.has('send_slot_confirmation')) return { ...base, kind: 'confirm_slot', target: onRequest, options: [] };
   if (effects.has('ask_artist_return_ok')) return { ...base, kind: 'artist_return', target: onRequest, options: [] };
-  if (effects.has('list_artists')) return { ...base, kind: 'choose_artist', target: onRequest, options: artists };
+  // B-09, B-10: an artist named in the same turn is taken: the list is not asked again.
+  const artistTaken = steps.some((s) => s.entity === 'booking_requests' && s.event === 'artist_chosen');
+  if (effects.has('list_artists') && !artistTaken) return { ...base, kind: 'choose_artist', target: onRequest, options: artists };
   if (slots.length)
     return { ...base, kind: 'choose_slot', target: onRequest, options: slots, ...(ctx.wanted ? { wanted: ctx.wanted.toISOString() } : {}) };
   const started = steps.find((s) => s.entity === 'booking_requests' && s.event === 'created');
