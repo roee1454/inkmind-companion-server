@@ -32,12 +32,21 @@ export const ERRORS = {
     message: 'פגישת ייעוץ לא נסגרת עם מחיר סופי — מסמנים אותה כהושלמה.',
   },
   conversation_not_found: { status: 404, message: 'השיחה לא נמצאה.' },
-  conversation_blocked: { status: 409, message: 'הלקוח חסום. יש לבטל את החסימה קודם.' },
+  conversation_blocked: {
+    status: 409,
+    message: 'הלקוח חסום. יש לבטל את החסימה קודם.',
+  },
   pause_in_past: { status: 400, message: 'זמן סיום ההשהיה צריך להיות בעתיד.' },
   bot_settings_invalid: { status: 400, message: 'הגדרות הבוט אינן תקינות.' },
   bot_card_not_open: { status: 409, message: 'הכרטיס כבר טופל.' },
-  bot_card_action_invalid: { status: 400, message: 'הפעולה לא מתאימה לכרטיס הזה.' },
-  bot_draft_not_pending: { status: 409, message: 'הטיוטה כבר נשלחה, נמחקה או הוחלפה בטיוטה חדשה.' },
+  bot_card_action_invalid: {
+    status: 400,
+    message: 'הפעולה לא מתאימה לכרטיס הזה.',
+  },
+  bot_draft_not_pending: {
+    status: 409,
+    message: 'הטיוטה כבר נשלחה, נמחקה או הוחלפה בטיוטה חדשה.',
+  },
   conversation_without_phone: {
     status: 409,
     message: 'לתור הזה אין לקוח עם מספר טלפון תקין.',
@@ -138,6 +147,19 @@ export const ERRORS = {
     status: 400,
     message: 'חסר אסימון רענון.',
   },
+  passkeys_not_configured: {
+    status: 503,
+    message: 'כניסה ביומטרית אינה מוגדרת בשרת.',
+  },
+  passkey_challenge_invalid: {
+    status: 401,
+    message: 'הבקשה פגה. נסו שוב.',
+  },
+  passkey_invalid: {
+    status: 401,
+    message: 'האימות הביומטרי נכשל.',
+  },
+  passkey_not_found: { status: 404, message: 'המפתח לא נמצא.' },
   refresh_invalid: { status: 401, message: 'ההתחברות פגה. יש להתחבר מחדש.' },
   session_already_closed: { status: 409, message: 'הסשן כבר נסגר.' },
   session_cancelled: { status: 409, message: 'אי אפשר לסגור סשן שבוטל.' },

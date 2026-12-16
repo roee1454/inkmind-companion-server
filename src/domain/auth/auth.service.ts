@@ -182,6 +182,15 @@ export class AuthService {
     return this.session(staff, userAgent);
   }
 
+  /** Signs a member in after a credential other than a mailed code proved who they are (a passkey). */
+  async signInStaff(staffId: string, userAgent?: string): Promise<SessionDto> {
+    const staff = await this.prisma.staff.findUnique({
+      where: { id: staffId },
+    });
+    if (!staff || !canSignIn(staff)) throw domainError('account_inactive');
+    return this.session(staff, userAgent);
+  }
+
   private async session(
     staff: StaffRow,
     userAgent?: string,

@@ -12,6 +12,9 @@ import { AccessTokensService } from './access-tokens/access-tokens.service.js';
 import { AuthService } from './auth.service.js';
 import { LoginCodeService } from './login-code/login-code.service.js';
 import { StaffModule } from '../staff/staff.module.js';
+import { PasskeysController } from './passkeys/passkeys.controller.js';
+import { PasskeysService } from './passkeys/passkeys.service.js';
+import { WebSessionDelivery } from './web-session.service.js';
 import { TokenService, ACCESS_TOKEN_TTL_SECONDS } from './token.service.js';
 import { throttleTracker } from './throttle.rules.js';
 
@@ -44,12 +47,14 @@ import { throttleTracker } from './throttle.rules.js';
       }),
     }),
   ],
-  controllers: [AuthController, AccessTokensController],
+  controllers: [AuthController, AccessTokensController, PasskeysController],
   providers: [
     AuthService,
     LoginCodeService,
     TokenService,
     AccessTokensService,
+    PasskeysService,
+    WebSessionDelivery,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },

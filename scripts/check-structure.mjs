@@ -17,6 +17,8 @@ const OWNERS = {
   RefreshToken: 'domain/auth',
   AccessToken: 'domain/auth',
   LoginCode: 'domain/auth',
+  PasskeyCredential: 'domain/auth',
+  PasskeyChallenge: 'domain/auth',
   DeviceToken: 'domain/notifications',
   Notification: 'domain/notifications',
   Settings: 'domain/settings',

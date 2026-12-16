@@ -68,6 +68,12 @@ export const envSchema = z
     /** Comma-separated SHA-256 fingerprints of the Android signing certificates. */
     ANDROID_CERT_SHA256: z.string().optional(),
 
+    /** Passkeys (WebAuthn). The RP ID is the host that serves the association files (no scheme, no port); the origins are the
+     *  web app's origin and, for Android, `android:apk-key-hash:<base64url SHA-256 of the signing certificate>`, comma-separated.
+     *  Without both, the passkey routes answer 503. */
+    WEBAUTHN_RP_ID: z.string().optional(),
+    WEBAUTHN_ORIGINS: z.string().optional(),
+
     /** Web Push (VAPID). Without the key pair, web push is skipped silently. Generate with `npx web-push generate-vapid-keys`. */
     VAPID_PUBLIC_KEY: z.string().optional(),
     VAPID_PRIVATE_KEY: z.string().optional(),
