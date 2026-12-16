@@ -47,6 +47,21 @@ describe('Booking engine cards (e2e)', () => {
     await decide('estimate', r.id, { action: 'decline' }, 409);
   });
 
+  it('BC-069/BC-071: the card links the inspiration pictures, also one whose file arrived after the bot read it', async () => {
+    const r = await request({ state: 'awaiting_estimate' });
+    const late = await t.prisma.message.create({
+      data: { conversationId: r.conversationId!, whatsappMessageId: 'wamid.B', direction: 'inbound', senderType: 'customer', type: 'image', body: '', timestamp: new Date() },
+    });
+    await t.prisma.bookingRequest.update({
+      where: { id: r.id },
+      data: { details: { description: 'ורד', placement: 'אמה', size: 8, references: ['messages/wamid.A/rose.jpg', `message:${late.id}`, 'message:gone'] } },
+    });
+    const list = async () => (await t.http().get('/v1/bot-cards').set(bearer(owner)).expect(200)).body.cards[0].referenceImages;
+    expect(await list()).toEqual([expect.objectContaining({ name: 'rose.jpg' })]);
+    await t.prisma.message.update({ where: { id: late.id }, data: { mediaKey: 'messages/wamid.B/sketch.png' } });
+    expect((await list()).map((i: { name: string }) => i.name)).toEqual(['rose.jpg', 'sketch.png']);
+  });
+
   it('approving a slot holds it and sends the health form link', async () => {
     const r = await request({ state: 'awaiting_staff', softHold: true, proposedStart: inDays(10), estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, sessions: 1 } });
     await decide('approval', r.id, { action: 'approve' }, 204);

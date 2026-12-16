@@ -139,16 +139,26 @@ export class BotCardsService {
     };
   }
 
-  /** References are storage keys of the customer's files; a reference without a stored file has nothing to show. */
-  private referenceImages(keys: string[]): Promise<BotCardDto['referenceImages']> {
+  /**
+   * References are storage keys of the customer's files. A file that was still downloading when the bot
+   * read the message is kept as `message:<id>` (or the bare id) and shows once it arrived (BC-071).
+   */
+  private async referenceImages(refs: string[]): Promise<BotCardDto['referenceImages']> {
+    const ids = refs.filter((r) => !r.startsWith('messages/')).map((r) => r.replace(/^message:/, ''));
+    const late = ids.length
+      ? await this.prisma.message.findMany({ where: { id: { in: ids } }, select: { id: true, mediaKey: true } })
+      : [];
+    const keys = refs.flatMap((r) => {
+      if (r.startsWith('messages/')) return [r];
+      const key = late.find((m) => m.id === r.replace(/^message:/, ''))?.mediaKey;
+      return key ? [key] : [];
+    });
     return Promise.all(
-      keys
-        .filter((key) => key.startsWith('messages/'))
-        .map(async (key) => ({
-          url: await this.storage.signedUrl(key),
-          downloadUrl: await this.storage.signedUrl(key, undefined, nameOfKey(key)),
-          name: nameOfKey(key),
-        })),
+      [...new Set(keys)].map(async (key) => ({
+        url: await this.storage.signedUrl(key),
+        downloadUrl: await this.storage.signedUrl(key, undefined, nameOfKey(key)),
+        name: nameOfKey(key),
+      })),
     );
   }
 

@@ -44,6 +44,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-068 | Live updates, phase 3: a staff send may carry the app's `clientId`; the same id again answers with the message already sent instead of sending twice | schema (`messages.clientId`, unique), `SendMessageDto.clientId`, `MessageDto.clientId` | approved |
 | BC-069 | Staff send pictures and files as an upload (any file up to 25 MB, kept in storage); every file's type, name, size and picture size are kept and sent to the app; storage allows the web app's origin; the estimate card links its inspiration pictures | schema (`messages.mediaMime`, `mediaName`, `mediaBytes`, `mediaWidth`, `mediaHeight`), new route `POST /conversations/{id}/attachments`, `SendMessageDto.mediaData` removed, `MessageDto` (media fields, `mediaDownloadUrl`), `BotCardDto.referenceImages`, `BotCardDto.receiptUrl` is a link, bucket CORS | approved |
 | BC-070 | Voice notes: the transcript leaves `body` for a bot-only `transcript`, a playable copy with length and waveform for the app, and staff record and send WhatsApp voice notes (`POST /conversations/{id}/voice-notes`) | schema (four message columns, backfill), route (1 new), `MessageDto.audio`, `MessageDto.mediaUrl` for audio, Dockerfile (ffmpeg), errors | approved |
+| BC-071 | A customer's file that fails to download when the message arrives is fetched again later (12 tries over about a day and a half) and filed as if it had arrived at once; the estimate card shows an inspiration picture whose file came late | new queue `inbound-media-retry` (`flows/whatsapp-webhook/media`), `MessagesService.setMedia`, `flows/booking-engine/staff` (cards) | approved |
 | BC-072 | The project shows the customer's files: the inspiration pictures of its requests and appointments and the payment receipts of its ledger, with links to show and save each | `ProjectDetailsDto.files` (`domain/projects/files`) | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
@@ -621,6 +622,18 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-071: A customer's file is never lost to a failed download
+
+**Problem.** Roee asked whether the bot keeps the pictures customers send (2026-12-16). It does: the file is downloaded from Meta when the message arrives and kept in storage. But when that download failed (Meta, the network or our storage down for a moment) the message was kept without its file and nothing tried again, so the picture was gone. Meta keeps a received file for about 30 days, so it can still be fetched. He asked to fix only this ("כן רק את הראשון").
+
+**Changed.**
+- A message whose file failed to download queues a job on `inbound-media-retry` (BullMQ, one job per message): first after 30 seconds, then doubling, 12 tries in all (about a day and a half). The job downloads and stores the file as on arrival, sets the message's media columns, clears its `errorDetail` (`MessagesService.setMedia`, which announces `message.updated`), and files it under the customer's current appointment as on arrival. A job whose message already has its file does nothing.
+- A booking request keeps a picture that had no file yet as `message:<id>` (or the message id); the estimate card now looks such a reference up and shows the picture once its file is in.
+
+**Touches.** `flows/whatsapp-webhook` (`media/media-retry.queue.ts`, `media/media-retry.worker.ts`, the module, `inbound-message.service.ts`), `domain/conversations/messages/messages.service.ts`, `flows/booking-engine/staff/cards.service.ts`, tests.
+
+**Status:** approved (Roee, 2026-12-16).
 
 ## BC-072: The project's inspiration pictures and receipts
 
