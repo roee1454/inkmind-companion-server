@@ -52,6 +52,14 @@ export const messageSchema = z.object({
   body: z.string(),
   /** A time-limited link to the attached file; null when there is none. For a voice note, a copy every phone can play. */
   mediaUrl: z.string().nullable(),
+  /** The same file as a download under its own name (the browser saves it instead of showing it); null without a file. */
+  mediaDownloadUrl: z.string().nullable(),
+  /** BC-069: the file's content type, name, size in bytes and, for a picture, its width and height as shown. Null when unknown. */
+  mediaMime: z.string().nullable(),
+  mediaName: z.string().nullable(),
+  mediaBytes: z.number().int().nullable(),
+  mediaWidth: z.number().int().nullable(),
+  mediaHeight: z.number().int().nullable(),
   /** A voice note's length and waveform for the player (BC-070); null for every other message and until they are made. */
   audio: z
     .object({

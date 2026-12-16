@@ -11,7 +11,7 @@ import {
   ERROR_REENGAGEMENT_REQUIRED,
   WhatsAppApiError,
 } from '../../integrations/whatsapp/whatsapp.client.js';
-import { MessagesService } from '../conversations/messages/messages.service.js';
+import { type MediaColumns, MessagesService } from '../conversations/messages/messages.service.js';
 import { WhatsAppGateway } from './whatsapp.gateway.service.js';
 
 export type ConversationWithCustomer = Conversation & { customer: Customer };
@@ -137,7 +137,7 @@ export class CustomerMessenger {
       replyToWamid?: string;
       clientId?: string;
     },
-    mediaKey?: string,
+    media?: MediaColumns,
   ): Promise<Message> {
     const { message } = await this.messages.record({
       conversationId,
@@ -151,7 +151,7 @@ export class CustomerMessenger {
       seen: true,
       timestamp: new Date(),
       replyToWamid: options.replyToWamid,
-      mediaKey,
+      ...media,
       clientId: options.clientId,
     });
     return message;

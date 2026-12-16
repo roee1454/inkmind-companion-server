@@ -1,10 +1,10 @@
 import type { TimeInterval } from '../../../platform/common/time/time-intervals.js';
-import type { GoogleEvent } from '../../../integrations/google-calendar/google-calendar.api.js';
+import { STUDIO_EVENT_MARK, type GoogleEvent } from '../../../integrations/google-calendar/google-calendar.api.js';
 
 /**
  * Google events of one date (YYYY-MM-DD) as busy intervals, in minutes from midnight. Free
  * ("transparent") and cancelled events do not block, nor do the studio's own synced events
- * (`excludeEventIds`), or every appointment would block itself.
+ * (`excludeEventIds`, or marked as the studio's), or every appointment would block itself.
  */
 export function busyIntervalsForDay(
   events: GoogleEvent[],
@@ -20,6 +20,9 @@ export function busyIntervalsForDay(
     if (ev.status === 'cancelled' || ev.transparency === 'transparent')
       continue;
     if (ev.id && excludeEventIds.has(ev.id)) continue;
+    // The studio's own copy of an appointment is busy through the appointment itself: one whose
+    // appointment is gone (deleted, or the database reset) must not keep the slot taken.
+    if (ev.extendedProperties?.private?.[STUDIO_EVENT_MARK]) continue;
 
     if (ev.start?.date) {
       // All-day; Google's end date is exclusive.

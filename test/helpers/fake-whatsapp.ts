@@ -19,7 +19,7 @@ export class FakeWhatsAppGateway {
   uploads = 0;
   /** What each upload was called and its type, in order. */
   uploaded: { mimeType: string; filename?: string }[] = [];
-  sentMedia: Record<string, unknown>[] = [];
+  sentMedia: { to: string; type: string; mediaId?: string; caption?: string; filename?: string; voice?: boolean }[] = [];
   templates: unknown[] = [];
   private counter = 0;
 
@@ -51,7 +51,7 @@ export class FakeWhatsAppGateway {
         this.uploaded.push({ mimeType, filename });
         return { mediaId: `UP${++this.uploads}` };
       },
-      sendMedia: async (params: Record<string, unknown>) => {
+      sendMedia: async (params: { to: string; type: string; mediaId?: string; caption?: string; filename?: string; voice?: boolean }) => {
         if (this.failSendWith) throw this.failSendWith;
         this.sentMedia.push(params);
         return { wamid: `wamid.MEDIA${++this.counter}` };

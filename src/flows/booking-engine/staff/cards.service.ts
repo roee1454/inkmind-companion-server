@@ -4,6 +4,8 @@ import { SettingsService } from '../../../domain/settings/settings.service.js';
 import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
 import { domainError } from '../../../platform/common/errors/domain-error.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
+import { nameOfKey } from '../../../platform/storage/media-file.rules.js';
+import { ObjectStorage } from '../../../platform/storage/object-storage.js';
 import type { EngineStep } from '../booking-engine.rules.js';
 import { BookingEngineService } from '../booking-engine.service.js';
 import { CustomerTeller } from '../reply/teller.service.js';
@@ -22,6 +24,7 @@ export class BotCardsService {
     private readonly engine: BookingEngineService,
     private readonly teller: CustomerTeller,
     private readonly settings: SettingsService,
+    private readonly storage: ObjectStorage,
   ) {}
 
   async list(): Promise<BotCardsDtoShape> {
@@ -50,7 +53,7 @@ export class BotCardsService {
         orderBy: { updatedAt: 'asc' },
       }),
     ]);
-    const cards: Omit<BotCardDto, 'conversationId'>[] = [
+    const cards: Omit<BotCardDto, 'conversationId' | 'referenceImages'>[] = [
       ...requests.map((r) => {
         const kind: CardKind = r.state === 'awaiting_estimate' ? 'estimate' : 'approval';
         return {
@@ -124,7 +127,37 @@ export class BotCardsService {
       select: { id: true, customerId: true },
     });
     const conversationOf = new Map(conversations.map((c) => [c.customerId, c.id]));
-    return { cards: cards.map((c) => ({ ...c, conversationId: conversationOf.get(c.customerId) ?? null })) };
+    return {
+      cards: await Promise.all(
+        cards.map(async (c) => ({
+          ...c,
+          conversationId: conversationOf.get(c.customerId) ?? null,
+          receiptUrl: await this.receiptLink(c.receiptUrl),
+          referenceImages: await this.referenceImages(c.details?.references ?? []),
+        })),
+      ),
+    };
+  }
+
+  /** References are storage keys of the customer's files; a reference without a stored file has nothing to show. */
+  private referenceImages(keys: string[]): Promise<BotCardDto['referenceImages']> {
+    return Promise.all(
+      keys
+        .filter((key) => key.startsWith('messages/'))
+        .map(async (key) => ({
+          url: await this.storage.signedUrl(key),
+          downloadUrl: await this.storage.signedUrl(key, undefined, nameOfKey(key)),
+          name: nameOfKey(key),
+        })),
+    );
+  }
+
+  /** A proof keeps the stable address of the message's file; the app needs a link it can load. */
+  private async receiptLink(stored: string | null): Promise<string | null> {
+    const id = stored?.match(/^\/v1\/messages\/([^/]+)\/media$/)?.[1];
+    if (!id) return stored;
+    const message = await this.prisma.message.findUnique({ where: { id }, select: { mediaKey: true } });
+    return message?.mediaKey ? this.storage.signedUrl(message.mediaKey) : null;
   }
 
   /** Runs a staff decision; refuses an action the card does not take or a card that is no longer open (409). */

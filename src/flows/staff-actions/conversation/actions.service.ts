@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
+import { fileTypeFromBuffer } from 'file-type';
 import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
 import { domainError } from '../../../platform/common/errors/domain-error.js';
 import type { MessageType } from '../../../generated/prisma/enums.js';
@@ -8,15 +10,40 @@ import { WhatsAppApiError } from '../../../integrations/whatsapp/whatsapp.client
 import { BotTurnScheduler } from '../../../domain/conversations/turns/registry.service.js';
 import { ConversationsService } from '../../../domain/conversations/conversations.service.js';
 import type { MessageDto } from '../../../domain/conversations/conversations.dto.js';
-import { MessagesService } from '../../../domain/conversations/messages/messages.service.js';
+import {
+  type MediaColumns,
+  MessagesService,
+  mediaColumns,
+} from '../../../domain/conversations/messages/messages.service.js';
 import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.service.js';
 import type {
   ConnectionStatusDto,
   PauseBotDto,
   ResumeBotDto,
+  SendAttachmentDto,
   SendMessageDto,
 } from './actions.dto.js';
+import {
+  ATTACHMENT_MAX_BYTES,
+  mediaFacts,
+  outgoingKind,
+  safeFileName,
+} from '../../../platform/storage/media-file.rules.js';
 import { CustomerMessenger } from '../../../domain/whatsapp/customer-messenger.service.js';
+
+/** The part of a multer upload the send reads. */
+export interface UploadedFile {
+  buffer: Buffer;
+  originalname?: string;
+  mimetype?: string;
+}
+
+/** Multer reads the part's file name as Latin-1; a browser sends UTF-8, so a Hebrew name comes back garbled without this. */
+function uploadName(original: string | undefined): string | undefined {
+  if (!original) return undefined;
+  const utf8 = Buffer.from(original, 'latin1').toString('utf8');
+  return utf8.includes('\uFFFD') ? original : utf8;
+}
 
 /** Staff takeover, messages and bot hand-back for a conversation. */
 @Injectable()
@@ -40,23 +67,33 @@ export class ConversationActionsService {
   }
 
   /**
-   * Sends a staff message (text or a file) and takes the conversation over. With the app's `clientId`, a send that
-   * was already made (or is on its way) answers with that message instead of sending again (BC-068): a retry after a
-   * lost answer cannot reach the customer twice. One API instance, so the in-flight map is enough for the race.
+   * Sends a staff text and takes the conversation over. With the app's `clientId`, a send that was already made (or is
+   * on its way) answers with that message instead of sending again (BC-068): a retry after a lost answer cannot reach
+   * the customer twice.
    */
-  async sendMessage(
+  sendMessage(conversationId: string, staff: AuthUser, dto: SendMessageDto): Promise<MessageDto> {
+    return this.once(dto.clientId, () => this.sendText(conversationId, staff, dto));
+  }
+
+  /** Sends a file staff picked (BC-069), with the same once-only rule as a text. */
+  sendAttachment(
     conversationId: string,
     staff: AuthUser,
-    dto: SendMessageDto,
+    file: UploadedFile | undefined,
+    dto: SendAttachmentDto,
   ): Promise<MessageDto> {
-    const clientId = dto.clientId;
-    if (!clientId) return this.send(conversationId, staff, dto);
+    return this.once(dto.clientId, () => this.attach(conversationId, staff, file, dto));
+  }
+
+  /** One API instance, so the in-flight map is enough for the race between a send and its retry. */
+  private async once(clientId: string | undefined, send: () => Promise<MessageDto>): Promise<MessageDto> {
+    if (!clientId) return send();
     const running = this.inFlight.get(clientId);
     if (running) return running;
     const sent = (async () => {
       const existing = await this.messages.findByClientId(clientId);
       if (existing) return this.conversations.toMessageDto(existing);
-      return this.send(conversationId, staff, dto);
+      return send();
     })();
     this.inFlight.set(clientId, sent);
     try {
@@ -66,71 +103,87 @@ export class ConversationActionsService {
     }
   }
 
-  private async send(
-    conversationId: string,
-    staff: AuthUser,
-    dto: SendMessageDto,
-  ): Promise<MessageDto> {
+  private async sendText(conversationId: string, staff: AuthUser, dto: SendMessageDto): Promise<MessageDto> {
+    if (!dto.body.trim()) throw domainError('empty_message');
     this.pending.cancel(conversationId);
     const conversation = await this.messenger.load(conversationId);
-    const to = this.messenger.phoneOf(conversation);
-    const client = this.gateway.client();
-    const windowMessage =
-      'החלון של 24 שעות פג — יש לחכות להודעה חדשה מהלקוח לפני שליחת הודעה חופשית.';
-
     let wamid: string;
-    let type: MessageType = 'text';
-    let mediaKey: string | undefined;
     try {
-      if (dto.mediaData) {
-        const bytes = Buffer.from(dto.mediaData.base64, 'base64');
-        const { mediaId } = await client.uploadMedia(
-          new Blob([new Uint8Array(bytes)], { type: dto.mediaData.mimeType }),
-          dto.mediaData.mimeType,
-        );
-        const mime = dto.mediaData.mimeType.toLowerCase();
-        type = mime.startsWith('image/')
-          ? 'image'
-          : mime.startsWith('audio/')
-            ? 'audio'
-            : mime.startsWith('video/')
-              ? 'video'
-              : 'document';
-        ({ wamid } = await client.sendMedia({
-          to,
-          type: type as 'image' | 'audio' | 'video' | 'document',
-          mediaId,
-          caption: dto.body || undefined,
-          filename: dto.mediaData.filename,
-          replyToWamid: dto.replyToWamid ?? undefined,
-        }));
-        mediaKey = `messages/${wamid}/${dto.mediaData.filename}`;
-        await this.storage.put(mediaKey, bytes, dto.mediaData.mimeType);
-      } else {
-        if (!dto.body.trim()) throw domainError('empty_message');
-        ({ wamid } = await client.sendText({
-          to,
-          body: dto.body,
-          replyToWamid: dto.replyToWamid ?? undefined,
-        }));
-      }
+      ({ wamid } = await this.gateway.client().sendText({
+        to: this.messenger.phoneOf(conversation),
+        body: dto.body,
+        replyToWamid: dto.replyToWamid ?? undefined,
+      }));
     } catch (error) {
-      if (
-        error instanceof WhatsAppApiError ||
-        (error instanceof Error && !('getStatus' in error))
-      )
-        throw this.messenger.failure(
-          error,
-          windowMessage,
-          'שליחת ההודעה נכשלה',
-        );
-      throw error;
+      throw this.sendFailure(error);
     }
+    return this.finish(conversation.id, staff, wamid, dto.body, 'text', dto);
+  }
 
+  /**
+   * The file is kept in our storage first, so a message the customer received always has its copy; when WhatsApp
+   * refuses it the copy is removed again. The type comes from the file's bytes, never from the app's word.
+   */
+  private async attach(
+    conversationId: string,
+    staff: AuthUser,
+    file: UploadedFile | undefined,
+    dto: SendAttachmentDto,
+  ): Promise<MessageDto> {
+    if (!file?.buffer?.length) throw domainError('file_required');
+    if (file.buffer.length > ATTACHMENT_MAX_BYTES) throw domainError('attachment_too_large');
+    const detected = await fileTypeFromBuffer(file.buffer);
+    const mime = (detected?.mime ?? file.mimetype ?? 'application/octet-stream').toLowerCase();
+    const name = safeFileName(dto.filename ?? uploadName(file.originalname), detected ? `file.${detected.ext}` : 'file');
+    const kind = outgoingKind(mime, file.buffer.length);
+
+    this.pending.cancel(conversationId);
+    const conversation = await this.messenger.load(conversationId);
+    const key = `messages/staff/${randomUUID()}/${name}`;
+    await this.storage.put(key, file.buffer, mime);
+    let wamid: string;
+    try {
+      const client = this.gateway.client();
+      const { mediaId } = await client.uploadMedia(new Blob([new Uint8Array(file.buffer)], { type: mime }), mime);
+      ({ wamid } = await client.sendMedia({
+        to: this.messenger.phoneOf(conversation),
+        type: kind,
+        mediaId,
+        caption: dto.caption || undefined,
+        filename: name,
+        replyToWamid: dto.replyToWamid,
+      }));
+    } catch (error) {
+      await this.storage.delete(key).catch(() => undefined);
+      throw this.sendFailure(error);
+    }
+    const media = mediaColumns(key, mediaFacts(file.buffer, mime, name));
+    return this.finish(conversation.id, staff, wamid, dto.caption, kind, dto, media);
+  }
+
+  private sendFailure(error: unknown): unknown {
+    if (error instanceof WhatsAppApiError || (error instanceof Error && !('getStatus' in error)))
+      return this.messenger.failure(
+        error,
+        'החלון של 24 שעות פג — יש לחכות להודעה חדשה מהלקוח לפני שליחת הודעה חופשית.',
+        'שליחת ההודעה נכשלה',
+      );
+    return error;
+  }
+
+  private async finish(
+    conversationId: string,
+    staff: AuthUser,
+    wamid: string,
+    body: string,
+    type: MessageType,
+    dto: { replyToWamid?: string | null; clientId?: string },
+    media?: MediaColumns,
+  ): Promise<MessageDto> {
     const message = await this.messenger.store(
-      conversation.id,
+      conversationId,
       wamid,
-      dto.body || '',
+      body,
       type,
       {
         senderType: 'staff',
@@ -138,9 +191,9 @@ export class ConversationActionsService {
         replyToWamid: dto.replyToWamid ?? undefined,
         clientId: dto.clientId,
       },
-      mediaKey,
+      media,
     );
-    await this.conversations.handOffToStaff(conversation.id, 'wrote', staff.id);
+    await this.conversations.handOffToStaff(conversationId, 'wrote', staff.id);
     return this.conversations.toMessageDto(message);
   }
 

@@ -9,6 +9,10 @@ export const ERRORS = {
   account_inactive: { status: 401, message: 'החשבון אינו פעיל.' },
   already_bootstrapped: { status: 409, message: 'כבר קיים חשבון מנהל.' },
   appointment_not_found: { status: 404, message: 'התור לא נמצא.' },
+  attachment_too_large: {
+    status: 413,
+    message: 'הקובץ גדול מדי לשליחה בוואטסאפ (עד 25MB).',
+  },
   closure_not_found: { status: 404, message: 'יום הסגירה לא נמצא.' },
   completion_requires_final_price: {
     status: 400,

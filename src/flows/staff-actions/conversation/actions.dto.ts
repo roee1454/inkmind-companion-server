@@ -7,21 +7,23 @@ import {
 import { messageSchema } from '../../../domain/conversations/conversations.dto.js';
 
 export const sendMessageSchema = z.object({
-  body: z.string().max(4096).default(''),
+  body: z.string().max(4096),
   replyToWamid: z.string().nullable().optional(),
-  /** A file to send with the message (base64, as the app picks it). */
-  mediaData: z
-    .object({
-      base64: z.string().min(1),
-      filename: z.string().min(1),
-      mimeType: z.string().min(1),
-    })
-    .nullable()
-    .optional(),
   /**
    * An id the app makes for this send (a UUID). Sending again with the same id returns the message already sent instead of
    * sending it twice (BC-068).
    */
+  clientId: z.uuid().optional(),
+});
+
+/** The text fields of a file upload (`multipart/form-data`, the file itself in `file`), BC-069. */
+export const sendAttachmentSchema = z.object({
+  /** Shown under a picture, a video or a file in WhatsApp. */
+  caption: z.string().max(1024).default(''),
+  /** The file's name as the customer sees it; the upload's own name when left out. */
+  filename: z.string().max(200).optional(),
+  replyToWamid: z.string().optional(),
+  /** As in a text send (BC-068): the same id again answers with the message already sent. */
   clientId: z.uuid().optional(),
 });
 
@@ -89,6 +91,7 @@ export const startWithTemplateResultSchema = z.object({
 });
 
 export class SendMessageDto extends createZodDto(sendMessageSchema) {}
+export class SendAttachmentDto extends createZodDto(sendAttachmentSchema) {}
 export class ResumeBotDto extends createZodDto(resumeBotSchema) {}
 export class PauseBotDto extends createZodDto(pauseBotSchema) {}
 export class SetMediaCategoryDto extends createZodDto(setMediaCategorySchema) {}
