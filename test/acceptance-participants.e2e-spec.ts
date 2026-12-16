@@ -79,4 +79,62 @@ describe('Acceptance: booking for someone else (e2e)', () => {
     expect(await t.prisma.healthForm.count({ where: { appointmentId: appointment.id } })).toBe(1);
     expect(t.whatsapp.sentText.at(-1)!.body).toContain('להצהרת הבריאות של הבן שלך');
   });
+
+  describe('the form of someone the customer booked for (BC-064)', () => {
+    /** The customer, already signed, with a held appointment for their son and the form it waits for. */
+    const heldForSon = async () => {
+      const c = await customer(t, 'דנה');
+      await c.says('היי', { intent: 'greeting' }, { phrased: 'היי' });
+      await t.prisma.customer.update({ where: { id: c.customer.id }, data: { healthDeclarationSigned: false, medicalNotes: null } });
+      return { c, form: await heldFor(c, 'הבן שלי', 10) };
+    };
+    const heldFor = async (c: Awaited<ReturnType<typeof customer>>, participant: string, days: number) => {
+      const r = await t.prisma.bookingRequest.create({
+        data: { customerId: c.customer.id, conversationId: c.conversation.id, participant, kind: 'consultation', state: 'awaiting_staff', staffId: owner.staff.id, proposedStart: inDays(days), softHold: true },
+      });
+      await t.http().post(`/v1/bot-cards/approval/${r.id}`).set(bearer(owner)).send({ decision: { action: 'approve' } }).expect(204);
+      const appointment = await t.prisma.appointment.findFirstOrThrow({ where: { customerId: c.customer.id, participant } });
+      return t.prisma.healthForm.findFirstOrThrow({ where: { appointmentId: appointment.id } });
+    };
+    const fileForm = (phone: string, token: string | null) =>
+      t
+        .http()
+        .post('/v1/webhooks/health-declaration')
+        .set('x-webhook-secret', 'health-secret-test')
+        .send({ 'שם מלא': 'יואב כהן', 'מספר טלפון נייד': phone, 'האם את בהריון או תקופת הנקה?': 'לא', ...(token ? { token } : {}) })
+        .expect(200);
+    const notices = () => t.prisma.notification.findMany({ where: { title: 'הצהרת בריאות לא שויכה לתור' } });
+
+    it("with the link's token, the son's form is signed and the customer is neither signed nor given his answers", async () => {
+      const { c, form } = await heldForSon();
+      await fileForm(c.customer.phone, form.token);
+      expect((await t.prisma.healthForm.findUniqueOrThrow({ where: { id: form.id } })).state).toBe('signed');
+      expect(await t.prisma.customer.findUniqueOrThrow({ where: { id: c.customer.id } })).toMatchObject({ healthDeclarationSigned: false, healthDeclarationAnswers: null, medicalNotes: null });
+    });
+
+    it('filled from his own phone without a token: staff are told, nothing is signed in his name', async () => {
+      const { form } = await heldForSon();
+      await fileForm('+972508887777', null);
+      expect((await t.prisma.healthForm.findUniqueOrThrow({ where: { id: form.id } })).state).toBe('sent');
+      const [notice] = await notices();
+      expect(notice?.message).toContain('ייתכן שהיא של מלווה');
+    });
+
+    it('without a token from the customer\'s phone, with two forms waiting: staff are told which customer it came from', async () => {
+      const { c, form } = await heldForSon();
+      await heldFor(c, 'החבר שלי', 11);
+      await fileForm(c.customer.phone, null);
+      expect(await t.prisma.healthForm.count({ where: { state: 'signed' } })).toBe(0);
+      expect((await t.prisma.healthForm.findUniqueOrThrow({ where: { id: form.id } })).state).toBe('sent');
+      const [notice] = await notices();
+      expect(notice).toMatchObject({ link: `/conversations/${c.conversation.id}` });
+      expect(notice?.message).toContain('כמה תורים מחכים להצהרה');
+    });
+
+    it('a declaration with no form waiting anywhere (filled at the studio) tells no one', async () => {
+      await customer(t, 'רון');
+      await fileForm('+972508887777', null);
+      expect(await notices()).toHaveLength(0);
+    });
+  });
 });
