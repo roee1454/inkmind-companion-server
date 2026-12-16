@@ -31,7 +31,7 @@ No import breaks the order once the moves below are done.
 
 ## Behavior changes
 
-BC-005, BC-006, BC-017, BC-018, BC-019
+BC-005, BC-006, BC-017, BC-018, BC-019, BC-065
 
 ## Done, and what differs from the plan above
 
@@ -43,3 +43,7 @@ BC-005, BC-006, BC-017, BC-018, BC-019
 - `login-code/login-code.service.ts` issues and verifies codes (HMAC under a key derived from `JWT_SECRET`, 5 attempts, 60 s between sends, 5 an hour, all counted from `login_codes`); `login-code.rules.ts` holds the limits and `canSignIn` as pure functions.
 - `AuthService` has `requestCode` and `verifyCode`, `requestBootstrapCode` and a `bootstrap` that takes the code; `acceptInvite` takes a phone only. Every address that asks for a code gets a row, whether or not it has an account, so limits and answers do not reveal accounts; the mail is sent only to a member who can sign in.
 - Removed: `login`, the password-reset flow and its table, `PasswordService` (`platform/common/crypto` keeps `secret-box` and `token.util`), the `staff.password-set` listener, `@node-rs/argon2` and `bcryptjs`. `Staff.passwordHash` is dropped by migration `drop_passwords`.
+
+### Rate limit per staff member (BC-065)
+
+- The throttler's tracker is `throttle.rules.ts`: a valid access token counts against `staff:<id>`, anything else against the address. `app.setup.ts` trusts loopback and private proxy hops, so the address is the client's behind Traefik.

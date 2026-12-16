@@ -103,14 +103,23 @@ export class S3ObjectStorage extends ObjectStorage implements OnModuleInit {
     );
   }
 
+  /**
+   * Signed at the start of the current window and valid for two, so the same key gives the same link for
+   * a whole window and every link still has at least `ttlSeconds` to live. A link that changed on every
+   * read made the apps download each picture again on every refresh.
+   */
   signedUrl(
     key: string,
     ttlSeconds = DEFAULT_SIGNED_URL_TTL_SECONDS,
   ): Promise<string> {
+    const windowMs = ttlSeconds * 1000;
     return getSignedUrl(
       this.signer,
       new GetObjectCommand({ Bucket: this.bucket, Key: key }),
-      { expiresIn: ttlSeconds },
+      {
+        expiresIn: 2 * ttlSeconds,
+        signingDate: new Date(Math.floor(Date.now() / windowMs) * windowMs),
+      },
     );
   }
 }

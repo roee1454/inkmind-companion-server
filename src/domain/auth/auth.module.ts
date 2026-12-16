@@ -1,7 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtModule, JwtService } from '@nestjs/jwt';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../../platform/common/auth/jwt-auth.guard.js';
 import { RolesGuard } from '../../platform/common/auth/roles.guard.js';
@@ -13,6 +13,7 @@ import { AuthService } from './auth.service.js';
 import { LoginCodeService } from './login-code/login-code.service.js';
 import { StaffModule } from '../staff/staff.module.js';
 import { TokenService, ACCESS_TOKEN_TTL_SECONDS } from './token.service.js';
+import { throttleTracker } from './throttle.rules.js';
 
 /**
  * Global: it registers the default-deny guards for the whole app (token required unless `@Public()`,
@@ -31,9 +32,16 @@ import { TokenService, ACCESS_TOKEN_TTL_SECONDS } from './token.service.js';
         signOptions: { expiresIn: ACCESS_TOKEN_TTL_SECONDS },
       }),
     }),
-    ThrottlerModule.forRoot({
-      throttlers: [{ name: 'default', ttl: 60_000, limit: 300 }],
-      skipIf: () => process.env.NODE_ENV === 'test',
+    ThrottlerModule.forRootAsync({
+      inject: [JwtService],
+      useFactory: (jwt: JwtService) => ({
+        throttlers: [{ name: 'default', ttl: 60_000, limit: 300 }],
+        skipIf: () => process.env.NODE_ENV === 'test',
+        getTracker: (req) =>
+          throttleTracker(req as Parameters<typeof throttleTracker>[0], (t) =>
+            jwt.verify<{ sub?: unknown }>(t),
+          ),
+      }),
     }),
   ],
   controllers: [AuthController, AccessTokensController],

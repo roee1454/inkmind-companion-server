@@ -38,6 +38,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-062 | A language per conversation, set by the customer's messages or by staff; templates sent in it | schema (`conversations.language`), route `PUT /conversations/{id}/language`, `ConversationDto.language`, `openapi.json` | approved |
 | BC-064 | The health form is matched without a token (the Google Form cannot hide one); staff are told when it cannot be; a companion's form no longer signs the customer | `flows/booking-engine/inbound`, `flows/health-declaration` | approved |
 | BC-063 | A time staff offer stands on yes (G4); bounded pool waits and no parallel queries in a transaction (G1); a queued person's request gets its timers when its turn comes | new engine, `platform/prisma` | approved |
+| BC-065 | Live updates, phase 1: the rate limit counts a signed-in staff member by id, `req.ip` is the client behind the proxy, and a stored file's signed link stays the same for an hour | `domain/auth` (throttler), `app.setup`, `platform/storage` | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
 | BC-052 | Live test, several artists: another artist while confirming or waiting for staff, "the earliest you have", artist names spelled another way | new engine, booking request machine | approved |
@@ -614,6 +615,19 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-065: Live updates, phase 1 (rate limit per staff member, stable file links)
+
+**Problem.** Roee said the app's live updates work terribly (2026-12-16; spec: https://claude.ai/artifact/VGYZ7DyteYrTV8c6rhFgAj). Two server parts of it: the throttler (300 requests a minute) counted by `req.ip`, and Express did not trust the proxy, so behind Traefik every device of the studio shared one allowance; the app's reloads after each change (12 to 14 requests for one message) can spend it and every phone sees 429 as "offline". And `S3ObjectStorage.signedUrl` signed at the current second, so a message picture, avatar or logo got a new link on every read and the apps downloaded it again on every refresh.
+
+**Changed.**
+- A request with a valid access token is counted against its staff member (`staff:<id>`, `domain/auth/throttle.rules.ts`); anything else by address. The limits stay as they were (300 a minute, 10 on the auth routes).
+- Express trusts loopback and private hops (`trust proxy`), so `req.ip` is the client's address behind Traefik. A public peer is never trusted.
+- A signed link is signed at the start of the current window (the TTL, one hour by default) and valid for two windows: the same key gives the same link for the hour, and a link always has at least the TTL left.
+
+**Touches.** `domain/auth/auth.module.ts`, `domain/auth/throttle.rules.ts`, `app.setup.ts`, `platform/storage/s3-object-storage.ts`. No schema or route change.
+
+**Status:** approved (Roee, 2026-12-16: approved the plan, "בלי FCM כרגע", phase 1 first).
 
 ## BC-064: A health form without a token, and a companion's form
 
