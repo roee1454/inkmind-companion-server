@@ -427,6 +427,7 @@ export class ConversationsService {
       mediaCategory: m.mediaCategory,
       whatsappMessageId: m.whatsappMessageId,
       appointmentId: m.appointmentId,
+      clientId: m.clientId,
     };
   }
 }

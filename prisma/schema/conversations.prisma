@@ -121,6 +121,8 @@ model Message {
   seen              Boolean          @default(false)
   mediaCategory     MediaCategory?
   appointmentId     String?
+  /// The id the app gave a staff send, so a retried send is not sent twice (BC-068).
+  clientId          String?          @unique
   createdAt         DateTime         @default(now()) @db.Timestamptz
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)

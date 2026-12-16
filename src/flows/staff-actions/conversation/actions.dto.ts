@@ -18,6 +18,11 @@ export const sendMessageSchema = z.object({
     })
     .nullable()
     .optional(),
+  /**
+   * An id the app makes for this send (a UUID). Sending again with the same id returns the message already sent instead of
+   * sending it twice (BC-068).
+   */
+  clientId: z.uuid().optional(),
 });
 
 export const resumeBotSchema = z.object({

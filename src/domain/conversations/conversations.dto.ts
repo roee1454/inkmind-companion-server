@@ -60,6 +60,8 @@ export const messageSchema = z.object({
   mediaCategory: z.enum(MediaCategory).nullable(),
   whatsappMessageId: z.string(),
   appointmentId: z.string().nullable(),
+  /** The id the app gave its send (BC-068), so it can swap its own copy for this one; null for everything else. */
+  clientId: z.string().nullable(),
 });
 
 export const messagesPageSchema = z.object({

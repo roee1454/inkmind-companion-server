@@ -32,6 +32,7 @@ export type RecordMessageInput = Pick<
       | 'mediaCategory'
       | 'appointmentId'
       | 'seen'
+      | 'clientId'
     >
   >;
 
@@ -121,6 +122,11 @@ export class MessagesService {
       where: { id: { in: messageIds }, appointmentId: null },
       data: { appointmentId },
     });
+  }
+
+  /** The staff send the app gave this id, if it was stored already (BC-068). */
+  findByClientId(clientId: string): Promise<Message | null> {
+    return this.prisma.message.findUnique({ where: { clientId } });
   }
 
   /**

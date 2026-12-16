@@ -135,6 +135,7 @@ export class CustomerMessenger {
       senderType: SenderType;
       senderStaffId?: string;
       replyToWamid?: string;
+      clientId?: string;
     },
     mediaKey?: string,
   ): Promise<Message> {
@@ -151,6 +152,7 @@ export class CustomerMessenger {
       timestamp: new Date(),
       replyToWamid: options.replyToWamid,
       mediaKey,
+      clientId: options.clientId,
     });
     return message;
   }
