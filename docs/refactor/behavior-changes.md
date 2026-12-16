@@ -43,6 +43,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-067 | Live updates, phase 2: a change log written by database triggers, and a WebSocket stream (`/v1/stream`) that sends changes in commit order with a cursor to resume from | schema (`change_log`, triggers, a function), new WebSocket route, dependencies (`@nestjs/websockets`, `@nestjs/platform-ws`, `ws`), rulebook suffix `gateway` | approved |
 | BC-068 | Live updates, phase 3: a staff send may carry the app's `clientId`; the same id again answers with the message already sent instead of sending twice | schema (`messages.clientId`, unique), `SendMessageDto.clientId`, `MessageDto.clientId` | approved |
 | BC-069 | Staff send pictures and files as an upload (any file up to 25 MB, kept in storage); every file's type, name, size and picture size are kept and sent to the app; storage allows the web app's origin; the estimate card links its inspiration pictures | schema (`messages.mediaMime`, `mediaName`, `mediaBytes`, `mediaWidth`, `mediaHeight`), new route `POST /conversations/{id}/attachments`, `SendMessageDto.mediaData` removed, `MessageDto` (media fields, `mediaDownloadUrl`), `BotCardDto.referenceImages`, `BotCardDto.receiptUrl` is a link, bucket CORS | approved |
+| BC-072 | The project shows the customer's files: the inspiration pictures of its requests and appointments and the payment receipts of its ledger, with links to show and save each | `ProjectDetailsDto.files` (`domain/projects/files`) | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
 | BC-052 | Live test, several artists: another artist while confirming or waiting for staff, "the earliest you have", artist names spelled another way | new engine, booking request machine | approved |
@@ -619,6 +620,16 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-072: The project's inspiration pictures and receipts
+
+**Problem.** Roee asked to see a project's inspiration pictures and its payment receipts on the project page (2026-12-16, "צריך גם שיהיה אפשר להציג את תמונות ההשראה ובכללי אסמכתאות בעמוד הפרויקט"). They were spread over the project's booking requests (`details.references`), its appointments (`referenceImages`, `paymentReceiptUrl`), its ledger (`payments.receiptUrl`) and the messages staff tagged in the chat, each as a storage key, an API path or a message id, and the project details had none of them.
+
+**Changed.** `GET /v1/projects/{id}` gains `files`: `inspiration` (requests, then appointments, then pictures tagged as inspiration on its appointments) and `receipts` (ledger proofs that are not voided, with their kind, status and amount; then appointment receipts; then files tagged as receipts). Each file once, in that order, with a signed `url`, a `downloadUrl` that saves it under its name, its name, type, picture size and when the customer sent it. A reference whose file has not arrived yet is left out until it does (BC-071).
+
+**Touches.** `domain/projects/files` (`project-files.rules.ts`, `project-files.service.ts`), `projects.dto.ts`, `project-read.service.ts`, `projects.module.ts`, `openapi.json`, tests.
+
+**Status:** approved (Roee, 2026-12-16).
 
 ## BC-069: Pictures and files in the chat
 

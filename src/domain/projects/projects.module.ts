@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConversationsModule } from '../conversations/conversations.module.js';
+import { ProjectFilesService } from './files/project-files.service.js';
 import { InquiryProjectService } from './inquiry/inquiry-project.service.js';
 import { PipelineService } from './pipeline/pipeline.service.js';
 import { ProjectReadService } from './project-read.service.js';
@@ -13,6 +14,7 @@ const SHARED = [
   PipelineService,
   ProjectStageService,
   InquiryProjectService,
+  ProjectFilesService,
 ];
 
 @Module({

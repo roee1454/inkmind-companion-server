@@ -69,3 +69,4 @@ projects/      module, service, controller, dto, read.service, access.rules, lif
   ledger/      balance.rules, ledger.mapper
   inquiry/     inquiry-project.service, active-project.rules
 ```
+- BC-072 (2026-12-16): `files/` gathers the customer's files of a project (inspiration pictures of its requests and appointments, receipts of its ledger) for `GET /projects/{id}`.

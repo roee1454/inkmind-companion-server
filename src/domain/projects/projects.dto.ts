@@ -4,6 +4,8 @@ import {
   AppointmentKind,
   AppointmentStatus,
   LostReason,
+  PaymentKind,
+  PaymentStatus,
   ProjectStage,
 } from '../../generated/prisma/enums.js';
 
@@ -95,6 +97,33 @@ const timelineEntry = z.object({
   startTime: z.iso.datetime(),
 });
 
+/** A customer's file in a project (BC-072): signed links to show it and to save it under its name. */
+export const projectFileSchema = z.object({
+  url: z.string(),
+  downloadUrl: z.string(),
+  name: z.string(),
+  mime: z.string().nullable(),
+  width: z.number().int().nullable(),
+  height: z.number().int().nullable(),
+  /** When the customer sent it. */
+  receivedAt: z.iso.datetime().nullable(),
+  /** For a receipt from the ledger: what it was sent for and where it stands. */
+  payment: z
+    .object({
+      kind: z.enum(PaymentKind),
+      status: z.enum(PaymentStatus),
+      amount: z.number().int(),
+    })
+    .nullable(),
+});
+
+export const projectFilesSchema = z.object({
+  /** The inspiration pictures of the project's requests and appointments, in the order they came. */
+  inspiration: z.array(projectFileSchema),
+  /** The payment receipts the customer sent for the project. */
+  receipts: z.array(projectFileSchema),
+});
+
 export const projectDetailsSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -137,6 +166,7 @@ export const projectDetailsSchema = z.object({
       at: z.iso.datetime(),
     }),
   ),
+  files: projectFilesSchema,
 });
 
 export const openProjectSchema = z.object({
@@ -168,6 +198,8 @@ export class ActiveProjectResultDto extends createZodDto(
   z.object({ active: activeProjectSchema.nullable() }),
 ) {}
 export class ProjectDetailsDto extends createZodDto(projectDetailsSchema) {}
+export type ProjectFileDto = z.infer<typeof projectFileSchema>;
+export type ProjectFilesDto = z.infer<typeof projectFilesSchema>;
 export class OpenProjectDto extends createZodDto(openProjectSchema) {}
 export class OpenProjectsQueryDto extends createZodDto(
   openProjectsQuerySchema,
