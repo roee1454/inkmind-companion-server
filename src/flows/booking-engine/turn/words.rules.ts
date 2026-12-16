@@ -1,4 +1,4 @@
-// What the customer's words name without the model: an artist, an appointment, a language the bot can't answer in.
+// What the customer's words name without the model: an artist, an appointment, the language it is written in.
 
 type Artist = { id: string; name: string };
 
@@ -21,15 +21,33 @@ export function artistInText(artists: Artist[], text: string): string | null {
 /** Everyday words one letter from common Israeli names, which a message is full of. */
 const NOT_NAMES = new Set(['רואה', 'רואים', 'כאן', 'לוח', 'כהה', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'ראשון', 'בוקר', 'ערב', 'מחר', 'היום', 'אחרי', 'לפני', 'טוב', 'יופי', 'סבבה', 'אחלה', 'תודה', 'מעולה', 'אוקיי', 'קטן', 'גדול', 'יד', 'רגל', 'גב']);
 
+/** The languages the bot speaks: Hebrew, and English for customers who don't read Hebrew (B-58, Roee 2026-12-16). */
+export type Language = 'he' | 'en';
+
 /**
- * A message the bot can't answer in Hebrew (D9): no Hebrew letter at all, and Russian or Arabic, or a real English
- * sentence. Short English the way Israelis write it ("ok perfect thanks", "cool") is read as usual (B-58).
+ * The language a message is written in: Hebrew as soon as it has a Hebrew letter (Israelis mix in English and
+ * Russian words), `other` for Russian, Arabic or any other script the bot doesn't speak, English for a real English
+ * sentence, and null for a message too short to tell ("ok", "cool", "14:00").
  */
-export function isForeign(text: string): boolean {
-  if (/[\u0590-\u05FF]/u.test(text)) return false;
-  const otherScript = (text.match(/[\u0400-\u04FF\u0600-\u06FF]/gu) ?? []).length;
+export function languageOf(text: string): Language | 'other' | null {
+  if (/[\u0590-\u05FF]/u.test(text)) return 'he';
+  const otherScript = (text.match(/[^\P{L}\p{Script=Latin}]/gu) ?? []).length;
+  if (otherScript >= 8) return 'other';
   const latinWords = (text.match(/[A-Za-z]{2,}/gu) ?? []).length;
-  return otherScript >= 8 || latinWords >= 6;
+  return latinWords >= 4 ? 'en' : null;
+}
+
+/**
+ * The language to answer in: the one of the customer's latest message that tells, so "ok thanks" in an English
+ * conversation is answered in English. Hebrew when nothing tells, and for a language the bot doesn't speak
+ * (staff answer those; D9).
+ */
+export function replyLanguage(customerTexts: readonly string[]): Language {
+  for (let i = customerTexts.length - 1; i >= 0; i--) {
+    const language = languageOf(customerTexts[i]!);
+    if (language) return language === 'en' ? 'en' : 'he';
+  }
+  return 'he';
 }
 
 const WEEKDAY_WORDS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];

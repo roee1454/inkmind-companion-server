@@ -45,8 +45,8 @@ export function readBotQuestion(json: unknown): BotQuestion | null {
 
 export type QuickAnswer = { kind: 'option'; value: string; index: number } | { kind: 'yes' } | { kind: 'no' };
 
-const YES = new Set(['כן', 'כן כן', 'כן בטח', 'בטח', 'סבבה', 'מעולה', 'אוקיי', 'אוקי', 'ok', 'okay', 'יאללה', 'מאשר', 'מאשרת', 'נכון', '👍']);
-const NO = new Set(['לא', 'לא תודה', 'לא כרגע', 'ממש לא', 'אל', '👎']);
+const YES = new Set(['כן', 'כן כן', 'כן בטח', 'בטח', 'סבבה', 'מעולה', 'אוקיי', 'אוקי', 'ok', 'okay', 'yes', 'yeah', 'yep', 'sure', 'יאללה', 'מאשר', 'מאשרת', 'נכון', '👍']);
+const NO = new Set(['לא', 'לא תודה', 'לא כרגע', 'ממש לא', 'אל', 'no', 'nope', 'no thanks', '👎']);
 const WEEKDAYS = new Set(['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי']);
 const ORDINALS: Record<string, number> = {
   ראשון: 1, ראשונה: 1, הראשון: 1, הראשונה: 1,

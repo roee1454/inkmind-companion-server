@@ -50,7 +50,27 @@ export class ScriptedModels {
       },
     });
 
+  /** What the translator writes, one English text per call, in order (B-58). */
+  translations: string[] = [];
+  /** The Hebrew texts the translator was given, one per call. */
+  translatorInputs: string[] = [];
+
+  translator = (): LanguageModel =>
+    new MockLanguageModelV4({
+      doGenerate: async (options) => {
+        this.translatorInputs.push(JSON.stringify(options.prompt));
+        return {
+          content: [{ type: 'text' as const, text: this.translations.shift() ?? '' }],
+          finishReason: { unified: 'stop' as const, raw: undefined },
+          usage: usage(),
+          warnings: [],
+        };
+      },
+    });
+
   reset(): void {
+    this.translations = [];
+    this.translatorInputs = [];
     this.interpretations = [];
     this.phrasings = [];
     this.phraserPrompts = [];

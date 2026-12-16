@@ -12,6 +12,7 @@ import { BookingEngineService } from '../booking-engine.service.js';
 import { GUARD_FALLBACK } from '../reply/guard.rules.js';
 import { ResponderService } from '../reply/responder.service.js';
 import { TurnService } from '../turn/turn.service.js';
+import { type Language, replyLanguage } from '../turn/words.rules.js';
 import { deliveryFor, pendingCustomerText } from './inbound.rules.js';
 import { readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { EngineTranscriber } from './transcriber.service.js';
@@ -80,7 +81,9 @@ export class EngineTurnRunner {
     const read = await this.prisma.botTurn.findMany({ where: { conversationId, messageId: { in: recent.map((m) => m.id) } }, select: { messageId: true } });
     const readIds = new Set(read.map((r) => r.messageId));
     const pending = pendingCustomerText(recent, recent.findLast((m) => readIds.has(m.id))?.id ?? null);
-    if (!pending) return opts.pickUp ? this.pickUp(conversationId, conversation, delivery) : { ran: false, reason: 'nothing_to_read' };
+    // B-58: answered in English when the customer writes English.
+    const language = replyLanguage(recent.flatMap((m) => (m.direction === 'inbound' && m.body?.trim() ? [m.body] : [])));
+    if (!pending) return opts.pickUp ? this.pickUp(conversationId, conversation, delivery, language) : { ran: false, reason: 'nothing_to_read' };
     // B-01: only voice notes, and none could be heard: the customer is asked to write, never left unanswered.
     if (!pending.text && !pending.mediaIds.length && pending.unheard) {
       await this.send(conversationId, conversation.customer.phone, VOICE_UNHEARD);
@@ -97,7 +100,7 @@ export class EngineTurnRunner {
     // B-18: "מחר" written at night is the day after the night, though the bot answers in the morning (Meta's time of sending).
     const saidAt = recent.find((m) => m.id === pending.ids[0])?.timestamp ?? now;
     const turn = await this.turns.handle({ conversationId, messageId: pending.lastId, text: pending.text, history: before, now, saidAt, mediaIds: pending.mediaIds });
-    const composed = await this.responder.compose(turn, conversation.customer.name || null, { firstReply: lastBot === null, previous: lastBot, conversationId, history });
+    const composed = await this.responder.compose(turn, conversation.customer.name || null, { firstReply: lastBot === null, previous: lastBot, conversationId, history, language });
     // Never silent: a turn with nothing to say goes to staff with the fallback.
     const reply = composed.text || turn.decision.do === 'handoff' ? composed : { ...composed, text: GUARD_FALLBACK, needsStaff: true };
     // B-24: a cancel or move too close to the appointment is told "the studio will get back to you": staff take it.
@@ -187,11 +190,12 @@ export class EngineTurnRunner {
     conversationId: string,
     conversation: { botQuestion: unknown; customer: { name: string | null; phone: string } },
     delivery: 'send' | 'draft',
+    language: Language,
   ): Promise<RunOutcome> {
     const question = readBotQuestion(conversation.botQuestion);
     if (!question) return { ran: false, reason: 'nothing_to_read' };
     const turn = { decision: { do: 'external' as const }, steps: [], slot: null, question, faqAnswer: null, reading: null };
-    const reply = await this.responder.compose(turn, conversation.customer.name || null, { conversationId, pickUp: true });
+    const reply = await this.responder.compose(turn, conversation.customer.name || null, { conversationId, pickUp: true, language });
     if (!reply.text || reply.needsStaff) return { ran: false, reason: 'nothing_to_read' };
     if (delivery === 'draft' && reply.phrased) return { ran: false, reason: 'nothing_to_read' };
     await this.send(conversationId, conversation.customer.phone, reply.text);

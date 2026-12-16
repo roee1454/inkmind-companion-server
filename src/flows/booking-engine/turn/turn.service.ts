@@ -22,7 +22,7 @@ import { TurnReads } from './reads.service.js';
 import { isBigPiece, mergeDetails, requestFacts, wantedHours, wantedStart } from './request.rules.js';
 import { type CheckedSlot, SlotPick, type SlotCtx } from './slot-pick.service.js';
 import { decideTurn, HANDOFF_REASON, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
-import { artistInText, isForeign } from './words.rules.js';
+import { artistInText, languageOf } from './words.rules.js';
 
 const LIVE = ['pending', 'confirmed'] as const;
 
@@ -165,7 +165,7 @@ export class TurnService {
       waitlist: waitlist && { id: waitlist.id },
       wanted,
       replaces: openRequest?.replacesAppointmentId ?? null,
-      foreign: isForeign(input.text),
+      foreign: languageOf(input.text) === 'other',
       textArtist: artistInText(artists, input.text),
       participants: await this.reads.openParticipants(conversation.customerId),
     });

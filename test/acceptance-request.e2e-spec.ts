@@ -82,11 +82,35 @@ describe('Acceptance: general and booking request (e2e)', () => {
   });
 
   describe('live test 2026-12-14, safety (BC-051)', () => {
-    it('another language gets one English line and staff take the conversation', async () => {
+    it('a language the bot does not speak gets one English line and staff take the conversation (B-58)', async () => {
       const c = await customer(t);
-      const { reply } = await c.says('Hi, I would like to book a tattoo next week', { intent: 'book' });
+      const { reply } = await c.says('Здравствуйте, хочу записаться на татуировку', { intent: 'book' });
       expect(reply).toBe(LANGUAGE_HANDOFF);
       expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).control).toBe('staff');
+    });
+
+    it('B-58: a customer who writes English is answered in English, also a short "ok" after it', async () => {
+      const c = await customer(t, 'Dana');
+      const english = 'Hi Dana ✨ Happy to help. Is it a consultation you are after, or straight to the tattoo?';
+      const first = await c.says('Hi, I would like to book a tattoo next week', { intent: 'book' }, { phrased: 'היי דנה ✨ בכיף, מה בא לך?', translated: english });
+      expect(first.reply).toBe(english);
+      expect(t.models.translatorInputs.at(-1)).toContain('היי דנה');
+      const second = await c.says('ok thanks', { intent: 'thanks' }, { phrased: 'בכיף', translated: 'Anytime 🖤' });
+      expect(second.reply).toBe('Anytime 🖤');
+      expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).control).toBe('bot');
+    });
+
+    it('B-58: English that could not be checked is not sent: the English line, and staff answer', async () => {
+      const c = await customer(t);
+      const { reply } = await c.says('Hi, I would like to book a tattoo next week', { intent: 'book' }, { phrased: 'היי ✨ בכיף, מה בא לך?' });
+      expect(reply).toBe(LANGUAGE_HANDOFF);
+      expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).control).toBe('staff');
+    });
+
+    it('B-58: a Hebrew customer is never translated', async () => {
+      const c = await customer(t);
+      await c.says('היי רוצה לקבוע קעקוע', { intent: 'book' }, { phrased: 'היי ✨ בכיף, מה בא לך?' });
+      expect(t.models.translatorInputs).toEqual([]);
     });
 
     it('"I already paid" with nothing waiting for a payment tells staff', async () => {

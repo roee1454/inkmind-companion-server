@@ -34,6 +34,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-058 | Fixed bot hours 09:00-21:00 by default (B-87) | settings schema and migration | approved |
 | BC-059 | Details said with the artist are kept; a decision card carries its conversation and its notice opens it (B-27) | engine turn rules, bot cards, `openapi.json` | approved |
 | BC-060 | A request, an appointment and a health form for each person the customer books for (B-28) | schema, engine, `openapi.json` | approved |
+| BC-061 | The bot answers in English a customer who writes English; other languages still go to staff (B-58) | new engine (language rule, responder, interpreter prompt) | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
 | BC-052 | Live test, several artists: another artist while confirming or waiting for staff, "the earliest you have", artist names spelled another way | new engine, booking request machine | approved |
@@ -610,6 +611,20 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-061: The bot speaks English too (B-58)
+
+**Problem.** Any message that was a real English sentence went to staff with one fixed English line (BC-051, D9), so a tourist or an English-speaking customer could never book with the bot. Roee decided on 2026-12-16 that the bot speaks Hebrew and English, and that any other language goes to staff.
+
+**Changed.**
+- `turn/words.rules.ts`: `languageOf` tells Hebrew (any Hebrew letter), English (four English words or more, no Hebrew), another script (eight letters or more of Cyrillic, Arabic or any other non-Latin script), or nothing for a short message. Only another script hands the conversation to staff now. `replyLanguage` answers in the language of the latest customer message that tells, so a short "ok thanks" in an English conversation stays English.
+- The reply is still planned, phrased and checked in Hebrew (X7 and the studio texts unchanged); for an English customer `ResponderService.compose` then puts the final text into English with `ModelProvider.translator()` (the phraser model, `prompts/translator.md`). English that lost a number or a link of the Hebrew (`reply/translate.rules.ts`), an empty answer or a model failure is not sent: the customer gets the fixed English line and staff take the conversation. An English reply counts as the model's wording, so at the supervised level it waits as a draft.
+- Turns, cards and timer messages (the teller reads the customer's last messages) all answer in English. Meta templates outside the 24-hour window stay Hebrew.
+- The interpreter reads English like Hebrew and writes `slotText` in Hebrew words, since the date resolver reads Hebrew. A bare "yes", "sure", "no", "nope" answers an open question without the model.
+
+**Touches.** `flows/booking-engine/turn/words.rules.ts`, `turn/turn.service.ts`, `reply/responder.service.ts`, `reply/translate.rules.ts`, `reply/teller.service.ts`, `inbound/runner.service.ts`, `prompts/interpreter.md`, `prompts/translator.md`, `integrations/anthropic/model-provider.client.ts`, `domain/conversations/bot-question/bot-question.rules.ts`, `docs/bot-spec/README.md`, acceptance tests. No schema, route or DTO change. A customer turn in English costs one more Haiku call.
+
+**Status:** approved (Roee, 2026-12-16: Hebrew and English, any other language to staff: "בדיוק").
 
 ## BC-060: A request for each person the customer books for (B-28)
 

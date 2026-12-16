@@ -29,6 +29,11 @@ export class ModelProvider {
     return this.instance(PHRASER_AI_MODEL);
   }
 
+  /** The model that puts a final Hebrew reply into English for a customer who writes English (B-58). */
+  translator(): LanguageModel {
+    return this.instance(PHRASER_AI_MODEL);
+  }
+
   instance(model: string): LanguageModel {
     this.provider ??= createAnthropic({
       apiKey: this.config.get('ANTHROPIC_API_KEY', { infer: true }) ?? '',

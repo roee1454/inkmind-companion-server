@@ -10,3 +10,6 @@ export const INTERPRETER_PROMPT = read('interpreter.md');
 
 /** The phraser's instructions in Hebrew, with the voice examples in place of `{{voice}}`. */
 export const PHRASER_PROMPT = read('phraser.md').replace('{{voice}}', read('voice.md'));
+
+/** The translator's instructions: a final Hebrew reply into English for a customer who writes English (B-58). */
+export const TRANSLATOR_PROMPT = read('translator.md');

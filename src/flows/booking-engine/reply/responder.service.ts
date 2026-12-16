@@ -17,9 +17,11 @@ import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { depositFor } from '../booking-engine.rules.js';
 import type { TurnResult } from '../turn/turn.rules.js';
 import { GUARD_FALLBACK, guardPhrasing, tidyPhrasing } from './guard.rules.js';
-import { PHRASER_PROMPT } from '../prompts/prompts.loader.js';
+import { PHRASER_PROMPT, TRANSLATOR_PROMPT } from '../prompts/prompts.loader.js';
+import type { Language } from '../turn/words.rules.js';
+import { lostInTranslation } from './translate.rules.js';
 import { buildPhraserInput, formatWorkHours, mergeWorkHours, phraserOutputSchema, type PhraserOutput, type PhraserTurn } from './phrasing.rules.js';
-import { planReply, type ReplyInput } from './reply.rules.js';
+import { LANGUAGE_HANDOFF, planReply, type ReplyInput } from './reply.rules.js';
 
 const PHRASER_TIMEOUT_MS = 15_000;
 /** Intents whose `question` is the main thing of the message, answered by the decision itself, not as a side question. */
@@ -28,6 +30,9 @@ const MAIN_QUESTION_INTENTS = new Set(['faq', 'question', 'status', 'haggle', 'm
 const APPOINTMENT_NOTICES = new Set(['send_studio_apology', 'send_booking_confirmed', 'send_hold_reminder', 'send_hold_expired', 'send_reminder']);
 const MISSING_LABEL = { description: 'תיאור', placement: 'מיקום בגוף', size: 'גודל משוער' } as const;
 const KIND_WORD = { consultation: 'פגישת ייעוץ', session: 'קעקוע', touch_up: 'תיקון' } as const;
+
+type ComposeTurn = Pick<TurnResult, 'decision' | 'steps' | 'slot' | 'question' | 'faqAnswer' | 'reading' | 'slotNote' | 'movedOnTo'>;
+type ComposeOptions = { fixedOnly?: boolean; firstReply?: boolean; previous?: string | null; conversationId?: string; history?: readonly PhraserTurn[]; pickUp?: boolean };
 
 export interface ComposedReply {
   /** The message to the customer, or null when the turn has nothing to say. */
@@ -63,11 +68,40 @@ export class ResponderService {
     private readonly policy: ProjectPolicyService,
   ) {}
 
-  async compose(
-    turn: Pick<TurnResult, 'decision' | 'steps' | 'slot' | 'question' | 'faqAnswer' | 'reading' | 'slotNote' | 'movedOnTo'>,
-    customerName: string | null,
-    opts: { fixedOnly?: boolean; firstReply?: boolean; previous?: string | null; conversationId?: string; history?: readonly PhraserTurn[]; pickUp?: boolean } = {},
-  ): Promise<ComposedReply> {
+  /**
+   * The reply, in the customer's language: composed and checked in Hebrew, then put into English for a customer
+   * who writes English (B-58). English that lost a date, an hour, a price or a link is not sent: the customer gets
+   * the fixed English line and staff answer.
+   */
+  async compose(turn: ComposeTurn, customerName: string | null, opts: ComposeOptions & { language?: Language } = {}): Promise<ComposedReply> {
+    const reply = await this.composeHebrew(turn, customerName, opts);
+    if (opts.language !== 'en' || !reply.text) return reply;
+    const english = await this.translate(reply.text);
+    if (english) return { ...reply, text: english, phrased: true };
+    return { ...reply, text: LANGUAGE_HANDOFF, needsStaff: true, phrased: false };
+  }
+
+  private async translate(hebrew: string): Promise<string | null> {
+    try {
+      const { text } = await generateText({
+        model: this.models.translator(),
+        system: { role: 'system', content: TRANSLATOR_PROMPT, providerOptions: { anthropic: { cacheControl: { type: 'ephemeral', ttl: '1h' } } } },
+        prompt: hebrew,
+        providerOptions: { anthropic: { effort: 'low' } },
+        abortSignal: AbortSignal.timeout(PHRASER_TIMEOUT_MS),
+      });
+      const english = text.trim();
+      const lost = english ? lostInTranslation(hebrew, english) : 'empty';
+      if (!lost) return english;
+      this.logger.warn(`translation blocked (lost: ${lost})`);
+      return null;
+    } catch (error) {
+      this.logger.warn(`translator failed: ${String(error)}`);
+      return null;
+    }
+  }
+
+  private async composeHebrew(turn: ComposeTurn, customerName: string | null, opts: ComposeOptions = {}): Promise<ComposedReply> {
     const settings = await this.settings.get();
     const appointment = await this.turnAppointment(turn, settings);
     const review = await this.reviewFacts(turn, settings);

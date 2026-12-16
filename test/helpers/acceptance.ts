@@ -42,7 +42,7 @@ export async function customer(t: TestApp, name = 'דנה') {
   const says = async (
     text: string,
     reads: Reading | null = null,
-    opts: { phrased?: string; at?: Date; file?: 'image' | 'document'; keepArtistStep?: boolean } = {},
+    opts: { phrased?: string; translated?: string; at?: Date; file?: 'image' | 'document'; keepArtistStep?: boolean } = {},
   ): Promise<Said> => {
     await makeMessage(t, conversation.id, {
       body: text || null,
@@ -51,10 +51,12 @@ export async function customer(t: TestApp, name = 'דנה') {
     });
     if (reads) t.models.interpretations.push({ ...NOT_UNDERSTOOD, confidence: 'high', ...reads });
     if (opts.phrased) t.models.phrasings.push(opts.phrased);
+    if (opts.translated) t.models.translations.push(opts.translated);
     const outcome = await t.app.get(EngineTurnRunner).run(conversation.id, opts.at);
     // Nothing left over for the next turn: each turn scripts its own model answers.
     t.models.interpretations = [];
     t.models.phrasings = [];
+    t.models.translations = [];
     // R12: with the studio's one artist the bot asks whether his work suits; a scenario about something else
     // answers yes and goes on, unless it keeps that step to look at it.
     if (reads?.kind && !opts.keepArtistStep && (await request())?.state === 'choosing_artist' && (await t.prisma.staff.count({ where: { active: true } })) === 1)
