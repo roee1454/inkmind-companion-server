@@ -21,7 +21,7 @@ import { questionAfter } from './question.rules.js';
 import { TurnReads } from './reads.service.js';
 import { isBigPiece, mergeDetails, requestFacts, wantedHours, wantedStart } from './request.rules.js';
 import { type CheckedSlot, SlotPick, type SlotCtx } from './slot-pick.service.js';
-import { decideTurn, HANDOFF_REASON, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
+import { decideTurn, HANDOFF_DETAILS, HANDOFF_REASON, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
 import { artistInText, languageOf } from './words.rules.js';
 
 const LIVE = ['pending', 'confirmed'] as const;
@@ -329,7 +329,7 @@ export class TurnService {
         return null;
       }
       case 'handoff':
-        await this.engine.conversationControl(tx, steps, ctx.conversationId, 'bot_escalated', 'system', undefined, undefined, HANDOFF_REASON[d.reason]);
+        await this.engine.conversationControl(tx, steps, ctx.conversationId, 'bot_escalated', 'system', undefined, undefined, HANDOFF_REASON[d.reason], HANDOFF_DETAILS[d.reason]);
         return null;
       case 'ask':
       case 'reply':

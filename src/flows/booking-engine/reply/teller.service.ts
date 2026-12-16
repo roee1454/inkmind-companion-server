@@ -111,7 +111,7 @@ export class CustomerTeller {
   }
 
   private async handToStaff(conversation: ConversationWithCustomer): Promise<void> {
-    await this.prisma.$transaction((tx) => this.control.move(tx, conversation.id, 'bot_escalated', 'system', undefined, undefined, 'unhandled_query'));
+    await this.prisma.$transaction((tx) => this.control.move(tx, conversation.id, 'bot_escalated', 'system', undefined, undefined, 'unhandled_query', 'הנוסח של הבוט להודעה אוטומטית נחסם ונשלח נוסח כללי. צריך לענות ללקוח.'));
     await this.notifications
       .create({ title: 'הבוט העביר שיחה לצוות', message: `ההודעה ל${conversation.customer.name || 'לקוח'} לא נוסחה כמו שצריך ונשלח נוסח כללי. השיחה עברה אליכם.`, type: 'warning', link: conversationLink(conversation.id) })
       .catch(() => null);

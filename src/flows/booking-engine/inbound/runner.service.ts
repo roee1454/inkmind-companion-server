@@ -112,14 +112,14 @@ export class EngineTurnRunner {
     const closeCall = turn.steps.some((s) => s.entity === 'appointments' && s.effects.includes('hand_to_staff'));
     const handedOff = turn.decision.do === 'handoff' || reply.needsStaff || Boolean(reply.staffQuestion) || closeCall;
     if (closeCall) {
-      await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system', undefined, undefined, 'customer_asked_for_human'));
+      await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system', undefined, undefined, 'customer_asked_for_human', 'הלקוח ביקש לבטל או להזיז תור קרוב מדי. הבוט אמר לו שהסטודיו יחזור אליו.'));
       await this.notifications
         .create({ title: 'ביטול או הזזה קרוב לתור', message: `${conversation.customer.name || 'לקוח'} ביקש לבטל או להזיז תור קרוב. הבוט אמר שהסטודיו יחזור אליו.`, type: 'warning', link: conversationLink(conversationId) })
         .catch((e: unknown) => this.logger.warn(`close-call notice failed: ${String(e)}`));
     }
     // "I'll check and get back to you" is a promise only staff can keep: they take the conversation (Roee, 2026-12-14).
     if (reply.staffQuestion) {
-      await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system', undefined, undefined, 'unhandled_query'));
+      await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system', undefined, undefined, 'unhandled_query', reply.staffQuestion!));
       await this.askStaff(conversationId, conversation.customer.name, reply.staffQuestion);
     }
     // D2, E6: "I paid" with no photo: staff are told to look, since the money may have come in another way.
@@ -129,10 +129,10 @@ export class EngineTurnRunner {
         .catch((e: unknown) => this.logger.warn(`payment notice failed: ${String(e)}`));
     // "I passed it to the team": with nothing open to check it against, staff take the conversation.
     if (turn.decision.do === 'reply' && turn.decision.reply === 'payment_noted')
-      await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system', undefined, undefined, 'unhandled_query'));
+      await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system', undefined, undefined, 'unhandled_query', 'הלקוח כתב ששילם בלי צילום. הבוט אמר שהעביר לצוות, וצריך לבדוק אם הכסף הגיע.'));
     // X7: a blocked text goes out as the fallback, and the conversation goes to staff.
     if (reply.needsStaff && turn.decision.do !== 'handoff')
-      await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system'));
+      await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system', undefined, undefined, 'unhandled_query', 'הנוסח של הבוט נחסם ונשלח ללקוח נוסח כללי. צריך לענות לו.'));
 
     if (!reply.text) {
       await this.prisma.$transaction((tx) => this.log.end(tx, turn.turnId, { outcome: handedOff ? 'handed_off' : 'silent' }));
@@ -169,7 +169,7 @@ export class EngineTurnRunner {
         select: { control: true, customer: { select: { phone: true } } },
       });
       if (conversation.control !== 'bot') return;
-      await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system', undefined, undefined, 'unhandled_query'));
+      await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system', undefined, undefined, 'unhandled_query', 'שגיאה בעיבוד ההודעה של הלקוח. נשלחה לו הודעה כללית, וצריך לענות לו.'));
       await this.send(conversationId, conversation.customer.phone, GUARD_FALLBACK);
     } catch (error) {
       this.logger.error(`fallback after a failed turn failed conv=${conversationId}`, error);
