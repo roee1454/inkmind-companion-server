@@ -31,7 +31,6 @@ import { BotCardsService } from './staff/cards.service.js';
 import { StaffNotifier } from './staff/notifier.service.js';
 import { TurnReads } from './turn/reads.service.js';
 import { EngineTranscriber } from './inbound/transcriber.service.js';
-import { SpeechToText } from '../../integrations/audio/groq-whisper.service.js';
 import { TurnService } from './turn/turn.service.js';
 import { SlotPick } from './turn/slot-pick.service.js';
 import { ParticipantRequests } from './turn/participants.service.js';
@@ -57,7 +56,7 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
     WaitlistModule,
     WhatsAppModule,
   ],
-  providers: [HealthFormListener, SlotTakenListener, StaffAppMovesListener, BookingEngineService, InterpreterService, SlotService, TurnService, TurnReads, SlotPick, ParticipantRequests, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, EngineTurnRunner, EngineTurnTrigger, EngineTranscriber, SpeechToText, BotCardsService, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker, StaffSimulation, StaffSimulationTools, SimulationTokenGuard],
+  providers: [HealthFormListener, SlotTakenListener, StaffAppMovesListener, BookingEngineService, InterpreterService, SlotService, TurnService, TurnReads, SlotPick, ParticipantRequests, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, EngineTurnRunner, EngineTurnTrigger, EngineTranscriber, BotCardsService, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker, StaffSimulation, StaffSimulationTools, SimulationTokenGuard],
   exports: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, EngineTurnRunner],
 })
 export class BookingEngineModule {}

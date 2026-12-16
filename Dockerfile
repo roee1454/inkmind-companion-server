@@ -13,8 +13,8 @@ COPY src ./src
 RUN pnpm build && pnpm prune --prod
 
 FROM node:24-alpine AS runtime
-# The Prisma schema engine (migrate deploy) links against OpenSSL.
-RUN apk add --no-cache openssl
+# The Prisma schema engine (migrate deploy) links against OpenSSL. ffmpeg encodes voice notes (BC-070).
+RUN apk add --no-cache openssl ffmpeg
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules

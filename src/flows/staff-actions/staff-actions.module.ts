@@ -14,6 +14,8 @@ import { ConversationActionsService } from './conversation/actions.service.js';
 import { BotDraftController } from './conversation/draft.controller.js';
 import { BotDraftService } from './conversation/draft.service.js';
 import { TemplateActionsService } from './templates/template-actions.service.js';
+import { VoiceNotesController } from './voice-notes/voice-notes.controller.js';
+import { StaffVoiceNotes } from './voice-notes/voice-notes.service.js';
 
 @Module({
   imports: [
@@ -28,12 +30,14 @@ import { TemplateActionsService } from './templates/template-actions.service.js'
     ConversationActionsController,
     WhatsAppStaffController,
     BotDraftController,
+    VoiceNotesController,
   ],
   providers: [
     ConversationActionsService,
     BotDraftService,
     MediaCategoryService,
     TemplateActionsService,
+    StaffVoiceNotes,
   ],
 })
 export class StaffActionsModule {}

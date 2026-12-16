@@ -69,7 +69,7 @@ Files are grouped by concept; the root keeps the module and the conversation's o
 
 ```
 conversations/        module, service, controller, dto, preview.rules
-  messages/           messages.service, status.rules, media.controller
+  messages/           messages.service, status.rules, media.controller, voice-notes.service
   turns/              registry.service (`BotTurnScheduler`, the inbound debounce)
   staff-attention/    staff-attention.rules, staff-instruction.rules
   control/            control.service (the only writer of `control`, through the control machine)
@@ -80,3 +80,5 @@ conversations/        module, service, controller, dto, preview.rules
 - BC-038: `PUT /v1/conversations/{id}/bot-level` (`control/control.controller.ts`); `ConversationControlService.setBotLevel` is the only writer of `botLevelOverride`.
 
 - BC-056: the old state machine is gone with the old bot: `state/` (state service, advance, reconciler, drift, after-cancellation), `conversation-facts.loader`, `TurnRegistry` (the engine's turn lock replaces it), and the columns `state`, `tattooInfo`, `pendingAction`, `lastProcessedMessageId`, `bookingSessionStartedAt`. What a conversation is doing is `control` and the engine's machines. The inbox list carries `draftWaiting` (a supervised draft waits for staff, B-88). `staff-attention` keeps only the staff-call details and the staff-note prefix.
+
+- BC-070: `messages/voice-notes.service.ts` makes a voice note's playable copy, length and waveform (ffmpeg), encodes staff recordings for WhatsApp and transcribes for the bot into `transcript`, which the API never returns. `SpeechToText` is provided here.

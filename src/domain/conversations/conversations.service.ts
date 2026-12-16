@@ -419,7 +419,10 @@ export class ConversationsService {
       senderStaffName: staffName,
       type: m.type,
       body: m.body ?? '',
-      mediaUrl: m.mediaKey ? await this.storage.signedUrl(m.mediaKey) : null,
+      mediaUrl:
+        (m.playbackKey ?? m.mediaKey)
+          ? await this.storage.signedUrl(m.playbackKey ?? m.mediaKey!)
+          : null,
       mediaDownloadUrl: m.mediaKey
         ? await this.storage.signedUrl(m.mediaKey, undefined, m.mediaName ?? nameOfKey(m.mediaKey))
         : null,
@@ -428,6 +431,10 @@ export class ConversationsService {
       mediaBytes: m.mediaBytes,
       mediaWidth: m.mediaWidth,
       mediaHeight: m.mediaHeight,
+      audio:
+        m.type === 'audio' && m.audioDurationMs !== null
+          ? { durationMs: m.audioDurationMs, waveform: m.audioWaveform }
+          : null,
       status: m.status,
       timestamp: m.timestamp.toISOString(),
       replyToWamid: m.replyToWamid,
