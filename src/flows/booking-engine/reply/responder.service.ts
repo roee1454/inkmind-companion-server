@@ -64,7 +64,7 @@ export class ResponderService {
   ) {}
 
   async compose(
-    turn: Pick<TurnResult, 'decision' | 'steps' | 'slot' | 'question' | 'faqAnswer' | 'reading' | 'slotNote'>,
+    turn: Pick<TurnResult, 'decision' | 'steps' | 'slot' | 'question' | 'faqAnswer' | 'reading' | 'slotNote' | 'movedOnTo'>,
     customerName: string | null,
     opts: { fixedOnly?: boolean; firstReply?: boolean; previous?: string | null; conversationId?: string; history?: readonly PhraserTurn[]; pickUp?: boolean } = {},
   ): Promise<ComposedReply> {
@@ -93,6 +93,7 @@ export class ResponderService {
       texts: botTextsSchema.parse(settings.botTexts),
       request,
       slotNote: turn.slotNote ?? null,
+      ...(turn.movedOnTo !== undefined ? { movedOnTo: turn.movedOnTo } : {}),
       pickUp: opts.pickUp ?? false,
       answerFacts: answering ? await this.answerFacts(opts.conversationId ?? null, request, settings) : [],
       inviteBooking: d.do === 'reply' && d.reply === 'answer' && !request && !turn.question && (await this.nothingOpen(opts.conversationId ?? null)),
@@ -232,6 +233,7 @@ export class ResponderService {
     if (!r) return null;
     const details = bookingRequestDetailsSchema.parse(r.details ?? {});
     return {
+      participant: r.participant,
       kind: r.kind,
       artistName: r.staff?.name ?? null,
       proposedStart: r.proposedStart,
@@ -321,6 +323,7 @@ export class ResponderService {
       step?.effects.includes('send_hold_reminder') ? this.timers.holdDeadline(a.id) : null,
     ]);
     return {
+      participant: a.participant,
       kind: a.kind,
       artistName: a.staff?.name ?? null,
       start: a.startTime,
@@ -330,7 +333,7 @@ export class ResponderService {
       hoursLeft: deadline ? Math.max(1, Math.round((deadline.getTime() - Date.now()) / 3_600_000)) : null,
       // H1: a new appointment that needs no form, because the last one is still valid: until when.
       formValidUntil:
-        step?.event === 'created' && !form && a.customer.healthDeclarationDate
+        step?.event === 'created' && !form && !a.participant && a.customer.healthDeclarationDate
           ? addMonths(a.customer.healthDeclarationDate, settings.healthDeclarationValidityMonths)
           : null,
     };

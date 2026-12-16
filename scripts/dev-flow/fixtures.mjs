@@ -62,6 +62,8 @@ export const reading = (fields) => ({
   faq: null,
   otherFaqs: [],
   otherQuestion: null,
+  participant: null,
+  withSelf: false,
   gender: null,
   ...fields,
 });

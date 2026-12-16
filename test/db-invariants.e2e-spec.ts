@@ -164,6 +164,16 @@ describe('Database invariants (e2e)', () => {
     await open();
   });
 
+  it('B-28: one open request per participant as well: the customer\'s own (NULL) and one per person they book for', async () => {
+    const c = await customer();
+    const forSon = () => t.prisma.bookingRequest.create({ data: { customerId: c.id, participant: 'הבן שלי' } });
+    await t.prisma.bookingRequest.create({ data: { customerId: c.id } });
+    await forSon();
+    await t.prisma.bookingRequest.create({ data: { customerId: c.id, participant: 'החברה שלי' } });
+    await expect(forSon()).rejects.toThrow();
+    await expect(t.prisma.bookingRequest.create({ data: { customerId: c.id, participant: null } })).rejects.toThrow();
+  });
+
   it('a deposit has an amount above zero and never negative rejections', async () => {
     const c = await customer();
     const projectId = await projectOf(c.id);

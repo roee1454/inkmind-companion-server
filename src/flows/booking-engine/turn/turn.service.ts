@@ -16,6 +16,7 @@ import { InterpreterService } from '../interpret/interpreter.service.js';
 import { type SlotCheck, SlotService } from '../slots/slot.service.js';
 import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { WaitlistTurns } from '../waitlist/turns.service.js';
+import { ParticipantRequests } from './participants.service.js';
 import { questionAfter } from './question.rules.js';
 import { TurnReads } from './reads.service.js';
 import { isBigPiece, mergeDetails, requestFacts, wantedHours, wantedStart } from './request.rules.js';
@@ -64,6 +65,7 @@ export class TurnService {
     private readonly waitlistTurns: WaitlistTurns,
     private readonly reads: TurnReads,
     private readonly pick: SlotPick,
+    private readonly participants: ParticipantRequests,
   ) {}
 
   async handle(input: {
@@ -125,6 +127,7 @@ export class TurnService {
             focus,
             request: openRequest && {
               state: openRequest.state,
+              participant: openRequest.participant,
               kind: openRequest.kind,
               artistName: nameOf(openRequest.staffId),
               anyArtist: openRequest.anyArtist,
@@ -164,6 +167,7 @@ export class TurnService {
       replaces: openRequest?.replacesAppointmentId ?? null,
       foreign: isForeign(input.text),
       textArtist: artistInText(artists, input.text),
+      participants: await this.reads.openParticipants(conversation.customerId),
     });
 
     const ctx: Ctx = {
@@ -222,10 +226,13 @@ export class TurnService {
     const later = await this.savedSlot(decision, first.steps, ctx, question);
     const steps = ownSteps([...first.steps, ...(later?.steps ?? [])]);
     const result = { ...first.result, next: later ? later.next : first.result.next };
+    // B-28: the request of this turn went to staff, and someone else's waits its turn: the bot moves on to it.
+    const movedOn = await this.participants.moveOn({ conversationId: input.conversationId, customerId: conversation.customerId, question: result.next, artists, now });
+    if (movedOn) result.next = movedOn.question;
     const asked = [reading?.faq, ...(reading?.otherFaqs ?? [])].filter((n): n is number => typeof n === 'number');
     const answers = [...new Set(asked)].map((n) => faqs[n - 1]?.answer).filter((a): a is string => Boolean(a));
     const faqAnswer = answers.length ? answers.join('\n\n') : null;
-    return { turnId: result.turnId, decision, steps, slot: ctx.slot, question: result.next, faqAnswer, reading, slotNote: ctx.slotNote };
+    return { turnId: result.turnId, decision, steps, slot: ctx.slot, question: result.next, faqAnswer, reading, slotNote: ctx.slotNote, ...(movedOn ? { movedOnTo: movedOn.participant } : {}) };
   }
 
   /**
@@ -275,13 +282,18 @@ export class TurnService {
         const request = await this.engine.startRequest(tx, steps, {
           customerId: ctx.customerId,
           conversationId: ctx.conversationId,
+          ...(d.participant ? { participant: d.participant } : {}),
           ...(Object.keys(said).length ? { details: mergeDetails(null, said) } : {}),
           // B-10: an artist named before the kind is kept on the request and taken once the kind is chosen.
           ...(d.data.artistId ? { staffId: d.data.artistId } : d.data.anyArtist ? { anyArtist: true } : {}),
         });
         if (d.data.kind) await this.kindChosen(tx, steps, request.id, d.data, ctx);
+        if (d.alsoFor) await this.participants.queue(tx, { customerId: ctx.customerId, conversationId: ctx.conversationId, participant: d.alsoFor, data: d.data });
         return request.id;
       }
+      case 'add_participant':
+        await this.participants.queue(tx, { customerId: ctx.customerId, conversationId: ctx.conversationId, participant: d.participant, data: d.data });
+        return null;
       case 'start_next_session':
         return this.startNextSession(tx, steps, d.projectId, ctx);
       case 'resume_request':

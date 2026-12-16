@@ -87,7 +87,10 @@ export type RequestData = {
 };
 
 export type TurnDecision =
-  | { do: 'start_request'; data: RequestData; slotText: string | null }
+  /** `participant`: the request is for that person (B-28); `alsoFor`: a second request opens for them, taken after this one. */
+  | { do: 'start_request'; data: RequestData; slotText: string | null; participant?: string; alsoFor?: string }
+  /** B-28: one more person to book for while a request is open: their request waits until the open one goes to staff. */
+  | { do: 'add_participant'; participant: string; data: RequestData }
   /** R4: the next session of an open project, with its artist, straight to choosing the slot. */
   | { do: 'start_next_session'; projectId: string }
   /** R50: a new request that starts from the choices of an abandoned one. */
@@ -142,6 +145,8 @@ export interface TurnInput {
   foreign?: boolean;
   /** An artist whose name is in the message, when the reading gave none ("אמרתי רועי"). */
   textArtist?: string | null;
+  /** B-28: who the open requests are for: null for the customer, else the participant as said. */
+  participants?: (string | null)[];
 }
 
 /** The reason the app shows on a handed-over conversation (its staffReasonLabel). */
@@ -236,7 +241,10 @@ export function decideTurn(input: TurnInput): TurnDecision {
   // B-74: "the tattoo is for my daughter, I'll send her the link": the form waiting is hers to fill; the link is given again.
   if (r.intent === 'other_person' && input.formPending && f?.entity === 'appointment') return { do: 'reply', reply: 'form_by_other', appointmentId: f.id };
   // Safety first (prompts/interpreter.md): these go to a person whatever else is open.
-  if (r.intent === 'complaint' || r.intent === 'minor' || r.intent === 'offensive' || r.intent === 'other_person') return { do: 'handoff', reason: r.intent };
+  if (r.intent === 'complaint' || r.intent === 'minor' || r.intent === 'offensive') return { do: 'handoff', reason: r.intent };
+  const forOther = forParticipant(input);
+  if (forOther) return forOther;
+  if (r.intent === 'other_person') return { do: 'handoff', reason: 'other_person' };
   if (r.intent === 'wants_human') return { do: 'handoff', reason: 'wants_human' };
   if (r.intent === 'medical') return { do: 'handoff', reason: 'medical' };
   if (r.intent === 'about_bot') return { do: 'reply', reply: 'about_bot' };
@@ -286,6 +294,20 @@ export function decideTurn(input: TurnInput): TurnDecision {
   }
   if (r.intent === 'greeting' && input.abandoned) return { do: 'ask', kind: 'resume_request', targetId: input.abandoned.id };
   return { do: 'reply', reply: r.intent === 'greeting' ? 'greeting' : 'offer_booking' };
+}
+
+/**
+ * B-28: a booking for one other person ("בשביל הבן שלי", "גם לחבר שלי") is a request of its own. With nothing open it
+ * starts (for both, one after the other, when the customer wants one too); with a request open it waits its turn. A
+ * person already being booked for goes on as usual.
+ */
+function forParticipant(input: TurnInput): TurnDecision | null {
+  const r = input.reading;
+  const who = r.participant?.trim();
+  if (!who || (input.participants ?? []).includes(who)) return null;
+  const data = withArtist(dataOf(r), r, input.artists);
+  if (input.focus?.entity === 'booking_request') return { do: 'add_participant', participant: who, data };
+  return r.withSelf ? { do: 'start_request', data, slotText: r.slotText, alsoFor: who } : { do: 'start_request', data, slotText: r.slotText, participant: who };
 }
 
 /** B-07: "נו, אישרו?" is answered from what is in progress, never by promising to check. */
@@ -451,4 +473,6 @@ export interface TurnResult {
   reading: Interpretation | null;
   /** The customer named a slot that could not be offered: not understood, or a day with nothing free (never silent). */
   slotNote?: { kind: 'unclear'; said?: string } | { kind: 'which_day' } | { kind: 'part_full'; day: string } | { kind: 'day_full'; day: string | null; why?: string; lastDay?: string; note?: string | null } | null;
+  /** B-28: the bot moved on to the next person's request (null: the customer's own); its question is `question`. */
+  movedOnTo?: string | null;
 }

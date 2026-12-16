@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayMonth, fillText, renderOptions, slotVars, timesSentence } from './text.rules.js';
+import { dayMonth, fillText, renderOptions, slotVars, timesSentence, yourWords } from './text.rules.js';
 
 describe('studio texts', () => {
   it('fills placeholders and drops unknown ones without braces', () => {
@@ -36,5 +36,14 @@ describe('dayMonth (B-42)', () => {
     const now = new Date(2026, 11, 20);
     expect(dayMonth(new Date(2026, 11, 28), now)).toBe('28.12');
     expect(dayMonth(new Date(2027, 0, 12), now)).toBe('12.1.2027');
+  });
+});
+
+describe('B-28: the person booked for, said back', () => {
+  it('"my" becomes "your"; a name stays as it is', () => {
+    expect(yourWords('הבן שלי')).toBe('הבן שלך');
+    expect(yourWords('החברה שלי.')).toBe('החברה שלך.');
+    expect(yourWords('נועה')).toBe('נועה');
+    expect(yourWords('שלישי')).toBe('שלישי');
   });
 });

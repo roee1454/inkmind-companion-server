@@ -34,7 +34,7 @@ export const INTENTS = [
   'offensive',
   /** "Am I talking to a bot?", "who is this?" (D3). */
   'about_bot',
-  /** The booking is for someone else, or for them and another person: staff book pairs and others (B-28). */
+  /** Someone else fills the health form (B-74), or a group the bot does not book; one other person is `participant` (B-28). */
   'other_person',
   /** "When is there room?" with no time named: the earliest days are offered (B-33). */
   'ask_availability',
@@ -79,6 +79,10 @@ export const interpretationSchema = z.object({
   otherFaqs: z.array(z.number().int().positive()),
   /** Another question of the same message that no FAQ entry answers, in a few words, or null. */
   otherQuestion: z.string().nullable(),
+  /** B-28: the one other person the tattoo is for, in the customer's words ("הבן שלי", "נועה"), or null. */
+  participant: z.string().min(1).max(60).nullable(),
+  /** B-28: the customer wants a tattoo too, besides the participant ("אני והחברה שלי"). */
+  withSelf: z.boolean(),
   /** From the customer's own first-person Hebrew, never from a name; the phraser addresses them by it. */
   gender: z.enum(['female', 'male']).nullable(),
 });
@@ -100,6 +104,8 @@ export const NOT_UNDERSTOOD: Interpretation = {
   faq: null,
   otherFaqs: [],
   otherQuestion: null,
+  participant: null,
+  withSelf: false,
   gender: null,
 };
 

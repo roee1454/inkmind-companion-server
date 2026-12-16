@@ -295,7 +295,9 @@ export class BookingEngineService {
     if (!appointmentId) return r;
     if (r.to === 'signed') {
       // B-03: a flagged form counts for the customer only once staff approved it.
-      if (event === 'staff_approved') {
+      // B-28: a form filled for someone else the customer booked for does not sign the customer.
+      const forOther = (await tx.appointment.findUnique({ where: { id: appointmentId }, select: { participant: true } }))?.participant;
+      if (event === 'staff_approved' && !forOther) {
         const form = await tx.healthForm.findUniqueOrThrow({ where: { id }, select: { customerId: true, signedAt: true } });
         await this.customerHealth.markSigned(form.customerId, form.signedAt ?? new Date(), tx);
       }
@@ -350,13 +352,15 @@ export class BookingEngineService {
         priceMax: estimate?.priceMax ?? null,
         source: 'ai_bot',
         status: 'pending',
+        ...(request.participant ? { participant: request.participant } : {}),
       },
       attribution('bot', 'booking_request_approved'),
     );
     await this.requests.attachAppointment(tx, requestId, appointment.id);
     await this.offers.attachHeld(tx, request.customerId, appointment.id);
     const c = request.customer;
-    const formNeeded = !(
+    // B-28: someone the customer books for fills a form of their own; the customer's signed one does not cover them.
+    const formNeeded = Boolean(request.participant) || !(
       c.healthDeclarationSigned &&
       isHealthDeclarationValid(c.healthDeclarationDate?.toISOString(), settings.healthDeclarationValidityMonths)
     );

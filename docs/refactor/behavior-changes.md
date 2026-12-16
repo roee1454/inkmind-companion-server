@@ -33,6 +33,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-057 | Staff pause the bot until a time and block a customer (B-60) | conversations, staff-actions, timers, `openapi.json` | approved |
 | BC-058 | Fixed bot hours 09:00-21:00 by default (B-87) | settings schema and migration | approved |
 | BC-059 | Details said with the artist are kept; a decision card carries its conversation and its notice opens it (B-27) | engine turn rules, bot cards, `openapi.json` | approved |
+| BC-060 | A request, an appointment and a health form for each person the customer books for (B-28) | schema, engine, `openapi.json` | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
 | BC-052 | Live test, several artists: another artist while confirming or waiting for staff, "the earliest you have", artist names spelled another way | new engine, booking request machine | approved |
@@ -609,6 +610,21 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-060: A request for each person the customer books for (B-28)
+
+**Problem.** "גם לחבר שלי", "בשביל הבן שלי" and "אני והחברה שלי" were not understood or were handed to staff: a customer had one open request (`booking_requests_one_open_per_customer`), and a request, an appointment and a health form were always the customer's own. Roee decided on 2026-12-16 that each person gets a request of their own, and that the bot may send the customer one health form link for each, one at a time.
+
+**Changed.**
+- Schema: `booking_requests.participant` and `appointments.participant` (who it is for, in the customer's words; null for the customer). The partial unique index is now one open request per customer and participant (`COALESCE(participant, '')`).
+- The interpreter gives `participant` and `withSelf`. With nothing open the request starts for that person; "me and my friend" starts the customer's own and queues the friend's with the same kind; with a request open the new one waits its turn and the open question stands. A person already being booked for is not opened twice. A minor still goes to staff; `other_person` now means a group, or someone else filling the form (B-74).
+- The open request the bot talks about is the oldest one that waits for the customer, then the oldest that waits for staff. When a turn leaves the request at the artist or with staff, the bot moves on to the next person's request and says whose it is.
+- An appointment for someone else always gets its own health form (the customer's valid one does not cover them), the link says whose form it is, and a form approved for them does not sign the customer.
+- `AppointmentDto.participant`, `BotCardDto.participant`.
+
+**Touches.** `prisma/schema` (booking requests, appointments) and a migration, `domain/booking-requests`, `domain/appointments` (dto, mapper), `flows/booking-engine` (interpreter prompt and schema, turn rules, `turn/participants.service.ts`, reads, question rules, reply rules, responder, booking engine hold and form signing, cards), `docs/bot-spec/01-booking-request.md`, `openapi.json`, `test/acceptance-participants.e2e-spec.ts`, a db invariant. Known gap: a queued request gets its nudge and abandon timers only once the customer answers it.
+
+**Status:** approved (Roee, 2026-12-16: "בקשה נפרדת לכל אחד", the bot sends a link to each in turn).
 
 ## BC-059: Details said with the artist are kept; a decision card lives in its conversation (B-27)
 

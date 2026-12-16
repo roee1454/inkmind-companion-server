@@ -48,6 +48,8 @@ model Appointment {
   slotConfirmed            Boolean            @default(false)
   isException              Boolean            @default(false)
   customerNameOverride     String?
+  /// B-28: who is tattooed when it is not the customer ("הבן שלי", "נועה"); their health form is their own.
+  participant              String?
   customerPhoneOverride    String?
   tattooDescription        String?
   notes                    String?

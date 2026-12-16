@@ -31,6 +31,8 @@ export const appointmentSchema = z.object({
   status: z.enum(AppointmentStatus),
   createdAt: z.iso.datetime(),
   leadName: z.string().nullable(),
+  /** B-28: who is tattooed when it is not the customer ("הבן שלי", "נועה"); null for the customer. */
+  participant: z.string().nullable(),
   leadPhone: z.string().nullable(),
   staffName: z.string().nullable(),
   /** The customer's description of the piece. */

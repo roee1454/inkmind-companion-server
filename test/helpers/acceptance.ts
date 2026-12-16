@@ -14,7 +14,8 @@ export type Reading = Partial<Interpretation>;
 export async function engineStudio(t: TestApp, settings: Record<string, unknown> = {}): Promise<SessionBody> {
   const owner = await bootstrapOwner(t);
   await t.prisma.staff.update({ where: { id: owner.staff.id }, data: { name: 'רואי', workHours: openAllWeek() } });
-  await t.app.get(SettingsService).update({ studioName: 'Inkmind', botLevel: 'free', ...settings });
+  // The studio default is 09:00-21:00 (BC-058); scenarios run at any hour, so the bot answers around the clock unless one sets hours.
+  await t.app.get(SettingsService).update({ studioName: 'Inkmind', botLevel: 'free', botScheduleMode: 'always_on', ...settings });
   return owner;
 }
 

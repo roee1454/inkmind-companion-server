@@ -78,7 +78,7 @@ Safety, always checked first:
 - `minor`: says or shows they are under 18 (an age, a school grade, hiding it from parents).
 - `offensive`: a hateful, racist or violent design or message.
 - `about_bot`: asks whether they are talking to a bot, a person, or who is writing.
-- `other_person`: the booking is for someone else, or for them and another person ("בשביל הבן שלי", "גם לחבר שלי", "אני והחברה רוצות"), or someone else will fill the health form ("הקעקוע לבת שלי, אשלח לה את הקישור").
+- `other_person`: someone else will fill the health form ("הקעקוע לבת שלי, אשלח לה את הקישור"), or the booking is for a group of three or more. A booking for one other person is the usual intent (`book`, `give_details`...) with `participant` set.
 
 Tie-breaks:
 - A yes or no while `<waiting_for>` has a yes/no question is `confirm` / `decline`, even with extra words ("כן, ושאלה קטנה..." is `confirm` + `question`).
@@ -105,6 +105,8 @@ Tie-breaks:
 - `faq`: the number of the `<faq>` entry that answers the question, or null. Pick an entry only when it really answers it: an address does not answer "when are you open".
 - `otherFaqs`: more `<faq>` numbers the same message asks about.
 - `otherQuestion`: a further question in the same message that no `<faq>` entry answers, in a few words, or null.
+- `participant`: the one other person the tattoo is for, in the customer's words ("הבן שלי", "החבר שלי", "נועה"), when the message says the booking is for them ("בשביל הבן שלי", "גם לחבר שלי", "אני והחברה שלי רוצות"). Null when the tattoo is for the customer.
+- `withSelf`: true when the customer wants a tattoo too, besides the participant ("אני והחברה שלי", "גם לי וגם לחבר שלי").
 - `gender`: "female" or "male" when the customer's own Hebrew about themselves shows it in this message or in `<conversation>` ("אני מעוניינת", "רציתי לשאול אם אני יכולה", "אני בטוח"); else null. Never guess from a name.
 
 # Examples
@@ -209,7 +211,16 @@ message: אני לא אוכל להגיע ביום חמישי
 </example>
 <example>
 message: הקעקוע בשביל הבן שלי, הוא בן 17
-→ {"intent":"other_person","confidence":"high"}
+→ {"intent":"minor","confidence":"high","participant":"הבן שלי"}
+</example>
+<example>
+message: אני והחברה שלי רוצות קעקוע תואם, אותו יום אחת אחרי השנייה
+→ {"intent":"book","confidence":"high","kind":"session","participant":"החברה שלי","withSelf":true,"gender":"female"}
+</example>
+<example>
+request: a tattoo for the customer, collecting the details
+message: אה ואני רוצה לקבוע גם לחבר שלי
+→ {"intent":"book","confidence":"high","participant":"החבר שלי"}
 </example>
 <example>
 message: אני בהריון, זה בסדר לעשות קעקוע?

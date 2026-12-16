@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { BookingRequest, Prisma } from '../../generated/prisma/client.js';
-import type { AppointmentKind } from '../../generated/prisma/enums.js';
+import type { AppointmentKind, BookingRequestState } from '../../generated/prisma/enums.js';
 import type { MachineActor } from '../../platform/machines/machine.rules.js';
 import { nextVersion, runMachine } from '../../platform/machines/run-machine.js';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service.js';
@@ -12,20 +12,32 @@ import {
 } from './machine/machine.rules.js';
 
 const OPEN = { notIn: [...bookingRequestMachine.final] };
+/** Open states in which the request waits for staff, not for the customer. */
+const WAITS_FOR_STAFF = new Set<string>(['awaiting_estimate', 'awaiting_staff']);
 
 /** The only writer of `booking_requests`. The machine runner moves `state`; this service owns the row. */
 @Injectable()
 export class BookingRequestsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** The customer's open request, if any (at most one, by a partial unique index). */
-  openFor(customerId: string, db: Tx | PrismaService = this.prisma) {
-    return db.bookingRequest.findFirst({ where: { customerId, state: OPEN } });
+  /**
+   * The open request the customer is talking about now. A customer has one open request for themselves and one for
+   * each person they book for (B-28, partial unique index): the oldest that waits for the customer comes first, so
+   * the requests are taken one after the other; else the oldest that waits for staff.
+   */
+  async openFor(customerId: string, db: Tx | PrismaService = this.prisma) {
+    const open = await db.bookingRequest.findMany({ where: { customerId, state: OPEN }, orderBy: { createdAt: 'asc' } });
+    return open.find((r) => !WAITS_FOR_STAFF.has(r.state)) ?? open[0] ?? null;
+  }
+
+  /** The other open requests of the customer, oldest first: the people still to be booked after this one (B-28). */
+  othersOpen(customerId: string, exceptId: string, db: Tx | PrismaService = this.prisma) {
+    return db.bookingRequest.findMany({ where: { customerId, state: OPEN, id: { not: exceptId } }, orderBy: { createdAt: 'asc' } });
   }
 
   /** `details` are what the customer said before the request opened (size, description); they are not asked again. */
   start(
-    input: { customerId: string; conversationId?: string; kind?: AppointmentKind; details?: BookingRequestDetails; staffId?: string; anyArtist?: boolean },
+    input: { customerId: string; participant?: string; state?: BookingRequestState; conversationId?: string; kind?: AppointmentKind; details?: BookingRequestDetails; staffId?: string; anyArtist?: boolean },
     db: Tx | PrismaService = this.prisma,
   ) {
     const { details, ...rest } = input;

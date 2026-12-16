@@ -7664,6 +7664,10 @@
             "type": "string",
             "nullable": true
           },
+          "participant": {
+            "type": "string",
+            "nullable": true
+          },
           "leadPhone": {
             "type": "string",
             "nullable": true
@@ -7793,6 +7797,7 @@
           "status",
           "createdAt",
           "leadName",
+          "participant",
           "leadPhone",
           "staffName",
           "style",
@@ -8124,6 +8129,10 @@
                   "type": "string",
                   "nullable": true
                 },
+                "participant": {
+                  "type": "string",
+                  "nullable": true
+                },
                 "since": {
                   "type": "string",
                   "format": "date-time",
@@ -8236,6 +8245,7 @@
                 "customerId",
                 "conversationId",
                 "customerName",
+                "participant",
                 "since",
                 "actions",
                 "appointmentKind",

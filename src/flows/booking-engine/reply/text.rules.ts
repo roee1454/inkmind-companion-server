@@ -88,3 +88,8 @@ function slotSentence(labels: readonly string[]): string {
   const days = [...byDay].map(([day, times]) => (times.every(Boolean) ? `${day.replace(/^יום /u, 'ביום ')} ${timesSentence(times)}` : day));
   return days.length === 1 ? `יש מקום ${days[0]}` : `יש מקום:\n${days.join('\n')}`;
 }
+
+/** B-28: the person a customer books for, as the bot says it back: "הבן שלי" becomes "הבן שלך"; a name stays. */
+export function yourWords(participant: string): string {
+  return participant.trim().replace(/(^|\s)שלי(?=$|\s|[.,!?])/gu, '$1שלך');
+}

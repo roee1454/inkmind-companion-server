@@ -4,7 +4,7 @@ import type { EngineStep } from '../booking-engine.rules.js';
 import type { SlotCheck } from '../slots/slot.service.js';
 import type { TurnDecision } from '../turn/turn.rules.js';
 import { slotLabel } from '../turn/question.rules.js';
-import { fillText, KIND_LABEL, renderOptions, slotVars } from './text.rules.js';
+import { fillText, KIND_LABEL, renderOptions, slotVars, yourWords } from './text.rules.js';
 
 // What the bot says after a turn (docs/bot-spec README): the machine decides what to say, the model only
 // phrases the `say` parts, and sensitive texts (the slot confirmation, booking confirmed, payment) go out
@@ -12,6 +12,8 @@ import { fillText, KIND_LABEL, renderOptions, slotVars } from './text.rules.js';
 
 /** Things the model may phrase, each with the facts it may use. */
 export type SayWhat =
+  | 'participant_queued'
+  | 'participant_next'
   | 'greeting'
   | 'offer_booking'
   | 'ask_kind'
@@ -120,6 +122,8 @@ export interface ReplyInput {
   texts: BotTexts;
   /** The request after the turn, for the slot confirmation and the facts of the `say` parts. */
   request: {
+    /** B-28: who the request is for when it is not the customer. */
+    participant?: string | null;
     kind: 'consultation' | 'session' | 'touch_up' | null;
     artistName: string | null;
     proposedStart: Date | null;
@@ -140,8 +144,12 @@ export interface ReplyInput {
   resume?: { kind: string | null; artistName: string | null; description: string | null } | null;
   /** The open project whose next session is offered (R4). */
   project?: { title: string | null; artistName: string | null } | null;
+  /** B-28: the bot moved on to the next person's request this turn (null: the customer's own). */
+  movedOnTo?: string | null;
   /** The appointment a request became this turn, for the studio texts that follow the hold. */
   appointment: {
+    /** B-28: who the appointment is for when it is not the customer; their health form is theirs to fill. */
+    participant?: string | null;
     kind: 'consultation' | 'session' | 'touch_up';
     artistName: string | null;
     start: Date;
@@ -200,7 +208,9 @@ const PROBLEM_FACT: Record<string, string> = {
 
 export function planReply(input: ReplyInput): ReplyPart[] {
   const parts: ReplyPart[] = [];
-  const say = (what: SayWhat, facts: string[] = []) => parts.push({ kind: 'say', what, facts });
+  // B-28: a request for someone else says so in every phrased part, so the bot never talks as if it were the customer's.
+  const forWhom = input.request?.participant && input.movedOnTo === undefined ? [`הבקשה בשביל: ${yourWords(input.request.participant)}`] : [];
+  const say = (what: SayWhat, facts: string[] = []) => parts.push({ kind: 'say', what, facts: [...facts, ...forWhom] });
   // R12: one artist is introduced with his work; several are listed.
   const sayArtists = () => {
     const only = input.question?.kind === 'choose_artist' && input.question.options.length === 1 ? input.question.options[0]! : null;
@@ -318,6 +328,14 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (effects.has('open_reschedule_request') || effects.has('carry_requirements_to_request')) say('reschedule_opened');
   if (d.do === 'start_request' && input.question?.kind === 'choose_kind') say('ask_kind');
   if (effects.has('send_nudge')) say('nudge');
+  // B-28: someone else to book for waits until the open request goes to staff; then the bot moves on to them.
+  if (d.do === 'add_participant')
+    say('participant_queued', [`גם בשביל: ${yourWords(d.participant)}`, ...(input.question ? [`השאלה הפתוחה עכשיו: ${OPEN_QUESTION[input.question.kind]}`] : [])]);
+  if (input.movedOnTo !== undefined && input.question) {
+    say('participant_next', [`עוברים עכשיו לבקשה של: ${input.movedOnTo ? yourWords(input.movedOnTo) : 'הלקוח עצמו'}`]);
+    if (input.question.kind === 'choose_kind') say('ask_kind');
+    else if (input.question.kind === 'choose_artist') sayArtists();
+  }
   const w = input.waitlist;
   const wFacts = [...(w?.start ? [`המועד: ${slotLabel(w.start)}`] : []), ...(w?.artistName ? [`האמן: ${w.artistName}`] : [])];
   if (d.do === 'join_waitlist') say('waitlist_joined', [...wFacts, ...(w?.place ? [`מקום ברשימה: ${w.place}`] : [])]);
@@ -346,7 +364,11 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     if (a.formValidUntil && !a.formLink) say('form_still_valid', [`בתוקף עד ${a.formValidUntil.getDate()}.${a.formValidUntil.getMonth() + 1}.${a.formValidUntil.getFullYear()}`]);
     // B-92: a reminder gives the link in a short line; "I held the slot for you" is said once, when it is held.
     if (a.formLink && (effects.has('send_hold_reminder') || (d.do === 'reply' && d.reply === 'form_by_other'))) fixed(`הקישור להצהרת הבריאות: ${a.formLink}`);
-    else if (a.formLink) fixed(fillText(input.texts.healthFormRequest, { ...appointmentVars(a), link: a.formLink }));
+    else if (a.formLink) {
+      // B-28: each person fills their own form; the link of someone else's appointment says whose it is.
+      if (a.participant) fixed(`הקישור הבא הוא להצהרת הבריאות של ${yourWords(a.participant)}. ממלאים אותה בפרטים של ${yourWords(a.participant)}.`);
+      fixed(fillText(input.texts.healthFormRequest, { ...appointmentVars(a), link: a.formLink }));
+    }
     else if (a.deposit !== null) fixed(fillText(input.texts.paymentDetails, { ...appointmentVars(a), paymentInstructions: a.paymentInstructions ?? '' }));
   }
 

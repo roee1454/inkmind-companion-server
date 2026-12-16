@@ -73,6 +73,8 @@ export function waitingFor(question: BotQuestion | null, focus: Focus): string {
 
 export interface RequestSummary {
   state: string;
+  /** B-28: who the request is for when it is not the customer. */
+  participant?: string | null;
   kind: string | null;
   artistName: string | null;
   anyArtist: boolean;
@@ -87,6 +89,7 @@ export function requestLines(r: RequestSummary | null): string[] {
   const d = r.details;
   return [
     `stage: ${r.state.replace(/_/gu, ' ')}`,
+    ...(r.participant ? [`for: ${r.participant} (not the customer; the customer books for them)`] : []),
     ...(r.kind ? [`kind: ${KIND[r.kind as keyof typeof KIND] ?? r.kind}`] : []),
     ...(r.artistName ? [`artist: ${r.artistName}`] : r.anyArtist ? ['artist: any artist'] : []),
     ...(d.description ? [`tattoo: ${d.description}`] : []),
