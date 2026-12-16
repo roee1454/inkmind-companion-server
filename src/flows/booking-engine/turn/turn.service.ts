@@ -8,7 +8,7 @@ import { BotTurnLogService } from '../../../domain/conversations/turn-log/turn-l
 import { DepositLedgerService } from '../../../domain/payments/deposit-ledger.service.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
-import { isWaitlistNotice, TIMER_FACTS, type EngineStep } from '../booking-engine.rules.js';
+import { isWaitlistNotice, SlotTakenMeanwhileError, TIMER_FACTS, type EngineStep } from '../booking-engine.rules.js';
 import { BookingEngineService } from '../booking-engine.service.js';
 import { interpreterContext } from '../interpret/context.rules.js';
 import { type ChatLine, type Interpretation, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
@@ -71,6 +71,8 @@ export class TurnService {
     /** The conversation before the new message, oldest first: what the interpreter reads the message against. */
     history?: readonly ChatLine[];
     now?: Date;
+    /** When the customer wrote: day words are read from it, though the turn may run later (B-18). */
+    saidAt?: Date;
     /** Files (photos, documents) the customer sent with this turn, by message id. */
     mediaIds?: string[];
   }): Promise<TurnResult> {
@@ -167,15 +169,16 @@ export class TurnService {
       artists,
       staffApproval: settings.staffApprovalBeforeHold,
       now,
+      saidAt: input.saidAt ?? now,
       question,
       offered: [],
       slot: null,
       slotNote: null,
     };
     // The slot is checked before the transaction: the calendar reads go through their own client.
-    const preSlot = await this.pick.beforeRun(decision, openRequest?.id ?? null, ctx);
+    let preSlot = await this.pick.beforeRun(decision, openRequest?.id ?? null, ctx);
 
-    const first = await this.engine.run(async (tx, steps) => {
+    const work = (preSlot: CheckedSlot | null) => async (tx: Tx, steps: EngineStep[]) => {
       if (decision.do === 'proof' && deposit) await this.proof(tx, steps, deposit, mediaIds, now);
       const requestId = await this.execute(tx, steps, decision, ctx, preSlot);
       // B-73: photos in the message that opens the request are its references too.
@@ -201,6 +204,14 @@ export class TurnService {
         costUsd: null,
       });
       return { next, turnId };
+    };
+    const first = await this.engine.run(work(preSlot)).catch(async (error: unknown) => {
+      if (!(error instanceof SlotTakenMeanwhileError)) throw error;
+      // B-14: another customer's hold won the slot: checked again, it is now taken and alternatives are offered.
+      ctx.offered = [];
+      ctx.slot = null;
+      preSlot = await this.pick.beforeRun(decision, openRequest?.id ?? null, ctx);
+      return this.engine.run(work(preSlot));
     });
     const later = await this.savedSlot(decision, first.steps, ctx, question);
     const steps = ownSteps([...first.steps, ...(later?.steps ?? [])]);

@@ -818,6 +818,33 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect((await conversationOf(c.conversation.id)).control).toBe('bot');
       expect(sent()).toHaveLength(before);
     });
+    it('B-30: given back with a question still open, the bot asks it again', async () => {
+      const c = await customer(t);
+      await t.prisma.conversation.update({ where: { id: c.conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() + 3_600_000) } });
+      await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' }, { phrased: 'מתי נוח לך?' });
+      const words = `${dm(inDays(10))} בשעה 10:00`;
+      await c.says(words, { intent: 'propose_slot', slotText: words });
+      expect((await c.question())!.kind).toBe('confirm_slot');
+      await t.http().post(`/v1/conversations/${c.conversation.id}/messages`).set(bearer(owner)).send({ body: 'כאן רואי, רגע בודק' }).expect(201);
+      const before = sent().length;
+      t.models.phrasings.push('אז נשאר רק לאשר את המועד, מתאים לך?');
+      await t.http().post(`/v1/conversations/${c.conversation.id}/resume-bot`).set(bearer(owner)).send({}).expect(200);
+      expect(sent().slice(before)).toEqual(['אז נשאר רק לאשר את המועד, מתאים לך?']);
+    });
+
+    it('B-31: staff writing while the turn runs: the bot does not send over them', async () => {
+      const c = await customer(t);
+      await t.prisma.conversation.update({ where: { id: c.conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() + 3_600_000) } });
+      const before = sent().length;
+      t.models.duringPhrase = async () => {
+        await t.prisma.message.create({
+          data: { conversationId: c.conversation.id, whatsappMessageId: 'wamid.staff.race', direction: 'outbound', senderType: 'staff', type: 'text', body: 'כאן רואי', status: 'sent', seen: true, timestamp: new Date() },
+        });
+      };
+      await c.says('היי', { intent: 'greeting' }, { phrased: 'היי!' });
+      expect(sent()).toHaveLength(before);
+    });
+
     it('C8: at supervised, a reply of studio texts only (the slot confirmation) goes out by itself', async () => {
       await t.app.get(SettingsService).update({ botLevel: 'supervised' });
       const c = await customer(t);

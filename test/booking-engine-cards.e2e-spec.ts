@@ -15,7 +15,7 @@ describe('Booking engine cards (e2e)', () => {
     await resetDatabase(t);
     t.models.reset();
     owner = await bootstrapOwner(t);
-    await t.app.get(SettingsService).update({ studioName: 'Inkmind', healthDeclarationFormUrl: 'https://forms.example.com/health' });
+    await t.app.get(SettingsService).update({ studioName: 'Inkmind', healthDeclarationFormUrl: 'https://forms.example.com/health', botLevel: 'free' });
     await t.prisma.staff.update({ where: { id: owner.staff.id }, data: { workHours: openAllWeek() } });
   });
   afterAll(() => t.close());
@@ -62,5 +62,15 @@ describe('Booking engine cards (e2e)', () => {
     await decide('approval', r.id, { action: 'reject', reason: 'other', text: 'רואי בחופש באותו שבוע' }, 204);
     expect(await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: r.id } })).toMatchObject({ state: 'choosing_slot', proposedStart: null });
     expect(t.whatsapp.sentText[0]!.body).toContain('רואי בחופש באותו שבוע');
+  });
+
+  it('B-29: at the supervised level the phrased answer to a card waits for staff as a draft', async () => {
+    await t.app.get(SettingsService).update({ botLevel: 'supervised' });
+    const r = await request({ state: 'awaiting_estimate' });
+    t.models.phrasings.push('רואי העריך 800-1200 ₪ ו־3 שעות. מתי נוח לך?');
+    await decide('estimate', r.id, { action: 'estimate', estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180 } }, 204);
+    expect(t.whatsapp.sentText).toEqual([]);
+    const draft = await t.prisma.botTurn.findFirst({ where: { conversationId: r.conversationId!, outcome: null } });
+    expect(draft?.replyText).toContain('800-1200');
   });
 });

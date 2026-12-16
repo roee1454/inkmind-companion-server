@@ -65,7 +65,7 @@ export class ResponderService {
   async compose(
     turn: Pick<TurnResult, 'decision' | 'steps' | 'slot' | 'question' | 'faqAnswer' | 'reading' | 'slotNote'>,
     customerName: string | null,
-    opts: { fixedOnly?: boolean; firstReply?: boolean; previous?: string | null; conversationId?: string; history?: readonly PhraserTurn[] } = {},
+    opts: { fixedOnly?: boolean; firstReply?: boolean; previous?: string | null; conversationId?: string; history?: readonly PhraserTurn[]; pickUp?: boolean } = {},
   ): Promise<ComposedReply> {
     const settings = await this.settings.get();
     const appointment = await this.turnAppointment(turn, settings);
@@ -91,6 +91,7 @@ export class ResponderService {
       texts: botTextsSchema.parse(settings.botTexts),
       request,
       slotNote: turn.slotNote ?? null,
+      pickUp: opts.pickUp ?? false,
       answerFacts: answering ? await this.answerFacts(opts.conversationId ?? null, request, settings) : [],
       project: await this.projectFacts(turn),
       resume: await this.resumeFacts(turn),

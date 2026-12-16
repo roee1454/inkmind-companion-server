@@ -24,6 +24,8 @@ export interface SlotCtx {
   customerId: string;
   artists: { id: string }[];
   now: Date;
+  /** When the customer wrote it: what day "מחר" is (B-18). */
+  saidAt: Date;
   /** The question open before the turn: slots it offered on one day make that the day talked about. */
   question: BotQuestion | null;
   offered: Date[];
@@ -68,7 +70,7 @@ export class SlotPick {
       return null;
     }
     const anchor = saysSameDay(text) ? reference : (offeredDay(ctx.question) ?? reference);
-    const words = inWeekOf(readSlotWords(text, ctx.now, anchor), text, reference, ctx.now);
+    const words = inWeekOf(readSlotWords(text, ctx.saidAt, anchor), text, reference, ctx.now);
     switch (words.kind) {
       case 'exact':
         return check(words.start);

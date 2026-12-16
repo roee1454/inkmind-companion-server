@@ -33,11 +33,14 @@ export class ScriptedModels {
   phrasings: string[] = [];
   /** What the phraser was asked to say, one prompt per call, as text (the facts it may use are in it). */
   phraserPrompts: string[] = [];
+  /** Runs while the phraser "thinks": what happens in the world in the middle of a turn. */
+  duringPhrase: (() => Promise<void>) | null = null;
 
   phraser = (): LanguageModel =>
     new MockLanguageModelV4({
       doGenerate: async (options) => {
         this.phraserPrompts.push(JSON.stringify(options.prompt));
+        if (this.duringPhrase) await this.duringPhrase();
         return {
         content: [{ type: 'text' as const, text: asPhraserJson(this.phrasings.shift() ?? 'בסדר') }],
         finishReason: { unified: 'stop' as const, raw: undefined },
@@ -51,5 +54,6 @@ export class ScriptedModels {
     this.interpretations = [];
     this.phrasings = [];
     this.phraserPrompts = [];
+    this.duringPhrase = null;
   }
 }

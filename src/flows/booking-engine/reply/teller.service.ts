@@ -4,6 +4,9 @@ import { type BotQuestion, readBotQuestion } from '../../../domain/conversations
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { type ConversationWithCustomer, CustomerMessenger } from '../../../domain/whatsapp/customer-messenger.service.js';
 import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
+import { conversationLink } from '../../../domain/notifications/notifications.rules.js';
+import { ConversationControlService } from '../../../domain/conversations/control/control.service.js';
+import { BotTurnLogService } from '../../../domain/conversations/turn-log/turn-log.service.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { type EngineStep, isWaitlistNotice } from '../booking-engine.rules.js';
 import type { SlotCheck } from '../slots/slot.rules.js';
@@ -39,6 +42,8 @@ export class CustomerTeller {
     private readonly messenger: CustomerMessenger,
     private readonly questions: BotQuestionService,
     private readonly notifications: NotificationsService,
+    private readonly control: ConversationControlService,
+    private readonly log: BotTurnLogService,
   ) {}
 
   async tell(all: readonly EngineStep[], by: 'staff' | 'timer', customer?: string, extra: TellExtra = {}): Promise<void> {
@@ -78,6 +83,10 @@ export class CustomerTeller {
     const reply = await this.responder.compose(turn, conversation.customer.name || null, { fixedOnly: by === 'timer' && conversation.control !== 'bot' });
     await this.prisma.$transaction((tx) => this.questions.set(tx, conversation.id, question));
     if (!reply.text) return;
+    // B-32: the wording was blocked and the fallback goes out: staff take the conversation and are told.
+    if (reply.needsStaff && conversation.control === 'bot') await this.handToStaff(conversation);
+    // B-29: at the supervised level the bot's own wording waits for staff, a timer's or a card's like a turn's.
+    if (level === 'supervised' && conversation.control === 'bot' && reply.phrased && !reply.needsStaff) return this.keepDraft(conversation, by, reply.text);
     const windowClosed = conversation.whatsappWindowExpiresAt !== null && conversation.whatsappWindowExpiresAt < new Date();
     if (by === 'timer' && windowClosed) return this.viaTemplate(conversation, reply.template ?? null, reply.text);
     try {
@@ -88,6 +97,23 @@ export class CustomerTeller {
       if (isWindowClosed(error)) return this.viaTemplate(conversation, reply.template ?? null, reply.text);
       this.logger.warn(`conv=${conversation.id} timer message not sent: ${String(error)}`);
     }
+  }
+
+  private async handToStaff(conversation: ConversationWithCustomer): Promise<void> {
+    await this.prisma.$transaction((tx) => this.control.move(tx, conversation.id, 'bot_escalated', 'system', undefined, undefined, 'unhandled_query'));
+    await this.notifications
+      .create({ title: 'הבוט העביר שיחה לצוות', message: `ההודעה ל${conversation.customer.name || 'לקוח'} לא נוסחה כמו שצריך ונשלח נוסח כללי. השיחה עברה אליכם.`, type: 'warning', link: conversationLink(conversation.id) })
+      .catch(() => null);
+  }
+
+  private async keepDraft(conversation: ConversationWithCustomer, by: 'staff' | 'timer', text: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const id = await this.log.record(tx, { conversationId: conversation.id, messageId: null, focus: null, question: null, interpretation: null, decision: { do: 'external', by }, costUsd: null });
+      await this.log.draft(tx, id, text);
+    });
+    await this.notifications
+      .create({ title: 'טיוטה של הבוט מחכה לאישור', message: `הודעה ל${conversation.customer.name || 'לקוח'} מחכה שתשלחו, תערכו או תמחקו.`, type: 'info', link: conversationLink(conversation.id) })
+      .catch(() => null);
   }
 
   /** A timer message after the 24-hour window: its approved template, or staff are told it did not go out. The move stands either way. */

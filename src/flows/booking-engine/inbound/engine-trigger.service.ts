@@ -10,6 +10,8 @@ import { EngineTurnRunner } from './runner.service.js';
 
 /** The customer has stopped writing for this long: their messages are read as one (X3). */
 export const ENGINE_DEBOUNCE_MS = 10_000;
+/** A turn (transcription, two model calls, the calendar) gives up waiting after this long; the lock still holds until it ends (B-31). */
+const TURN_TIMEOUT_MS = 180_000;
 /** After boot, unanswered messages are picked up once the app is serving. */
 const BOOT_SWEEP_MS = 15_000;
 
@@ -53,7 +55,7 @@ export class EngineTurnTrigger implements OnModuleInit, OnApplicationBootstrap {
   onModuleInit(): void {
     this.bus.on('message.received', (message) => this.onMessage(message));
     // C4, C5: given back to the bot, it answers what the customer left unanswered, else stays silent.
-    this.bus.on('bot.turn-requested', ({ conversationId }) => this.runNow(conversationId));
+    this.bus.on('bot.turn-requested', ({ conversationId }) => this.runNow(conversationId, { pickUp: true }));
   }
 
   private async onMessage(message: { conversationId: string; wamid: string; botShouldAnswer: boolean }): Promise<void> {
@@ -64,12 +66,16 @@ export class EngineTurnTrigger implements OnModuleInit, OnApplicationBootstrap {
     await this.setPhase(conversationId, 'cooldown');
   }
 
-  async runNow(conversationId: string): Promise<void> {
+  async runNow(conversationId: string, opts: { pickUp?: boolean } = {}): Promise<void> {
     try {
-      const outcome = await conversationLock.runExclusive(conversationId, async () => {
-        await this.typing(conversationId);
-        return this.runner.run(conversationId);
-      });
+      const outcome = await conversationLock.runExclusive(
+        conversationId,
+        async () => {
+          await this.typing(conversationId);
+          return this.runner.run(conversationId, new Date(), opts);
+        },
+        TURN_TIMEOUT_MS,
+      );
       if (!outcome.ran && outcome.reason === 'outside_hours')
         this.scheduler.schedule(conversationId, outcome.at.getTime() - Date.now(), () => void this.runNow(conversationId));
     } catch (error) {

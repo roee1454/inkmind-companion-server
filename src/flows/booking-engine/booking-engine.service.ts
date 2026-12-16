@@ -32,7 +32,9 @@ import type { ControlMachineEvent } from '../../domain/conversations/machine/mac
 import type { WaitlistMachineEvent } from '../../domain/waitlist/machine/machine.rules.js';
 import {
   appointmentFacts,
+  DEFAULT_SLOT_MINUTES,
   depositFor,
+  SlotTakenMeanwhileError,
   reactionsToAppointment,
   TIMER_FACTS,
   type EngineStep,
@@ -310,6 +312,7 @@ export class BookingEngineService {
     if (!request.kind || !request.proposedStart) throw new Error(`booking request ${requestId} approved without a kind or a slot`);
     const settings = await this.settings.get();
     const estimate = request.estimate === null ? null : bookingEstimateSchema.parse(request.estimate);
+    if (request.staffId) await this.claimSlot(tx, request.staffId, request.proposedStart, estimate?.durationMinutes ?? null, request.replacesAppointmentId);
     const appointment = await this.writer.create(
       tx,
       {
@@ -353,6 +356,21 @@ export class BookingEngineService {
       if (old && (oldState === 'confirmed' || oldState === 'held')) await this.appointment(tx, steps, old.id, 'replacement_confirmed', 'system');
     }
     await this.confirmIfReady(tx, steps, appointment.id);
+  }
+
+  /**
+   * B-14: holds of one artist wait on a transaction lock, so of two customers confirming the same slot at once
+   * the second sees the first one's appointment, and its slot is checked again instead of booked twice.
+   */
+  private async claimSlot(tx: Tx, staffId: string, start: Date, minutes: number | null, replaces: string | null): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`hold:${staffId}`}))`;
+    const length = (m: number | null) => (m ?? DEFAULT_SLOT_MINUTES) * 60_000;
+    const end = new Date(start.getTime() + length(minutes));
+    const nearby = await tx.appointment.findMany({
+      where: { staffId, status: { in: ['pending', 'confirmed'] }, startTime: { lt: end, gt: new Date(start.getTime() - 24 * 3_600_000) }, ...(replaces ? { id: { not: replaces } } : {}) },
+      select: { startTime: true, durationMinutes: true },
+    });
+    if (nearby.some((a) => a.startTime.getTime() + length(a.durationMinutes) > start.getTime())) throw new SlotTakenMeanwhileError(start);
   }
 
   private async confirmIfReady(tx: Tx, steps: EngineStep[], appointmentId: string) {

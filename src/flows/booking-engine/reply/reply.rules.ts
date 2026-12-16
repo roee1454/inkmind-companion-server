@@ -77,7 +77,8 @@ export type SayWhat =
   | 'hold_on'
   | 'undo'
   | 'thanks'
-  | 'other_person';
+  | 'other_person'
+  | 'pick_up';
 
 export type ReplyPart = { kind: 'fixed'; text: string } | { kind: 'say'; what: SayWhat; facts: string[] };
 
@@ -106,6 +107,8 @@ export interface ReplyInput {
   askedArtist?: string | null;
   /** The customer named a slot that could not be offered this turn. */
   slotNote?: { kind: 'unclear'; said?: string } | { kind: 'which_day' } | { kind: 'part_full'; day: string } | { kind: 'day_full'; day: string | null; why?: string; lastDay?: string; note?: string | null } | null;
+  /** Given back to the bot with nothing unanswered (B-30): the open question is asked again. */
+  pickUp?: boolean;
   /** The FAQ answer covers the customer's (first) question; unset means it does whenever there is one. */
   questionAnswered?: boolean;
   texts: BotTexts;
@@ -165,6 +168,20 @@ function dayFullFacts(note: Extract<NonNullable<ReplyInput['slotNote']>, { kind:
   ];
 }
 
+const OPEN_QUESTION: Record<BotQuestion['kind'], string> = {
+  choose_kind: 'פגישת ייעוץ או ישר לקעקוע',
+  choose_artist: 'אצל איזה מקעקע',
+  choose_slot: 'איזה מהמועדים מתאים',
+  choose_target: 'על איזה תור מדובר',
+  confirm_slot: 'האם לאשר את המועד',
+  confirm_cancel: 'האם לבטל את התור',
+  artist_return: 'האם מתאים לחכות עד שהמקעקע יחזור',
+  cancel_or_move: 'לבטל את התור או לקבוע מועד אחר',
+  next_session: 'האם לקבוע את הסשן הבא בפרויקט',
+  waitlist_offer: 'האם לקחת את המועד שהתפנה',
+  resume_request: 'האם להמשיך את הבקשה הקודמת',
+};
+
 const PROBLEM_FACT: Record<string, string> = {
   past: 'המועד כבר עבר',
   same_day: 'אי אפשר לקבוע לאותו יום, רק ממחר והלאה',
@@ -189,6 +206,10 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   const effects = new Set(input.steps.flatMap((s) => s.effects));
   const d = input.decision;
 
+  if (input.pickUp && input.question) {
+    const slot = input.question.kind === 'confirm_slot' && r?.proposedStart ? [`המועד: ${slotLabel(r.proposedStart)}`] : [];
+    say('pick_up', [`השאלה הפתוחה: ${OPEN_QUESTION[input.question.kind]}`, ...slot]);
+  }
   // D9: a customer writing in another language gets one fixed line they can read, and staff.
   if (d.do === 'handoff' && d.reason === 'language') {
     fixed(LANGUAGE_HANDOFF);

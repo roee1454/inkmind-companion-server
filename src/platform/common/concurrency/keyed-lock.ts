@@ -18,41 +18,28 @@ export class KeyedLock {
     timeoutMs = 30_000,
   ): Promise<T> {
     const prev = this.chains.get(key) ?? Promise.resolve();
-
-    let timer: NodeJS.Timeout | null = null;
-    const timeoutPromise =
-      timeoutMs > 0
-        ? new Promise<never>((_, reject) => {
-            timer = setTimeout(() => {
-              reject(
-                new Error(
-                  `KeyedLock timeout after ${timeoutMs}ms for key "${key}"`,
-                ),
-              );
-            }, timeoutMs);
-          })
-        : null;
-
-    const execute = async () => {
-      try {
-        if (timeoutPromise) {
-          return await Promise.race([fn(), timeoutPromise]);
-        }
-        return await fn();
-      } finally {
-        if (timer) clearTimeout(timer);
-      }
-    };
-
     // Swallow the previous run's rejection here only for sequencing — the original caller of
     // that run still sees its own error through its own `await`.
-    const run = prev.catch(() => {}).then(execute);
-    this.chains.set(key, run);
+    const work = prev.catch(() => {}).then(fn);
+    // The next caller waits for `fn` itself, even after this caller timed out: a timeout gives up waiting,
+    // it never lets two runs of one key overlap (B-31).
+    const tail = work.catch(() => {});
+    this.chains.set(key, tail);
+    void tail.then(() => {
+      if (this.chains.get(key) === tail) this.chains.delete(key);
+    });
+    if (timeoutMs <= 0) return work;
+
+    let timer: NodeJS.Timeout | null = null;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error(`KeyedLock timeout after ${timeoutMs}ms for key "${key}"`));
+      }, timeoutMs);
+    });
     try {
-      return await run;
+      return await Promise.race([work, timeout]);
     } finally {
-      // Only clear if we're still the tail, so a newer queued op isn't dropped.
-      if (this.chains.get(key) === run) this.chains.delete(key);
+      if (timer) clearTimeout(timer);
     }
   }
 }
