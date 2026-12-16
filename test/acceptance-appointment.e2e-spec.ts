@@ -3,6 +3,7 @@ import { FORM_REJECTED, PROOF_REJECTED, PROOF_REJECTED_LAST } from '../src/flows
 import { BookingEngineService } from '../src/flows/booking-engine/booking-engine.service.js';
 import { CustomerTeller } from '../src/flows/booking-engine/reply/teller.service.js';
 import type { TimerJob } from '../src/flows/booking-engine/timers/timer.rules.js';
+import { TimerScheduler } from '../src/flows/booking-engine/timers/scheduler.service.js';
 import { customer, dm, engineStudio } from './helpers/acceptance.js';
 import { inDays } from './helpers/dates.js';
 import { makeAppointment, makeProject } from './helpers/factories.js';
@@ -809,11 +810,17 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(t.whatsapp.sentText).toEqual([]);
     });
 
-    it('C3: hours of staff silence: a push to staff, never back to the bot by itself', async () => {
+    it('C3, B-87: the customer waits through hours of staff silence: a push to staff, never back to the bot by itself', async () => {
       const c = await customer(t);
       await t.prisma.conversation.update({ where: { id: c.conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() + 3_600_000) } });
       await t.http().post(`/v1/conversations/${c.conversation.id}/messages`).set(bearer(owner)).send({ body: 'היי, כאן רואי' }).expect(201);
-      const [idle] = t.bookingTimers.of('staff_idle_due');
+      // B-87: staff wrote last, so nobody is waiting: no reminder.
+      const [first] = t.bookingTimers.of('staff_idle_due');
+      expect(await fire(first!)).toBe('stale');
+      await new Promise((r) => setTimeout(r, 1_100));
+      await c.says('אז מה עם התור?', { intent: 'status' });
+      await t.app.get(TimerScheduler).remindStaff(c.conversation.id);
+      const idle = t.bookingTimers.of('staff_idle_due').at(-1);
       expect(await fire(idle!)).toBe('fired');
       expect((await conversationOf(c.conversation.id)).control).toBe('staff');
       expect(await t.prisma.notification.findMany({ where: { title: 'תזכורת: שיחה מחכה' } })).toMatchObject([{ link: `/conversations/${c.conversation.id}` }]);

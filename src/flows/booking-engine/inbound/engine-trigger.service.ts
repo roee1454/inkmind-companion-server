@@ -7,6 +7,7 @@ import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.servi
 import { conversationLock } from '../../../platform/common/concurrency/keyed-lock.js';
 import { EventBus } from '../../../platform/events/event-bus.service.js';
 import { EngineTurnRunner } from './runner.service.js';
+import { TimerScheduler } from '../timers/scheduler.service.js';
 
 /** The customer has stopped writing for this long: their messages are read as one (X3). */
 export const ENGINE_DEBOUNCE_MS = 10_000;
@@ -34,6 +35,7 @@ export class EngineTurnTrigger implements OnModuleInit, OnApplicationBootstrap {
     private readonly conversations: ConversationsService,
     private readonly gateway: WhatsAppGateway,
     private readonly config: ConfigService<Env, true>,
+    private readonly timers: TimerScheduler,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -59,8 +61,9 @@ export class EngineTurnTrigger implements OnModuleInit, OnApplicationBootstrap {
   }
 
   private async onMessage(message: { conversationId: string; wamid: string; botShouldAnswer: boolean }): Promise<void> {
-    if (!message.botShouldAnswer) return;
     const { conversationId } = message;
+    // B-87: with staff holding the conversation, a new customer message starts the staff reminder again.
+    if (!message.botShouldAnswer) return this.timers.remindStaff(conversationId).catch((error: unknown) => this.logger.warn(`staff reminder not set: ${String(error)}`));
     this.lastWamid.set(conversationId, message.wamid);
     this.scheduler.schedule(conversationId, ENGINE_DEBOUNCE_MS, () => void this.runNow(conversationId));
     await this.setPhase(conversationId, 'cooldown');
