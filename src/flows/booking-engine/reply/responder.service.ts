@@ -1,3 +1,4 @@
+import { bookingRequestMachine } from '../../../domain/booking-requests/machine/machine.rules.js';
 import { type TemplateMessage, templateFor } from './template.rules.js';
 import { SlotService } from '../slots/slot.service.js';
 import { offeredAt, placeInLine } from '../../../domain/waitlist/waitlist.rules.js';
@@ -94,6 +95,7 @@ export class ResponderService {
       slotNote: turn.slotNote ?? null,
       pickUp: opts.pickUp ?? false,
       answerFacts: answering ? await this.answerFacts(opts.conversationId ?? null, request, settings) : [],
+      inviteBooking: d.do === 'reply' && d.reply === 'answer' && !request && !turn.question && (await this.nothingOpen(opts.conversationId ?? null)),
       project: await this.projectFacts(turn),
       resume: await this.resumeFacts(turn),
       review,
@@ -141,6 +143,18 @@ export class ResponderService {
   }
 
   /** What a free answer may state: the customer's next appointment, how prices are given, an estimate already given. */
+  /** B-77: no open request and no appointment ahead: a customer who only asked something. */
+  private async nothingOpen(conversationId: string | null): Promise<boolean> {
+    if (!conversationId) return false;
+    const conversation = await this.prisma.conversation.findUnique({ where: { id: conversationId }, select: { customerId: true } });
+    if (!conversation) return false;
+    const [requests, appointments] = await Promise.all([
+      this.prisma.bookingRequest.count({ where: { customerId: conversation.customerId, state: { notIn: [...bookingRequestMachine.final] } } }),
+      this.prisma.appointment.count({ where: { customerId: conversation.customerId, status: { in: ['pending', 'confirmed'] }, startTime: { gte: new Date() } } }),
+    ]);
+    return requests === 0 && appointments === 0;
+  }
+
   private async answerFacts(
     conversationId: string | null,
     request: ReplyInput['request'],

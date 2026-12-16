@@ -17,6 +17,8 @@ export type SayWhat =
   | 'ask_kind'
   | 'ask_again'
   | 'answer_question'
+  /** B-77: after an answer to someone with nothing open, a short offer to book. */
+  | 'invite_booking'
   | 'still_checking'
   | 'waiting_for_artist'
   | 'unknown_artist'
@@ -97,6 +99,8 @@ export interface ReplyInput {
   studioHours?: string | null;
   /** A further question of the same message that no FAQ entry answers. */
   otherQuestion?: string | null;
+  /** B-77: the customer has no open request and no appointment, so an answer ends with an offer to book. */
+  inviteBooking?: boolean;
   /** Facts a free answer may use: the customer's next appointment, the price policy, an estimate given. */
   answerFacts?: string[];
   /**
@@ -227,10 +231,11 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (d.do === 'reply') {
     if (d.reply === 'answer') {
       const studio = [...(input.studioHours ? [`שעות הסטודיו: ${input.studioHours}`] : []), ...(input.answerFacts ?? [])];
-      if (input.faqAnswer) fixed(input.faqAnswer);
+      if (input.faqAnswer) fixed(input.faqAnswer, true);
       if (!(input.questionAnswered ?? Boolean(input.faqAnswer)))
         say('answer_question', [...(input.customerQuestion ? [`השאלה: ${input.customerQuestion}`] : []), ...studio]);
       if (input.otherQuestion) say('answer_question', [`השאלה: ${input.otherQuestion}`, ...studio]);
+      if (input.inviteBooking && !input.question) say('invite_booking');
     } else if (d.reply === 'haggle') say('haggle', [...(input.customerQuestion ? [`מה הלקוח כתב: ${input.customerQuestion}`] : []), ...(input.answerFacts ?? [])]);
     else if (d.reply === 'unknown_artist') say('unknown_artist', input.askedArtist ? [`השם שהלקוח כתב: ${input.askedArtist}`] : []);
     else say(REPLY_SAY[d.reply], d.reply === 'waitlist_place' && input.waitlist?.place ? [`מקום ברשימה: ${input.waitlist.place}`] : []);

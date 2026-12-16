@@ -28,10 +28,13 @@ describe('planReply', () => {
   });
 
   it('a FAQ answer goes out as written (X6); without one the model phrases it', () => {
-    expect(planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, faqAnswer: 'כן, אפשר באשראי.' })).toEqual([{ kind: 'fixed', text: 'כן, אפשר באשראי.' }]);
+    expect(planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, faqAnswer: 'כן, אפשר באשראי.' })).toEqual([{ kind: 'fixed', text: 'כן, אפשר באשראי.', first: true }]);
+    // B-77: with nothing open, the answer ends with an offer to book.
+    expect(planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, faqAnswer: 'כן.', inviteBooking: true }).map((p) => (p.kind === 'say' ? p.what : p.text))).toEqual(['כן.', 'invite_booking']);
     expect(planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, customerQuestion: 'יש חניה?' })).toEqual([
       { kind: 'say', what: 'answer_question', facts: ['השאלה: יש חניה?'] },
-    ]);    expect(planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, customerQuestion: 'מה השעות?', studioHours: 'ראשון 10:00-18:00' })).toEqual([
+    ]);
+    expect(planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, customerQuestion: 'מה השעות?', studioHours: 'ראשון 10:00-18:00' })).toEqual([
       { kind: 'say', what: 'answer_question', facts: ['השאלה: מה השעות?', 'שעות הסטודיו: ראשון 10:00-18:00'] },
     ]);
   });

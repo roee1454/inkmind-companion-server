@@ -149,11 +149,12 @@ describe('Acceptance: general and booking request (e2e)', () => {
       expect(t.whatsapp.sentText).toEqual([]);
     });
 
-    it('X6: a question the FAQ answers gets the answer as written, and nothing moves', async () => {
+    it('X6, B-77: a question the FAQ answers gets the answer as written, then an offer to book, and nothing moves', async () => {
       await t.prisma.faq.create({ data: { question: 'אפשר לשלם באשראי?', answer: 'כן, אפשר לשלם באשראי בסטודיו.' } });
       const c = await customer(t);
-      const { reply } = await c.says('אפשר באשראי?', { intent: 'faq', question: 'אשראי', faq: 1 });
-      expect(reply).toBe('כן, אפשר לשלם באשראי בסטודיו.');
+      const { reply } = await c.says('אפשר באשראי?', { intent: 'faq', question: 'אשראי', faq: 1 }, { phrased: 'אם תרצה, אפשר לקבוע ייעוץ או קעקוע' });
+      expect(reply).toBe('כן, אפשר לשלם באשראי בסטודיו.\n\nאם תרצה, אפשר לקבוע ייעוץ או קעקוע');
+      expect(t.models.phraserPrompts.at(-1)).toContain('להציע לקבוע');
       expect(await t.prisma.bookingRequest.count()).toBe(0);
     });
 
