@@ -89,6 +89,20 @@ export class MessagesService {
     });
   }
 
+  /** A customer's file that arrived late (BC-071): it is kept now, and the download error is gone. */
+  async setMedia(id: string, media: MediaColumns) {
+    const message = await this.prisma.message.update({
+      where: { id },
+      data: { ...media, errorDetail: null },
+    });
+    this.events.emit({
+      type: 'message.updated',
+      conversationId: message.conversationId,
+      messageId: id,
+    });
+    return message;
+  }
+
   /** Staff tagged a file as an inspiration image or a payment receipt. 404 when the message is gone. */
   async setMediaCategory(
     messageId: string,

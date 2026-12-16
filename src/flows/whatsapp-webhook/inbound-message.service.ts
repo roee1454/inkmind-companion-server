@@ -14,6 +14,7 @@ import { CustomerIntakeService } from '../../domain/customers/intake/intake.serv
 import { NotificationsService } from '../../domain/notifications/notifications.service.js';
 import { SettingsService } from '../../domain/settings/settings.service.js';
 import { InboundMediaService } from './inbound-media.service.js';
+import { MediaRetryQueue } from './media/media-retry.queue.js';
 import {
   determineMediaCategory,
   extractIntroducedName,
@@ -41,6 +42,7 @@ export class InboundMessageService {
     private readonly conversations: ConversationsService,
     private readonly intake: CustomerIntakeService,
     private readonly media: InboundMediaService,
+    private readonly mediaRetry: MediaRetryQueue,
     private readonly bus: EventBus,
   ) {}
 
@@ -111,6 +113,11 @@ export class InboundMessageService {
 
     if (message.mediaKey) {
       await this.media.linkToAppointment(message, customer.id);
+    } else if (event.message.media) {
+      // BC-071: the file is fetched again later instead of being lost.
+      await this.mediaRetry
+        .enqueue({ messageId: message.id, wamid: event.wamid, customerId: customer.id, media: event.message.media })
+        .catch((error: unknown) => this.logger.error(`could not queue the media retry of ${event.wamid}`, error));
     }
 
     await this.conversations.setWhatsappWindow(
