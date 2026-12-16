@@ -168,9 +168,13 @@ export class GoogleCalendarApi {
   }
 }
 
+/** Marks an event as the studio's own copy of an appointment, so availability never reads it as the artist's personal time. */
+export const STUDIO_EVENT_MARK = 'inkmindStudioEvent';
+
 const body = (input: CalendarEventInput) => ({
   summary: input.title,
   description: input.description,
+  extendedProperties: { private: { [STUDIO_EVENT_MARK]: '1' } },
   start: { dateTime: input.startsAt },
   end: { dateTime: input.endsAt },
 });
