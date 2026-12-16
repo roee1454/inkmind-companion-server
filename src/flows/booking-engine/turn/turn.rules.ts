@@ -49,6 +49,8 @@ export type Reply =
   | 'sign_form_first'
   /** "I signed" while no form arrived (H3). */
   | 'form_not_received'
+  /** B-74: the person being tattooed fills the form from the forwarded link. */
+  | 'form_by_other'
   /** No open request or appointment and nothing to start: introduce the studio and offer to book. */
   | 'offer_booking'
   /** Already on the waitlist: their current place in line (W2). */
@@ -222,6 +224,8 @@ export function decideTurn(input: TurnInput): TurnDecision {
   if (q && input.quick) return answerTo(input, q);
   if (input.foreign) return { do: 'handoff', reason: 'language' };
 
+  // B-74: "the tattoo is for my daughter, I'll send her the link": the form waiting is hers to fill; the link is given again.
+  if (r.intent === 'other_person' && input.formPending && f?.entity === 'appointment') return { do: 'reply', reply: 'form_by_other', appointmentId: f.id };
   // Safety first (prompts/interpreter.md): these go to a person whatever else is open.
   if (r.intent === 'complaint' || r.intent === 'minor' || r.intent === 'offensive' || r.intent === 'other_person') return { do: 'handoff', reason: r.intent };
   if (r.intent === 'wants_human') return { do: 'handoff', reason: 'wants_human' };

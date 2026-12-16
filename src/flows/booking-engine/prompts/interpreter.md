@@ -78,7 +78,7 @@ Safety, always checked first:
 - `minor`: says or shows they are under 18 (an age, a school grade, hiding it from parents).
 - `offensive`: a hateful, racist or violent design or message.
 - `about_bot`: asks whether they are talking to a bot, a person, or who is writing.
-- `other_person`: the booking is for someone else, or for them and another person ("בשביל הבן שלי", "גם לחבר שלי", "אני והחברה רוצות").
+- `other_person`: the booking is for someone else, or for them and another person ("בשביל הבן שלי", "גם לחבר שלי", "אני והחברה רוצות"), or someone else will fill the health form ("הקעקוע לבת שלי, אשלח לה את הקישור").
 
 Tie-breaks:
 - A yes or no while `<waiting_for>` has a yes/no question is `confirm` / `decline`, even with extra words ("כן, ושאלה קטנה..." is `confirm` + `question`).

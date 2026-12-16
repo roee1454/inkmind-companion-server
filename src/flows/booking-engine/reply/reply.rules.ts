@@ -56,6 +56,7 @@ export type SayWhat =
   | 'reference_saved'
   | 'sign_form_first'
   | 'form_not_received'
+  | 'form_by_other'
   | 'cancel_or_move'
   | 'offer_next_session'
   | 'offer_resume'
@@ -344,7 +345,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     if (effects.has('send_hold_reminder')) fixed(fillText(input.texts.holdReminder, { ...appointmentVars(a), hoursLeft: String(a.hoursLeft ?? '') }));
     if (a.formValidUntil && !a.formLink) say('form_still_valid', [`בתוקף עד ${a.formValidUntil.getDate()}.${a.formValidUntil.getMonth() + 1}.${a.formValidUntil.getFullYear()}`]);
     // B-92: a reminder gives the link in a short line; "I held the slot for you" is said once, when it is held.
-    if (a.formLink && effects.has('send_hold_reminder')) fixed(`הקישור להצהרת הבריאות: ${a.formLink}`);
+    if (a.formLink && (effects.has('send_hold_reminder') || (d.do === 'reply' && d.reply === 'form_by_other'))) fixed(`הקישור להצהרת הבריאות: ${a.formLink}`);
     else if (a.formLink) fixed(fillText(input.texts.healthFormRequest, { ...appointmentVars(a), link: a.formLink }));
     else if (a.deposit !== null) fixed(fillText(input.texts.paymentDetails, { ...appointmentVars(a), paymentInstructions: a.paymentInstructions ?? '' }));
   }
@@ -374,6 +375,7 @@ const REPLY_SAY: Record<Extract<TurnDecision, { do: 'reply' }>['reply'], SayWhat
   reference_saved: 'reference_saved',
   sign_form_first: 'sign_form_first',
   form_not_received: 'form_not_received',
+  form_by_other: 'form_by_other',
   offer_booking: 'offer_booking',
   waitlist_place: 'waitlist_place',
   about_bot: 'about_bot',

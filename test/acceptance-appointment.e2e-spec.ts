@@ -423,6 +423,12 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(reply).toContain('עוד לא קיבלנו');
       expect(reply).toContain('https://forms.example.com/health?token=');
     });
+    it('B-74: "the tattoo is for my daughter, I\'ll send her the link": the link again, no handoff', async () => {
+      const c = await held();
+      const { reply } = await c.says('הקעקוע לבת שלי, אשלח לה את הקישור', { intent: 'other_person' }, { phrased: 'בסדר גמור, את ההצהרה ממלא מי שמקעקע.' });
+      expect(reply).toContain('https://forms.example.com/health?token=');
+      expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).control).toBe('bot');
+    });
     /** The studio's form webhook, with the customer's answers; `token` is the one in the link the bot sent. */
     const fileForm = (phone: string, token: string | null, answers: Record<string, unknown> = {}) =>
       t
