@@ -9663,6 +9663,9 @@
             "maximum": 10000,
             "minimum": 0
           },
+          "usdRateAuto": {
+            "type": "boolean"
+          },
           "groqPaidPlan": {
             "type": "boolean"
           }
@@ -9671,6 +9674,7 @@
           "claudeBudget",
           "whatsappBudget",
           "usdRate",
+          "usdRateAuto",
           "groqPaidPlan"
         ]
       },
@@ -9693,6 +9697,9 @@
             "maximum": 10000,
             "minimum": 0
           },
+          "usdRateAuto": {
+            "type": "boolean"
+          },
           "groqPaidPlan": {
             "type": "boolean"
           }
@@ -9701,6 +9708,7 @@
           "claudeBudget",
           "whatsappBudget",
           "usdRate",
+          "usdRateAuto",
           "groqPaidPlan"
         ],
         "additionalProperties": false
@@ -9998,6 +10006,37 @@
               "additionalProperties": false
             }
           },
+          "exchangeRate": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "number",
+                "exclusiveMinimum": true,
+                "minimum": 0
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "boi",
+                  "ecb",
+                  "manual"
+                ]
+              },
+              "date": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                "nullable": true
+              }
+            },
+            "required": [
+              "value",
+              "source",
+              "date"
+            ],
+            "additionalProperties": false,
+            "nullable": true
+          },
           "settings": {
             "type": "object",
             "properties": {
@@ -10017,6 +10056,9 @@
                 "maximum": 10000,
                 "minimum": 0
               },
+              "usdRateAuto": {
+                "type": "boolean"
+              },
               "groqPaidPlan": {
                 "type": "boolean"
               }
@@ -10025,6 +10067,7 @@
               "claudeBudget",
               "whatsappBudget",
               "usdRate",
+              "usdRateAuto",
               "groqPaidPlan"
             ],
             "additionalProperties": false
@@ -10038,6 +10081,7 @@
           "elapsedDays",
           "total",
           "providers",
+          "exchangeRate",
           "settings"
         ],
         "additionalProperties": false

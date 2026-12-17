@@ -1,12 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { CostProvider, CostSnapshot, Settings } from '../../generated/prisma/client.js';
+import { UsdRateClient } from '../../integrations/fx/usd-rate.client.js';
 import type { Env } from '../../platform/config/env.schema.js';
 import { domainError } from '../../platform/common/errors/domain-error.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { billedCard, convertedLines, groqCard, type CardContext, type VoiceUse } from './cards/cards.rules.js';
-import type { CostSettings, CostsMonth } from './costs.dto.js';
+import type { CostSettings, CostsMonth, ExchangeRate } from './costs.dto.js';
 import {
   budgetPicture,
   dailySeries,
@@ -35,6 +36,7 @@ export class CostsService {
     private readonly settings: SettingsService,
     private readonly sync: CostsSyncService,
     private readonly config: ConfigService<Env, true>,
+    private readonly rates: UsdRateClient,
   ) {}
 
   /** The month's page. Figures never fetched are fetched before answering; old ones are refreshed in the background. */
@@ -72,6 +74,7 @@ export class CostsService {
       costBudgetClaude: input.claudeBudget,
       costBudgetWhatsapp: input.whatsappBudget,
       costUsdRate: input.usdRate,
+      costUsdRateAuto: input.usdRateAuto,
       groqPaidPlan: input.groqPaidPlan,
     });
     return settingsOf(row);
@@ -92,7 +95,8 @@ export class CostsService {
     const row = await this.settings.get();
     const settings = settingsOf(row);
     const clock = monthClock(month, now);
-    const ctx: CardContext = { month, clock, studioCurrency: row.currency, usdRate: settings.usdRate, now };
+    const exchangeRate = await this.exchangeRate(row.currency, settings);
+    const ctx: CardContext = { month, clock, studioCurrency: row.currency, usdRate: exchangeRate?.value ?? 1, now };
     const view = (provider: CostProvider, m: string) => {
       const s = snapshots.find((x) => x.provider === provider && x.month === m);
       return s ? { currency: s.currency, lines: this.sync.linesOf(s), syncedAt: s.syncedAt, errorCode: s.errorCode } : null;
@@ -146,8 +150,20 @@ export class CostsService {
         previousToDate,
       },
       providers,
+      exchangeRate,
       settings,
     };
+  }
+
+  /**
+   * The dollar rate for the page: today's public rate when the studio asked for it and a source answered, else the
+   * saved one. Every month uses today's rate, so a past month's shekels move a little with the dollar.
+   */
+  private async exchangeRate(currency: string, settings: CostSettings): Promise<ExchangeRate | null> {
+    if (currency.toUpperCase() === 'USD') return null;
+    const live = settings.usdRateAuto ? await this.rates.latest(currency) : null;
+    if (live) return { value: live.rate, source: live.source, date: live.date };
+    return { value: settings.usdRate, source: 'manual', date: null };
   }
 
   /** The voice notes Groq transcribed in the month, and in the month before while it runs. */
@@ -172,6 +188,7 @@ function settingsOf(row: Settings): CostSettings {
     claudeBudget: row.costBudgetClaude,
     whatsappBudget: row.costBudgetWhatsapp,
     usdRate: Number(row.costUsdRate),
+    usdRateAuto: row.costUsdRateAuto,
     groqPaidPlan: row.groqPaidPlan,
   };
 }

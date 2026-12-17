@@ -54,7 +54,9 @@ describe('Monthly costs (BC-074, e2e)', () => {
 
   it('shows the month of every provider in shekels, fetched once and then kept', async () => {
     const res = await monthly().expect(200);
-    expect(res.body).toMatchObject({ month, currency: 'ILS', settings: { claudeBudget: 0, whatsappBudget: 0, usdRate: 3.6, groqPaidPlan: false } });
+    expect(res.body).toMatchObject({ month, currency: 'ILS', settings: { claudeBudget: 0, whatsappBudget: 0, usdRate: 3.6, usdRateAuto: true, groqPaidPlan: false } });
+    // No public source answers in the tests, so the saved rate is used.
+    expect(res.body.exchangeRate).toEqual({ value: 3.6, source: 'manual', date: null });
     // 12.5 USD and 5 USD at 3.6.
     expect(provider(res.body, 'claude')).toMatchObject({ status: 'ok', amount: 45, budget: null, budgetState: 'none' });
     expect(provider(res.body, 'claude').lines.map((l) => l.key)).toEqual(['output', 'cache_read']);
@@ -90,8 +92,8 @@ describe('Monthly costs (BC-074, e2e)', () => {
       .http()
       .put('/v1/costs/settings')
       .set(bearer(owner))
-      .send({ claudeBudget: 40, whatsappBudget: 1000, usdRate: 4, groqPaidPlan: false })
-      .expect(200, { claudeBudget: 40, whatsappBudget: 1000, usdRate: 4, groqPaidPlan: false });
+      .send({ claudeBudget: 40, whatsappBudget: 1000, usdRate: 4, usdRateAuto: false, groqPaidPlan: false })
+      .expect(200, { claudeBudget: 40, whatsappBudget: 1000, usdRate: 4, usdRateAuto: false, groqPaidPlan: false });
     const res = await monthly().expect(200);
     expect(provider(res.body, 'claude')).toMatchObject({ amount: 50, budget: 40, budgetState: 'over' });
     expect(res.body.total.budget).toBe(1040);
@@ -99,8 +101,25 @@ describe('Monthly costs (BC-074, e2e)', () => {
       .http()
       .put('/v1/costs/settings')
       .set(bearer(owner))
-      .send({ claudeBudget: -1, whatsappBudget: 0, usdRate: 4, groqPaidPlan: false })
+      .send({ claudeBudget: -1, whatsappBudget: 0, usdRate: 4, usdRateAuto: false, groqPaidPlan: false })
       .expect(400);
+  });
+
+  it("converts at the Bank of Israel's rate of the day unless the studio set its own", async () => {
+    t.costs.usdRate = { rate: 3.4, date: today, source: 'boi' };
+    let res = await monthly().expect(200);
+    expect(res.body.exchangeRate).toEqual({ value: 3.4, source: 'boi', date: today });
+    // 12.5 USD at 3.4.
+    expect(provider(res.body, 'claude').amount).toBe(43);
+    await t
+      .http()
+      .put('/v1/costs/settings')
+      .set(bearer(owner))
+      .send({ claudeBudget: 0, whatsappBudget: 0, usdRate: 4, usdRateAuto: false, groqPaidPlan: false })
+      .expect(200);
+    res = await monthly().expect(200);
+    expect(res.body.exchangeRate).toEqual({ value: 4, source: 'manual', date: null });
+    expect(provider(res.body, 'claude').amount).toBe(50);
   });
 
   it('refuses a month that has not begun', async () => {

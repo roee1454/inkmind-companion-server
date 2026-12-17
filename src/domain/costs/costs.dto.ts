@@ -59,9 +59,20 @@ export const costSettingsSchema = z.object({
   /** Monthly ceilings in the studio currency; 0 means none. */
   claudeBudget: z.number().int().min(0).max(1_000_000),
   whatsappBudget: z.number().int().min(0).max(1_000_000),
-  /** Studio currency per US dollar. */
+  /** Studio currency per US dollar: the one used when [usdRateAuto] is off, or no public source answers. */
   usdRate: z.number().positive().max(10_000),
+  /** Take the rate from the Bank of Israel (or the ECB) every day. */
+  usdRateAuto: z.boolean(),
   groqPaidPlan: z.boolean(),
+});
+
+export const exchangeRateSchema = z.object({
+  /** Studio currency per US dollar, as used for this page. */
+  value: z.number().positive(),
+  /** `boi`: Bank of Israel representative rate. `ecb`: European Central Bank (Frankfurter). `manual`: the saved rate. */
+  source: z.enum(['boi', 'ecb', 'manual']),
+  /** The day the source published it; null for the saved rate. */
+  date: z.iso.date().nullable(),
 });
 
 export const costsMonthSchema = z.object({
@@ -81,6 +92,8 @@ export const costsMonthSchema = z.object({
   }),
   /** Claude, WhatsApp, Groq, in that order. */
   providers: z.array(providerCostSchema),
+  /** The dollar rate behind every converted figure; null when the studio currency is the dollar. */
+  exchangeRate: exchangeRateSchema.nullable(),
   settings: costSettingsSchema,
 });
 
@@ -92,6 +105,7 @@ export const costsQuerySchema = z.object({
 export type ProviderCost = z.infer<typeof providerCostSchema>;
 export type CostsMonth = z.infer<typeof costsMonthSchema>;
 export type CostSettings = z.infer<typeof costSettingsSchema>;
+export type ExchangeRate = z.infer<typeof exchangeRateSchema>;
 
 export class CostsMonthDto extends createZodDto(costsMonthSchema) {}
 export class CostSettingsDto extends createZodDto(costSettingsSchema) {}
