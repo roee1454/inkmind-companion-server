@@ -1,54 +1,118 @@
-/** Meta message templates as the CRM lists and fills them. Copied from the old `messages.ts` and `utils/templates.ts`. */
-export const KNOWN_TEMPLATE_METADATA: Record<
-  string,
-  { label: string; description: string; paramLabels: string[] }
-> = {
-  appointment_reminder_3d: {
-    label: 'תזכורת תור (3 ימים לפני)',
-    description: 'הודעת תזכורת מוקדמת לתור עם תאריך, שעה ושם המקעקע',
-    paramLabels: ['שם הלקוח/ה', 'יום ותאריך התור', 'שעת התור', 'שם המקעקע/ת'],
+import { ENGINE_TEMPLATES } from '../../../domain/whatsapp/engine-templates.rules.js';
+
+/**
+ * The one description of every WhatsApp template the studio sends: what it is called, when it goes out, which step of
+ * the customer's journey it belongs to (1 to 7, the pages of the app's bot settings; null for staff-only templates) and
+ * what each `{{n}}` stands for. The chat's template picker and the bot settings both read it through
+ * `GET /v1/whatsapp/templates`, so a template has the same name and meaning on every screen.
+ */
+export interface TemplateInfo {
+  label: string;
+  /** When it is sent, in one line. */
+  description: string;
+  step: number | null;
+  paramLabels: string[];
+}
+
+const CUSTOMER = 'שם הלקוח/ה';
+const DAY = 'יום ותאריך';
+
+export const TEMPLATE_CATALOG: Record<string, TemplateInfo> = {
+  [ENGINE_TEMPLATES.nudge]: {
+    label: 'תזכורת אחרי שקט',
+    description: 'כשהלקוח לא ענה בזמן שנקבע.',
+    step: 1,
+    paramLabels: [CUSTOMER],
   },
-  appointment_reminder_1d: {
-    label: 'תזכורת תור (יום לפני)',
-    description: 'תזכורת אחרונה יום לפני התור כולל הנחיות הגעה והיערכות',
-    paramLabels: ['שם הלקוח/ה', 'שעת התור', 'שם המקעקע/ת'],
+  [ENGINE_TEMPLATES.waitlistOffer]: {
+    label: 'הצעת מועד מרשימת ההמתנה',
+    description: 'כשהתפנה מועד שמתאים לבקשה.',
+    step: 2,
+    paramLabels: [CUSTOMER, DAY, 'שעה'],
   },
+  [ENGINE_TEMPLATES.waitlistRemoved]: {
+    label: 'יצא מרשימת ההמתנה',
+    description: 'אחרי שתי הצעות שלא נענו.',
+    step: 2,
+    paramLabels: [CUSTOMER],
+  },
+  [ENGINE_TEMPLATES.waitlistExpired]: {
+    label: 'ההמתנה נגמרה',
+    description: 'כשתקופת ההמתנה עברה בלי מועד.',
+    step: 2,
+    paramLabels: [CUSTOMER],
+  },
+  [ENGINE_TEMPLATES.holdReminder]: {
+    label: 'תזכורת לשריון',
+    description: 'במקום ההודעה הקבועה, אחרי 24 שעות שקט.',
+    step: 3,
+    paramLabels: [CUSTOMER, DAY, 'שעה', 'שעות עד שהשריון פג'],
+  },
+  [ENGINE_TEMPLATES.holdExpired]: {
+    label: 'השריון פג',
+    description: 'במקום ההודעה הקבועה, אחרי 24 שעות שקט.',
+    step: 3,
+    paramLabels: [CUSTOMER, DAY],
+  },
+  [ENGINE_TEMPLATES.reminder3d]: {
+    label: 'תזכורת, 3 ימים לפני',
+    description: 'ב-10:00, שלושה ימים לפני התור.',
+    step: 5,
+    paramLabels: [CUSTOMER, DAY, 'שעה', 'שם המקעקע/ת'],
+  },
+  [ENGINE_TEMPLATES.reminder1d]: {
+    label: 'תזכורת, יום לפני',
+    description: 'ב-10:00, יום לפני התור.',
+    step: 5,
+    paramLabels: [CUSTOMER, 'שעה', 'שם המקעקע/ת'],
+  },
+  [ENGINE_TEMPLATES.nextSession]: {
+    label: 'בדיקת החלמה',
+    description: 'בסוף ההחלמה, כשיש עוד סשן בפרויקט.',
+    step: 7,
+    paramLabels: [CUSTOMER],
+  },
+  [ENGINE_TEMPLATES.review]: {
+    label: 'בקשת ביקורת',
+    description: 'שלושה ימים אחרי הסשן האחרון.',
+    step: 7,
+    paramLabels: [CUSTOMER, 'קישור לביקורת בגוגל'],
+  },
+  // Templates the bot does not send itself; staff may still pick them from the chat.
   healing_check: {
     label: 'בדיקת החלמה',
-    description: 'בסוף תקופת ההחלמה אחרי סשן',
-    paramLabels: ['שם הלקוח/ה'],
-  },
-  healing_check_next_session: {
-    label: 'בדיקת החלמה והזמנה לסשן הבא',
-    description: 'בסוף תקופת ההחלמה, באמצע פרויקט של כמה מפגשים',
-    paramLabels: ['שם הלקוח/ה'],
-  },
-  review_request: {
-    label: 'בקשת ביקורת',
-    description: 'בסוף הפרויקט, עם הקישור לביקורת בגוגל',
-    paramLabels: ['שם הלקוח/ה', 'קישור לביקורת בגוגל'],
+    description: 'בסוף תקופת ההחלמה אחרי סשן.',
+    step: null,
+    paramLabels: [CUSTOMER],
   },
   nps_request: {
     label: 'שאלת משוב (1–10)',
-    description: 'בסוף הפרויקט, כשהסטודיו שואל קודם על דירוג',
-    paramLabels: ['שם הלקוח/ה'],
+    description: 'בסוף הפרויקט, כשהסטודיו שואל קודם על דירוג.',
+    step: null,
+    paramLabels: [CUSTOMER],
   },
   consultation_followup: {
     label: 'מעקב אחרי פגישת ייעוץ',
-    description: 'כמה ימים אחרי ייעוץ, כשלא נקבע קעקוע',
-    paramLabels: ['שם הלקוח/ה'],
+    description: 'כמה ימים אחרי ייעוץ, כשלא נקבע קעקוע.',
+    step: null,
+    paramLabels: [CUSTOMER],
   },
   general_update: {
     label: 'עדכון כללי / יצירת קשר',
-    description: 'פתיחה מחודשת של חלון ההודעות מול הלקוח/ה',
-    paramLabels: ['שם הלקוח/ה', 'תוכן העדכון'],
+    description: 'פתיחה מחודשת של חלון ההודעות מול הלקוח/ה.',
+    step: null,
+    paramLabels: [CUSTOMER, 'תוכן העדכון'],
   },
   health_declaration_notice: {
     label: 'קישור להצהרת בריאות',
-    description: 'הודעת תבנית עם קישור למילוי הצהרת בריאות דיגיטלית',
-    paramLabels: ['שם הלקוח/ה'],
+    description: 'הודעת תבנית עם קישור למילוי הצהרת בריאות דיגיטלית.',
+    step: null,
+    paramLabels: [CUSTOMER],
   },
 };
+
+/** The templates the bot engine sends, by their name on Meta: the ones the bot settings list. */
+export const ENGINE_TEMPLATE_NAMES: string[] = Object.values(ENGINE_TEMPLATES);
 
 export function parseTemplateParameters(
   templateName: string,
@@ -65,7 +129,7 @@ export function parseTemplateParameters(
     new Set(matches.map((m) => parseInt(m.replace(/\D/g, ''), 10))),
   ).sort((a, b) => a - b);
 
-  const knownMeta = KNOWN_TEMPLATE_METADATA[templateName];
+  const knownMeta = TEMPLATE_CATALOG[templateName];
 
   return uniqueIndexes.map((idx, i) => {
     const label = knownMeta?.paramLabels[i] || `פרמטר {{${idx}}}`;
@@ -79,6 +143,14 @@ export function parseTemplateParameters(
     };
   });
 }
+
+/** Names the bot no longer sends (reworded as Utility under new names, 2026-12-16); they still sit on the dev account. */
+const RETIRED_TEMPLATES = new Set([
+  'hold_expired',
+  'waitlist_offer',
+  'waitlist_removed',
+  'waitlist_expired',
+]);
 
 /**
  * Determines whether a WhatsApp message template should be excluded from the CRM
@@ -95,6 +167,7 @@ export function shouldExcludeTemplate(template: {
   }
 
   const name = (template.name || '').toLowerCase().trim();
+  if (RETIRED_TEMPLATES.has(name)) return true;
   if (
     name.startsWith('sample_') ||
     name.startsWith('sample-') ||
