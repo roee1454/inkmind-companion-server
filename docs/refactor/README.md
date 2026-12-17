@@ -28,6 +28,7 @@ Module pages: domain
 [conversations](modules/domain-conversations.md),
 [whatsapp](modules/domain-whatsapp.md),
 [projects](modules/domain-projects.md),
+[costs](modules/domain-costs.md),
 [customers](modules/domain-customers.md),
 [payments](modules/domain-payments.md),
 [appointments](modules/domain-appointments.md),
@@ -83,7 +84,7 @@ Dependencies point down only: `flows` -> `domain` -> `platform`, with `integrati
 | T1 | `staff`, `notifications` |
 | T2 | `settings`, `conversations`, `auth` |
 | T3 | `whatsapp` |
-| T4 | `projects` |
+| T4 | `projects`, `costs` |
 | T5 | `customers`, `payments` |
 | T6 | `appointments` |
 | T7 | `booking-requests` |

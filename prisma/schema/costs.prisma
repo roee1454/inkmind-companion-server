@@ -1,0 +1,31 @@
+// What the system costs each month (BC-074): the last figures fetched from each provider that bills.
+
+enum CostProvider {
+  claude
+  whatsapp
+}
+
+/// The last figures one provider gave for one month, and how the last attempt to fetch them ended. Refreshed when the
+/// costs page reads a month whose figures are older than an hour (a finished month settles two days after its end).
+model CostSnapshot {
+  id           String       @id @default(cuid(2))
+  provider     CostProvider
+  /// `YYYY-MM`, a UTC calendar month.
+  month        String
+  /// The currency of `lines`, as the provider bills it.
+  currency     String       @default("USD")
+  /// Day by day, per category, as `costLinesSchema` (domain/costs/costs.rules.ts).
+  lines        Json         @default("[]")
+  /// The last successful fetch; null until one succeeds.
+  syncedAt     DateTime?    @db.Timestamptz
+  /// The last attempt, successful or not.
+  attemptedAt  DateTime     @db.Timestamptz
+  /// Why the last attempt failed; null after a success.
+  errorCode    String?
+  errorMessage String?
+  createdAt    DateTime     @default(now()) @db.Timestamptz
+  updatedAt    DateTime     @updatedAt @db.Timestamptz
+
+  @@unique([provider, month])
+  @@map("cost_snapshots")
+}

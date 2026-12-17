@@ -100,7 +100,10 @@ export const envSchema = z
 
     /** The customer bot. Without a key an AI turn fails and staff is told. */
     ANTHROPIC_API_KEY: z.string().optional(),
-    /** Voice-note transcription (Groq Whisper). Without it voice notes keep an empty body. */
+    /** The costs page's Claude figures (BC-074): an Admin key (`sk-ant-admin01-...`) of the Anthropic Console organization.
+   *  Without it the page says Claude is not connected. */
+  ANTHROPIC_ADMIN_KEY: z.string().optional(),
+  /** Voice-note transcription (Groq Whisper). Without it voice notes keep an empty body. */
     GROQ_API_KEY: z.string().optional(),
 
     /** Shared secret of the Google Form webhook (health declarations). Required in production. */

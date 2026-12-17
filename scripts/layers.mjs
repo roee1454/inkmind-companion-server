@@ -12,6 +12,7 @@ export const DOMAIN_TIERS = {
   conversations: 2,
   auth: 2,
   whatsapp: 3,
+  costs: 4,
   projects: 4,
   customers: 5,
   payments: 5,
