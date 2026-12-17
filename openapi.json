@@ -3789,6 +3789,204 @@
         ]
       }
     },
+    "/v1/costs/monthly": {
+      "get": {
+        "operationId": "CostsController_monthly",
+        "parameters": [
+          {
+            "name": "month",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostsMonthDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "costs"
+        ]
+      }
+    },
+    "/v1/costs/refresh": {
+      "post": {
+        "operationId": "CostsController_refresh",
+        "parameters": [
+          {
+            "name": "month",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostsMonthDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "costs"
+        ]
+      }
+    },
+    "/v1/costs/settings": {
+      "put": {
+        "operationId": "CostsController_updateSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CostSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostSettingsDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "costs"
+        ]
+      }
+    },
     "/v1/customers": {
       "get": {
         "operationId": "CustomersController_list",
@@ -9446,6 +9644,404 @@
         ],
         "additionalProperties": false
       },
+      "CostSettingsDto": {
+        "type": "object",
+        "properties": {
+          "claudeBudget": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "whatsappBudget": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "usdRate": {
+            "type": "number",
+            "exclusiveMinimum": true,
+            "maximum": 10000,
+            "minimum": 0
+          },
+          "groqPaidPlan": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "claudeBudget",
+          "whatsappBudget",
+          "usdRate",
+          "groqPaidPlan"
+        ]
+      },
+      "CostSettingsDto_Output": {
+        "type": "object",
+        "properties": {
+          "claudeBudget": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "whatsappBudget": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "usdRate": {
+            "type": "number",
+            "exclusiveMinimum": true,
+            "maximum": 10000,
+            "minimum": 0
+          },
+          "groqPaidPlan": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "claudeBudget",
+          "whatsappBudget",
+          "usdRate",
+          "groqPaidPlan"
+        ],
+        "additionalProperties": false
+      },
+      "CostsMonthDto_Output": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "daysInMonth": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "today": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "nullable": true
+          },
+          "elapsedDays": {
+            "type": "number"
+          },
+          "total": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "budget": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "nullable": true
+              },
+              "forecast": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "budgetState": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "ok",
+                  "warn",
+                  "over"
+                ]
+              },
+              "previousToDate": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "nullable": true
+              }
+            },
+            "required": [
+              "amount",
+              "budget",
+              "forecast",
+              "budgetState",
+              "previousToDate"
+            ],
+            "additionalProperties": false
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string",
+                  "enum": [
+                    "claude",
+                    "whatsapp",
+                    "groq"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ok",
+                    "not_configured",
+                    "pending",
+                    "failed"
+                  ]
+                },
+                "estimated": {
+                  "type": "boolean"
+                },
+                "syncedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                  "nullable": true
+                },
+                "error": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized",
+                        "failed",
+                        "currency"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "budget": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "nullable": true
+                },
+                "forecast": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "budgetState": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "ok",
+                    "warn",
+                    "over"
+                  ]
+                },
+                "overSince": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "nullable": true
+                },
+                "projectedOverOn": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "nullable": true
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "detail": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "label",
+                      "detail",
+                      "amount"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "allowances": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "used": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "limit": {
+                        "type": "integer",
+                        "exclusiveMinimum": true,
+                        "maximum": 9007199254740991,
+                        "minimum": 0
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "messages",
+                          "seconds",
+                          "requests"
+                        ]
+                      },
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "ok",
+                          "warn",
+                          "over"
+                        ]
+                      },
+                      "resetsAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "label",
+                      "used",
+                      "limit",
+                      "unit",
+                      "state",
+                      "resetsAt"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "daily": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "day": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 31
+                      },
+                      "amount": {
+                        "type": "number"
+                      },
+                      "volume": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "day",
+                      "amount",
+                      "volume"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "provider",
+                "status",
+                "estimated",
+                "syncedAt",
+                "error",
+                "amount",
+                "budget",
+                "forecast",
+                "budgetState",
+                "overSince",
+                "projectedOverOn",
+                "lines",
+                "allowances",
+                "daily"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "settings": {
+            "type": "object",
+            "properties": {
+              "claudeBudget": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "whatsappBudget": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "usdRate": {
+                "type": "number",
+                "exclusiveMinimum": true,
+                "maximum": 10000,
+                "minimum": 0
+              },
+              "groqPaidPlan": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "claudeBudget",
+              "whatsappBudget",
+              "usdRate",
+              "groqPaidPlan"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "month",
+          "currency",
+          "daysInMonth",
+          "today",
+          "elapsedDays",
+          "total",
+          "providers",
+          "settings"
+        ],
+        "additionalProperties": false
+      },
       "CreateAccessTokenDto": {
         "type": "object",
         "properties": {
@@ -11821,6 +12417,7 @@
               "consultation_not_closable",
               "conversation_not_found",
               "conversation_blocked",
+              "cost_month_in_future",
               "pause_in_past",
               "bot_settings_invalid",
               "bot_card_not_open",

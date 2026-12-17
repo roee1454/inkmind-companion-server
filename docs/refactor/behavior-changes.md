@@ -47,6 +47,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-071 | A customer's file that fails to download when the message arrives is fetched again later (12 tries over about a day and a half) and filed as if it had arrived at once; the estimate card shows an inspiration picture whose file came late | new queue `inbound-media-retry` (`flows/whatsapp-webhook/media`), `MessagesService.setMedia`, `flows/booking-engine/staff` (cards) | approved |
 | BC-072 | The project shows the customer's files: the inspiration pictures of its requests and appointments and the payment receipts of its ledger, with links to show and save each | `ProjectDetailsDto.files` (`domain/projects/files`) | approved |
 | BC-073 | An AI chat app (Claude, ChatGPT) connects to `/v1/mcp` by signing in (OAuth 2.1, PKCE, dynamic client registration) instead of a pasted token | schema (two tables), routes (`/v1/oauth/*`, `/.well-known/oauth-*`), env `PUBLIC_API_URL`, errors, `openapi.json` (one route) | approved |
+| BC-074 | A monthly costs page: Claude (Anthropic cost report), WhatsApp (Meta pricing analytics) and Groq (estimated from voice notes) in the studio currency, against budgets | schema (`cost_snapshots`, four settings columns), routes (`GET /costs/monthly`, `POST /costs/refresh`, `PUT /costs/settings`), env `ANTHROPIC_ADMIN_KEY`, errors, `openapi.json` | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
 | BC-052 | Live test, several artists: another artist while confirming or waiting for staff, "the earliest you have", artist names spelled another way | new engine, booking request machine | approved |
@@ -623,6 +624,24 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `flows/bot`, `domain/appointments/availability/holds.service.ts`, `domain/whatsapp/customer-text.rules.ts`, `integrations/anthropic`. No schema, route or env change.
 
 **Status:** approved (owner, 2026-12-13).
+
+## BC-074: Monthly costs (Claude, WhatsApp, Groq)
+
+**Problem.** Nothing showed what the system costs: Anthropic bills the bot's models, Meta bills WhatsApp messages by category (and since 2026-10-01 gives 1,000 free service messages per number per month, then charges them), and Groq transcribes voice notes on a free plan with hourly and daily limits. Spec: https://claude.ai/artifact/EvdDdGPtRNqc2cfrcEDsnX.
+
+**Changed.**
+- `domain/costs` (tier 4: it reads the WhatsApp credentials) answers the costs page ready to draw: per provider the month's amount in the studio currency, the budget and its state (`none`, `ok`, `warn` from 80% or a forecast over it, `over`), the forecast at the month's pace, the day the budget was passed or will be, the lines by category, the usage limits (`allowances`) and one point per day. The app computes nothing.
+- Claude: `GET /v1/organizations/cost_report` of the Anthropic Admin API, grouped by description (`integrations/anthropic/cost-report.client.ts`). It needs an Admin key of the Console organization, `ANTHROPIC_ADMIN_KEY`; without one the card is `not_configured`.
+- WhatsApp: `pricing_analytics` of the WhatsApp Business Account, daily, by pricing category and type, in the account's currency (`integrations/whatsapp/pricing-analytics.client.ts`). The free service messages are counted against the 1,000 of the month.
+- Groq has no billing API: its card is computed from the voice notes that have a transcript (`audioDurationMs`), marked `estimated`. On the free plan (`groqPaidPlan` false) the price is 0 and the card shows audio seconds in the last hour (1,800), today (7,200) and requests today (100), Groq's published free limits (`integrations/audio/groq-plan.rules.ts`); on the paid plan, $0.04 an hour of audio.
+- `cost_snapshots` keeps the last figures of each provider and month (lines as `costLinesSchema`), when they were fetched and why the last fetch failed. A read refreshes figures older than an hour (a failure is retried after a quarter of an hour) in the background, and fetches figures never fetched before answering; a month's figures are final once fetched two days after it ends. A failed fetch keeps the old figures, `status: failed` with the reason. This replaces the spec's hourly BullMQ job: nothing is fetched for a page nobody opens, and the providers keep the history.
+- Settings: `costBudgetClaude`, `costBudgetWhatsapp` (0 = none), `costUsdRate` (studio currency per dollar, default 3.6) and `groqPaidPlan`, written by `PUT /v1/costs/settings`.
+- Routes, owners and admins only: `GET /v1/costs/monthly?month=YYYY-MM`, `POST /v1/costs/refresh?month=` (fetch now), `PUT /v1/costs/settings`. A month that has not begun is `cost_month_in_future` (400).
+- Days and months are UTC calendar days, as both providers report them.
+
+**Touches.** `prisma/schema/costs.prisma`, `prisma/schema/studio.prisma`, migration `costs`, `domain/costs`, `integrations/anthropic/cost-report.client.ts`, `integrations/whatsapp/pricing-analytics.client.ts`, `integrations/audio/groq-plan.rules.ts`, `platform/config/env.schema.ts`, `.env.example`, error catalogue, `scripts/layers.mjs`, `scripts/check-structure.mjs` (owner), `openapi.json`, `test/costs.e2e-spec.ts`.
+
+**Status:** approved (Roee, 2026-12-17: the spec and the carousel design, "נראה טוב... ואז נתכנת את השירות").
 
 ## BC-071: A customer's file is never lost to a failed download
 

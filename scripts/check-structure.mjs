@@ -43,6 +43,7 @@ const OWNERS = {
   OutboxEvent: 'platform/outbox',
   DeletionLog: 'platform/history',
   ChangeLog: 'platform/live',
+  CostSnapshot: 'domain/costs',
 };
 
 // Rule 12. A new suffix is an edit to the rulebook first. Checked in domain/ and flows/ (the modules); platform/ and

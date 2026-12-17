@@ -1,0 +1,98 @@
+import { createZodDto } from 'nestjs-zod';
+import { z } from 'zod';
+
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+const usageState = z.enum(['ok', 'warn', 'over']);
+
+export const costLineDtoSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  /** A second line under the label: the model, the number of messages or minutes. */
+  detail: z.string().nullable(),
+  /** In the studio currency; null when nothing of the kind was sent this month. */
+  amount: z.number().int().nullable(),
+});
+
+export const allowanceSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  used: z.number().int().nonnegative(),
+  limit: z.number().int().positive(),
+  unit: z.enum(['messages', 'seconds', 'requests']),
+  state: usageState,
+  /** When the count starts again; null for a window that rolls (the last hour). */
+  resetsAt: z.iso.datetime().nullable(),
+});
+
+export const dailyPointSchema = z.object({
+  day: z.number().int().min(1).max(31),
+  /** In the studio currency, to the agora. */
+  amount: z.number(),
+  /** Audio seconds for Groq, messages for WhatsApp, 0 for Claude. */
+  volume: z.number().int(),
+});
+
+export const providerCostSchema = z.object({
+  provider: z.enum(['claude', 'whatsapp', 'groq']),
+  /** `pending`: never fetched yet. `failed`: the last fetch failed; what was fetched before is still shown. */
+  status: z.enum(['ok', 'not_configured', 'pending', 'failed']),
+  /** Computed by the server rather than billed by the provider (Groq). */
+  estimated: z.boolean(),
+  syncedAt: z.iso.datetime().nullable(),
+  error: z
+    .object({ code: z.enum(['unauthorized', 'failed', 'currency']), message: z.string() })
+    .nullable(),
+  amount: z.number().int(),
+  /** Null without a budget (or for Groq, which has none). */
+  budget: z.number().int().nullable(),
+  forecast: z.number().int(),
+  budgetState: z.enum(['none', 'ok', 'warn', 'over']),
+  overSince: z.iso.date().nullable(),
+  projectedOverOn: z.iso.date().nullable(),
+  lines: z.array(costLineDtoSchema),
+  allowances: z.array(allowanceSchema),
+  daily: z.array(dailyPointSchema),
+});
+
+export const costSettingsSchema = z.object({
+  /** Monthly ceilings in the studio currency; 0 means none. */
+  claudeBudget: z.number().int().min(0).max(1_000_000),
+  whatsappBudget: z.number().int().min(0).max(1_000_000),
+  /** Studio currency per US dollar. */
+  usdRate: z.number().positive().max(10_000),
+  groqPaidPlan: z.boolean(),
+});
+
+export const costsMonthSchema = z.object({
+  month: z.string().regex(MONTH),
+  currency: z.string(),
+  daysInMonth: z.number().int(),
+  /** Today's day of the month while it runs, else null. */
+  today: z.number().int().nullable(),
+  elapsedDays: z.number(),
+  total: z.object({
+    amount: z.number().int(),
+    budget: z.number().int().nullable(),
+    forecast: z.number().int(),
+    budgetState: z.enum(['none', 'ok', 'warn', 'over']),
+    /** The previous month up to the same day, while this one runs; null otherwise. */
+    previousToDate: z.number().int().nullable(),
+  }),
+  /** Claude, WhatsApp, Groq, in that order. */
+  providers: z.array(providerCostSchema),
+  settings: costSettingsSchema,
+});
+
+export const costsQuerySchema = z.object({
+  /** `YYYY-MM`; the current month when left out. */
+  month: z.string().regex(MONTH, 'חודש בפורמט YYYY-MM').optional(),
+});
+
+export type ProviderCost = z.infer<typeof providerCostSchema>;
+export type CostsMonth = z.infer<typeof costsMonthSchema>;
+export type CostSettings = z.infer<typeof costSettingsSchema>;
+
+export class CostsMonthDto extends createZodDto(costsMonthSchema) {}
+export class CostSettingsDto extends createZodDto(costSettingsSchema) {}
+export class CostsQueryDto extends createZodDto(costsQuerySchema) {}

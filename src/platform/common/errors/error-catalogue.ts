@@ -36,6 +36,7 @@ export const ERRORS = {
     status: 409,
     message: 'הלקוח חסום. יש לבטל את החסימה קודם.',
   },
+  cost_month_in_future: { status: 400, message: 'החודש הזה עוד לא התחיל.' },
   pause_in_past: { status: 400, message: 'זמן סיום ההשהיה צריך להיות בעתיד.' },
   bot_settings_invalid: { status: 400, message: 'הגדרות הבוט אינן תקינות.' },
   bot_card_not_open: { status: 409, message: 'הכרטיס כבר טופל.' },

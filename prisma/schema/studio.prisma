@@ -102,6 +102,14 @@ model Settings {
   googleReviewLink          String?
   easyReviewLink            String?
 
+  /// Monthly spending ceilings of the costs page (BC-074), in the studio currency; 0 means none.
+  costBudgetClaude   Int     @default(0)
+  costBudgetWhatsapp Int     @default(0)
+  /// How many units of the studio currency one US dollar is, to show Anthropic's (and a USD account's Meta) costs.
+  costUsdRate        Decimal @default(3.6) @db.Decimal(8, 4)
+  /// Groq bills only on its paid plan; on the free one the costs page shows the free limits instead of a price.
+  groqPaidPlan       Boolean @default(false)
+
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
 
