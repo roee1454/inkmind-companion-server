@@ -1,6 +1,6 @@
 import { slotVars } from './text.rules.js';
 
-import { ENGINE_TEMPLATES } from '../../../domain/whatsapp/engine-templates.js';
+import { ENGINE_TEMPLATES } from '../../../domain/whatsapp/engine-templates.rules.js';
 
 export { ENGINE_TEMPLATES };
 
