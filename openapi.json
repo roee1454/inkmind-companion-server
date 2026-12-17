@@ -5188,6 +5188,74 @@
         ]
       }
     },
+    "/v1/oauth/authorize/approve": {
+      "post": {
+        "operationId": "OAuthController_approve",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApproveResultDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Approve an AI app’s request to connect, as the signed-in member",
+        "tags": [
+          "OAuth",
+          "oauth"
+        ]
+      }
+    },
     "/v1/onboarding/checklist": {
       "get": {
         "operationId": "OnboardingController_checklist",
@@ -8474,6 +8542,54 @@
         ],
         "additionalProperties": false
       },
+      "ApproveDto": {
+        "type": "object",
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "redirect_uri": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "code_challenge": {
+            "type": "string",
+            "minLength": 43,
+            "maxLength": 128
+          },
+          "code_challenge_method": {
+            "type": "string",
+            "enum": [
+              "S256"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "client_id",
+          "redirect_uri",
+          "code_challenge",
+          "code_challenge_method"
+        ]
+      },
+      "ApproveResultDto_Output": {
+        "type": "object",
+        "properties": {
+          "redirectUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "redirectUrl"
+        ],
+        "additionalProperties": false
+      },
       "BootstrapDto": {
         "type": "object",
         "properties": {
@@ -11723,6 +11839,7 @@
               "file_too_large",
               "final_price_required",
               "forbidden",
+              "oauth_client_invalid",
               "mcp_disabled",
               "google_not_configured",
               "hebcal_unavailable",

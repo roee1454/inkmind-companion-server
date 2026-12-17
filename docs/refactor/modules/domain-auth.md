@@ -54,3 +54,9 @@ BC-005, BC-006, BC-017, BC-018, BC-019, BC-065
 - Tables `passkey_credentials` (public key, counter, revoked never deleted) and `passkey_challenges` (one-time, 5 minutes, deleted when spent).
 - `WEBAUTHN_RP_ID` and `WEBAUTHN_ORIGINS` (web origin plus `android:apk-key-hash:<hash>`) turn it on; unset, the routes answer 503. The RP ID is the host that serves `/.well-known`; the AASA gains `webcredentials` and `assetlinks.json` gains `get_login_creds`.
 - Tests use a software authenticator (`test/helpers/software-authenticator.ts`).
+
+### OAuth for AI apps (`oauth/`, BC-073)
+
+- `OAuthController` serves the discovery documents (host root), registration, the authorize page, approve and token. `OAuthService` owns `oauth_clients` and `oauth_codes` (hashed, single-use, 60 s) and mints the access token through `AccessTokensService.create`; `oauth.rules.ts` holds the redirect-address rule, `authorize-page.rules.ts` the page.
+- Needs `MCP_ENABLED` and `PUBLIC_API_URL`; otherwise 404. The sign-in on the page reuses the mailed code (`/auth/code`, `/auth/code/verify`); only admins can approve.
+

@@ -4,17 +4,25 @@ import type { AccessTokensService } from '../../domain/auth/access-tokens/access
 import type { Env } from '../../platform/config/env.schema.js';
 import { McpTokenGuard } from './mcp-token.guard.js';
 
-const context = (authorization?: string) =>
+const context = (
+  authorization?: string,
+  headers: Record<string, string> = {},
+) =>
   ({
     switchToHttp: () => ({
       getRequest: () => ({ headers: { authorization } }),
+      getResponse: () => ({
+        setHeader: (name: string, value: string) => (headers[name] = value),
+      }),
     }),
   }) as ExecutionContext;
 
-const guard = (enabled: boolean) =>
+const guard = (enabled: boolean, publicApiUrl?: string) =>
   new McpTokenGuard(
     { authenticate: async () => null } as unknown as AccessTokensService,
-    { get: () => enabled } as unknown as ConfigService<Env, true>,
+    {
+      get: (key: string) => (key === 'MCP_ENABLED' ? enabled : publicApiUrl),
+    } as unknown as ConfigService<Env, true>,
   );
 
 describe('McpTokenGuard', () => {
@@ -31,5 +39,17 @@ describe('McpTokenGuard', () => {
     await expect(
       guard(true).canActivate(context('Bearer ink_x')),
     ).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('points an unauthenticated client to the sign-in when OAuth is on', async () => {
+    const headers: Record<string, string> = {};
+    await expect(
+      guard(true, 'https://api.example/').canActivate(
+        context(undefined, headers),
+      ),
+    ).rejects.toMatchObject({ status: 401 });
+    expect(headers['WWW-Authenticate']).toBe(
+      'Bearer resource_metadata="https://api.example/.well-known/oauth-protected-resource"',
+    );
   });
 });

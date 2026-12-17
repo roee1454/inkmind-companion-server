@@ -42,6 +42,7 @@ model Staff {
 
   refreshTokens         RefreshToken[]
   accessTokens          AccessToken[]
+  oauthCodes            OAuthCode[]
   passkeys              PasskeyCredential[]
   googleCredential      GoogleCredential?
   deviceTokens          DeviceToken[]
@@ -185,4 +186,38 @@ model DeviceToken {
 
   @@index([staffId])
   @@map("device_tokens")
+}
+
+/// An AI chat app (Claude, ChatGPT) that registered itself to connect through OAuth (RFC 7591). Public client: it proves
+/// itself with PKCE, so there is no secret. `redirectUris` are the only places a code is ever sent.
+model OAuthClient {
+  id           String   @id @default(cuid(2))
+  clientId     String   @unique
+  name         String
+  redirectUris String[]
+  createdAt    DateTime @default(now()) @db.Timestamptz
+
+  codes OAuthCode[]
+
+  @@map("oauth_clients")
+}
+
+/// A one-time authorization code, minted when a member approves a client and exchanged once for an access token.
+/// Only a hash of the code is stored. Short-lived; `usedAt` makes it single-use.
+model OAuthCode {
+  id            String    @id @default(cuid(2))
+  codeHash      String    @unique
+  clientId      String
+  staffId       String
+  redirectUri   String
+  codeChallenge String
+  expiresAt     DateTime  @db.Timestamptz
+  usedAt        DateTime? @db.Timestamptz
+  createdAt     DateTime  @default(now()) @db.Timestamptz
+
+  client OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  staff  Staff       @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([staffId])
+  @@map("oauth_codes")
 }
