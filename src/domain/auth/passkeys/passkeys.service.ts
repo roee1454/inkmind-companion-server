@@ -1,3 +1,4 @@
+import type { z } from 'zod';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -19,6 +20,7 @@ import type {
   PasskeyDto,
   PasskeyListDto,
   PasskeyLoginOptionsDto,
+  passkeyLoginOptionsRequestSchema,
   PasskeyLoginVerifyDto,
   PasskeyRegisterOptionsDto,
   PasskeyRegisterVerifyDto,
@@ -90,6 +92,9 @@ export class PasskeysService {
         transports: p.transports as Transports,
       })),
       authenticatorSelection: {
+        // The key lives on this device (Face ID, fingerprint, screen lock), not in a security key, a phone over QR or a
+        // password manager that would show its own picker.
+        authenticatorAttachment: 'platform',
         residentKey: 'required',
         userVerification: 'required',
       },
@@ -129,11 +134,28 @@ export class PasskeysService {
     return toPasskey(row);
   }
 
-  async loginOptions(): Promise<PasskeyLoginOptionsDto> {
+  async loginOptions(
+    dto: z.infer<typeof passkeyLoginOptionsRequestSchema>,
+  ): Promise<PasskeyLoginOptionsDto> {
     const { rpID } = this.rp();
+    // Naming the credential this device made skips the account picker: the browser asks for the biometric at once. An
+    // unknown or revoked id falls back to "any passkey".
+    const known = dto.credentialId
+      ? await this.prisma.passkeyCredential.findFirst({
+          where: { credentialId: dto.credentialId, revokedAt: null },
+        })
+      : null;
     const options = await generateAuthenticationOptions({
       rpID,
       userVerification: 'required',
+      allowCredentials: known
+        ? [
+            {
+              id: known.credentialId,
+              transports: known.transports as Transports,
+            },
+          ]
+        : undefined,
     });
     const id = await this.saveChallenge(options.challenge, 'login', null);
     return { challengeId: id, options: { ...options } };

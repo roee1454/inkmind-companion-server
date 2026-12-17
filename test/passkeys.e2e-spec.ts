@@ -79,6 +79,42 @@ describe('Passkeys (e2e)', () => {
     await t.http().get('/v1/auth/me').set(bearer(session.body)).expect(200);
   });
 
+  it('asks for a key on this device, and names the device key at sign-in', async () => {
+    const owner = await bootstrapOwner(t);
+    const opts = await t
+      .http()
+      .post('/v1/auth/passkeys/register/options')
+      .set(bearer(owner))
+      .expect(200);
+    expect(opts.body.options.authenticatorSelection).toMatchObject({
+      authenticatorAttachment: 'platform',
+      userVerification: 'required',
+    });
+    const device = new SoftwareAuthenticator(RP_ID, ORIGIN);
+    const response = device.create(opts.body.options);
+    await t
+      .http()
+      .post('/v1/auth/passkeys/register/verify')
+      .set(bearer(owner))
+      .send({ response, deviceName: 'iPhone' })
+      .expect(201);
+
+    const named = await t
+      .http()
+      .post('/v1/auth/passkeys/login/options')
+      .send({ credentialId: response.id })
+      .expect(200);
+    expect(named.body.options.allowCredentials).toEqual([
+      expect.objectContaining({ id: response.id }),
+    ]);
+    const unknown = await t
+      .http()
+      .post('/v1/auth/passkeys/login/options')
+      .send({ credentialId: 'not-a-credential' })
+      .expect(200);
+    expect(unknown.body.options.allowCredentials ?? []).toHaveLength(0);
+  });
+
   it('spends a challenge once', async () => {
     const owner = await bootstrapOwner(t);
     const device = new SoftwareAuthenticator(RP_ID, ORIGIN);

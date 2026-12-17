@@ -1120,6 +1120,16 @@
       "post": {
         "operationId": "PasskeysController_loginOptions",
         "parameters": [],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyLoginOptionsRequestDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Options for signing in with a passkey, and the challenge id",
@@ -11234,6 +11244,15 @@
           "options"
         ],
         "additionalProperties": false
+      },
+      "PasskeyLoginOptionsRequestDto": {
+        "type": "object",
+        "properties": {
+          "credentialId": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
       },
       "PasskeyLoginVerifyDto": {
         "type": "object",

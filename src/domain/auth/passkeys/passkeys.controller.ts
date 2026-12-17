@@ -9,10 +9,15 @@ import {
   Post,
   Res,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiNoContentResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
-import { ZodResponse } from 'nestjs-zod';
+import { ZodResponse, ZodValidationException } from 'nestjs-zod';
 import { ApiProblems } from '../../../platform/common/http/api-problems.decorator.js';
 import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
 import { CurrentUser } from '../../../platform/common/auth/current-user.decorator.js';
@@ -23,6 +28,8 @@ import {
   PasskeyDto,
   PasskeyListDto,
   PasskeyLoginOptionsDto,
+  PasskeyLoginOptionsRequestDto,
+  passkeyLoginOptionsRequestSchema,
   PasskeyLoginVerifyDto,
   PasskeyRegisterOptionsDto,
   PasskeyRegisterVerifyDto,
@@ -79,8 +86,12 @@ export class PasskeysController {
     type: PasskeyLoginOptionsDto,
     description: 'Options for signing in with a passkey, and the challenge id',
   })
-  loginOptions(): Promise<PasskeyLoginOptionsDto> {
-    return this.passkeys.loginOptions();
+  @ApiBody({ type: PasskeyLoginOptionsRequestDto, required: false })
+  loginOptions(@Body() body: unknown): Promise<PasskeyLoginOptionsDto> {
+    // The body is optional: a client without a saved credential id sends none.
+    const parsed = passkeyLoginOptionsRequestSchema.safeParse(body ?? {});
+    if (!parsed.success) throw new ZodValidationException(parsed.error);
+    return this.passkeys.loginOptions(parsed.data);
   }
 
   @ApiProblems(400, 401, 429, 503)
