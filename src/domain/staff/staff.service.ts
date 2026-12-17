@@ -33,6 +33,13 @@ import { normalizeUrl, parseWorkHours } from './staff.rules.js';
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 type StaffRow = Prisma.StaffGetPayload<object>;
+type StaffWithGoogle = StaffRow & {
+  googleCredential: { googleAccountPicture: string | null } | null;
+};
+
+/** The picture of the member's connected Google account, if any. */
+const googlePicture = (row: StaffWithGoogle): string | null =>
+  row.googleCredential?.googleAccountPicture ?? null;
 
 export function toStaffDto(row: StaffRow, avatarUrl: string | null): StaffDto {
   return {
@@ -67,8 +74,11 @@ export class StaffService {
   ) {}
 
   async list(): Promise<StaffDto[]> {
-    const rows = await this.prisma.staff.findMany({ orderBy: { name: 'asc' } });
-    return Promise.all(rows.map((row) => this.dto(row)));
+    const rows = await this.prisma.staff.findMany({
+      orderBy: { name: 'asc' },
+      include: { googleCredential: { select: { googleAccountPicture: true } } },
+    });
+    return Promise.all(rows.map((row) => this.dto(row, googlePicture(row))));
   }
 
   async get(id: string): Promise<StaffDto> {
@@ -267,10 +277,21 @@ export class StaffService {
       throw domainError('forbidden', 'אין הרשאה לעדכן תמונה של איש צוות אחר.');
   }
 
-  private async dto(row: StaffRow): Promise<StaffDto> {
+  /** Google picture first; an uploaded file (no screen uploads one any more) only when Google is not connected. */
+  private async dto(row: StaffRow, google?: string | null): Promise<StaffDto> {
+    const picture =
+      google === undefined
+        ? (
+            await this.prisma.googleCredential.findUnique({
+              where: { staffId: row.id },
+              select: { googleAccountPicture: true },
+            })
+          )?.googleAccountPicture
+        : google;
     return toStaffDto(
       row,
-      row.avatarKey ? await this.storage.signedUrl(row.avatarKey) : null,
+      picture ??
+        (row.avatarKey ? await this.storage.signedUrl(row.avatarKey) : null),
     );
   }
 }
