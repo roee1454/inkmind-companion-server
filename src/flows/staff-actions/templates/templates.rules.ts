@@ -1,4 +1,4 @@
-import { ENGINE_TEMPLATES } from '../../booking-engine/reply/template.rules.js';
+import { ENGINE_TEMPLATES } from '../../../domain/whatsapp/engine-templates.js';
 
 /**
  * The one description of every WhatsApp template the studio sends: what it is called, when it goes out, which step of
