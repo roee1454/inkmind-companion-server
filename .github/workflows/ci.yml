@@ -59,6 +59,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Known-vulnerable production dependencies fail the build.
+      - run: pnpm audit --prod --audit-level=high
       # Voice notes are encoded with ffmpeg (BC-070). A cached static build instead of apt-get, which
       # once took 20 minutes on a slow mirror.
       - uses: FedericoCarboni/setup-ffmpeg@v3
