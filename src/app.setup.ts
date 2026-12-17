@@ -7,7 +7,14 @@ import type { Env } from './platform/config/env.schema.js';
 /** Settings every entry point shares: the real server, the OpenAPI export and the e2e tests. */
 export function configureApp(app: INestApplication): void {
   // `/v1` for the API; the association files for universal/app links live at the host root.
-  app.setGlobalPrefix('v1', { exclude: ['.well-known/{*path}'] });
+  app.setGlobalPrefix('v1', {
+    exclude: [
+      '.well-known/{*path}',
+      'favicon.ico',
+      'icon-192.png',
+      'icon-512.png',
+    ],
+  });
   // Behind Traefik the peer is the proxy on the Docker network: trust private hops, so `req.ip` is the
   // client's address (rate limits count unauthenticated requests by it). A public peer is never trusted.
   // The live stream (`/v1/stream`) is a plain WebSocket, not socket.io.

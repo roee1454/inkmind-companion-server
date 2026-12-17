@@ -79,6 +79,40 @@ describe('MCP OAuth sign-in (e2e)', () => {
     );
   });
 
+  it('serves the app icon at the host root and names it in the MCP server info', async () => {
+    const icon = await t.http().get('/favicon.ico').expect(200);
+    expect(icon.headers['content-type']).toContain('image/png');
+    await t.http().get('/icon-512.png').expect(200);
+    const { body: client } = await t
+      .http()
+      .post('/v1/oauth/register')
+      .send({ redirect_uris: [REDIRECT] });
+    const token = (
+      await exchange(client.client_id, await approve(client.client_id)).expect(
+        200,
+      )
+    ).body.access_token as string;
+    const init = await t
+      .http()
+      .post('/v1/mcp')
+      .set('Accept', 'application/json, text/event-stream')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: {
+          protocolVersion: '2025-06-18',
+          capabilities: {},
+          clientInfo: { name: 't', version: '1' },
+        },
+      })
+      .expect(200);
+    expect(init.body.result.serverInfo.icons[0].src).toBe(
+      'https://api.test.example/icon-512.png',
+    );
+  });
+
   it('refuses a redirect address that is not https or local', async () => {
     await t
       .http()

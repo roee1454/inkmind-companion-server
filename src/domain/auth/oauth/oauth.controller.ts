@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   Body,
   Controller,
   Get,
   HttpCode,
   NotFoundException,
+  Param,
   Post,
   Query,
   Res,
@@ -36,7 +39,7 @@ import { OAuthError, OAuthService } from './oauth.service.js';
 
 const STRICT = { default: { limit: 20, ttl: 60_000 } };
 const PAGE_CSP =
-  "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'";
+  "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'";
 
 /**
  * Lets an AI chat app (Claude, ChatGPT) connect to `/v1/mcp` by signing in (OAuth 2.1 with PKCE and dynamic client
@@ -89,6 +92,22 @@ export class OAuthController {
       code_challenge_methods_supported: ['S256'],
       token_endpoint_auth_methods_supported: ['none'],
     };
+  }
+
+  /** The app's two typefaces, so the page looks like the app. Only these names are served. */
+  @Public()
+  @ApiExcludeEndpoint()
+  @Get('oauth/fonts/:file')
+  font(@Param('file') file: string, @Res() res: Response) {
+    if (file !== 'heebo.ttf' && file !== 'secular-one.ttf') {
+      throw new NotFoundException();
+    }
+    res
+      .set({
+        'Content-Type': 'font/ttf',
+        'Cache-Control': 'public, max-age=604800',
+      })
+      .send(readFileSync(join(import.meta.dirname, 'fonts', file)));
   }
 
   @Public()

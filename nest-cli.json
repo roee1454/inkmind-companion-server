@@ -4,6 +4,10 @@
   "sourceRoot": "src",
   "compilerOptions": {
     "deleteOutDir": true,
-    "assets": [{ "include": "flows/booking-engine/prompts/*.md", "watchAssets": true }]
+    "assets": [
+      { "include": "flows/booking-engine/prompts/*.md", "watchAssets": true },
+      { "include": "platform/well-known/icons/*.png", "watchAssets": true },
+      { "include": "domain/auth/oauth/fonts/*.ttf", "watchAssets": true }
+    ]
   }
 }
