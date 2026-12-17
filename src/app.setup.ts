@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { WsAdapter } from '@nestjs/platform-ws';
 import { ConfigService } from '@nestjs/config';
+import helmet from 'helmet';
 import type { Env } from './platform/config/env.schema.js';
 
 /** Settings every entry point shares: the real server, the OpenAPI export and the e2e tests. */
@@ -15,6 +16,14 @@ export function configureApp(app: INestApplication): void {
   (app as NestExpressApplication).set(
     'trust proxy',
     'loopback, linklocal, uniquelocal',
+  );
+  // Security headers (HSTS, nosniff, frame denial). No CSP here: Swagger UI needs inline scripts and the OAuth page sets its own;
+  // cross-origin resource policy is relaxed because the web app, on another origin, reads API responses.
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
   );
   // The web app calls the API from its own origin and sends the refresh cookie, so the origin is named, never `*`.
   const webOrigin = app.get(ConfigService<Env, true>).get('WEB_ORIGIN', {
