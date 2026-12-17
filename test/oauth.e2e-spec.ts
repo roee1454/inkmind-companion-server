@@ -119,7 +119,7 @@ describe('MCP OAuth sign-in (e2e)', () => {
       })
       .expect(200);
     expect(init.body.result.serverInfo.icons[0].src).toBe(
-      'https://api.test.example/icon-512.png',
+      'https://api.test.example/icon-512.png?v=2',
     );
   });
 

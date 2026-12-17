@@ -37,7 +37,7 @@ export class McpServerService {
         ...(base && {
           icons: [
             {
-              src: `${base.replace(/\/+$/, '')}/icon-512.png`,
+              src: `${base.replace(/\/+$/, '')}/icon-512.png?v=2`,
               mimeType: 'image/png',
               sizes: ['512x512'],
             },
