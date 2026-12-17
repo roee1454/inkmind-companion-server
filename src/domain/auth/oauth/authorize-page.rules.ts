@@ -55,9 +55,9 @@ export function authorizePage(client: string, paramsJson: string): string {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>חיבור עוזר AI · INKMIND</title>
-<link rel="icon" href="/icon-192.png">
+<link rel="icon" href="/icon-192.png?v=2">
 <style>${STYLE}</style></head><body><main>
-<div class="brand"><img src="/icon-192.png" alt=""><span>INKMIND</span></div>
+<div class="brand"><img src="/icon-192.png?v=2" alt=""><span>INKMIND</span></div>
 <div class="steps" aria-hidden="true"><i class="on" id="s1"></i><i id="s2"></i><i id="s3"></i></div>
 <h1 id="t"></h1><p id="d"></p>
 <div id="f"></div><p class="e" id="e" role="alert"></p>
@@ -93,5 +93,5 @@ askEmail();
 
 /** Shown instead of the sign-in when the request cannot be trusted, so nothing is redirected. */
 export function errorPage(): string {
-  return `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>INKMIND</title><style>${STYLE}</style></head><body><main><div class="brand"><img src="/icon-192.png" alt=""><span>INKMIND</span></div><h1>בקשת החיבור אינה תקינה</h1><p>חזרו לעוזר ונסו להתחבר שוב.</p></main></body></html>`;
+  return `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>INKMIND</title><style>${STYLE}</style></head><body><main><div class="brand"><img src="/icon-192.png?v=2" alt=""><span>INKMIND</span></div><h1>בקשת החיבור אינה תקינה</h1><p>חזרו לעוזר ונסו להתחבר שוב.</p></main></body></html>`;
 }
