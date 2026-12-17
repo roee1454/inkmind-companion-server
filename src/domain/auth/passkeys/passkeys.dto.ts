@@ -18,6 +18,10 @@ export const passkeyRegisterVerifySchema = z.object({
   /** Shown in the list, e.g. "iPhone של דנה". */
   deviceName: z.string().trim().min(1).max(60),
 });
+export const passkeyLoginOptionsRequestSchema = z.object({
+  /** The passkey this device created, kept by the app. With it the device goes straight to Face ID or the fingerprint. */
+  credentialId: z.string().min(1).optional(),
+});
 export const passkeyLoginOptionsSchema = z.object({
   /** Sent back with the signed response; it names the one-time challenge. */
   challengeId: z.string(),
@@ -41,6 +45,9 @@ export class PasskeyRegisterOptionsDto extends createZodDto(
 ) {}
 export class PasskeyRegisterVerifyDto extends createZodDto(
   passkeyRegisterVerifySchema,
+) {}
+export class PasskeyLoginOptionsRequestDto extends createZodDto(
+  passkeyLoginOptionsRequestSchema,
 ) {}
 export class PasskeyLoginOptionsDto extends createZodDto(
   passkeyLoginOptionsSchema,
