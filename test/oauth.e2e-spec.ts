@@ -80,8 +80,18 @@ describe('MCP OAuth sign-in (e2e)', () => {
   });
 
   it('serves the app icon at the host root and names it in the MCP server info', async () => {
-    const icon = await t.http().get('/favicon.ico').expect(200);
+    const icon = await t
+      .http()
+      .get('/favicon.ico')
+      .buffer(true)
+      .parse((res, cb) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => cb(null, Buffer.concat(chunks)));
+      })
+      .expect(200);
     expect(icon.headers['content-type']).toContain('image/png');
+    expect(icon.body.subarray(1, 4).toString()).toBe('PNG');
     await t.http().get('/icon-512.png').expect(200);
     const { body: client } = await t
       .http()

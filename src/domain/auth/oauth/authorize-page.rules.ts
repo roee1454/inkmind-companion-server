@@ -31,7 +31,9 @@ p{margin:0 0 16px;color:var(--text2)}
 label{display:block;font-weight:500;margin-bottom:6px}
 input{width:100%;height:52px;font:inherit;font-size:18px;padding:0 14px;border:1.5px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);margin-bottom:12px}
 input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-input.code{text-align:center;letter-spacing:.5em;font-size:24px}
+.otp{display:flex;gap:8px;justify-content:center;direction:ltr;margin-bottom:16px}
+.otp input{width:100%;max-width:52px;height:60px;padding:0;margin:0;text-align:center;font:600 26px Heebo,sans-serif;border-radius:12px}
+.otp input:focus{border-color:var(--accent)}.otp input.f{border-color:var(--brand)}.otp.bad input{border-color:var(--danger)}
 button{width:100%;height:52px;font:inherit;font-weight:600;border-radius:12px;border:1.5px solid transparent;background:var(--brand);color:var(--on-brand);cursor:pointer;transition:opacity .15s}
 button:disabled{opacity:.5;cursor:default}button.s{background:transparent;color:var(--text);border-color:var(--border);margin-top:8px}
 .e{color:var(--danger);min-height:22px;font-size:14px;margin:4px 0 0}
@@ -69,9 +71,15 @@ const err=m=>{$('e').textContent=m};
 const busy=async(b,fn)=>{b.disabled=true;try{await fn()}catch(x){err(x.message)}finally{b.disabled=false}};
 function askEmail(){view(1,'התחברות לאישור החיבור',C+' מבקש גישה לנתוני הסטודיו. כדי לאשר, התחברו עם האימייל שלכם ב-INKMIND.','<label for="i">אימייל</label><input id="i" type="email" autocomplete="email" dir="ltr" placeholder="name@studio.com"><button id="b">שליחת קוד לאימייל</button>');
 $('b').onclick=()=>busy($('b'),async()=>{email=$('i').value.trim();await api('/auth/code',{email});askCode()})}
-function askCode(){view(2,'בדקו את תיבת המייל','שלחנו קוד בן 6 ספרות אל '+email+'. הוא תקף לכמה דקות.','<label for="i">קוד</label><input id="i" class="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" dir="ltr" placeholder="······"><button id="b">המשך</button><button id="c" class="s">אימייל אחר</button>');
-$('c').onclick=askEmail;
-$('b').onclick=()=>busy($('b'),async()=>{const s=await api('/auth/code/verify',{email,code:$('i').value.trim()});if(!s.staff.isAdmin){view(2,'אין הרשאה','רק בעלים ומנהלים של הסטודיו יכולים לחבר עוזר AI. בקשו ממנהל לבצע את החיבור.','');return}jwt=s.accessToken;consent(s.staff.name)})}
+function askCode(){view(2,'בדקו את תיבת המייל','שלחנו קוד בן 6 ספרות אל '+email+'. הוא תקף לכמה דקות.','<div class="otp" id="o" role="group" aria-label="קוד בן 6 ספרות">'+[0,1,2,3,4,5].map(n=>'<input inputmode="numeric" maxlength="1" pattern="[0-9]" aria-label="ספרה '+(n+1)+'"'+(n?'':' autocomplete="one-time-code"')+'>').join('')+'</div><button id="b" disabled>המשך</button><button id="c" class="s">אימייל אחר</button>');
+const bx=[...document.querySelectorAll('#o input')],val=()=>bx.map(x=>x.value).join('');
+const sync=()=>{bx.forEach(x=>x.classList.toggle('f',!!x.value));$('o').classList.remove('bad');$('b').disabled=val().length<6};
+const submit=()=>busy($('b'),async()=>{try{const s=await api('/auth/code/verify',{email,code:val()});if(!s.staff.isAdmin){view(2,'אין הרשאה','רק בעלים ומנהלים של הסטודיו יכולים לחבר עוזר AI. בקשו ממנהל לבצע את החיבור.','');return}jwt=s.accessToken;consent(s.staff.name)}catch(x){$('o').classList.add('bad');bx.forEach(b=>b.value='');sync();bx[0].focus();throw x}});
+const fill=t=>{const d=t.replace(/\\D/g,'').slice(0,6);bx.forEach((x,k)=>x.value=d[k]||'');sync();(bx[Math.min(d.length,5)]).focus();if(d.length===6)submit()};
+bx.forEach((x,k)=>{x.oninput=()=>{if(x.value.length>1)return fill(x.value);x.value=x.value.replace(/\\D/g,'');sync();if(x.value&&k<5)bx[k+1].focus();if(val().length===6)submit()};
+x.onkeydown=e=>{if(e.key==='Backspace'&&!x.value&&k>0){bx[k-1].value='';bx[k-1].focus();sync()}else if(e.key==='ArrowLeft'&&k>0)bx[k-1].focus();else if(e.key==='ArrowRight'&&k<5)bx[k+1].focus()};
+x.onpaste=e=>{e.preventDefault();fill(e.clipboardData.getData('text'))};x.onfocus=()=>x.select()});
+bx[0].focus();$('c').onclick=askEmail;$('b').onclick=submit}
 function consent(n){view(3,'לאשר ל-'+C+' גישה?','שלום '+n+', זה מה שחשוב לדעת לפני שמאשרים.',
 '<div class="box ok"><h2>'+C+' יוכל לקרוא</h2><ul>'+CAN+'</ul></div>'+
 '<div class="box no"><h2>'+C+' לא יוכל</h2><ul>'+CANNOT+'</ul></div>'+

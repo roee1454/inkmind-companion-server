@@ -1,4 +1,4 @@
-import { Controller, Get, Header } from '@nestjs/common';
+import { Controller, Get, Header, StreamableFile } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -22,21 +22,21 @@ export class IconsController {
   @Get('favicon.ico')
   @Header('Content-Type', 'image/png')
   @Header('Cache-Control', CACHE)
-  favicon(): Buffer {
-    return this.small;
+  favicon(): StreamableFile {
+    return new StreamableFile(this.small);
   }
 
   @Get('icon-192.png')
   @Header('Content-Type', 'image/png')
   @Header('Cache-Control', CACHE)
-  icon192(): Buffer {
-    return this.small;
+  icon192(): StreamableFile {
+    return new StreamableFile(this.small);
   }
 
   @Get('icon-512.png')
   @Header('Content-Type', 'image/png')
   @Header('Cache-Control', CACHE)
-  icon512(): Buffer {
-    return this.large;
+  icon512(): StreamableFile {
+    return new StreamableFile(this.large);
   }
 }
