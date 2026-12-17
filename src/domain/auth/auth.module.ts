@@ -9,6 +9,8 @@ import type { Env } from '../../platform/config/env.schema.js';
 import { AuthController } from './auth.controller.js';
 import { AccessTokensController } from './access-tokens/access-tokens.controller.js';
 import { AccessTokensService } from './access-tokens/access-tokens.service.js';
+import { OAuthController } from './oauth/oauth.controller.js';
+import { OAuthService } from './oauth/oauth.service.js';
 import { AuthService } from './auth.service.js';
 import { LoginCodeService } from './login-code/login-code.service.js';
 import { StaffModule } from '../staff/staff.module.js';
@@ -47,12 +49,18 @@ import { throttleTracker } from './throttle.rules.js';
       }),
     }),
   ],
-  controllers: [AuthController, AccessTokensController, PasskeysController],
+  controllers: [
+    AuthController,
+    AccessTokensController,
+    OAuthController,
+    PasskeysController,
+  ],
   providers: [
     AuthService,
     LoginCodeService,
     TokenService,
     AccessTokensService,
+    OAuthService,
     PasskeysService,
     WebSessionDelivery,
     { provide: APP_GUARD, useClass: ThrottlerGuard },

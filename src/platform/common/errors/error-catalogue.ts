@@ -75,6 +75,10 @@ export const ERRORS = {
     message: 'יש להזין מחיר סופי, או לסמן "ללא חיוב".',
   },
   forbidden: { status: 403, message: 'אין לך הרשאה לבצע פעולה זו.' },
+  oauth_client_invalid: {
+    status: 400,
+    message: 'בקשת החיבור אינה תקינה. נסו להתחבר שוב מהעוזר.',
+  },
   mcp_disabled: { status: 503, message: 'שרת ה-MCP כבוי בסביבה זו.' },
   google_not_configured: {
     status: 503,

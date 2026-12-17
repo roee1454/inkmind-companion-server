@@ -46,6 +46,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-070 | Voice notes: the transcript leaves `body` for a bot-only `transcript`, a playable copy with length and waveform for the app, and staff record and send WhatsApp voice notes (`POST /conversations/{id}/voice-notes`) | schema (four message columns, backfill), route (1 new), `MessageDto.audio`, `MessageDto.mediaUrl` for audio, Dockerfile (ffmpeg), errors | approved |
 | BC-071 | A customer's file that fails to download when the message arrives is fetched again later (12 tries over about a day and a half) and filed as if it had arrived at once; the estimate card shows an inspiration picture whose file came late | new queue `inbound-media-retry` (`flows/whatsapp-webhook/media`), `MessagesService.setMedia`, `flows/booking-engine/staff` (cards) | approved |
 | BC-072 | The project shows the customer's files: the inspiration pictures of its requests and appointments and the payment receipts of its ledger, with links to show and save each | `ProjectDetailsDto.files` (`domain/projects/files`) | approved |
+| BC-073 | An AI chat app (Claude, ChatGPT) connects to `/v1/mcp` by signing in (OAuth 2.1, PKCE, dynamic client registration) instead of a pasted token | schema (two tables), routes (`/v1/oauth/*`, `/.well-known/oauth-*`), env `PUBLIC_API_URL`, errors, `openapi.json` (one route) | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
 | BC-052 | Live test, several artists: another artist while confirming or waiting for staff, "the earliest you have", artist names spelled another way | new engine, booking request machine | approved |
@@ -1225,3 +1226,17 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `platform/mcp`, `flows/mcp`, `flows/whatsapp-webhook/simulation`, `app.module.ts`.
 
 **Status:** approved; requested by the owner (2026-12-13).
+
+---
+
+## BC-073: Connect an AI chat app by signing in (OAuth)
+
+**Problem.** The only way to give an AI assistant access is a token pasted into a terminal command. Claude and ChatGPT's own apps cannot do that; they ask for a server address and open a sign-in.
+
+**Change.** The server speaks OAuth 2.1 for `/v1/mcp`: discovery documents at `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`, dynamic client registration (`POST /v1/oauth/register`, public clients, https or loopback redirect addresses only), an authorize page (`GET /v1/oauth/authorize`: email code sign-in, then approve; admins only), `POST /v1/oauth/authorize/approve` and `POST /v1/oauth/token` (code plus PKCE S256, single use, 60 seconds). The token is an ordinary access token (90 days, named "<client> · <date>"), so it shows in the app's list and is revoked there; the MCP guard is unchanged except that a 401 carries `WWW-Authenticate` with the metadata address. There is no refresh token: the client signs in again after 90 days.
+
+**Switch.** On only when `MCP_ENABLED` and `PUBLIC_API_URL` (the API's public address) are set; otherwise every OAuth route answers 404 and pasted tokens keep working.
+
+**Touches.** `domain/auth/oauth`, `flows/mcp/mcp-token.guard.ts`, `platform/common/crypto/pkce.util.ts`, tables `oauth_clients` and `oauth_codes`, `openapi.json`.
+
+**Status:** approved; requested by the owner (2026-12-17).

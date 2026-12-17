@@ -22,6 +22,7 @@ export default defineConfig({
       APP_URL: 'http://localhost:3000',
       WEB_ORIGIN: 'http://localhost:8080',
       MCP_ENABLED: 'true',
+      PUBLIC_API_URL: 'https://api.test.example',
       DEV_TOOLS_ENABLED: 'true',
       ANTHROPIC_API_KEY: '',
       GROQ_API_KEY: '',

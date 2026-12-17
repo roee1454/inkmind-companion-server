@@ -20,6 +20,11 @@ export const envSchema = z
       .default('false')
       .transform((v) => v === 'true'),
 
+    /** The public address of this API, as AI apps reach it (for example `https://api-dev.roee.fyi`). Set together with
+     *  `MCP_ENABLED`, it turns on OAuth sign-in for the MCP endpoint (`/v1/oauth`, `/.well-known/oauth-*`); unset, those
+     *  routes answer 404 and an AI app connects with a pasted access token. */
+    PUBLIC_API_URL: z.url().optional(),
+
     /** Turns on `/v1/simulation` (a test customer's inbound messages, and sends to `+999…` numbers skipped instead of
      *  reaching Meta); callers prove it with this value. Unset, the endpoint answers 404. Development only: never set
      *  it where real customers write. */
