@@ -205,6 +205,13 @@ export class CustomersService {
   private async toDtos(rows: Customer[]): Promise<CustomerDto[]> {
     const lifecycles: Map<string, CustomerLifecycle> =
       await this.lifecycle.loadFor(rows.map((r) => r.id));
+    const conversations = await this.prisma.conversation.findMany({
+      where: { customerId: { in: rows.map((r) => r.id) } },
+      select: { id: true, customerId: true },
+    });
+    const conversationOf = new Map(
+      conversations.map((c) => [c.customerId, c.id]),
+    );
     return rows.map((row) => ({
       id: row.id,
       name: row.name,
@@ -212,7 +219,7 @@ export class CustomersService {
       email: row.email,
       source: row.source,
       isVip: row.isVip,
-      chatId: row.whatsappChatId,
+      chatId: conversationOf.get(row.id) ?? null,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
       lifecycle: lifecycles.get(row.id) ?? 'lead',
