@@ -1,0 +1,10 @@
+[extend]
+useDefault = true
+
+# Test-only values (local test stack / unit-test fixtures), not real secrets.
+[[allowlists]]
+description = "test fixtures"
+paths = [
+  '''test/s3-storage\.e2e-spec\.ts''',
+  '''.*google-oauth-state\.spec\.ts''',
+]
