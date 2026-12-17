@@ -155,6 +155,35 @@ describe('Google Calendar (e2e)', () => {
       expect(await t.prisma.googleCredential.count()).toBe(0);
     });
 
+    it('shows the Google account picture as the member’s avatar while connected, and none after', async () => {
+      const avatar = async () =>
+        (
+          await t
+            .http()
+            .get(`/v1/staff/${artist.staff.id}`)
+            .set(bearer(owner))
+            .expect(200)
+        ).body.avatarUrl;
+      expect(await avatar()).toBeNull();
+      await connected();
+      expect(await avatar()).toBe('https://pics.example/a.png');
+      const list = await t
+        .http()
+        .get('/v1/staff')
+        .set(bearer(owner))
+        .expect(200);
+      expect(
+        list.body.find((s: { id: string }) => s.id === artist.staff.id)
+          .avatarUrl,
+      ).toBe('https://pics.example/a.png');
+      await t
+        .http()
+        .delete(`/v1/staff/${artist.staff.id}/google-calendar`)
+        .set(bearer(artist))
+        .expect(204);
+      expect(await avatar()).toBeNull();
+    });
+
     it('lists who connected, and an artist can disconnect only themselves', async () => {
       await connected();
       const { body } = await t

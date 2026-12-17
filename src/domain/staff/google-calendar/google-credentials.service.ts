@@ -7,6 +7,7 @@ import {
 import { domainError } from '../../../platform/common/errors/domain-error.js';
 import { SecretBox } from '../../../platform/common/crypto/secret-box.js';
 import type { Env } from '../../../platform/config/env.schema.js';
+import { EventsService } from '../../../platform/events/events.service.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import {
   GOOGLE_SCOPES,
@@ -32,6 +33,7 @@ export class GoogleCredentialsService {
     config: ConfigService<Env, true>,
     private readonly prisma: PrismaService,
     private readonly api: GoogleCalendarApi,
+    private readonly events: EventsService,
   ) {
     this.box = new SecretBox(config.get('ENCRYPTION_KEY', { infer: true }));
   }
@@ -58,6 +60,7 @@ export class GoogleCredentialsService {
       create: { staffId, ...data },
       update: data,
     });
+    this.events.emit({ type: 'staff.updated', staffId });
   }
 
   /** Who is connected, for the settings screen. */
@@ -137,5 +140,6 @@ export class GoogleCredentialsService {
       }
     }
     await this.prisma.googleCredential.delete({ where: { staffId } });
+    this.events.emit({ type: 'staff.updated', staffId });
   }
 }
