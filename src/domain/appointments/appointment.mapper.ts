@@ -22,7 +22,7 @@ import {
 import type { AppointmentDto } from './appointments.dto.js';
 
 export type AppointmentRow = Appointment & {
-  customer: Customer;
+  customer: Customer & { conversation: { id: string } | null };
   staff: Pick<Staff, 'name'> | null;
 };
 
@@ -97,7 +97,7 @@ export function toAppointmentDto(
     projectPosition: context.positions.get(a.id) ?? null,
     projectBalance: context.balances.get(a.projectId) ?? null,
     customerId: a.customerId,
-    chatId: customer.whatsappChatId,
+    chatId: customer.conversation?.id ?? null,
     staffId: a.staffId,
     startTime: a.startTime.toISOString(),
     durationMinutes: a.durationMinutes ?? 120,

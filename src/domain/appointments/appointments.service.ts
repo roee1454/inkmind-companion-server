@@ -44,7 +44,7 @@ import type {
 } from './appointments.dto.js';
 
 const INCLUDE = {
-  customer: true,
+  customer: { include: { conversation: { select: { id: true } } } },
   staff: { select: { name: true } },
 } satisfies Prisma.AppointmentInclude;
 
