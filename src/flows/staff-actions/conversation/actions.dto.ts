@@ -78,11 +78,23 @@ export const templatesSchema = z.object({
       language: z.string(),
       category: z.string(),
       status: z.string(),
+      /** The step of the customer's journey (1 to 7) it belongs to, null for a template only staff send. */
+      step: z.number().int().nullable(),
       bodyText: z.string(),
       params: z.array(templateParamSchema),
     }),
   ),
   hasApprovedTemplates: z.boolean(),
+  /** Every template the bot sends, once, whether or not Meta approved it. */
+  catalog: z.array(
+    z.object({
+      name: z.string(),
+      displayName: z.string(),
+      description: z.string(),
+      step: z.number().int().nullable(),
+      approvedLanguages: z.array(z.string()),
+    }),
+  ),
 });
 
 export const startWithTemplateResultSchema = z.object({

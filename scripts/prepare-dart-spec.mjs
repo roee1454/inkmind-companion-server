@@ -2,6 +2,8 @@
 // not compile (checked with generator v7.12.0). Nothing the app needs is lost: the server validates every value.
 // - `default`: becomes a non-const enum default in a constructor; the server applies defaults itself.
 // - `propertyNames`: not in OpenAPI 3.0 (the Zod records add it).
+// - the `OAuth` and `oauth` tags: the generator names both files alike on one side and differently on the other, and the
+//   imports no longer match. They are the browser flow of the AI connectors, which the app never calls.
 // - unions of primitives (`string | number | boolean | string[]`, `"" | uri`): become one `string`, or free-form JSON.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -32,6 +34,12 @@ function walk(node) {
   Object.values(node).forEach(walk);
 }
 walk(spec);
+for (const [path, item] of Object.entries(spec.paths)) {
+  for (const [method, op] of Object.entries(item)) {
+    if (op?.tags?.some((t) => t.toLowerCase() === 'oauth')) delete item[method];
+  }
+  if (Object.keys(item).length === 0) delete spec.paths[path];
+}
 
 mkdirSync('build', { recursive: true });
 writeFileSync('build/openapi-dart.json', JSON.stringify(spec));

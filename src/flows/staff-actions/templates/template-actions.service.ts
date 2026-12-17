@@ -22,7 +22,8 @@ import {
   type ConversationWithCustomer,
 } from '../../../domain/whatsapp/customer-messenger.service.js';
 import {
-  KNOWN_TEMPLATE_METADATA,
+  ENGINE_TEMPLATE_NAMES,
+  TEMPLATE_CATALOG,
   parseTemplateParameters,
   shouldExcludeTemplate,
 } from './templates.rules.js';
@@ -41,8 +42,7 @@ export class TemplateActionsService {
   ) {}
 
   async listTemplates(): Promise<TemplatesDto> {
-    if (!this.gateway.isConfigured())
-      return { templates: [], hasApprovedTemplates: false };
+    if (!this.gateway.isConfigured()) return this.answer([]);
     try {
       const templates = (await this.gateway.client().getApprovedTemplates())
         .filter(
@@ -52,7 +52,7 @@ export class TemplateActionsService {
         .map((tpl) => {
           const body = tpl.components?.find((c) => c.type === 'BODY');
           const bodyText = body?.text || '';
-          const known = KNOWN_TEMPLATE_METADATA[tpl.name];
+          const known = TEMPLATE_CATALOG[tpl.name];
           return {
             id: tpl.id || tpl.name,
             name: tpl.name,
@@ -62,6 +62,7 @@ export class TemplateActionsService {
             language: tpl.language,
             category: tpl.category,
             status: tpl.status,
+            step: known?.step ?? null,
             bodyText,
             params: parseTemplateParameters(
               tpl.name,
@@ -70,11 +71,36 @@ export class TemplateActionsService {
             ),
           };
         });
-      return { templates, hasApprovedTemplates: templates.length > 0 };
+      return this.answer(templates);
     } catch (error) {
       this.logger.warn(`failed to fetch templates from Meta: ${String(error)}`);
-      return { templates: [], hasApprovedTemplates: false };
+      return this.answer([]);
     }
+  }
+
+  /**
+   * `templates` are what Meta approved (one per name and language). `catalog` is every template the bot sends, once, with
+   * its name, step and the languages Meta approved it in, so a screen can show one that is still missing.
+   */
+  private answer(templates: TemplatesDto['templates']): TemplatesDto {
+    return {
+      templates,
+      hasApprovedTemplates: templates.length > 0,
+      catalog: ENGINE_TEMPLATE_NAMES.map((name) => {
+        const info = TEMPLATE_CATALOG[name]!;
+        return {
+          name,
+          displayName: info.label,
+          description: info.description,
+          step: info.step,
+          approvedLanguages: templates
+            .filter(
+              (t) => t.name === name && t.status.toUpperCase() === 'APPROVED',
+            )
+            .map((t) => t.language),
+        };
+      }),
+    };
   }
 
   async sendTemplate(

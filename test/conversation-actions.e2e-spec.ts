@@ -338,9 +338,20 @@ describe('Staff conversation actions (e2e)', () => {
       expect(res.body.templates).toHaveLength(1);
       expect(res.body.templates[0]).toMatchObject({
         name: 'appointment_reminder_3d',
-        displayName: 'תזכורת תור (3 ימים לפני)',
+        displayName: 'תזכורת, 3 ימים לפני',
+        step: 5,
         params: [{ index: 1, label: 'שם הלקוח/ה', example: 'דנה' }],
       });
+      // The catalog lists every template the bot sends, once, and says which languages Meta approved.
+      expect(res.body.catalog).toHaveLength(10);
+      expect(res.body.catalog).toContainEqual({
+        name: 'appointment_reminder_3d',
+        displayName: 'תזכורת, 3 ימים לפני',
+        description: 'ב-10:00, שלושה ימים לפני התור.',
+        step: 5,
+        approvedLanguages: ['he'],
+      });
+      expect(res.body.catalog.find((c: { name: string }) => c.name === 'hold_reminder').approvedLanguages).toEqual([]);
     });
 
     it("sends a template into a conversation and stores it as the member's", async () => {
