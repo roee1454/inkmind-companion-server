@@ -42,6 +42,8 @@ interface Ctx extends SlotCtx {
   slot: SlotCheck | null;
   /** B-70: the hours the customer said they wait for ("בערב"), the waitlist window. */
   waitHours?: { from: number; to: number };
+  /** Pictures and files that came with this turn. */
+  media: number;
 }
 
 /**
@@ -163,6 +165,7 @@ export class TurnService {
       unclearStreak: (lastDecision?.do === 'reply' && lastDecision.reply === 'ask_again') || (lastTurn?.interpretation as { confidence?: string } | null)?.confidence === 'low' ? 1 : 0,
       artists,
       media: mediaIds.length,
+      inspiredFollowUp: bookingRequestDetailsSchema.parse(openRequest?.details ?? {}).followUpAsked && bookingRequestDetailsSchema.parse(openRequest?.details ?? {}).references.length + mediaIds.length > 0,
       textless,
       deposit,
       formPending,
@@ -185,6 +188,7 @@ export class TurnService {
       customerId: conversation.customerId,
       appointmentId: focus?.entity === 'appointment' ? focus.id : null,
       openRequestId: openRequest?.id ?? null,
+      media: mediaIds.length,
       artists,
       staffApproval: settings.staffApprovalBeforeHold,
       now,
@@ -203,6 +207,10 @@ export class TurnService {
       const requestId = await this.execute(tx, steps, decision, ctx, preSlot);
       // B-73: photos in the message that opens the request are its references too.
       const referenced = requestId ?? openRequest?.id;
+      if (decision.do === 'start_request' && requestId) {
+        const earlier = await this.reads.looseImages(tx, conversation.customerId, input.conversationId, now, mediaIds);
+        if (earlier.length) await this.requests.addReferences(tx, requestId, earlier);
+      }
       if (decision.do !== 'proof' && mediaIds.length && referenced) await this.requests.addReferences(tx, referenced, await this.reads.mediaKeys(tx, mediaIds));
       const next = questionAfter(decision, ownSteps(steps), {
         requestId: requestId ?? (decision.do === 'ask' ? null : (openRequest?.id ?? null)),
@@ -458,6 +466,7 @@ export class TurnService {
     const detailsChanged = Boolean(data.details || data.slotText || data.bigPiece) || (event === 'slot_proposed' && _used !== undefined);
     // An answer with no new details: asked once more, then a consultation is suggested (R14).
     const nothingNew = event === 'details_given' && !data.details && !data.bigPiece;
+    const hasReferences = details.references.length + ctx.media > 0;
     const kind = data.kind ?? (row.kind === 'consultation' || row.kind === 'session' ? row.kind : null);
     if (event === 'slot_confirmed') {
       ctx.slot = slot?.check ?? null;
@@ -472,14 +481,17 @@ export class TurnService {
       bigPiece: isBigPiece(details, data.bigPiece ?? false),
       slotCheck: slot?.check.check,
       staffApproval: ctx.staffApproval && !byStaff,
+      pendingReferences: ctx.media,
       artistAway: event === 'artist_chosen' && data.artistId ? (await this.slots.awayUntil(data.artistId, ctx.now)) !== null : false,
     });
+    const askedNow = event === 'details_given' && hasReferences && !details.followUpAsked && !facts.detailsComplete && !facts.bigPiece;
     const write = {
       ...(data.kind ? { kind: data.kind } : {}),
       ...(data.artistId ? { staffId: data.artistId, anyArtist: false } : {}),
       ...(data.anyArtist ? { staffId: null, anyArtist: true } : {}),
       ...(event === 'slot_proposed' && slot?.check.check === 'ok' && slot.staffId ? { staffId: slot.staffId } : {}),
-      ...(detailsChanged || nothingNew ? { details: nothingNew ? { ...details, followUpAsked: true } : details } : {}),
+      // With pictures the one question is asked at the first answer that is not enough, whatever it said; after it the artist estimates.
+      ...(detailsChanged || nothingNew || askedNow ? { details: nothingNew || askedNow ? { ...details, followUpAsked: true } : details } : {}),
       ...(event === 'slot_proposed' && slot?.check.check === 'ok' ? { proposedStart: slot.start } : {}),
       lastCustomerAt: ctx.now,
     };

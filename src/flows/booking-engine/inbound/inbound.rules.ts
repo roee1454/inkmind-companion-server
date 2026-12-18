@@ -40,6 +40,18 @@ export function readableBody(m: { type: string; body: string | null; transcript:
   return m.type === 'audio' ? m.transcript : m.body;
 }
 
+const MEDIA_MARK: Record<string, string> = { image: '[תמונה]', video: '[סרטון]', document: '[קובץ]' };
+
+/**
+ * One line of the conversation as the interpreter and the phraser read it. A picture or file is a line of its own
+ * ("[תמונה]", with its caption), so the bot knows what was sent and does not ask for it again; the file itself is never read.
+ */
+export function lineText(m: { type: string; body: string | null }): string {
+  const text = m.body?.trim() ?? '';
+  const mark = MEDIA_MARK[m.type];
+  return mark ? `${mark} ${text}`.trim() : text;
+}
+
 export type Delivery = 'send' | 'draft' | 'none';
 
 /** Who answers: only a conversation the bot controls gets a reply, sent at level free and drafted for staff at supervised. */

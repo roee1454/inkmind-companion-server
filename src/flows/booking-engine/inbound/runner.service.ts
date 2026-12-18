@@ -15,7 +15,7 @@ import { TurnService } from '../turn/turn.service.js';
 import { toldLanguage } from '../turn/words.rules.js';
 import { ConversationControlService } from '../../../domain/conversations/control/control.service.js';
 import type { BotLanguage } from '../../../generated/prisma/enums.js';
-import { deliveryFor, pendingCustomerText, readableBody } from './inbound.rules.js';
+import { deliveryFor, lineText, pendingCustomerText, readableBody } from './inbound.rules.js';
 import { readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { EngineTranscriber } from './transcriber.service.js';
 
@@ -97,8 +97,9 @@ export class EngineTurnRunner {
     }
     const lastBot = [...recent].reverse().find((m) => m.direction === 'outbound' && m.senderType === 'ai_bot')?.body ?? null;
     const lines = recent
-      .filter((m) => m.body?.trim())
-      .map((m) => ({ id: m.id, from: m.direction === 'inbound' ? ('customer' as const) : m.senderType === 'ai_bot' ? ('bot' as const) : ('staff' as const), text: m.body!.trim() }));
+      .map((m) => ({ ...m, text: lineText(m) }))
+      .filter((m) => m.text)
+      .map((m) => ({ id: m.id, from: m.direction === 'inbound' ? ('customer' as const) : m.senderType === 'ai_bot' ? ('bot' as const) : ('staff' as const), text: m.text }));
     // The interpreter reads the conversation before the new message; the phraser reads it with the message.
     const before = lines.filter((l) => !pending.ids.includes(l.id)).slice(-HISTORY_MESSAGES).map(({ from, text }) => ({ from, text }));
     const history = lines.slice(-HISTORY_MESSAGES).map(({ from, text }) => ({ from, text }));

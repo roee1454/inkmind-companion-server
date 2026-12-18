@@ -9,6 +9,8 @@ const AWAITING_SESSION = ['quoted', 'in_progress'] as const;
 const STUDIO_CANCEL_DAYS = 14;
 /** R50: an abandoned request is offered again for this many days. */
 const RESUME_DAYS = 30;
+/** Pictures sent this recently before a request opened belong to it. */
+const LOOSE_IMAGE_HOURS = 24;
 
 /** What a customer turn reads about the customer's past: open projects, abandoned requests, studio cancellations, files. */
 @Injectable()
@@ -53,6 +55,20 @@ export class TurnReads {
   async mediaKeys(tx: Tx, ids: string[]): Promise<string[]> {
     const rows = await tx.message.findMany({ where: { id: { in: ids } }, select: { id: true, mediaKey: true } });
     return ids.map((id) => rows.find((r) => r.id === id)?.mediaKey ?? `message:${id}`);
+  }
+
+  /**
+   * Pictures the customer sent lately that no request holds yet: sent before the request opened (the bot only thanked
+   * for them), they are inspiration for it all the same.
+   */
+  async looseImages(tx: Tx, customerId: string, conversationId: string, now: Date, skip: string[]): Promise<string[]> {
+    const since = new Date(now.getTime() - LOOSE_IMAGE_HOURS * 3_600_000);
+    const [images, requests] = await Promise.all([
+      tx.message.findMany({ where: { conversationId, direction: 'inbound', type: 'image', createdAt: { gte: since }, id: { notIn: skip } }, orderBy: { createdAt: 'asc' }, select: { id: true, mediaKey: true } }),
+      tx.bookingRequest.findMany({ where: { customerId }, select: { details: true } }),
+    ]);
+    const held = new Set(requests.flatMap((r) => bookingRequestDetailsSchema.parse(r.details ?? {}).references));
+    return images.filter((m) => !held.has(m.mediaKey ?? `message:${m.id}`) && !held.has(m.id)).map((m) => m.mediaKey ?? `message:${m.id}`);
   }
 
   /** The last event that moved the request (a self-move counts), from its history. */

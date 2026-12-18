@@ -123,6 +123,8 @@ export interface TurnInput {
   artists: { id: string; name: string }[];
   /** Files the customer sent with this turn. */
   media: number;
+  /** The customer sent inspiration pictures and was asked the one follow-up question: whatever the answer, the artist estimates. */
+  inspiredFollowUp?: boolean;
   /** The text of the turn is empty: only files came. */
   textless: boolean;
   /** The deposit of the focused appointment, if any. */
@@ -263,7 +265,7 @@ export function decideTurn(input: TurnInput): TurnDecision {
 
   // B-11: "low" is only a signal. A reading with something to act on goes on; only an empty one is asked again.
   const namesArtist = f?.entity === 'booking_request' && f.state === 'choosing_artist' && Boolean(input.textArtist);
-  if (r.confidence === 'low' && !actionable(r) && !namesArtist && !['faq', 'question', 'greeting', 'thanks', 'hold_on', 'status'].includes(r.intent))
+  if (r.confidence === 'low' && !actionable(r) && !namesArtist && !(input.inspiredFollowUp && f?.entity === 'booking_request' && f.state === 'collecting_details') && !['faq', 'question', 'greeting', 'thanks', 'hold_on', 'status'].includes(r.intent))
     return input.unclearStreak >= 1 ? { do: 'handoff', reason: 'unclear' } : { do: 'reply', reply: 'ask_again' };
 
   // Conversation moves that change nothing (B-79, B-80).
@@ -435,7 +437,7 @@ function forRequest(input: TurnInput, id: string, state: BookingRequestMachineSt
       // B-44: "no" to the consultation suggested after the follow-up goes on to the artist's estimate without the size.
       if (saidNo(input) || r.intent === 'decline') return ev('details_given', { ...data, insistEstimate: true });
       // "Don't know the size" is an answer too: once after the follow-up it turns to a consultation (R14).
-      return data.details || data.bigPiece || r.intent === 'give_details' ? ev('details_given', data) : { do: 'reply', reply: 'ask_again' };
+      return data.details || data.bigPiece || r.intent === 'give_details' || input.inspiredFollowUp ? ev('details_given', data) : { do: 'reply', reply: 'ask_again' };
     case 'awaiting_estimate':
       return data.details || data.bigPiece ? ev('details_added', data) : { do: 'reply', reply: 'waiting_for_artist' };
     case 'choosing_slot': {

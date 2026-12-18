@@ -36,5 +36,7 @@ export type BookingEstimate = z.infer<typeof bookingEstimateSchema>;
 /** Description, placement and size are required before the artist is asked for an estimate. */
 /** Enough for the artist's estimate: all three, or a description once the customer insisted after the follow-up (B-44). */
 export function detailsComplete(d: BookingRequestDetails): boolean {
-  return Boolean(d.description && d.placement && d.size !== undefined) || Boolean(d.insistEstimate && d.followUpAsked && d.description);
+  // Inspiration pictures mean the customer has an idea of the look and size: after one question about the rest, the artist
+  // takes it from the pictures, whatever the answer was (Roee, 2026-12-18).
+  return Boolean(d.description && d.placement && d.size !== undefined) || Boolean(d.insistEstimate && d.followUpAsked && d.description) || Boolean(d.references.length > 0 && d.followUpAsked);
 }
