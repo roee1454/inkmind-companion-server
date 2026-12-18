@@ -65,6 +65,7 @@ function setup(
     {} as never,
     { transcribePending: async () => undefined } as never,
     {} as never,
+    { flooded: async () => false } as never,
   );
   return { runner, turns, responder, log, send };
 }

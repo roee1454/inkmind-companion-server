@@ -19,6 +19,12 @@ export interface AppEvents {
     wamid: string;
     botShouldAnswer: boolean;
   };
+  /** A message the bot sent never reached the customer (Meta's `failed` status); `explanation` says why, for staff. */
+  'message.delivery-failed': {
+    conversationId: string;
+    messageId: string;
+    explanation: string;
+  };
   /** A health declaration came in and was filed on the customer; `token` names the form it answers, when the link carried one. */
   'health-form.filed': {
     customerId: string;

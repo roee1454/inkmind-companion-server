@@ -1,4 +1,4 @@
-import { Injectable, Logger, type OnApplicationBootstrap, type OnModuleInit } from '@nestjs/common';
+import { type BeforeApplicationShutdown, Injectable, Logger, type OnApplicationBootstrap, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../../platform/config/env.schema.js';
 import { ConversationsService } from '../../../domain/conversations/conversations.service.js';
@@ -6,6 +6,7 @@ import { BotTurnScheduler } from '../../../domain/conversations/turns/registry.s
 import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.service.js';
 import { conversationLock } from '../../../platform/common/concurrency/keyed-lock.js';
 import { EventBus } from '../../../platform/events/event-bus.service.js';
+import { EngineEscalations } from './escalation.service.js';
 import { EngineTurnRunner } from './runner.service.js';
 import { TimerScheduler } from '../timers/scheduler.service.js';
 
@@ -15,6 +16,12 @@ export const ENGINE_DEBOUNCE_MS = 10_000;
 const TURN_TIMEOUT_MS = 180_000;
 /** After boot, unanswered messages are picked up once the app is serving. */
 const BOOT_SWEEP_MS = 15_000;
+/**
+ * On shutdown (a deploy) the turns already running get this long to send their reply; Docker kills the process after
+ * 10 seconds. A turn still running then is found by the next boot (BC-078).
+ */
+const SHUTDOWN_GRACE_MS = 8_000;
+const INTERRUPTED_EXPLANATION = 'השרת הופעל מחדש באמצע תשובה של הבוט, והלקוח לא קיבל אותה. נשלחה לו הודעה כללית, וצריך לענות לו.';
 
 /**
  * Starts the engine's turns. Every new message restarts the wait; meanwhile the app shows "waiting for
@@ -23,10 +30,12 @@ const BOOT_SWEEP_MS = 15_000;
  * customer messages with no turn are answered (live test 2026-12-14, root cause 3).
  */
 @Injectable()
-export class EngineTurnTrigger implements OnModuleInit, OnApplicationBootstrap {
+export class EngineTurnTrigger implements OnModuleInit, OnApplicationBootstrap, BeforeApplicationShutdown {
   private readonly logger = new Logger(EngineTurnTrigger.name);
   /** The customer's latest message per conversation, for the typing indicator. */
   private readonly lastWamid = new Map<string, string>();
+  private readonly running = new Set<Promise<void>>();
+  private readonly bootAt = new Date();
 
   constructor(
     private readonly bus: EventBus,
@@ -36,6 +45,7 @@ export class EngineTurnTrigger implements OnModuleInit, OnApplicationBootstrap {
     private readonly gateway: WhatsAppGateway,
     private readonly config: ConfigService<Env, true>,
     private readonly timers: TimerScheduler,
+    private readonly escalations: EngineEscalations,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -43,9 +53,21 @@ export class EngineTurnTrigger implements OnModuleInit, OnApplicationBootstrap {
     setTimeout(() => void this.sweep(), BOOT_SWEEP_MS).unref();
   }
 
+  /** Lets the turns that are running finish their reply before the process exits. */
+  async beforeApplicationShutdown(): Promise<void> {
+    if (!this.running.size) return;
+    this.logger.log(`waiting for ${this.running.size} running turn(s) before shutdown`);
+    await Promise.race([Promise.allSettled(this.running), new Promise((resolve) => setTimeout(resolve, SHUTDOWN_GRACE_MS).unref())]);
+  }
+
   /** Answers, one by one, what the customer wrote while the server was down or restarting. */
   async sweep(): Promise<void> {
     try {
+      // First the turns a restart cut after they were saved: their customers get the fallback and staff take over.
+      for (const id of await this.escalations.cutByRestart(this.bootAt)) {
+        this.logger.warn(`turn cut by a restart conv=${id}: handed to staff`);
+        await conversationLock.runExclusive(id, () => this.runner.fail(id, INTERRUPTED_EXPLANATION), TURN_TIMEOUT_MS);
+      }
       const ids = await this.runner.unanswered();
       if (ids.length) this.logger.log(`answering ${ids.length} conversation(s) left unanswered by a restart`);
       for (const id of ids) await this.runNow(id);
@@ -69,7 +91,13 @@ export class EngineTurnTrigger implements OnModuleInit, OnApplicationBootstrap {
     await this.setPhase(conversationId, 'cooldown');
   }
 
-  async runNow(conversationId: string, opts: { pickUp?: boolean } = {}): Promise<void> {
+  runNow(conversationId: string, opts: { pickUp?: boolean } = {}): Promise<void> {
+    const turn = this.runTurn(conversationId, opts);
+    this.running.add(turn);
+    return turn.finally(() => this.running.delete(turn));
+  }
+
+  private async runTurn(conversationId: string, opts: { pickUp?: boolean }): Promise<void> {
     try {
       const outcome = await conversationLock.runExclusive(
         conversationId,

@@ -20,6 +20,9 @@ export function configureApp(app: INestApplication): void {
   // client's address (rate limits count unauthenticated requests by it). A public peer is never trusted.
   // The live stream (`/v1/stream`) is a plain WebSocket, not socket.io.
   app.useWebSocketAdapter(new WsAdapter(app));
+  // Meta batches up to 3 MB of webhook updates in one call; Express's default 100 KB refused them (BC-078). The raw body
+  // is still kept for the webhook signature.
+  (app as NestExpressApplication).useBodyParser('json', { limit: '5mb' });
   (app as NestExpressApplication).set(
     'trust proxy',
     'loopback, linklocal, uniquelocal',

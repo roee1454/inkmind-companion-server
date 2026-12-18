@@ -73,7 +73,13 @@ export class WhatsAppWebhookController {
       throw new BadRequestException('Bad Request');
     }
 
+    const ownNumber = this.config.settings()?.phoneNumberId;
     for (const event of parseWebhookPayload(payload)) {
+      // An app can serve several numbers (a test number, another studio): only this studio's number is ours (BC-078).
+      if (ownNumber && event.phoneNumberId && event.phoneNumberId !== ownNumber) {
+        this.logger.warn(`skipped ${event.kind} ${event.wamid} for another phone number ${event.phoneNumberId}`);
+        continue;
+      }
       try {
         await this.inbound.process(event);
       } catch (error) {

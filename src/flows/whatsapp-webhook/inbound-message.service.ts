@@ -8,7 +8,6 @@ import type {
 } from '../../integrations/whatsapp/whatsapp.types.js';
 import type { Customer } from '../../generated/prisma/client.js';
 import { ConversationsService } from '../../domain/conversations/conversations.service.js';
-import { advancesStatus } from '../../domain/conversations/messages/status.rules.js';
 import { type MediaColumns, MessagesService } from '../../domain/conversations/messages/messages.service.js';
 import { VoiceNotesService } from '../../domain/conversations/messages/voice-notes.service.js';
 import { CustomerIntakeService } from '../../domain/customers/intake/intake.service.js';
@@ -16,6 +15,11 @@ import { NotificationsService } from '../../domain/notifications/notifications.s
 import { SettingsService } from '../../domain/settings/settings.service.js';
 import { InboundMediaService } from './inbound-media.service.js';
 import { MediaRetryQueue } from './media/media-retry.queue.js';
+import { AccountChangeService } from './meta-events/account.service.js';
+import { DeliveryStatusService } from './meta-events/delivery.service.js';
+import { IdentityChangeService } from './meta-events/identity.service.js';
+import { windowExpiry } from './meta-events/meta-events.rules.js';
+import { PhoneAppEchoService } from './meta-events/phone-app.service.js';
 import {
   determineMediaCategory,
   extractIntroducedName,
@@ -23,10 +27,13 @@ import {
   unixSecondsToDate,
 } from './inbound-media.rules.js';
 
-const WINDOW_MS = 24 * 60 * 60 * 1000;
+/**
+ * Meta wants its 200 within seconds and redelivers otherwise, so a slow download is left to the retry queue (BC-071)
+ * instead of holding the webhook (BC-078).
+ */
+const MEDIA_DOWNLOAD_MS = 8_000;
 
 type InboundMessageEvent = Extract<WhatsAppInboundEvent, { kind: 'message' }>;
-type StatusEvent = Extract<WhatsAppInboundEvent, { kind: 'status' }>;
 
 /**
  * Turns Meta's webhook events into stored messages and tells the booking engine a customer wrote.
@@ -46,28 +53,50 @@ export class InboundMessageService {
     private readonly mediaRetry: MediaRetryQueue,
     private readonly bus: EventBus,
     private readonly voiceNotes: VoiceNotesService,
+    private readonly delivery: DeliveryStatusService,
+    private readonly echoes: PhoneAppEchoService,
+    private readonly identity: IdentityChangeService,
+    private readonly account: AccountChangeService,
   ) {}
 
   async process(event: WhatsAppInboundEvent): Promise<void> {
-    if (event.kind === 'status') return this.applyStatusUpdate(event);
-    return this.ingest(event);
+    switch (event.kind) {
+      case 'status':
+        return this.delivery.apply(event);
+      case 'echo':
+        return this.echoes.record(event);
+      case 'identity':
+        return this.identity.apply(event);
+      case 'account':
+        return this.account.report(event);
+      case 'message':
+        return this.ingest(event);
+    }
   }
 
   private async ingest(event: InboundMessageEvent): Promise<void> {
-    // Reactions (a 👍 or an emoji removed) never trigger a bot turn.
-    if (event.message.type === 'reaction') return;
+    const reaction = event.message.type === 'reaction';
+    // A reaction taken back carries no emoji: there is nothing to show.
+    if (reaction && !event.message.body) return;
 
-    const phone = normalizePhoneNumber(event.from);
+    // A user who hides the number behind a username is known only by a BSUID, and is reached at it (BC-076).
+    const phone = event.from ? normalizePhoneNumber(event.from) : null;
+    const address = phone ?? event.userId;
+    if (!address) return;
+    // A reaction from someone we never talked to points at nothing of ours.
+    if (reaction && !(await this.intake.find(phone, event.userId))) return;
     const now = new Date();
-    const windowExpiresAt = new Date(now.getTime() + WINDOW_MS);
+    const timestamp = unixSecondsToDate(event.timestamp);
+    const windowExpiresAt = windowExpiry(now, timestamp);
     const botOn = (await this.settings.get()).botLevel !== 'off';
 
     // One customer and one conversation per phone, even when two webhooks for a new number race.
     const { customer, conversation } = await phoneLock.runExclusive(
-      phone,
+      address,
       async () => {
         const cust = await this.intake.findOrCreate({
           phone,
+          userId: event.userId,
           name: event.senderName,
           referral: event.message.referral,
           body: event.message.body,
@@ -87,14 +116,13 @@ export class InboundMessageService {
     let errorDetail: string | undefined;
     if (event.message.media) {
       try {
-        media = await this.media.store(event.wamid, event.message.media);
+        media = await withTimeout(this.media.store(event.wamid, event.message.media), MEDIA_DOWNLOAD_MS);
       } catch (error) {
         errorDetail = `Media download failed: ${error instanceof Error ? error.message : String(error)}`;
       }
     }
 
     const mediaCategory = determineMediaCategory(event.message.type, event.message.body);
-    const timestamp = unixSecondsToDate(event.timestamp);
 
     // The unique WhatsApp id is the dedup guard: a redelivered event is stored once and ignored after.
     const { message, created } = await this.messages.record({
@@ -107,11 +135,17 @@ export class InboundMessageService {
       status: 'delivered',
       timestamp,
       replyToWamid: event.message.replyToWamid,
+      platformKind: event.message.platformKind,
+      forwarded: event.message.forwarded,
+      // A reaction is seen where it points to; it adds nothing unread (BC-078).
+      ...(reaction ? { seen: true } : {}),
       errorDetail,
       ...media,
       mediaCategory,
     });
     if (!created) return;
+    // Kept so staff see it, but a reaction never opens the reply window, notifies anyone or starts a turn (B-94).
+    if (reaction) return;
 
     // The player's copy is made off the webhook's path; the app swaps it in when it is ready (BC-070).
     if (message.type === 'audio' && message.mediaKey) void this.voiceNotes.prepare(message.id);
@@ -132,7 +166,7 @@ export class InboundMessageService {
 
     await this.learnName(customer, event.message);
 
-    const senderName = customer.name || normalizePhoneNumber(event.from);
+    const senderName = customer.name || address;
     // B-60: a blocked customer's message is kept, and nobody is told.
     if (conversation.control !== 'blocked')
       await this.notifications
@@ -154,25 +188,6 @@ export class InboundMessageService {
     });
   }
 
-  private async applyStatusUpdate(event: StatusEvent): Promise<void> {
-    if (!advancesStatus(null, event.status)) return; // deleted / warning: nothing to persist against our status enum
-    const first = event.errors[0];
-    await this.messages.recordDeliveryStatus(event.wamid, {
-      status: event.status as 'sent' | 'delivered' | 'read' | 'failed',
-      ...(event.status === 'failed' && first
-        ? {
-            errorDetail: [
-              first.code,
-              first.title,
-              first.message ?? first.error_data?.details,
-            ]
-              .filter(Boolean)
-              .join(' — '),
-          }
-        : {}),
-    });
-  }
-
   /** A name the customer introduced themselves with, when we do not know one yet and it is not a staff member's. */
   private async learnName(
     customer: Customer,
@@ -187,4 +202,14 @@ export class InboundMessageService {
     const learned = await this.intake.learnName(customer, introduced);
     if (learned) customer.name = learned;
   }
+}
+
+/** Rejects after `ms`; the work itself goes on, and a late result is simply not used. */
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`timed out after ${ms} ms`)), ms);
+  });
+  work.catch(() => undefined);
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
 }

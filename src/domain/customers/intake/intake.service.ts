@@ -13,26 +13,30 @@ export class CustomerIntakeService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * The customer of this phone, created on their first message. A name and a source are filled in only
-   * while the record has none (or only the generic ones).
+   * The customer who wrote, created on their first message. Found by phone, or by WhatsApp's user id (BSUID) when the
+   * user hides the number behind a username: such a customer is reached at the BSUID until the number is learned
+   * (BC-076). A name and a source are filled in only while the record has none (or only the generic ones).
    */
   async findOrCreate(input: {
-    phone: string;
+    /** E.164 with a leading `+`; null for a user known only by a BSUID. */
+    phone: string | null;
+    userId?: string | null;
     name: string | null;
     referral: RawReferral | undefined;
     body: string | undefined;
   }): Promise<Customer> {
     const { phone } = input;
+    const userId = input.userId ?? null;
+    const address = phone ?? userId;
+    if (!address) throw new Error('a WhatsApp sender has neither a phone number nor a user id');
     const cleanName = sanitizeClientName(input.name);
     const { source } = detectCustomerSource({
       referral: input.referral,
       text: { body: input.body },
     });
-    const existing = await this.prisma.customer.findUnique({
-      where: { phone },
-    });
+    const existing = await this.find(phone, userId);
     if (existing) {
-      const data: { name?: string; source?: string } = {};
+      const data: { name?: string; source?: string; whatsappUserId?: string; phone?: string; whatsappChatId?: string } = {};
       if (cleanName && !existing.name?.trim()) data.name = cleanName;
       // Fill the source only while it is unassigned or generic.
       if (
@@ -43,6 +47,9 @@ export class CustomerIntakeService {
       ) {
         data.source = source;
       }
+      if (userId && !existing.whatsappUserId) data.whatsappUserId = userId;
+      // The number of a customer known only by a BSUID is now known: it becomes the address.
+      if (phone && existing.phone !== phone && existing.phone === existing.whatsappUserId) Object.assign(data, { phone, whatsappChatId: phone });
       if (Object.keys(data).length === 0) return existing;
       return this.prisma.customer
         .update({ where: { id: existing.id }, data })
@@ -50,13 +57,42 @@ export class CustomerIntakeService {
     }
     try {
       return await this.prisma.customer.create({
-        data: { name: cleanName ?? '', phone, whatsappChatId: phone, source },
+        data: { name: cleanName ?? '', phone: address, whatsappChatId: phone, whatsappUserId: userId, source },
       });
     } catch (error) {
       // Two first messages of one new number raced: the other one created it.
       if (!isUniqueViolation(error)) throw error;
-      return this.prisma.customer.findUniqueOrThrow({ where: { phone } });
+      return this.prisma.customer.findUniqueOrThrow({ where: { phone: address } });
     }
+  }
+
+  /** The customer at this phone or BSUID, if there is one. */
+  async find(phone: string | null, userId: string | null): Promise<Customer | null> {
+    return (
+      (phone ? await this.prisma.customer.findUnique({ where: { phone } }) : null) ??
+      (userId ? await this.prisma.customer.findUnique({ where: { whatsappUserId: userId } }) : null)
+    );
+  }
+
+  /**
+   * The customer changed their WhatsApp number (or WhatsApp gave them a new user id): the same customer keeps their
+   * history at the new address. `conflict` when another customer already has it, for staff to merge by hand.
+   */
+  async changeAddress(change: { kind: 'number' | 'user_id'; previous: string; next: string }): Promise<{ customer: Customer | null; conflict: Customer | null }> {
+    if (change.kind === 'number') {
+      const customer = await this.prisma.customer.findUnique({ where: { phone: change.previous } });
+      if (!customer) return { customer: null, conflict: null };
+      const taken = await this.prisma.customer.findUnique({ where: { phone: change.next } });
+      if (taken && taken.id !== customer.id) return { customer, conflict: taken };
+      return { customer: await this.prisma.customer.update({ where: { id: customer.id }, data: { phone: change.next, whatsappChatId: change.next } }), conflict: null };
+    }
+    const customer = await this.prisma.customer.findUnique({ where: { whatsappUserId: change.previous } });
+    if (!customer) return { customer: null, conflict: null };
+    const taken = await this.prisma.customer.findUnique({ where: { whatsappUserId: change.next } });
+    if (taken && taken.id !== customer.id) return { customer, conflict: taken };
+    // A customer reached at the old BSUID is reached at the new one.
+    const data = customer.phone === change.previous ? { whatsappUserId: change.next, phone: change.next } : { whatsappUserId: change.next };
+    return { customer: await this.prisma.customer.update({ where: { id: customer.id }, data }), conflict: null };
   }
 
   /**

@@ -47,6 +47,8 @@ export type RecordMessageInput = Pick<
       | 'mediaHeight'
       | 'status'
       | 'replyToWamid'
+      | 'platformKind'
+      | 'forwarded'
       | 'errorDetail'
       | 'mediaCategory'
       | 'appointmentId'
@@ -127,20 +129,23 @@ export class MessagesService {
       });
   }
 
-  /** A delivery status from Meta for a message we sent; one that arrives out of order keeps the more advanced status. */
+  /**
+   * A delivery status from Meta for a message we sent; one that arrives out of order keeps the more advanced status.
+   * Returns the message when its status moved (so a repeated `failed` is acted on once), else null.
+   */
   async recordDeliveryStatus(
     whatsappMessageId: string,
     update: {
       status: 'sent' | 'delivered' | 'read' | 'failed';
       errorDetail?: string;
     },
-  ): Promise<void> {
+  ): Promise<Message | null> {
     const message = await this.prisma.message.findUnique({
       where: { whatsappMessageId },
     });
     // A message we never stored (sent before this system existed) has nothing to update.
-    if (!message || !advancesStatus(message.status, update.status)) return;
-    await this.prisma.message.update({
+    if (!message || !advancesStatus(message.status, update.status)) return null;
+    const updated = await this.prisma.message.update({
       where: { id: message.id },
       data: {
         status: update.status,
@@ -152,6 +157,7 @@ export class MessagesService {
       conversationId: message.conversationId,
       messageId: message.id,
     });
+    return message.status === update.status ? null : updated;
   }
 
   /** Files the inspiration images a customer sent under the appointment they were sent for; ones already filed stay. */

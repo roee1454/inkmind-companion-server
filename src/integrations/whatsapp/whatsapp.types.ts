@@ -49,23 +49,45 @@ interface WebhookValue {
   contacts?: RawContact[];
   messages?: RawMessage[];
   statuses?: RawStatus[];
+  /** `smb_message_echoes`: what the studio sent from the WhatsApp Business app on the same number (coexistence). */
+  message_echoes?: RawEcho[];
+  /** Account, template and quality changes (`account_update`, `message_template_status_update`, ...). */
+  event?: string;
+  [key: string]: unknown;
 }
 
 interface RawContact {
-  profile?: { name?: string };
+  profile?: { name?: string; username?: string };
   wa_id?: string;
+  /** Business-scoped user id (BSUID): present for every user, the only id of one who hides the number behind a username. */
+  user_id?: string;
+}
+
+interface RawEcho {
+  from?: string;
+  to?: string;
+  to_user_id?: string;
+  id?: string;
+  timestamp?: string;
+  type?: string;
+  text?: { body?: string };
+  image?: RawMedia;
+  video?: RawMedia;
+  document?: RawMedia & { filename?: string };
 }
 
 export interface RawMessage {
   from?: string;
+  /** The sender's BSUID; `from` is missing when the user hides the number behind a username. */
+  from_user_id?: string;
   id?: string;
   timestamp?: string;
   type?: string;
-  context?: { from?: string; id?: string };
+  context?: { from?: string; id?: string; forwarded?: boolean; frequently_forwarded?: boolean };
   text?: { body?: string };
   image?: RawMedia;
   video?: RawMedia;
-  audio?: RawMedia;
+  audio?: RawMedia & { voice?: boolean };
   document?: RawMedia & { filename?: string };
   sticker?: RawMedia;
   location?: {
@@ -83,6 +105,11 @@ export interface RawMessage {
   button?: { text?: string; payload?: string };
   reaction?: { message_id?: string; emoji?: string };
   referral?: RawReferral;
+  /** Kinds Cloud API cannot carry (an edit, a poll, a view-once photo...) arrive as `unsupported` with the kind here. */
+  unsupported?: { type?: string };
+  /** `user_changed_number` (the new number in `wa_id`) or `user_changed_user_id` (the new BSUID in `user_id`). */
+  system?: { body?: string; type?: string; wa_id?: string; user_id?: string; previous_user_id?: string };
+  errors?: RawError[];
 }
 
 export interface RawReferral {
@@ -110,6 +137,7 @@ interface RawStatus {
   status?: string;
   timestamp?: string;
   recipient_id?: string;
+  recipient_user_id?: string;
   errors?: RawError[];
 }
 
@@ -142,20 +170,34 @@ export interface ParsedInboundMessage {
   /** wamid of the message this one replies to (context.id), if any. */
   replyToWamid: string | null;
   referral?: RawReferral;
+  /**
+   * What WhatsApp says this is when our type does not cover it: `edit`, `poll_creation` and the other `unsupported`
+   * kinds, `audio_file` (an audio file, not a recorded voice note). Null for an ordinary message.
+   */
+  platformKind: string | null;
+  /** The customer forwarded it: someone else's words, not their own. */
+  forwarded: boolean;
+}
+
+/** The business phone number an event belongs to (`metadata.phone_number_id`); null when Meta left it out. */
+interface OnNumber {
+  phoneNumberId: string | null;
 }
 
 export type WhatsAppInboundEvent =
-  | {
+  | (OnNumber & {
       kind: 'message';
       wamid: string;
-      /** Sender wa_id as delivered by Meta — E.164 digits, no leading '+'. */
-      from: string;
+      /** Sender wa_id as delivered by Meta — E.164 digits, no leading '+'. Null for a user known only by a username. */
+      from: string | null;
+      /** The sender's business-scoped user id (BSUID), when Meta sends one. */
+      userId: string | null;
       /** Unix seconds as a string, exactly as Meta sends it. */
       timestamp: string;
       senderName: string | null;
       message: ParsedInboundMessage;
-    }
-  | {
+    })
+  | (OnNumber & {
       kind: 'status';
       /** wamid of the original outbound message this status refers to. */
       wamid: string;
@@ -163,7 +205,36 @@ export type WhatsAppInboundEvent =
       timestamp: string;
       recipientId: string | null;
       errors: RawError[];
-    };
+    })
+  | (OnNumber & {
+      /** The studio wrote to a customer from the WhatsApp Business app on the same number (coexistence). */
+      kind: 'echo';
+      wamid: string;
+      /** The customer's wa_id (digits) or BSUID. */
+      to: string;
+      timestamp: string;
+      type: string;
+      body: string;
+    })
+  | (OnNumber & {
+      /** The customer changed their phone number or their BSUID. */
+      kind: 'identity';
+      wamid: string;
+      change: 'number' | 'user_id';
+      /** The old wa_id (digits) or old BSUID. */
+      previous: string;
+      /** The new wa_id (digits) or new BSUID. */
+      next: string;
+    })
+  | (OnNumber & {
+      /** A change to the account, a template or the number's quality: something staff must know about. */
+      kind: 'account';
+      wamid: string;
+      field: string;
+      event: string | null;
+      /** The few values of the payload that say what happened (template name, reason, new category...). */
+      details: Record<string, string>;
+    });
 
 export interface WhatsAppCredentials {
   phoneNumberId: string;

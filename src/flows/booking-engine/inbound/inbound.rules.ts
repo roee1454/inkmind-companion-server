@@ -10,9 +10,9 @@
  * any outbound message answers what is before it.
  */
 export function pendingCustomerText(
-  messages: readonly { id: string; direction: 'inbound' | 'outbound'; type: string; body: string | null; senderType?: string }[],
+  messages: readonly PendingInput[],
   lastReadId: string | null = null,
-): { text: string; lastId: string; ids: string[]; mediaIds: string[]; unheard: number } | null {
+): { text: string; lastId: string; ids: string[]; mediaIds: string[]; unheard: number; unreadable: string[] } | null {
   const read = lastReadId ? messages.findIndex((m) => m.id === lastReadId) : -1;
   let answered = -1;
   messages.forEach((m, i) => {
@@ -22,15 +22,53 @@ export function pendingCustomerText(
   answered = Math.max(answered, read);
   // B-94: a reaction (👍 on a bot message) is not an answer to anything; it is never read as a yes.
   const pending = messages.slice(answered + 1).filter((m) => m.direction === 'inbound' && m.type !== 'reaction');
-  const texts = pending.filter((m) => m.body?.trim()).map((m) => (m.type === 'audio' ? `[הודעה קולית] ${m.body!.trim()}` : m.body!.trim()));
-  const mediaIds = pending.filter((m) => MEDIA_TYPES.has(m.type)).map((m) => m.id);
+  // BC-077: what WhatsApp does not let us read (an edit, a poll, an audio file) is never read as the customer's words.
+  const unreadable = pending.filter(isUnreadable).map((m) => m.platformKind!);
+  const readable = pending.filter((m) => !isUnreadable(m));
+  const texts = readable.map(pendingLine).filter(Boolean);
+  const mediaIds = readable.filter((m) => MEDIA_TYPES.has(m.type)).map((m) => m.id);
   // A voice note that could not be transcribed is still a message that waits for an answer (B-01).
-  const unheard = pending.filter((m) => m.type === 'audio' && !m.body?.trim()).length;
-  if (!texts.length && !mediaIds.length && !unheard) return null;
-  return { text: texts.join('\n'), lastId: pending[pending.length - 1]!.id, ids: pending.map((m) => m.id), mediaIds, unheard };
+  const unheard = readable.filter((m) => m.type === 'audio' && !m.body?.trim()).length;
+  if (!texts.length && !mediaIds.length && !unheard && !unreadable.length) return null;
+  return { text: texts.join('\n'), lastId: pending[pending.length - 1]!.id, ids: pending.map((m) => m.id), mediaIds, unheard, unreadable };
 }
 
+export interface PendingInput {
+  id: string;
+  direction: 'inbound' | 'outbound';
+  type: string;
+  body: string | null;
+  senderType?: string;
+  /** What WhatsApp called a message our type does not cover (BC-077). */
+  platformKind?: string | null;
+  forwarded?: boolean;
+}
+
+/** A message WhatsApp does not let us read: its stored body is a label for staff, not the customer's words. */
+export function isUnreadable(m: { type: string; platformKind?: string | null }): boolean {
+  return Boolean(m.platformKind) && (m.type === 'text' || m.platformKind === 'audio_file');
+}
+
+/** The customer's words as the turn reads them; a sticker says only that one was sent, a forward that it is not theirs. */
+function pendingLine(m: PendingInput): string {
+  const body = m.body?.trim() ?? '';
+  const text = m.type === 'audio' ? (body ? `[הודעה קולית] ${body}` : '') : m.type === 'sticker' ? `[מדבקה] ${body}`.trim() : body;
+  return text && m.forwarded ? `${FORWARDED} ${text}` : text;
+}
+
+const FORWARDED = '[הודעה מועברת]';
 const MEDIA_TYPES = new Set(['image', 'document', 'video']);
+
+/** What the bot answers when the customer's only new messages are ones WhatsApp does not let it read (BC-077). */
+export const EDIT_UNSEEN = 'ראיתי שערכת הודעה, אבל אצלי מופיע רק הנוסח הקודם. אפשר לכתוב לי שוב מה רצית לשנות?';
+export const UNREADABLE_MESSAGE = 'קיבלתי הודעה שאני לא יכול לפתוח כאן. אפשר לכתוב לי במילים?';
+
+export function unreadableReply(kinds: readonly string[]): string {
+  return kinds.includes('edit') ? EDIT_UNSEEN : UNREADABLE_MESSAGE;
+}
+
+/** Marks the older message a new one quotes, as the line the interpreter reads the new message against. */
+export const QUOTED_MARK = '[הלקוח ענה בציטוט להודעה הזו]';
 
 /**
  * What the bot reads as a message's text: a voice note's transcript, since its body is empty (BC-070); the body for
@@ -40,16 +78,19 @@ export function readableBody(m: { type: string; body: string | null; transcript:
   return m.type === 'audio' ? m.transcript : m.body;
 }
 
-const MEDIA_MARK: Record<string, string> = { image: '[תמונה]', video: '[סרטון]', document: '[קובץ]' };
+const MEDIA_MARK: Record<string, string> = { image: '[תמונה]', video: '[סרטון]', document: '[קובץ]', sticker: '[מדבקה]' };
 
 /**
  * One line of the conversation as the interpreter and the phraser read it. A picture or file is a line of its own
  * ("[תמונה]", with its caption), so the bot knows what was sent and does not ask for it again; the file itself is never read.
+ * A reaction and a message WhatsApp does not let us read are no line at all (B-94, BC-077); a forward is marked.
  */
-export function lineText(m: { type: string; body: string | null }): string {
+export function lineText(m: { type: string; body: string | null; platformKind?: string | null; forwarded?: boolean }): string {
+  if (m.type === 'reaction' || isUnreadable(m)) return '';
   const text = m.body?.trim() ?? '';
   const mark = MEDIA_MARK[m.type];
-  return mark ? `${mark} ${text}`.trim() : text;
+  const line = mark ? `${mark} ${text}`.trim() : text;
+  return line && m.forwarded ? `${FORWARDED} ${line}` : line;
 }
 
 export type Delivery = 'send' | 'draft' | 'none';
@@ -64,7 +105,7 @@ export function deliveryFor(control: 'bot' | 'staff' | 'paused' | 'blocked', lev
 const THANKS = new Set(['תודה', 'תודה רבה', 'תודה לך', 'תודה רבה לך', 'thanks', 'thank you', 'thx']);
 
 export function isAcknowledgement(m: { type: string; body: string | null }): boolean {
-  if (m.type === 'reaction') return true;
+  if (m.type === 'reaction' || m.type === 'sticker') return true;
   if (m.type !== 'text') return false;
   const bare = (m.body ?? '').toLowerCase().replace(/[\p{Extended_Pictographic}\p{P}\p{S}\s]+/gu, ' ').trim();
   return !bare || THANKS.has(bare);
@@ -72,3 +113,45 @@ export function isAcknowledgement(m: { type: string; body: string | null }): boo
 
 /** How many times one burst of messages may restart the turn: after that the bot answers what it has (the next turn reads the rest). */
 export const MAX_TURN_RESTARTS = 2;
+
+/** More bot turns than this in an hour is not a person writing (an auto-reply loop, a flood): staff take over (BC-078). */
+export const FLOOD_TURNS = 20;
+export const FLOOD_WINDOW_MS = 60 * 60 * 1000;
+
+/**
+ * WhatsApp lets the bot write freely only within 24 hours of the customer's last message. When the bot's hours return
+ * after that (a message on Friday afternoon, answered on Sunday), the bot cannot answer at all: staff are told now,
+ * while they still can, instead of a reply that Meta refuses (BC-078).
+ */
+export function windowClosesFirst(input: { now: Date; botBack: Date; window: Date | null }): boolean {
+  if (!input.window) return false;
+  return input.botBack > input.now ? input.botBack >= input.window : input.now >= input.window;
+}
+
+/** The handoff's explanation, in the studio's time. */
+export function windowHandoff(input: { window: Date; botBack: Date | null; timeZone: string }): string {
+  const at = (d: Date) => new Intl.DateTimeFormat('he-IL', { timeZone: input.timeZone, weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+  if (!input.botBack) return `חלון 24 השעות של וואטסאפ נסגר (${at(input.window)}) לפני שהבוט ענה ללקוח. אפשר לענות לו עכשיו רק בתבנית מאושרת.`;
+  return `הלקוח כתב מחוץ לשעות הבוט. הבוט חוזר לענות רק ב${at(input.botBack)}, אחרי שחלון 24 השעות של וואטסאפ נסגר (${at(input.window)}). עד אז אפשר לענות ללקוח רגיל, ואחר כך רק בתבנית מאושרת.`;
+}
+
+type Line = { id: string; from: 'customer' | 'bot' | 'staff'; text: string };
+
+/**
+ * BC-078: the customer answered by quoting an older message ("swipe to reply"). The quoted message joins the history as
+ * its last line, so the new message is read against it and not against whatever the bot said last. Nothing when the
+ * quote is the last line anyway, or is older than the messages the turn reads.
+ */
+export function quotedLine(
+  recent: readonly { id: string; direction: string; senderType: string; type: string; body: string | null; whatsappMessageId: string; replyToWamid: string | null; platformKind?: string | null }[],
+  pendingIds: readonly string[],
+  earlier: readonly Line[],
+): Line | null {
+  const quoting = recent.filter((m) => pendingIds.includes(m.id) && m.type !== 'reaction' && m.replyToWamid).at(-1);
+  const target = quoting && recent.find((m) => m.whatsappMessageId === quoting.replyToWamid && !pendingIds.includes(m.id));
+  if (!target || earlier.at(-1)?.id === target.id) return null;
+  const text = lineText(target);
+  if (!text) return null;
+  const from = target.direction === 'inbound' ? 'customer' : target.senderType === 'ai_bot' ? 'bot' : 'staff';
+  return { id: target.id, from, text: `${QUOTED_MARK} ${text}` };
+}

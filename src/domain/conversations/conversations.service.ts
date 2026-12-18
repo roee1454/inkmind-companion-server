@@ -105,8 +105,12 @@ export class ConversationsService {
     conversationId: string,
     expiresAt: Date,
   ): Promise<void> {
-    await this.prisma.conversation.update({
-      where: { id: conversationId },
+    // Only moves forward: a late-delivered older message cannot shorten the window a newer one opened (BC-078).
+    await this.prisma.conversation.updateMany({
+      where: {
+        id: conversationId,
+        OR: [{ whatsappWindowExpiresAt: null }, { whatsappWindowExpiresAt: { lt: expiresAt } }],
+      },
       data: { whatsappWindowExpiresAt: expiresAt },
     });
   }

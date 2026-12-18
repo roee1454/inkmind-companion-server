@@ -26,7 +26,9 @@ export function templateFor(
   language: 'he' | 'en' = 'he',
 ): TemplateMessage | null {
   const found = pick(effects, appointment, customerName, now, review, waitlist, language);
-  return found && { ...found, language };
+  // Meta refuses a template with an empty parameter (a review link not set, a hold with no hours left): staff are told instead (BC-078).
+  if (!found || found.params.some((p) => !p.trim())) return null;
+  return { ...found, language };
 }
 
 function pick(

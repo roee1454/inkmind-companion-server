@@ -53,6 +53,25 @@ export class BotTurnLogService {
     return r.count === 1;
   }
 
+  /**
+   * Turns that started before `before` and never ended (no outcome, no draft): the process died between saving the turn
+   * and sending its reply, or the turn threw. Oldest first, one per conversation.
+   */
+  async unfinished(db: Tx | PrismaService, since: Date, before: Date): Promise<{ id: string; conversationId: string; createdAt: Date }[]> {
+    const rows = await db.botTurn.findMany({
+      where: { outcome: null, replyText: null, createdAt: { gte: since, lt: before } },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, conversationId: true, createdAt: true },
+    });
+    const seen = new Set<string>();
+    return rows.filter((r) => !seen.has(r.conversationId) && seen.add(r.conversationId));
+  }
+
+  /** Ends the conversation's turns that never ended: handed to staff, or sent when the reply went out before a restart (BC-078). */
+  async endUnfinished(tx: Tx, conversationId: string, outcome: 'handed_off' | 'sent' = 'handed_off'): Promise<void> {
+    await tx.botTurn.updateMany({ where: { conversationId, outcome: null, replyText: null }, data: { outcome } });
+  }
+
   async end(tx: Tx, id: string, end: BotTurnEnd): Promise<void> {
     const e = botTurnEndSchema.parse(end);
     await tx.botTurn.update({ where: { id }, data: { outcome: e.outcome, replyText: e.replyText, staffText: e.staffText } });

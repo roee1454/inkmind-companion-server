@@ -8,6 +8,10 @@ import { InboundMediaService } from './inbound-media.service.js';
 import { InboundMessageService } from './inbound-message.service.js';
 import { MediaRetryQueue } from './media/media-retry.queue.js';
 import { MediaRetryWorker } from './media/media-retry.worker.js';
+import { AccountChangeService } from './meta-events/account.service.js';
+import { DeliveryStatusService } from './meta-events/delivery.service.js';
+import { IdentityChangeService } from './meta-events/identity.service.js';
+import { PhoneAppEchoService } from './meta-events/phone-app.service.js';
 import { SimulationController } from './simulation/simulation.controller.js';
 import { SimulationService } from './simulation/simulation.service.js';
 import { SimulationTools } from './simulation/simulation.tools.js';
@@ -29,6 +33,10 @@ import { WhatsAppWebhookController } from './whatsapp-webhook.controller.js';
     InboundMediaService,
     MediaRetryQueue,
     MediaRetryWorker,
+    DeliveryStatusService,
+    PhoneAppEchoService,
+    IdentityChangeService,
+    AccountChangeService,
     SimulationService,
     SimulationTokenGuard,
     SimulationTools,

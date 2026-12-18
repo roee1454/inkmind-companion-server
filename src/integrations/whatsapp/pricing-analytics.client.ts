@@ -1,7 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { WhatsAppApiError } from './whatsapp.client.js';
-
-const GRAPH_BASE = 'https://graph.facebook.com/v21.0';
+import { GRAPH_BASE, WhatsAppApiError } from './whatsapp.client.js';
 
 export interface PricingAccount {
   accessToken: string;

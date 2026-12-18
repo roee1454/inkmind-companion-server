@@ -366,14 +366,22 @@ describe('WhatsApp client: templates, retries and reactions', () => {
     expect(attempts).toBe(1);
   });
 
-  it('isRetryableError: 5xx, 429 and network failures retry; 4xx do not', () => {
+  it('isRetryableError: 5xx, 429 and failures to connect retry; 4xx and lost answers do not', () => {
     expect(isRetryableError(new WhatsAppApiError('500', 500, null, 500))).toBe(
       true,
     );
     expect(isRetryableError(new WhatsAppApiError('429', 429, null, 429))).toBe(
       true,
     );
-    expect(isRetryableError(new TypeError('fetch failed'))).toBe(true);
+    // The request may have reached Meta (a reset or a timeout after sending): a retry could send the message twice.
+    expect(isRetryableError(new TypeError('fetch failed'))).toBe(false);
+    expect(isRetryableError(new DOMException('timed out', 'TimeoutError'))).toBe(false);
+    expect(
+      isRetryableError(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } })),
+    ).toBe(true);
+    expect(
+      isRetryableError(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } })),
+    ).toBe(true);
     expect(
       isRetryableError(
         new WhatsAppApiError('Window closed', 131047, null, 400),
@@ -492,7 +500,7 @@ describe('WhatsApp client: templates, retries and reactions', () => {
       businessAccountId: 'WABA_456',
     }).getApprovedTemplates();
     expect(calledUrl).toContain(
-      'https://graph.facebook.com/v21.0/WABA_456/message_templates?status=APPROVED',
+      'https://graph.facebook.com/v25.0/WABA_456/message_templates?status=APPROVED',
     );
     expect(auth).toBe('Bearer TOKEN_123');
     expect(templates.map((t) => t.name)).toEqual([
