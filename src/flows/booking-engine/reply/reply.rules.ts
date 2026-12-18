@@ -130,6 +130,8 @@ export interface ReplyInput {
     /** The deposit this kind needs, in shekels, or null for none. */
     deposit: number | null;
     missing: string[];
+    /** Inspiration pictures the customer sent for this request. */
+    inspirationPictures?: number;
     /** "ראשון–חמישי 10:00–19:00", the artist's days and hours. */
     artistHours: string | null;
     /** The day an away artist is back (R8), as d.m. */
@@ -293,8 +295,8 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   // B-95: "needs a consultation" is said once, not also as a suggestion.
   if (effects.has('switch_to_consultation') && !effects.has('tell_consultation_needed')) say('suggest_consultation');
   if (effects.has('suggest_consultation')) say('suggest_consultation');
-  if (effects.has('tell_sent_to_artist')) say('sent_to_artist', r?.artistName ? [`האמן: ${r.artistName}`] : []);
-  if (effects.has('ask_missing_details')) say('ask_missing_details', r?.missing.length ? [`חסר: ${r.missing.join(', ')}`] : []);
+  if (effects.has('tell_sent_to_artist')) say('sent_to_artist', [...(r?.artistName ? [`האמן: ${r.artistName}`] : []), ...(r?.inspirationPictures ? ['התמונות שהלקוח שלח עוברות למקעקע, והוא יעריך לפיהן'] : [])]);
+  if (effects.has('ask_missing_details')) say('ask_missing_details', [...(r?.missing.length ? [`חסר: ${r.missing.join(', ')}`] : []), ...(r?.inspirationPictures ? ['הלקוח שלח תמונות השראה, אז כנראה יש לו רעיון ברור'] : [])]);
   // An artist named with the kind is taken in the same turn (BC-049): the list that came first is not said.
   const artistTaken = input.steps.some((s) => s.entity === 'booking_requests' && s.event === 'artist_chosen');
   if (effects.has('list_artists') && !artistTaken && !(d.do === 'ask' && d.kind === 'choose_artist')) sayArtists();

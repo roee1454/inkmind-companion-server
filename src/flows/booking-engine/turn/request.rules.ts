@@ -40,8 +40,11 @@ export function requestFacts(input: {
   staffApproval: boolean;
   /** The chosen artist is away for days (R8). */
   artistAway?: boolean;
+  /** Pictures that came with this turn and are not stored on the request yet. */
+  pendingReferences?: number;
 }): BookingRequestMachineFacts {
-  const complete = detailsComplete(input.details);
+  const seen = { ...input.details, references: [...input.details.references, ...Array.from({ length: input.pendingReferences ?? 0 }, () => '')] };
+  const complete = detailsComplete(seen);
   return {
     kind: input.kind,
     artistAway: input.artistAway ?? false,

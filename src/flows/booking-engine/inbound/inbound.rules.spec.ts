@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deliveryFor, pendingCustomerText, readableBody } from './inbound.rules.js';
+import { deliveryFor, lineText, pendingCustomerText, readableBody } from './inbound.rules.js';
 
 const m = (id: string, direction: 'inbound' | 'outbound', body: string | null, type = 'text') => ({ id, direction, type, body });
 
@@ -50,5 +50,14 @@ describe('readableBody (BC-070)', () => {
 
   it('reads every other message as its body', () => {
     expect(readableBody({ type: 'text', body: 'שלום', transcript: null })).toBe('שלום');
+  });
+});
+
+describe('lineText', () => {
+  it('shows a picture or file in the conversation, with its caption', () => {
+    expect(lineText({ type: 'image', body: null })).toBe('[תמונה]');
+    expect(lineText({ type: 'image', body: ' כמו זה ' })).toBe('[תמונה] כמו זה');
+    expect(lineText({ type: 'text', body: 'היי' })).toBe('היי');
+    expect(lineText({ type: 'text', body: null })).toBe('');
   });
 });

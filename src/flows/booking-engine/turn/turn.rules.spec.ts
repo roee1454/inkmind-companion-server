@@ -139,6 +139,9 @@ describe('decideTurn: a booking request', () => {
       data: { details: { placement: 'אמה' } },
     });
     expect(turn(req('awaiting_estimate'), read({ intent: 'give_details', description: 'ורד' }))).toMatchObject({ event: 'details_added' });
+    // Inspiration pictures were sent and the one question asked: "I don't know the size" still goes on to the artist.
+    expect(turn(req('collecting_details'), read({ intent: 'other', confidence: 'low' }), { inspiredFollowUp: true })).toMatchObject({ event: 'details_given' });
+    expect(turn(req('collecting_details'), read({ intent: 'other', confidence: 'low' }))).toEqual({ do: 'reply', reply: 'ask_again' });
     expect(turn(req('awaiting_estimate'), read({ intent: 'other' }))).toEqual({ do: 'reply', reply: 'waiting_for_artist' });
   });
 

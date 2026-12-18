@@ -273,6 +273,7 @@ export class ResponderService {
       proposedStart: r.proposedStart,
       // A form may still be needed; the amount is what the customer is told either way.
       deposit: r.kind ? (depositFor(r.kind, settings, false)?.amount ?? null) : null,
+      inspirationPictures: details.references.length,
       missing: (['description', 'placement', 'size'] as const).filter((k) => details[k] === undefined).map((k) => MISSING_LABEL[k]),
       artistHours: r.staff ? formatWorkHours(parseWorkHours(r.staff.workHours)) : null,
       artistBackOn: await this.backOn(turn, r.staffId),
