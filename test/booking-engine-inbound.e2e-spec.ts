@@ -17,7 +17,7 @@ const inboundText = (body: string) => ({
           field: 'messages',
           value: {
             contacts: [{ profile: { name: 'Jane' }, wa_id: PHONE }],
-            messages: [{ from: PHONE, id: `wamid.engine.${++seq}`, timestamp: '1783000000', type: 'text', text: { body } }],
+            messages: [{ from: PHONE, id: `wamid.engine.${++seq}`, timestamp: String(Math.floor(Date.now() / 1000)), type: 'text', text: { body } }],
           },
         },
       ],

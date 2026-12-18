@@ -12,6 +12,7 @@ import {
   WhatsAppApiError,
 } from '../../integrations/whatsapp/whatsapp.client.js';
 import { type MediaColumns, MessagesService } from '../conversations/messages/messages.service.js';
+import { templateParam } from './customer-text.rules.js';
 import { WhatsAppGateway } from './whatsapp.gateway.service.js';
 
 export type ConversationWithCustomer = Conversation & { customer: Customer };
@@ -118,7 +119,7 @@ export class CustomerMessenger {
         to: this.phoneOf(conversation),
         templateName: template.name,
         languageCode: template.language ?? 'he',
-        components: template.params.length ? [{ type: 'body', parameters: template.params.map((text) => ({ type: 'text', text })) }] : [],
+        components: template.params.length ? [{ type: 'body', parameters: template.params.map((text) => ({ type: 'text', text: templateParam(text) })) }] : [],
       }));
     } catch (error) {
       throw this.failure(error, 'שליחת התבנית נכשלה.', 'שליחת התבנית נכשלה');

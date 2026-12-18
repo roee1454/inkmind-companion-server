@@ -211,7 +211,7 @@ describe('Voice notes (BC-070, e2e)', () => {
                   {
                     from: '972501234567',
                     id: 'wamid.VOICE',
-                    timestamp: '1783000000',
+                    timestamp: String(Math.floor(Date.now() / 1000)),
                     type: 'audio',
                     audio: {
                       id: 'MEDIAV',

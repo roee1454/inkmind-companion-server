@@ -28,8 +28,10 @@ export class SimulationService {
     const wamid = `sim.in.${randomUUID()}`;
     await this.inbound.process({
       kind: 'message',
+      phoneNumberId: null,
       wamid,
       from: phone.slice(1),
+      userId: null,
       timestamp: String(Math.floor(started.getTime() / 1000)),
       senderName: input.name ?? null,
       message: {
@@ -44,6 +46,8 @@ export class SimulationService {
           : null,
         location: null,
         replyToWamid: null,
+        platformKind: null,
+        forwarded: false,
       },
     });
 

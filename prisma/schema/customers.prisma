@@ -3,8 +3,12 @@
 model Customer {
   id                       String    @id @default(cuid(2))
   name                     String?
+  /// The address the customer is reached at on WhatsApp: a phone number, or the BSUID of a user who hides the
+  /// number behind a username until the number is learned (BC-076).
   phone                    String    @unique
   whatsappChatId           String?
+  /// WhatsApp's business-scoped user id (BSUID, `IL.1349...`), kept with the number so a user found by either is one customer.
+  whatsappUserId           String?   @unique
   email                    String?
   source                   String?
   isVip                    Boolean   @default(false)

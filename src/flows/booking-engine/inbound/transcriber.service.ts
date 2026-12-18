@@ -22,6 +22,8 @@ export class EngineTranscriber {
       where: {
         conversationId,
         type: 'audio',
+        // An audio file (a song, a forwarded recording) is not the customer speaking (BC-077).
+        platformKind: null,
         transcript: null,
         mediaKey: { not: null },
       },

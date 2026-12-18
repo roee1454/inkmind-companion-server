@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deliveryFor, isAcknowledgement, lineText, pendingCustomerText, readableBody } from './inbound.rules.js';
+import { deliveryFor, EDIT_UNSEEN, isAcknowledgement, lineText, pendingCustomerText, QUOTED_MARK, quotedLine, readableBody, UNREADABLE_MESSAGE, unreadableReply, windowClosesFirst, windowHandoff } from './inbound.rules.js';
 
 const m = (id: string, direction: 'inbound' | 'outbound', body: string | null, type = 'text') => ({ id, direction, type, body });
 
@@ -78,5 +78,41 @@ describe('isAcknowledgement', () => {
     expect(isAcknowledgement({ type: 'text', body: 'תודה, אבל אפשר ביום שלישי?' })).toBe(false);
     expect(isAcknowledgement({ type: 'audio', body: '' })).toBe(false);
     expect(isAcknowledgement({ type: 'image', body: null })).toBe(false);
+  });
+});
+
+describe('platform cases (BC-077, BC-078)', () => {
+  const kind = (id: string, platformKind: string, type = 'text') => ({ ...m(id, 'inbound', '[label]', type), platformKind });
+  it('never reads what WhatsApp does not show as the customer’s words', () => {
+    expect(pendingCustomerText([m('1', 'outbound', 'מתי?'), kind('2', 'edit')])).toMatchObject({ text: '', unreadable: ['edit'] });
+    expect(pendingCustomerText([m('1', 'outbound', 'מתי?'), kind('2', 'edit'), m('3', 'inbound', 'ראשון')])).toMatchObject({ text: 'ראשון', unreadable: ['edit'] });
+    expect(pendingCustomerText([m('1', 'outbound', 'מתי?'), kind('2', 'audio_file', 'audio')])).toMatchObject({ unheard: 0, unreadable: ['audio_file'] });
+    expect(lineText(kind('2', 'poll_creation'))).toBe('');
+    expect(unreadableReply(['poll_creation', 'edit'])).toBe(EDIT_UNSEEN);
+    expect(unreadableReply(['poll_creation'])).toBe(UNREADABLE_MESSAGE);
+  });
+  it('reads a sticker as one, marks a forward, and drops reactions from the history', () => {
+    expect(pendingCustomerText([m('1', 'inbound', '', 'sticker')])).toMatchObject({ text: '[מדבקה]' });
+    expect(pendingCustomerText([{ ...m('1', 'inbound', 'מהמם'), forwarded: true }])).toMatchObject({ text: '[הודעה מועברת] מהמם' });
+    expect(lineText(m('1', 'inbound', '👍', 'reaction'))).toBe('');
+    expect(isAcknowledgement(m('1', 'inbound', '', 'sticker'))).toBe(true);
+  });
+  it('quotedLine: an older quoted message becomes the last line; the last line itself is not repeated', () => {
+    const row = (id: string, direction: 'inbound' | 'outbound', body: string, replyToWamid: string | null = null) => ({ id, direction, senderType: direction === 'inbound' ? 'customer' : 'ai_bot', type: 'text', body, whatsappMessageId: `w${id}`, replyToWamid });
+    const recent = [row('1', 'outbound', 'יש לך קעקועים?'), row('2', 'outbound', 'באיזה גודל?'), row('3', 'inbound', 'כן', 'w1')];
+    const earlier = [{ id: '1', from: 'bot' as const, text: 'יש לך קעקועים?' }, { id: '2', from: 'bot' as const, text: 'באיזה גודל?' }];
+    expect(quotedLine(recent, ['3'], earlier)).toEqual({ id: '1', from: 'bot', text: `${QUOTED_MARK} יש לך קעקועים?` });
+    expect(quotedLine([...recent.slice(0, 2), row('3', 'inbound', 'קטן', 'w2')], ['3'], earlier)).toBeNull();
+    expect(quotedLine([...recent.slice(0, 2), row('3', 'inbound', 'קטן', 'wgone')], ['3'], earlier)).toBeNull();
+  });
+  it('windowClosesFirst: the bot waits for its hours only while WhatsApp still lets it write then', () => {
+    const now = new Date('2026-12-18T12:09:00Z');
+    const window = new Date('2026-12-19T12:09:00Z');
+    expect(windowClosesFirst({ now, botBack: new Date('2026-12-20T07:00:00Z'), window })).toBe(true);
+    expect(windowClosesFirst({ now, botBack: new Date('2026-12-19T07:00:00Z'), window })).toBe(false);
+    expect(windowClosesFirst({ now, botBack: now, window })).toBe(false);
+    expect(windowClosesFirst({ now: new Date('2026-12-19T13:00:00Z'), botBack: new Date('2026-12-19T13:00:00Z'), window })).toBe(true);
+    expect(windowClosesFirst({ now, botBack: now, window: null })).toBe(false);
+    expect(windowHandoff({ window, botBack: new Date('2026-12-20T07:00:00Z'), timeZone: 'Asia/Jerusalem' })).toContain('יום ראשון 09:00');
   });
 });

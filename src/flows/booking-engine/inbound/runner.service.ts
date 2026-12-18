@@ -16,7 +16,8 @@ import { TurnService } from '../turn/turn.service.js';
 import { toldLanguage } from '../turn/words.rules.js';
 import { ConversationControlService } from '../../../domain/conversations/control/control.service.js';
 import type { BotLanguage } from '../../../generated/prisma/enums.js';
-import { deliveryFor, isAcknowledgement, lineText, MAX_TURN_RESTARTS, pendingCustomerText, readableBody } from './inbound.rules.js';
+import { deliveryFor, isAcknowledgement, lineText, MAX_TURN_RESTARTS, pendingCustomerText, quotedLine, readableBody, unreadableReply, windowClosesFirst } from './inbound.rules.js';
+import { EngineEscalations } from './escalation.service.js';
 import { readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { EngineTranscriber } from './transcriber.service.js';
 
@@ -24,16 +25,13 @@ import { EngineTranscriber } from './transcriber.service.js';
 export const VOICE_UNHEARD = 'קיבלתי הודעה קולית אבל לא הצלחתי לשמוע אותה. אפשר לכתוב לי במילים? 🖤';
 /** How far back the customer's unanswered messages are looked for. */
 const RECENT_MESSAGES = 30;
-/**
- * At boot, customer messages this recent that got no turn are answered (a restart drops the in-memory wait). A night
- * is covered, so a message waiting for the bot's hours is not lost to a restart (B-18).
- */
-const UNANSWERED_HOURS = 24;
+/** At boot, customer messages this recent with no turn are answered: a weekend is covered (B-18, BC-078). */
+const UNANSWERED_HOURS = 72;
 const UNANSWERED_MAX = 50;
 /** The last messages the phraser reads, so it answers the person and not a form (Roee, 2026-12-14). */
 const HISTORY_MESSAGES = 12;
 
-export type RunOutcome = { ran: false; reason: 'not_bot' | 'nothing_to_read' } | { ran: false; reason: 'outside_hours'; at: Date } | { ran: true; delivery: 'send' | 'draft' };
+export type RunOutcome = { ran: false; reason: 'not_bot' | 'nothing_to_read' | 'window_closed' | 'flood' } | { ran: false; reason: 'outside_hours'; at: Date } | { ran: true; delivery: 'send' | 'draft' };
 
 /**
  * A customer turn end to end: who answers, the bot's hours, the
@@ -55,6 +53,7 @@ export class EngineTurnRunner {
     private readonly notifications: NotificationsService,
     private readonly transcriber: EngineTranscriber,
     private readonly control: ConversationControlService,
+    private readonly escalations: EngineEscalations,
   ) {}
 
   /** `pickUp`: given back by staff; with nothing unanswered the open question is asked again (B-30). */
@@ -63,14 +62,22 @@ export class EngineTurnRunner {
     const [conversation, settings] = await Promise.all([
       this.prisma.conversation.findUniqueOrThrow({
         where: { id: conversationId },
-        select: { control: true, botLevelOverride: true, botQuestion: true, language: true, customer: { select: { name: true, phone: true } } },
+        select: { control: true, botLevelOverride: true, botQuestion: true, language: true, whatsappWindowExpiresAt: true, customer: { select: { name: true, phone: true } } },
       }),
       this.settings.get(),
     ]);
     const delivery = deliveryFor(conversation.control, conversation.botLevelOverride ?? settings.botLevel);
     if (delivery === 'none') return { ran: false, reason: 'not_bot' };
     const at = nextBotTime(now, botSchedule(settings));
+    const window = conversation.whatsappWindowExpiresAt;
+    // BC-078: by the bot's hours WhatsApp no longer lets it write: staff are told now, while they still can answer.
+    if (windowClosesFirst({ now, botBack: at, window })) {
+      if (!(await this.isUnanswered(conversationId))) return { ran: false, reason: 'nothing_to_read' };
+      await this.escalations.windowCloses(conversationId, { window: window!, botBack: at > now ? at : null, timeZone: settings.timezone });
+      return { ran: false, reason: 'window_closed' };
+    }
     if (at > now) return { ran: false, reason: 'outside_hours', at };
+    if (await this.escalations.flooded(conversationId, now)) return { ran: false, reason: 'flood' };
     // The customer sees "typing" only when the bot is in its hours and in charge: a typing sign with no answer is worse than none.
     await opts.onStart?.();
 
@@ -80,7 +87,7 @@ export class EngineTurnRunner {
       where: { conversationId },
       orderBy: [{ createdAt: 'desc' }, { timestamp: 'desc' }],
       take: RECENT_MESSAGES,
-      select: { id: true, direction: true, type: true, body: true, transcript: true, senderType: true, whatsappMessageId: true, timestamp: true, createdAt: true },
+      select: { id: true, direction: true, type: true, body: true, transcript: true, senderType: true, whatsappMessageId: true, timestamp: true, createdAt: true, platformKind: true, forwarded: true, replyToWamid: true },
     });
     // Staff notes are not part of the conversation the bot reads.
     // A voice note reads as its transcript (BC-070).
@@ -99,13 +106,21 @@ export class EngineTurnRunner {
       await this.send(conversationId, conversation.customer.phone, VOICE_UNHEARD);
       return { ran: true, delivery: 'send' };
     }
+    // BC-077: only what WhatsApp does not let the bot read (an edit, a poll): it asks for words.
+    if (!pending.text && !pending.mediaIds.length && !pending.unheard) {
+      await this.send(conversationId, conversation.customer.phone, unreadableReply(pending.unreadable));
+      return { ran: true, delivery: 'send' };
+    }
     const lastBot = [...recent].reverse().find((m) => m.direction === 'outbound' && m.senderType === 'ai_bot')?.body ?? null;
     const lines = recent
       .map((m) => ({ ...m, text: lineText(m) }))
       .filter((m) => m.text)
       .map((m) => ({ id: m.id, from: m.direction === 'inbound' ? ('customer' as const) : m.senderType === 'ai_bot' ? ('bot' as const) : ('staff' as const), text: m.text }));
     // The interpreter reads the conversation before the new message; the phraser reads it with the message.
-    const before = lines.filter((l) => !pending.ids.includes(l.id)).slice(-HISTORY_MESSAGES).map(({ from, text }) => ({ from, text }));
+    const earlier = lines.filter((l) => !pending.ids.includes(l.id)).slice(-HISTORY_MESSAGES);
+    // BC-078: a reply that quotes an older message is read against it, not against the bot's last line.
+    const quoted = quotedLine(recent, pending.ids, earlier);
+    const before = [...earlier, ...(quoted ? [quoted] : [])].map(({ from, text }) => ({ from, text }));
     const history = lines.slice(-HISTORY_MESSAGES).map(({ from, text }) => ({ from, text }));
 
     // B-18: "מחר" written at night is the day after the night, though the bot answers in the morning (Meta's time of sending).
@@ -185,14 +200,16 @@ export class EngineTurnRunner {
    * A turn that threw: the customer is told someone will answer, and the conversation goes to staff, so
    * the message is not left unanswered. Itself never throws.
    */
-  async fail(conversationId: string): Promise<void> {
+  async fail(conversationId: string, explanation = 'שגיאה בעיבוד ההודעה של הלקוח. נשלחה לו הודעה כללית, וצריך לענות לו.'): Promise<void> {
     try {
+      // The turn that threw (or was cut) is closed, so a later boot does not take it for one cut by a restart.
+      await this.prisma.$transaction((tx) => this.log.endUnfinished(tx, conversationId));
       const conversation = await this.prisma.conversation.findUniqueOrThrow({
         where: { id: conversationId },
         select: { control: true, customer: { select: { phone: true } } },
       });
       if (conversation.control !== 'bot') return;
-      await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system', undefined, undefined, 'unhandled_query', 'שגיאה בעיבוד ההודעה של הלקוח. נשלחה לו הודעה כללית, וצריך לענות לו.'));
+      await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system', undefined, undefined, 'unhandled_query', explanation));
       await this.send(conversationId, conversation.customer.phone, GUARD_FALLBACK);
     } catch (error) {
       this.logger.error(`fallback after a failed turn failed conv=${conversationId}`, error);
@@ -204,7 +221,8 @@ export class EngineTurnRunner {
     const since = new Date(now.getTime() - UNANSWERED_HOURS * 3_600_000);
     const rows = await this.prisma.conversation.findMany({
       where: { control: 'bot', messages: { some: { direction: 'inbound', timestamp: { gte: since } } } },
-      select: { id: true, messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, direction: true } } },
+      // A reaction is no message to answer (B-94).
+      select: { id: true, messages: { where: { type: { not: 'reaction' } }, orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, direction: true } } },
       take: UNANSWERED_MAX,
     });
     const last = rows.flatMap((r) => (r.messages[0]?.direction === 'inbound' ? [{ conversationId: r.id, messageId: r.messages[0].id }] : []));
@@ -216,7 +234,7 @@ export class EngineTurnRunner {
 
   /** Whether the conversation's last message is the customer's and no turn has read it (so a waiting quiet time still has work). */
   async isUnanswered(conversationId: string): Promise<boolean> {
-    const last = await this.prisma.message.findFirst({ where: { conversationId }, orderBy: { createdAt: 'desc' }, select: { id: true, direction: true } });
+    const last = await this.prisma.message.findFirst({ where: { conversationId, type: { not: 'reaction' } }, orderBy: { createdAt: 'desc' }, select: { id: true, direction: true } });
     if (last?.direction !== 'inbound') return false;
     return (await this.prisma.botTurn.count({ where: { messageId: last.id } })) === 0;
   }

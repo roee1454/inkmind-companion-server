@@ -130,6 +130,11 @@ model Message {
   appointmentId     String?
   /// The id the app gave a staff send, so a retried send is not sent twice (BC-068).
   clientId          String?          @unique
+  /// What WhatsApp says this is when `type` does not cover it: `edit`, `poll_creation` and the other kinds Cloud API
+  /// cannot carry, or `audio_file` (an audio file, not a voice note). The bot never reads such a body as the customer's words (BC-077).
+  platformKind      String?
+  /// The customer forwarded it: someone else's words (BC-077).
+  forwarded         Boolean          @default(false)
   /// What a voice note says (Groq Whisper). The bot reads it as the message; the app never shows it and it is never sent (BC-070).
   transcript        String?
   /// An AAC copy of a voice note: iPhone cannot play WhatsApp's Ogg Opus. Null until it is made, or when the file is not audio.

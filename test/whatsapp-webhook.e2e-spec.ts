@@ -18,6 +18,8 @@ import {
 
 const APP_SECRET = 'app-secret-test';
 const PHONE = '972501234567';
+/** Meta's time of sending: now, so the 24-hour window counted from it is open (BC-078). */
+const NOW_S = () => String(Math.floor(Date.now() / 1000));
 
 const signed = (body: object) => {
   const raw = JSON.stringify(body);
@@ -36,7 +38,7 @@ const inboundText = (id: string, body: string, from = PHONE, name = 'Jane') =>
   envelope({
     contacts: [{ profile: { name }, wa_id: from }],
     messages: [
-      { from, id, timestamp: '1783000000', type: 'text', text: { body } },
+      { from, id, timestamp: NOW_S(), type: 'text', text: { body } },
     ],
   });
 
@@ -221,14 +223,14 @@ describe('WhatsApp webhook (e2e)', () => {
       expect(t.whatsapp.typing).toEqual([]);
     });
 
-    it('ignores a reaction completely', async () => {
+    it('ignores a reaction from someone it never talked to', async () => {
       await post(
         envelope({
           messages: [
             {
               from: PHONE,
               id: 'wamid.R',
-              timestamp: '1783000000',
+              timestamp: NOW_S(),
               type: 'reaction',
               reaction: { message_id: 'wamid.X', emoji: '👍' },
             },
@@ -251,7 +253,7 @@ describe('WhatsApp webhook (e2e)', () => {
             {
               from: PHONE,
               id: 'wamid.A',
-              timestamp: '1783000000',
+              timestamp: NOW_S(),
               type: 'text',
               text: { body: 'שלום' },
               referral: {
@@ -277,7 +279,7 @@ describe('WhatsApp webhook (e2e)', () => {
             {
               from: PHONE,
               id: 'wamid.A',
-              timestamp: '1783000000',
+              timestamp: NOW_S(),
               type: 'text',
               text: { body: `קוראים לי ${staff.name.split(' ')[0]}` },
             },
@@ -291,7 +293,7 @@ describe('WhatsApp webhook (e2e)', () => {
             {
               from: PHONE,
               id: 'wamid.B',
-              timestamp: '1783000001',
+              timestamp: String(Number(NOW_S()) + 1),
               type: 'text',
               text: { body: 'קוראים לי מיכל' },
             },
@@ -351,7 +353,7 @@ describe('WhatsApp webhook (e2e)', () => {
           {
             from: PHONE,
             id,
-            timestamp: '1783000000',
+            timestamp: NOW_S(),
             type: 'image',
             image: { id: 'MEDIA1', mime_type: 'image/jpeg', caption },
           },
@@ -534,7 +536,7 @@ describe('WhatsApp webhook (e2e)', () => {
             {
               from: PHONE,
               id: 'wamid.IMG',
-              timestamp: '1783000000',
+              timestamp: NOW_S(),
               type: 'image',
               image: { id: 'MEDIA1', mime_type: 'image/jpeg' },
             },

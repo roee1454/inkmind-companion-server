@@ -9,7 +9,20 @@ import type {
 } from './whatsapp.types.js';
 import { normalizePhoneForWhatsApp } from '../../platform/common/phone/phone.js';
 
-const GRAPH_BASE = 'https://graph.facebook.com/v21.0';
+/** A business-scoped user id (BSUID): a country code, a dot, then letters and digits (`IL.1349...`). */
+export function isWhatsAppUserId(address: string): boolean {
+  return /^[A-Z]{2}\.[A-Za-z0-9]+$/.test(address);
+}
+
+/** Who a message goes to: a phone number as `to`, a user known only by a BSUID as `recipient`. */
+export function recipientOf(address: string): { to: string } | { recipient: string } {
+  return isWhatsAppUserId(address) ? { recipient: address } : { to: normalizePhoneForWhatsApp(address) };
+}
+
+/** v25.0 is available until July 2028 (v21.0, used before, expires 2027-01-21). Change it here and in nowhere else. */
+export const GRAPH_BASE = 'https://graph.facebook.com/v25.0';
+/** A send that has no answer by then is given up, and not retried: Meta may have taken it. */
+const SEND_TIMEOUT_MS = 20_000;
 
 /** Typed wrapper around Graph's error envelope so callers can branch on `code`
  *  (e.g. 131047 = 24h window closed / re-engagement required). */
@@ -114,14 +127,19 @@ export interface PhoneNumberInfo {
   verifiedName: string;
 }
 
+/** Network failures that happen before the request reaches Meta: sending again cannot deliver twice. */
+const NEVER_SENT = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT']);
+
+/**
+ * Meta has no idempotency key, so a send is retried only when it surely did not go out: Meta answered 5xx or 429,
+ * or the connection was never made. A reset or a timeout after the request left may have delivered it.
+ */
 export function isRetryableError(err: unknown): boolean {
   if (err instanceof WhatsAppApiError) {
     return err.httpStatus >= 500 || err.httpStatus === 429;
   }
-  if (err instanceof Error) {
-    return true;
-  }
-  return false;
+  const cause = (err as { cause?: { code?: unknown } } | null)?.cause;
+  return typeof cause?.code === 'string' && NEVER_SENT.has(cause.code);
 }
 
 const DEFAULT_RETRY_DELAYS =
@@ -147,6 +165,7 @@ export function createWhatsAppClient(
             method: 'POST',
             headers: { ...authHeader, 'Content-Type': 'application/json' },
             body: JSON.stringify({ messaging_product: 'whatsapp', ...payload }),
+            signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
           },
         );
         if (!res.ok) await throwGraphError(res);
@@ -169,7 +188,7 @@ export function createWhatsAppClient(
     async sendText(params: SendTextParams): Promise<SendResult> {
       return postMessage({
         recipient_type: 'individual',
-        to: normalizePhoneForWhatsApp(params.to),
+        ...recipientOf(params.to),
         type: 'text',
         text: { body: params.body, preview_url: false },
         ...(params.replyToWamid
@@ -181,7 +200,7 @@ export function createWhatsAppClient(
     async sendTemplate(params: SendTemplateParams): Promise<SendResult> {
       return postMessage({
         recipient_type: 'individual',
-        to: normalizePhoneForWhatsApp(params.to),
+        ...recipientOf(params.to),
         type: 'template',
         template: {
           name: params.templateName,
@@ -210,7 +229,7 @@ export function createWhatsAppClient(
 
       return postMessage({
         recipient_type: 'individual',
-        to: normalizePhoneForWhatsApp(params.to),
+        ...recipientOf(params.to),
         type: params.type,
         [params.type]: mediaObject,
         ...(params.replyToWamid

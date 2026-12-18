@@ -48,6 +48,9 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-072 | The project shows the customer's files: the inspiration pictures of its requests and appointments and the payment receipts of its ledger, with links to show and save each | `ProjectDetailsDto.files` (`domain/projects/files`) | approved |
 | BC-073 | An AI chat app (Claude, ChatGPT) connects to `/v1/mcp` by signing in (OAuth 2.1, PKCE, dynamic client registration) instead of a pasted token | schema (two tables), routes (`/v1/oauth/*`, `/.well-known/oauth-*`), env `PUBLIC_API_URL`, errors, `openapi.json` (one route) | approved |
 | BC-074 | A monthly costs page: Claude (Anthropic cost report), WhatsApp (Meta pricing analytics) and Groq (estimated from voice notes) in the studio currency, against budgets | schema (`cost_snapshots`, five settings columns), routes (`GET /costs/monthly`, `POST /costs/refresh`, `PUT /costs/settings`), env `ANTHROPIC_ADMIN_KEY`, errors, `openapi.json` | approved |
+| BC-076 | A WhatsApp user who hides the number behind a username (BSUID) is kept and answered; a customer who changes number stays the same customer | schema (`customers.whatsappUserId`), `CustomerIntakeService`, WhatsApp client (`recipient`) | approved |
+| BC-077 | What WhatsApp does not let us read (edits, polls, audio files, forwards) is marked and never read to the model as the customer's words | schema (`messages.platformKind`, `messages.forwarded`), webhook parser, engine inbound rules | approved |
+| BC-078 | The WhatsApp platform cases of the 2026-12-18 diagnosis: 24-hour window vs bot hours, turns cut by a restart, failed deliveries, reactions, quotes, phone-app echoes, account changes, other numbers, 3 MB batches, no double sends, Graph v25.0 | webhook, engine inbound, client, templates, body limit | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
 | BC-052 | Live test, several artists: another artist while confirming or waiting for staff, "the earliest you have", artist names spelled another way | new engine, booking request machine | approved |
@@ -1269,3 +1272,38 @@ A customer message that arrives while a turn runs no longer produces a reply to 
 - A reaction, emoji only, or a plain "תודה" is not a reason to restart; it is answered by the next turn.
 - The app's turn phase is recomputed after a turn (a waiting message keeps showing "waiting"), and the quiet-time timer is cancelled when a restart already answered the message.
 - New `BotTurnOutcome` value `superseded` (migration `20261218170000_bot_turn_superseded`). Not handled: several server instances (the waits and locks are in one process).
+
+## BC-076: Usernames (BSUID) and number changes
+Meta lets users hide their number behind a username (rolling out from 2026). Their messages come with `from_user_id` (a business-scoped user id, BSUID) and no `from`; the parser dropped them (`webhook-parser.ts`), so the customer's message vanished.
+- The parser keeps a message with either `from` or `from_user_id`; `Customer.whatsappUserId` (unique, nullable) stores the BSUID.
+- A customer known only by a BSUID is created with the BSUID in `phone` (the address the app and every sender already use) until a message brings the number, which then replaces it. The client sends to a BSUID with the `recipient` field (`recipientOf`), to a number with `to`.
+- `user_changed_number` (and `user_changed_user_id`) move the same customer to the new address, with a notice to staff; when the new number already belongs to another customer, nothing is merged and staff are asked to merge by hand.
+- Migration `20261218190000_whatsapp_platform_cases`. No API change (`CustomerDto.phone` is a string).
+**Status:** approved; requested by the owner (2026-12-18, "fix all these problems").
+
+## BC-077: Messages the bot cannot read
+WhatsApp sends an edit, a poll, a view-once photo and other kinds as `unsupported`, and the parser stored a label ("[הודעה מסוג unsupported שאינו נתמך]") that the engine then read as the customer's text.
+- `Message.platformKind` keeps what WhatsApp called it (`edit`, `poll_creation`, `audio_file`, `nfm_reply`, ...); the body is a Hebrew label for staff.
+- The engine never reads those as words: alone, the bot asks the customer to write (an edit: "ראיתי שערכת הודעה..."; anything else: "קיבלתי הודעה שאני לא יכול לפתוח..."); with other text, they are skipped.
+- An audio file (not a recorded voice note) is not transcribed as the customer speaking.
+- `Message.forwarded`: a forwarded text reaches the model marked "[הודעה מועברת]". A sticker reads as "[מדבקה]" instead of nothing (it was silence). A shared contact keeps its phone numbers.
+**Status:** approved; requested by the owner (2026-12-18).
+
+## BC-078: WhatsApp platform cases
+From the diagnosis of 2026-12-18 (doc https://claude.ai/artifact/Gef1CKNcQqyXd9JiV2fyLi):
+- **Bot hours vs the 24-hour window.** When the bot's hours return only after the window closes (a message on Friday afternoon, bot back on Sunday), or the window already closed, the turn is not run: the conversation goes to staff at once with the times, so they can still answer. The boot sweep looks back 72 hours (was 24) so a weekend wait survives a restart.
+- **Window counted from Meta's timestamp** (`min(now, sent)` + 24h), and it only moves forward.
+- **Turns cut by a restart.** On shutdown the running turns get 8 seconds to finish. At boot, a turn saved but never ended (no outcome, no draft) in the 30 minutes before boot gets the fallback text and staff take over; one whose reply had gone out is closed as sent. A turn that threw is closed as handed off.
+- **Failed deliveries** (status `failed`, reported after Meta accepted the send): the error is stored as before; a bot reply that failed hands the conversation to staff with the reason; another failed message is a notification with the reason in Hebrew. Acted on once per message.
+- **Reactions** are stored (seen, no notification, no inbox preview, no turn, never a yes); one from an unknown number is ignored.
+- **Quoted replies**: the quoted message joins the interpreter's history as its last line, marked, so the answer is read against it.
+- **Phone-app echoes** (`smb_message_echoes`, coexistence): stored as staff messages, and the conversation moves to staff as if written in the app.
+- **Account changes** (`message_template_status_update`, `template_category_update`, `phone_number_quality_update`, `account_update`, ...): logged in the WhatsApp error log; staff are notified of a paused/rejected template, a template moved to marketing, a flagged number or a violation. These fields must be subscribed on the Meta app.
+- **Other numbers**: an event whose `metadata.phone_number_id` is not `WHATSAPP_PHONE_NUMBER_ID` is skipped.
+- **Webhook speed and size**: a media download waits at most 8 seconds, then the retry queue (BC-071) takes it; JSON bodies up to 5 MB (Meta batches up to 3 MB; Express refused over 100 KB).
+- **No double sends**: a send is retried only on 5xx/429 or when the connection was never made; a lost answer is not retried. Every send times out after 20 seconds.
+- **Templates**: a template with an empty parameter is not sent (staff are told instead); parameters lose line breaks and long runs of spaces (Meta error 132018).
+- **Flood**: 20 bot turns in an hour hands the conversation to staff before another model call.
+- **Graph API v25.0** (v21.0 stops working on 2027-01-21).
+- Not changed: one server instance (in-memory waits and locks); the lifecycle `consultation_followup` template stays Hebrew.
+**Status:** approved; requested by the owner (2026-12-18).

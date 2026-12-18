@@ -18,15 +18,20 @@ function asPhraserJson(text: string): string {
 export class ScriptedModels {
   /** What the booking engine's interpreter answers, one object per call, in order. */
   interpretations: object[] = [];
+  /** What the interpreter was given, one prompt per call, as text. */
+  interpreterPrompts: string[] = [];
 
   interpreter = (): LanguageModel =>
     new MockLanguageModelV4({
-      doGenerate: async () => ({
-        content: [{ type: 'text' as const, text: JSON.stringify(this.interpretations.shift() ?? {}) }],
-        finishReason: { unified: 'stop' as const, raw: undefined },
-        usage: usage(),
-        warnings: [],
-      }),
+      doGenerate: async (options) => {
+        this.interpreterPrompts.push(JSON.stringify(options.prompt));
+        return {
+          content: [{ type: 'text' as const, text: JSON.stringify(this.interpretations.shift() ?? {}) }],
+          finishReason: { unified: 'stop' as const, raw: undefined },
+          usage: usage(),
+          warnings: [],
+        };
+      },
     });
 
   /** What the booking engine's phraser writes, one text per call, in order. */
@@ -72,6 +77,7 @@ export class ScriptedModels {
     this.translations = [];
     this.translatorInputs = [];
     this.interpretations = [];
+    this.interpreterPrompts = [];
     this.phrasings = [];
     this.phraserPrompts = [];
     this.duringPhrase = null;
