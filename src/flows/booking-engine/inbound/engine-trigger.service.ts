@@ -74,8 +74,7 @@ export class EngineTurnTrigger implements OnModuleInit, OnApplicationBootstrap {
       const outcome = await conversationLock.runExclusive(
         conversationId,
         async () => {
-          await this.typing(conversationId);
-          return this.runner.run(conversationId, new Date(), opts);
+          return this.runner.run(conversationId, new Date(), { ...opts, onStart: () => this.typing(conversationId) });
         },
         TURN_TIMEOUT_MS,
       );
@@ -90,9 +89,10 @@ export class EngineTurnTrigger implements OnModuleInit, OnApplicationBootstrap {
   }
 
   private async typing(conversationId: string): Promise<void> {
+    // Kept until a turn really starts: a message that waited for the bot's hours still gets its sign then.
     const wamid = this.lastWamid.get(conversationId);
-    this.lastWamid.delete(conversationId);
     if (!wamid) return;
+    this.lastWamid.delete(conversationId);
     await this.setPhase(conversationId, 'typing');
     if (!this.gateway.isConfigured()) return;
     await this.gateway

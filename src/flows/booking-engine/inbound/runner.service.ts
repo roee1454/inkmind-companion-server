@@ -57,7 +57,7 @@ export class EngineTurnRunner {
   ) {}
 
   /** `pickUp`: given back by staff; with nothing unanswered the open question is asked again (B-30). */
-  async run(conversationId: string, now = new Date(), opts: { pickUp?: boolean } = {}): Promise<RunOutcome> {
+  async run(conversationId: string, now = new Date(), opts: { pickUp?: boolean; onStart?: () => Promise<void> } = {}): Promise<RunOutcome> {
     const [conversation, settings] = await Promise.all([
       this.prisma.conversation.findUniqueOrThrow({
         where: { id: conversationId },
@@ -69,6 +69,8 @@ export class EngineTurnRunner {
     if (delivery === 'none') return { ran: false, reason: 'not_bot' };
     const at = nextBotTime(now, botSchedule(settings));
     if (at > now) return { ran: false, reason: 'outside_hours', at };
+    // The customer sees "typing" only when the bot is in its hours and in charge: a typing sign with no answer is worse than none.
+    await opts.onStart?.();
 
     await this.transcriber.transcribePending(conversationId);
     // In the order they reached the server, not by Meta's whole-second timestamps (B-59).
