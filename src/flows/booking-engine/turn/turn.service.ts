@@ -8,7 +8,7 @@ import { BotTurnLogService } from '../../../domain/conversations/turn-log/turn-l
 import { DepositLedgerService } from '../../../domain/payments/deposit-ledger.service.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
-import { isWaitlistNotice, SlotTakenMeanwhileError, TIMER_FACTS, type EngineStep } from '../booking-engine.rules.js';
+import { isWaitlistNotice, SlotTakenMeanwhileError, TIMER_FACTS, TurnSupersededError, type EngineStep } from '../booking-engine.rules.js';
 import { BookingEngineService } from '../booking-engine.service.js';
 import { interpreterContext } from '../interpret/context.rules.js';
 import { type ChatLine, type Interpretation, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
@@ -27,13 +27,6 @@ import { artistInText, languageOf } from './words.rules.js';
 const LIVE = ['pending', 'confirmed'] as const;
 
 export type { TurnResult } from './turn.rules.js';
-
-/** A newer customer message arrived before this turn changed anything: it is thrown away and run again with all the messages. */
-export class TurnSupersededError extends Error {
-  constructor() {
-    super('turn superseded by a newer message');
-  }
-}
 
 /** Waitlist offers and endings are told to their own customer after commit (OffersService), never in this turn's reply (B-02). */
 const ownSteps = (steps: EngineStep[]) => steps.filter((s) => !isWaitlistNotice(s));
@@ -88,7 +81,6 @@ export class TurnService {
     saidAt?: Date;
     /** Files (photos, documents) the customer sent with this turn, by message id. */
     mediaIds?: string[];
-    /** Asked once the message is read and before anything is saved: true when a newer message makes this turn stale. */
     superseded?: () => Promise<boolean>;
   }): Promise<TurnResult> {
     const mediaIds = input.mediaIds ?? [];
@@ -117,9 +109,8 @@ export class TurnService {
     const stored = readBotQuestion(conversation.botQuestion);
     // A question about a request that is no longer the open one (closed, or reset by staff) is not answered against.
     const stale = stored?.target?.entity === 'booking_request' && stored.kind !== 'resume_request' && stored.target.id !== openRequest?.id;
-    let question = stale ? null : stored;
+    let [question, wantedFree] = [stale ? null : stored, false];
     // The times on offer were free when offered; the calendar may have changed since (a taken slot freed, a block removed).
-    let wantedFree = false;
     if (question?.kind === 'choose_slot') {
       const fresh = await this.pick.refreshOffer(question, openRequest?.id ?? null, { artists, customerId: conversation.customerId, now });
       question = { ...question, options: fresh.options };
@@ -130,8 +121,7 @@ export class TurnService {
     const deposit = depositOf
       ? await this.prisma.deposit.findUnique({ where: { appointmentId: depositOf }, select: { id: true, state: true, amount: true, appointmentId: true } })
       : null;
-    const textless = !input.text.trim();
-    const quick = quickAnswer(question, input.text);
+    const [textless, quick] = [!input.text.trim(), quickAnswer(question, input.text)] as const;
     const formPending = focus?.entity === 'appointment' && (await this.prisma.healthForm.count({ where: { appointmentId: focus.id, state: 'sent' } })) > 0;
     const waitlist = await this.waitlists.activeFor(conversation.customerId);
     const nameOf = (id: string | null) => allArtists.find((a) => a.id === id)?.name ?? null;
@@ -210,7 +200,6 @@ export class TurnService {
     };
     // The slot is checked before the transaction: the calendar reads go through their own client.
     let preSlot = await this.pick.beforeRun(decision, openRequest?.id ?? null, ctx);
-    // First gate: nothing is saved yet, so a newer message simply starts the turn over.
     if (input.superseded && (await input.superseded())) throw new TurnSupersededError();
 
     const work = (preSlot: CheckedSlot | null) => async (tx: Tx, steps: EngineStep[]) => {

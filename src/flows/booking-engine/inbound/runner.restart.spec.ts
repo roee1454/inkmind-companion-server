@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EngineTurnRunner } from './runner.service.js';
-import { TurnSupersededError } from '../turn/turn.service.js';
+import { TurnSupersededError } from '../booking-engine.rules.js';
 
 const at = (s: number) => new Date(Date.UTC(2026, 0, 1, 10, 0, s));
 const row = (id: string, s: number, body: string) => ({
