@@ -16,7 +16,7 @@ export const botTurnEntrySchema = z.object({
 export type BotTurnEntry = z.input<typeof botTurnEntrySchema>;
 
 export const botTurnEndSchema = z.object({
-  outcome: z.enum(['sent', 'draft_sent', 'draft_edited', 'draft_discarded', 'handed_off', 'silent']),
+  outcome: z.enum(['sent', 'draft_sent', 'draft_edited', 'draft_discarded', 'handed_off', 'silent', 'superseded']),
   replyText: z.string().nullable().optional(),
   staffText: z.string().nullable().optional(),
 });

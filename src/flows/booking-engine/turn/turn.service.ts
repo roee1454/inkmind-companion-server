@@ -28,6 +28,13 @@ const LIVE = ['pending', 'confirmed'] as const;
 
 export type { TurnResult } from './turn.rules.js';
 
+/** A newer customer message arrived before this turn changed anything: it is thrown away and run again with all the messages. */
+export class TurnSupersededError extends Error {
+  constructor() {
+    super('turn superseded by a newer message');
+  }
+}
+
 /** Waitlist offers and endings are told to their own customer after commit (OffersService), never in this turn's reply (B-02). */
 const ownSteps = (steps: EngineStep[]) => steps.filter((s) => !isWaitlistNotice(s));
 
@@ -81,6 +88,8 @@ export class TurnService {
     saidAt?: Date;
     /** Files (photos, documents) the customer sent with this turn, by message id. */
     mediaIds?: string[];
+    /** Asked once the message is read and before anything is saved: true when a newer message makes this turn stale. */
+    superseded?: () => Promise<boolean>;
   }): Promise<TurnResult> {
     const mediaIds = input.mediaIds ?? [];
     const now = input.now ?? new Date();
@@ -201,6 +210,8 @@ export class TurnService {
     };
     // The slot is checked before the transaction: the calendar reads go through their own client.
     let preSlot = await this.pick.beforeRun(decision, openRequest?.id ?? null, ctx);
+    // First gate: nothing is saved yet, so a newer message simply starts the turn over.
+    if (input.superseded && (await input.superseded())) throw new TurnSupersededError();
 
     const work = (preSlot: CheckedSlot | null) => async (tx: Tx, steps: EngineStep[]) => {
       if (decision.do === 'proof' && deposit) await this.proof(tx, steps, deposit, mediaIds, now);

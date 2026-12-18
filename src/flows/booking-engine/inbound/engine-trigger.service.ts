@@ -84,7 +84,9 @@ export class EngineTurnTrigger implements OnModuleInit, OnApplicationBootstrap {
       this.logger.error(`engine turn failed conv=${conversationId}`, error);
       await this.runner.fail(conversationId);
     } finally {
-      await this.setPhase(conversationId, null);
+      // A message that came in during the turn waits for its quiet time, unless the turn already answered it (a restart read it).
+      if (this.scheduler.has(conversationId) && !(await this.runner.isUnanswered(conversationId).catch(() => true))) this.scheduler.cancel(conversationId);
+      await this.setPhase(conversationId, this.scheduler.has(conversationId) ? 'cooldown' : null);
     }
   }
 

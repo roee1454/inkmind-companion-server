@@ -29,6 +29,11 @@ export class DebounceScheduler {
     }
   }
 
+  /** True while a turn for this key waits for its quiet time. */
+  has(key: string): boolean {
+    return this.timers.has(key);
+  }
+
   cancel(key: string): void {
     const timer = this.timers.get(key);
     if (timer) {
