@@ -11,11 +11,12 @@ import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { BookingEngineService } from '../booking-engine.service.js';
 import { GUARD_FALLBACK } from '../reply/guard.rules.js';
 import { ResponderService } from '../reply/responder.service.js';
+import { TurnSupersededError } from '../booking-engine.rules.js';
 import { TurnService } from '../turn/turn.service.js';
 import { toldLanguage } from '../turn/words.rules.js';
 import { ConversationControlService } from '../../../domain/conversations/control/control.service.js';
 import type { BotLanguage } from '../../../generated/prisma/enums.js';
-import { deliveryFor, lineText, pendingCustomerText, readableBody } from './inbound.rules.js';
+import { deliveryFor, isAcknowledgement, lineText, MAX_TURN_RESTARTS, pendingCustomerText, readableBody } from './inbound.rules.js';
 import { readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { EngineTranscriber } from './transcriber.service.js';
 
@@ -57,7 +58,8 @@ export class EngineTurnRunner {
   ) {}
 
   /** `pickUp`: given back by staff; with nothing unanswered the open question is asked again (B-30). */
-  async run(conversationId: string, now = new Date(), opts: { pickUp?: boolean } = {}): Promise<RunOutcome> {
+  async run(conversationId: string, now = new Date(), opts: { pickUp?: boolean; onStart?: () => Promise<void>; restarts?: number } = {}): Promise<RunOutcome> {
+    const restarts = opts.restarts ?? 0;
     const [conversation, settings] = await Promise.all([
       this.prisma.conversation.findUniqueOrThrow({
         where: { id: conversationId },
@@ -69,6 +71,8 @@ export class EngineTurnRunner {
     if (delivery === 'none') return { ran: false, reason: 'not_bot' };
     const at = nextBotTime(now, botSchedule(settings));
     if (at > now) return { ran: false, reason: 'outside_hours', at };
+    // The customer sees "typing" only when the bot is in its hours and in charge: a typing sign with no answer is worse than none.
+    await opts.onStart?.();
 
     await this.transcriber.transcribePending(conversationId);
     // In the order they reached the server, not by Meta's whole-second timestamps (B-59).
@@ -76,7 +80,7 @@ export class EngineTurnRunner {
       where: { conversationId },
       orderBy: [{ createdAt: 'desc' }, { timestamp: 'desc' }],
       take: RECENT_MESSAGES,
-      select: { id: true, direction: true, type: true, body: true, transcript: true, senderType: true, whatsappMessageId: true, timestamp: true },
+      select: { id: true, direction: true, type: true, body: true, transcript: true, senderType: true, whatsappMessageId: true, timestamp: true, createdAt: true },
     });
     // Staff notes are not part of the conversation the bot reads.
     // A voice note reads as its transcript (BC-070).
@@ -106,8 +110,25 @@ export class EngineTurnRunner {
 
     // B-18: "מחר" written at night is the day after the night, though the bot answers in the morning (Meta's time of sending).
     const saidAt = recent.find((m) => m.id === pending.ids[0])?.timestamp ?? now;
-    const turn = await this.turns.handle({ conversationId, messageId: pending.lastId, text: pending.text, history: before, now, saidAt, mediaIds: pending.mediaIds });
+    // A message that arrives while the turn runs restarts it (at most MAX_TURN_RESTARTS times per burst), so the bot never answers
+    // from stale context: before anything is saved the turn just starts over; once saved, only the reply is thrown away.
+    const readUntil = recent.find((m) => m.id === pending.lastId)?.createdAt ?? now;
+    const canRestart = restarts < MAX_TURN_RESTARTS;
+    const newerMessage = () => this.hasNewerMessage(conversationId, pending.ids, readUntil);
+    const restart = () => this.run(conversationId, new Date(), { ...opts, restarts: restarts + 1 });
+    let turn: Awaited<ReturnType<TurnService['handle']>>;
+    try {
+      turn = await this.turns.handle({ conversationId, messageId: pending.lastId, text: pending.text, history: before, now, saidAt, mediaIds: pending.mediaIds, ...(canRestart ? { superseded: newerMessage } : {}) });
+    } catch (error) {
+      if (error instanceof TurnSupersededError) return restart();
+      throw error;
+    }
     const composed = await this.responder.compose(turn, conversation.customer.name || null, { firstReply: lastBot === null, previous: lastBot, conversationId, history, language });
+    // Second gate: what the turn decided is saved and stays, the reply that ignores the new message is not sent (nor kept as a draft).
+    if (canRestart && (await newerMessage())) {
+      await this.prisma.$transaction((tx) => this.log.end(tx, turn.turnId, { outcome: 'superseded', replyText: composed.text ?? null }));
+      return restart();
+    }
     // Never silent: a turn with nothing to say goes to staff with the fallback.
     const reply = composed.text || turn.decision.do === 'handoff' ? composed : { ...composed, text: GUARD_FALLBACK, needsStaff: true };
     // B-24: a cancel or move too close to the appointment is told "the studio will get back to you": staff take it.
@@ -193,6 +214,13 @@ export class EngineTurnRunner {
     return last.filter((l) => !done.has(l.messageId)).map((l) => l.conversationId);
   }
 
+  /** Whether the conversation's last message is the customer's and no turn has read it (so a waiting quiet time still has work). */
+  async isUnanswered(conversationId: string): Promise<boolean> {
+    const last = await this.prisma.message.findFirst({ where: { conversationId }, orderBy: { createdAt: 'desc' }, select: { id: true, direction: true } });
+    if (last?.direction !== 'inbound') return false;
+    return (await this.prisma.botTurn.count({ where: { messageId: last.id } })) === 0;
+  }
+
   private async pickUp(
     conversationId: string,
     conversation: { botQuestion: unknown; customer: { name: string | null; phone: string } },
@@ -207,6 +235,15 @@ export class EngineTurnRunner {
     if (delivery === 'draft' && reply.phrased) return { ran: false, reason: 'nothing_to_read' };
     await this.send(conversationId, conversation.customer.phone, reply.text);
     return { ran: true, delivery: 'send' };
+  }
+
+  /** A customer message written after the ones this turn read, other than a bare thank-you, reaction or emoji. */
+  private async hasNewerMessage(conversationId: string, readIds: readonly string[], since: Date): Promise<boolean> {
+    const rows = await this.prisma.message.findMany({
+      where: { conversationId, direction: 'inbound', id: { notIn: [...readIds] }, createdAt: { gt: since } },
+      select: { type: true, body: true },
+    });
+    return rows.some((m) => !isAcknowledgement(m));
   }
 
   private async overtaken(conversationId: string, since: Date, handedOff: boolean): Promise<boolean> {

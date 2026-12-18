@@ -29,6 +29,13 @@ export class SlotTakenMeanwhileError extends Error {
   }
 }
 
+/** A newer customer message arrived before the turn saved anything: it is thrown away and run again with all the messages. */
+export class TurnSupersededError extends Error {
+  constructor() {
+    super('turn superseded by a newer message');
+  }
+}
+
 const WAITLIST_NOTICES = new Set(['send_offer', 'send_removed', 'send_expired']);
 
 export function isWaitlistNotice(step: EngineStep): boolean {

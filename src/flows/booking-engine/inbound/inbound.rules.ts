@@ -59,3 +59,16 @@ export function deliveryFor(control: 'bot' | 'staff' | 'paused' | 'blocked', lev
   if (control !== 'bot' || level === 'off') return 'none';
   return level === 'free' ? 'send' : 'draft';
 }
+
+/** A new message that never changes what the bot would answer: a reaction, emoji only, or a plain thank-you. */
+const THANKS = new Set(['תודה', 'תודה רבה', 'תודה לך', 'תודה רבה לך', 'thanks', 'thank you', 'thx']);
+
+export function isAcknowledgement(m: { type: string; body: string | null }): boolean {
+  if (m.type === 'reaction') return true;
+  if (m.type !== 'text') return false;
+  const bare = (m.body ?? '').toLowerCase().replace(/[\p{Extended_Pictographic}\p{P}\p{S}\s]+/gu, ' ').trim();
+  return !bare || THANKS.has(bare);
+}
+
+/** How many times one burst of messages may restart the turn: after that the bot answers what it has (the next turn reads the rest). */
+export const MAX_TURN_RESTARTS = 2;

@@ -1260,3 +1260,12 @@ await this.tokens.revokeAllForStaff(id);
 **Touches.** `domain/auth/oauth`, `flows/mcp/mcp-token.guard.ts`, `platform/common/crypto/pkce.util.ts`, tables `oauth_clients` and `oauth_codes`, `openapi.json`.
 
 **Status:** approved; requested by the owner (2026-12-17).
+
+## BC-075: A message sent while the bot answers restarts the turn
+A customer message that arrives while a turn runs no longer produces a reply to the older message followed by a second turn.
+- Gate 1 (after the interpretation, before anything is saved): a newer message throws the turn away and runs it again with all the messages.
+- Gate 2 (after the reply is composed, before it is sent or kept as a draft): the saved effects stay, the reply is dropped, the turn ends as `superseded`, and a new turn runs at once on the current state.
+- At most 2 restarts per burst; then the bot answers what it has and the next turn reads the rest.
+- A reaction, emoji only, or a plain "תודה" is not a reason to restart; it is answered by the next turn.
+- The app's turn phase is recomputed after a turn (a waiting message keeps showing "waiting"), and the quiet-time timer is cancelled when a restart already answered the message.
+- New `BotTurnOutcome` value `superseded` (migration `20261218170000_bot_turn_superseded`). Not handled: several server instances (the waits and locks are in one process).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deliveryFor, lineText, pendingCustomerText, readableBody } from './inbound.rules.js';
+import { deliveryFor, isAcknowledgement, lineText, pendingCustomerText, readableBody } from './inbound.rules.js';
 
 const m = (id: string, direction: 'inbound' | 'outbound', body: string | null, type = 'text') => ({ id, direction, type, body });
 
@@ -59,5 +59,24 @@ describe('lineText', () => {
     expect(lineText({ type: 'image', body: ' כמו זה ' })).toBe('[תמונה] כמו זה');
     expect(lineText({ type: 'text', body: 'היי' })).toBe('היי');
     expect(lineText({ type: 'text', body: null })).toBe('');
+  });
+});
+
+describe('isAcknowledgement', () => {
+  it('treats reactions, emoji only and plain thanks as not changing the answer', () => {
+    expect(isAcknowledgement({ type: 'reaction', body: '👍' })).toBe(true);
+    expect(isAcknowledgement({ type: 'text', body: '👍' })).toBe(true);
+    expect(isAcknowledgement({ type: 'text', body: '🙏🙏' })).toBe(true);
+    expect(isAcknowledgement({ type: 'text', body: 'תודה!' })).toBe(true);
+    expect(isAcknowledgement({ type: 'text', body: 'תודה רבה 🖤' })).toBe(true);
+    expect(isAcknowledgement({ type: 'text', body: 'Thanks' })).toBe(true);
+  });
+
+  it('does not treat a correction, an answer, a voice note or a file as one', () => {
+    expect(isAcknowledgement({ type: 'text', body: 'לא, התכוונתי ליום שלישי' })).toBe(false);
+    expect(isAcknowledgement({ type: 'text', body: 'בסדר' })).toBe(false);
+    expect(isAcknowledgement({ type: 'text', body: 'תודה, אבל אפשר ביום שלישי?' })).toBe(false);
+    expect(isAcknowledgement({ type: 'audio', body: '' })).toBe(false);
+    expect(isAcknowledgement({ type: 'image', body: null })).toBe(false);
   });
 });

@@ -157,6 +157,7 @@ enum BotTurnOutcome {
   draft_discarded
   handed_off
   silent
+  superseded
 }
 
 /// What happened to one customer message in the new engine: what the interpreter read, what the engine
