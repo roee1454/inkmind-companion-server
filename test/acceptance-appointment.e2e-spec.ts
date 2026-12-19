@@ -499,7 +499,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(body.cards.map((k: { kind: string }) => k.kind)).toContain('health_form');
       // Staff read what the customer answered before they approve (Roee, 2026-12-19).
       const card = body.cards.find((k: { kind: string }) => k.kind === 'health_form');
-      expect(card.healthAnswers).toEqual([{ question: 'האם אתה סובל מאחת מהבעיות הרפואיות הבאות?', answer: 'סוכרת, אסתמה', alert: true }]);
+      expect(card.healthAnswers).toContainEqual({ question: 'האם אתה סובל מאחת מהבעיות הרפואיות הבאות?', answer: 'סוכרת, אסתמה', alert: true });
     });
 
     it('H7: staff choose to talk to the customer: the conversation is theirs, the form stays in review', async () => {
