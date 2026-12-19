@@ -27,24 +27,15 @@ describe('Onboarding (e2e)', () => {
   ) => t.http()[method](`/v1${path}`).set(bearer(owner)).send(body);
 
   it('lists what is missing in wizard order, and completes once everything is filled', async () => {
-    // Bootstrap already collected the owner's phone, so step 2 is done.
-    expect(
-      (await call('get', '/onboarding/gaps').expect(200)).body.map(
-        (g: { step: number }) => g.step,
-      ),
-    ).toEqual([1, 3, 4]);
-    const early = await call('post', '/onboarding/complete').expect(409);
-    expect(early.body).toMatchObject({ code: 'onboarding_incomplete' });
-    expect(early.body.detail).toContain('שם הסטודיו');
-
-    await call('patch', '/settings/studio', { studioName: 'INKMIND' }).expect(
-      200,
-    );
+    // Bootstrap already collected the owner's name and phone, so steps 1 and 2 are done; the studio is named already.
     expect(
       (await call('get', '/onboarding/gaps').expect(200)).body.map(
         (g: { step: number }) => g.step,
       ),
     ).toEqual([3, 4]);
+    const early = await call('post', '/onboarding/complete').expect(409);
+    expect(early.body).toMatchObject({ code: 'onboarding_incomplete' });
+    expect(early.body.detail).toContain('תיק עבודות');
     await call('patch', `/staff/${owner.staff.id}`, {
       portfolioUrl: 'instagram.com/inkmind',
       workHours: [{ dayOfWeek: 1, startTime: '10:00', endTime: '18:00' }],

@@ -31,7 +31,7 @@ No import breaks the order once the moves below are done.
 
 ## Behavior changes
 
-BC-005, BC-006, BC-017, BC-018, BC-019, BC-065, BC-079
+BC-005, BC-006, BC-017, BC-018, BC-019, BC-065, BC-079, BC-080
 
 ## Done, and what differs from the plan above
 
@@ -65,3 +65,4 @@ BC-005, BC-006, BC-017, BC-018, BC-019, BC-065, BC-079
 - `GoogleSignInService` runs start, callback and exchange; `google-signin.rules.ts` holds the decision (who a verified Google identity signs in as) as a pure function. Google calls go through `GoogleCalendarApi.signInUrl` and `exchangeSignInCode` (one OAuth client, its own callback `GOOGLE_AUTH_REDIRECT_URI`).
 - Writes to `staff` go through `StaffService.linkGoogleAccount`, `unlinkGoogleAccount` and `createOwner`; the calendar through `GoogleCredentialsService.save`; the first sync runs in `flows/google-sync` on `staff.google-calendar-connected`.
 - Owns `auth_handoffs` (hashed one-time codes, 60 s, PKCE challenge). The page that approves an AI app still signs in with the mailed code.
+- A calendar granted before comes back without a refresh token: the callback asks Google once more with the consent screen (state marked `consent`, never a third time) before issuing the code (BC-080).

@@ -22,12 +22,9 @@ export class OnboardingService {
   ) {}
 
   async gaps(user: AuthUser): Promise<OnboardingGapDto[]> {
-    const [settings, member] = await Promise.all([
-      this.settings.get(),
-      this.staff.get(user.id),
-    ]);
+    const member = await this.staff.get(user.id);
     return findOnboardingGaps({
-      studioName: settings.studioName,
+      name: member.name,
       phone: member.phone,
       portfolioUrl: member.portfolioUrl,
       workWindowCount: member.workHours.length,

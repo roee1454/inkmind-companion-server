@@ -33,7 +33,7 @@ describe('Settings (e2e)', () => {
   describe('the singleton', () => {
     it('is created with neutral defaults on first read', async () => {
       expect((await get('studio').expect(200)).body).toEqual({
-        studioName: '',
+        studioName: 'INKMIND Tattoos',
         timezone: 'Asia/Jerusalem',
         currency: 'ILS',
         logoUrl: null,

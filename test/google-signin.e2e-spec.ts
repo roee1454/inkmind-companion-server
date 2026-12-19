@@ -18,6 +18,7 @@ const person = (over: Partial<Identity> = {}): Identity => ({
   emailVerified: true,
   picture: null,
   calendar: null,
+  calendarGranted: over.calendar != null,
   ...over,
 });
 
@@ -244,6 +245,84 @@ describe('Sign-in with Google (e2e)', () => {
       where: { staffId: owner.staff.id },
     });
     expect(kept.refreshToken).toBe(saved.refreshToken);
+  });
+
+  it('asks once more with the consent screen when the calendar was granted before and came back without a refresh token', async () => {
+    const owner = await bootstrapOwner(t);
+    const { verifier, challenge } = pkce();
+    const start = await t
+      .http()
+      .post('/v1/auth/google/start')
+      .send({ codeChallenge: challenge, returnTo: 'web' })
+      .expect(200);
+    const firstState = new URL(start.body.url as string).searchParams.get(
+      'state',
+    );
+    t.google.identities.set('g-again-1', person({ calendarGranted: true }));
+    const first = await t
+      .http()
+      .get(
+        `/v1/auth/google/callback?code=g-again-1&state=${encodeURIComponent(firstState ?? '')}`,
+      )
+      .expect(302);
+    const again = new URL(first.headers.location as string);
+    expect(again.host).toBe('accounts.google.com');
+    expect(again.searchParams.get('prompt')).toBe('consent');
+    expect(again.searchParams.get('login_hint')).toBe(OWNER.email);
+
+    t.google.identities.set(
+      'g-again-2',
+      person({
+        calendar: {
+          accessToken: 'a',
+          refreshToken: 'fresh',
+          expiresAt: new Date(Date.now() + 3_600_000),
+          email: OWNER.email,
+          picture: null,
+        },
+      }),
+    );
+    const second = await t
+      .http()
+      .get(
+        `/v1/auth/google/callback?code=g-again-2&state=${encodeURIComponent(again.searchParams.get('state') ?? '')}`,
+      )
+      .expect(302);
+    const landed = new URL(second.headers.location as string);
+    expect(landed.pathname).toBe('/auth/google');
+    await exchange(landed.searchParams.get('code'), verifier).expect(200);
+    expect(
+      await t.prisma.googleCredential.count({
+        where: { staffId: owner.staff.id },
+      }),
+    ).toBe(1);
+  });
+
+  it('does not ask a third time when the second consent still brings no refresh token', async () => {
+    await bootstrapOwner(t);
+    const { verifier, challenge } = pkce();
+    const start = await t
+      .http()
+      .post('/v1/auth/google/start')
+      .send({ codeChallenge: challenge, returnTo: 'web' })
+      .expect(200);
+    let state = new URL(start.body.url as string).searchParams.get('state');
+    let landed: URL | null = null;
+    for (const code of ['g-twice-1', 'g-twice-2']) {
+      t.google.identities.set(code, person({ calendarGranted: true }));
+      const cb = await t
+        .http()
+        .get(
+          `/v1/auth/google/callback?code=${code}&state=${encodeURIComponent(state ?? '')}`,
+        )
+        .expect(302);
+      landed = new URL(cb.headers.location as string);
+      state = landed.searchParams.get('state');
+    }
+    expect(landed?.pathname).toBe('/auth/google');
+    await exchange(landed?.searchParams.get('code') ?? null, verifier).expect(
+      200,
+    );
   });
 
   it('signs in without a calendar when the box was unticked', async () => {

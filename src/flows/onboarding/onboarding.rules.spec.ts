@@ -8,7 +8,7 @@ import {
 
 describe('findOnboardingGaps', () => {
   const done = {
-    studioName: 'INKMIND',
+    name: 'דנה כהן',
     phone: '0501234567',
     portfolioUrl: 'https://instagram.com/x',
     workWindowCount: 3,
@@ -20,7 +20,7 @@ describe('findOnboardingGaps', () => {
 
   it('reports each gap with its wizard step, in order', () => {
     const gaps = findOnboardingGaps({
-      studioName: '  ',
+      name: '  ',
       phone: null,
       portfolioUrl: '',
       workWindowCount: 0,
