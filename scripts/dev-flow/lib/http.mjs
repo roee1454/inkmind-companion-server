@@ -1,15 +1,60 @@
 // The HTTP client every scenario uses. Each call is appended to http.log as a request IntelliJ's HTTP
 // Client can replay, so a failing run can be re-entered by hand (`### scenario / step` headings).
 import assert from 'node:assert/strict';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { dirname } from 'node:path';
+import pg from 'pg';
+import { dbUrl } from './env.mjs';
 import { users } from '../fixtures.mjs';
 
 const TOKEN_TTL_MS = 10 * 60 * 1000; // access tokens live 15 minutes
 const varOf = (role) => (role === 'owner' ? 'token' : `token_${role}`);
 const strip = (s) => String(s).replace(/\u001b\[[0-9;]*m/g, '');
 
-export function createHttp({ base, logFile, mailDir }) {
+const b64url = (x) => Buffer.from(x).toString('base64url');
+
+/**
+ * What a completed sign-in leaves behind, made straight in the database: sign-in is by Google (and passkeys), which the
+ * harness cannot run, so it writes the member's row (the owner's, when the studio is empty: the same row the first
+ * Google sign-in with OWNER_EMAIL makes) and a session as the server would issue it (an access JWT under JWT_SECRET,
+ * and a refresh token stored by its hash).
+ */
+async function mintSession(db, role) {
+  const user = users[role];
+  assert.ok(user, `no fixture user "${role}"`);
+  const secret = process.env.JWT_SECRET;
+  assert.ok(secret, 'JWT_SECRET is not set (the harness reads it from .env, like the server)');
+  const client = new pg.Client({ connectionString: dbUrl(db) });
+  await client.connect();
+  try {
+    let { rows } = await client.query('SELECT id, name, email, phone, role FROM staff WHERE email = $1', [user.email]);
+    if (!rows[0]) {
+      assert.equal(role, 'owner', `${role} is not on the team yet: join through the invite first`);
+      const id = randomUUID();
+      await client.query(
+        "INSERT INTO staff (id, email, \"emailVerified\", role, name, phone, active, \"updatedAt\") VALUES ($1, $2, true, 'owner', $3, $4, true, now())",
+        [id, user.email, user.name, user.phone],
+      );
+      rows = (await client.query('SELECT id, name, email, phone, role FROM staff WHERE id = $1', [id])).rows;
+    }
+    const staff = rows[0];
+    const now = Math.floor(Date.now() / 1000);
+    const head = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+    const body = b64url(JSON.stringify({ sub: staff.id, iat: now, exp: now + 15 * 60 }));
+    const accessToken = `${head}.${body}.${createHmac('sha256', secret).update(`${head}.${body}`).digest('base64url')}`;
+    const refreshToken = randomBytes(32).toString('base64url');
+    await client.query(
+      "INSERT INTO refresh_tokens (id, \"staffId\", \"familyId\", \"tokenHash\", \"expiresAt\") VALUES ($1, $2, $3, $4, now() + interval '30 days')",
+      [randomUUID(), staff.id, randomUUID(), createHash('sha256').update(refreshToken).digest('hex')],
+    );
+    return { accessToken, refreshToken, expiresIn: 900, staff: { ...staff, isAdmin: staff.role !== 'staff' } };
+  } finally {
+    await client.end();
+  }
+}
+
+export function createHttp({ base, logFile, db }) {
   mkdirSync(dirname(logFile), { recursive: true });
   writeFileSync(logFile, `### dev-flow run ${new Date().toISOString()}\n# host: ${base}\n\n`);
   const tokens = new Map(); // role -> { token, at }
@@ -23,26 +68,11 @@ export function createHttp({ base, logFile, mailDir }) {
       tokens.set(role, { token, at: Date.now() });
     },
 
-    /** The 6-digit code in the newest mail the server wrote to `email` (the server runs with MAIL_OUTBOX_DIR). */
-    mailedCode(email) {
-      const files = existsSync(mailDir) ? readdirSync(mailDir).sort().reverse() : [];
-      for (const f of files) {
-        const mail = JSON.parse(readFileSync(join(mailDir, f), 'utf8'));
-        if (mail.to.includes(email)) return /\b(\d{6})\b/.exec(mail.text ?? '')?.[1] ?? assert.fail(`no code in the mail to ${email}`);
-      }
-      return assert.fail(`no mail was sent to ${email}`);
-    },
-
-    /** Signs a fixture user in the way the app does: asks for a code, reads it from the mail, verifies it. */
+    /** Signs a fixture user in (see `mintSession`) and remembers the access token. */
     async signIn(role) {
-      const user = users[role];
-      assert.ok(user, `no fixture user "${role}"`);
-      const asked = await http.api('POST', '/auth/code', { as: null, body: { email: user.email } });
-      assert.equal(asked.status, 202, `code for ${role} -> ${asked.status} ${JSON.stringify(asked.body)}`);
-      const r = await http.api('POST', '/auth/code/verify', { as: null, body: { email: user.email, code: http.mailedCode(user.email) } });
-      assert.equal(r.status, 200, `sign in as ${role} -> ${r.status} ${JSON.stringify(r.body)}`);
-      http.setToken(role, r.body.accessToken);
-      return r.body;
+      const session = await mintSession(db, role);
+      http.setToken(role, session.accessToken);
+      return session;
     },
 
     async token(role) {
@@ -70,7 +100,7 @@ export function createHttp({ base, logFile, mailDir }) {
       if (as) lines.push(`Authorization: Bearer {{${varOf(as)}}}`);
       for (const [k, v] of Object.entries(headers)) lines.push(`${k}: ${v}`);
       if (reqBody !== undefined) lines.push('Content-Type: application/json', '', typeof reqBody === 'string' ? reqBody : '');
-      if (/\/auth\/(code\/verify|bootstrap|invite\/accept)$/.test(path) && res.ok) {
+      if (/\/auth\/invite\/accept$/.test(path) && res.ok) {
         const v = varOf(Object.keys(users).find((r) => users[r].email === body?.email) ?? 'owner');
         lines.push('', `> {% client.global.set("${v}", response.body.accessToken); %}`);
       }

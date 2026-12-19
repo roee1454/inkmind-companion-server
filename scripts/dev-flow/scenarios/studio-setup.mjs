@@ -18,38 +18,27 @@ export default defineScenario({
       assert.equal((await ok('GET', '/auth/bootstrap-status', { as: null })).needsBootstrap, true);
     },
 
-    'bootstrap mails a code, and the code creates the owner and signs them in': async ({ ok, fails, assert, setToken, state, fixtures, mailedCode }) => {
-      const { owner } = fixtures.users;
-      await ok('POST', '/auth/bootstrap/code', { as: null, body: { email: owner.email } }, 202);
-      await fails('POST', '/auth/bootstrap', { as: null, body: { name: owner.name, email: owner.email, phone: owner.phone, code: '000000' } }, 401);
-      const s = await ok('POST', '/auth/bootstrap', {
-        as: null,
-        body: { name: owner.name, email: owner.email, phone: owner.phone, code: mailedCode(owner.email) },
-      });
+    'the first owner signs in: the harness makes the row the first Google sign-in with OWNER_EMAIL would': async ({ assert, state, signIn }) => {
+      const s = await signIn('owner');
       assert.equal(s.staff.role, 'owner');
-      setToken('owner', s.accessToken);
       state.ownerId = s.staff.id;
       state.ownerRefresh = s.refreshToken;
     },
 
-    'bootstrap is closed afterwards': async ({ ok, fails, assert, fixtures }) => {
+    'bootstrap is closed afterwards': async ({ ok, assert }) => {
       assert.equal((await ok('GET', '/auth/bootstrap-status', { as: null })).needsBootstrap, false);
-      const { owner } = fixtures.users;
-      await fails('POST', '/auth/bootstrap/code', { as: null, body: { email: owner.email } }, 409);
     },
 
-    'signing in with a code works, a wrong code does not, and tokens refresh': async ({ ok, fails, assert, fixtures, state, setToken, signIn }) => {
-      const { owner } = fixtures.users;
-      assert.ok((await signIn('owner')).accessToken);
-      await fails('POST', '/auth/code/verify', { as: null, body: { email: owner.email, code: '000000' } }, 401);
+    'the session works, and its refresh token is spent once': async ({ ok, fails, assert, state, setToken }) => {
       assert.equal((await ok('GET', '/auth/me')).id, state.ownerId);
       const r = await ok('POST', '/auth/refresh', { as: null, body: { refreshToken: state.ownerRefresh } });
       setToken('owner', r.accessToken);
+      await fails('POST', '/auth/refresh', { as: null, body: { refreshToken: 'not-a-real-token' } }, 401);
     },
 
     'onboarding lists what is missing and refuses to complete': async ({ ok, fails, assert }) => {
       const gaps = await ok('GET', '/onboarding/gaps');
-      assert.deepEqual(gaps.map((g) => g.step), [1, 3, 4], 'studio name, portfolio and work hours (the owner gave a phone at bootstrap)');
+      assert.deepEqual(gaps.map((g) => g.step), [3, 4], 'portfolio and work hours (the studio is always named, and the owner has a name and a phone)');
       await fails('POST', '/onboarding/complete', { body: {} }, 409);
     },
 

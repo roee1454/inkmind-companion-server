@@ -12,7 +12,7 @@ Sign-in by a 6-digit code mailed to the member was switched off on 2026-12-19 (B
 | Error codes (`code_invalid`, `code_rate_limited`, ...) | `src/platform/common/errors/error-catalogue.ts` | kept |
 | Table `login_codes` | `prisma/schema/identity.prisma` | kept, empty from now on |
 
-Removed: the four routes (`POST /auth/code`, `/auth/code/verify`, `/auth/bootstrap/code`, `/auth/bootstrap`), the `AuthService` methods behind them, the e2e file `test/auth-code.e2e-spec.ts` and the e2e helpers that read a code from the mail (`mailedCode`, `signInWithCode`). `canSignIn` moved to `src/domain/auth/can-sign-in.rules.ts` because passkeys and Google use it too. The page that connects an AI app signs in with Google now, not with a code.
+Removed: the four routes (`POST /auth/code`, `/auth/code/verify`, `/auth/bootstrap/code`, `/auth/bootstrap`), the `AuthService` methods behind them, the e2e file `test/auth-code.e2e-spec.ts` and the e2e helpers that read a code from the mail (`mailedCode`, `signInWithCode`; `bootstrapOwner` now writes the owner to the database), and the dev-flow harness's code sign-in (`scripts/dev-flow/lib/http.mjs` `signIn` and `mailedCode`, the `studio-setup` bootstrap steps): `signIn` now writes a session into the flow database. `canSignIn` moved to `src/domain/auth/can-sign-in.rules.ts` because passkeys and Google use it too. The page that connects an AI app signs in with Google now, not with a code.
 
 The last commit that has everything, with its tests, is the parent of the commit that removed it: `git log --diff-filter=D -- test/auth-code.e2e-spec.ts` finds it, and `git show <that commit>^:test/auth-code.e2e-spec.ts` prints the e2e test.
 
@@ -178,13 +178,14 @@ The last commit that has everything, with its tests, is the parent of the commit
 
 ## App steps (repository `inkmind-companion`)
 
-The app side was removed in the matching pull request. To bring it back, take the removed files and lines from that pull request's diff:
+The app side was removed in the matching pull request (repository `inkmind-companion`, branch `claude/project-thread-mxqmr8`). To bring it back, take the removed files and lines from that pull request's diff:
 
 - `lib/features/auth/screens/login_screen.dart`: the "כניסה עם קוד במייל" link and the email and code forms.
 - `lib/features/auth/screens/setup_screen.dart` and `state/setup_form.dart`: the details-and-code form of the first owner.
 - `lib/features/auth/state/login_form.dart`: `requestCode` and `verify`.
-- `lib/features/auth/widgets/resend_code_button.dart`, `AppCodeField` use, `FieldRules.code`.
+- `lib/features/auth/widgets/resend_code_button.dart` (deleted). `AppCodeField` (design system) and `FieldRules.code` are still in the app, unused.
 - `lib/core/auth/auth_repository.dart` (`requestCode`, `verifyCode`), `lib/features/auth/data/account_repository.dart` (`requestBootstrapCode`, `bootstrap`), `SessionController.signInWithCode`.
+- `assets/mock/auth/routes.json` (the four routes), `code_requested.json`, `errors/already_bootstrapped.json` and the `auth.verifyCode` / `auth.bootstrap` handlers of the mock server.
 - `packages/inkmind_api`: regenerate from `openapi.json` after step 3.
 
 ## Before turning it back on

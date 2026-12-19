@@ -117,7 +117,7 @@ try {
   await server.start();
   writeHttpEnv(join(runDir, 'http-client.env.json'), server.base);
 
-  const http = createHttp({ base: server.base, logFile: httpLog, mailDir });
+  const http = createHttp({ base: server.base, logFile: httpLog, db });
   const ctx = {
     ...http,
     ...helpers(http),
@@ -194,7 +194,7 @@ try {
   if (keep) {
     console.log(`${failed ? 'FAILED' : 'Done'}: ${passed} passed, ${failed} failed. Left running${paused ? ` (paused before "${stopAt}")` : ''}:`);
     console.log(`  API       ${server.base}   (Swagger: http://localhost:${PORT}/docs)`);
-    console.log(`  sign in   ${fixtures.users.owner.email}: ask for a code in the app, then read it with  cat ${mailDir}/*.json`);
+    console.log(`  sign in   there is no emailed code: sign in with Google (OWNER_EMAIL) or a passkey, or let the harness mint a session (ctx.signIn)`);
     console.log(`  requests  ${httpLog} (+ http-client.env.json beside it): open in IntelliJ and run from the step you want`);
     console.log('  WhatsApp  messages the server sends are kept by the fake in this process, so they appear nowhere else');
     console.log('  Ctrl+C to stop.');
