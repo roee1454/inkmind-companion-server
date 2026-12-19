@@ -32,6 +32,11 @@ export const botCardSchema = z.object({
     z.object({ url: z.string(), downloadUrl: z.string(), name: z.string() }),
   ),
   flagged: z.boolean().nullable(),
+  /**
+   * A health form card: what the customer answered, question and answer in the form's order, so staff read it
+   * before they approve. `alert` marks an answer that needs a look. Empty on other cards.
+   */
+  healthAnswers: z.array(z.object({ question: z.string(), answer: z.string(), alert: z.boolean() })),
 });
 export type BotCardDto = z.infer<typeof botCardSchema>;
 

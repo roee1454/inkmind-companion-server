@@ -10,6 +10,7 @@ import type { EngineStep } from '../booking-engine.rules.js';
 import { BookingEngineService } from '../booking-engine.service.js';
 import { CustomerTeller } from '../reply/teller.service.js';
 import { requestFacts } from '../turn/request.rules.js';
+import { buildQuestionAnswerList } from '../../health-declaration/health-answers.rules.js';
 import { type CardAction, CARD_ACTIONS, type CardKind, rejectionText } from './cards.rules.js';
 import type { BotCardDto, BotCardsDtoShape } from './cards.dto.js';
 
@@ -53,7 +54,7 @@ export class BotCardsService {
         orderBy: { updatedAt: 'asc' },
       }),
     ]);
-    const cards: Omit<BotCardDto, 'conversationId' | 'referenceImages'>[] = [
+    const cards: Omit<BotCardDto, 'conversationId' | 'referenceImages' | 'healthAnswers'>[] = [
       ...requests.map((r) => {
         const kind: CardKind = r.state === 'awaiting_estimate' ? 'estimate' : 'approval';
         return {
@@ -126,12 +127,19 @@ export class BotCardsService {
       where: { customerId: { in: [...new Set(cards.map((c) => c.customerId))] } },
       select: { id: true, customerId: true },
     });
+    const answersOf = new Map(
+      forms.map((f) => [
+        f.id,
+        buildQuestionAnswerList({ answers: f.answers as Record<string, unknown> | null }).map((q) => ({ question: q.question, answer: q.answer, alert: q.isAlert === true })),
+      ]),
+    );
     const conversationOf = new Map(conversations.map((c) => [c.customerId, c.id]));
     return {
       cards: await Promise.all(
         cards.map(async (c) => ({
           ...c,
           conversationId: conversationOf.get(c.customerId) ?? null,
+          healthAnswers: c.kind === 'health_form' ? (answersOf.get(c.entityId) ?? []) : [],
           receiptUrl: await this.receiptLink(c.receiptUrl),
           referenceImages: await this.referenceImages(c.details?.references ?? []),
         })),
