@@ -1,4 +1,5 @@
 import { AppointmentAvailabilityService } from '../src/domain/appointments/availability/availability.service.js';
+import { BookingEngineService } from '../src/flows/booking-engine/booking-engine.service.js';
 import { OutboxService } from '../src/platform/outbox/outbox.service.js';
 import { signOAuthState } from '../src/integrations/google-calendar/google-oauth-state.js';
 import { GoogleOutboxWorker } from '../src/flows/google-sync/google-outbox.worker.js';
@@ -315,6 +316,32 @@ describe('Google Calendar (e2e)', () => {
       await push(a.id).expect(200);
       expect(t.google.events.size).toBe(1);
       expect((await reload(a.id)).googleSyncStatus).toBe('synced');
+    });
+
+    it('follows what the booking engine does: a studio cancel by the engine removes the event', async () => {
+      await connected();
+      const a = await booked({ depositAmount: 0 });
+      await push(a.id).expect(200);
+      expect(t.google.events.size).toBe(1);
+      await t.app
+        .get(BookingEngineService)
+        .run((tx, steps) =>
+          t.app
+            .get(BookingEngineService)
+            .appointment(tx, steps, a.id, 'studio_cancelled', 'staff'),
+        );
+      expect(t.google.events.size).toBe(0);
+      expect((await reload(a.id)).googleEventId).toBeNull();
+    });
+
+    it('does not make a second event when Google only fails to patch the first', async () => {
+      await connected();
+      const a = await booked({ depositAmount: 0 });
+      await push(a.id);
+      t.google.fail.patch = new Error('quota');
+      await push(a.id);
+      expect(t.google.events.size).toBe(1);
+      expect((await reload(a.id)).googleSyncStatus).toBe('push_failed');
     });
 
     it('marks push_failed and tells staff when the artist never connected, or Google fails; retry succeeds later', async () => {

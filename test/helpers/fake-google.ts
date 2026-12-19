@@ -96,7 +96,8 @@ export class FakeGoogleCalendarApi {
     input: CalendarEventInput,
   ) => {
     if (this.fail.patch) throw this.fail.patch;
-    if (!this.events.has(eventId)) throw new Error('not found');
+    if (!this.events.has(eventId))
+      throw Object.assign(new Error('not found'), { code: 404 });
     this.events.set(eventId, { accessToken, calendarId, input });
   };
 
