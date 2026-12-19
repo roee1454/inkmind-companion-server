@@ -548,7 +548,7 @@ describe('Projects (e2e)', () => {
           conversationId: conversation.id,
           projectId: project.id,
           kind: 'session',
-          details: { description: 'ורד', references: ['messages/w/rose.jpg', `message:${late.id}`] },
+          details: { description: 'ורד', references: ['messages/w/rose.jpg', 'messages/w/bit.jpg', `message:${late.id}`] },
         },
       });
       await t.prisma.payment.create({

@@ -325,6 +325,8 @@ export class BookingEngineService {
     const ids = receipts.flatMap((u) => RECEIPT_MESSAGE.exec(u)?.slice(1, 2) ?? []);
     const messages = await tx.message.findMany({ where: { id: { in: ids } }, select: { id: true, mediaKey: true } });
     await this.requests.addReferences(tx, request.id, messages.map((m) => m.mediaKey ?? m.id));
+    // Not a payment after all: the file is an inspiration picture now, not a receipt.
+    await tx.message.updateMany({ where: { id: { in: messages.map((m) => m.id) } }, data: { mediaCategory: 'inspiration' } });
   }
 
   /** An approved request becomes a held appointment, with the health form and the deposit it needs. */

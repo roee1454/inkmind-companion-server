@@ -64,7 +64,7 @@ export class TurnReads {
   async looseImages(tx: Tx, customerId: string, conversationId: string, now: Date, skip: string[]): Promise<string[]> {
     const since = new Date(now.getTime() - LOOSE_IMAGE_HOURS * 3_600_000);
     const [images, requests] = await Promise.all([
-      tx.message.findMany({ where: { conversationId, direction: 'inbound', type: 'image', createdAt: { gte: since }, id: { notIn: skip } }, orderBy: { createdAt: 'asc' }, select: { id: true, mediaKey: true } }),
+      tx.message.findMany({ where: { conversationId, direction: 'inbound', type: 'image', createdAt: { gte: since }, id: { notIn: skip }, OR: [{ mediaCategory: null }, { mediaCategory: { not: 'verification' } }] }, orderBy: { createdAt: 'asc' }, select: { id: true, mediaKey: true } }),
       tx.bookingRequest.findMany({ where: { customerId }, select: { details: true } }),
     ]);
     const held = new Set(requests.flatMap((r) => bookingRequestDetailsSchema.parse(r.details ?? {}).references));

@@ -207,7 +207,8 @@ export class TurnService {
       const requestId = await this.execute(tx, steps, decision, ctx, preSlot);
       // B-73: photos in the message that opens the request are its references too.
       const referenced = requestId ?? openRequest?.id;
-      if (decision.do === 'start_request' && requestId) {
+      // Pictures sent before the request existed are its inspiration, whichever way it opened (new, resumed, next session).
+      if (decision.do !== 'proof' && requestId) {
         const earlier = await this.reads.looseImages(tx, conversation.customerId, input.conversationId, now, mediaIds);
         if (earlier.length) await this.requests.addReferences(tx, requestId, earlier);
       }
@@ -414,6 +415,20 @@ export class TurnService {
     if ((await tx.payment.count({ where: { depositId: deposit.id, status: 'pending_verification' } })) > 0) return;
     const { projectId } = await tx.appointment.findUniqueOrThrow({ where: { id: deposit.appointmentId }, select: { projectId: true } });
     await this.ledger.recordProof(tx, { projectId, appointmentId: deposit.appointmentId, depositId: deposit.id, amount: deposit.amount, receiptUrl: mediaIds[0] ? `/v1/messages/${mediaIds[0]}/media` : null, now });
+    await this.fileAsReceipts(tx, deposit.appointmentId, mediaIds);
+  }
+
+  /**
+   * The webhook labels every picture an inspiration image before the engine knows what it is. A file taken as a payment
+   * proof is a receipt: it is labelled so, and leaves the appointment's inspiration pictures.
+   */
+  private async fileAsReceipts(tx: Tx, appointmentId: string, mediaIds: string[]): Promise<void> {
+    if (!mediaIds.length) return;
+    await tx.message.updateMany({ where: { id: { in: mediaIds } }, data: { mediaCategory: 'verification' } });
+    const row = await tx.appointment.findUniqueOrThrow({ where: { id: appointmentId }, select: { referenceImages: true } });
+    const current = Array.isArray(row.referenceImages) ? row.referenceImages.filter((x): x is string => typeof x === 'string') : [];
+    const paths = new Set(mediaIds.map((id) => `/v1/messages/${id}/media`));
+    if (current.some((u) => paths.has(u))) await tx.appointment.update({ where: { id: appointmentId }, data: { referenceImages: current.filter((u) => !paths.has(u)) } });
   }
 
   /** The kind, then an artist the customer already named (R12 is not asked again). */
