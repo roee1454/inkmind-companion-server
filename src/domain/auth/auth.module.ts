@@ -14,9 +14,12 @@ import { OAuthService } from './oauth/oauth.service.js';
 import { AuthService } from './auth.service.js';
 import { LoginCodeService } from './login-code/login-code.service.js';
 import { StaffModule } from '../staff/staff.module.js';
+import { GoogleCalendarApiModule } from '../../integrations/google-calendar/google-calendar-api.module.js';
 import { PasskeysController } from './passkeys/passkeys.controller.js';
 import { PasskeysService } from './passkeys/passkeys.service.js';
 import { WebSessionDelivery } from './web-session.service.js';
+import { GoogleSignInController } from './google-signin/google-signin.controller.js';
+import { GoogleSignInService } from './google-signin/google-signin.service.js';
 import { TokenService, ACCESS_TOKEN_TTL_SECONDS } from './token.service.js';
 import { throttleTracker } from './throttle.rules.js';
 
@@ -29,6 +32,7 @@ import { throttleTracker } from './throttle.rules.js';
 @Module({
   imports: [
     StaffModule,
+    GoogleCalendarApiModule,
     JwtModule.registerAsync({
       global: true,
       inject: [ConfigService],
@@ -54,6 +58,7 @@ import { throttleTracker } from './throttle.rules.js';
     AccessTokensController,
     OAuthController,
     PasskeysController,
+    GoogleSignInController,
   ],
   providers: [
     AuthService,
@@ -62,6 +67,7 @@ import { throttleTracker } from './throttle.rules.js';
     AccessTokensService,
     OAuthService,
     PasskeysService,
+    GoogleSignInService,
     WebSessionDelivery,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },

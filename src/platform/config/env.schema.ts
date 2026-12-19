@@ -101,9 +101,9 @@ export const envSchema = z
     /** The customer bot. Without a key an AI turn fails and staff is told. */
     ANTHROPIC_API_KEY: z.string().optional(),
     /** The costs page's Claude figures (BC-074): an Admin key (`sk-ant-admin01-...`) of the Anthropic Console organization.
-   *  Without it the page says Claude is not connected. */
-  ANTHROPIC_ADMIN_KEY: z.string().optional(),
-  /** Voice-note transcription (Groq Whisper). Without it voice notes keep an empty body. */
+     *  Without it the page says Claude is not connected. */
+    ANTHROPIC_ADMIN_KEY: z.string().optional(),
+    /** Voice-note transcription (Groq Whisper). Without it voice notes keep an empty body. */
     GROQ_API_KEY: z.string().optional(),
 
     /** Shared secret of the Google Form webhook (health declarations). Required in production. */
@@ -114,6 +114,11 @@ export const envSchema = z
     GOOGLE_OAUTH_CLIENT_SECRET: z.string().optional(),
     /** The API's own callback, `https://<api>/v1/google-calendar/oauth/callback`, registered in Google Cloud Console. */
     GOOGLE_OAUTH_REDIRECT_URI: z.url().optional(),
+    /** Sign-in with Google: the API's own callback, `https://<api>/v1/auth/google/callback`, registered on the same
+     *  OAuth client. Without it the Google sign-in routes answer 503. */
+    GOOGLE_AUTH_REDIRECT_URI: z.url().optional(),
+    /** The address whose first Google sign-in creates the studio's owner, read only while no staff exists. */
+    OWNER_EMAIL: z.string().trim().toLowerCase().pipe(z.email()).optional(),
 
     SMTP_HOST: z.string().optional(),
     SMTP_PORT: z.coerce.number().int().positive().default(587),

@@ -11,6 +11,25 @@ export const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/userinfo.profile',
 ];
 
+/** Sign-in asks for the person's identity and the calendar in one consent screen. */
+export const GOOGLE_SIGN_IN_SCOPES = [
+  'openid',
+  'email',
+  'profile',
+  'https://www.googleapis.com/auth/calendar.events',
+];
+
+/** What a sign-in brings back: the verified identity and, when the calendar box was left ticked, its tokens. */
+export interface GoogleSignInResult {
+  sub: string;
+  email: string;
+  emailVerified: boolean;
+  nonce: string | null;
+  picture: string | null;
+  /** Null when the person unticked the calendar, or Google sent no refresh token (it does only on a first consent). */
+  calendar: GoogleTokens | null;
+}
+
 export interface GoogleTokens {
   accessToken: string;
   refreshToken: string;
@@ -86,6 +105,70 @@ export class GoogleCalendarApi {
       expiresAt: new Date(tokens.expiry_date ?? Date.now() + 3_600_000),
       email: data.email ?? '',
       picture: data.picture ?? null,
+    };
+  }
+
+  /** True when the sign-in callback is configured as well as the client. */
+  isSignInConfigured(): boolean {
+    return Boolean(
+      this.config.get('GOOGLE_OAUTH_CLIENT_ID', { infer: true }) &&
+      this.config.get('GOOGLE_OAUTH_CLIENT_SECRET', { infer: true }) &&
+      this.config.get('GOOGLE_AUTH_REDIRECT_URI', { infer: true }),
+    );
+  }
+
+  private signInClient(): OAuth2Client {
+    return new OAuth2Client(
+      this.config.get('GOOGLE_OAUTH_CLIENT_ID', { infer: true }),
+      this.config.get('GOOGLE_OAUTH_CLIENT_SECRET', { infer: true }),
+      this.config.get('GOOGLE_AUTH_REDIRECT_URI', { infer: true }),
+    );
+  }
+
+  /** `select_account` lets a person with several Google accounts pick; consent is shown only when Google needs it. */
+  signInUrl(state: string, nonce: string): string {
+    return this.signInClient().generateAuthUrl({
+      access_type: 'offline',
+      include_granted_scopes: true,
+      prompt: 'select_account',
+      scope: GOOGLE_SIGN_IN_SCOPES,
+      state,
+      nonce,
+    });
+  }
+
+  /** Trades the callback's code and verifies the ID token (signature, audience, issuer, expiry) with Google's keys. */
+  async exchangeSignInCode(code: string): Promise<GoogleSignInResult> {
+    const client = this.signInClient();
+    const { tokens } = await client.getToken(code);
+    if (!tokens.id_token) throw new Error('Google returned no ID token');
+    const ticket = await client.verifyIdToken({
+      idToken: tokens.id_token,
+      audience: this.config.get('GOOGLE_OAUTH_CLIENT_ID', { infer: true }),
+    });
+    const payload = ticket.getPayload();
+    if (!payload?.sub || !payload.email)
+      throw new Error('Google ID token has no subject or email');
+    const granted = (tokens.scope ?? '').split(' ');
+    const calendar =
+      granted.includes(GOOGLE_SCOPES[0]!) &&
+      tokens.access_token &&
+      tokens.refresh_token
+        ? {
+            accessToken: tokens.access_token,
+            refreshToken: tokens.refresh_token,
+            expiresAt: new Date(tokens.expiry_date ?? Date.now() + 3_600_000),
+            email: payload.email,
+            picture: payload.picture ?? null,
+          }
+        : null;
+    return {
+      sub: payload.sub,
+      email: payload.email.toLowerCase(),
+      emailVerified: payload.email_verified === true,
+      nonce: payload.nonce ?? null,
+      picture: payload.picture ?? null,
+      calendar,
     };
   }
 

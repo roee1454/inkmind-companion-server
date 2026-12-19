@@ -27,4 +27,22 @@ export class AppLinksService {
       : `status=error&error=${encodeURIComponent(result.error)}`;
     return `${this.base}/settings/google-calendar?${query}`;
   }
+
+  /**
+   * Where a Google sign-in lands, with the one-time code or the reason it was refused: the web app's `/auth/google`
+   * page, or for the phone apps the `inkmind-auth` scheme, which the system browser sheet that opened the consent
+   * page catches and closes on (an https link is not handed to an app at the end of a redirect chain).
+   */
+  googleSignInResult(
+    to: 'web' | 'app',
+    result: { code: string } | { error: string },
+  ): string {
+    const query =
+      'code' in result
+        ? `code=${encodeURIComponent(result.code)}`
+        : `error=${encodeURIComponent(result.error)}`;
+    return to === 'app'
+      ? `inkmind-auth://google?${query}`
+      : `${this.base}/auth/google?${query}`;
+  }
 }

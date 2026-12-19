@@ -31,6 +31,8 @@ export const staffSchema = z.object({
   /** True while an invite was sent and not yet accepted. */
   invitePending: z.boolean(),
   inviteExpiresAt: z.iso.datetime().nullable(),
+  /** True once the member signed in with Google; their account is then pinned (an admin can release it). */
+  googleLinked: z.boolean(),
   createdAt: z.iso.datetime(),
 });
 

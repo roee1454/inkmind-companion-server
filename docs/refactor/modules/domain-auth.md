@@ -2,7 +2,7 @@
 
 > Login, refresh, invite acceptance and password reset. The guards stay in `platform`.
 
-**Owns:** `RefreshToken`, `LoginCode`  
+**Owns:** `RefreshToken`, `LoginCode`, `AuthHandoff`  
 **Built from:** `modules/auth`
 
 ## Today
@@ -31,7 +31,7 @@ No import breaks the order once the moves below are done.
 
 ## Behavior changes
 
-BC-005, BC-006, BC-017, BC-018, BC-019, BC-065
+BC-005, BC-006, BC-017, BC-018, BC-019, BC-065, BC-079
 
 ## Done, and what differs from the plan above
 
@@ -60,3 +60,8 @@ BC-005, BC-006, BC-017, BC-018, BC-019, BC-065
 - `OAuthController` serves the discovery documents (host root), registration, the authorize page, approve and token. `OAuthService` owns `oauth_clients` and `oauth_codes` (hashed, single-use, 60 s) and mints the access token through `AccessTokensService.create`; `oauth.rules.ts` holds the redirect-address rule, `authorize-page.rules.ts` the page.
 - Needs `MCP_ENABLED` and `PUBLIC_API_URL`; otherwise 404. The sign-in on the page reuses the mailed code (`/auth/code`, `/auth/code/verify`); only admins can approve.
 
+### Sign-in with Google (`google-signin/`, BC-079)
+
+- `GoogleSignInService` runs start, callback and exchange; `google-signin.rules.ts` holds the decision (who a verified Google identity signs in as) as a pure function. Google calls go through `GoogleCalendarApi.signInUrl` and `exchangeSignInCode` (one OAuth client, its own callback `GOOGLE_AUTH_REDIRECT_URI`).
+- Writes to `staff` go through `StaffService.linkGoogleAccount`, `unlinkGoogleAccount` and `createOwner`; the calendar through `GoogleCredentialsService.save`; the first sync runs in `flows/google-sync` on `staff.google-calendar-connected`.
+- Owns `auth_handoffs` (hashed one-time codes, 60 s, PKCE challenge). The page that approves an AI app still signs in with the mailed code.

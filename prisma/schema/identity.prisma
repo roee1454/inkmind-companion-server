@@ -37,6 +37,9 @@ model Staff {
   inviteTokenHash      String?   @unique
   inviteTokenExpiresAt DateTime? @db.Timestamptz
   inviteAcceptedAt     DateTime? @db.Timestamptz
+  /// The Google account's stable id (`sub`), pinned at the member's first Google sign-in; later sign-ins match on it,
+  /// not on the address, which Google lets a person change.
+  googleSub            String?   @unique
   createdAt            DateTime  @default(now()) @db.Timestamptz
   updatedAt            DateTime  @updatedAt @db.Timestamptz
 
@@ -44,6 +47,7 @@ model Staff {
   accessTokens          AccessToken[]
   oauthCodes            OAuthCode[]
   passkeys              PasskeyCredential[]
+  authHandoffs          AuthHandoff[]
   googleCredential      GoogleCredential?
   deviceTokens          DeviceToken[]
   assignedConversations Conversation[]
@@ -112,6 +116,24 @@ model LoginCode {
 
   @@index([email, purpose, createdAt])
   @@map("login_codes")
+}
+
+/// The one-time code a Google sign-in hands back to the app after the consent screen. The app trades it for a session
+/// with the PKCE verifier only it holds, so a code caught on the way (a link, a log) is worthless. 60 seconds, single
+/// use, only its hash stored.
+model AuthHandoff {
+  id            String    @id @default(cuid(2))
+  codeHash      String    @unique
+  staffId       String
+  codeChallenge String
+  expiresAt     DateTime  @db.Timestamptz
+  consumedAt    DateTime? @db.Timestamptz
+  createdAt     DateTime  @default(now()) @db.Timestamptz
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@map("auth_handoffs")
 }
 
 /// A passkey (WebAuthn credential) a member registered on one device. Only the public key is stored. Revoked, never deleted,
