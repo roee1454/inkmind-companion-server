@@ -81,6 +81,14 @@ export const ERRORS = {
     message: 'בקשת החיבור אינה תקינה. נסו להתחבר שוב מהעוזר.',
   },
   mcp_disabled: { status: 503, message: 'שרת ה-MCP כבוי בסביבה זו.' },
+  google_handoff_invalid: {
+    status: 401,
+    message: 'הכניסה עם Google פגה או אינה תקינה. נסו להתחבר שוב.',
+  },
+  google_signin_not_configured: {
+    status: 503,
+    message: 'הכניסה עם Google עדיין לא הוגדרה בשרת.',
+  },
   google_not_configured: {
     status: 503,
     message: 'חיבור יומן גוגל עדיין לא הוגדר בשרת.',

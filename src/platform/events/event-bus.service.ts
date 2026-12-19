@@ -7,6 +7,8 @@ import { Injectable, Logger } from '@nestjs/common';
  */
 export interface AppEvents {
   'staff.deactivated': { staffId: string };
+  /** A Google sign-in brought calendar access for the member (the calendar's own connect flow syncs by itself). */
+  'staff.google-calendar-connected': { staffId: string };
   'appointment.changed': { appointmentId: string };
   /** The bot may answer again (staff handed the conversation back, a pause ended): it answers what the customer left unanswered. */
   'bot.turn-requested': {

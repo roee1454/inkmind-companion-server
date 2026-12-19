@@ -1,6 +1,7 @@
 import type {
   CalendarEventInput,
   GoogleEvent,
+  GoogleSignInResult,
   GoogleTokens,
 } from '../../src/integrations/google-calendar/google-calendar.api.js';
 
@@ -26,6 +27,22 @@ export class FakeGoogleCalendarApi {
   private counter = 0;
 
   isConfigured = () => this.configured;
+
+  signInConfigured = true;
+  /** What each callback code of a sign-in brings back; an unknown code fails like Google's `invalid_grant`. */
+  identities = new Map<string, Omit<GoogleSignInResult, 'nonce'>>();
+  /** The nonce of the last consent page, which Google would echo in the ID token. */
+  lastNonce: string | null = null;
+  isSignInConfigured = () => this.signInConfigured;
+  signInUrl = (state: string, nonce: string) => {
+    this.lastNonce = nonce;
+    return `https://accounts.google.com/o/oauth2/v2/auth?state=${encodeURIComponent(state)}&nonce=${nonce}`;
+  };
+  exchangeSignInCode = async (code: string): Promise<GoogleSignInResult> => {
+    const identity = this.identities.get(code);
+    if (!identity) throw new Error('invalid_grant');
+    return { ...identity, nonce: this.lastNonce };
+  };
   authUrl = (state: string) =>
     `https://accounts.google.com/o/oauth2/v2/auth?state=${encodeURIComponent(state)}`;
 
@@ -97,5 +114,8 @@ export class FakeGoogleCalendarApi {
     this.refreshes = 0;
     this.revoked = [];
     this.fail = {};
+    this.signInConfigured = true;
+    this.identities.clear();
+    this.lastNonce = null;
   }
 }

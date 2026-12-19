@@ -51,6 +51,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-076 | A WhatsApp user who hides the number behind a username (BSUID) is kept and answered; a customer who changes number stays the same customer | schema (`customers.whatsappUserId`), `CustomerIntakeService`, WhatsApp client (`recipient`) | approved |
 | BC-077 | What WhatsApp does not let us read (edits, polls, audio files, forwards) is marked and never read to the model as the customer's words | schema (`messages.platformKind`, `messages.forwarded`), webhook parser, engine inbound rules | approved |
 | BC-078 | The WhatsApp platform cases of the 2026-12-18 diagnosis: 24-hour window vs bot hours, turns cut by a restart, failed deliveries, reactions, quotes, phone-app echoes, account changes, other numbers, 3 MB batches, no double sends, Graph v25.0 | webhook, engine inbound, client, templates, body limit | approved |
+| BC-079 | Sign-in with Google beside the mailed code: the staff table decides who comes in, the Google account is pinned by its id, an empty studio takes `OWNER_EMAIL`, the calendar connects in the same consent | schema (`staff.googleSub`, table `auth_handoffs`), routes (`/v1/auth/google/*`, `DELETE /v1/staff/:id/google-link`), `StaffDto.googleLinked`, env `GOOGLE_AUTH_REDIRECT_URI` and `OWNER_EMAIL`, errors, `openapi.json` | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
 | BC-052 | Live test, several artists: another artist while confirming or waiting for staff, "the earliest you have", artist names spelled another way | new engine, booking request machine | approved |
@@ -1307,3 +1308,13 @@ From the diagnosis of 2026-12-18 (doc https://claude.ai/artifact/Gef1CKNcQqyXd9J
 - **Graph API v25.0** (v21.0 stops working on 2027-01-21).
 - Not changed: one server instance (in-memory waits and locks); the lifecycle `consultation_followup` template stays Hebrew.
 **Status:** approved; requested by the owner (2026-12-18).
+
+## BC-079: Sign-in with Google
+Spec: https://claude.ai/artifact/PYmm6h6YvgEaqyQ5cu27Vm. The mailed code stays for now; the owner decides on removing it after Google sign-in is tried.
+- `POST /v1/auth/google/start` takes a PKCE challenge and returns Google's consent page (identity and `calendar.events` together, `select_account`). The `state` is signed (key from `JWT_SECRET`), carries the challenge and a nonce, and lives 10 minutes.
+- `GET /v1/auth/google/callback` trades Google's code, verifies the ID token (signature, audience, issuer, expiry, nonce, `email_verified`) and decides (`google-signin.rules.ts`): the member pinned to that Google id; else a member with that address and no pinned id (an invite still valid is accepted, the id is pinned); else, while no staff exists, `OWNER_EMAIL` becomes the owner (bootstrap lock, empty name, no phone: the app asks both). Anyone else is refused, and nothing is created. The browser goes to the web app's `/auth/google` (or, for `returnTo: app`, to `inkmind-auth://google`, which the phone's browser sheet catches) with a one-time `code` (60 s, hashed, table `auth_handoffs`) or an `error`.
+- `POST /v1/auth/google/exchange` takes the code with the PKCE verifier and answers the usual `SessionDto` (cookie for a web client). A code caught on the way is useless without the verifier.
+- When the consent included the calendar and the member has no calendar connected, the credential is saved and the member's appointments are pushed (event `staff.google-calendar-connected`). A calendar already connected, maybe from another Google account, is kept.
+- `DELETE /v1/staff/:id/google-link` (admins) releases a pinned Google account; `StaffDto.googleLinked` shows it.
+- Needs `GOOGLE_AUTH_REDIRECT_URI` (registered on the same OAuth client) besides the client id and secret; without it `start` answers 503.
+**Status:** approved; requested by the owner (2026-12-19).

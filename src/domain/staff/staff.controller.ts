@@ -85,6 +85,19 @@ export class StaffController {
     return this.staff.update(id, dto, actor);
   }
 
+  @ApiProblems(403, 404)
+  @AdminOnly()
+  @Delete(':id/google-link')
+  @ZodResponse({
+    status: 200,
+    type: StaffDto,
+    description:
+      'Releases the Google account pinned to the member; their next Google sign-in with the same address pins a new one',
+  })
+  unlinkGoogle(@Param('id') id: string): Promise<StaffDto> {
+    return this.staff.unlinkGoogleAccount(id);
+  }
+
   @ApiProblems(404, 413, 415)
   @Put(':id/avatar')
   @ApiConsumes('multipart/form-data')

@@ -58,6 +58,7 @@ export function toStaffDto(row: StaffRow, avatarUrl: string | null): StaffDto {
       row.inviteTokenHash && !row.inviteAcceptedAt
         ? (row.inviteTokenExpiresAt?.toISOString() ?? null)
         : null,
+    googleLinked: row.googleSub !== null,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -242,12 +243,56 @@ export class StaffService {
     input: {
       name: string;
       email: string;
-      phone: string;
+      phone: string | null;
+      googleSub?: string;
     },
   ) {
     return tx.staff.create({
       data: { ...input, role: 'owner', active: true, emailVerified: true },
     });
+  }
+
+  /**
+   * Pins a member's Google account at their first Google sign-in; a pending invite counts as accepted. False when
+   * the member got another Google account in the meantime, so two sign-ins at once cannot both pin.
+   */
+  async linkGoogleAccount(
+    staffId: string,
+    googleSub: string,
+  ): Promise<boolean> {
+    const row = await this.prisma.staff.findUnique({
+      where: { id: staffId },
+      select: { inviteTokenHash: true, inviteAcceptedAt: true },
+    });
+    if (!row) return false;
+    const invitePending =
+      row.inviteTokenHash !== null && row.inviteAcceptedAt === null;
+    const linked = await this.prisma.staff.updateMany({
+      where: { id: staffId, googleSub: null },
+      data: {
+        googleSub,
+        emailVerified: true,
+        ...(invitePending && {
+          inviteAcceptedAt: new Date(),
+          inviteTokenHash: null,
+          inviteTokenExpiresAt: null,
+        }),
+      },
+    });
+    if (linked.count === 1) this.changed(staffId);
+    return linked.count === 1;
+  }
+
+  /** Admins: frees the member's pinned Google account, so the next Google sign-in with their address pins a new one. */
+  async unlinkGoogleAccount(id: string): Promise<StaffDto> {
+    const found = await this.prisma.staff.updateMany({
+      where: { id },
+      data: { googleSub: null },
+    });
+    if (found.count === 0) throw notFound();
+    const row = await this.prisma.staff.findUniqueOrThrow({ where: { id } });
+    this.changed(id);
+    return this.dto(row);
   }
 
   /** Accepts an invite. False when it was already accepted, so two concurrent accepts cannot both win. */

@@ -19,6 +19,7 @@ const OWNERS = {
   OAuthClient: 'domain/auth',
   OAuthCode: 'domain/auth',
   LoginCode: 'domain/auth',
+  AuthHandoff: 'domain/auth',
   PasskeyCredential: 'domain/auth',
   PasskeyChallenge: 'domain/auth',
   DeviceToken: 'domain/notifications',

@@ -39,6 +39,9 @@ export class GoogleSyncService implements OnModuleInit {
     this.bus.on('appointment.changed', ({ appointmentId }) =>
       this.push(appointmentId),
     );
+    this.bus.on('staff.google-calendar-connected', ({ staffId }) =>
+      this.syncAllForStaff(staffId),
+    );
   }
 
   async push(appointmentId: string): Promise<void> {
