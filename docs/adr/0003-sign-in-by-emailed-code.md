@@ -1,6 +1,6 @@
 # Staff sign in with a code sent by email, not a password
 
-Status: accepted (2026-11-28). Implemented by BC-017, BC-018 and BC-019 in [behavior-changes.md](../refactor/behavior-changes.md).
+Status: superseded in part (2026-12-19): the routes were switched off by BC-081 when Google sign-in and passkeys replaced the code; the code is kept, and [restore-email-code-sign-in.md](../runbooks/restore-email-code-sign-in.md) says how to bring it back. Accepted 2026-11-28. Implemented by BC-017, BC-018 and BC-019 in [behavior-changes.md](../refactor/behavior-changes.md).
 
 A staff member signs in by entering their email, receiving a 6-digit code and typing it into the app. The server then issues the same access token and refresh token as before. There is no password, no reset flow and no admin action that sets another member's credential.
 

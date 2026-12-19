@@ -2,7 +2,6 @@ import {
   bearer,
   bootstrapOwner,
   createTestApp,
-  mailedCode,
   OWNER,
   resetDatabase,
   type TestApp,
@@ -17,16 +16,8 @@ describe('Auth (e2e)', () => {
   beforeEach(() => resetDatabase(t));
   afterAll(() => t.close());
 
-  describe('bootstrap', () => {
-    const askCode = (email: string) =>
-      t.http().post('/v1/auth/bootstrap/code').send({ email });
-    const create = (email: string, code: string, extra: object = {}) =>
-      t
-        .http()
-        .post('/v1/auth/bootstrap')
-        .send({ ...OWNER, email, code, ...extra });
-
-    it('is needed until the first owner exists, then refuses', async () => {
+  describe('bootstrap status', () => {
+    it('is needed until the first owner exists', async () => {
       expect(
         (await t.http().get('/v1/auth/bootstrap-status').expect(200)).body,
       ).toEqual({ needsBootstrap: true });
@@ -39,70 +30,11 @@ describe('Auth (e2e)', () => {
       expect(
         (await t.http().get('/v1/auth/bootstrap-status').expect(200)).body,
       ).toEqual({ needsBootstrap: false });
-
-      expect((await askCode('other@studio.test').expect(409)).body.code).toBe(
-        'already_bootstrapped',
-      );
-      expect(
-        (await create('other@studio.test', '123456').expect(409)).body.code,
-      ).toBe('already_bootstrapped');
     });
 
-    it('needs the mailed code: no code, a wrong code and a code for another address all fail', async () => {
-      await askCode(OWNER.email).expect(202);
-      const code = mailedCode(t, OWNER.email);
-      const wrong = code === '000000' ? '111111' : '000000';
-      expect((await create(OWNER.email, wrong).expect(401)).body.code).toBe(
-        'code_invalid',
-      );
-      await askCode('else@studio.test').expect(202);
-      expect(
-        (
-          await create(OWNER.email, mailedCode(t, 'else@studio.test')).expect(
-            401,
-          )
-        ).body.code,
-      ).toBe('code_invalid');
-      expect(await t.prisma.staff.count()).toBe(0);
-      await create(OWNER.email, code).expect(201);
-    });
-
-    it('does not accept a login code as a bootstrap code', async () => {
-      await bootstrapOwner(t);
-      t.mail.clear();
-      await t
-        .http()
-        .post('/v1/auth/code')
-        .send({ email: OWNER.email })
-        .expect(202);
-      const loginCode = mailedCode(t, OWNER.email);
-      await t.prisma.staff.deleteMany();
-      expect((await create(OWNER.email, loginCode).expect(401)).body.code).toBe(
-        'code_invalid',
-      );
-    });
-
-    it('creates exactly one owner when two requests race', async () => {
-      await askCode(OWNER.email).expect(202);
-      await askCode('second@studio.test').expect(202);
-      const results = await Promise.all([
-        create(OWNER.email, mailedCode(t, OWNER.email)),
-        create('second@studio.test', mailedCode(t, 'second@studio.test')),
-      ]);
-      expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
-      expect(await t.prisma.staff.count()).toBe(1);
-    });
-
-    it('validates input with field-level errors', async () => {
-      const res = await t
-        .http()
-        .post('/v1/auth/bootstrap')
-        .send({ name: '', email: 'nope', phone: '1', code: '12' })
-        .expect(400);
-      expect(res.body.code).toBe('validation_failed');
-      expect(
-        res.body.errors.map((e: { path: string }) => e.path).sort(),
-      ).toEqual(['code', 'email', 'name', 'phone']);
+    it('has no code sign-in routes any more', async () => {
+      for (const path of ['code', 'code/verify', 'bootstrap', 'bootstrap/code'])
+        await t.http().post(`/v1/auth/${path}`).send({}).expect(404);
     });
   });
 
@@ -277,20 +209,22 @@ describe('Auth (e2e)', () => {
         c.startsWith('inkmind_rt='),
       );
     const tokenIn = (cookie: string) => cookie.split(';')[0]!;
+    /** A web sign-in: the invite link is the one public route left that signs in without Google. */
     const webLogin = async () => {
-      await bootstrapOwner(t);
-      t.mail.clear();
-      await t
+      const owner = await bootstrapOwner(t);
+      const created = await t
         .http()
-        .post('/v1/auth/code')
-        .send({ email: OWNER.email })
-        .expect(202);
+        .post('/v1/staff')
+        .set(bearer(owner))
+        .send({ name: 'Noa', email: 'noa@studio.test', role: 'staff' })
+        .expect(201);
+      const token = new URL(created.body.inviteUrl).searchParams.get('token');
       return t
         .http()
-        .post('/v1/auth/code/verify')
+        .post('/v1/auth/invite/accept')
         .set('X-Client', 'web')
-        .send({ email: OWNER.email, code: mailedCode(t, OWNER.email) })
-        .expect(200);
+        .send({ token, phone: '0509999999' })
+        .expect(201);
     };
 
     it('sets an httpOnly strict cookie on the auth routes and keeps the token out of the body', async () => {
@@ -360,18 +294,19 @@ describe('Auth (e2e)', () => {
     });
 
     it('leaves mobile clients as they were: the token is in the body and there is no cookie', async () => {
-      await bootstrapOwner(t);
-      t.mail.clear();
-      await t
+      const owner = await bootstrapOwner(t);
+      const created = await t
         .http()
-        .post('/v1/auth/code')
-        .send({ email: OWNER.email })
-        .expect(202);
+        .post('/v1/staff')
+        .set(bearer(owner))
+        .send({ name: 'Noa', email: 'noa@studio.test', role: 'staff' })
+        .expect(201);
+      const token = new URL(created.body.inviteUrl).searchParams.get('token');
       const res = await t
         .http()
-        .post('/v1/auth/code/verify')
-        .send({ email: OWNER.email, code: mailedCode(t, OWNER.email) })
-        .expect(200);
+        .post('/v1/auth/invite/accept')
+        .send({ token, phone: '0509999999' })
+        .expect(201);
       expect(res.body.refreshToken).toEqual(expect.any(String));
       expect(setCookie(res)).toBeUndefined();
     });

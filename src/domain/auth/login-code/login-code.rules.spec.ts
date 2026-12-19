@@ -1,6 +1,5 @@
 import {
   LOGIN_CODE_MAX_PER_HOUR,
-  canSignIn,
   checkSendAllowed,
   waitText,
 } from './login-code.rules.js';
@@ -41,19 +40,5 @@ describe('waitText', () => {
   it('speaks in seconds up to a minute and a half, then in minutes', () => {
     expect(waitText(40)).toBe('אפשר לבקש קוד חדש בעוד 40 שניות.');
     expect(waitText(600)).toContain('10 דקות');
-  });
-});
-
-describe('canSignIn', () => {
-  const base = { active: true, inviteTokenHash: null, inviteAcceptedAt: null };
-  it('is true for an active member and false for an inactive one', () => {
-    expect(canSignIn(base)).toBe(true);
-    expect(canSignIn({ ...base, active: false })).toBe(false);
-  });
-  it('is false while an invite is pending and true once it is accepted', () => {
-    expect(canSignIn({ ...base, inviteTokenHash: 'h' })).toBe(false);
-    expect(
-      canSignIn({ ...base, inviteTokenHash: 'h', inviteAcceptedAt: now }),
-    ).toBe(true);
   });
 });

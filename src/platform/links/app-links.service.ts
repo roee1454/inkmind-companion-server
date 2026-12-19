@@ -9,9 +9,13 @@ import type { Env } from '../config/env.schema.js';
 @Injectable()
 export class AppLinksService {
   private readonly base: string;
+  private readonly apiBase: string;
 
   constructor(config: ConfigService<Env, true>) {
     this.base = config.get('APP_URL', { infer: true }).replace(/\/+$/, '');
+    this.apiBase = (
+      config.get('PUBLIC_API_URL', { infer: true }) ?? ''
+    ).replace(/\/+$/, '');
   }
 
   invite(token: string): string {
@@ -30,19 +34,21 @@ export class AppLinksService {
 
   /**
    * Where a Google sign-in lands, with the one-time code or the reason it was refused: the web app's `/auth/google`
-   * page, or for the phone apps the `inkmind-auth` scheme, which the system browser sheet that opened the consent
+   * page, or `/v1/oauth/authorize/return` on the API for an AI app asking for access, or for the phone apps the `inkmind-auth` scheme, which the system browser sheet that opened the consent
    * page catches and closes on (an https link is not handed to an app at the end of a redirect chain).
    */
   googleSignInResult(
-    to: 'web' | 'app',
+    to: 'web' | 'app' | 'oauth',
     result: { code: string } | { error: string },
   ): string {
     const query =
       'code' in result
         ? `code=${encodeURIComponent(result.code)}`
         : `error=${encodeURIComponent(result.error)}`;
-    return to === 'app'
-      ? `inkmind-auth://google?${query}`
-      : `${this.base}/auth/google?${query}`;
+    if (to === 'app') return `inkmind-auth://google?${query}`;
+    // An AI app asking for access: the API's own sign-in page, which holds the request in the browser.
+    if (to === 'oauth')
+      return `${this.apiBase}/v1/oauth/authorize/return?${query}`;
+    return `${this.base}/auth/google?${query}`;
   }
 }

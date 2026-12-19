@@ -135,7 +135,7 @@ export class OAuthController {
     }
   }
 
-  /** The sign-in and approval page. It is HTML, so it is not part of the API contract. */
+  /** The sign-in (Google) and approval page. It is HTML, so it is not part of the API contract. */
   @Public()
   @ApiExcludeEndpoint()
   @Get('oauth/authorize')
@@ -154,6 +154,19 @@ export class OAuthController {
       return;
     }
     res.send(authorizePage(client.name, JSON.stringify(parsed.data)));
+  }
+
+  /** Where Google sends the browser back to; the page reads the request it saved before leaving. */
+  @Public()
+  @ApiExcludeEndpoint()
+  @Get('oauth/authorize/return')
+  authorizeReturn(@Res() res: Response) {
+    this.base();
+    res
+      .setHeader('Content-Security-Policy', PAGE_CSP)
+      .setHeader('Cache-Control', 'no-store')
+      .type('html')
+      .send(authorizePage(null, null));
   }
 
   @ApiTags('oauth')

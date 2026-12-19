@@ -270,7 +270,10 @@ export class GoogleSignInService {
       return {
         codeChallenge: parsed.codeChallenge,
         nonce: parsed.nonce,
-        returnTo: parsed.returnTo === 'app' ? 'app' : 'web',
+        returnTo:
+          parsed.returnTo === 'app' || parsed.returnTo === 'oauth'
+            ? parsed.returnTo
+            : 'web',
         consent: parsed.consent === true,
       };
     } catch {
@@ -285,7 +288,7 @@ export class GoogleSignInService {
   }
 }
 
-type ReturnTo = 'web' | 'app';
+type ReturnTo = 'web' | 'app' | 'oauth';
 
 interface SignInState {
   codeChallenge: string;

@@ -38,10 +38,12 @@ BC-005, BC-006, BC-017, BC-018, BC-019, BC-065, BC-079, BC-080
 - The four `Staff` writes were `bootstrap`, the login rehash, the password reset and the invite acceptance (not "create on invite, set password, record login, claim invite"); they call `StaffService.createOwner`, `rehashPassword`, `setPasswordHash`, `claimInvite`.
 - `TokenService` subscribes to `staff.deactivated` and `staff.password-set` (BC-006). `PasswordService` is provided by `platform/common/crypto/crypto.module.ts`, a global module, so `auth` no longer provides it for `staff`.
 
-### Sign-in by emailed code (BC-017 to BC-019, [ADR 0003](../../adr/0003-sign-in-by-emailed-code.md))
+### Sign-in by emailed code (BC-017 to BC-019, [ADR 0003](../../adr/0003-sign-in-by-emailed-code.md)); switched off by BC-081
 
-- `login-code/login-code.service.ts` issues and verifies codes (HMAC under a key derived from `JWT_SECRET`, 5 attempts, 60 s between sends, 5 an hour, all counted from `login_codes`); `login-code.rules.ts` holds the limits and `canSignIn` as pure functions.
-- `AuthService` has `requestCode` and `verifyCode`, `requestBootstrapCode` and a `bootstrap` that takes the code; `acceptInvite` takes a phone only. Every address that asks for a code gets a row, whether or not it has an account, so limits and answers do not reveal accounts; the mail is sent only to a member who can sign in.
+The routes are gone and `AuthService` no longer uses the code service; the pieces below are kept. How to bring them back: [restore-email-code-sign-in.md](../../runbooks/restore-email-code-sign-in.md).
+
+- `login-code/login-code.service.ts` issues and verifies codes (HMAC under a key derived from `JWT_SECRET`, 5 attempts, 60 s between sends, 5 an hour, all counted from `login_codes`); `login-code.rules.ts` holds the limits as pure functions; `canSignIn` lives in `can-sign-in.rules.ts`.
+- (Removed by BC-081.) `AuthService` had `requestCode`, `verifyCode`, `requestBootstrapCode` and a `bootstrap` that took the code; `acceptInvite` takes a phone only. Every address that asks for a code gets a row, whether or not it has an account, so limits and answers do not reveal accounts; the mail is sent only to a member who can sign in.
 - Removed: `login`, the password-reset flow and its table, `PasswordService` (`platform/common/crypto` keeps `secret-box` and `token.util`), the `staff.password-set` listener, `@node-rs/argon2` and `bcryptjs`. `Staff.passwordHash` is dropped by migration `drop_passwords`.
 
 ### Rate limit per staff member (BC-065)
@@ -58,11 +60,11 @@ BC-005, BC-006, BC-017, BC-018, BC-019, BC-065, BC-079, BC-080
 ### OAuth for AI apps (`oauth/`, BC-073)
 
 - `OAuthController` serves the discovery documents (host root), registration, the authorize page, approve and token. `OAuthService` owns `oauth_clients` and `oauth_codes` (hashed, single-use, 60 s) and mints the access token through `AccessTokensService.create`; `oauth.rules.ts` holds the redirect-address rule, `authorize-page.rules.ts` the page.
-- Needs `MCP_ENABLED` and `PUBLIC_API_URL`; otherwise 404. The sign-in on the page reuses the mailed code (`/auth/code`, `/auth/code/verify`); only admins can approve.
+- Needs `MCP_ENABLED` and `PUBLIC_API_URL`; otherwise 404. The page signs in with Google (`returnTo: oauth`, back to `GET /oauth/authorize/return`, BC-081); only admins can approve.
 
 ### Sign-in with Google (`google-signin/`, BC-079)
 
 - `GoogleSignInService` runs start, callback and exchange; `google-signin.rules.ts` holds the decision (who a verified Google identity signs in as) as a pure function. Google calls go through `GoogleCalendarApi.signInUrl` and `exchangeSignInCode` (one OAuth client, its own callback `GOOGLE_AUTH_REDIRECT_URI`).
 - Writes to `staff` go through `StaffService.linkGoogleAccount`, `unlinkGoogleAccount` and `createOwner`; the calendar through `GoogleCredentialsService.save`; the first sync runs in `flows/google-sync` on `staff.google-calendar-connected`.
-- Owns `auth_handoffs` (hashed one-time codes, 60 s, PKCE challenge). The page that approves an AI app still signs in with the mailed code.
+- Owns `auth_handoffs` (hashed one-time codes, 60 s, PKCE challenge). The page that approves an AI app signs in through it too (BC-081).
 - A calendar granted before comes back without a refresh token: the callback asks Google once more with the consent screen (state marked `consent`, never a third time) before issuing the code (BC-080).

@@ -4,7 +4,6 @@ import {
   bearer,
   bootstrapOwner,
   createTestApp,
-  signInWithCode,
   resetDatabase,
   type SessionBody,
   type TestApp,
@@ -47,15 +46,6 @@ describe('Staff (e2e)', () => {
       const token = mail.link('invite').searchParams.get('token');
       expect(created.body.inviteUrl).toContain(String(token));
 
-      // Not usable before acceptance: no code is mailed to a pending invite.
-      t.mail.clear();
-      await t
-        .http()
-        .post('/v1/auth/code')
-        .send({ email: 'noa@studio.test' })
-        .expect(202);
-      expect(t.mail.mails).toHaveLength(0);
-
       expect(
         (
           await t
@@ -89,10 +79,6 @@ describe('Staff (e2e)', () => {
       expect(
         list.body.find((s: { email: string }) => s.email === 'noa@studio.test'),
       ).toMatchObject({ invitePending: false, inviteExpiresAt: null });
-      // The pending-invite request above left a code row, which would hold back a second request for a minute.
-      await t.prisma.loginCode.deleteMany();
-      t.mail.clear();
-      await signInWithCode(t, 'noa@studio.test');
     });
 
     it('rejects an expired invite and lets an admin send a fresh link, which replaces the old one', async () => {
@@ -455,23 +441,12 @@ describe('Staff (e2e)', () => {
         .post('/v1/auth/refresh')
         .send({ refreshToken: artist.refreshToken })
         .expect(401);
-      t.mail.clear();
-      await t
-        .http()
-        .post('/v1/auth/code')
-        .send({ email: 'noa@studio.test' })
-        .expect(202);
-      expect(t.mail.mails).toHaveLength(0);
-
       await t
         .http()
         .patch(`/v1/staff/${artist.staff.id}`)
         .set(bearer(owner))
         .send({ active: true })
         .expect(200);
-      // The first request above left a code row; age it past the resend wait.
-      await t.prisma.loginCode.deleteMany();
-      await signInWithCode(t, 'noa@studio.test');
     });
 
     it('keeps a deactivated member’s old sessions ended after they are reactivated', async () => {

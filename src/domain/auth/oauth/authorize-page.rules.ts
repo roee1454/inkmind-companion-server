@@ -28,12 +28,7 @@ main{width:min(100%,420px);background:var(--surface);border:1px solid var(--bord
 .steps{display:flex;gap:6px;margin-bottom:20px}.steps i{flex:1;height:4px;border-radius:2px;background:var(--border)}.steps i.on{background:var(--accent)}
 h1{font:24px/1.25 "Secular One",Heebo,sans-serif;color:var(--brand);margin:0 0 8px;font-weight:400}
 p{margin:0 0 16px;color:var(--text2)}
-label{display:block;font-weight:500;margin-bottom:6px}
-input{width:100%;height:52px;font:inherit;font-size:18px;padding:0 14px;border:1.5px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);margin-bottom:12px}
-input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.otp{display:flex;gap:8px;justify-content:center;direction:ltr;margin-bottom:16px}
-.otp input{width:100%;max-width:52px;height:60px;padding:0;margin:0;text-align:center;font:600 26px Heebo,sans-serif;border-radius:12px}
-.otp input:focus{border-color:var(--accent)}.otp input.f{border-color:var(--brand)}.otp.bad input{border-color:var(--danger)}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 button{width:100%;height:52px;font:inherit;font-weight:600;border-radius:12px;border:1.5px solid transparent;background:var(--brand);color:var(--on-brand);cursor:pointer;transition:opacity .15s}
 button:disabled{opacity:.5;cursor:default}button.s{background:transparent;color:var(--text);border-color:var(--border);margin-top:8px}
 .e{color:var(--danger);min-height:22px;font-size:14px;margin:4px 0 0}
@@ -44,9 +39,16 @@ button:disabled{opacity:.5;cursor:default}button.s{background:transparent;color:
 @media(prefers-reduced-motion:no-preference){main{animation:in .25s ease-out}}@keyframes in{from{opacity:0;transform:translateY(6px)}}
 `;
 
-/** The page a member sees when an AI app asks for access: sign in with a mailed code, then read and approve. */
-export function authorizePage(client: string, paramsJson: string): string {
-  const params = paramsJson.replace(/</g, '\\u003c');
+/**
+ * The page a member sees when an AI app asks for access: sign in with Google, then read and approve. Google sends the
+ * browser back to the same page at `/oauth/authorize/return`, where the request is read from `sessionStorage`
+ * (pass `null` for both arguments to serve that page).
+ */
+export function authorizePage(
+  client: string | null,
+  paramsJson: string | null,
+): string {
+  const params = (paramsJson ?? 'null').replace(/</g, '\\u003c');
   const name = JSON.stringify(client).replace(/</g, '\\u003c');
   const can = JSON.stringify(list(CAN_SEE));
   const cannot = JSON.stringify(list(CANNOT));
@@ -62,24 +64,24 @@ export function authorizePage(client: string, paramsJson: string): string {
 <h1 id="t"></h1><p id="d"></p>
 <div id="f"></div><p class="e" id="e" role="alert"></p>
 </main><script>
-const P=${params},C=${name},CAN=${can},CANNOT=${cannot};let email='',jwt='';
-const $=id=>document.getElementById(id);
+let P=${params},C=${name};const CAN=${can},CANNOT=${cannot};let jwt='';
+const $=id=>document.getElementById(id),S=sessionStorage,KEY='inkmind-oauth';
 const step=n=>[1,2,3].forEach(i=>$('s'+i).classList.toggle('on',i<=n));
 const api=async(path,body,auth)=>{const r=await fetch('/v1'+path,{method:'POST',headers:{'content-type':'application/json',...(auth?{authorization:'Bearer '+auth}:{})},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.errors?.[0]?.message||j.detail||j.message||'משהו השתבש. נסו שוב.');return j};
-const view=(n,t,d,html)=>{step(n);$('t').textContent=t;$('d').textContent=d;$('f').innerHTML=html;$('e').textContent='';const i=$('i');if(i)i.focus()};
+const view=(n,t,d,html)=>{step(n);$('t').textContent=t;$('d').textContent=d;$('f').innerHTML=html;$('e').textContent=''};
 const err=m=>{$('e').textContent=m};
 const busy=async(b,fn)=>{b.disabled=true;try{await fn()}catch(x){err(x.message)}finally{b.disabled=false}};
-function askEmail(){view(1,'התחברות לאישור החיבור',C+' מבקש גישה לנתוני הסטודיו. כדי לאשר, התחברו עם האימייל שלכם ב-INKMIND.','<label for="i">אימייל</label><input id="i" type="email" autocomplete="email" dir="ltr" placeholder="name@studio.com"><button id="b">שליחת קוד לאימייל</button>');
-$('b').onclick=()=>busy($('b'),async()=>{email=$('i').value.trim();await api('/auth/code',{email});askCode()})}
-function askCode(){view(2,'בדקו את תיבת המייל','שלחנו קוד בן 6 ספרות אל '+email+'. הוא תקף לכמה דקות.','<div class="otp" id="o" role="group" aria-label="קוד בן 6 ספרות">'+[0,1,2,3,4,5].map(n=>'<input inputmode="numeric" maxlength="1" pattern="[0-9]" aria-label="ספרה '+(n+1)+'"'+(n?'':' autocomplete="one-time-code"')+'>').join('')+'</div><button id="b" disabled>המשך</button><button id="c" class="s">אימייל אחר</button>');
-const bx=[...document.querySelectorAll('#o input')],val=()=>bx.map(x=>x.value).join('');
-const sync=()=>{bx.forEach(x=>x.classList.toggle('f',!!x.value));$('o').classList.remove('bad');$('b').disabled=val().length<6};
-const submit=()=>busy($('b'),async()=>{try{const s=await api('/auth/code/verify',{email,code:val()});if(!s.staff.isAdmin){view(2,'אין הרשאה','רק בעלים ומנהלים של הסטודיו יכולים לחבר עוזר AI. בקשו ממנהל לבצע את החיבור.','');return}jwt=s.accessToken;consent(s.staff.name)}catch(x){$('o').classList.add('bad');bx.forEach(b=>b.value='');sync();bx[0].focus();throw x}});
-const fill=t=>{const d=t.replace(/\\D/g,'').slice(0,6);bx.forEach((x,k)=>x.value=d[k]||'');sync();(bx[Math.min(d.length,5)]).focus();if(d.length===6)submit()};
-bx.forEach((x,k)=>{x.oninput=()=>{if(x.value.length>1)return fill(x.value);x.value=x.value.replace(/\\D/g,'');sync();if(x.value&&k<5)bx[k+1].focus();if(val().length===6)submit()};
-x.onkeydown=e=>{if(e.key==='Backspace'&&!x.value&&k>0){bx[k-1].value='';bx[k-1].focus();sync()}else if(e.key==='ArrowLeft'&&k>0)bx[k-1].focus();else if(e.key==='ArrowRight'&&k<5)bx[k+1].focus()};
-x.onpaste=e=>{e.preventDefault();fill(e.clipboardData.getData('text'))};x.onfocus=()=>x.select()});
-bx[0].focus();$('c').onclick=askEmail;$('b').onclick=submit}
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');
+const REASONS={cancelled:'ההתחברות בוטלה.',not_invited:'החשבון הזה לא רשום בסטודיו.',account_inactive:'החשבון הזה אינו פעיל.',email_not_verified:'כתובת האימייל של חשבון Google לא אומתה.'};
+function askGoogle(msg){view(1,'התחברות לאישור החיבור',C+' מבקש גישה לנתוני הסטודיו. כדי לאשר, התחברו עם חשבון Google של הסטודיו.','<button id="b">התחברות עם Google</button>');
+if(msg)err(msg);
+$('b').onclick=()=>busy($('b'),async()=>{const v=b64(crypto.getRandomValues(new Uint8Array(32)));const ch=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));S.setItem(KEY,JSON.stringify({v,P,C}));const r=await api('/auth/google/start',{codeChallenge:ch,returnTo:'oauth'});location.href=r.url})}
+async function back(q){const st=JSON.parse(S.getItem(KEY)||'null');S.removeItem(KEY);history.replaceState(null,'',location.pathname);
+if(!st){view(1,'הבקשה פגה','חזרו לעוזר ונסו להתחבר שוב.','');return}
+P=st.P;C=st.C;
+if(q.get('error')){askGoogle(REASONS[q.get('error')]||'ההתחברות עם Google לא הצליחה. נסו שוב.');return}
+view(1,'מתחברים…','','');
+try{const s=await api('/auth/google/exchange',{code:q.get('code'),codeVerifier:st.v});if(!s.staff.isAdmin){view(2,'אין הרשאה','רק בעלים ומנהלים של הסטודיו יכולים לחבר עוזר AI. בקשו ממנהל לבצע את החיבור.','');return}jwt=s.accessToken;consent(s.staff.name)}catch(x){askGoogle(x.message)}}
 function consent(n){view(3,'לאשר ל-'+C+' גישה?','שלום '+n+', זה מה שחשוב לדעת לפני שמאשרים.',
 '<div class="box ok"><h2>'+C+' יוכל לקרוא</h2><ul>'+CAN+'</ul></div>'+
 '<div class="box no"><h2>'+C+' לא יוכל</h2><ul>'+CANNOT+'</ul></div>'+
@@ -87,7 +89,7 @@ function consent(n){view(3,'לאשר ל-'+C+' גישה?','שלום '+n+', זה �
 '<button id="b">אישור וחיבור</button><button id="c" class="s">ביטול</button>');
 $('b').onclick=()=>busy($('b'),async()=>{const r=await api('/oauth/authorize/approve',P,jwt);location.href=r.redirectUrl});
 $('c').onclick=()=>{const u=new URL(P.redirect_uri);u.searchParams.set('error','access_denied');if(P.state)u.searchParams.set('state',P.state);location.href=u.toString()}}
-askEmail();
+const Q=new URLSearchParams(location.search);if(Q.has('code')||Q.has('error'))back(Q);else askGoogle();
 </script></body></html>`;
 }
 

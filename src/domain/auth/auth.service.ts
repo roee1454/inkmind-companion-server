@@ -5,11 +5,8 @@ import {
   isAdminRole,
   type AuthUser,
 } from '../../platform/common/auth/auth-user.js';
-import { MailService } from '../../platform/mail/mail.service.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
 import type {
-  BootstrapDto,
-  CodeRequestedDto,
   InviteAcceptDto,
   InviteVerifyResultDto,
   SessionDto,
@@ -17,11 +14,7 @@ import type {
 } from './auth.dto.js';
 import { StaffService } from '../staff/staff.service.js';
 import { TokenService } from './token.service.js';
-import { LoginCodeService } from './login-code/login-code.service.js';
-import { LOGIN_CODE_TTL_MS, canSignIn } from './login-code/login-code.rules.js';
-
-/** Serializes bootstrap so two simultaneous requests cannot both create the first owner. */
-const BOOTSTRAP_LOCK_ID = 7_305_001;
+import { canSignIn } from './can-sign-in.rules.js';
 
 type StaffRow = {
   id: string;
@@ -46,72 +39,10 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly staff: StaffService,
     private readonly tokens: TokenService,
-    private readonly codes: LoginCodeService,
-    private readonly mail: MailService,
   ) {}
 
   async needsBootstrap(): Promise<boolean> {
     return (await this.prisma.staff.count()) === 0;
-  }
-
-  /** Mails a code to the address that will own the studio. Only possible while no staff exists. */
-  async requestBootstrapCode(email: string): Promise<CodeRequestedDto> {
-    if (!(await this.needsBootstrap()))
-      throw domainError('already_bootstrapped');
-    const { code, resendAfterSeconds } = await this.codes.issue(
-      email,
-      'bootstrap',
-    );
-    await this.mail.sendLoginCode(email, {
-      name: '',
-      code,
-      validMinutes: LOGIN_CODE_TTL_MS / 60_000,
-    });
-    return { resendAfterSeconds };
-  }
-
-  /** Creates the first account (an owner) once the code proves the address, and signs it in. */
-  async bootstrap(dto: BootstrapDto, userAgent?: string): Promise<SessionDto> {
-    if (!(await this.needsBootstrap()))
-      throw domainError('already_bootstrapped');
-    await this.codes.verify(dto.email, 'bootstrap', dto.code);
-    const staff = await this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${BOOTSTRAP_LOCK_ID}::bigint)`;
-      if ((await tx.staff.count()) > 0)
-        throw domainError('already_bootstrapped');
-      return this.staff.createOwner(tx, {
-        name: dto.name,
-        email: dto.email,
-        phone: dto.phone,
-      });
-    });
-    return this.session(staff, userAgent);
-  }
-
-  /** Answers the same for every address; the code is mailed only to a member who can sign in. */
-  async requestCode(email: string): Promise<CodeRequestedDto> {
-    const staff = await this.prisma.staff.findUnique({ where: { email } });
-    const { code, resendAfterSeconds } = await this.codes.issue(email, 'login');
-    if (staff && canSignIn(staff)) {
-      await this.mail.sendLoginCode(staff.email, {
-        name: staff.name,
-        code,
-        validMinutes: LOGIN_CODE_TTL_MS / 60_000,
-      });
-    }
-    return { resendAfterSeconds };
-  }
-
-  async verifyCode(
-    email: string,
-    code: string,
-    userAgent?: string,
-  ): Promise<SessionDto> {
-    await this.codes.verify(email, 'login', code);
-    const staff = await this.prisma.staff.findUnique({ where: { email } });
-    // A code is only ever mailed to a member who can sign in; this catches one deactivated since.
-    if (!staff || !canSignIn(staff)) throw domainError('account_inactive');
-    return this.session(staff, userAgent);
   }
 
   async refresh(refreshToken: string, userAgent?: string): Promise<SessionDto> {
@@ -182,7 +113,7 @@ export class AuthService {
     return this.session(staff, userAgent);
   }
 
-  /** Signs a member in after a credential other than a mailed code proved who they are (a passkey). */
+  /** Signs a member in after a credential proved who they are (a passkey). */
   async signInStaff(staffId: string, userAgent?: string): Promise<SessionDto> {
     const staff = await this.prisma.staff.findUnique({
       where: { id: staffId },

@@ -42,7 +42,7 @@ export class GoogleSignInController {
   @ApiOperation({
     summary: 'Begin a Google sign-in',
     description:
-      'Returns the consent page to open. Google comes back to the API, which sends the browser to the web app’s `/auth/google` page (or `inkmind-auth://google` for `returnTo: app`) with a one-time `code`, or an `error`: `cancelled`, `not_invited`, `not_set_up`, `invite_expired`, `account_inactive`, `google_account_mismatch`, `email_not_verified`, `invalid_state`, `google_error`.',
+      'Returns the consent page to open. Google comes back to the API, which sends the browser to the web app’s `/auth/google` page (or `inkmind-auth://google` for `returnTo: app`, or `/v1/oauth/authorize/return` on the API for `returnTo: oauth`) with a one-time `code`, or an `error`: `cancelled`, `not_invited`, `not_set_up`, `invite_expired`, `account_inactive`, `google_account_mismatch`, `email_not_verified`, `invalid_state`, `google_error`.',
   })
   @ZodResponse({ status: 200, type: GoogleStartResultDto })
   start(@Body() dto: GoogleStartDto): GoogleStartResultDto {
