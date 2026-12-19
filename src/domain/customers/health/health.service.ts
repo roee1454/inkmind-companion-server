@@ -5,7 +5,7 @@ import {
 } from '../../../platform/common/phone/phone.js';
 import type { Customer, Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
-import type { HealthDeclarationFiling } from './health-declaration.rules.js';
+import { customerFieldsFromForm, type HealthDeclarationFiling } from './health-declaration.rules.js';
 
 /** Sources that only say "we do not know yet": a survey answer may replace them. */
 const PLACEHOLDER_SOURCES = ['unknown', 'whatsapp', 'google_form'];
@@ -53,6 +53,7 @@ export class CustomerHealthService {
         data: {
           name: filing.name,
           phone,
+          email: filing.email,
           whatsappChatId: phone,
           source: filing.source || 'google_form',
           ...signed,
@@ -68,6 +69,7 @@ export class CustomerHealthService {
       where: { id: existing.id },
       data: {
         ...signed,
+        ...customerFieldsFromForm(existing, filing),
         healthDeclarationUrl: filing.formUrl || existing.healthDeclarationUrl,
         allergies: filing.allergies || existing.allergies,
         medicalNotes: [existing.medicalNotes, filing.notes]

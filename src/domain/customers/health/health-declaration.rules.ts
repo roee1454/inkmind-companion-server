@@ -6,6 +6,7 @@ export interface HealthDeclarationFiling {
   name: string;
   /** As typed in the form: any format. */
   phone: string;
+  email: string | null;
   notes: string;
   allergies: string | null;
   formUrl: string | null;
@@ -59,3 +60,19 @@ export function isHealthDeclarationValid(
 /** `HealthForm.answers`: question key to answer, as the form submits them. */
 export const healthFormAnswersSchema = z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]));
 export type HealthFormAnswers = z.infer<typeof healthFormAnswersSchema>;
+
+/**
+ * What a filed declaration writes onto the customer card. The name typed in the form is the customer's full
+ * Hebrew name, so it replaces the WhatsApp profile name (which only stands in until the form arrives). The
+ * email is added only when the card has none; staff edits are kept.
+ */
+export function customerFieldsFromForm(
+  existing: { name: string | null; email: string | null },
+  filing: Pick<HealthDeclarationFiling, 'name' | 'email'>,
+): { name?: string; email?: string } {
+  const formName = filing.name.trim().replace(/\s+/g, ' ');
+  return {
+    ...(formName && formName !== existing.name ? { name: formName } : {}),
+    ...(!existing.email?.trim() && filing.email ? { email: filing.email } : {}),
+  };
+}

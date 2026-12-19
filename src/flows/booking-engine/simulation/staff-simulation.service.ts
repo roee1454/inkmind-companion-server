@@ -45,6 +45,7 @@ export class StaffSimulation {
       name: customer.name ?? '',
       phone: customer.phone ?? phone,
       notes: '',
+      email: null,
       allergies: null,
       formUrl: null,
       submittedAt: signedAt,
