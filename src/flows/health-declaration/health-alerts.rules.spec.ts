@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { extractMedicalAlerts } from './health-alerts.rules.js';
-import { buildQuestionAnswerList } from './health-answers.rules.js';
+import { buildQuestionAnswerList } from '../../domain/customers/health/health-answers.rules.js';
 
 describe('health-alerts utils', () => {
   it('identifies no alerts when all responses are negative or clean', () => {

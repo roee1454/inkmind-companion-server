@@ -9415,6 +9415,29 @@
                 "flagged": {
                   "type": "boolean",
                   "nullable": true
+                },
+                "healthAnswers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "question": {
+                        "type": "string"
+                      },
+                      "answer": {
+                        "type": "string"
+                      },
+                      "alert": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "question",
+                      "answer",
+                      "alert"
+                    ],
+                    "additionalProperties": false
+                  }
                 }
               },
               "required": [
@@ -9433,7 +9456,8 @@
                 "amount",
                 "receiptUrl",
                 "referenceImages",
-                "flagged"
+                "flagged",
+                "healthAnswers"
               ],
               "additionalProperties": false
             }
