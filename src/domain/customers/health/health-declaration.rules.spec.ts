@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  customerFieldsFromForm,
   HEALTH_DECLARATION_VALIDITY_DAYS,
   isHealthDeclarationValid,
 } from './health-declaration.rules.js';
@@ -45,5 +46,16 @@ describe('isHealthDeclarationValid', () => {
     expect(isHealthDeclarationValid(null)).toBe(false);
     expect(isHealthDeclarationValid(undefined)).toBe(false);
     expect(isHealthDeclarationValid('invalid-date')).toBe(false);
+  });
+});
+
+describe('customerFieldsFromForm', () => {
+  it('replaces the WhatsApp name with the full name from the form', () => {
+    expect(customerFieldsFromForm({ name: 'Dani 🔥', email: null }, { name: ' דני  כהן ', email: null })).toEqual({ name: 'דני כהן' });
+  });
+
+  it('adds a missing email and keeps an existing one', () => {
+    expect(customerFieldsFromForm({ name: 'דני כהן', email: null }, { name: 'דני כהן', email: 'd@x.co' })).toEqual({ email: 'd@x.co' });
+    expect(customerFieldsFromForm({ name: 'דני כהן', email: 'old@x.co' }, { name: 'דני כהן', email: 'd@x.co' })).toEqual({});
   });
 });

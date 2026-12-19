@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function extractField(
   record: Record<string, unknown>,
   keys: string[],
@@ -33,6 +35,7 @@ function formatAnswer(val: unknown): string {
 export interface NormalizedHealthPayload {
   name: string;
   phone: string;
+  email?: string;
   notes: string;
   idNumber?: string;
   birthDate?: string;
@@ -101,7 +104,21 @@ export function parseHealthSubmission(raw: unknown): NormalizedHealthPayload {
     'נייד',
   ]);
 
+  const emailMatch = extractField(record, [
+    'כתובת מייל',
+    'כתובת אימייל',
+    'אימייל',
+    'מייל',
+    'דוא"ל',
+    'email',
+    'e-mail',
+  ]);
+  const email = EMAIL_PATTERN.test(emailMatch.value)
+    ? emailMatch.value.toLowerCase()
+    : undefined;
+
   const consumedKeys = new Set<string>();
+  if (email && emailMatch.matchedKey) consumedKeys.add(emailMatch.matchedKey);
   if (nameMatch.matchedKey) consumedKeys.add(nameMatch.matchedKey);
   if (phoneMatch.matchedKey) consumedKeys.add(phoneMatch.matchedKey);
 
@@ -198,6 +215,7 @@ export function parseHealthSubmission(raw: unknown): NormalizedHealthPayload {
   return {
     name: nameMatch.value,
     phone: phoneMatch.value,
+    email,
     notes: notesLines.join('\n'),
     idNumber,
     birthDate,
@@ -228,6 +246,7 @@ export const healthDeclarationInputSchema: z.ZodType<NormalizedHealthPayload> =
     z.object({
       name: z.string().min(1, 'Name is required'),
       phone: z.string().min(1, 'Phone is required'),
+      email: z.string().optional(),
       notes: z.string().default(''),
       idNumber: z.string().optional(),
       birthDate: z.string().optional(),

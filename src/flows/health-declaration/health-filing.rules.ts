@@ -34,6 +34,7 @@ export function toHealthFiling(
   return {
     name: payload.name,
     phone: payload.phone,
+    email: payload.email ?? null,
     notes,
     allergies: payload.allergies || null,
     formUrl: payload.formUrl || null,

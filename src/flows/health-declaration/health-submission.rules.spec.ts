@@ -152,3 +152,16 @@ describe('the link token (H5)', () => {
     expect(healthDeclarationInputSchema.parse(base).token).toBeUndefined();
   });
 });
+
+describe('the form email', () => {
+  it('is parsed and kept out of the notes', () => {
+    const p = healthDeclarationInputSchema.parse({
+      'שם מלא': 'דני כהן',
+      'מספר טלפון נייד': '0501234567',
+      'כתובת מייל': 'D@X.co',
+      'תעודת זהות': '123',
+    });
+    expect(p.email).toBe('d@x.co');
+    expect(p.notes).not.toContain('d@x.co');
+  });
+});
