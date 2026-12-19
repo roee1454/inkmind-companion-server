@@ -2,6 +2,7 @@ import {
   determineMediaCategory,
   extensionFor,
   extractIntroducedName,
+  isAlbumAnnouncement,
   mediaFilingTarget,
   notificationPreview,
   unixSecondsToDate,
@@ -55,5 +56,13 @@ describe('small helpers', () => {
     expect(notificationPreview('image', '')).toBe('📷 תמונה');
     expect(notificationPreview('text', 'שלום')).toBe('שלום');
     expect(notificationPreview('video', '')).toBe('קובץ מדיה');
+  });
+});
+
+describe('Album announcement', () => {
+  it('is the unsupported `album` message, and nothing else', () => {
+    expect(isAlbumAnnouncement({ type: 'text', platformKind: 'album' })).toBe(true);
+    expect(isAlbumAnnouncement({ type: 'text', platformKind: 'edit' })).toBe(false);
+    expect(isAlbumAnnouncement({ type: 'image', platformKind: null })).toBe(false);
   });
 });

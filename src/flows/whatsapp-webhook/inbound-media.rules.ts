@@ -55,3 +55,12 @@ export function notificationPreview(type: string, body: string): string {
   if (type === 'document') return '📄 מסמך';
   return 'קובץ מדיה';
 }
+
+/**
+ * WhatsApp announces a photo album with a message of its own (`album`, which the Cloud API cannot carry) and then
+ * sends each picture as an ordinary image message. The announcement holds nothing for staff or the bot: it is
+ * dropped, and the pictures themselves are grouped where the thread is drawn.
+ */
+export function isAlbumAnnouncement(message: { type: string; platformKind?: string | null }): boolean {
+  return message.type === 'text' && message.platformKind === 'album';
+}
