@@ -60,7 +60,10 @@ export class ProjectFilesService {
       ...byCategory('verification'),
     ];
     const resolve = await this.resolver([...inspiration, ...receipts].map((w) => w.ref));
-    return { inspiration: await this.files(inspiration, resolve), receipts: await this.files(receipts, resolve) };
+    // A file is one or the other: a receipt never also shows as an inspiration picture.
+    const receiptKeys = new Set(receipts.flatMap((w) => resolve(w.ref)?.key ?? []));
+    const pictures = inspiration.filter((w) => !receiptKeys.has(resolve(w.ref)?.key ?? ''));
+    return { inspiration: await this.files(pictures, resolve), receipts: await this.files(receipts, resolve) };
   }
 
   /** Looks up every referenced message at once; a file whose download has not finished has no key yet. */

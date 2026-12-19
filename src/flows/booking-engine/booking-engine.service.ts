@@ -20,6 +20,7 @@ import {
   type HealthFormMachineFacts,
 } from '../../domain/customers/machine/machine.rules.js';
 import { DepositService } from '../../domain/payments/deposit/deposit.service.js';
+import { MessagesService } from '../../domain/conversations/messages/messages.service.js';
 import { DepositLedgerService } from '../../domain/payments/deposit-ledger.service.js';
 import { depositMachine, type DepositMachineEvent } from '../../domain/payments/machine/machine.rules.js';
 import { SettingsService } from '../../domain/settings/settings.service.js';
@@ -77,6 +78,7 @@ export class BookingEngineService {
     private readonly forms: HealthFormService,
     private readonly deposits: DepositService,
     private readonly ledger: DepositLedgerService,
+    private readonly messages: MessagesService,
     private readonly control: ConversationControlService,
     private readonly timers: TimerScheduler,
     private readonly notifier: StaffNotifier,
@@ -325,6 +327,8 @@ export class BookingEngineService {
     const ids = receipts.flatMap((u) => RECEIPT_MESSAGE.exec(u)?.slice(1, 2) ?? []);
     const messages = await tx.message.findMany({ where: { id: { in: ids } }, select: { id: true, mediaKey: true } });
     await this.requests.addReferences(tx, request.id, messages.map((m) => m.mediaKey ?? m.id));
+    // Not a payment after all: the file is an inspiration picture now, not a receipt.
+    await this.messages.categorize(tx, messages.map((m) => m.id), 'inspiration');
   }
 
   /** An approved request becomes a held appointment, with the health form and the deposit it needs. */
