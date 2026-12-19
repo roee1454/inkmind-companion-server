@@ -4,7 +4,7 @@ import {
   bootstrapOwner,
   createTestApp,
   resetDatabase,
-  signInWithCode,
+  sessionFor,
   type SessionBody,
   type TestApp,
 } from './helpers/test-app.js';
@@ -129,8 +129,8 @@ describe('Monthly costs (BC-074, e2e)', () => {
   });
 
   it('is for owners and admins only', async () => {
-    await t.prisma.staff.create({ data: { email: 'artist@studio.test', role: 'staff', name: 'אמן' } });
-    const artist = await signInWithCode(t, 'artist@studio.test');
+    const row = await t.prisma.staff.create({ data: { email: 'artist@studio.test', role: 'staff', name: 'אמן' } });
+    const artist = await sessionFor(t, row.id);
     await t.http().get('/v1/costs/monthly').set(bearer(artist)).expect(403);
     await t.http().get('/v1/costs/monthly').expect(401);
   });

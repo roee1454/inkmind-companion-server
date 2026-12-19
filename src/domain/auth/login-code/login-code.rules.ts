@@ -39,14 +39,3 @@ export function waitText(retryAfterSeconds: number): string {
     return `אפשר לבקש קוד חדש בעוד ${retryAfterSeconds} שניות.`;
   return `נשלחו יותר מדי קודים. אפשר לנסות שוב בעוד ${Math.ceil(retryAfterSeconds / 60)} דקות.`;
 }
-
-/** A member who may be sent a code: active, and past the invite (a pending invite is accepted through its link). */
-export function canSignIn(staff: {
-  active: boolean;
-  inviteTokenHash: string | null;
-  inviteAcceptedAt: Date | null;
-}): boolean {
-  const invitePending =
-    staff.inviteTokenHash !== null && staff.inviteAcceptedAt === null;
-  return staff.active && !invitePending;
-}

@@ -1,26 +1,25 @@
-### auth. Run `request code` then `verify code` first: the second stores the token for every other file.
-### The code arrives by mail; without SMTP the server logs the mail (or writes it to MAIL_OUTBOX_DIR). Put it in `code` of the private env file.
+### auth. Sign in with Google (the app does it; there is no emailed code any more). Run `google start`, open the url it returns,
+### copy the `code` from the address you land on, put it and your PKCE verifier below and run `google exchange`: it stores the token for every other file.
 
-### bootstrap: mail a code to the address that will own the studio
-POST {{host}}/auth/bootstrap/code
+### google start: the PKCE challenge is base64url(SHA-256(verifier)); keep the verifier for `google exchange`
+POST {{host}}/auth/google/start
 Content-Type: application/json
 
 {
-  "email": "{{email}}"
+  "codeChallenge": "string-of-43-to-128-base64url-characters-here",
+  "returnTo": "web"
 }
 
-### bootstrap: create the first owner with that code
-POST {{host}}/auth/bootstrap
+### google exchange: trade the one-time code of the redirect for a session
+POST {{host}}/auth/google/exchange
 Content-Type: application/json
 
 {
-  "name": "string",
-  "email": "{{email}}",
-  "phone": "0501234567",
-  "code": "{{code}}"
+  "code": "string-from-the-redirect-address",
+  "codeVerifier": "string-of-43-to-128-base64url-characters-here"
 }
 
-> {% client.global.set("token", response.body.accessToken); %}
+> {% client.global.set("token", response.body.accessToken); client.global.set("refreshToken", response.body.refreshToken); %}
 
 ### bootstrap status
 GET {{host}}/auth/bootstrap-status
@@ -41,25 +40,6 @@ Content-Type: application/json
 {
   "token": "string"
 }
-
-### request code: mail a sign-in code (always answers 202)
-POST {{host}}/auth/code
-Content-Type: application/json
-
-{
-  "email": "{{email}}"
-}
-
-### verify code: sign in
-POST {{host}}/auth/code/verify
-Content-Type: application/json
-
-{
-  "email": "{{email}}",
-  "code": "{{code}}"
-}
-
-> {% client.global.set("token", response.body.accessToken); client.global.set("refreshToken", response.body.refreshToken); %}
 
 ### logout
 POST {{host}}/auth/logout

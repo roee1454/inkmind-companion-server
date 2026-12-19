@@ -7,7 +7,6 @@
 export const ERRORS = {
   access_token_not_found: { status: 404, message: 'הטוקן לא נמצא.' },
   account_inactive: { status: 401, message: 'החשבון אינו פעיל.' },
-  already_bootstrapped: { status: 409, message: 'כבר קיים חשבון מנהל.' },
   appointment_not_found: { status: 404, message: 'התור לא נמצא.' },
   attachment_too_large: {
     status: 413,

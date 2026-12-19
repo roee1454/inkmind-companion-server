@@ -63,6 +63,6 @@ on a restore. Files in the bucket are already off the VPS; turn on the provider'
 
 ## First production start
 
-Production starts empty. The first sign-in is the setup screen (`POST /v1/auth/bootstrap`): the owner proves their mailbox with an
-emailed code, so the mail server must work before anything else does. `scripts/migrate-from-pocketbase` (migration plan §10) does not exist
+Production starts empty. The first sign-in is the setup screen: the owner signs in with the Google account named in `OWNER_EMAIL`
+(`/v1/auth/google/*`), so the Google OAuth client and `GOOGLE_AUTH_REDIRECT_URI` must be set before anything else works. `scripts/migrate-from-pocketbase` (migration plan §10) does not exist
 yet; existing studio data cannot be moved until it does.

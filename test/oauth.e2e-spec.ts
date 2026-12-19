@@ -139,8 +139,40 @@ describe('MCP OAuth sign-in (e2e)', () => {
     });
     const ok = await t.http().get(`/v1/oauth/authorize?${q}`).expect(200);
     expect(ok.text).toContain('Claude');
+    expect(ok.text).toContain('/auth/google/start');
+    expect(ok.text).not.toContain('/auth/code');
     q.set('redirect_uri', 'https://evil.example/cb');
     await t.http().get(`/v1/oauth/authorize?${q}`).expect(400);
+  });
+
+  it('sends a Google sign-in for an AI app back to its own page on the API', async () => {
+    const start = await t
+      .http()
+      .post('/v1/auth/google/start')
+      .send({ codeChallenge: challenge, returnTo: 'oauth' })
+      .expect(200);
+    const state = new URL(start.body.url as string).searchParams.get('state');
+    t.google.identities.set('g-oauth', {
+      sub: 'google-owner',
+      email: owner.staff.email,
+      emailVerified: true,
+      picture: null,
+      calendar: null,
+      calendarGranted: false,
+    });
+    const cb = await t
+      .http()
+      .get(
+        `/v1/auth/google/callback?code=g-oauth&state=${encodeURIComponent(state ?? '')}`,
+      )
+      .expect(302);
+    const landed = new URL(cb.headers.location as string);
+    expect(landed.origin + landed.pathname).toBe(
+      'https://api.test.example/v1/oauth/authorize/return',
+    );
+    expect(landed.searchParams.get('code')).toEqual(expect.any(String));
+    const page = await t.http().get('/v1/oauth/authorize/return').expect(200);
+    expect(page.text).toContain('sessionStorage');
   });
 
   it('turns an approval into a working, listed and revocable MCP access token', async () => {

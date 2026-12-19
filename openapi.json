@@ -629,77 +629,6 @@
         ]
       }
     },
-    "/v1/auth/bootstrap": {
-      "post": {
-        "operationId": "AuthController_bootstrap",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BootstrapDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "First owner created and signed in",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SessionDto_Output"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed or the request is malformed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflicts with the current state (duplicate, last owner, ...)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many attempts; try again later",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "auth"
-        ]
-      }
-    },
     "/v1/auth/bootstrap-status": {
       "get": {
         "operationId": "AuthController_bootstrapStatus",
@@ -711,183 +640,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BootstrapStatusDto_Output"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "auth"
-        ]
-      }
-    },
-    "/v1/auth/bootstrap/code": {
-      "post": {
-        "description": "Only while no staff account exists.",
-        "operationId": "AuthController_requestBootstrapCode",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CodeRequestDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "Code mailed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CodeRequestedDto_Output"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed or the request is malformed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflicts with the current state (duplicate, last owner, ...)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many attempts; try again later",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Mail a code to the address that will own the studio",
-        "tags": [
-          "auth"
-        ]
-      }
-    },
-    "/v1/auth/code": {
-      "post": {
-        "description": "Answers the same for every address, account or not. The code is mailed only to a member who can sign in.",
-        "operationId": "AuthController_requestCode",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CodeRequestDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "Request accepted",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CodeRequestedDto_Output"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed or the request is malformed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many attempts; try again later",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Mail a sign-in code",
-        "tags": [
-          "auth"
-        ]
-      }
-    },
-    "/v1/auth/code/verify": {
-      "post": {
-        "operationId": "AuthController_verifyCode",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CodeVerifyDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Access and refresh tokens",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SessionDto_Output"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed or the request is malformed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many attempts; try again later",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -963,7 +715,7 @@
     },
     "/v1/auth/google/start": {
       "post": {
-        "description": "Returns the consent page to open. Google comes back to the API, which sends the browser to the web app’s `/auth/google` page (or `inkmind-auth://google` for `returnTo: app`) with a one-time `code`, or an `error`: `cancelled`, `not_invited`, `not_set_up`, `invite_expired`, `account_inactive`, `google_account_mismatch`, `email_not_verified`, `invalid_state`, `google_error`.",
+        "description": "Returns the consent page to open. Google comes back to the API, which sends the browser to the web app’s `/auth/google` page (or `inkmind-auth://google` for `returnTo: app`, or `/v1/oauth/authorize/return` on the API for `returnTo: oauth`) with a one-time `code`, or an `error`: `cancelled`, `not_invited`, `not_set_up`, `invite_expired`, `account_inactive`, `google_account_mismatch`, `email_not_verified`, `invalid_state`, `google_error`.",
         "operationId": "GoogleSignInController_start",
         "parameters": [],
         "requestBody": {
@@ -8979,32 +8731,6 @@
         ],
         "additionalProperties": false
       },
-      "BootstrapDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1
-          },
-          "email": {
-            "type": "string"
-          },
-          "phone": {
-            "type": "string",
-            "minLength": 9
-          },
-          "code": {
-            "type": "string",
-            "pattern": "^\\d{6}$"
-          }
-        },
-        "required": [
-          "name",
-          "email",
-          "phone",
-          "code"
-        ]
-      },
       "BootstrapStatusDto_Output": {
         "type": "object",
         "properties": {
@@ -9603,47 +9329,6 @@
           "holidayKey"
         ],
         "additionalProperties": false
-      },
-      "CodeRequestDto": {
-        "type": "object",
-        "properties": {
-          "email": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "email"
-        ]
-      },
-      "CodeRequestedDto_Output": {
-        "type": "object",
-        "properties": {
-          "resendAfterSeconds": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": [
-          "resendAfterSeconds"
-        ],
-        "additionalProperties": false
-      },
-      "CodeVerifyDto": {
-        "type": "object",
-        "properties": {
-          "email": {
-            "type": "string"
-          },
-          "code": {
-            "type": "string",
-            "pattern": "^\\d{6}$"
-          }
-        },
-        "required": [
-          "email",
-          "code"
-        ]
       },
       "ConnectResultDto_Output": {
         "type": "object",
@@ -11373,7 +11058,8 @@
             "type": "string",
             "enum": [
               "web",
-              "app"
+              "app",
+              "oauth"
             ]
           }
         },
@@ -12697,7 +12383,6 @@
             "enum": [
               "access_token_not_found",
               "account_inactive",
-              "already_bootstrapped",
               "appointment_not_found",
               "attachment_too_large",
               "closure_not_found",

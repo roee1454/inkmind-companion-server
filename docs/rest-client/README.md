@@ -2,14 +2,14 @@
 
 Every route of the server as a ready request, in the format of IntelliJ's built-in HTTP Client (`.http` files). The requests come from `openapi.json`, one file per tag, so the names, paths, required fields and query parameters match the contract.
 
-RestPilot (IntelliJ plugin) does not read `.http` files: it imports Postman collections, OpenAPI documents or cURL commands. Import `openapi.json` from the repo root (`pnpm openapi:export` rebuilds it) to get the same routes; the server runs at `http://localhost:3000/v1` and protected routes need the bearer token from `verify code`. The `.http` files here are for IntelliJ's built-in HTTP Client.
+RestPilot (IntelliJ plugin) does not read `.http` files: it imports Postman collections, OpenAPI documents or cURL commands. Import `openapi.json` from the repo root (`pnpm openapi:export` rebuilds it) to get the same routes; the server runs at `http://localhost:3000/v1` and protected routes need the bearer token from `google exchange`. The `.http` files here are for IntelliJ's built-in HTTP Client.
 
 ## Setup (once)
 
 1. `pnpm db:up`, then `pnpm start:dev`. The API is at `http://localhost:3000/v1` (Swagger UI at `http://localhost:3000/docs`).
 2. Open this folder in IntelliJ. In the editor's environment selector (top right of any `.http` file) choose **local**.
-3. Fill in `http-client.private.env.json`: the `email` of a member of your database. It is git-ignored, so credentials never reach the repo. A fresh database has no member: run `bootstrap` in `auth.http` once (see below).
-4. Run `request code` in `auth.http`, read the 6-digit code from the mail (without SMTP the server logs it), put it in `code` of the private env file and run `verify code`. Its response handler stores `token` and `refreshToken`; every other request sends `Authorization: Bearer {{token}}`.
+3. Fill in `http-client.private.env.json`: the `email` of a member of your database. It is git-ignored, so credentials never reach the repo. A fresh database has no member: set `OWNER_EMAIL` in `.env`, and the first Google sign-in with that address creates the owner.
+4. Run `google start` in `auth.http`, open the url it returns, sign in, copy the `code` from the address you land on and run `google exchange` with it and your PKCE verifier. Its response handler stores `token` and `refreshToken`; every other request sends `Authorization: Bearer {{token}}`.
 
 ## Files
 

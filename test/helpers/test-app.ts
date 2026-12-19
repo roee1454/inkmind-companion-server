@@ -2,6 +2,8 @@ import type { INestApplication } from '@nestjs/common';
 import { InMemoryMailTransport, MailTransport } from '@nestjs/mail';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { isAdminRole } from '../../src/platform/common/auth/auth-user.js';
+import { TokenService } from '../../src/domain/auth/token.service.js';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { PrismaService } from '../../src/platform/prisma/prisma.service.js';
@@ -201,48 +203,40 @@ export const OWNER = {
   phone: '0501234567',
 };
 
-/** Creates the first owner through the real endpoints (a mailed code proves the address) and returns the session. */
+/** Creates the first owner straight in the database (sign-in is by Google, which has its own tests) and returns the session. */
 export async function bootstrapOwner(
   t: TestApp,
   owner: { name: string; email: string; phone: string } = OWNER,
 ): Promise<SessionBody> {
-  await t
-    .http()
-    .post('/v1/auth/bootstrap/code')
-    .send({ email: owner.email })
-    .expect(202);
-  const res = await t
-    .http()
-    .post('/v1/auth/bootstrap')
-    .send({ ...owner, code: mailedCode(t, owner.email) })
-    .expect(201);
-  return res.body as SessionBody;
+  const row = await t.prisma.staff.create({
+    data: { ...owner, role: 'owner', active: true, emailVerified: true },
+  });
+  return sessionFor(t, row.id);
 }
 
 export const bearer = (session: { accessToken: string }) => ({
   Authorization: `Bearer ${session.accessToken}`,
 });
 
-/** The 6-digit code in the newest mail sent to `email`. */
-export function mailedCode(t: TestApp, email: string): string {
-  const mail = t.mail.assertSent({ to: email, subject: /קוד ההתחברות/ });
-  const code = /\b(\d{6})\b/.exec(mail.text ?? '')?.[1];
-  if (!code) throw new Error(`No code in the mail to ${email}`);
-  return code;
-}
-
-/** Signs in a member through the code flow: asks for a code, reads it from the mail, verifies it. */
-export async function signInWithCode(
+/** A fresh session for an existing member, as a completed sign-in would hand out. */
+export async function sessionFor(
   t: TestApp,
-  email: string,
+  staffId: string,
 ): Promise<SessionBody> {
-  await t.http().post('/v1/auth/code').send({ email }).expect(202);
-  const res = await t
-    .http()
-    .post('/v1/auth/code/verify')
-    .send({ email, code: mailedCode(t, email) })
-    .expect(200);
-  return res.body as SessionBody;
+  const staff = await t.prisma.staff.findUniqueOrThrow({
+    where: { id: staffId },
+  });
+  const tokens = await t.app.get(TokenService).issue(staffId);
+  return {
+    ...tokens,
+    staff: {
+      id: staff.id,
+      name: staff.name,
+      email: staff.email,
+      role: staff.role,
+      isAdmin: isAdminRole(staff.role),
+    },
+  };
 }
 
 /** Creates a member as `admin`, accepts the invite, and returns their session. */
