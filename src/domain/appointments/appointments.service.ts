@@ -138,6 +138,13 @@ export class AppointmentsService {
     }
   }
 
+  /** Files that turned out not to be inspiration pictures (a payment proof) leave the appointment's reference images. */
+  async dropReferences(tx: Prisma.TransactionClient, appointmentId: string, urls: string[]): Promise<void> {
+    const row = await tx.appointment.findUniqueOrThrow({ where: { id: appointmentId }, select: { referenceImages: true } });
+    const current = Array.isArray(row.referenceImages) ? row.referenceImages.filter((x): x is string => typeof x === 'string') : [];
+    if (current.some((u) => urls.includes(u))) await tx.appointment.update({ where: { id: appointmentId }, data: { referenceImages: current.filter((u) => !urls.includes(u)) } });
+  }
+
   /** Staff confirmed the customer's health declaration for the appointment. */
   async markHealthDeclarationSigned(
     appointmentId: string,

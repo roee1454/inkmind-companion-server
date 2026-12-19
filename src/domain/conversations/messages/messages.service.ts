@@ -113,6 +113,11 @@ export class MessagesService {
     return message;
   }
 
+  /** The engine knows what a file is (a payment proof, an inspiration picture) once it has read the turn. */
+  async categorize(tx: Prisma.TransactionClient, ids: string[], category: 'inspiration' | 'verification'): Promise<void> {
+    if (ids.length) await tx.message.updateMany({ where: { id: { in: ids } }, data: { mediaCategory: category } });
+  }
+
   /** Staff tagged a file as an inspiration image or a payment receipt. 404 when the message is gone. */
   async setMediaCategory(
     messageId: string,
