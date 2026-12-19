@@ -16,6 +16,14 @@ import {
   NotConnectedError,
 } from '../../domain/staff/google-calendar/google-credentials.service.js';
 
+function isGone(error: unknown): boolean {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? error.code
+      : undefined;
+  return code === 404 || code === 410;
+}
+
 /**
  * Keeps the artist's Google calendar in step with the appointment: a confirmed appointment whose
  * deposit is settled (or that needs none) is an event; anything else is not. Best effort by design:
@@ -39,6 +47,9 @@ export class GoogleSyncService implements OnModuleInit {
     this.bus.on('appointment.changed', ({ appointmentId }) =>
       this.push(appointmentId),
     );
+    this.bus.on('appointment.engine-moved', async ({ appointmentIds }) => {
+      for (const id of appointmentIds) await this.push(id);
+    });
     this.bus.on('staff.google-calendar-connected', ({ staffId }) =>
       this.syncAllForStaff(staffId),
     );
@@ -99,8 +110,10 @@ export class GoogleSyncService implements OnModuleInit {
       if (eventId) {
         try {
           await this.api.patchEvent(accessToken, calendarId, eventId, input);
-        } catch {
-          eventId = null; // the event was deleted in Google: make a new one
+        } catch (error) {
+          // Only "gone" means make a new one; any other failure (network, quota) must not leave a second event behind.
+          if (!isGone(error)) throw error;
+          eventId = null;
         }
       }
       eventId ??= await this.api.insertEvent(accessToken, calendarId, input);

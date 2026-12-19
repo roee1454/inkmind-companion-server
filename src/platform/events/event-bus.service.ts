@@ -10,6 +10,8 @@ export interface AppEvents {
   /** A Google sign-in brought calendar access for the member (the calendar's own connect flow syncs by itself). */
   'staff.google-calendar-connected': { staffId: string };
   'appointment.changed': { appointmentId: string };
+  /** The booking engine (the bot, a timer) committed moves of these appointments; only listeners that mirror the row elsewhere (Google Calendar) need it. */
+  'appointment.engine-moved': { appointmentIds: string[] };
   /** The bot may answer again (staff handed the conversation back, a pause ended): it answers what the customer left unanswered. */
   'bot.turn-requested': {
     conversationId: string;

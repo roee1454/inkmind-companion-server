@@ -23,6 +23,7 @@ import { DepositService } from '../../domain/payments/deposit/deposit.service.js
 import { DepositLedgerService } from '../../domain/payments/deposit-ledger.service.js';
 import { depositMachine, type DepositMachineEvent } from '../../domain/payments/machine/machine.rules.js';
 import { SettingsService } from '../../domain/settings/settings.service.js';
+import { EventBus } from '../../platform/events/event-bus.service.js';
 import { attribution, type StatusActor } from '../../platform/history/attribution.js';
 import { acceptedEvents, type MachineActor, type MachineResult } from '../../platform/machines/machine.rules.js';
 import { MachineConflictError } from '../../platform/machines/run-machine.js';
@@ -81,6 +82,7 @@ export class BookingEngineService {
     private readonly notifier: StaffNotifier,
     private readonly offers: WaitlistOffers,
     private readonly customerHealth: CustomerHealthService,
+    private readonly bus: EventBus,
   ) {}
 
   /**
@@ -105,6 +107,8 @@ export class BookingEngineService {
     await this.afterCommit('timers', () => this.timers.afterCommit(steps));
     await this.afterCommit('notifier', () => this.notifier.afterCommit(steps));
     await this.afterCommit('offers', () => this.offers.tellAfterCommit(steps));
+    // The engine writes through the writer without `appointment.changed` (its other listeners would act twice), so the Google event hears it here.
+    await this.afterCommit('google', () => this.bus.publish('appointment.engine-moved', { appointmentIds: [...new Set(steps.filter((s) => s.entity === 'appointments').map((s) => s.id))] }));
     return { result, steps };
   }
 
