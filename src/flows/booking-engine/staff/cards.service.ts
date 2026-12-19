@@ -10,7 +10,7 @@ import type { EngineStep } from '../booking-engine.rules.js';
 import { BookingEngineService } from '../booking-engine.service.js';
 import { CustomerTeller } from '../reply/teller.service.js';
 import { requestFacts } from '../turn/request.rules.js';
-import { buildQuestionAnswerList } from '../../health-declaration/health-answers.rules.js';
+import { buildQuestionAnswerList } from '../../../domain/customers/health/health-answers.rules.js';
 import { type CardAction, CARD_ACTIONS, type CardKind, rejectionText } from './cards.rules.js';
 import type { BotCardDto, BotCardsDtoShape } from './cards.dto.js';
 

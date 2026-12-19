@@ -1,4 +1,4 @@
-import { formatValue, isNegative } from './health-answers.rules.js';
+import { formatValue, isNegative } from '../../domain/customers/health/health-answers.rules.js';
 
 export interface MedicalAlert {
   id: string;
