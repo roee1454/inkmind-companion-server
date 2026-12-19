@@ -55,7 +55,8 @@ export interface OnboardingGap {
 }
 
 export interface OnboardingFacts {
-  studioName: string;
+  /** The member's own name: empty after a first Google sign-in, which does not take it from Google. */
+  name: string;
   phone: string | null;
   portfolioUrl: string | null;
   workWindowCount: number;
@@ -64,8 +65,7 @@ export interface OnboardingFacts {
 /** What must be filled before onboarding can complete, in wizard order. Empty means it can. */
 export function findOnboardingGaps(facts: OnboardingFacts): OnboardingGap[] {
   const gaps: OnboardingGap[] = [];
-  if (!facts.studioName.trim())
-    gaps.push({ step: 1, message: 'שם הסטודיו עוד לא הוגדר.' });
+  if (!facts.name.trim()) gaps.push({ step: 1, message: 'חסר שם מלא.' });
   if (!facts.phone?.trim()) gaps.push({ step: 2, message: 'חסר מספר טלפון.' });
   if (!facts.portfolioUrl?.trim())
     gaps.push({ step: 3, message: 'חסר קישור לתיק עבודות או לאינסטגרם.' });

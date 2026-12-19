@@ -144,7 +144,22 @@ export class GoogleSignInService {
     }
 
     // A calendar already connected (maybe another Google account, through the settings) is kept.
-    if (identity.calendar && !(await this.credentials.isConnected(staffId))) {
+    const calendarConnected = await this.credentials.isConnected(staffId);
+    // Google sends a refresh token only on a consent screen. A calendar granted before (the app was connected, then
+    // its row was lost) comes back without one: ask once more with the consent screen, so the member connects in this
+    // one sign-in instead of again from the app.
+    if (
+      !calendarConnected &&
+      !identity.calendar &&
+      identity.calendarGranted &&
+      !state.consent
+    )
+      return this.api.signInUrl(
+        this.signState({ ...state, consent: true }),
+        state.nonce,
+        { consent: true, loginHint: identity.email },
+      );
+    if (identity.calendar && !calendarConnected) {
       try {
         await this.credentials.save(staffId, identity.calendar);
         await this.bus.publish('staff.google-calendar-connected', { staffId });
@@ -222,20 +237,14 @@ export class GoogleSignInService {
     return code;
   }
 
-  private signState(data: {
-    codeChallenge: string;
-    nonce: string;
-    returnTo: ReturnTo;
-  }): string {
+  private signState(data: SignInState): string {
     const payload = Buffer.from(
       JSON.stringify({ ...data, ts: Date.now() }),
     ).toString('base64url');
     return `${payload}.${this.mac(payload)}`;
   }
 
-  private verifyState(
-    state: string,
-  ): { codeChallenge: string; nonce: string; returnTo: ReturnTo } | null {
+  private verifyState(state: string): SignInState | null {
     const [payload, signature] = state.split('.');
     if (!payload || !signature || !safeEqual(signature, this.mac(payload)))
       return null;
@@ -246,6 +255,7 @@ export class GoogleSignInService {
         codeChallenge?: unknown;
         nonce?: unknown;
         returnTo?: unknown;
+        consent?: unknown;
         ts?: unknown;
       };
       const now = Date.now();
@@ -261,6 +271,7 @@ export class GoogleSignInService {
         codeChallenge: parsed.codeChallenge,
         nonce: parsed.nonce,
         returnTo: parsed.returnTo === 'app' ? 'app' : 'web',
+        consent: parsed.consent === true,
       };
     } catch {
       return null;
@@ -275,6 +286,14 @@ export class GoogleSignInService {
 }
 
 type ReturnTo = 'web' | 'app';
+
+interface SignInState {
+  codeChallenge: string;
+  nonce: string;
+  returnTo: ReturnTo;
+  /** Set on the second consent page, asked for a refresh token; never a third. */
+  consent?: boolean;
+}
 
 const safeEqual = (a: string, b: string): boolean => {
   const x = Buffer.from(a);

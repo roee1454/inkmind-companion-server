@@ -34,9 +34,16 @@ export class FakeGoogleCalendarApi {
   /** The nonce of the last consent page, which Google would echo in the ID token. */
   lastNonce: string | null = null;
   isSignInConfigured = () => this.signInConfigured;
-  signInUrl = (state: string, nonce: string) => {
+  signInUrl = (
+    state: string,
+    nonce: string,
+    again?: { consent: true; loginHint: string },
+  ) => {
     this.lastNonce = nonce;
-    return `https://accounts.google.com/o/oauth2/v2/auth?state=${encodeURIComponent(state)}&nonce=${nonce}`;
+    const extra = again
+      ? `&prompt=consent&login_hint=${encodeURIComponent(again.loginHint)}`
+      : '';
+    return `https://accounts.google.com/o/oauth2/v2/auth?state=${encodeURIComponent(state)}&nonce=${nonce}${extra}`;
   };
   exchangeSignInCode = async (code: string): Promise<GoogleSignInResult> => {
     const identity = this.identities.get(code);

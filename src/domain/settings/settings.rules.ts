@@ -3,10 +3,10 @@ import { z } from 'zod';
 /**
  * What a brand-new `Settings` row starts with. Every other column has its default in
  * `prisma/schema/studio.prisma`, so reading settings never needs a per-field fallback.
- * `studioName` stays empty: an empty name is how onboarding knows the studio is not named yet.
+ * The studio is always named INKMIND Tattoos (BC-080); the settings page can still rename it.
  */
 export const SETTINGS_DEFAULTS = {
-  studioName: '',
+  studioName: 'INKMIND Tattoos',
   timezone: 'Asia/Jerusalem',
   currency: 'ILS',
 } as const;

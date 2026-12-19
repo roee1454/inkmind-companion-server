@@ -28,6 +28,8 @@ export interface GoogleSignInResult {
   picture: string | null;
   /** Null when the person unticked the calendar, or Google sent no refresh token (it does only on a first consent). */
   calendar: GoogleTokens | null;
+  /** The calendar scope was granted, with or without a refresh token. */
+  calendarGranted: boolean;
 }
 
 export interface GoogleTokens {
@@ -126,11 +128,20 @@ export class GoogleCalendarApi {
   }
 
   /** `select_account` lets a person with several Google accounts pick; consent is shown only when Google needs it. */
-  signInUrl(state: string, nonce: string): string {
+  /**
+   * The consent page of a sign-in. `consent` asks Google again for the same account (`loginHint`) with its consent
+   * screen, the only way to get a refresh token for a calendar this app was granted before.
+   */
+  signInUrl(
+    state: string,
+    nonce: string,
+    again?: { consent: true; loginHint: string },
+  ): string {
     return this.signInClient().generateAuthUrl({
       access_type: 'offline',
       include_granted_scopes: true,
-      prompt: 'select_account',
+      prompt: again ? 'consent' : 'select_account',
+      ...(again ? { login_hint: again.loginHint } : {}),
       scope: GOOGLE_SIGN_IN_SCOPES,
       state,
       nonce,
@@ -149,9 +160,11 @@ export class GoogleCalendarApi {
     const payload = ticket.getPayload();
     if (!payload?.sub || !payload.email)
       throw new Error('Google ID token has no subject or email');
-    const granted = (tokens.scope ?? '').split(' ');
+    const calendarGranted = (tokens.scope ?? '')
+      .split(' ')
+      .includes(GOOGLE_SCOPES[0]!);
     const calendar =
-      granted.includes(GOOGLE_SCOPES[0]!) &&
+      calendarGranted &&
       tokens.access_token &&
       tokens.refresh_token
         ? {
@@ -169,6 +182,7 @@ export class GoogleCalendarApi {
       nonce: payload.nonce ?? null,
       picture: payload.picture ?? null,
       calendar,
+      calendarGranted,
     };
   }
 
