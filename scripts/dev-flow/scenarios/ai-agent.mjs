@@ -34,8 +34,9 @@ export default defineScenario({
     },
 
     'switching the bot on does not take conversations that staff already hold': async ({ ok, assert, state }) => {
-      // The bot sends its replies itself (supervised keeps them as drafts for staff).
-      await ok('PATCH', '/settings/customer-bot', { body: { botLevel: 'free' } });
+      // The bot sends its replies itself (supervised keeps them as drafts for staff). Around the clock, so the run
+      // does not depend on the hour it starts at (the studio default is 09:00-21:00, BC-058).
+      await ok('PATCH', '/settings/customer-bot', { body: { botLevel: 'free', botScheduleMode: 'always_on' } });
       assert.equal((await ok('GET', '/settings/customer-bot')).botLevel, 'free');
       assert.equal((await ok('GET', '/conversations')).find((c) => c.id === state.leadConversationId).status, 'staff_handling');
     },

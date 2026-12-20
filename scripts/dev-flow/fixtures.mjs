@@ -58,6 +58,7 @@ export const reading = (fields) => ({
   size: null,
   bigPiece: false,
   slotText: null,
+  availability: null,
   question: null,
   faq: null,
   otherFaqs: [],

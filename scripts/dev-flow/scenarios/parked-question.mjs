@@ -9,6 +9,8 @@ export default defineScenario({
   describe: 'parking on → the lead asks something the bot cannot answer → parked, bot keeps going → staff answer, bot still in charge',
   steps: {
     'with parking on, an unknown question is parked and the bot keeps the conversation': async ({ ok, assert, state, model, whatsapp, fixtures, customerWrites, waitFor }) => {
+      // ai-agent may end with the conversation handed to staff (its last turn has no catch-up reply scripted): the bot takes it back.
+      await ok('POST', `/conversations/${state.leadConversationId}/resume-bot`, { body: { triggerTurn: false } });
       await ok('PATCH', '/settings/customer-bot', { body: { parkUnknownQuestions: true } });
       assert.equal((await ok('GET', '/settings/customer-bot')).parkUnknownQuestions, true);
       model.reset();
