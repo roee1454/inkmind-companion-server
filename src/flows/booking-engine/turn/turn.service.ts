@@ -5,7 +5,6 @@ import { BookingRequestsService } from '../../../domain/booking-requests/booking
 import { type BotQuestion, quickAnswer, readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { BotQuestionService } from '../../../domain/conversations/bot-question/bot-question.service.js';
 import { BotTurnLogService } from '../../../domain/conversations/turn-log/turn-log.service.js';
-import { DepositLedgerService } from '../../../domain/payments/deposit-ledger.service.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
 import { isWaitlistNotice, SlotTakenMeanwhileError, TIMER_FACTS, TurnSupersededError, type EngineStep } from '../booking-engine.rules.js';
@@ -14,6 +13,7 @@ import { requestSummary } from '../interpret/context.rules.js';
 import { type ChatLine, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
 import { TurnReader } from '../interpret/reader.service.js';
 import { type SlotCheck, SlotService } from '../slots/slot.service.js';
+import { AvailabilityProbe } from '../slots/probe.service.js';
 import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { WaitlistTurns } from '../waitlist/turns.service.js';
 import { TurnFiles } from './turn-files.service.js';
@@ -23,11 +23,11 @@ import { TurnReads } from './reads.service.js';
 import { caughtAnything } from '../interpret/catch-up.rules.js';
 import { isBigPiece, mergeDetails, requestFacts, slotSaid, wantedHours, wantedStart, withoutConfirmation } from './request.rules.js';
 import { type CheckedSlot, SlotPick, type SlotCtx } from './slot-pick.service.js';
-import { decideTurn, HANDOFF_DETAILS, HANDOFF_REASON, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
+import { decideTurn, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
+import { HANDOFF_DETAILS, HANDOFF_REASON } from './handoff.rules.js';
 import { artistInText, languageOf } from './words.rules.js';
 
 const LIVE = ['pending', 'confirmed'] as const;
-
 export type { TurnResult } from './turn.rules.js';
 
 /** Waitlist offers and endings are told to their own customer after commit (OffersService), never in this turn's reply (B-02). */
@@ -54,7 +54,6 @@ interface Ctx extends SlotCtx {
  * One customer turn in the new engine: read the message (without the model when it is a bare answer to
  * the open question), decide one action, run it through the machines, store the next question and log it.
  */
-
 @Injectable()
 export class TurnService {
   constructor(
@@ -66,13 +65,13 @@ export class TurnService {
     private readonly questions: BotQuestionService,
     private readonly log: BotTurnLogService,
     private readonly settings: SettingsService,
-    private readonly ledger: DepositLedgerService,
     private readonly waitlists: WaitlistService,
     private readonly waitlistTurns: WaitlistTurns,
     private readonly reads: TurnReads,
     private readonly pick: SlotPick,
     private readonly participants: ParticipantRequests,
     private readonly turnFiles: TurnFiles,
+    private readonly probe: AvailabilityProbe,
   ) {}
 
   async handle(input: {
@@ -202,7 +201,7 @@ export class TurnService {
     if (input.superseded && (await input.superseded())) throw new TurnSupersededError();
 
     const work = (preSlot: CheckedSlot | null) => async (tx: Tx, steps: EngineStep[]) => {
-      if (decision.do === 'proof' && deposit) await this.proof(tx, steps, deposit, mediaIds, now);
+      if (decision.do === 'proof' && deposit) await this.turnFiles.takeProof(tx, steps, deposit, mediaIds, now);
       const requestId = await this.execute(tx, steps, decision, ctx, preSlot);
       if (decision.do !== 'proof') await this.turnFiles.keepAsReferences(tx, { opened: requestId, referenced: requestId ?? openRequest?.id, customerId: conversation.customerId, conversationId: input.conversationId, now, mediaIds });
       const next = questionAfter(decision, ownSteps(steps), {
@@ -243,8 +242,9 @@ export class TurnService {
     const asked = [reading?.faq, ...(reading?.otherFaqs ?? [])].filter((n): n is number => typeof n === 'number');
     const answers = [...new Set(asked)].map((n) => faqs[n - 1]?.answer).filter((a): a is string => Boolean(a));
     const faqAnswer = answers.length ? answers.join('\n\n') : null;
+    const probe = await this.probe.after({ customerId: conversation.customerId, reading, decision, slotWork: Boolean(ctx.slot || ctx.slotNote || ctx.offered.length || later), artists, now, saidAt: ctx.saidAt });
     return { turnId: result.turnId, decision, steps, slot: ctx.slot, question: result.next, faqAnswer, reading, slotNote: ctx.slotNote, ...(movedOn ? { movedOnTo: movedOn.participant } : {}),
-      ...(later ? { askedBefore: `הלקוח ביקש קודם: "${later.said}"` } : {}), ...(caught && caughtAnything(caught) ? { caughtUp: caught } : {}) };
+      ...(later ? { askedBefore: `הלקוח ביקש קודם: "${later.said}"` } : {}), probe, ...(caught && caughtAnything(caught) ? { caughtUp: caught } : {}) };
   }
 
   /**
@@ -396,20 +396,6 @@ export class TurnService {
     });
     steps.push({ entity: 'booking_requests', id: request.id, event: 'next_session', from: 'choosing_slot', to: 'choosing_slot', effects: ['ask_slot'] });
     return request.id;
-  }
-
-  /**
-   * D1: the deposit takes the files as a proof, and the ledger keeps one payment waiting for staff. Several
-   * screenshots of one transfer are one payment, never the deposit counted twice (B-04); a deposit that already has
-   * a proof waiting gets no second payment.
-   */
-  private async proof(tx: Tx, steps: EngineStep[], deposit: { id: string; amount: number; appointmentId: string }, mediaIds: string[], now: Date) {
-    const r = await this.engine.deposit(tx, steps, deposit.id, 'proof_submitted', 'customer');
-    if (!r.ok) return;
-    if ((await tx.payment.count({ where: { depositId: deposit.id, status: 'pending_verification' } })) > 0) return;
-    const { projectId } = await tx.appointment.findUniqueOrThrow({ where: { id: deposit.appointmentId }, select: { projectId: true } });
-    await this.ledger.recordProof(tx, { projectId, appointmentId: deposit.appointmentId, depositId: deposit.id, amount: deposit.amount, receiptUrl: mediaIds[0] ? `/v1/messages/${mediaIds[0]}/media` : null, now });
-    await this.turnFiles.fileAsReceipts(tx, deposit.appointmentId, mediaIds);
   }
 
   /** The kind, then an artist the customer already named (R12 is not asked again). */

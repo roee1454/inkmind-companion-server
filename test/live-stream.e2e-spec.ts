@@ -135,6 +135,8 @@ describe('Live stream over WebSocket (e2e, BC-067)', () => {
   it('sends a new message whole, with its conversation, and the inbox row after it', async () => {
     const customer = await makeCustomer(t, { name: 'דנה' });
     const conversation = await makeConversation(t, customer.id);
+    // The setup's own writes go out first, so a background relay tick cannot send them as the frame read below.
+    await flush();
     const c = await connect();
     await c.next('live');
     const from = c.frames.length;

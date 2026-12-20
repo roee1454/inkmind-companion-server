@@ -112,6 +112,7 @@ Tie-breaks:
 - `size`: centimetres as a number when given in cm; else the customer's own words for the size ("כף יד", "3 אינץ'", "קטן") or small/medium/large; null when not said.
 - `bigPiece`: true for a cover-up, a sleeve, a full back or chest, or a piece over 20 cm.
 - `slotText`: the day, date and hour words exactly as the customer wrote them ("ראשון ב־15", "12.1", "שבוע הבא בבוקר", "חצי שעה אחרי", "באותו יום ב־10"), and "הכי מוקדם שיש" when they want the earliest time. Never convert to a date: code does that. When the message answers a line that named the day or offered a time (the bot's or staff's), `slotText` is the whole time, the day and hour words of that line joined with the customer's: "רואי זמין בשלישי הקרוב, באיזו שעה?" answered "שעה שתיים כזה" is "שלישי הקרוב בשעה שתיים"; "יאללה אז שלישי ב־14:00?" answered "נשמע מעולה" is "שלישי ב־14:00".
+- `availability`: the customer asks about the artist's or the studio's calendar, whatever `intent` is: "is_free" when they ask whether a time is free or there is room ("זמינים בשלישי?", "יש מקום מחר בערב?", "פנוי ב־14?"), "free_hours" when they ask which hours or times are free on a day or in a stretch ("באילו שעות הוא פנוי בשלישי?", "מה יש ביום ראשון?", "מה פנוי בשבוע הבא?"). The time words still go in `slotText`; "מתי יש מקום?" with no time is `slotText` "הכי מוקדם שיש". Null when the message does not ask about the calendar (naming a time they want, "אני יכול בשלישי", is `slotText` with `availability` null). A calendar question is never `question`: code answers it from the calendar.
 - `question`: the customer's question in a few words, or null.
 - `faq`: the number of the `<faq>` entry that answers the question, or null. Pick an entry only when it really answers it: an address does not answer "when are you open".
 - `otherFaqs`: more `<faq>` numbers the same message asks about.
@@ -154,6 +155,22 @@ message: באמצע השבוע הבא, עדיף אחה"צ
 waiting_for: the bot gave the artist's estimate and asked when suits them
 message: אחלה, מתי אפשר?
 → {"intent":"ask_availability","confidence":"high","slotText":"הכי מוקדם שיש"}
+</example>
+<example>
+waiting_for: the bot introduced the only artist and asked whether he suits them (a yes/no question)
+message: נראה טוב
+זמינים בשלישי הקרוב?
+→ {"intent":"confirm","confidence":"high","slotText":"שלישי הקרוב","availability":"is_free"}
+</example>
+<example>
+request: a tattoo, collecting the details
+message: באילו שעות רואי פנוי ביום ראשון?
+→ {"intent":"ask_availability","confidence":"high","slotText":"ראשון","availability":"free_hours"}
+</example>
+<example>
+request: waiting for the artist's estimate
+message: אפשר לקבוע לשבוע הבא בערב?
+→ {"intent":"propose_slot","confidence":"high","slotText":"שבוע הבא בערב","availability":"is_free"}
 </example>
 <example>
 waiting_for: a staff member of the studio wrote to the customer last (the last line of <conversation>), and the customer is answering that line. Before staff stepped in: the bot asked which day and hour suit them

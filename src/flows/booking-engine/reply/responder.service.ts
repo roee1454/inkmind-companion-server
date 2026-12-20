@@ -22,6 +22,7 @@ import type { Language } from '../turn/words.rules.js';
 import { lostInTranslation } from './translate.rules.js';
 import { buildPhraserInput, formatWorkHours, mergeWorkHours, phraserOutputSchema, type PhraserOutput, type PhraserTurn } from './phrasing.rules.js';
 import { LANGUAGE_HANDOFF, planReply, type ReplyInput } from './reply.rules.js';
+import { mismatchQuestion, withAvailability } from './availability.rules.js';
 
 const PHRASER_TIMEOUT_MS = 15_000;
 /** Intents whose `question` is the main thing of the message, answered by the decision itself, not as a side question. */
@@ -31,7 +32,7 @@ const APPOINTMENT_NOTICES = new Set(['send_studio_apology', 'send_booking_confir
 const MISSING_LABEL = { description: 'תיאור', placement: 'מיקום בגוף', size: 'גודל משוער' } as const;
 const KIND_WORD = { consultation: 'פגישת ייעוץ', session: 'קעקוע', touch_up: 'תיקון' } as const;
 
-type ComposeTurn = Pick<TurnResult, 'decision' | 'steps' | 'slot' | 'question' | 'faqAnswer' | 'reading' | 'slotNote' | 'movedOnTo' | 'askedBefore'>;
+type ComposeTurn = Pick<TurnResult, 'decision' | 'steps' | 'slot' | 'question' | 'faqAnswer' | 'reading' | 'slotNote' | 'movedOnTo' | 'askedBefore' | 'probe'>;
 type ComposeOptions = { fixedOnly?: boolean; firstReply?: boolean; previous?: string | null; conversationId?: string; history?: readonly PhraserTurn[]; pickUp?: boolean; language?: Language };
 
 export interface ComposedReply {
@@ -116,12 +117,12 @@ export class ResponderService {
     const asked = reading && !MAIN_QUESTION_INTENTS.has(reading.intent) ? reading.question : null;
     // G6: "are you free Tuesday?" beside the main thing is a calendar question. When this turn checked the calendar its
     // slots answer it; otherwise the day is kept and offered once a slot is asked for. Never "I'll check" (a staff handoff).
-    const calendarChecked = Boolean(turn.slot || turn.slotNote || turn.question?.kind === 'choose_slot' || turn.question?.kind === 'confirm_slot');
+    const calendarChecked = Boolean(turn.probe || turn.slot || turn.slotNote || turn.question?.kind === 'choose_slot' || turn.question?.kind === 'confirm_slot');
     const calendarAsked = Boolean(asked && reading?.slotText && request);
     const sideQuestion = calendarAsked && calendarChecked ? null : asked;
     const d = turn.decision;
     const answering = (d.do === 'reply' && (d.reply === 'answer' || d.reply === 'haggle')) || Boolean(sideQuestion) || Boolean(reading?.otherQuestion);
-    const planned = planReply({
+    const planned = withAvailability(planReply({
       decision: turn.decision,
       steps: turn.steps,
       slot: turn.slot,
@@ -146,7 +147,7 @@ export class ResponderService {
       waitlist,
       appointment,
       studioHours: await this.studioHours(),
-    });
+    }), turn.probe, { faqAnswer: turn.faqAnswer, missing: request?.missing ?? [] });
     // With staff in control only studio texts go out; nothing is phrased in the bot's own words.
     const parts = opts.fixedOnly ? planned.filter((p) => p.kind === 'fixed') : planned;
     if (!parts.length) return { text: null, needsStaff: false, ...withTemplate };
@@ -177,9 +178,12 @@ export class ResponderService {
     }
     // Root cause 4 of the live test: "I'll check with the studio" was said and nobody was told.
     const answered = says.some((p) => p.what === 'answer_question' || p.what === 'haggle');
-    const promised = !(calendarAsked && !calendarChecked) && (out!.needsStaff || (answered && WILL_CHECK.test(phrased!)));
-    const staffQuestion = promised
-      ? out!.staffQuestion?.trim() || [reading?.question, reading?.otherQuestion].filter(Boolean).join(' / ') || 'שאלה של הלקוח'
+    // A calendar question the calendar answered (BC-085), or kept for the slot stage, is never a promise to check.
+    const calendarAnswered = (calendarAsked && !calendarChecked) || (Boolean(turn.probe) && !reading?.otherQuestion);
+    const promised = !calendarAnswered && (out!.needsStaff || (answered && WILL_CHECK.test(phrased!)));
+    // BC-085: the calendars disagree, the one calendar question staff answer.
+    const staffQuestion = turn.probe?.kind === 'mismatch' ? mismatchQuestion(turn.probe)
+      : promised ? out!.staffQuestion?.trim() || [reading?.question, reading?.otherQuestion].filter(Boolean).join(' / ') || 'שאלה של הלקוח'
       : null;
     const lead = parts.flatMap((p) => (p.kind === 'fixed' && p.first ? [p.text] : []));
     const after = parts.flatMap((p) => (p.kind === 'fixed' && !p.first ? [p.text] : []));

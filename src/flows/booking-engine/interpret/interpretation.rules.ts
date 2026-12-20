@@ -71,6 +71,11 @@ export const interpretationSchema = z.object({
   bigPiece: z.boolean(),
   /** The date and time words exactly as the customer wrote them; resolved in code, never by the model. */
   slotText: z.string().nullable(),
+  /**
+   * The customer asks about the calendar, beside whatever else the message does: whether a time is free ("is_free":
+   * "זמינים בשלישי?", "יש מקום ב־14?") or which hours are free ("free_hours": "באילו שעות הוא פנוי בשלישי?"). Code answers it.
+   */
+  availability: z.enum(['is_free', 'free_hours']).nullable(),
   /** For a question: the question in a few words. */
   question: z.string().nullable(),
   /** The number of the studio FAQ entry that answers the question, or null when none does (X6). */
@@ -100,6 +105,7 @@ export const NOT_UNDERSTOOD: Interpretation = {
   size: null,
   bigPiece: false,
   slotText: null,
+  availability: null,
   question: null,
   faq: null,
   otherFaqs: [],
