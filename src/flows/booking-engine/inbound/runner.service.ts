@@ -20,6 +20,7 @@ import { deliveryFor, isAcknowledgement, lineText, MAX_TURN_RESTARTS, pendingCus
 import { EngineEscalations } from './escalation.service.js';
 import { readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { EngineTranscriber } from './transcriber.service.js';
+import { caughtSummary } from '../interpret/catch-up.rules.js';
 
 /** A voice note that could not be transcribed (B-01). */
 export const VOICE_UNHEARD = 'קיבלתי הודעה קולית אבל לא הצלחתי לשמוע אותה. אפשר לכתוב לי במילים? 🖤';
@@ -122,6 +123,10 @@ export class EngineTurnRunner {
     const quoted = quotedLine(recent, pending.ids, earlier);
     const before = [...earlier, ...(quoted ? [quoted] : [])].map(({ from, text }) => ({ from, text }));
     const history = lines.slice(-HISTORY_MESSAGES).map(({ from, text }) => ({ from, text }));
+    // BC-084: staff wrote since the last message a bot turn read: that stretch of the conversation is read for what it settled.
+    const lastRead = lines.findLastIndex((l) => readIds.has(l.id));
+    const since = lines.slice(lastRead + 1).map(({ from, text }) => ({ from, text }));
+    const sinceStaff = since.some((l) => l.from === 'staff') ? { sinceStaff: since } : {};
 
     // B-18: "מחר" written at night is the day after the night, though the bot answers in the morning (Meta's time of sending).
     const saidAt = recent.find((m) => m.id === pending.ids[0])?.timestamp ?? now;
@@ -133,7 +138,7 @@ export class EngineTurnRunner {
     const restart = () => this.run(conversationId, new Date(), { ...opts, restarts: restarts + 1 });
     let turn: Awaited<ReturnType<TurnService['handle']>>;
     try {
-      turn = await this.turns.handle({ conversationId, messageId: pending.lastId, text: pending.text, history: before, now, saidAt, mediaIds: pending.mediaIds, ...(canRestart ? { superseded: newerMessage } : {}) });
+      turn = await this.turns.handle({ conversationId, messageId: pending.lastId, text: pending.text, history: before, now, saidAt, mediaIds: pending.mediaIds, ...sinceStaff, ...(canRestart ? { superseded: newerMessage } : {}) });
     } catch (error) {
       if (error instanceof TurnSupersededError) return restart();
       throw error;
@@ -160,6 +165,11 @@ export class EngineTurnRunner {
       await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system', undefined, undefined, 'unhandled_query', reply.staffQuestion!));
       await this.askStaff(conversationId, conversation.customer.name, reply.staffQuestion);
     }
+    // BC-084: staff see what the bot took from the conversation they held, and can correct it.
+    if (turn.caughtUp)
+      await this.notifications
+        .create({ title: 'הבוט קלט מהשיחה עם הצוות', message: `${conversation.customer.name || 'לקוח'}: ${caughtSummary(turn.caughtUp)}`, type: 'info', link: conversationLink(conversationId) })
+        .catch((e: unknown) => this.logger.warn(`catch-up notice failed: ${String(e)}`));
     // D2, E6: "I paid" with no photo: staff are told to look, since the money may have come in another way.
     if (turn.decision.do === 'reply' && turn.decision.reply === 'payment_noted')
       await this.notifications

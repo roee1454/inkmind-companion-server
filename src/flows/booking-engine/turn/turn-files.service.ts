@@ -4,6 +4,9 @@ import { TurnReads } from './reads.service.js';
 import { MessagesService } from '../../../domain/conversations/messages/messages.service.js';
 import { BookingRequestsService } from '../../../domain/booking-requests/booking-requests.service.js';
 import type { Tx } from '../../../platform/prisma/prisma.service.js';
+import { DepositLedgerService } from '../../../domain/payments/deposit-ledger.service.js';
+import type { EngineStep } from '../booking-engine.rules.js';
+import { BookingEngineService } from '../booking-engine.service.js';
 
 /**
  * The customer's pictures of a turn. The webhook files every picture as an inspiration image before the engine knows what it is. A file taken as a
@@ -16,7 +19,23 @@ export class TurnFiles {
     private readonly appointments: AppointmentsService,
     private readonly requests: BookingRequestsService,
     private readonly reads: TurnReads,
+    private readonly engine: BookingEngineService,
+    private readonly ledger: DepositLedgerService,
   ) {}
+
+  /**
+   * D1: the deposit takes the files as a proof, and the ledger keeps one payment waiting for staff. Several
+   * screenshots of one transfer are one payment, never the deposit counted twice (B-04); a deposit that already has
+   * a proof waiting gets no second payment.
+   */
+  async takeProof(tx: Tx, steps: EngineStep[], deposit: { id: string; amount: number; appointmentId: string }, mediaIds: string[], now: Date) {
+    const r = await this.engine.deposit(tx, steps, deposit.id, 'proof_submitted', 'customer');
+    if (!r.ok) return;
+    if ((await tx.payment.count({ where: { depositId: deposit.id, status: 'pending_verification' } })) > 0) return;
+    const { projectId } = await tx.appointment.findUniqueOrThrow({ where: { id: deposit.appointmentId }, select: { projectId: true } });
+    await this.ledger.recordProof(tx, { projectId, appointmentId: deposit.appointmentId, depositId: deposit.id, amount: deposit.amount, receiptUrl: mediaIds[0] ? `/v1/messages/${mediaIds[0]}/media` : null, now });
+    await this.fileAsReceipts(tx, deposit.appointmentId, mediaIds);
+  }
 
   async fileAsReceipts(tx: Tx, appointmentId: string, messageIds: string[]): Promise<void> {
     await this.messages.categorize(tx, messageIds, 'verification');

@@ -1,8 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
+import { isStaffNote } from '../../../domain/conversations/staff-attention/staff-instruction.rules.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
+import { lineText, readableBody } from '../inbound/inbound.rules.js';
+import type { ChatLine } from '../interpret/interpretation.rules.js';
 
 const LIVE = ['pending', 'confirmed'] as const;
+/** The lines the phraser reads with a message a staff decision caused. */
+const HISTORY_LINES = 12;
 /** Project stages that wait for a (next) session to be booked (R4). */
 const AWAITING_SESSION = ['quoted', 'in_progress'] as const;
 /** A20: for this many days after the studio cancelled, a customer who does not want another time goes to staff. */
@@ -69,6 +74,21 @@ export class TurnReads {
     ]);
     const held = new Set(requests.flatMap((r) => bookingRequestDetailsSchema.parse(r.details ?? {}).references));
     return images.filter((m) => !held.has(m.mediaKey ?? `message:${m.id}`) && !held.has(m.id)).map((m) => m.mediaKey ?? `message:${m.id}`);
+  }
+
+  /** The conversation's last lines as the phraser reads them (BC-084: a staff decision's message is worded knowing them). */
+  async history(conversationId: string, take = HISTORY_LINES): Promise<ChatLine[]> {
+    const rows = await this.prisma.message.findMany({
+      where: { conversationId },
+      orderBy: [{ createdAt: 'desc' }, { timestamp: 'desc' }],
+      take,
+      select: { direction: true, type: true, body: true, transcript: true, senderType: true, whatsappMessageId: true, platformKind: true, forwarded: true },
+    });
+    return rows
+      .filter((m) => !isStaffNote(m.whatsappMessageId))
+      .reverse()
+      .map((m) => ({ from: m.direction === 'inbound' ? ('customer' as const) : m.senderType === 'ai_bot' ? ('bot' as const) : ('staff' as const), text: lineText({ ...m, body: readableBody(m) }) }))
+      .filter((l) => l.text);
   }
 
   /** The last event that moved the request (a self-move counts), from its history. */

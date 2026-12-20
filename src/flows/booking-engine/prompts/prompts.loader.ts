@@ -8,6 +8,9 @@ const read = (name: string): string => readFileSync(new URL(`./${name}`, import.
 /** The interpreter's instructions (English: the model reads English instructions best; the data is Hebrew). */
 export const INTERPRETER_PROMPT = read('interpreter.md');
 
+/** The catch-up reader's instructions: what was settled while staff answered (BC-084). */
+export const CATCH_UP_PROMPT = read('catch-up.md');
+
 /** The phraser's instructions in Hebrew, with the voice examples in place of `{{voice}}`. */
 export const PHRASER_PROMPT = read('phraser.md').replace('{{voice}}', read('voice.md'));
 

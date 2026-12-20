@@ -1,3 +1,4 @@
+import type { CaughtUp } from '../interpret/catch-up.rules.js';
 import type { AppointmentMachineEvent, AppointmentMachineState } from '../../../domain/appointments/machine/machine.rules.js';
 import type { BookingRequestMachineEvent, BookingRequestMachineState } from '../../../domain/booking-requests/machine/machine.rules.js';
 import type { BookingRequestDetails } from '../../../domain/booking-requests/booking-requests.rules.js';
@@ -96,9 +97,9 @@ export type TurnDecision =
   | { do: 'start_next_session'; projectId: string }
   /** R50: a new request that starts from the choices of an abandoned one. */
   | { do: 'resume_request'; fromId: string }
-  | { do: 'request_event'; id: string; event: BookingRequestMachineEvent; data: RequestData; slotText?: string }
-  /** In choosing_slot: the code checks the slot, then sends `slot_proposed` with its verdict. */
-  | { do: 'check_slot'; id: string; text: string | null; start: string | null }
+  | { do: 'request_event'; id: string; event: BookingRequestMachineEvent; data: RequestData; slotText?: string; agreed?: boolean }
+  /** In choosing_slot: the code checks the slot, then sends `slot_proposed` with its verdict. `agreed`: see TurnInput. */
+  | { do: 'check_slot'; id: string; text: string | null; start: string | null; agreed?: boolean }
   | { do: 'appointment_event'; id: string; event: AppointmentMachineEvent }
   | { do: 'ask'; kind: BotQuestionKind; targetId: string | null; purpose?: 'cancel' | 'reschedule' }
   | { do: 'reply'; reply: Reply; appointmentId?: string; waitlistId?: string }
@@ -150,32 +151,10 @@ export interface TurnInput {
   textArtist?: string | null;
   /** B-28: who the open requests are for: null for the customer, else the participant as said. */
   participants?: (string | null)[];
+  /** BC-084: staff wrote last (a yes or no answers them); the customer said yes to the time staff offered. */
+  staffSpokeLast?: boolean;
+  agreedSlot?: boolean;
 }
-
-/** The reason the app shows on a handed-over conversation (its staffReasonLabel). */
-export const HANDOFF_REASON = {
-  wants_human: 'customer_asked_for_human',
-  medical: 'consultation_alert',
-  unclear: 'unhandled_query',
-  // B-82: a complaint, a foreign language and a medical question are each named for what they are.
-  complaint: 'complaint',
-  minor: 'consultation_alert',
-  offensive: 'unhandled_query',
-  language: 'foreign_language',
-  other_person: 'customer_asked_for_human',
-} as const;
-
-/** What staff read on a handed-over conversation: why the bot stopped (every handoff must say it). */
-export const HANDOFF_DETAILS = {
-  wants_human: 'הלקוח ביקש לדבר עם בן אדם.',
-  medical: 'הלקוח שאל או סיפר משהו רפואי, והבוט לא עונה על זה.',
-  unclear: 'הבוט לא הצליח להבין מה הלקוח רוצה אחרי כמה ניסיונות.',
-  complaint: 'הלקוח לא מרוצה ממשהו שקרה ורוצה תשומת לב אנושית.',
-  minor: 'ייתכן שהלקוח מתחת לגיל 18. צריך לבדוק לפני שמתקדמים.',
-  offensive: 'הלקוח כתב הודעה פוגענית או לא ראויה.',
-  language: 'הלקוח כתב בשפה שהבוט לא עונה בה.',
-  other_person: 'מי שכותב אומר שהוא לא הלקוח או שהוא מדבר בשם מישהו אחר.',
-} as const satisfies Record<keyof typeof HANDOFF_REASON, string>;
 
 /** Deposit states in which a file from the customer may be the proof. */
 const OPEN_DEPOSIT = new Set(['awaiting_form', 'required', 'proof_received']);
@@ -286,7 +265,7 @@ export function decideTurn(input: TurnInput): TurnDecision {
   const named = ['cancel', 'reschedule', 'cant_come'].includes(r.intent) ? appointmentByWords(input.appointments, r.slotText ?? r.question) : null;
   if (named && !(f?.entity === 'booking_request' && input.replaces === named && r.intent !== 'cancel')) return forAppointment(input, named, input.appointments.find((a) => a.id === named)!.state);
 
-  if (q && (pickedOption(input) || saidYes(input) || saidNo(input))) return answerTo(input, q);
+  if (q && (pickedOption(input) || (!input.staffSpokeLast && (saidYes(input) || saidNo(input))))) return answerTo(input, q);
   const gated = f?.entity === 'appointment' && f.state === 'held' && input.formPending ? f.id : null;
   if (r.intent === 'status') return statusReply(input);
   if (r.intent === 'haggle') return { do: 'reply', reply: 'haggle' };
@@ -443,11 +422,11 @@ function forRequest(input: TurnInput, id: string, state: BookingRequestMachineSt
       return data.details || data.bigPiece ? ev('details_added', data) : { do: 'reply', reply: 'waiting_for_artist' };
     case 'choosing_slot': {
       const text = r.slotText ?? (r.intent === 'ask_availability' || r.intent === 'book' ? EARLIEST_WORDS : null);
-      return text ? { do: 'check_slot', id, text, start: null } : { do: 'reply', reply: 'ask_again' };
+      return text ? { do: 'check_slot', id, text, start: null, ...(input.agreedSlot && r.slotText ? { agreed: true } : {}) } : { do: 'reply', reply: 'ask_again' };
     }
     case 'confirming_slot':
       if (r.intent === 'change_slot' || r.intent === 'propose_slot' || r.intent === 'reschedule' || r.intent === 'ask_availability' || r.slotText)
-        return ev('slot_change_requested', {}, r.slotText ?? (r.intent === 'ask_availability' ? EARLIEST_WORDS : undefined));
+        return { ...ev('slot_change_requested', {}, r.slotText ?? (r.intent === 'ask_availability' ? EARLIEST_WORDS : undefined)), ...(input.agreedSlot && r.slotText ? { agreed: true } : {}) };
       return { do: 'ask', kind: 'confirm_slot', targetId: id };
     case 'awaiting_staff':
       if (r.intent === 'change_slot' || r.intent === 'propose_slot' || r.intent === 'reschedule' || r.slotText)
@@ -490,6 +469,8 @@ export interface TurnResult {
   slotNote?: { kind: 'unclear'; said?: string } | { kind: 'which_day' } | { kind: 'part_full'; day: string } | { kind: 'day_full'; day: string | null; why?: string; lastDay?: string; note?: string | null } | null;
   /** B-28: the bot moved on to the next person's request (null: the customer's own); its question is `question`. */
   movedOnTo?: string | null;
+  /** BC-084: what the bot took from the conversation staff held, for staff to see. */
+  caughtUp?: CaughtUp;
   /** B4: the slots offered are on a day the customer named earlier, as these words say it. */
   askedBefore?: string | null;
   /** BC-085: the calendar question asked before the slot stage, answered. */

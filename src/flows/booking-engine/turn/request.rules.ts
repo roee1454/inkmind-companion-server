@@ -87,3 +87,8 @@ export function dayLabel(date: string): string {
 function sameDay(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
+
+/** BC-084: the request was confirmed in the same turn it was proposed, so the "just checking" its proposal sends is not said. */
+export function withoutConfirmation<S extends { entity: string; id: string; effects: readonly string[] }>(steps: readonly S[], id: string): S[] {
+  return steps.map((s) => (s.entity === 'booking_requests' && s.id === id ? { ...s, effects: s.effects.filter((e) => e !== 'send_slot_confirmation') } : s));
+}

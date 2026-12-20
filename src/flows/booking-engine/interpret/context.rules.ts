@@ -1,5 +1,5 @@
 import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
-import type { BookingRequestDetails } from '../../../domain/booking-requests/booking-requests.rules.js';
+import { type BookingRequestDetails, bookingEstimateSchema, bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { slotLabel } from '../turn/question.rules.js';
 import type { Focus } from '../turn/turn.rules.js';
 import type { ChatLine, InterpreterContext } from './interpretation.rules.js';
@@ -83,6 +83,17 @@ export interface RequestSummary {
   estimate: { priceMin: number; priceMax: number; durationMinutes: number } | null;
 }
 
+/** The open request as the readers summarize it; its stored JSON read through the schemas. */
+export function requestSummary(
+  r: { state: string; participant: string | null; kind: string | null; staffId: string | null; anyArtist: boolean; details: unknown; proposedStart: Date | null; estimate: unknown } | null,
+  artistName: string | null,
+): RequestSummary | null {
+  if (!r) return null;
+  const { state, participant, kind, anyArtist, proposedStart } = r;
+  const estimate = r.estimate === null || r.estimate === undefined ? null : bookingEstimateSchema.parse(r.estimate);
+  return { state, participant, kind, artistName, anyArtist, details: bookingRequestDetailsSchema.parse(r.details ?? {}), proposedStart, estimate };
+}
+
 /** The open request, one fact a line, in English with the customer's own words kept. */
 export function requestLines(r: RequestSummary | null): string[] {
   if (!r) return [];
@@ -152,10 +163,19 @@ export interface ContextInput {
   attachments: number;
 }
 
+/**
+ * BC-084: staff wrote last, so the customer answers them, not the bot's question from before staff stepped in (a yes to
+ * "שלישי ב־14:00?" is not a yes to whatever the bot had asked).
+ */
+export function afterStaff(bot: string): string {
+  return `a staff member of the studio wrote to the customer last (the last line of <conversation>), and the customer is answering that line. Before staff stepped in: ${bot}`;
+}
+
 export function interpreterContext(c: ContextInput): InterpreterContext {
+  const bot = waitingFor(c.question, c.focus);
   return {
     now: nowLabel(c.now),
-    waitingFor: waitingFor(c.question, c.focus),
+    waitingFor: c.history.at(-1)?.from === 'staff' ? afterStaff(bot) : bot,
     // A link after an artist's name is for the customer, not for reading the answer.
     options: c.question?.options.map((o) => o.label.replace(/:\s+https?:\/\/\S+$/u, '')) ?? [],
     request: requestLines(c.request),
