@@ -19,6 +19,8 @@ export type SayWhat =
   | 'ask_kind'
   | 'ask_again'
   | 'answer_question'
+  /** BC-085: the calendar question asked before the slot stage, answered from the calendar. */
+  | 'availability_answer'
   /** B-77: after an answer to someone with nothing open, a short offer to book. */
   | 'invite_booking'
   | 'still_checking'

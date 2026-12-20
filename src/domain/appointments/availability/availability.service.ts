@@ -15,6 +15,7 @@ import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { ClosuresService } from '../../closures/closures.service.js';
 import { parseWorkHours } from '../../staff/staff.rules.js';
 import { GoogleBusyService } from './google-busy.service.js';
+import { STUDIO_EVENT_MARK } from '../../../integrations/google-calendar/google-calendar.api.js';
 import {
   DAYS_HEBREW,
   blockAsAppointment,
@@ -110,6 +111,26 @@ export class AppointmentAvailabilityService {
     return [...appointments, ...asAppointments].sort(
       (a, b) => a.startTime.getTime() - b.startTime.getTime(),
     );
+  }
+
+  /**
+   * Whether the artist's Google Calendar and the studio's records disagree about a time (Roee, 2026-12-20: the only
+   * calendar question the bot hands to staff): the connected calendar could not be read, or it holds a studio event
+   * there with no active appointment behind it (a booking the database lost, or a cancellation never removed).
+   */
+  async calendarDisagreement(staffId: string, start: Date, minutes: number): Promise<'unreadable' | 'orphan_event' | null> {
+    const end = new Date(start.getTime() + minutes * 60_000);
+    const { connected, events } = await this.google.read(staffId, start.toISOString(), end.toISOString());
+    if (!connected) return null;
+    if (events === null) return 'unreadable';
+    const studio = events.filter((e) => e.status !== 'cancelled' && e.extendedProperties?.private?.[STUDIO_EVENT_MARK] && e.id);
+    if (!studio.length) return null;
+    const dayStart = new Date(start);
+    dayStart.setHours(0, 0, 0, 0);
+    const dayEnd = new Date(dayStart.getTime() + 86_400_000);
+    const known = await this.prisma.appointment.findMany({ where: { staffId, status: { in: [...ACTIVE] }, startTime: { gte: dayStart, lt: dayEnd } }, select: { googleEventId: true } });
+    const ids = new Set(known.flatMap((a) => (a.googleEventId ? [a.googleEventId] : [])));
+    return studio.some((e) => !ids.has(e.id!)) ? 'orphan_event' : null;
   }
 
   /**

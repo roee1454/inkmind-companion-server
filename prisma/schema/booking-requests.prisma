@@ -35,6 +35,12 @@ model BookingRequest {
   proposedStart         DateTime?           @db.Timestamptz
   /// Staff are deciding on the proposed slot: other customers are not offered it.
   softHold              Boolean             @default(false)
+  /// BC-085: a time the bot told the customer is free before the slot stage, kept quietly for them so it is still free
+  /// when the artist has estimated (the customer is never told it is kept). Other customers are not offered it until
+  /// `quietHoldUntil`, while the request has not reached a proposed slot.
+  quietHoldStart        DateTime?           @db.Timestamptz
+  quietHoldStaffId      String?
+  quietHoldUntil        DateTime?           @db.Timestamptz
   staffRejectionReason  String?
   appointmentId         String?             @unique
   /// The appointment this request moves to another time (A8, A15, W4): its form and deposit carry over, and it is released only when the new one is held.
@@ -55,5 +61,6 @@ model BookingRequest {
 
   @@index([customerId, state])
   @@index([state, proposedStart])
+  @@index([quietHoldStaffId, quietHoldStart])
   @@map("booking_requests")
 }
