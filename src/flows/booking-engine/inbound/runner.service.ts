@@ -21,6 +21,9 @@ import { EngineEscalations } from './escalation.service.js';
 import { readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { EngineTranscriber } from './transcriber.service.js';
 import { caughtSummary } from '../interpret/catch-up.rules.js';
+import { bookingRequestMachine } from '../../../domain/booking-requests/machine/machine.rules.js';
+import { HANDOFF_DETAILS, HANDOFF_REASON } from '../turn/handoff.rules.js';
+import type { ParkedAsk } from '../reply/parked.rules.js';
 
 /** A voice note that could not be transcribed (B-01). */
 export const VOICE_UNHEARD = 'קיבלתי הודעה קולית אבל לא הצלחתי לשמוע אותה. אפשר לכתוב לי במילים? 🖤';
@@ -31,6 +34,8 @@ const UNANSWERED_HOURS = 72;
 const UNANSWERED_MAX = 50;
 /** The last messages the phraser reads, so it answers the person and not a form (Roee, 2026-12-14). */
 const HISTORY_MESSAGES = 12;
+/** BC-087: how a staff answer to a parked question reads to the bot: an aside, not staff taking the conversation. */
+const ANSWER_MARK = '(תשובת הצוות לשאלה שהבוט העביר אליהם)';
 
 export type RunOutcome = { ran: false; reason: 'not_bot' | 'nothing_to_read' | 'window_closed' | 'flood' } | { ran: false; reason: 'outside_hours'; at: Date } | { ran: true; delivery: 'send' | 'draft' };
 
@@ -63,7 +68,7 @@ export class EngineTurnRunner {
     const [conversation, settings] = await Promise.all([
       this.prisma.conversation.findUniqueOrThrow({
         where: { id: conversationId },
-        select: { control: true, botLevelOverride: true, botQuestion: true, language: true, whatsappWindowExpiresAt: true, customer: { select: { name: true, phone: true } } },
+        select: { control: true, botLevelOverride: true, botQuestion: true, language: true, whatsappWindowExpiresAt: true, customerId: true, customer: { select: { name: true, phone: true } } },
       }),
       this.settings.get(),
     ]);
@@ -88,7 +93,7 @@ export class EngineTurnRunner {
       where: { conversationId },
       orderBy: [{ createdAt: 'desc' }, { timestamp: 'desc' }],
       take: RECENT_MESSAGES,
-      select: { id: true, direction: true, type: true, body: true, transcript: true, senderType: true, whatsappMessageId: true, timestamp: true, createdAt: true, platformKind: true, forwarded: true, replyToWamid: true },
+      select: { id: true, direction: true, type: true, body: true, transcript: true, senderType: true, whatsappMessageId: true, timestamp: true, createdAt: true, platformKind: true, forwarded: true, replyToWamid: true, answered: { select: { id: true } } },
     });
     // Staff notes are not part of the conversation the bot reads.
     // A voice note reads as its transcript (BC-070).
@@ -116,17 +121,23 @@ export class EngineTurnRunner {
     const lines = recent
       .map((m) => ({ ...m, text: lineText(m) }))
       .filter((m) => m.text)
-      .map((m) => ({ id: m.id, from: m.direction === 'inbound' ? ('customer' as const) : m.senderType === 'ai_bot' ? ('bot' as const) : ('staff' as const), text: m.text }));
+      .map((m) => {
+        const from = m.direction === 'inbound' ? ('customer' as const) : m.senderType === 'ai_bot' ? ('bot' as const) : ('staff' as const);
+        // BC-087: staff answered a question the bot passed on; the bot stays in charge and reads it as such.
+        const aside = from === 'staff' && Boolean(m.answered);
+        return { id: m.id, from, text: aside ? `${ANSWER_MARK} ${m.text}` : m.text, ...(aside ? { aside } : {}) };
+      });
     // The interpreter reads the conversation before the new message; the phraser reads it with the message.
     const earlier = lines.filter((l) => !pending.ids.includes(l.id)).slice(-HISTORY_MESSAGES);
     // BC-078: a reply that quotes an older message is read against it, not against the bot's last line.
     const quoted = quotedLine(recent, pending.ids, earlier);
-    const before = [...earlier, ...(quoted ? [quoted] : [])].map(({ from, text }) => ({ from, text }));
-    const history = lines.slice(-HISTORY_MESSAGES).map(({ from, text }) => ({ from, text }));
+    const line = ({ from, text, ...l }: { from: 'customer' | 'bot' | 'staff'; text: string; aside?: boolean }) => ({ from, text, ...(l.aside ? { aside: true } : {}) });
+    const before = [...earlier, ...(quoted ? [quoted] : [])].map(line);
+    const history = lines.slice(-HISTORY_MESSAGES).map(line);
     // BC-084: staff wrote since the last message a bot turn read: that stretch of the conversation is read for what it settled.
     const lastRead = lines.findLastIndex((l) => readIds.has(l.id));
-    const since = lines.slice(lastRead + 1).map(({ from, text }) => ({ from, text }));
-    const sinceStaff = since.some((l) => l.from === 'staff') ? { sinceStaff: since } : {};
+    const since = lines.slice(lastRead + 1).map(line);
+    const sinceStaff = since.some((l) => l.from === 'staff' && !l.aside) ? { sinceStaff: since } : {};
 
     // B-18: "מחר" written at night is the day after the night, though the bot answers in the morning (Meta's time of sending).
     const saidAt = recent.find((m) => m.id === pending.ids[0])?.timestamp ?? now;
@@ -160,11 +171,11 @@ export class EngineTurnRunner {
         .create({ title: 'ביטול או הזזה קרוב לתור', message: `${conversation.customer.name || 'לקוח'} ביקש לבטל או להזיז תור קרוב. הבוט אמר שהסטודיו יחזור אליו.`, type: 'warning', link: conversationLink(conversationId) })
         .catch((e: unknown) => this.logger.warn(`close-call notice failed: ${String(e)}`));
     }
-    // "I'll check and get back to you" is a promise only staff can keep: they take the conversation (Roee, 2026-12-14).
-    if (reply.staffQuestion) {
-      await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system', undefined, undefined, 'unhandled_query', reply.staffQuestion!));
-      await this.askStaff(conversationId, conversation.customer.name, reply.staffQuestion);
-    }
+    // "I'll check and get back to you" is a promise only staff can keep: they take the conversation (Roee, 2026-12-14),
+    // unless the question is parked for them while the bot carries on (BC-087). A medical question always goes to a person.
+    if (reply.staffQuestion) await this.handToStaff(conversationId, conversation.customer.name, reply.staffQuestion, reply.medical ?? false);
+    else if (reply.parked?.length)
+      await this.park(conversationId, conversation.customerId, conversation.customer.name, reply.parked, { botTurnId: turn.turnId, messageId: pending.lastId, customerWords: pending.text });
     // BC-084: staff see what the bot took from the conversation they held, and can correct it.
     if (turn.caughtUp)
       await this.notifications
@@ -276,10 +287,34 @@ export class EngineTurnRunner {
 
   private async overtaken(conversationId: string, since: Date, handedOff: boolean): Promise<boolean> {
     const [staffWrote, c] = await Promise.all([
-      this.prisma.message.count({ where: { conversationId, direction: 'outbound', senderType: 'staff', createdAt: { gte: since }, NOT: { whatsappMessageId: { startsWith: STAFF_NOTE_PREFIX } } } }),
+      // An answer to a parked question is not staff taking over (BC-087).
+      this.prisma.message.count({ where: { conversationId, direction: 'outbound', senderType: 'staff', createdAt: { gte: since }, answered: { is: null }, NOT: { whatsappMessageId: { startsWith: STAFF_NOTE_PREFIX } } } }),
       this.prisma.conversation.findUniqueOrThrow({ where: { id: conversationId }, select: { control: true } }),
     ]);
     return staffWrote > 0 || (!handedOff && c.control !== 'bot');
+  }
+
+  private async handToStaff(conversationId: string, name: string | null, question: string, medical: boolean): Promise<void> {
+    const [reason, details] = medical ? [HANDOFF_REASON.medical, `${HANDOFF_DETAILS.medical} השאלה: ${question}`] : ['unhandled_query', question];
+    await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system', undefined, undefined, reason, details));
+    await this.askStaff(conversationId, name, question);
+  }
+
+  /**
+   * BC-087: the questions wait for staff and the bot keeps the conversation. The engine tells staff and starts the
+   * reminders. If they cannot be saved the promise is still kept the old way: staff take the conversation.
+   */
+  private async park(conversationId: string, customerId: string, name: string | null, marks: readonly ParkedAsk[], from: { botTurnId: string; messageId: string; customerWords: string }): Promise<void> {
+    try {
+      const open = await this.prisma.bookingRequest.findFirst({ where: { conversationId, state: { notIn: [...bookingRequestMachine.final] } }, orderBy: { updatedAt: 'desc' }, select: { id: true } });
+      await this.engine.run(async (tx, steps) => {
+        for (const m of marks)
+          await this.engine.parkQuestion(tx, steps, { conversationId, customerId, topic: m.topic, question: m.question, customerWords: from.customerWords || null, bookingRequestId: open?.id ?? null, botTurnId: from.botTurnId, messageId: from.messageId });
+      });
+    } catch (error) {
+      this.logger.error(`parking failed conv=${conversationId}: staff take the conversation`, error);
+      await this.handToStaff(conversationId, name, marks.map((m) => m.question).join(' / '), false);
+    }
   }
 
   /** The bot said it will check a question with the studio: staff are told, so the promise is kept. */

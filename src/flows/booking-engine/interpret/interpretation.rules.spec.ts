@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildInterpreterInput, escapeText, interpretationSchema, NOT_UNDERSTOOD } from './interpretation.rules.js';
+import { buildInterpreterInput, escapeText, interpretationSchema, NOT_UNDERSTOOD, lastSpeaker } from './interpretation.rules.js';
 
 const ctx = {
   now: 'יום שלישי 15.12.2026 10:00',
@@ -36,5 +36,14 @@ describe('interpreter input and output', () => {
   it('the fallback is a valid low-confidence reading; size may be the customer\'s words (B-45)', () => {
     expect(interpretationSchema.parse(NOT_UNDERSTOOD)).toMatchObject({ intent: 'other', confidence: 'low' });
     expect(interpretationSchema.parse({ ...NOT_UNDERSTOOD, size: 'כף יד', gender: 'female' })).toMatchObject({ size: 'כף יד', gender: 'female' });
+  });
+});
+
+describe('lastSpeaker (BC-087)', () => {
+  it('skips staff answers to parked questions: the bot is still the one the customer answers', () => {
+    expect(lastSpeaker([{ from: 'bot', text: 'אצל איזה מקעקע?' }, { from: 'staff', text: 'יש חניה', aside: true }])).toBe('bot');
+    expect(lastSpeaker([{ from: 'bot', text: 'x' }, { from: 'staff', text: 'אני כאן' }])).toBe('staff');
+    expect(lastSpeaker([])).toBeNull();
+    expect(lastSpeaker(undefined)).toBeNull();
   });
 });

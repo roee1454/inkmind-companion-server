@@ -7,7 +7,7 @@ import type { DepositMachineEvent, DepositMachineState } from '../../domain/paym
 
 /** One move the engine made, with the effects the caller runs after commit (messages, cards, timers). */
 export interface EngineStep {
-  entity: 'booking_requests' | 'appointments' | 'deposits' | 'health_forms' | 'waitlist' | 'conversations';
+  entity: 'booking_requests' | 'appointments' | 'deposits' | 'health_forms' | 'waitlist' | 'conversations' | 'parked_questions';
   id: string;
   event: string;
   from: string;

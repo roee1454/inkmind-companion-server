@@ -16,6 +16,7 @@ Outside WhatsApp's 24-hour window only a template that Meta approved reaches the
 | `waitlist_request_ended` | the wait ended with no slot | name | replaces `waitlist_expired`; submitted 2026-12-16 as UTILITY, PENDING (he 2080880525960139, en 2684649295281200) |
 | `review_request` | the end of a project, with the Google review link | name, review link | submitted 2026-12-14, APPROVED (id 1194494200196104); text written for dev, not copied from production |
 | `healing_check_next_session` | the end of the healing period in a multi-session project | name | submitted 2026-12-14, APPROVED (id 1934164464628797); text written for dev, not copied from production |
+| `staff_answer_ready` | staff picked it in the chat: the answer to a parked question is ready after the 24-hour window (BC-087) | name | drafted 2026-12-20 as UTILITY (he and en); not submitted yet |
 
 The dev account (WABA 3586407461540128) had only Meta's sample templates. On 2026-12-14 the first seven templates of this table were submitted to it, and all seven were approved by 2026-12-16. The three waitlist templates were submitted on 2026-12-16 and are pending.
 

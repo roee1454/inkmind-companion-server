@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deliveryFor, EDIT_UNSEEN, isAcknowledgement, lineText, pendingCustomerText, QUOTED_MARK, quotedLine, readableBody, UNREADABLE_MESSAGE, unreadableReply, windowClosesFirst, windowHandoff } from './inbound.rules.js';
+import { deliveryFor, EDIT_UNSEEN, isAcknowledgement, lineText, pendingCustomerText, QUOTED_MARK, quotedLine, readableBody, UNREADABLE_MESSAGE, unreadableReply, windowClosesFirst, windowHandoff, holdAckDue } from './inbound.rules.js';
 
 const m = (id: string, direction: 'inbound' | 'outbound', body: string | null, type = 'text') => ({ id, direction, type, body });
 
@@ -114,5 +114,24 @@ describe('platform cases (BC-077, BC-078)', () => {
     expect(windowClosesFirst({ now: new Date('2026-12-19T13:00:00Z'), botBack: new Date('2026-12-19T13:00:00Z'), window })).toBe(true);
     expect(windowClosesFirst({ now, botBack: now, window: null })).toBe(false);
     expect(windowHandoff({ window, botBack: new Date('2026-12-20T07:00:00Z'), timeZone: 'Asia/Jerusalem' })).toContain('יום ראשון 09:00');
+  });
+});
+
+describe('holdAckDue (BC-088)', () => {
+  const now = new Date('2027-01-04T10:00:00Z');
+  const due = { control: 'staff', level: 'free', inBotHours: true, handedBy: 'bot_escalated', staffWroteSince: false, lastAckAt: null, now };
+
+  it('tells a customer who writes after the bot handed over and before staff wrote', () => {
+    expect(holdAckDue(due)).toBe(true);
+    expect(holdAckDue({ ...due, lastAckAt: new Date(now.getTime() - 61 * 60_000) })).toBe(true);
+  });
+
+  it('stays quiet once staff wrote, when staff took it themselves, within the hour, outside bot hours or with the bot off', () => {
+    expect(holdAckDue({ ...due, staffWroteSince: true })).toBe(false);
+    expect(holdAckDue({ ...due, handedBy: 'staff_took' })).toBe(false);
+    expect(holdAckDue({ ...due, lastAckAt: new Date(now.getTime() - 10 * 60_000) })).toBe(false);
+    expect(holdAckDue({ ...due, inBotHours: false })).toBe(false);
+    expect(holdAckDue({ ...due, level: 'off' })).toBe(false);
+    expect(holdAckDue({ ...due, control: 'paused' })).toBe(false);
   });
 });

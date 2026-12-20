@@ -4,7 +4,7 @@ import { addBotMinutes, type BotSchedule } from '../../../domain/settings/bot/bo
 // offers). A timer carries the state and version it was set for; when it fires on anything else it is
 // stale and does nothing, so no timer ever needs cancelling.
 
-export type TimerEntity = 'booking_requests' | 'appointments' | 'deposits' | 'waitlist' | 'conversations';
+export type TimerEntity = 'booking_requests' | 'appointments' | 'deposits' | 'waitlist' | 'conversations' | 'parked_questions';
 
 export interface TimerSpec {
   entity: TimerEntity;
@@ -39,6 +39,8 @@ export interface TimerSettings {
   waitlistExpiryDays: number;
   staffIdleReminderHours: number;
   proofReviewReminderHours: number;
+  parkedQuestionReminderHours: number;
+  parkedQuestionEscalateHours: number;
 }
 
 export interface StepForTimers {
@@ -161,6 +163,12 @@ export function timersFor(step: StepForTimers, ctx: TimerContext): TimerSpec[] {
       if (entered && step.to === 'staff') out.push(t('staff_idle_due', inBotHours(s.staffIdleReminderHours)));
       // A new pause, or a changed time, sets its own timer; the old one goes stale (`outdated`).
       if (step.event === 'paused' && step.to === 'paused' && ctx.pausedUntil) out.push(t('pause_ended', ctx.pausedUntil));
+      break;
+    case 'parked_questions':
+      // BC-087: no expiry; staff are reminded, then everyone is told, counted in the bot's hours from the question.
+      if (step.event === 'created' && step.to === 'open') out.push(t('reminder_due', inBotHours(s.parkedQuestionReminderHours)));
+      if (step.event === 'reminder_due' && step.to === 'reminded')
+        out.push(t('escalate_due', inBotHours(s.parkedQuestionEscalateHours - s.parkedQuestionReminderHours)));
       break;
   }
   return out;

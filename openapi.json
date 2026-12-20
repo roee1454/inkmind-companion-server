@@ -10895,6 +10895,10 @@
               "studioCancelled": {
                 "type": "string",
                 "minLength": 1
+              },
+              "staffHoldAck": {
+                "type": "string",
+                "minLength": 1
               }
             },
             "required": [
@@ -10906,7 +10910,8 @@
               "holdReminder",
               "holdExpired",
               "appointmentReminder",
-              "studioCancelled"
+              "studioCancelled",
+              "staffHoldAck"
             ],
             "additionalProperties": false
           }
@@ -15028,6 +15033,10 @@
                 "minLength": 1
               },
               "studioCancelled": {
+                "type": "string",
+                "minLength": 1
+              },
+              "staffHoldAck": {
                 "type": "string",
                 "minLength": 1
               }

@@ -23,6 +23,8 @@ import { lostInTranslation } from './translate.rules.js';
 import { buildPhraserInput, formatWorkHours, mergeWorkHours, phraserOutputSchema, type PhraserOutput, type PhraserTurn } from './phrasing.rules.js';
 import { LANGUAGE_HANDOFF, planReply, type ReplyInput } from './reply.rules.js';
 import { mismatchQuestion, withAvailability } from './availability.rules.js';
+import { alreadyParkedFacts, PARKED_ACK, parkable, parkedOf, type ParkedAsk, resumeFacts } from './parked.rules.js';
+import { ParkedQuestionsService } from '../../../domain/conversations/parked-questions/parked-questions.service.js';
 
 const PHRASER_TIMEOUT_MS = 15_000;
 /** Intents whose `question` is the main thing of the message, answered by the decision itself, not as a side question. */
@@ -44,8 +46,12 @@ export interface ComposedReply {
   phrased?: boolean;
   /** The approved template that says the same, for a timer message outside WhatsApp's 24-hour window. */
   template?: TemplateMessage | null;
-  /** The bot told the customer it will check a question with the studio: the question staff must answer. */
+  /** Staff take the conversation to answer this: the calendars disagree, a medical question, or parking is off (BC-087). */
   staffQuestion?: string | null;
+  /** The handoff is for a medical question (BC-087): the reason staff see. */
+  medical?: boolean;
+  /** BC-087: questions the bot told the customer the studio will get back to them on, while it carries on. */
+  parked?: ParkedAsk[];
 }
 
 /** The answer to a calendar question asked before the request reached choosing a slot (G6). */
@@ -55,7 +61,7 @@ const DAY_KEPT = 'שאלה על יום או שעה: היום שהלקוח ביק
  * Words of a phrased answer that promise to check with the studio, which only staff can keep. The phraser flags it
  * itself (`needsStaff`); this catches a promise it forgot to flag (B-08).
  */
-const WILL_CHECK = /אבדוק|אברר|אשאל|אחזור אלי|אעביר (?:את )?(?:זה|השאלה|לצוות|לסטודיו)|מעביר את (?:זה|השאלה)|יחזור אלי|יחזרו אלי|יענה לך|יענו לך/u;
+const WILL_CHECK = /אבדוק|אברר|אשאל|אחזור אלי|בודק (?:את (?:זה|זאת) )?עם|אעביר (?:את )?(?:זה|השאלה|לצוות|לסטודיו)|העברתי (?:את (?:זה|השאלה) )?לצוות|מעביר את (?:זה|השאלה)|יחזור אלי|יחזרו אלי|יענה לך|יענו לך/u;
 
 /** Turns what a customer turn did into the bot's message: studio texts as written, the rest phrased and guarded. */
 @Injectable()
@@ -70,6 +76,7 @@ export class ResponderService {
     private readonly slots: SlotService,
     private readonly waitlists: WaitlistService,
     private readonly policy: ProjectPolicyService,
+    private readonly parkedQuestions: ParkedQuestionsService,
   ) {}
 
   /**
@@ -107,12 +114,17 @@ export class ResponderService {
 
   private async composeHebrew(turn: ComposeTurn, customerName: string | null, opts: ComposeOptions = {}): Promise<ComposedReply> {
     const settings = await this.settings.get();
+    // BC-087: a question the bot cannot answer is parked for staff and the bot goes on with the booking.
+    const park = settings.parkUnknownQuestions;
     const appointment = await this.turnAppointment(turn, settings);
     const review = await this.reviewFacts(turn, settings);
     const waitlist = await this.waitlistFacts(turn);
     const template = templateFor(new Set(turn.steps.flatMap((s) => s.effects)), appointment, customerName, new Date(), review, waitlist, opts.language ?? 'he');
     const withTemplate = template ? { template } : {};
-    const request = await this.requestFacts(turn, settings);
+    const d = turn.decision;
+    const pureAnswer = d.do === 'reply' && d.reply === 'answer';
+    // A question asked mid-booking moves nothing, so its request is the conversation's open one (BC-087).
+    const request = (await this.requestFacts(turn, settings)) ?? (park && pureAnswer ? await this.openRequestFacts(turn, opts.conversationId ?? null, settings) : null);
     const reading = turn.reading;
     const asked = reading && !MAIN_QUESTION_INTENTS.has(reading.intent) ? reading.question : null;
     // G6: "are you free Tuesday?" beside the main thing is a calendar question. When this turn checked the calendar its
@@ -120,8 +132,9 @@ export class ResponderService {
     const calendarChecked = Boolean(turn.probe || turn.slot || turn.slotNote || turn.question?.kind === 'choose_slot' || turn.question?.kind === 'confirm_slot');
     const calendarAsked = Boolean(asked && reading?.slotText && request);
     const sideQuestion = calendarAsked && calendarChecked ? null : asked;
-    const d = turn.decision;
-    const answering = (d.do === 'reply' && (d.reply === 'answer' || d.reply === 'haggle')) || Boolean(sideQuestion) || Boolean(reading?.otherQuestion);
+    // Roee 2026-12-20: with the health form still missing the question is answered, and the form asked for with it.
+    const answering = (d.do === 'reply' && (d.reply === 'answer' || d.reply === 'haggle' || d.reply === 'sign_form_first')) || Boolean(sideQuestion) || Boolean(reading?.otherQuestion);
+    const already = park && answering && opts.conversationId ? alreadyParkedFacts(await this.parkedQuestions.open(opts.conversationId)) : [];
     const planned = withAvailability(planReply({
       decision: turn.decision,
       steps: turn.steps,
@@ -139,7 +152,8 @@ export class ResponderService {
       askedBefore: turn.askedBefore ?? null,
       ...(turn.movedOnTo !== undefined ? { movedOnTo: turn.movedOnTo } : {}),
       pickUp: opts.pickUp ?? false,
-      answerFacts: answering ? [...(calendarAsked && !calendarChecked ? [DAY_KEPT] : []), ...(await this.answerFacts(opts.conversationId ?? null, request, settings))] : [],
+      answerFacts: answering ? [...(calendarAsked && !calendarChecked ? [DAY_KEPT] : []), ...already, ...(await this.answerFacts(opts.conversationId ?? null, request, settings))] : [],
+      resumeFlow: park && pureAnswer ? resumeFacts(turn.question, request) : null,
       inviteBooking: d.do === 'reply' && d.reply === 'answer' && !request && !turn.question && (await this.nothingOpen(opts.conversationId ?? null)),
       project: await this.projectFacts(turn),
       resume: await this.resumeFacts(turn),
@@ -180,14 +194,21 @@ export class ResponderService {
     const answered = says.some((p) => p.what === 'answer_question' || p.what === 'haggle');
     // A calendar question the calendar answered (BC-085), or kept for the slot stage, is never a promise to check.
     const calendarAnswered = (calendarAsked && !calendarChecked) || (Boolean(turn.probe) && !reading?.otherQuestion);
-    const promised = !calendarAnswered && (out!.needsStaff || (answered && WILL_CHECK.test(phrased!)));
-    // BC-085: the calendars disagree, the one calendar question staff answer.
-    const staffQuestion = turn.probe?.kind === 'mismatch' ? mismatchQuestion(turn.probe)
-      : promised ? out!.staffQuestion?.trim() || [reading?.question, reading?.otherQuestion].filter(Boolean).join(' / ') || 'שאלה של הלקוח'
-      : null;
+    const promisedWords = answered && WILL_CHECK.test(phrased!);
+    const customerAsked = [reading?.question, reading?.otherQuestion].flatMap((q) => (q?.trim() ? [q.trim()] : []));
+    const marks = calendarAnswered ? [] : parkedOf(out!.parked ?? [], { promisedWords, asked: customerAsked, park });
+    const medical = marks.some((m) => m.topic === 'health');
     const lead = parts.flatMap((p) => (p.kind === 'fixed' && p.first ? [p.text] : []));
     const after = parts.flatMap((p) => (p.kind === 'fixed' && !p.first ? [p.text] : []));
-    return { text: [...lead, phrased, ...after].join('\n\n'), needsStaff: false, phrased: true, ...(staffQuestion ? { staffQuestion } : {}), ...withTemplate };
+    // BC-085: the calendars disagree, the one calendar question staff answer.
+    if (turn.probe?.kind === 'mismatch') return { text: [...lead, phrased, ...after].join('\n\n'), needsStaff: false, phrased: true, staffQuestion: mismatchQuestion(turn.probe), ...withTemplate };
+    // A medical question goes to a person whatever else is open: the customer hears that staff have it, nothing more.
+    if (medical) return { text: botTextsSchema.parse(settings.botTexts).staffHoldAck, needsStaff: false, phrased: false, staffQuestion: marks.find((m) => m.topic === 'health')!.question, medical: true, ...withTemplate };
+    // Parking off: the promise is kept by staff taking the conversation (Roee, 2026-12-14).
+    if (marks.length && !park) return { text: [...lead, phrased, ...after].join('\n\n'), needsStaff: false, phrased: true, staffQuestion: marks.map((m) => m.question).join(' / '), ...withTemplate };
+    // The customer must hear that staff have the question: the fixed line when the phrasing forgot to say it.
+    const ack = marks.length && !promisedWords ? [PARKED_ACK] : [];
+    return { text: [...lead, ...ack, phrased, ...after].join('\n\n'), needsStaff: false, phrased: true, ...(marks.length ? { parked: parkable(marks) } : {}), ...withTemplate };
   }
 
   /** What a free answer may state: the customer's next appointment, how prices are given, an estimate already given. */
@@ -275,11 +296,26 @@ export class ResponderService {
       turn.steps.find((s) => s.entity === 'booking_requests')?.id ??
       (turn.question?.target?.entity === 'booking_request' ? turn.question.target.id : null) ??
       ('id' in turn.decision && turn.decision.do !== 'appointment_event' ? turn.decision.id : null);
-    if (!id) return null;
+    return id ? this.requestById(id, turn, settings) : null;
+  }
+
+  /** The conversation's open request (BC-087): where a question asked mid-booking goes back to. */
+  private async openRequestFacts(turn: Pick<TurnResult, 'steps'>, conversationId: string | null, settings: Awaited<ReturnType<SettingsService['get']>>): Promise<ReplyInput['request']> {
+    if (!conversationId) return null;
+    const open = await this.prisma.bookingRequest.findFirst({
+      where: { conversationId, state: { notIn: [...bookingRequestMachine.final] } },
+      orderBy: { updatedAt: 'desc' },
+      select: { id: true },
+    });
+    return open ? this.requestById(open.id, turn, settings) : null;
+  }
+
+  private async requestById(id: string, turn: Pick<TurnResult, 'steps'>, settings: Awaited<ReturnType<SettingsService['get']>>): Promise<ReplyInput['request']> {
     const r = await this.prisma.bookingRequest.findUnique({ where: { id }, include: { staff: { select: { name: true, workHours: true } } } });
     if (!r) return null;
     const details = bookingRequestDetailsSchema.parse(r.details ?? {});
     return {
+      state: r.state,
       participant: r.participant,
       kind: r.kind,
       artistName: r.staff?.name ?? null,

@@ -74,6 +74,8 @@ export class TimerScheduler {
         const c = await this.prisma.conversation.findUnique({ where: { id }, select: { control: true } });
         return c && { state: c.control, version: 0 };
       }
+      case 'parked_questions':
+        return this.prisma.parkedQuestion.findUnique({ where: { id }, select: { state: true, version: true } });
     }
   }
 

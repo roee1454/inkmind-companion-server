@@ -151,7 +151,7 @@ describe('Booking engine turns (e2e)', () => {
       read({ intent: 'book', kind: 'session' });
       await say(conv.id, 'אשמח לעשות קעקוע');
       read({ intent: 'confirm', slotText: 'שלישי הקרוב', question: 'האם רואי פנוי בשלישי הקרוב' });
-      t.models.phrasings.push(JSON.stringify({ message: 'מעולה. את שלישי אבדוק כשנגיע לקביעה. מה הרעיון?', needsStaff: true, staffQuestion: 'האם רואי פנוי בשלישי' }));
+      t.models.phrasings.push(JSON.stringify({ message: 'מעולה. את שלישי אבדוק כשנגיע לקביעה. מה הרעיון?', parked: [{ question: 'האם רואי פנוי בשלישי', topic: 'other' }] }));
       const turn = await say(conv.id, 'נראה טוב\nזמינים בשלישי הקרוב?');
       const out = await reply(turn);
       expect(out).toMatchObject({ needsStaff: false });

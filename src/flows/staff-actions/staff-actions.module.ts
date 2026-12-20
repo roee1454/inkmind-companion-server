@@ -19,6 +19,7 @@ import { VoiceNotesController } from './voice-notes/voice-notes.controller.js';
 import { StaffVoiceNotes } from './voice-notes/voice-notes.service.js';
 import { ParkedQuestionsController } from './parked-questions/parked-questions.controller.js';
 import { ParkedQuestionActions } from './parked-questions/parked-questions.service.js';
+import { ParkedQuestionSimulationTools } from './parked-questions/parked-questions.tools.js';
 
 @Module({
   imports: [
@@ -44,6 +45,7 @@ import { ParkedQuestionActions } from './parked-questions/parked-questions.servi
     TemplateActionsService,
     StaffVoiceNotes,
     ParkedQuestionActions,
+    ParkedQuestionSimulationTools,
   ],
 })
 export class StaffActionsModule {}

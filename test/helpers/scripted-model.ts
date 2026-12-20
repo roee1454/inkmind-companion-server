@@ -6,9 +6,9 @@ const usage = () => ({
   outputTokens: { total: 5, text: 5, reasoning: 0 },
 });
 
-/** The phraser answers JSON ({message, needsStaff, staffQuestion}); a test that scripts plain text means the message. */
+/** The phraser answers JSON ({message, parked}); a test that scripts plain text means the message. */
 function asPhraserJson(text: string): string {
-  return text.trim().startsWith('{') ? text : JSON.stringify({ message: text, needsStaff: false, staffQuestion: null });
+  return text.trim().startsWith('{') ? text : JSON.stringify({ message: text, parked: null });
 }
 
 /**

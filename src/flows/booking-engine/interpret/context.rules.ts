@@ -2,7 +2,7 @@ import type { BotQuestion } from '../../../domain/conversations/bot-question/bot
 import { type BookingRequestDetails, bookingEstimateSchema, bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { slotLabel } from '../turn/question.rules.js';
 import type { Focus } from '../turn/turn.rules.js';
-import type { ChatLine, InterpreterContext } from './interpretation.rules.js';
+import { type ChatLine, type InterpreterContext, lastSpeaker } from './interpretation.rules.js';
 
 // The interpreter used to see only the bot's last message, so "כן", "ב־12 כמו קודם" and "את של שישי" had
 // nothing to refer to (research 2026-12-15, root cause 2). It now reads what a receptionist would know.
@@ -175,7 +175,7 @@ export function interpreterContext(c: ContextInput): InterpreterContext {
   const bot = waitingFor(c.question, c.focus);
   return {
     now: nowLabel(c.now),
-    waitingFor: c.history.at(-1)?.from === 'staff' ? afterStaff(bot) : bot,
+    waitingFor: lastSpeaker(c.history) === 'staff' ? afterStaff(bot) : bot,
     // A link after an artist's name is for the customer, not for reading the answer.
     options: c.question?.options.map((o) => o.label.replace(/:\s+https?:\/\/\S+$/u, '')) ?? [],
     request: requestLines(c.request),

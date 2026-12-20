@@ -14,6 +14,8 @@ const ctx: TimerContext = {
     waitlistOfferMinutes: 120,
     waitlistExpiryDays: 30,
     staffIdleReminderHours: 3,
+    parkedQuestionReminderHours: 2,
+    parkedQuestionEscalateHours: 6,
     proofReviewReminderHours: 4,
   },
 };
@@ -95,6 +97,15 @@ describe('timers', () => {
     const pauses = pausedIntervals(moves, ['proof_received']);
     expect(holdDeadline(created, 48, pauses)).toEqual(new Date(created.getTime() + 54 * H));
     expect(holdDeadline(created, 48, pausedIntervals(moves.slice(0, 2), ['proof_received']))).toBeNull();
+  });
+
+  it('BC-087: a parked question reminds staff in bot hours, then escalates; it never expires', () => {
+    const created = timersFor(step('parked_questions', 'open', 'open', 'created'), ctx);
+    expect(created.map((x) => [x.event, x.at])).toEqual([['reminder_due', new Date(now.getTime() + 2 * H)]]);
+    const reminded = timersFor(step('parked_questions', 'open', 'reminded', 'reminder_due'), ctx);
+    expect(reminded.map((x) => [x.event, x.at])).toEqual([['escalate_due', new Date(now.getTime() + 4 * H)]]);
+    expect(timersFor(step('parked_questions', 'reminded', 'escalated', 'escalate_due'), ctx)).toEqual([]);
+    expect(timersFor(step('parked_questions', 'open', 'open', 'asked_again'), ctx)).toEqual([]);
   });
 
   it('a customer who wrote pushes the quiet timer', () => {

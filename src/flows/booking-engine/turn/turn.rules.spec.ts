@@ -242,6 +242,15 @@ describe('decideTurn: appointments', () => {
   });
 });
 
+describe('decideTurn: a question while the health form is missing (Roee, 2026-12-20)', () => {
+  const held: Focus = { entity: 'appointment', id: 'a1', state: 'held' };
+  it('answers it, FAQ or not, and asks for the form in the same message', () => {
+    expect(turn(held, read({ intent: 'question', question: 'יש חניה?' }), { formPending: true })).toEqual({ do: 'reply', reply: 'sign_form_first', appointmentId: 'a1' });
+    expect(turn(held, read({ intent: 'faq', faq: 1 }), { formPending: true })).toEqual({ do: 'reply', reply: 'sign_form_first', appointmentId: 'a1' });
+    expect(turn(held, read({ intent: 'faq', faq: 1 }))).toEqual({ do: 'reply', reply: 'answer' });
+  });
+});
+
 describe('decideTurn: an open project (R4)', () => {
   const openProject = { id: 'p1' };
   const offer: BotQuestion = { kind: 'next_session', target: { entity: 'project', id: 'p1' }, options: [], askedAt };

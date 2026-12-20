@@ -51,7 +51,7 @@ describe('Booking engine calendar probe (e2e)', () => {
     read({ intent: 'ask_availability', slotText: dayWords, availability: 'is_free' });
     const first = await say(conv.id, `פנויים ב-${dayWords}?`);
     expect(first.probe).toMatchObject({ kind: 'day_open', date: expect.any(String) });
-    t.models.phrasings.push(JSON.stringify({ message: 'יש מקום ביום הזה. באיזו שעה נוח לך?', needsStaff: false, staffQuestion: null }));
+    t.models.phrasings.push(JSON.stringify({ message: 'יש מקום ביום הזה. באיזו שעה נוח לך?', parked: null }));
     const asked = await reply(first);
     expect(asked).toMatchObject({ needsStaff: false, text: 'יש מקום ביום הזה. באיזו שעה נוח לך?' });
 
@@ -60,7 +60,7 @@ describe('Booking engine calendar probe (e2e)', () => {
     expect(second.probe).toMatchObject({ kind: 'free', start: at(14), staffId: owner.staff.id });
     const kept = await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: request.id } });
     expect(kept).toMatchObject({ state: 'collecting_details', quietHoldStart: at(14), quietHoldStaffId: owner.staff.id, details: { slotText: `${dayWords} ב-14:00` } });
-    t.models.phrasings.push(JSON.stringify({ message: 'בשעה 14:00 פנוי. מה הרעיון לקעקוע?', needsStaff: false, staffQuestion: null }));
+    t.models.phrasings.push(JSON.stringify({ message: 'בשעה 14:00 פנוי. מה הרעיון לקעקוע?', parked: null }));
     const out = await reply(second);
     expect(out.staffQuestion).toBeUndefined();
     expect(t.models.phraserPrompts.at(-1)).toContain('לעולם לא להגיד ששמרת');

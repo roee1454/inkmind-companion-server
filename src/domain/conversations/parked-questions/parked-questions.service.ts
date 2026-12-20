@@ -90,7 +90,7 @@ export class ParkedQuestionsService {
   }
 
   find(id: string) {
-    return this.prisma.parkedQuestion.findUnique({ where: { id } });
+    return this.prisma.parkedQuestion.findUnique({ where: { id }, include: { customer: { select: { phone: true } } } });
   }
 
   /** For the staff list: open ones (default) or all, oldest first, with what the app shows beside each. */

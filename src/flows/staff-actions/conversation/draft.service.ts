@@ -6,6 +6,7 @@ import { ConversationsService } from '../../../domain/conversations/conversation
 import { draftOutcome } from '../../../domain/conversations/turn-log/turn-log.rules.js';
 import { BotTurnLogService } from '../../../domain/conversations/turn-log/turn-log.service.js';
 import { CustomerMessenger } from '../../../domain/whatsapp/customer-messenger.service.js';
+import { ParkedQuestionsService } from '../../../domain/conversations/parked-questions/parked-questions.service.js';
 import type { PendingBotDraftDto, SendBotDraftDto } from './draft.dto.js';
 
 /**
@@ -20,6 +21,7 @@ export class BotDraftService {
     private readonly log: BotTurnLogService,
     private readonly messenger: CustomerMessenger,
     private readonly conversations: ConversationsService,
+    private readonly parked: ParkedQuestionsService,
   ) {}
 
   async pending(conversationId: string): Promise<PendingBotDraftDto> {
@@ -46,7 +48,12 @@ export class BotDraftService {
   async discard(conversationId: string, turnId: string): Promise<void> {
     const draft = await this.log.pendingDraft(this.prisma, conversationId);
     if (!draft || draft.id !== turnId) throw domainError('bot_draft_not_pending');
-    if (!(await this.prisma.$transaction((tx) => this.log.settleDraft(tx, turnId, { outcome: 'draft_discarded' }))))
-      throw domainError('bot_draft_not_pending');
+    const settled = await this.prisma.$transaction(async (tx) => {
+      if (!(await this.log.settleDraft(tx, turnId, { outcome: 'draft_discarded' }))) return false;
+      // BC-087: the dropped draft told the customer staff would answer; the customer never heard it, so nothing waits.
+      await this.parked.cancelForTurn(tx, turnId);
+      return true;
+    });
+    if (!settled) throw domainError('bot_draft_not_pending');
   }
 }

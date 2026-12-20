@@ -39,6 +39,19 @@ describe('planReply', () => {
     ]);
   });
 
+  it('BC-087: after an answer mid-booking, the reply goes back to the booking', () => {
+    const parts = planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, customerQuestion: 'יש חניה?', resumeFlow: ['השאלה הפתוחה: אצל איזה מקעקע'] });
+    expect(parts.map((p) => (p.kind === 'say' ? p.what : p.text))).toEqual(['answer_question', 'resume_flow']);
+    expect(parts[1]).toEqual({ kind: 'say', what: 'resume_flow', facts: ['השאלה הפתוחה: אצל איזה מקעקע'] });
+  });
+
+  it('with the health form missing, the question is answered first and the form asked for after it', () => {
+    const withFaq = planReply({ ...base, decision: { do: 'reply', reply: 'sign_form_first', appointmentId: 'a1' }, faqAnswer: 'יש חניה כחולה-לבנה ברחוב.' });
+    expect(withFaq.map((p) => (p.kind === 'say' ? p.what : p.text))).toEqual(['יש חניה כחולה-לבנה ברחוב.', 'sign_form_first']);
+    const free = planReply({ ...base, decision: { do: 'reply', reply: 'sign_form_first', appointmentId: 'a1' }, customerQuestion: 'אפשר לבוא עם חבר?' });
+    expect(free.map((p) => (p.kind === 'say' ? p.what : p.text))).toEqual(['answer_question', 'sign_form_first']);
+  });
+
   it('a taken slot is said by the model and the alternatives are listed by code', () => {
     const parts = planReply({
       ...base,
@@ -73,8 +86,10 @@ describe('planReply', () => {
     ]);
   });
 
-  it('a handoff only says staff will answer', () => {
-    expect(planReply({ ...base, decision: { do: 'handoff', reason: 'medical' } })).toEqual([{ kind: 'say', what: 'handed_to_staff', facts: [] }]);
+  it('BC-088: a handoff says the studio\'s fixed line; a complaint is answered in a person\'s words', () => {
+    const withAck = { ...base, texts: { ...texts, staffHoldAck: 'קיבלתי 🖤 ההודעה שלך כבר אצל הצוות.' } };
+    expect(planReply({ ...withAck, decision: { do: 'handoff', reason: 'medical' } })).toEqual([{ kind: 'fixed', text: 'קיבלתי 🖤 ההודעה שלך כבר אצל הצוות.' }]);
+    expect(planReply({ ...withAck, decision: { do: 'handoff', reason: 'complaint' } })).toEqual([{ kind: 'say', what: 'handed_to_staff', facts: ['הלקוח לא מרוצה ממשהו שקרה'] }]);
   });
 
   it('R12: one artist is introduced with his work; a changed time is confirmed in a few words', () => {

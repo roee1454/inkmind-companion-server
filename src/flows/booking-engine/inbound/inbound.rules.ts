@@ -155,3 +155,17 @@ export function quotedLine(
   const from = target.direction === 'inbound' ? 'customer' : target.senderType === 'ai_bot' ? 'bot' : 'staff';
   return { id: target.id, from, text: `${QUOTED_MARK} ${text}` };
 }
+
+/** BC-088: the "staff have your message" line is said again at most this often while the customer keeps writing. */
+export const HOLD_ACK_EVERY_MS = 60 * 60_000;
+
+/**
+ * BC-088 (Roee, 2026-12-20): the customer writes after the bot handed the conversation to staff and before anyone from
+ * staff wrote: they hear the fixed line, so they are not left wondering. Never when staff took the conversation
+ * themselves (they are on it), when the studio does not use the bot, or outside the bot's hours.
+ */
+export function holdAckDue(i: { control: string; level: string; inBotHours: boolean; handedBy: string | null; staffWroteSince: boolean; lastAckAt: Date | null; now: Date }): boolean {
+  if (i.control !== 'staff' || i.level === 'off' || !i.inBotHours) return false;
+  if (i.handedBy !== 'bot_escalated' || i.staffWroteSince) return false;
+  return !i.lastAckAt || i.now.getTime() - i.lastAckAt.getTime() >= HOLD_ACK_EVERY_MS;
+}
