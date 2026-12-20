@@ -5,9 +5,9 @@ import type { AuthUser } from '../../platform/common/auth/auth-user.js';
 import { CurrentUser } from '../../platform/common/auth/current-user.decorator.js';
 import { ApiProblems } from '../../platform/common/http/api-problems.decorator.js';
 import {
-  ChecklistDto,
-  ChecklistItemParamDto,
   OnboardingGapDto,
+  SetupDto,
+  SetupStepParamDto,
 } from './onboarding.dto.js';
 import { OnboardingService } from './onboarding.service.js';
 
@@ -37,28 +37,41 @@ export class OnboardingController {
     await this.onboarding.complete(user);
   }
 
-  @Get('checklist')
-  @ZodResponse({ status: 200, type: ChecklistDto })
-  checklist(): Promise<ChecklistDto> {
-    return this.onboarding.checklist();
-  }
-
-  @Post('checklist/items/:itemId/dismiss')
-  @HttpCode(200)
-  @ApiProblems(400)
-  @ZodResponse({ status: 200, type: ChecklistDto })
-  dismissItem(@Param() params: ChecklistItemParamDto): Promise<ChecklistDto> {
-    return this.onboarding.dismissItem(params.itemId);
-  }
-
-  @Post('checklist/dismiss')
-  @HttpCode(200)
+  @Get('setup')
   @ZodResponse({
     status: 200,
-    type: ChecklistDto,
-    description: 'Hides the whole checklist card for good',
+    type: SetupDto,
+    description:
+      'The studio setup steps in three stages, with what is done and what was skipped',
   })
-  dismissCard(): Promise<ChecklistDto> {
-    return this.onboarding.dismissCard();
+  setup(@CurrentUser() user: AuthUser): Promise<SetupDto> {
+    return this.onboarding.setup(user);
+  }
+
+  @Post('setup/steps/:stepId/skip')
+  @HttpCode(200)
+  @ApiProblems(400)
+  @ZodResponse({
+    status: 200,
+    type: SetupDto,
+    description: 'Skips a step of stage 2 or 3; stage 1 cannot be skipped',
+  })
+  skip(
+    @CurrentUser() user: AuthUser,
+    @Param() params: SetupStepParamDto,
+  ): Promise<SetupDto> {
+    return this.onboarding.skip(user, params.stepId);
+  }
+
+  @Post('setup/hide')
+  @HttpCode(200)
+  @ApiProblems(409)
+  @ZodResponse({
+    status: 200,
+    type: SetupDto,
+    description: 'Hides the setup card for good, once the bot is ready',
+  })
+  hide(@CurrentUser() user: AuthUser): Promise<SetupDto> {
+    return this.onboarding.hide(user);
   }
 }

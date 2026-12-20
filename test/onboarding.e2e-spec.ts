@@ -51,65 +51,101 @@ describe('Onboarding (e2e)', () => {
     ).toBe(true);
   });
 
-  describe('setup checklist', () => {
-    it('starts empty, remembers dismissed items and the card, and ignores unknown items', async () => {
-      expect(
-        (await call('get', '/onboarding/checklist').expect(200)).body,
-      ).toEqual({ items: {}, cardDismissed: false });
-      const one = await call(
-        'post',
-        '/onboarding/checklist/items/whatsapp/dismiss',
-      ).expect(200);
-      expect(one.body).toEqual({
-        items: { whatsapp: { dismissed: true } },
+  describe('setup steps', () => {
+    type Step = {
+      id: string;
+      stage: number;
+      done: boolean;
+      dismissed: boolean;
+    };
+    const setup = async () =>
+      (await call('get', '/onboarding/setup').expect(200)).body as {
+        steps: Step[];
+        stage: number | null;
+        botReady: boolean;
+        cardDismissed: boolean;
+      };
+    const step = (steps: Step[], id: string) => steps.find((s) => s.id === id)!;
+
+    it('starts at stage 1 and reads each step from the settings it points at', async () => {
+      const first = await setup();
+      expect(first.steps).toHaveLength(12);
+      expect(first).toMatchObject({
+        stage: 1,
+        botReady: false,
         cardDismissed: false,
       });
-      const card = await call('post', '/onboarding/checklist/dismiss').expect(
-        200,
+      expect(step(first.steps, 'payment').done).toBe(false);
+      expect(step(first.steps, 'faq').done).toBe(false);
+
+      await call('patch', '/settings/policy', {
+        paymentInstructions: 'ביט למספר של הסטודיו',
+      }).expect(200);
+      await call('post', '/faq', {
+        question: 'זה כואב?',
+        answer: 'קצת.',
+      }).expect(201);
+      await call('patch', `/staff/${owner.staff.id}`, {
+        portfolioUrl: 'instagram.com/inkmind',
+      }).expect(200);
+      const after = await setup();
+      expect(step(after.steps, 'payment').done).toBe(true);
+      expect(step(after.steps, 'faq').done).toBe(true);
+      expect(step(after.steps, 'portfolio').done).toBe(true);
+    });
+
+    it('skips stage 2 and 3 steps, refuses stage 1, and keeps simultaneous skips', async () => {
+      const refused = await call(
+        'post',
+        '/onboarding/setup/steps/whatsapp/skip',
+      ).expect(400);
+      expect(refused.body.code).toBe('setup_step_required');
+      await Promise.all(
+        ['team', 'faq', 'closures', 'review_link'].map((id) =>
+          call('post', `/onboarding/setup/steps/${id}/skip`).expect(200),
+        ),
       );
-      expect(card.body).toEqual({
-        items: { whatsapp: { dismissed: true } },
-        cardDismissed: true,
-      });
+      const { steps } = await setup();
+      expect(
+        steps
+          .filter((s) => s.dismissed)
+          .map((s) => s.id)
+          .sort(),
+      ).toEqual(['closures', 'faq', 'review_link', 'team']);
       expect(
         (
-          await call(
-            'post',
-            '/onboarding/checklist/items/not-a-thing/dismiss',
-          ).expect(400)
+          await call('post', '/onboarding/setup/steps/not-a-thing/skip').expect(
+            400,
+          )
         ).body.code,
       ).toBe('validation_failed');
     });
 
-    it('keeps both dismissals when they arrive at the same moment', async () => {
-      await Promise.all(
-        ['whatsapp', 'team', 'faq', 'closures'].map((id) =>
-          call('post', `/onboarding/checklist/items/${id}/dismiss`).expect(200),
-        ),
-      );
-      const { items } = (await call('get', '/onboarding/checklist').expect(200))
-        .body;
-      expect(Object.keys(items).sort()).toEqual([
-        'closures',
-        'faq',
-        'team',
-        'whatsapp',
-      ]);
+    it('can be hidden only once the bot is ready', async () => {
+      expect(
+        (await call('post', '/onboarding/setup/hide').expect(409)).body.code,
+      ).toBe('setup_not_ready');
     });
 
-    it('reads damaged stored data as an empty checklist instead of failing', async () => {
+    it('reads damaged or old stored data without failing', async () => {
       await call('get', '/settings/studio');
       await t.prisma.settings.updateMany({
         data: {
           setupChecklist: {
-            items: { whatsapp: 'yes', bogus: { dismissed: true } },
+            items: {
+              whatsapp: 'yes',
+              bogus: { dismissed: true },
+              links_bio: { dismissed: true },
+            },
             cardDismissed: 'sure',
           },
         },
       });
-      expect(
-        (await call('get', '/onboarding/checklist').expect(200)).body,
-      ).toEqual({ items: {}, cardDismissed: false });
+      const view = await setup();
+      expect(view.cardDismissed).toBe(false);
+      expect(view.steps.filter((s) => s.dismissed).map((s) => s.id)).toEqual(
+        view.steps.find((s) => s.id === 'portfolio')!.done ? [] : ['portfolio'],
+      );
     });
   });
 });

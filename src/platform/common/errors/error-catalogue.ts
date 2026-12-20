@@ -127,6 +127,14 @@ export const ERRORS = {
     status: 409,
     message: 'לא ניתן לסיים עדיין את ההגדרה.',
   },
+  setup_step_required: {
+    status: 400,
+    message: 'אי אפשר לדלג על הצעד הזה: בלעדיו הבוט לא יכול לקבוע תורים.',
+  },
+  setup_not_ready: {
+    status: 409,
+    message: 'אפשר להסתיר את הכנת הסטודיו רק אחרי שהבוט יכול לקבוע תורים.',
+  },
   phone_taken: {
     status: 409,
     message: 'מספר טלפון כבר קיים במערכת (חייב להיות ייחודי).',

@@ -5332,142 +5332,6 @@
         ]
       }
     },
-    "/v1/onboarding/checklist": {
-      "get": {
-        "operationId": "OnboardingController_checklist",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChecklistDto_Output"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "onboarding"
-        ]
-      }
-    },
-    "/v1/onboarding/checklist/dismiss": {
-      "post": {
-        "operationId": "OnboardingController_dismissCard",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Hides the whole checklist card for good",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChecklistDto_Output"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "onboarding"
-        ]
-      }
-    },
-    "/v1/onboarding/checklist/items/{itemId}/dismiss": {
-      "post": {
-        "operationId": "OnboardingController_dismissItem",
-        "parameters": [
-          {
-            "name": "itemId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "whatsapp",
-                "google_calendar",
-                "deposit_method",
-                "team",
-                "closures",
-                "links_bio",
-                "faq"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChecklistDto_Output"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed or the request is malformed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid or expired credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetailsDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "onboarding"
-        ]
-      }
-    },
     "/v1/onboarding/complete": {
       "post": {
         "operationId": "OnboardingController_complete",
@@ -5521,6 +5385,157 @@
                   "items": {
                     "$ref": "#/components/schemas/OnboardingGapDto_Output"
                   }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "onboarding"
+        ]
+      }
+    },
+    "/v1/onboarding/setup": {
+      "get": {
+        "operationId": "OnboardingController_setup",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The studio setup steps in three stages, with what is done and what was skipped",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "onboarding"
+        ]
+      }
+    },
+    "/v1/onboarding/setup/hide": {
+      "post": {
+        "operationId": "OnboardingController_hide",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Hides the setup card for good, once the bot is ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "onboarding"
+        ]
+      }
+    },
+    "/v1/onboarding/setup/steps/{stepId}/skip": {
+      "post": {
+        "operationId": "OnboardingController_skip",
+        "parameters": [
+          {
+            "name": "stepId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "whatsapp",
+                "work_hours",
+                "google_calendar",
+                "payment",
+                "faq",
+                "health_form",
+                "policies",
+                "closures",
+                "portfolio",
+                "team",
+                "notifications",
+                "review_link"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Skips a step of stage 2 or 3; stage 1 cannot be skipped",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
                 }
               }
             }
@@ -9236,34 +9251,6 @@
         ],
         "additionalProperties": false
       },
-      "ChecklistDto_Output": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "object",
-              "properties": {
-                "dismissed": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "dismissed"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "cardDismissed": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "items",
-          "cardDismissed"
-        ],
-        "additionalProperties": false
-      },
       "CloseSessionDto": {
         "type": "object",
         "properties": {
@@ -12459,6 +12446,8 @@
               "message_not_found",
               "notification_not_found",
               "onboarding_incomplete",
+              "setup_step_required",
+              "setup_not_ready",
               "phone_taken",
               "project_already_completed",
               "project_already_lost",
@@ -13543,6 +13532,73 @@
         "required": [
           "category"
         ]
+      },
+      "SetupDto_Output": {
+        "type": "object",
+        "properties": {
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "whatsapp",
+                    "work_hours",
+                    "google_calendar",
+                    "payment",
+                    "faq",
+                    "health_form",
+                    "policies",
+                    "closures",
+                    "portfolio",
+                    "team",
+                    "notifications",
+                    "review_link"
+                  ]
+                },
+                "stage": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "done": {
+                  "type": "boolean"
+                },
+                "dismissed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "stage",
+                "done",
+                "dismissed"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "stage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3,
+            "nullable": true
+          },
+          "botReady": {
+            "type": "boolean"
+          },
+          "cardDismissed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "steps",
+          "stage",
+          "botReady",
+          "cardDismissed"
+        ],
+        "additionalProperties": false
       },
       "StaffDto_Output": {
         "type": "object",

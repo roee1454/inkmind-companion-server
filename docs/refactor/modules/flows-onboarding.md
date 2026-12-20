@@ -34,3 +34,4 @@ BC-005
 
 - Step 6b moved the flow to `src/flows/onboarding` unchanged (controller, dto, rules, service, module); the routes, tags and operation ids are as before.
 - The checklist's locked read-modify-write was the last direct `Settings` access in the flow (`$transaction`, `SELECT … FOR UPDATE`, `tx.settings`). It is now `SettingsService.changeSetupChecklist(change)`, which replaces `setSetupChecklist(tx, …)`; the flow passes a function built from its own `parseChecklist` and `dismiss*` rules. The flow no longer imports Prisma.
+- BC-086 (2026-12-20): the checklist became 12 setup steps in three stages, computed here from `settings`, `staff`, the caller's Google credential, `faq`, `closures`, `whatsapp` and the caller's push devices (`GET /onboarding/setup`, skip and hide routes). The flow now imports those domain modules; it still writes only through `SettingsService.changeSetupChecklist`.

@@ -18,6 +18,6 @@ import { PushService } from './push.service.js';
     WebPushClient,
     FcmClient,
   ],
-  exports: [NotificationsService],
+  exports: [NotificationsService, DevicesService],
 })
 export class NotificationsModule {}
