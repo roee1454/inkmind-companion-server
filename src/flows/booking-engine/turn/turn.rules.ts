@@ -415,7 +415,7 @@ function forRequest(input: TurnInput, id: string, state: BookingRequestMachineSt
   if (r.intent === 'withdraw') return ev('cancelled');
   // B-26: a new artist named mid-way is taken, not asked for again.
   const named = r.artist && r.artist.trim().toLowerCase() !== ANY_ARTIST ? artistByName(input.artists, r.artist) : null;
-  if ((r.intent === 'other_artist' || (r.intent === 'choose_artist' && named)) && state !== 'choosing_kind' && state !== 'choosing_artist')
+  if ((r.intent === 'other_artist' || (r.intent === 'choose_artist' && named && state !== 'collecting_details')) && state !== 'choosing_kind' && state !== 'choosing_artist')
     return ev('other_artist_requested', named ? { artistId: named } : r.artist?.trim().toLowerCase() === ANY_ARTIST ? { anyArtist: true } : {});
   if (r.intent === 'accept_consultation' && ['collecting_details', 'awaiting_estimate', 'choosing_slot'].includes(state))
     return ev('consultation_accepted', { kind: 'consultation' });
@@ -436,9 +436,9 @@ function forRequest(input: TurnInput, id: string, state: BookingRequestMachineSt
     }
     case 'collecting_details':
       // B-44: "no" to the consultation suggested after the follow-up goes on to the artist's estimate without the size.
-      if (saidNo(input) || r.intent === 'decline') return ev('details_given', { ...data, insistEstimate: true });
-      // "Don't know the size" is an answer too: once after the follow-up it turns to a consultation (R14).
-      return data.details || data.bigPiece || r.intent === 'give_details' || input.inspiredFollowUp ? ev('details_given', data) : { do: 'reply', reply: 'ask_again' };
+      if (saidNo(input) || r.intent === 'decline') return ev('details_given', { ...withArtist(data, r, input.artists), insistEstimate: true });
+      // "Don't know the size" is an answer too: once after the follow-up it turns to a consultation (R14). An artist named with the details is kept (BC-083).
+      return data.details || data.bigPiece || r.intent === 'give_details' || input.inspiredFollowUp ? ev('details_given', withArtist(data, r, input.artists)) : { do: 'reply', reply: 'ask_again' };
     case 'awaiting_estimate':
       return data.details || data.bigPiece ? ev('details_added', data) : { do: 'reply', reply: 'waiting_for_artist' };
     case 'choosing_slot': {

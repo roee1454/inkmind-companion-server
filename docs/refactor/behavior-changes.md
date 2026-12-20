@@ -1337,6 +1337,14 @@ Requested by the owner (2026-12-19): sign-in is Google and passkeys only for now
 - Tests: `test/auth-code.e2e-spec.ts` removed (in git history); the e2e helpers create the owner in the database and issue a session directly.
 **Status:** approved; requested by the owner (2026-12-19).
 
+## BC-083: Tattoo details are collected before the artist is shown
+Requested by the owner (2026-12-20): `choosing_artist` happens once the bot already has the tattoo details.
+- Booking request machine: `choosing_kind` -> `collecting_details` -> `choosing_artist` -> `awaiting_estimate` for a tattoo. A consultation, a big piece (cover-up, over 20 cm, sleeve; turned into a consultation) and details given with the kind still go straight to `choosing_artist`; a consultation then goes to `choosing_slot`.
+- An artist named early (before or with the kind) is saved on the request and taken the moment the artist list is due (`takeKnownArtist`), so the list is not asked. Resuming an earlier request does the same.
+- A customer who accepts the suggested consultation while details are collected goes to `choosing_artist` (the slot comes after the artist).
+- Known limit: a participant queued for someone else (B-28) with a kind but no details still starts at `choosing_artist` (artist first, details after, as before).
+**Status:** approved; requested by the owner (2026-12-20).
+
 ## BC-082: The bot keeps a day said early and checks it later
 From the incident of 2026-12-20 ("נראה טוב / זמינים בשלישי הקרוב?" before any details): the bot promised to check, handed the conversation to staff and went silent. Report: project file `bot/availability-2026-12-19/report.md`. First of two steps; the availability check at any stage follows.
 - **Stretches of days are understood** (B1): "השבוע", "שבוע הבא", "בשבוע הקרוב", "בימים הקרובים", "חודש הבא", "סוף החודש" are the days in them from tomorrow, and the earliest free ones are offered; a part of the day said with them ("שבוע הבא בערב") is preferred, and said when none is free.

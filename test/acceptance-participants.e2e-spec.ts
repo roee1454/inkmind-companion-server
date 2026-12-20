@@ -22,18 +22,18 @@ describe('Acceptance: booking for someone else (e2e)', () => {
 
   it('"for my son" opens a request for him, not for the customer', async () => {
     const c = await customer(t, 'דנה');
-    await c.says('רוצה לקבוע קעקוע בשביל הבן שלי, הוא בן 25', { intent: 'book', kind: 'session', participant: 'הבן שלי' }, { phrased: 'איזה מקעקע?' });
+    await c.says('רוצה לקבוע קעקוע בשביל הבן שלי, הוא בן 25', { intent: 'book', kind: 'session', participant: 'הבן שלי' }, { phrased: 'מה הקעקוע, ואיפה על הגוף?' });
     const [r] = await requests(c.customer.id);
-    expect(r).toMatchObject({ participant: 'הבן שלי', kind: 'session', state: 'choosing_artist' });
+    // BC-083: the details come before the artist.
+    expect(r).toMatchObject({ participant: 'הבן שלי', kind: 'session', state: 'collecting_details' });
   });
 
   it('"me and my friend": the customer\'s request first, then the friend\'s, with the same piece', async () => {
     const c = await customer(t, 'רוני');
-    await c.says('אני והחברה שלי רוצות קעקוע תואם', { intent: 'book', kind: 'session', participant: 'החברה שלי', withSelf: true }, { phrased: 'איזה מקעקע?' });
+    await c.says('אני והחברה שלי רוצות קעקוע תואם', { intent: 'book', kind: 'session', participant: 'החברה שלי', withSelf: true }, { phrased: 'מה הקעקוע?' });
     const [own, friend] = await requests(c.customer.id);
-    expect(own).toMatchObject({ participant: null, state: 'choosing_artist' });
+    expect(own).toMatchObject({ participant: null, state: 'collecting_details' });
     expect(friend).toMatchObject({ participant: 'החברה שלי', kind: 'session', state: 'choosing_artist' });
-    expect((await c.question())).toMatchObject({ kind: 'choose_artist' });
 
     // Her own request goes to the artist: the bot moves on to the friend's, asking the artist for it.
     await c.says('מאיה. גל קטן על הקרסול, 5 ס"מ', { intent: 'choose_artist', artist: 'מאיה', description: 'גל קטן', placement: 'קרסול', size: 5 }, { phrased: 'שלחתי למאיה. ועכשיו לחברה שלך, אצל מי?' });
