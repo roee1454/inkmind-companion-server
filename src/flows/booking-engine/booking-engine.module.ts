@@ -30,6 +30,8 @@ import { BotCardsController } from './staff/cards.controller.js';
 import { BotCardsService } from './staff/cards.service.js';
 import { StaffNotifier } from './staff/notifier.service.js';
 import { TurnReads } from './turn/reads.service.js';
+import { CatchUpService } from './interpret/catch-up.service.js';
+import { TurnReader } from './interpret/reader.service.js';
 import { EngineTranscriber } from './inbound/transcriber.service.js';
 import { EngineEscalations } from './inbound/escalation.service.js';
 import { TurnService } from './turn/turn.service.js';
@@ -58,7 +60,7 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
     WaitlistModule,
     WhatsAppModule,
   ],
-  providers: [HealthFormListener, SlotTakenListener, StaffAppMovesListener, BookingEngineService, InterpreterService, SlotService, TurnService, TurnReads, SlotPick, TurnFiles, ParticipantRequests, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, EngineTurnRunner, EngineTurnTrigger, EngineTranscriber, EngineEscalations, BotCardsService, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker, StaffSimulation, StaffSimulationTools, SimulationTokenGuard],
+  providers: [HealthFormListener, SlotTakenListener, StaffAppMovesListener, BookingEngineService, InterpreterService, CatchUpService, TurnReader, SlotService, TurnService, TurnReads, SlotPick, TurnFiles, ParticipantRequests, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, EngineTurnRunner, EngineTurnTrigger, EngineTranscriber, EngineEscalations, BotCardsService, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker, StaffSimulation, StaffSimulationTools, SimulationTokenGuard],
   exports: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, EngineTurnRunner],
 })
 export class BookingEngineModule {}

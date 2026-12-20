@@ -1,3 +1,4 @@
+import type { CaughtUp } from '../interpret/catch-up.rules.js';
 import type { AppointmentMachineEvent, AppointmentMachineState } from '../../../domain/appointments/machine/machine.rules.js';
 import type { BookingRequestMachineEvent, BookingRequestMachineState } from '../../../domain/booking-requests/machine/machine.rules.js';
 import type { BookingRequestDetails } from '../../../domain/booking-requests/booking-requests.rules.js';
@@ -95,9 +96,9 @@ export type TurnDecision =
   | { do: 'start_next_session'; projectId: string }
   /** R50: a new request that starts from the choices of an abandoned one. */
   | { do: 'resume_request'; fromId: string }
-  | { do: 'request_event'; id: string; event: BookingRequestMachineEvent; data: RequestData; slotText?: string }
-  /** In choosing_slot: the code checks the slot, then sends `slot_proposed` with its verdict. */
-  | { do: 'check_slot'; id: string; text: string | null; start: string | null }
+  | { do: 'request_event'; id: string; event: BookingRequestMachineEvent; data: RequestData; slotText?: string; agreed?: boolean }
+  /** In choosing_slot: the code checks the slot, then sends `slot_proposed` with its verdict. `agreed`: see TurnInput. */
+  | { do: 'check_slot'; id: string; text: string | null; start: string | null; agreed?: boolean }
   | { do: 'appointment_event'; id: string; event: AppointmentMachineEvent }
   | { do: 'ask'; kind: BotQuestionKind; targetId: string | null; purpose?: 'cancel' | 'reschedule' }
   | { do: 'reply'; reply: Reply; appointmentId?: string; waitlistId?: string }
@@ -149,6 +150,9 @@ export interface TurnInput {
   textArtist?: string | null;
   /** B-28: who the open requests are for: null for the customer, else the participant as said. */
   participants?: (string | null)[];
+  /** BC-084: staff wrote last (a yes or no answers them); the customer said yes to the time staff offered. */
+  staffSpokeLast?: boolean;
+  agreedSlot?: boolean;
 }
 
 /** The reason the app shows on a handed-over conversation (its staffReasonLabel). */
@@ -285,7 +289,7 @@ export function decideTurn(input: TurnInput): TurnDecision {
   const named = ['cancel', 'reschedule', 'cant_come'].includes(r.intent) ? appointmentByWords(input.appointments, r.slotText ?? r.question) : null;
   if (named && !(f?.entity === 'booking_request' && input.replaces === named && r.intent !== 'cancel')) return forAppointment(input, named, input.appointments.find((a) => a.id === named)!.state);
 
-  if (q && (pickedOption(input) || saidYes(input) || saidNo(input))) return answerTo(input, q);
+  if (q && (pickedOption(input) || (!input.staffSpokeLast && (saidYes(input) || saidNo(input))))) return answerTo(input, q);
   const gated = f?.entity === 'appointment' && f.state === 'held' && input.formPending ? f.id : null;
   if (r.intent === 'status') return statusReply(input);
   if (r.intent === 'haggle') return { do: 'reply', reply: 'haggle' };
@@ -442,11 +446,11 @@ function forRequest(input: TurnInput, id: string, state: BookingRequestMachineSt
       return data.details || data.bigPiece ? ev('details_added', data) : { do: 'reply', reply: 'waiting_for_artist' };
     case 'choosing_slot': {
       const text = r.slotText ?? (r.intent === 'ask_availability' || r.intent === 'book' ? EARLIEST_WORDS : null);
-      return text ? { do: 'check_slot', id, text, start: null } : { do: 'reply', reply: 'ask_again' };
+      return text ? { do: 'check_slot', id, text, start: null, ...(input.agreedSlot && r.slotText ? { agreed: true } : {}) } : { do: 'reply', reply: 'ask_again' };
     }
     case 'confirming_slot':
       if (r.intent === 'change_slot' || r.intent === 'propose_slot' || r.intent === 'reschedule' || r.intent === 'ask_availability' || r.slotText)
-        return ev('slot_change_requested', {}, r.slotText ?? (r.intent === 'ask_availability' ? EARLIEST_WORDS : undefined));
+        return { ...ev('slot_change_requested', {}, r.slotText ?? (r.intent === 'ask_availability' ? EARLIEST_WORDS : undefined)), ...(input.agreedSlot && r.slotText ? { agreed: true } : {}) };
       return { do: 'ask', kind: 'confirm_slot', targetId: id };
     case 'awaiting_staff':
       if (r.intent === 'change_slot' || r.intent === 'propose_slot' || r.intent === 'reschedule' || r.slotText)
@@ -489,4 +493,6 @@ export interface TurnResult {
   slotNote?: { kind: 'unclear'; said?: string } | { kind: 'which_day' } | { kind: 'part_full'; day: string } | { kind: 'day_full'; day: string | null; why?: string; lastDay?: string; note?: string | null } | null;
   /** B-28: the bot moved on to the next person's request (null: the customer's own); its question is `question`. */
   movedOnTo?: string | null;
+  /** BC-084: what the bot took from the conversation staff held, for staff to see. */
+  caughtUp?: CaughtUp;
 }

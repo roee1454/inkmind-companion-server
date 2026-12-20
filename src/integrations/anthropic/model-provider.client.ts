@@ -24,6 +24,11 @@ export class ModelProvider {
     return this.instance(INTERPRETER_AI_MODEL);
   }
 
+  /** The model that reads what staff and the customer settled while staff answered (BC-084). */
+  catchUp(): LanguageModel {
+    return this.instance(INTERPRETER_AI_MODEL);
+  }
+
   /** The model that phrases the booking engine's replies from the facts it is given (flows/booking-engine/reply). */
   phraser(): LanguageModel {
     return this.instance(PHRASER_AI_MODEL);

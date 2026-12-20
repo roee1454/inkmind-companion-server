@@ -34,6 +34,24 @@ export class ScriptedModels {
       },
     });
 
+  /** What the catch-up reader answers (BC-084), one object per call, in order; nothing settled when empty. */
+  catchUps: object[] = [];
+  /** What the catch-up reader was given, one prompt per call, as text. */
+  catchUpPrompts: string[] = [];
+
+  catchUp = (): LanguageModel =>
+    new MockLanguageModelV4({
+      doGenerate: async (options) => {
+        this.catchUpPrompts.push(JSON.stringify(options.prompt));
+        return {
+          content: [{ type: 'text' as const, text: JSON.stringify(this.catchUps.shift() ?? { description: null, placement: null, size: null, slot: null }) }],
+          finishReason: { unified: 'stop' as const, raw: undefined },
+          usage: usage(),
+          warnings: [],
+        };
+      },
+    });
+
   /** What the booking engine's phraser writes, one text per call, in order. */
   phrasings: string[] = [];
   /** What the phraser was asked to say, one prompt per call, as text (the facts it may use are in it). */
@@ -78,6 +96,8 @@ export class ScriptedModels {
     this.translatorInputs = [];
     this.interpretations = [];
     this.interpreterPrompts = [];
+    this.catchUps = [];
+    this.catchUpPrompts = [];
     this.phrasings = [];
     this.phraserPrompts = [];
     this.duringPhrase = null;

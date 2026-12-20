@@ -313,3 +313,25 @@ describe('details given with an unsure reading', () => {
     });
   });
 });
+
+describe('decideTurn: after staff wrote (BC-084)', () => {
+  const chooseSlot: BotQuestion = { kind: 'choose_slot', target: { entity: 'booking_request', id: 'r1' }, options: [], askedAt };
+  it("a yes to the time staff offered checks that time and takes it, not the bot's stale question", () => {
+    const yes = read({ intent: 'confirm', slotText: 'שלישי ב־14:00' });
+    expect(turn(req('choosing_slot'), yes, { question: chooseSlot, staffSpokeLast: true, agreedSlot: true })).toEqual({ do: 'check_slot', id: 'r1', text: 'שלישי ב־14:00', start: null, agreed: true });
+    // Without staff writing last, the same yes answers the bot's question as before.
+    expect(turn(req('choosing_slot'), yes, { question: chooseSlot })).toEqual({ do: 'reply', reply: 'ask_again' });
+  });
+  it('a time the customer named themselves is only checked, then confirmed as usual', () => {
+    expect(turn(req('choosing_slot'), read({ intent: 'propose_slot', slotText: 'שלישי ב־14:00' }), { question: chooseSlot, staffSpokeLast: true })).toEqual({ do: 'check_slot', id: 'r1', text: 'שלישי ב־14:00', start: null });
+  });
+  it('a yes to another time staff offered while the bot waited for a confirmation moves to it and takes it', () => {
+    const confirm: BotQuestion = { kind: 'confirm_slot', target: { entity: 'booking_request', id: 'r1' }, options: [], askedAt };
+    expect(turn(req('confirming_slot'), read({ intent: 'confirm', slotText: 'רביעי ב־12:00' }), { question: confirm, staffSpokeLast: true, agreedSlot: true })).toMatchObject({
+      do: 'request_event',
+      event: 'slot_change_requested',
+      slotText: 'רביעי ב־12:00',
+      agreed: true,
+    });
+  });
+});
