@@ -20,6 +20,8 @@ describe('parseWebhookPayload: platform cases (BC-076..BC-078)', () => {
   it('marks what our types do not cover, so the bot never reads the label as words', () => {
     expect(one({ type: 'unsupported', unsupported: { type: 'edit' } })[0]).toMatchObject({ message: { type: 'text', platformKind: 'edit' } });
     expect(one({ type: 'unsupported', unsupported: { type: 'poll_creation' } })[0]).toMatchObject({ message: { body: '[סקר]', platformKind: 'poll_creation' } });
+    expect(one({ type: 'unsupported', unsupported: { type: 'album' } })[0]).toMatchObject({ message: { type: 'text', platformKind: 'album' } });
+    expect(one({ type: 'album' })[0]).toMatchObject({ message: { type: 'text', platformKind: 'album' } });
     expect(one({ type: 'order' })[0]).toMatchObject({ message: { type: 'text', platformKind: 'order' } });
     expect(one({ type: 'interactive', interactive: { type: 'nfm_reply', nfm_reply: {} } })[0]).toMatchObject({ message: { platformKind: 'nfm_reply' } });
     expect(one({ type: 'audio', audio: { id: 'm1', voice: false } })[0]).toMatchObject({ message: { type: 'audio', platformKind: 'audio_file' } });

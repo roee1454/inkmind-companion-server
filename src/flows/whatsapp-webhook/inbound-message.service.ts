@@ -22,6 +22,7 @@ import { windowExpiry } from './meta-events/meta-events.rules.js';
 import { PhoneAppEchoService } from './meta-events/phone-app.service.js';
 import {
   determineMediaCategory,
+  isAlbumAnnouncement,
   extractIntroducedName,
   notificationPreview,
   unixSecondsToDate,
@@ -75,6 +76,8 @@ export class InboundMessageService {
   }
 
   private async ingest(event: InboundMessageEvent): Promise<void> {
+    // The album's announcement says nothing: its pictures arrive as image messages of their own.
+    if (isAlbumAnnouncement(event.message)) return;
     const reaction = event.message.type === 'reaction';
     // A reaction taken back carries no emoji: there is nothing to show.
     if (reaction && !event.message.body) return;

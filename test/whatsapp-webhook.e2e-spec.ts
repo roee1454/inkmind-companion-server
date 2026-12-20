@@ -54,7 +54,7 @@ describe('WhatsApp webhook (e2e)', () => {
   beforeEach(async () => {
     await resetDatabase(t);
     owner = await bootstrapOwner(t);
-    await t.app.get(SettingsService).update({ botLevel: 'free' });
+    await t.app.get(SettingsService).update({ botLevel: 'free', botScheduleMode: 'always_on' });
   });
   afterAll(() => t.close());
 
