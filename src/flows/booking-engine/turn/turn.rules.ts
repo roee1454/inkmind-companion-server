@@ -489,4 +489,6 @@ export interface TurnResult {
   slotNote?: { kind: 'unclear'; said?: string } | { kind: 'which_day' } | { kind: 'part_full'; day: string } | { kind: 'day_full'; day: string | null; why?: string; lastDay?: string; note?: string | null } | null;
   /** B-28: the bot moved on to the next person's request (null: the customer's own); its question is `question`. */
   movedOnTo?: string | null;
+  /** B4: the slots offered are on a day the customer named earlier, as these words say it. */
+  askedBefore?: string | null;
 }

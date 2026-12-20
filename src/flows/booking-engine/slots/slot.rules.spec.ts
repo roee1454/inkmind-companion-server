@@ -121,6 +121,12 @@ describe('bug fixes 2026-12-16', () => {
     expect(january.kind === 'range' && january.dates.length).toBe(31);
     expect(readSlotWords('בבוקר', now, local(22, 12))).toEqual({ kind: 'day', date: '2026-12-22', timeOfDay: 'morning' });
   });
+  it('B1: a week is a stretch of days, with the part of the day said', () => {
+    const next = readSlotWords('שבוע הבא בערב', now);
+    expect(next).toMatchObject({ kind: 'range', timeOfDay: 'evening' });
+    expect(next.kind === 'range' && next.dates).toHaveLength(7);
+    expect(readSlotWords('בשבוע הקרוב', now).kind).toBe('range');
+  });
   it('B-43: a shift from the slot talked about', () => {
     const slot = local(22, 12);
     expect(relativeToSlot('אפשר חצי שעה אחרי?', slot)).toEqual(new Date(2026, 11, 22, 12, 30));

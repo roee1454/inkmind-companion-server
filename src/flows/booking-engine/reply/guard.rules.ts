@@ -194,16 +194,16 @@ const count = (s: string, re: RegExp) => s.match(re)?.length ?? 0;
 export function hebrewOnly(text: string): string {
   // B-90: English the customer wants tattooed ("Carpe Diem") is quoted back; quoted text is never a note of the model.
   const quoted: string[] = [];
-  const kept = text.replace(/["“”״]([^"“”״\n]{1,80})["“”״]/gu, (m) => `\u0000${quoted.push(m) - 1}\u0000`);
+  const kept = text.replace(/["“”״]([^"“”״\n]{1,80})["“”״]/gu, (m) => `\uE000${quoted.push(m) - 1}\uE000`);
   const out = kept
     // A note of the model in English inside a Hebrew line (live test S1-1: "...none. Good.הסטודיו"): three Latin words or more.
     .replace(/(?:https?:\/\/\S+)|(?:[\p{Script=Latin}][\p{Script=Latin}'’-]*[\s,.;:!?]+){2,}[\p{Script=Latin}][\p{Script=Latin}'’-]*[.,;:!?]*/gu, (m) => (m.startsWith('http') ? m : ''))
     .split('\n')
-    .filter((line) => count(line.replace(/https?:\/\/\S+/gu, ''), /\p{Script=Latin}/gu) <= count(line, /\p{Script=Hebrew}/gu) || line.includes('\u0000'))
+    .filter((line) => count(line.replace(/https?:\/\/\S+/gu, ''), /\p{Script=Latin}/gu) <= count(line, /\p{Script=Hebrew}/gu) || line.includes('\uE000'))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
-  return out.replace(/\u0000(\d+)\u0000/gu, (_m, i: string) => quoted[Number(i)]!);
+  return out.replace(/\uE000(\d+)\uE000/gu, (_m, i: string) => quoted[Number(i)]!);
 }
 
 /**

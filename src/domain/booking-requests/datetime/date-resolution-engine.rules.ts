@@ -14,6 +14,7 @@ import {
 } from './hebrew-lexicon.rules.js';
 import { extractTimeDetails, normalize } from './time-extraction.rules.js';
 import { type DateResolution, describe, noSuchDate, realDate, resolved, startOfDay } from './resolution.rules.js';
+import { dayAfterTishreiHolidays, stretchOf } from './stretches.rules.js';
 
 export type { AmbiguousDate, DateResolution, ResolvedDate, TimeOnly, UnrecognizedDate } from './resolution.rules.js';
 
@@ -151,13 +152,16 @@ export function resolveHebrewDateExpression(
     };
   }
 
-  // --- Week ranges: general ranges ---
-  if (/^(השבוע|שבוע הבא|בשבוע הבא)$/.test(expr)) {
-    const isNext = expr.includes('הבא');
-    const weekStart = addDays(today, -today.getDay() + (isNext ? 7 : 0));
+  // --- Week and month ranges ("שבוע הבא", "בימים הקרובים", "חודש הבא"): the earliest free days in them are offered ---
+  const span = stretchOf(expr, today);
+  if (span) {
     return {
       status: 'ambiguous',
-      message: `זה טווח של שבוע (${toYmd(weekStart)} עד ${toYmd(addDays(weekStart, 6))}), לא יום ספציפי — שאל את הלקוח איזה יום בשבוע מתאים לו, או הצע ימים פנויים מתוך היומן.`,
+      range: true,
+      message: `${span.label} — הצע את הימים הפנויים הראשונים בו.`,
+      candidates: span.days.map(describe),
+      ...(timeOfDay ? { timeOfDay } : {}),
+      ...(fromHour !== undefined ? { fromHour } : {}),
     };
   }
 
@@ -215,14 +219,11 @@ export function resolveHebrewDateExpression(
 
   // --- Israeli Holidays ---
   if (/^(?:אחרי\s+החגים|לאחר\s+החגים)$/.test(expr)) {
-    // "אחרי החגים" refers to post-Sukkot / Simchat Torah period (early October 2026: Sunday 2026-10-11)
-    const afterHolidaysDate = new Date(2026, 9, 11); // 2026-10-11
-    return wrapResult(
-      resolved(
-        afterHolidaysDate,
-        'פורש כתחילת השבוע שלאחר סוכות ושמחת תורה ("אחרי החגים"). אשר מול הלקוח.',
-      ),
-    );
+    // The day after Simchat Torah (23 Tishrei in Israel), when it is the next few months; otherwise the customer is asked.
+    const after = dayAfterTishreiHolidays(today);
+    if (after)
+      return wrapResult(resolved(after, 'פורש כיום שאחרי שמחת תורה ("אחרי החגים"). אשר מול הלקוח.'));
+    return { status: 'unrecognized', message: 'לא ברור לאילו חגים הלקוח מתכוון — שאל לאיזה יום או תאריך.' };
   }
   if (/^(?:ב?פסח|חג\s+פסח)$/.test(expr)) {
     return {
@@ -468,3 +469,4 @@ export function resolveHebrewDateExpression(
       'לא זוהה ביטוי תאריך. שאל את הלקוח לאיזה יום או תאריך הוא מתכוון (למשל: "ראשון", "מחר", "26.7").',
   };
 }
+

@@ -8,8 +8,8 @@ export type SlotWords =
   | { kind: 'exact'; start: Date }
   | { kind: 'day'; date: string; timeOfDay?: TimeOfDay; fromHour?: number }
   | { kind: 'choices'; dates: string[] }
-  /** A stretch of days ("בינואר"): the earliest free days in it are offered. */
-  | { kind: 'range'; dates: string[] }
+  /** A stretch of days ("בינואר", "שבוע הבא בערב"): the earliest free days in it are offered. */
+  | { kind: 'range'; dates: string[]; timeOfDay?: TimeOfDay; fromHour?: number }
   /** An hour with no day and no day talked about (B-37): the day is asked. */
   | { kind: 'hour_only' }
   /** "30.2": a date that does not exist (B-19). */
@@ -39,7 +39,9 @@ export function readSlotWords(text: string, now: Date, anchor: Date | null = nul
     const [hh, mm] = r.timeSlot.split(':').map(Number);
     return { kind: 'exact', start: new Date(y, m - 1, d, hh, mm) };
   }
-  if (r.status === 'ambiguous' && r.candidates?.length) return { kind: r.range ? 'range' : 'choices', dates: r.candidates.map((c) => c.date) };
+  if (r.status === 'ambiguous' && r.candidates?.length && r.range)
+    return { kind: 'range', dates: r.candidates.map((c) => c.date), ...(r.timeOfDay ? { timeOfDay: r.timeOfDay } : {}), ...(r.fromHour !== undefined ? { fromHour: r.fromHour } : {}) };
+  if (r.status === 'ambiguous' && r.candidates?.length) return { kind: 'choices', dates: r.candidates.map((c) => c.date) };
   if (r.status === 'unrecognized' && r.noSuchDate) return { kind: 'no_such_date', said: r.noSuchDate };
   return { kind: 'unknown' };
 }

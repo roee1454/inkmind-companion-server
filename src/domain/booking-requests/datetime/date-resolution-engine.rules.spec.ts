@@ -327,10 +327,14 @@ describe('resolveHebrewDateExpression', () => {
   });
 
   describe('Israeli Holidays', () => {
-    it('resolves "אחרי החגים" to post-Sukkot 2026', () => {
+    it('resolves "אחרי החגים" to the day after Simchat Torah (23 Tishrei 5787)', () => {
       const res = resolve('אחרי החגים');
-      expect(res).toMatchObject({ status: 'resolved', date: '2026-10-11' });
+      expect(res).toMatchObject({ status: 'resolved', date: '2026-10-04' });
       expect((res as { note?: string }).note).toContain('אחרי החגים');
+    });
+
+    it('asks which day "אחרי החגים" is when the autumn holidays are months away (B2)', () => {
+      expect(resolveHebrewDateExpression('אחרי החגים', new Date(2026, 11, 20, 10))).toMatchObject({ status: 'unrecognized' });
     });
 
     it('returns ambiguous for multi-day holidays like בפסח, בסוכות', () => {
@@ -430,5 +434,45 @@ describe('acceptance scenarios R25 to R29', () => {
   it('reads a weekday after "ל" like after "ב" ("להזיז לרביעי")', () => {
     expect(resolve('לרביעי')).toMatchObject({ status: 'resolved', date: '2026-07-29' });
     expect(resolve('ליום שישי')).toMatchObject({ status: 'resolved', date: '2026-07-24' });
+  });
+});
+
+describe('stretches of days (B1)', () => {
+  // Sunday 2026-12-20, 00:45: the night of the incident.
+  const night = new Date(2026, 11, 20, 0, 45);
+  const days = (expr: string, now = night) => {
+    const r = resolveHebrewDateExpression(expr, now);
+    expect(r).toMatchObject({ status: 'ambiguous', range: true });
+    return r.status === 'ambiguous' ? (r.candidates ?? []).map((c) => c.date) : [];
+  };
+
+  it('"השבוע" is from tomorrow to Saturday', () => {
+    expect(days('השבוע')).toEqual(['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26']);
+    expect(days('בשבוע הזה')[0]).toBe('2026-12-21');
+  });
+
+  it('"השבוע" on a Saturday is the coming week', () => {
+    expect(days('השבוע', new Date(2026, 11, 26, 10))).toEqual(['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
+  });
+
+  it('"שבוע הבא" is Sunday to Saturday of next week', () => {
+    expect(days('שבוע הבא')).toEqual(['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
+    expect(days('בשבוע הבא')).toHaveLength(7);
+  });
+
+  it('"בשבוע הקרוב" and "בימים הקרובים" are the seven days from tomorrow', () => {
+    expect(days('בשבוע הקרוב')).toEqual(['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27']);
+    expect(days('בימים הקרובים')).toHaveLength(7);
+  });
+
+  it('keeps the part of the day said with a stretch', () => {
+    expect(resolveHebrewDateExpression('שבוע הבא בערב', night)).toMatchObject({ status: 'ambiguous', range: true, timeOfDay: 'evening' });
+  });
+
+  it('"חודש הבא" is next month, "סוף החודש" its last week from tomorrow', () => {
+    const next = days('בחודש הבא');
+    expect(next[0]).toBe('2027-01-01');
+    expect(next).toHaveLength(31);
+    expect(days('סוף החודש')).toEqual(['2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31']);
   });
 });

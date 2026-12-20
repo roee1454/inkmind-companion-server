@@ -20,7 +20,7 @@ import { TurnFiles } from './turn-files.service.js';
 import { ParticipantRequests } from './participants.service.js';
 import { questionAfter } from './question.rules.js';
 import { TurnReads } from './reads.service.js';
-import { isBigPiece, mergeDetails, requestFacts, wantedHours, wantedStart } from './request.rules.js';
+import { isBigPiece, mergeDetails, requestFacts, slotSaid, wantedHours, wantedStart } from './request.rules.js';
 import { type CheckedSlot, SlotPick, type SlotCtx } from './slot-pick.service.js';
 import { decideTurn, HANDOFF_DETAILS, HANDOFF_REASON, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
 import { artistInText, languageOf } from './words.rules.js';
@@ -246,7 +246,8 @@ export class TurnService {
     const asked = [reading?.faq, ...(reading?.otherFaqs ?? [])].filter((n): n is number => typeof n === 'number');
     const answers = [...new Set(asked)].map((n) => faqs[n - 1]?.answer).filter((a): a is string => Boolean(a));
     const faqAnswer = answers.length ? answers.join('\n\n') : null;
-    return { turnId: result.turnId, decision, steps, slot: ctx.slot, question: result.next, faqAnswer, reading, slotNote: ctx.slotNote, ...(movedOn ? { movedOnTo: movedOn.participant } : {}) };
+    const askedBefore = later ? { askedBefore: `הלקוח ביקש קודם: "${later.said}"` } : {};
+    return { turnId: result.turnId, decision, steps, slot: ctx.slot, question: result.next, faqAnswer, reading, slotNote: ctx.slotNote, ...(movedOn ? { movedOnTo: movedOn.participant } : {}), ...askedBefore };
   }
 
   /**
@@ -258,13 +259,14 @@ export class TurnService {
     const asking = steps.find((s) => s.entity === 'booking_requests' && s.effects.includes('ask_slot'));
     if (!asking) return null;
     const row = await this.prisma.bookingRequest.findUnique({ where: { id: asking.id }, select: { details: true } });
-    const text = bookingRequestDetailsSchema.parse(row?.details ?? {}).slotText;
+    const { slotText: text, slotSaidAt } = bookingRequestDetailsSchema.parse(row?.details ?? {});
     if (!text) return null;
     const again: TurnDecision = { do: 'check_slot', id: asking.id, text, start: null };
-    const slot = await this.pick.beforeRun(again, asking.id, ctx);
-    // Not understood or nothing free that day: the request just asks for a slot, as it would have.
-    ctx.slotNote = null;
-    if (!slot && !ctx.offered.length) return null;
+    // B3: "שלישי הקרוב" is the Tuesday after the day it was said, not after today.
+    const [turnSaidAt, saidAt] = [ctx.saidAt, slotSaidAt ? new Date(slotSaidAt) : ctx.saidAt];
+    const slot = await this.pick.beforeRun(again, asking.id, Object.assign(ctx, { saidAt })).finally(() => (ctx.saidAt = turnSaidAt));
+    // Not understood: the request just asks for a slot, as it would have. A full day keeps its note with the nearest days.
+    if (!slot && !ctx.offered.length) return (ctx.slotNote = null);
     const { result, steps: more } = await this.engine.run(async (tx, more) => {
       await this.execute(tx, more, again, ctx, slot);
       const next = questionAfter(again, ownSteps(more), {
@@ -279,7 +281,7 @@ export class TurnService {
       await this.questions.set(tx, ctx.conversationId, next);
       return next;
     });
-    return { steps: more, next: result };
+    return { steps: more, next: result, said: text };
   }
 
   /** Runs the decision; returns the id of the request it opened, if any. */
@@ -292,7 +294,7 @@ export class TurnService {
   ): Promise<string | null> {
     switch (d.do) {
       case 'start_request': {
-        const said = { ...d.data.details, ...(d.data.slotText ? { slotText: d.data.slotText } : {}), ...(d.data.bigPiece ? { bigPiece: true } : {}) };
+        const said = { ...d.data.details, ...slotSaid(d.data.slotText, ctx.saidAt), ...(d.data.bigPiece ? { bigPiece: true } : {}) };
         const request = await this.engine.startRequest(tx, steps, {
           customerId: ctx.customerId,
           conversationId: ctx.conversationId,
@@ -454,11 +456,11 @@ export class TurnService {
     const row = await tx.bookingRequest.findUniqueOrThrow({ where: { id } });
     const merged = mergeDetails(
       row.details,
-      { ...data.details, ...(data.slotText ? { slotText: data.slotText } : {}), ...(data.bigPiece ? { bigPiece: true } : {}), ...(data.insistEstimate ? { insistEstimate: true } : {}) },
+      { ...data.details, ...slotSaid(data.slotText, ctx.saidAt), ...(data.bigPiece ? { bigPiece: true } : {}), ...(data.insistEstimate ? { insistEstimate: true } : {}) },
       { append: event === 'details_added' },
     );
     // A proposed slot answers what was said earlier: it is not checked again.
-    const { slotText: _used, ...withoutSlot } = merged;
+    const { slotText: _used, slotSaidAt: _when, ...withoutSlot } = merged;
     const details = event === 'slot_proposed' ? withoutSlot : merged;
     const detailsChanged = Boolean(data.details || data.slotText || data.bigPiece) || (event === 'slot_proposed' && _used !== undefined);
     // An answer with no new details: asked once more, then a consultation is suggested (R14).
