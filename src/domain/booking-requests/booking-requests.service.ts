@@ -14,6 +14,8 @@ import {
 const OPEN = { notIn: [...bookingRequestMachine.final] };
 /** Open states in which the request waits for staff, not for the customer. */
 const WAITS_FOR_STAFF = new Set<string>(['awaiting_estimate', 'awaiting_staff']);
+/** States in which a quiet hold keeps its time: before a slot is proposed (BC-085). */
+export const QUIET_HOLD_STATES = ['choosing_kind', 'choosing_artist', 'collecting_details', 'awaiting_estimate', 'choosing_slot'] as const;
 
 /** The only writer of `booking_requests`. The machine runner moves `state`; this service owns the row. */
 @Injectable()
@@ -143,11 +145,39 @@ export class BookingRequestsService {
     });
   }
 
-  /** Slots staff are deciding on (awaiting_staff with a soft hold): not offered to other customers. */
-  softHolds(staffId: string, from: Date, to: Date, exceptId?: string) {
-    return this.prisma.bookingRequest.findMany({
-      where: { staffId, softHold: true, state: 'awaiting_staff', proposedStart: { gte: from, lt: to }, id: { not: exceptId } },
-      select: { id: true, proposedStart: true, estimate: true },
+  /**
+   * Slots others are deciding on, not offered to other customers: staff on a proposed slot (awaiting_staff with a
+   * soft hold), and a time the bot told a customer is free before the slot stage (BC-085), until it lapses.
+   */
+  async softHolds(staffId: string, from: Date, to: Date, exceptId?: string, now = new Date()) {
+    const [staff, quiet] = await Promise.all([
+      this.prisma.bookingRequest.findMany({
+        where: { staffId, softHold: true, state: 'awaiting_staff', proposedStart: { gte: from, lt: to }, id: { not: exceptId } },
+        select: { id: true, proposedStart: true, estimate: true },
+      }),
+      this.prisma.bookingRequest.findMany({
+        where: { quietHoldStaffId: staffId, quietHoldStart: { gte: from, lt: to }, quietHoldUntil: { gt: now }, state: { in: [...QUIET_HOLD_STATES] }, id: { not: exceptId } },
+        select: { id: true, quietHoldStart: true, estimate: true },
+      }),
+    ]);
+    return [...staff, ...quiet.map((q) => ({ id: q.id, proposedStart: q.quietHoldStart, estimate: q.estimate }))];
+  }
+
+  /**
+   * BC-085: what the customer asked about the calendar before the slot stage, kept on the request: the words (and
+   * when they were said), and a time found free, kept quietly until `hold.until`; `hold: null` lets it go.
+   */
+  async rememberSlot(id: string, said: { slotText: string; slotSaidAt: string } | null, hold: { start: Date; staffId: string; until: Date } | null) {
+    const row = await this.prisma.bookingRequest.findUniqueOrThrow({ where: { id }, select: { details: true } });
+    const details = bookingRequestDetailsSchema.parse(row.details ?? {});
+    await this.prisma.bookingRequest.update({
+      where: { id },
+      data: {
+        ...(said ? { details: { ...details, ...said } } : {}),
+        quietHoldStart: hold?.start ?? null,
+        quietHoldStaffId: hold?.staffId ?? null,
+        quietHoldUntil: hold?.until ?? null,
+      },
     });
   }
 
@@ -191,6 +221,8 @@ export class BookingRequestsService {
               ...(effects.includes('switch_to_consultation') ? { kind: 'consultation' } : {}),
               state: to,
               softHold: to === 'awaiting_staff',
+              // BC-085: a quiet hold ends when a slot is proposed or the request closes.
+              ...((QUIET_HOLD_STATES as readonly string[]).includes(to) ? {} : { quietHoldStart: null, quietHoldStaffId: null, quietHoldUntil: null }),
               version: nextVersion(row.state, to),
             },
           })

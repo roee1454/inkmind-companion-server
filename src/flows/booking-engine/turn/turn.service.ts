@@ -14,6 +14,7 @@ import { interpreterContext } from '../interpret/context.rules.js';
 import { type ChatLine, type Interpretation, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
 import { InterpreterService } from '../interpret/interpreter.service.js';
 import { type SlotCheck, SlotService } from '../slots/slot.service.js';
+import { AvailabilityProbe } from '../slots/probe.service.js';
 import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { WaitlistTurns } from '../waitlist/turns.service.js';
 import { TurnFiles } from './turn-files.service.js';
@@ -26,7 +27,6 @@ import { decideTurn, HANDOFF_DETAILS, HANDOFF_REASON, pickFocus, type RequestDat
 import { artistInText, languageOf } from './words.rules.js';
 
 const LIVE = ['pending', 'confirmed'] as const;
-
 export type { TurnResult } from './turn.rules.js';
 
 /** Waitlist offers and endings are told to their own customer after commit (OffersService), never in this turn's reply (B-02). */
@@ -51,7 +51,6 @@ interface Ctx extends SlotCtx {
  * One customer turn in the new engine: read the message (without the model when it is a bare answer to
  * the open question), decide one action, run it through the machines, store the next question and log it.
  */
-
 @Injectable()
 export class TurnService {
   constructor(
@@ -70,6 +69,7 @@ export class TurnService {
     private readonly pick: SlotPick,
     private readonly participants: ParticipantRequests,
     private readonly turnFiles: TurnFiles,
+    private readonly probe: AvailabilityProbe,
   ) {}
 
   async handle(input: {
@@ -247,7 +247,8 @@ export class TurnService {
     const answers = [...new Set(asked)].map((n) => faqs[n - 1]?.answer).filter((a): a is string => Boolean(a));
     const faqAnswer = answers.length ? answers.join('\n\n') : null;
     const askedBefore = later ? { askedBefore: `הלקוח ביקש קודם: "${later.said}"` } : {};
-    return { turnId: result.turnId, decision, steps, slot: ctx.slot, question: result.next, faqAnswer, reading, slotNote: ctx.slotNote, ...(movedOn ? { movedOnTo: movedOn.participant } : {}), ...askedBefore };
+    const probe = await this.probe.after({ customerId: conversation.customerId, reading, decision, slotWork: Boolean(ctx.slot || ctx.slotNote || ctx.offered.length || later), artists, now, saidAt: ctx.saidAt });
+    return { turnId: result.turnId, decision, steps, slot: ctx.slot, question: result.next, faqAnswer, reading, slotNote: ctx.slotNote, ...(movedOn ? { movedOnTo: movedOn.participant } : {}), ...askedBefore, probe };
   }
 
   /**

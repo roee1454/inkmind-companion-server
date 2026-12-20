@@ -4,6 +4,7 @@ import type { BookingRequestDetails } from '../../../domain/booking-requests/boo
 import type { BotQuestion, BotQuestionKind, QuickAnswer } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import type { EngineStep } from '../booking-engine.rules.js';
 import type { Interpretation } from '../interpret/interpretation.rules.js';
+import type { Probe } from '../slots/probe.rules.js';
 import type { SlotCheck } from '../slots/slot.rules.js';
 import { appointmentByWords, artistByName } from './words.rules.js';
 
@@ -491,4 +492,6 @@ export interface TurnResult {
   movedOnTo?: string | null;
   /** B4: the slots offered are on a day the customer named earlier, as these words say it. */
   askedBefore?: string | null;
+  /** BC-085: the calendar question asked before the slot stage, answered. */
+  probe?: Probe | null;
 }

@@ -85,7 +85,7 @@ export class SlotService {
         r.reason === 'slot_taken' ? 'taken' : r.reason === 'studio_closed' ? 'closed' : r.reason === 'invalid_staff_id' ? 'artist_unknown' : r.reason === 'date_in_past' ? 'past' : 'outside_hours';
       return { check: problem === 'taken' ? 'taken' : 'invalid', problem, alternatives: await this.alternatives(input, now) };
     }
-    if (await this.softHeld(input, input.start)) return { check: 'taken', problem: 'taken', alternatives: await this.alternatives(input, now) };
+    if (await this.softHeld(input, input.start, now)) return { check: 'taken', problem: 'taken', alternatives: await this.alternatives(input, now) };
     return { check: 'ok', problem: null, alternatives: [] };
   }
 
@@ -114,7 +114,7 @@ export class SlotService {
     if (input.start <= now) return { check: 'invalid', problem: 'past', alternatives: [] };
     const time = `${String(input.start.getHours()).padStart(2, '0')}:${String(input.start.getMinutes()).padStart(2, '0')}`;
     const booked = await this.availability.overlapsExisting(input.staffId, toYmd(input.start), time, input.durationMinutes / 60, { appointmentsOnly: true });
-    if (booked || (await this.softHeld(input, input.start))) return { check: 'taken', problem: 'taken', alternatives: await this.alternatives(input, now) };
+    if (booked || (await this.softHeld(input, input.start, now))) return { check: 'taken', problem: 'taken', alternatives: await this.alternatives(input, now) };
     return { check: 'ok', problem: null, alternatives: [] };
   }
 
@@ -158,16 +158,16 @@ export class SlotService {
       }),
     );
     const open: Date[] = [];
-    for (const s of free) if (s >= tomorrow && s < horizon && !(await this.softHeld(input, s))) open.push(s);
+    for (const s of free) if (s >= tomorrow && s < horizon && !(await this.softHeld(input, s, now))) open.push(s);
     return open;
   }
 
-  private async softHeld(input: { staffId: string; durationMinutes: number; requestId?: string; customerId?: string }, start: Date): Promise<boolean> {
+  private async softHeld(input: { staffId: string; durationMinutes: number; requestId?: string; customerId?: string }, start: Date, now: Date): Promise<boolean> {
     const dayStart = new Date(start);
     dayStart.setHours(0, 0, 0, 0);
     const dayEnd = new Date(dayStart);
     dayEnd.setDate(dayEnd.getDate() + 1);
-    const holds = await this.requests.softHolds(input.staffId, dayStart, dayEnd, input.requestId);
+    const holds = await this.requests.softHolds(input.staffId, dayStart, dayEnd, input.requestId, now);
     const held = holds.some((h) => {
       const minutes = h.estimate === null ? 120 : bookingEstimateSchema.parse(h.estimate).durationMinutes;
       return h.proposedStart !== null && overlaps(start, input.durationMinutes, h.proposedStart, minutes);

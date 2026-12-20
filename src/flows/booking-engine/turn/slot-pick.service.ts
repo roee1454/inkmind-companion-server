@@ -40,6 +40,8 @@ export interface SlotCtx {
   question: BotQuestion | null;
   offered: Date[];
   slotNote: SlotNote | null;
+  /** A request with no artist yet is read against every artist (a calendar question before the artist is chosen, BC-085). */
+  anyArtist?: boolean;
 }
 
 /** The slot a decision names, read from the customer's words and checked against the calendar, outside the transaction. */
@@ -99,7 +101,7 @@ export class SlotPick {
     if (!id) return null;
     const request = await this.prisma.bookingRequest.findUnique({ where: { id } });
     // R10: no artist chosen: every active artist, and the slot takes the first one free.
-    const staffIds = request?.staffId ? [request.staffId] : request?.anyArtist ? ctx.artists.map((a) => a.id) : [];
+    const staffIds = request?.staffId ? [request.staffId] : request?.anyArtist || ctx.anyArtist ? ctx.artists.map((a) => a.id) : [];
     if (!request || !staffIds.length) return null;
     const base = { durationMinutes: slotMinutes(request.estimate), requestId: id, customerId: ctx.customerId, now: ctx.now };
     const check = async (start: Date, staffChosen = false) => {
