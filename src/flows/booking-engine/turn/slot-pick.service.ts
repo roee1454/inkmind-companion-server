@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
 import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { addDays, fromYmd, toYmd } from '../../../platform/common/time/date-utils.js';
@@ -15,6 +16,15 @@ const MAX_DAY_OPTIONS = 6;
 const AFTER_FULL_DAYS = 14;
 
 export type SlotNote = NonNullable<TurnResult['slotNote']>;
+
+/** What a saved day offers when a move outside the customer's turn asks for a slot (B4). */
+export interface SavedOffer {
+  offered?: Date[];
+  lost?: { check: SlotCheck; wanted: Date };
+  slotNote: SlotNote | null;
+  /** A fact for the reply: the words the customer said the day in. */
+  asked: string;
+}
 
 /** A slot checked against the calendar; with any artist (R10), the artist free at that time. */
 export type CheckedSlot = { start: Date; check: SlotCheck; staffId?: string };
@@ -65,6 +75,24 @@ export class SlotPick {
     return { options, wantedFree };
   }
 
+  /**
+   * B4: a day the customer said before the request asked for a slot, read when a move outside their turn asks for
+   * it (the artist's estimate, "needs a consultation"). Nothing is proposed: the free times of that day are offered,
+   * or the time asked for is said as taken with its alternatives.
+   */
+  async savedOffer(requestId: string, ctx: { artists: { id: string }[]; customerId: string; now: Date }): Promise<SavedOffer | null> {
+    const row = await this.prisma.bookingRequest.findUnique({ where: { id: requestId }, select: { details: true } });
+    const { slotText, slotSaidAt } = bookingRequestDetailsSchema.parse(row?.details ?? {});
+    if (!slotText) return null;
+    const slotCtx: SlotCtx = { ...ctx, saidAt: slotSaidAt ? new Date(slotSaidAt) : ctx.now, question: null, offered: [], slotNote: null };
+    const slot = await this.beforeRun({ do: 'check_slot', id: requestId, text: slotText, start: null }, requestId, slotCtx);
+    const asked = `הלקוח ביקש קודם: "${slotText}"`;
+    if (slot?.check.check === 'ok') return { offered: [slot.start], slotNote: null, asked };
+    if (slot) return { lost: { check: slot.check, wanted: slot.start }, slotNote: null, asked };
+    if (!slotCtx.offered.length) return null;
+    return { offered: slotCtx.offered, slotNote: slotCtx.slotNote, asked };
+  }
+
   async beforeRun(decision: TurnDecision, openRequestId: string | null, ctx: SlotCtx): Promise<CheckedSlot | null> {
     if (decision.do === 'waitlist_event' && decision.event === 'accepted') return this.waitlistTurns.checkOffer(decision.id, ctx.customerId, ctx.now);
     const id = decision.do === 'check_slot' || decision.do === 'request_event' ? decision.id : openRequestId;
@@ -98,10 +126,15 @@ export class SlotPick {
     switch (words.kind) {
       case 'exact':
         return check(words.start);
-      case 'range':
-        ctx.offered = await earliest(words.dates);
+      case 'range': {
+        const free = await this.slots.freeOnDaysAmong(staffIds, { ...base, dates: words.dates });
+        // "שבוע הבא בערב": the evenings first; with none free that week, the other hours are offered and the customer is told.
+        const inPart = free.filter((s) => hasPartOfDay([s], words.timeOfDay, words.fromHour));
+        ctx.offered = earliestOptions(inPart.length ? inPart : free);
         if (!ctx.offered.length) ctx.slotNote = { kind: 'day_full', day: null };
+        else if (!inPart.length) ctx.slotNote = { kind: 'part_full', day: `${dayLabel(words.dates[0]!)} עד ${dayLabel(words.dates.at(-1)!)}` };
         return null;
+      }
       case 'day':
       case 'choices': {
         const dates = words.kind === 'day' ? [words.date] : words.dates;

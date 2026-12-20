@@ -495,4 +495,6 @@ export interface TurnResult {
   movedOnTo?: string | null;
   /** BC-084: what the bot took from the conversation staff held, for staff to see. */
   caughtUp?: CaughtUp;
+  /** B4: the slots offered are on a day the customer named earlier, as these words say it. */
+  askedBefore?: string | null;
 }

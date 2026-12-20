@@ -31,7 +31,7 @@ const APPOINTMENT_NOTICES = new Set(['send_studio_apology', 'send_booking_confir
 const MISSING_LABEL = { description: 'תיאור', placement: 'מיקום בגוף', size: 'גודל משוער' } as const;
 const KIND_WORD = { consultation: 'פגישת ייעוץ', session: 'קעקוע', touch_up: 'תיקון' } as const;
 
-type ComposeTurn = Pick<TurnResult, 'decision' | 'steps' | 'slot' | 'question' | 'faqAnswer' | 'reading' | 'slotNote' | 'movedOnTo'>;
+type ComposeTurn = Pick<TurnResult, 'decision' | 'steps' | 'slot' | 'question' | 'faqAnswer' | 'reading' | 'slotNote' | 'movedOnTo' | 'askedBefore'>;
 type ComposeOptions = { fixedOnly?: boolean; firstReply?: boolean; previous?: string | null; conversationId?: string; history?: readonly PhraserTurn[]; pickUp?: boolean; language?: Language };
 
 export interface ComposedReply {
@@ -46,6 +46,9 @@ export interface ComposedReply {
   /** The bot told the customer it will check a question with the studio: the question staff must answer. */
   staffQuestion?: string | null;
 }
+
+/** The answer to a calendar question asked before the request reached choosing a slot (G6). */
+const DAY_KEPT = 'שאלה על יום או שעה: היום שהלקוח ביקש נשמר עם הבקשה. השעות הפנויות בו נבדקות ביומן של המקעקע ומוצעות ללקוח אוטומטית ברגע שמגיעים לקביעת מועד (בקעקוע: אחרי שהמקעקע נותן הערכה של משך). זו התשובה, אין צורך לבדוק עם הסטודיו.';
 
 /**
  * Words of a phrased answer that promise to check with the studio, which only staff can keep. The phraser flags it
@@ -110,7 +113,12 @@ export class ResponderService {
     const withTemplate = template ? { template } : {};
     const request = await this.requestFacts(turn, settings);
     const reading = turn.reading;
-    const sideQuestion = reading && !MAIN_QUESTION_INTENTS.has(reading.intent) ? reading.question : null;
+    const asked = reading && !MAIN_QUESTION_INTENTS.has(reading.intent) ? reading.question : null;
+    // G6: "are you free Tuesday?" beside the main thing is a calendar question. When this turn checked the calendar its
+    // slots answer it; otherwise the day is kept and offered once a slot is asked for. Never "I'll check" (a staff handoff).
+    const calendarChecked = Boolean(turn.slot || turn.slotNote || turn.question?.kind === 'choose_slot' || turn.question?.kind === 'confirm_slot');
+    const calendarAsked = Boolean(asked && reading?.slotText && request);
+    const sideQuestion = calendarAsked && calendarChecked ? null : asked;
     const d = turn.decision;
     const answering = (d.do === 'reply' && (d.reply === 'answer' || d.reply === 'haggle')) || Boolean(sideQuestion) || Boolean(reading?.otherQuestion);
     const planned = planReply({
@@ -127,9 +135,10 @@ export class ResponderService {
       texts: botTextsSchema.parse(settings.botTexts),
       request,
       slotNote: turn.slotNote ?? null,
+      askedBefore: turn.askedBefore ?? null,
       ...(turn.movedOnTo !== undefined ? { movedOnTo: turn.movedOnTo } : {}),
       pickUp: opts.pickUp ?? false,
-      answerFacts: answering ? await this.answerFacts(opts.conversationId ?? null, request, settings) : [],
+      answerFacts: answering ? [...(calendarAsked && !calendarChecked ? [DAY_KEPT] : []), ...(await this.answerFacts(opts.conversationId ?? null, request, settings))] : [],
       inviteBooking: d.do === 'reply' && d.reply === 'answer' && !request && !turn.question && (await this.nothingOpen(opts.conversationId ?? null)),
       project: await this.projectFacts(turn),
       resume: await this.resumeFacts(turn),
@@ -168,7 +177,7 @@ export class ResponderService {
     }
     // Root cause 4 of the live test: "I'll check with the studio" was said and nobody was told.
     const answered = says.some((p) => p.what === 'answer_question' || p.what === 'haggle');
-    const promised = out!.needsStaff || (answered && WILL_CHECK.test(phrased!));
+    const promised = !(calendarAsked && !calendarChecked) && (out!.needsStaff || (answered && WILL_CHECK.test(phrased!)));
     const staffQuestion = promised
       ? out!.staffQuestion?.trim() || [reading?.question, reading?.otherQuestion].filter(Boolean).join(' / ') || 'שאלה של הלקוח'
       : null;

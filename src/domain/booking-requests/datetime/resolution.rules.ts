@@ -27,8 +27,11 @@ export interface TimeOnly {
 export interface AmbiguousDate {
   status: 'ambiguous';
   message: string;
-  /** A whole month ("בינואר"): any of its days, the earliest free ones offered. */
+  /** A stretch of days ("בינואר", "שבוע הבא"): any of its days, the earliest free ones offered. */
   range?: boolean;
+  /** A part of the day said with a stretch ("שבוע הבא בערב"). */
+  timeOfDay?: TimeOfDay;
+  fromHour?: number;
   candidates?: Array<{
     date: string;
     dayName: string;

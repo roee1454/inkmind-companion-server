@@ -146,6 +146,21 @@ describe('Booking engine turns (e2e)', () => {
       expect((await reply(await say(conv.id, 'ייעוץ'))).text).toContain('סבבה, מתי נוח לך?');
     });
 
+    it('G6: "looks good, free on Tuesday?" before the estimate keeps the day and never hands the conversation to staff', async () => {
+      const { conversation: conv } = await conversation();
+      read({ intent: 'book', kind: 'session' });
+      await say(conv.id, 'אשמח לעשות קעקוע');
+      read({ intent: 'confirm', slotText: 'שלישי הקרוב', question: 'האם רואי פנוי בשלישי הקרוב' });
+      t.models.phrasings.push(JSON.stringify({ message: 'מעולה. את שלישי אבדוק כשנגיע לקביעה. מה הרעיון?', needsStaff: true, staffQuestion: 'האם רואי פנוי בשלישי' }));
+      const turn = await say(conv.id, 'נראה טוב\nזמינים בשלישי הקרוב?');
+      const out = await reply(turn);
+      expect(out).toMatchObject({ needsStaff: false });
+      expect(out.staffQuestion).toBeUndefined();
+      expect(t.models.phraserPrompts.at(-1)).toContain('היום שהלקוח ביקש נשמר עם הבקשה');
+      const request = await t.prisma.bookingRequest.findFirstOrThrow({ where: { conversationId: conv.id } });
+      expect(request).toMatchObject({ state: 'collecting_details', details: { slotText: 'שלישי הקרוב', slotSaidAt: expect.any(String) } });
+    });
+
     it('answers from the FAQ as written (X6)', async () => {
       const { conversation: conv } = await conversation();
       await t.prisma.faq.create({ data: { question: 'אפשר לשלם באשראי?', answer: 'כן, אפשר לשלם באשראי בסטודיו.' } });

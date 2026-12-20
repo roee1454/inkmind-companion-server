@@ -15,6 +15,8 @@ export const bookingRequestDetailsSchema = z.object({
   followUpAsked: z.boolean().default(false),
   /** A day or hour the customer named before the request asked for a slot; checked once it does (never asked twice). */
   slotText: z.string().min(1).optional(),
+  /** When `slotText` was said: its day words ("שלישי הקרוב") are read from then, not from when they are checked. */
+  slotSaidAt: z.iso.datetime().optional(),
   /** B-44: the customer wants the artist's estimate though the size or details stay vague after the follow-up. */
   insistEstimate: z.boolean().optional(),
   /** Artists who turned this request down: not offered again for it (B-22). */

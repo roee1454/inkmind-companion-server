@@ -106,4 +106,10 @@ describe('estimateText (B-72)', () => {
   it('reads lengths as words', () => {
     expect([60, 90, 120, 45, 200].map(durationWords)).toEqual(['שעה', 'שעה וחצי', 'שעתיים', '45 דקות', '3 שעות ו־20 דקות']);
   });
+
+  it('B4: slots offered on a day the customer named before say so', () => {
+    const question = { kind: 'choose_slot' as const, target: { entity: 'booking_request' as const, id: 'r1' }, options: [{ label: 'שלישי 22.12 ב־12:00', value: '2026-12-22T10:00:00.000Z' }], askedAt: '' };
+    const parts = planReply({ ...base, decision: { do: 'external' }, steps: [step(['send_estimate', 'ask_slot'])], question, askedBefore: 'הלקוח ביקש קודם: "שלישי הקרוב"' });
+    expect(parts).toContainEqual({ kind: 'say', what: 'offer_day_slots', facts: ['הלקוח ביקש קודם: "שלישי הקרוב"'] });
+  });
 });

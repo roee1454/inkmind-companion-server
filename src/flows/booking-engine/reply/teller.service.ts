@@ -12,6 +12,7 @@ import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { type EngineStep, isWaitlistNotice } from '../booking-engine.rules.js';
 import type { SlotCheck } from '../slots/slot.rules.js';
 import { questionAfter } from '../turn/question.rules.js';
+import type { TurnResult } from '../turn/turn.rules.js';
 import { TurnReads } from '../turn/reads.service.js';
 import { ResponderService } from './responder.service.js';
 import type { TemplateMessage } from './template.rules.js';
@@ -22,6 +23,10 @@ export interface TellExtra {
   lost?: { check: SlotCheck; wanted: Date };
   /** Free slots offered as a list (A20). */
   offered?: Date[];
+  /** B4: what the slots offered say about a day the customer named before (a full day, its part). */
+  slotNote?: TurnResult['slotNote'];
+  /** B4: the customer's words for that day, a fact for the reply. */
+  askedBefore?: string | null;
 }
 
 const isWindowClosed = (error: unknown) =>
@@ -64,7 +69,7 @@ export class CustomerTeller {
   }
 
   /** Whether the message reached the customer (or waits for staff as a draft). */
-  private async say(steps: readonly EngineStep[], by: 'staff' | 'timer', customerId: string, { lost, offered }: TellExtra = {}): Promise<boolean> {
+  private async say(steps: readonly EngineStep[], by: 'staff' | 'timer', customerId: string, extra: TellExtra = {}): Promise<boolean> {
     const conversation = await this.prisma.conversation.findUnique({ where: { customerId }, include: { customer: true } });
     if (!conversation) return false;
     const settings = await this.settings.get();
@@ -76,6 +81,7 @@ export class CustomerTeller {
     const request = requestId ? await this.prisma.bookingRequest.findUnique({ where: { id: requestId }, select: { details: true } }) : null;
     const declined = bookingRequestDetailsSchema.parse(request?.details ?? {}).declinedArtists ?? [];
     const artists = await this.prisma.staff.findMany({ where: { active: true, id: { notIn: declined } }, orderBy: { name: 'asc' }, select: { id: true, name: true, portfolioUrl: true } });
+    const { lost, offered } = extra;
     const asked = questionAfter({ do: 'external' }, steps, {
       requestId,
       artists,
@@ -86,7 +92,7 @@ export class CustomerTeller {
       wanted: lost?.wanted ?? null,
     });
     const question = (await this.nextSessionQuestion(steps)) ?? asked;
-    const turn = { decision: { do: 'external' as const }, steps: [...steps], slot: lost?.check ?? null, question, faqAnswer: null, reading: null };
+    const turn = { decision: { do: 'external' as const }, steps: [...steps], slot: lost?.check ?? null, question, faqAnswer: null, reading: null, slotNote: extra.slotNote ?? null, askedBefore: extra.askedBefore ?? null };
     // B-58: in the conversation's language, the template too.
     // BC-084: a staff decision's message is worded knowing the conversation (what staff and the customer already said).
     const history = by === 'staff' ? await this.reads.history(conversation.id) : [];
