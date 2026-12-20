@@ -24,6 +24,9 @@ export function mergeDetails(stored: unknown, patch: RequestData['details'] & { 
   return merged;
 }
 
+/** The day or hour words a decision carries, with when they were said: they are read from then (B3). */
+export const slotSaid = (text: string | undefined, at: Date) => (text ? { slotText: text, slotSaidAt: at.toISOString() } : {});
+
 export function isBigPiece(details: BookingRequestDetails, saidBig: boolean): boolean {
   return saidBig || details.bigPiece === true || (typeof details.size === 'number' && details.size > BIG_PIECE_CM);
 }
