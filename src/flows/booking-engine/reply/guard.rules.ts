@@ -5,7 +5,9 @@
 
 const MONEY_WORDS = /₪|ש"ח|ש״ח|שקל|מקדמה של|מחיר של/u;
 const MONEY_AFTER = /^\s?(?:₪|ש"ח|ש״ח|שקל|שח\b)/u;
-const MONEY_BEFORE = /(?:₪|מחיר של|מקדמה של)\s?$/u;
+const MONEY_BEFORE = /(?:₪|(?:מחיר|מקדמה|עלות|תשלום|סכום)(?:\sשל)?|(?:עולה|יעלה|תעלה|עולים|יעלו|עלה)(?:\sבערך|\sכ[־-]?)?)\s?$/u;
+// BC-089: the first number of "800-1200 ₪" or "800 עד 1,200 ₪" is a price too.
+const MONEY_RANGE_AFTER = /^\s?(?:[-–־]|עד)\s?\d[\d,]*\s?(?:₪|ש"ח|ש״ח|שקל|שח\b)/u;
 const HOUR_BEFORE = /(?:ב[־-]|בשעה\s|משעה\s|עד\s|מ[־-])$/u;
 const HOURS_AFTER = /^\s?(?:שעות|שעה)/u;
 const MINUTES_AFTER = /^\s?(?:דקות|דק')/u;
@@ -28,7 +30,7 @@ function tokens(text: string): Token[] {
   for (const m of text.matchAll(TOKEN)) {
     const raw = m[0];
     const at = m.index;
-    const before = text.slice(Math.max(0, at - 8), at);
+    const before = text.slice(Math.max(0, at - 14), at);
     const after = text.slice(at + raw.length, at + raw.length + 6);
     if (raw.includes(':')) {
       const [h, mm] = raw.split(':').map(Number) as [number, number];
@@ -46,7 +48,7 @@ function tokens(text: string): Token[] {
     }
     const n = Number(raw.replace(/,/gu, ''));
     if (after.startsWith('%') || /אחוז/u.test(after)) out.push({ raw, kind: 'percent', key: n });
-    else if (MONEY_AFTER.test(after) || MONEY_BEFORE.test(before)) out.push({ raw, kind: 'money', key: n });
+    else if (MONEY_AFTER.test(after) || MONEY_RANGE_AFTER.test(text.slice(at + raw.length, at + raw.length + 24)) || MONEY_BEFORE.test(before)) out.push({ raw, kind: 'money', key: n });
     else if (HOURS_AFTER.test(after)) out.push({ raw, kind: 'minutes', key: n * 60 });
     else if (MINUTES_AFTER.test(after)) out.push({ raw, kind: 'minutes', key: n });
     else if (HOUR_BEFORE.test(before) && n <= 23) out.push({ raw, kind: 'hour', key: n });
@@ -80,13 +82,16 @@ export function valuesOf(texts: readonly string[], opts: { money: boolean } = { 
       } else if (t.kind === 'percent') {
         if (opts.money) v.percents.add(t.key as number);
       } else if (t.kind === 'money') {
-        if (opts.money) v.money.add(t.key as number);
+        // BC-089: only a number the facts state as an amount (₪, a price or deposit word, a range) licenses an amount.
+        if (opts.money) {
+          v.money.add(t.key as number);
+          v.nums.add(t.key as number);
+        }
       } else {
         const n = t.key as number;
         v.nums.add(n);
         // A bare number in the facts may be a duration in minutes ("משך: 180") or a price ("800-1200 ₪" splits).
         v.minutes.add(n);
-        if (opts.money) v.money.add(n);
         if (n <= 23) v.hours.add(n);
       }
     }
@@ -124,7 +129,7 @@ function allowed(t: Token, v: Values): boolean {
       return v.money.has(t.key as number);
     case 'num': {
       const n = t.key as number;
-      return v.nums.has(n) || v.money.has(n) || v.minutes.has(n) || v.minutes.has(n * 60) || (n <= 23 && v.hours.has(n));
+      return v.nums.has(n) || v.minutes.has(n) || v.minutes.has(n * 60) || (n <= 23 && v.hours.has(n));
     }
   }
 }
@@ -132,8 +137,10 @@ function allowed(t: Token, v: Values): boolean {
 export type GuardVerdict = { ok: true } | { ok: false; reason: 'number' | 'money'; found: string };
 
 /**
- * `facts` are what the studio gave (the goals' facts, the fixed texts, FAQ answers, the bot's earlier messages);
- * `said` is what the customer wrote, which may be said back as a date, an hour or a size, never as a price or a percent.
+ * `facts` are what the studio gave (the goals' facts, the fixed texts, the bot's earlier messages);
+ * `said` is what the customer or staff wrote in the chat, which may be said back as a date, an hour or a size, never as a price or a percent.
+ * BC-089: an amount is allowed only when a fact states it as an amount (the artist's estimate, the deposit); a bare
+ * number in the facts (a size, a duration) never licenses one.
  */
 export function guardPhrasing(text: string, facts: readonly string[], said: readonly string[] = []): GuardVerdict {
   const values = merge(valuesOf(facts), valuesOf(said, { money: false }));
