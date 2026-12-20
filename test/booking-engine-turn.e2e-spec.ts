@@ -156,7 +156,9 @@ describe('Booking engine turns (e2e)', () => {
       const out = await reply(turn);
       expect(out).toMatchObject({ needsStaff: false });
       expect(out.staffQuestion).toBeUndefined();
-      expect(t.models.phraserPrompts.at(-1)).toContain('היום שהלקוח ביקש נשמר עם הבקשה');
+      // BC-085: the calendar answers it at once; a day with no hour asks the hour.
+      expect(turn.probe).toMatchObject({ kind: 'day_open' });
+      expect(t.models.phraserPrompts.at(-1)).toContain('לשאול באיזו שעה נוח לו');
       const request = await t.prisma.bookingRequest.findFirstOrThrow({ where: { conversationId: conv.id } });
       expect(request).toMatchObject({ state: 'collecting_details', details: { slotText: 'שלישי הקרוב', slotSaidAt: expect.any(String) } });
     });

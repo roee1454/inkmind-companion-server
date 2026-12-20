@@ -164,6 +164,17 @@ describe('Database invariants (e2e)', () => {
     await open();
   });
 
+  it('BC-085: a quiet hold is a start, an artist and an end, or none of them', async () => {
+    const c = await customer();
+    const request = await t.prisma.bookingRequest.create({ data: { customerId: c.id } });
+    const set = (data: object) => t.prisma.bookingRequest.update({ where: { id: request.id }, data });
+    const start = new Date('2027-01-12T12:00:00Z');
+    await expect(set({ quietHoldStart: start })).rejects.toThrow();
+    await expect(set({ quietHoldStart: start, quietHoldStaffId: 'staff' })).rejects.toThrow();
+    await set({ quietHoldStart: start, quietHoldStaffId: 'staff', quietHoldUntil: start });
+    await set({ quietHoldStart: null, quietHoldStaffId: null, quietHoldUntil: null });
+  });
+
   it('B-28: one open request per participant as well: the customer\'s own (NULL) and one per person they book for', async () => {
     const c = await customer();
     const forSon = () => t.prisma.bookingRequest.create({ data: { customerId: c.id, participant: 'הבן שלי' } });
