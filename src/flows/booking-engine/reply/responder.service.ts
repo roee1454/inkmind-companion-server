@@ -172,8 +172,9 @@ export class ResponderService {
 
     const history = opts.history ?? [];
     // What the studio gave may be said; what the customer wrote may be said back as a date, an hour or a size (BC-053).
-    const facts = [...says.flatMap((p) => p.facts), ...fixed, ...(customerName ? [customerName] : []), ...history.filter((h) => h.from !== 'customer').map((h) => h.text)];
-    const said = history.filter((h) => h.from === 'customer').map((h) => h.text);
+    const facts = [...says.flatMap((p) => p.facts), ...fixed, ...(customerName ? [customerName] : []), ...history.filter((h) => h.from === 'bot').map((h) => h.text)];
+    // BC-089: what staff wrote may be said back like the customer's words, but its amounts are not the artist's estimate.
+    const said = history.filter((h) => h.from !== 'bot').map((h) => h.text);
     const prompt = buildPhraserInput(parts, { customerName, gender: reading?.gender ?? null, firstReply: opts.firstReply ?? false, history });
     const attempt = async (input: string) => {
       const out = await this.phrase(input);
@@ -236,8 +237,7 @@ export class ResponderService {
     if (settings.healingPeriodDays) facts.push(`זמן החלמה משוער: ${settings.healingPeriodDays} ימים`);
     if (settings.touchUpPolicy === 'free_within_days' && settings.touchUpFreeDays) facts.push(`טאצ'אפ: בחינם עד ${settings.touchUpFreeDays} ימים אחרי הקעקוע`);
     if (settings.paymentInstructions?.trim()) facts.push(`איך משלמים מקדמה: ${settings.paymentInstructions.trim()}`);
-    for (const f of await this.prisma.faq.findMany({ orderBy: { createdAt: 'asc' }, select: { question: true, answer: true } }))
-      facts.push(`שאלה נפוצה: ${f.question} תשובת הסטודיו: ${f.answer}`);
+    // BC-089: no FAQ dump here. An entry answers only through the retrieval score (TurnService), as the studio wrote it.
     if (request?.estimate) facts.push(...estimateLines(request.estimate));
     const session = depositFor('session', settings, false);
     if (session) facts.push(`מקדמה לתור קעקוע: ${session.amount} ₪`);
