@@ -1345,6 +1345,6 @@ Requested by the owner (2026-12-20) after two conversations of 2026-12-19. Staff
 - **A time staff offered.** A yes to it is checked against the calendar like any slot; when free it is proposed and confirmed in the same turn, without the confirmation text, and without the staff approval step (staff offered it, as with B-95). Taken: the alternatives, as before.
 - **Staff decisions** (`CustomerTeller`, `by: 'staff'`): the phraser gets the last 12 lines of the conversation.
 - **Visible to staff:** a notification "הבוט קלט מהשיחה עם הצוות" with what was taken. An in-chat line needs an app change.
-- Not here: checking a stored time when the estimate card moves the request to slot choosing (the availability work: BC-082, BC-083).
+- Not here: checking a stored time when the estimate card moves the request to slot choosing (the availability work: BC-082, BC-085).
 - Tests: `interpret/catch-up.rules.spec.ts`, `turn/turn.rules.spec.ts` (after staff wrote), `test/bot-staff-catch-up.e2e-spec.ts`.
 **Status:** approved; requested by the owner (2026-12-20).
