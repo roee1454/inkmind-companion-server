@@ -20,6 +20,11 @@ export class DevicesService {
     private readonly webPush: WebPushClient,
   ) {}
 
+  /** Whether the member gets push on at least one device (a setup step). */
+  async hasDevice(staffId: string): Promise<boolean> {
+    return (await this.prisma.deviceToken.count({ where: { staffId } })) > 0;
+  }
+
   vapidKey(): VapidKeyDto {
     return { publicKey: this.webPush.publicKey };
   }
