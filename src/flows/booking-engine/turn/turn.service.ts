@@ -327,7 +327,10 @@ export class TurnService {
       case 'request_event':
         if (d.event === 'kind_chosen') await this.kindChosen(tx, steps, d.id, d.data, ctx);
         else if (d.event === 'other_artist_requested') await this.otherArtist(tx, steps, d.id, d.data, ctx);
-        else await this.requestEvent(tx, steps, d.id, d.event, d.data, ctx, slot);
+        else {
+          const r = await this.requestEvent(tx, steps, d.id, d.event, d.data, ctx, slot);
+          if (r.ok && (d.event === 'details_given' || d.event === 'consultation_accepted')) await this.takeKnownArtist(tx, steps, d.id, ctx);
+        }
         if (d.event === 'slot_change_requested' && slot) await this.proposeSlot(tx, steps, d.id, slot, ctx);
         return null;
       case 'check_slot':
@@ -365,9 +368,12 @@ export class TurnService {
     }
     const details = bookingRequestDetailsSchema.parse(from.details ?? {});
     const request = await this.engine.startRequest(tx, steps, { customerId: ctx.customerId, conversationId: ctx.conversationId, details });
-    if (kind) await this.requestEvent(tx, steps, request.id, 'kind_chosen', { kind }, ctx);
     // B-78: "any artist" comes back too.
-    if (from.staffId || from.anyArtist) await this.requestEvent(tx, steps, request.id, 'artist_chosen', from.staffId ? { artistId: from.staffId } : { anyArtist: true }, ctx);
+    if (kind) {
+      const artist = from.staffId ? { artistId: from.staffId } : from.anyArtist ? { anyArtist: true } : {};
+      await this.requestEvent(tx, steps, request.id, 'kind_chosen', { kind, ...artist }, ctx);
+      await this.takeKnownArtist(tx, steps, request.id, ctx);
+    }
     return request.id;
   }
 
@@ -420,11 +426,16 @@ export class TurnService {
     const had = await tx.bookingRequest.findUniqueOrThrow({ where: { id }, select: { staffId: true, anyArtist: true } });
     const artistId = named ?? had.staffId ?? undefined;
     const anyArtist = anyNamed ?? (had.anyArtist || undefined);
-    const r = await this.requestEvent(tx, steps, id, 'kind_chosen', rest, ctx);
-    if (r.ok && (artistId || anyArtist)) {
-      const state = (await tx.bookingRequest.findUniqueOrThrow({ where: { id }, select: { state: true } })).state;
-      if (state === 'choosing_artist') await this.requestEvent(tx, steps, id, 'artist_chosen', artistId ? { artistId } : { anyArtist: true }, ctx);
-    }
+    // BC-083: the artist is kept on the request now, and taken once the details are in and the artist list is due.
+    const r = await this.requestEvent(tx, steps, id, 'kind_chosen', { ...rest, ...(artistId ? { artistId } : anyArtist ? { anyArtist: true } : {}) }, ctx);
+    if (r.ok) await this.takeKnownArtist(tx, steps, id, ctx);
+  }
+
+  /** The request reached the artist list with an artist it already has (named early, or kept): the list is not asked. */
+  private async takeKnownArtist(tx: Tx, steps: EngineStep[], id: string, ctx: Ctx) {
+    const row = await tx.bookingRequest.findUniqueOrThrow({ where: { id }, select: { state: true, staffId: true, anyArtist: true } });
+    if (row.state !== 'choosing_artist' || !(row.staffId || row.anyArtist)) return;
+    await this.requestEvent(tx, steps, id, 'artist_chosen', row.staffId ? { artistId: row.staffId } : { anyArtist: true }, ctx);
   }
 
   /** B-26: "רוצה דווקא אצל מאיה" mid-way: the artist changes and the named one is taken in the same turn. */
