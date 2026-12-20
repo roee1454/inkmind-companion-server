@@ -103,6 +103,13 @@ export const TEMPLATE_CATALOG: Record<string, TemplateInfo> = {
     step: null,
     paramLabels: [CUSTOMER, 'תוכן העדכון'],
   },
+  // BC-087: staff have the answer to a parked question after WhatsApp's 24 hours; the customer writes back to get it.
+  staff_answer_ready: {
+    label: 'יש תשובה לשאלה',
+    description: 'כשהצוות ענה על שאלה ממתינה אחרי שחלון 24 השעות נסגר.',
+    step: null,
+    paramLabels: [CUSTOMER],
+  },
   health_declaration_notice: {
     label: 'קישור להצהרת בריאות',
     description: 'הודעת תבנית עם קישור למילוי הצהרת בריאות דיגיטלית.',

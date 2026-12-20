@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { escapeText, type ChatLine } from '../interpret/interpretation.rules.js';
 import type { ReplyPart, SayWhat } from './reply.rules.js';
+import { PHRASER_TOPICS } from '../../../domain/conversations/parked-questions/parked-questions.rules.js';
 
 const HEBREW_DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 
@@ -15,7 +16,9 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   ask_again: 'להגיד בפשטות שלא בטוח שהבנת, ולשאול שאלה ממוקדת על מה שחסר (מה שהבוט מחכה לו לפי השיחה), לא "אפשר לנסח שוב".',
   invite_booking: 'בסוף, במשפט קצר אחד, להציע לקבוע פגישת ייעוץ או קעקוע אם מתאים לו (בלי רשימה ממוספרת ובלי לחץ).',
   answer_question:
-    'לענות על השאלה מתוך העובדות. אין תשובה בעובדות ואי אפשר לענות בלי עובדה על הסטודיו: להגיד שאתה בודק עם הסטודיו וחוזר, ולסמן needsStaff. שאלה כללית על קעקועים: לענות בקצרה.',
+    'לענות על השאלה מתוך העובדות. אין תשובה בעובדות ואי אפשר לענות בלי עובדה על הסטודיו: משפט אחד שאת זה אתה בודק עם הסטודיו ושמישהו מהצוות יחזור אליו על זה כאן, ולסמן parked. לא לסיים בזה כשיש מטרה נוספת: ממשיכים אליה. אם בעובדות כתוב שכבר העברת את השאלה לצוות, לא להבטיח שוב אלא להגיד שזה עדיין אצל הצוות. שאלה כללית על קעקועים: לענות בקצרה. מחיר: המקעקע נותן הערכה (טווח מחירים), וזה משתנה מקעקוע לקעקוע; אף פעם לא parked ולא מספר שלא בעובדות.',
+  resume_flow:
+    'אחרי התשובה, לחזור בטבעיות להזמנה: לשאול את השאלה הפתוחה שבעובדות, או לבקש את מה שחסר, במילים אחרות מהפעם הקודמת ("בינתיים" כשהשאלה הקודמת הועברה לצוות). אם בעובדות אין שאלה, משפט קצר על מה שקורה עכשיו, בלי שאלה.',
   availability_answer:
     'לפתוח בתשובה לשאלת היומן של הלקוח, רק מתוך העובדות: פנוי או לא פנוי, ושעות או ימים כמו שהם כתובים. אם בעובדות כתוב לשאול משהו (שעה, יום), זו השאלה היחידה בהודעה. לעולם לא להגיד ששמרת, ששריינת או שקבעת, ולא להבטיח שהמועד יישאר; לא להגיד שתבדוק עם הסטודיו, אלא אם העובדות אומרות את זה.',
   haggle: 'להגיב בנימוס למיקוח: המחיר נקבע על ידי המקעקע לפי העבודה, להזכיר את ההערכה אם יש בעובדות, ולא להבטיח הנחה. אפשר להציע לדבר איתו על גודל או פירוט.',
@@ -64,7 +67,7 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   proof_in_review: 'להגיד שהצוות בודק את התשלום ויעדכן. אף פעם לא להגיד שהוא הגיע או עבר.',
   remind_to_sign: 'להזכיר שכדי לשמור את המועד צריך עוד למלא הצהרת בריאות. הקישור מתחת.',
   form_by_other: 'להגיד שזה בסדר: את הצהרת הבריאות ממלא מי שמקעקע, אז אפשר להעביר לו את הקישור (מתחת), ושהתור נשמר עד שההצהרה תגיע.',
-  sign_form_first: 'להגיד בעדינות שכדי להמשיך צריך קודם למלא את הצהרת הבריאות (הקישור מתחת), ושאחרי זה אפשר לעזור בכל דבר.',
+  sign_form_first: 'אחרי התשובה, להזכיר בעדינות שכדי לשמור את המועד צריך עוד למלא את הצהרת הבריאות (הקישור מתחת), ולבקש למלא אותה עכשיו.',
   form_not_received: 'להגיד שהצהרת הבריאות עוד לא הגיעה לסטודיו, ולבקש למלא דרך הקישור שמתחת.',
   cancel_or_move: 'להגיד שאתה מבין, ולשאול אם לבטל את התור או למצוא מועד אחר.',
   offer_next_session: 'לקבל בחום לקוח חוזר, להזכיר את הפרויקט והמקעקע מהעובדות, ולשאול אם לקבוע את הסשן הבא (כן או לא).',
@@ -87,11 +90,14 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   participant_next: 'להגיד שעכשיו עוברים לקביעה בשביל האדם שבעובדות (משפט קצר אחד), ומיד אחריו לשאול את השאלה הבאה.',
 };
 
-/** The phraser's answer (prompts/phraser.md, "הפלט"): its message, and whether it promised to check with the studio. */
+/** A question the phraser told the customer the studio will get back to them on (BC-087): what staff must answer. */
+export const parkedMarkSchema = z.object({ question: z.string(), topic: z.enum(PHRASER_TOPICS) });
+export type ParkedMark = z.infer<typeof parkedMarkSchema>;
+
+/** The phraser's answer (prompts/phraser.md, "הפלט"): its message, and the questions it passed to staff (at most two). */
 export const phraserOutputSchema = z.object({
   message: z.string(),
-  needsStaff: z.boolean(),
-  staffQuestion: z.string().nullable(),
+  parked: z.array(parkedMarkSchema).max(2).nullable(),
 });
 export type PhraserOutput = z.infer<typeof phraserOutputSchema>;
 

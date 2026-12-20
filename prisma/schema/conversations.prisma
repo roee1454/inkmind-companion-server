@@ -99,6 +99,7 @@ model Conversation {
   messages           Message[]
   bookingRequests    BookingRequest[]
   botTurns           BotTurn[]
+  parkedQuestions    ParkedQuestion[]
 
   @@index([lastMessageAt])
   @@map("conversations")
@@ -145,10 +146,13 @@ model Message {
   audioWaveform     Int[]            @default([])
   createdAt         DateTime         @default(now()) @db.Timestamptz
 
-  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  senderStaff  Staff?       @relation(fields: [senderStaffId], references: [id], onDelete: SetNull)
-  appointment  Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  conversation Conversation     @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderStaff  Staff?           @relation(fields: [senderStaffId], references: [id], onDelete: SetNull)
+  appointment  Appointment?     @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
   botTurns     BotTurn[]
+  asked        ParkedQuestion[] @relation("ParkedQuestionAsked")
+  /// The parked question this staff message answered (BC-087).
+  answered     ParkedQuestion?  @relation("ParkedQuestionAnswer")
 
   @@index([conversationId, timestamp])
   @@index([seen])
@@ -189,8 +193,9 @@ model BotTurn {
   createdAt      DateTime        @default(now()) @db.Timestamptz
   updatedAt      DateTime        @updatedAt @db.Timestamptz
 
-  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  message      Message?     @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  conversation    Conversation     @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  message         Message?         @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  parkedQuestions ParkedQuestion[]
 
   @@index([conversationId, createdAt])
   @@index([outcome, createdAt])

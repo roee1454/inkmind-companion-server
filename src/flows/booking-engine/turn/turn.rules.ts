@@ -270,7 +270,8 @@ export function decideTurn(input: TurnInput): TurnDecision {
   if (r.intent === 'status') return statusReply(input);
   if (r.intent === 'haggle') return { do: 'reply', reply: 'haggle' };
   if (r.intent === 'faq' || r.intent === 'question')
-    return gated && !r.faq ? { do: 'reply', reply: 'sign_form_first', appointmentId: gated } : { do: 'reply', reply: 'answer' };
+    // Roee 2026-12-20: the question is answered and the missing health form asked for in the same message.
+    return gated ? { do: 'reply', reply: 'sign_form_first', appointmentId: gated } : { do: 'reply', reply: 'answer' };
   if (r.intent === 'signed' && gated) return { do: 'reply', reply: 'form_not_received', appointmentId: gated };
 
   if (f?.entity === 'booking_request' && r.intent === 'cancel' && input.studioCancelled) return { do: 'handoff', reason: 'wants_human' };

@@ -31,6 +31,7 @@ const OWNERS = {
   Conversation: 'domain/conversations',
   Message: 'domain/conversations',
   BotTurn: 'domain/conversations',
+  ParkedQuestion: 'domain/conversations',
   Customer: 'domain/customers',
   Project: 'domain/projects',
   Payment: 'domain/payments',

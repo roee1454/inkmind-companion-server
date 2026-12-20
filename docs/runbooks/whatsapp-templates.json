@@ -382,5 +382,41 @@
         }
       }
     ]
+  },
+  {
+    "name": "staff_answer_ready",
+    "language": "he",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "היי {{1}} ✨\nיש לי תשובה מהסטודיו לשאלה ששאלת. אפשר לכתוב לי כאן כל הודעה, ואשלח לך אותה 🖤",
+        "example": {
+          "body_text": [
+            [
+              "דנה"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "staff_answer_ready",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nI have the studio's answer to the question you asked. Reply here with any message and I'll send it to you 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana"
+            ]
+          ]
+        }
+      }
+    ]
   }
 ]

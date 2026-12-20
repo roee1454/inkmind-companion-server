@@ -10,6 +10,7 @@ import { MessagesService } from './messages/messages.service.js';
 import { VoiceNotesService } from './messages/voice-notes.service.js';
 import { SpeechToText } from '../../integrations/audio/groq-whisper.service.js';
 import { BotTurnScheduler } from './turns/registry.service.js';
+import { ParkedQuestionsService } from './parked-questions/parked-questions.service.js';
 
 const SHARED = [
   ConversationsService,
@@ -19,6 +20,7 @@ const SHARED = [
   BotQuestionService,
   BotTurnLogService,
   BotTurnScheduler,
+  ParkedQuestionsService,
 ];
 
 @Module({

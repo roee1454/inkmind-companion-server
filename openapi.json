@@ -5561,6 +5561,238 @@
         ]
       }
     },
+    "/v1/parked-questions": {
+      "get": {
+        "operationId": "ParkedQuestionsController_list",
+        "parameters": [
+          {
+            "name": "state",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "open",
+              "type": "string",
+              "enum": [
+                "open",
+                "all"
+              ]
+            }
+          },
+          {
+            "name": "conversationId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParkedQuestionsDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Parked questions, oldest first: the ones waiting for staff, or all with `state=all`",
+        "tags": [
+          "parked-questions"
+        ]
+      }
+    },
+    "/v1/parked-questions/{id}/answer": {
+      "post": {
+        "description": "The conversation stays with whoever has it (the bot keeps it) and a bot turn waiting to run is not dropped. 409 `parked_question_not_open` when it was already answered or closed, `whatsapp_window_closed` after the 24-hour window (send a template, then `resolve`), `conversation_blocked` for a blocked customer.",
+        "operationId": "ParkedQuestionsController_answer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerParkedQuestionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "An external service (WhatsApp, Google, ...) refused or failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send staff’s answer to the customer and mark the question answered",
+        "tags": [
+          "parked-questions"
+        ]
+      }
+    },
+    "/v1/parked-questions/{id}/resolve": {
+      "post": {
+        "operationId": "ParkedQuestionsController_resolve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveParkedQuestionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Close the question without sending: answered another way, or no answer is needed",
+        "tags": [
+          "parked-questions"
+        ]
+      }
+    },
     "/v1/projects/from-appointment/{appointmentId}": {
       "post": {
         "operationId": "ProjectsController_split",
@@ -8410,6 +8642,36 @@
         ],
         "additionalProperties": false
       },
+      "AnswerParkedQuestionDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "clientId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "saveAsFaq": {
+            "type": "object",
+            "properties": {
+              "question": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "question"
+            ]
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
       "AppointmentDto_Output": {
         "type": "object",
         "properties": {
@@ -9480,6 +9742,11 @@
           },
           "draftWaiting": {
             "type": "boolean"
+          },
+          "openParkedQuestions": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -9501,7 +9768,8 @@
           "pausedUntil",
           "botLevelOverride",
           "language",
-          "draftWaiting"
+          "draftWaiting",
+          "openParkedQuestions"
         ],
         "additionalProperties": false
       },
@@ -10558,6 +10826,19 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "parkUnknownQuestions": {
+            "type": "boolean"
+          },
+          "parkedQuestionReminderHours": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "parkedQuestionEscalateHours": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "depositConsultation": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -10614,6 +10895,10 @@
               "studioCancelled": {
                 "type": "string",
                 "minLength": 1
+              },
+              "staffHoldAck": {
+                "type": "string",
+                "minLength": 1
               }
             },
             "required": [
@@ -10625,7 +10910,8 @@
               "holdReminder",
               "holdExpired",
               "appointmentReminder",
-              "studioCancelled"
+              "studioCancelled",
+              "staffHoldAck"
             ],
             "additionalProperties": false
           }
@@ -10644,6 +10930,9 @@
           "waitlistExpiryDays",
           "staffIdleReminderHours",
           "proofReviewReminderHours",
+          "parkUnknownQuestions",
+          "parkedQuestionReminderHours",
+          "parkedQuestionEscalateHours",
           "depositConsultation",
           "depositSession",
           "depositTouchUp",
@@ -11455,6 +11744,10 @@
           "clientId": {
             "type": "string",
             "nullable": true
+          },
+          "answersParkedQuestion": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -11481,7 +11774,8 @@
           "mediaCategory",
           "whatsappMessageId",
           "appointmentId",
-          "clientId"
+          "clientId",
+          "answersParkedQuestion"
         ],
         "additionalProperties": false
       },
@@ -11642,6 +11936,10 @@
                 "clientId": {
                   "type": "string",
                   "nullable": true
+                },
+                "answersParkedQuestion": {
+                  "type": "string",
+                  "nullable": true
                 }
               },
               "required": [
@@ -11668,7 +11966,8 @@
                 "mediaCategory",
                 "whatsappMessageId",
                 "appointmentId",
-                "clientId"
+                "clientId",
+                "answersParkedQuestion"
               ],
               "additionalProperties": false
             }
@@ -11851,6 +12150,174 @@
           "id",
           "title",
           "stage"
+        ],
+        "additionalProperties": false
+      },
+      "ParkedQuestionsDto_Output": {
+        "type": "object",
+        "properties": {
+          "questions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "conversationId": {
+                  "type": "string"
+                },
+                "customerId": {
+                  "type": "string"
+                },
+                "customerName": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "topic": {
+                  "type": "string",
+                  "enum": [
+                    "parking",
+                    "what_to_bring",
+                    "location_access",
+                    "studio_policy",
+                    "aftercare",
+                    "artist",
+                    "other"
+                  ]
+                },
+                "question": {
+                  "type": "string"
+                },
+                "customerWords": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "messageId": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "reminded",
+                    "escalated",
+                    "answered",
+                    "resolved",
+                    "cancelled"
+                  ]
+                },
+                "askCount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "lastAskedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "request": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "consultation",
+                        "session",
+                        "touch_up",
+                        null
+                      ],
+                      "nullable": true
+                    },
+                    "artistName": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "state",
+                    "kind",
+                    "artistName"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                },
+                "windowExpiresAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                  "nullable": true
+                },
+                "language": {
+                  "type": "string",
+                  "enum": [
+                    "he",
+                    "en"
+                  ]
+                },
+                "answer": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "byName": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "at",
+                    "byName"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                }
+              },
+              "required": [
+                "id",
+                "conversationId",
+                "customerId",
+                "customerName",
+                "topic",
+                "question",
+                "customerWords",
+                "messageId",
+                "state",
+                "askCount",
+                "createdAt",
+                "lastAskedAt",
+                "request",
+                "windowExpiresAt",
+                "language",
+                "answer"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "questions"
         ],
         "additionalProperties": false
       },
@@ -12410,6 +12877,9 @@
               "conversation_blocked",
               "cost_month_in_future",
               "pause_in_past",
+              "parked_question_not_found",
+              "parked_question_not_open",
+              "parked_answer_message_invalid",
               "bot_settings_invalid",
               "bot_card_not_open",
               "bot_card_action_invalid",
@@ -13338,6 +13808,24 @@
           "token"
         ]
       },
+      "ResolveParkedQuestionDto": {
+        "type": "object",
+        "properties": {
+          "how": {
+            "type": "string",
+            "enum": [
+              "answered_in_chat",
+              "not_needed"
+            ]
+          },
+          "messageId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "how"
+        ]
+      },
       "ResumeBotDto": {
         "type": "object",
         "properties": {
@@ -13903,6 +14391,10 @@
               "clientId": {
                 "type": "string",
                 "nullable": true
+              },
+              "answersParkedQuestion": {
+                "type": "string",
+                "nullable": true
               }
             },
             "required": [
@@ -13929,7 +14421,8 @@
               "mediaCategory",
               "whatsappMessageId",
               "appointmentId",
-              "clientId"
+              "clientId",
+              "answersParkedQuestion"
             ],
             "additionalProperties": false
           }
@@ -14473,6 +14966,19 @@
             "minimum": 1,
             "maximum": 72
           },
+          "parkUnknownQuestions": {
+            "type": "boolean"
+          },
+          "parkedQuestionReminderHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 72
+          },
+          "parkedQuestionEscalateHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 168
+          },
           "depositConsultation": {
             "type": "integer",
             "minimum": 1,
@@ -14527,6 +15033,10 @@
                 "minLength": 1
               },
               "studioCancelled": {
+                "type": "string",
+                "minLength": 1
+              },
+              "staffHoldAck": {
                 "type": "string",
                 "minLength": 1
               }

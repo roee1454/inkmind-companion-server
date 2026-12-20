@@ -12,6 +12,21 @@ export function slotLabel(start: Date): string {
   return `יום ${HEBREW_DAYS[start.getDay()]} ${dayMonth(start)} ב־${hh}:${mm}`;
 }
 
+/** The open question of each kind, as a fact for the phraser when the bot asks it again. */
+export const OPEN_QUESTION: Record<BotQuestion['kind'], string> = {
+  choose_kind: 'פגישת ייעוץ או ישר לקעקוע',
+  choose_artist: 'אצל איזה מקעקע',
+  choose_slot: 'איזה מהמועדים מתאים',
+  choose_target: 'על איזה תור מדובר',
+  confirm_slot: 'האם לאשר את המועד',
+  confirm_cancel: 'האם לבטל את התור',
+  artist_return: 'האם מתאים לחכות עד שהמקעקע יחזור',
+  cancel_or_move: 'לבטל את התור או לקבוע מועד אחר',
+  next_session: 'האם לקבוע את הסשן הבא בפרויקט',
+  waitlist_offer: 'האם לקחת את המועד שהתפנה',
+  resume_request: 'האם להמשיך את הבקשה הקודמת',
+};
+
 export const KIND_OPTIONS: BotQuestion['options'] = [
   { label: 'פגישת ייעוץ', value: 'consultation' },
   { label: 'ישר לקעקוע', value: 'session' },

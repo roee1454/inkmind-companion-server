@@ -50,35 +50,40 @@ model Settings {
   logoKey             String?
 
   /// New studios get fixed bot hours (B-87); always_on stays a choice in the settings.
-  botScheduleMode      BotScheduleMode @default(custom_hours)
-  botActiveHours       Json            @default("[{\"day\":0,\"start\":\"09:00\",\"end\":\"21:00\"},{\"day\":1,\"start\":\"09:00\",\"end\":\"21:00\"},{\"day\":2,\"start\":\"09:00\",\"end\":\"21:00\"},{\"day\":3,\"start\":\"09:00\",\"end\":\"21:00\"},{\"day\":4,\"start\":\"09:00\",\"end\":\"21:00\"},{\"day\":5,\"start\":\"09:00\",\"end\":\"21:00\"},{\"day\":6,\"start\":\"09:00\",\"end\":\"21:00\"}]")
+  botScheduleMode BotScheduleMode @default(custom_hours)
+  botActiveHours  Json            @default("[{\"day\":0,\"start\":\"09:00\",\"end\":\"21:00\"},{\"day\":1,\"start\":\"09:00\",\"end\":\"21:00\"},{\"day\":2,\"start\":\"09:00\",\"end\":\"21:00\"},{\"day\":3,\"start\":\"09:00\",\"end\":\"21:00\"},{\"day\":4,\"start\":\"09:00\",\"end\":\"21:00\"},{\"day\":5,\"start\":\"09:00\",\"end\":\"21:00\"},{\"day\":6,\"start\":\"09:00\",\"end\":\"21:00\"}]")
 
-  botLevel                 BotLevel  @default(supervised)
+  botLevel                    BotLevel @default(supervised)
   /// Staff approve the slot a customer chose before it is held.
-  staffApprovalBeforeHold  Boolean   @default(true)
+  staffApprovalBeforeHold     Boolean  @default(true)
   /// How far ahead the bot may book.
-  bookingHorizonDays       Int       @default(90)
+  bookingHorizonDays          Int      @default(90)
   /// Real hours a held slot waits for the health form and the deposit; the clock stops while staff review.
-  holdHours                Int       @default(48)
+  holdHours                   Int      @default(48)
   /// Hours after the hold starts at which the customer is reminded.
-  holdReminderHours        Int[]     @default([12, 20])
+  holdReminderHours           Int[]    @default([12, 20])
   /// A booking request waiting for the customer: one nudge after this many quiet hours.
-  requestNudgeHours        Int       @default(24)
-  requestAbandonHours      Int       @default(72)
+  requestNudgeHours           Int      @default(24)
+  requestAbandonHours         Int      @default(72)
   /// Counted in bot hours.
-  waitlistOfferMinutes     Int       @default(120)
+  waitlistOfferMinutes        Int      @default(120)
   /// A waitlist entry without an appointment expires after this many days.
-  waitlistExpiryDays       Int       @default(30)
+  waitlistExpiryDays          Int      @default(30)
   /// Staff hold a conversation and have not written for this many bot hours: a push reminder.
-  staffIdleReminderHours   Int       @default(3)
+  staffIdleReminderHours      Int      @default(3)
   /// A proof of payment waits for staff this many bot hours before a reminder.
-  proofReviewReminderHours Int       @default(4)
+  proofReviewReminderHours    Int      @default(4)
+  /// BC-087: a question the bot cannot answer is parked for staff and the bot carries on; off, the conversation goes to staff.
+  parkUnknownQuestions        Boolean  @default(false)
+  /// A parked question nobody answered: staff are reminded after this many bot hours, and told again (escalated) after the second.
+  parkedQuestionReminderHours Int      @default(2)
+  parkedQuestionEscalateHours Int      @default(6)
   /// Deposit per appointment kind, in whole currency units; null means none.
-  depositConsultation      Int?
-  depositSession           Int?
-  depositTouchUp           Int?
+  depositConsultation         Int?
+  depositSession              Int?
+  depositTouchUp              Int?
   /// The fixed customer texts, edited by the studio; read and written through `botTextsSchema`.
-  botTexts                 Json      @default("{\"slotConfirmation\": \"רק מוודא: {kind} עם {artist}, יום {weekday} {date} בשעה {time}. מתאים לך?\", \"depositNotice\": \"אחרי אישור המועד יש מקדמה של {deposit}.\", \"healthFormRequest\": \"שריינתי לך את המועד. כדי לאשר אותו צריך למלא הצהרת בריאות קצרה: {link}\", \"paymentDetails\": \"המקדמה היא {deposit}. אפשר לשלם כך: {paymentInstructions}. אחרי התשלום אפשר לשלוח כאן צילום של האישור.\", \"bookingConfirmed\": \"התור נקבע: {kind} עם {artist}, יום {weekday} {date} בשעה {time}. נתראה!\", \"holdReminder\": \"תזכורת: המועד שלך ביום {weekday} {date} עדיין משוריין, והוא ישתחרר בעוד {hoursLeft} שעות אם מה שחסר לא יושלם.\", \"holdExpired\": \"המועד שהיה משוריין לך ביום {weekday} {date} שוחרר, כי מה שחסר לא הושלם בזמן. אם מתאים לך, אמצא לך מועד חדש.\", \"appointmentReminder\": \"תזכורת: נתראה ביום {weekday} {date} בשעה {time} עם {artist}.\", \"studioCancelled\": \"אני מצטער מאוד, הסטודיו נאלץ לבטל את התור שלך ביום {weekday} {date} בשעה {time} עם {artist}. אשמח לקבוע לך מועד אחר.\"}")
+  botTexts                    Json     @default("{\"slotConfirmation\": \"רק מוודא: {kind} עם {artist}, יום {weekday} {date} בשעה {time}. מתאים לך?\", \"depositNotice\": \"אחרי אישור המועד יש מקדמה של {deposit}.\", \"healthFormRequest\": \"שריינתי לך את המועד. כדי לאשר אותו צריך למלא הצהרת בריאות קצרה: {link}\", \"paymentDetails\": \"המקדמה היא {deposit}. אפשר לשלם כך: {paymentInstructions}. אחרי התשלום אפשר לשלוח כאן צילום של האישור.\", \"bookingConfirmed\": \"התור נקבע: {kind} עם {artist}, יום {weekday} {date} בשעה {time}. נתראה!\", \"holdReminder\": \"תזכורת: המועד שלך ביום {weekday} {date} עדיין משוריין, והוא ישתחרר בעוד {hoursLeft} שעות אם מה שחסר לא יושלם.\", \"holdExpired\": \"המועד שהיה משוריין לך ביום {weekday} {date} שוחרר, כי מה שחסר לא הושלם בזמן. אם מתאים לך, אמצא לך מועד חדש.\", \"appointmentReminder\": \"תזכורת: נתראה ביום {weekday} {date} בשעה {time} עם {artist}.\", \"studioCancelled\": \"אני מצטער מאוד, הסטודיו נאלץ לבטל את התור שלך ביום {weekday} {date} בשעה {time} עם {artist}. אשמח לקבוע לך מועד אחר.\", \"staffHoldAck\": \"קיבלתי 🖤 ההודעה שלך כבר אצל הצוות, ומישהו מהסטודיו יענה לך כאן בהקדם.\"}")
 
   paymentInstructions     String?
   depositRequired         Boolean             @default(false)

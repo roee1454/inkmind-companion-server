@@ -43,3 +43,45 @@ export function staffNoticesFor(steps: readonly EngineStep[]): { notice: StaffNo
     }
   return out;
 }
+
+/** What a parked question's notice reads (BC-087): who asked, what, and how long WhatsApp still lets staff answer. */
+export interface ParkedNoticeFacts {
+  customerName: string | null;
+  question: string;
+  askCount: number;
+  /** Hours since it was parked, for the reminder and the escalation. */
+  hoursWaiting: number;
+  window: Date | null;
+  now: Date;
+  timeZone: string;
+}
+
+/** Effects of the parked-question machine (and its creation) that tell the team. */
+export const PARKED_EFFECTS: readonly string[] = ['notify_parked', 'notify_asked_again', 'remind_parked', 'escalate_parked'];
+
+/** The notice of one parked-question effect, or null for an effect that tells no one. */
+export function parkedNotice(effect: string, f: ParkedNoticeFacts): StaffNotice | null {
+  const who = f.customerName || 'לקוח';
+  const window = windowNote(f);
+  const say = (title: string, message: string, type: StaffNotice['type']): StaffNotice => ({ title, message: [message, window].filter(Boolean).join(' '), type, link: 'conversation' });
+  switch (effect) {
+    case 'notify_parked':
+      return say('שאלה של לקוח מחכה לתשובה', `${who} שאל: "${f.question}". הבוט אמר שהצוות יחזור אליו, וממשיך בהזמנה.`, 'info');
+    case 'notify_asked_again':
+      return say('הלקוח שאל שוב', `${who} שאל שוב (${f.askCount} פעמים): "${f.question}".`, 'warning');
+    case 'remind_parked':
+      return say('תזכורת: שאלה מחכה לתשובה', `${who} מחכה כבר ${f.hoursWaiting} שעות לתשובה: "${f.question}".`, 'warning');
+    case 'escalate_parked':
+      return say('שאלה בלי תשובה כבר הרבה זמן', `${who} מחכה כבר ${f.hoursWaiting} שעות לתשובה, ואף אחד עוד לא ענה: "${f.question}".`, 'warning');
+    default:
+      return null;
+  }
+}
+
+/** WhatsApp's window closes within a day: after it only a template reaches the customer. */
+function windowNote(f: ParkedNoticeFacts): string | null {
+  if (!f.window) return null;
+  if (f.window <= f.now) return 'חלון 24 השעות של וואטסאפ כבר נסגר, אז אפשר לענות לו רק בתבנית מאושרת.';
+  const at = new Intl.DateTimeFormat('he-IL', { timeZone: f.timeZone, weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(f.window);
+  return `אפשר לענות לו בהודעה רגילה עד ${at}.`;
+}

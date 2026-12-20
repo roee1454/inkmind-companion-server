@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AppointmentsModule } from '../../domain/appointments/appointments.module.js';
 import { ConversationsModule } from '../../domain/conversations/conversations.module.js';
 import { CustomersModule } from '../../domain/customers/customers.module.js';
+import { FaqModule } from '../../domain/faq/faq.module.js';
 import { ProjectsModule } from '../../domain/projects/projects.module.js';
 import { SettingsModule } from '../../domain/settings/settings.module.js';
 import { WhatsAppModule } from '../../domain/whatsapp/whatsapp.module.js';
@@ -16,12 +17,16 @@ import { BotDraftService } from './conversation/draft.service.js';
 import { TemplateActionsService } from './templates/template-actions.service.js';
 import { VoiceNotesController } from './voice-notes/voice-notes.controller.js';
 import { StaffVoiceNotes } from './voice-notes/voice-notes.service.js';
+import { ParkedQuestionsController } from './parked-questions/parked-questions.controller.js';
+import { ParkedQuestionActions } from './parked-questions/parked-questions.service.js';
+import { ParkedQuestionSimulationTools } from './parked-questions/parked-questions.tools.js';
 
 @Module({
   imports: [
     AppointmentsModule,
     ConversationsModule,
     CustomersModule,
+    FaqModule,
     ProjectsModule,
     SettingsModule,
     WhatsAppModule,
@@ -31,6 +36,7 @@ import { StaffVoiceNotes } from './voice-notes/voice-notes.service.js';
     WhatsAppStaffController,
     BotDraftController,
     VoiceNotesController,
+    ParkedQuestionsController,
   ],
   providers: [
     ConversationActionsService,
@@ -38,6 +44,8 @@ import { StaffVoiceNotes } from './voice-notes/voice-notes.service.js';
     MediaCategoryService,
     TemplateActionsService,
     StaffVoiceNotes,
+    ParkedQuestionActions,
+    ParkedQuestionSimulationTools,
   ],
 })
 export class StaffActionsModule {}

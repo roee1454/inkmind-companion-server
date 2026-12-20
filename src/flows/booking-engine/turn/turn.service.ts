@@ -10,7 +10,7 @@ import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.
 import { isWaitlistNotice, SlotTakenMeanwhileError, TIMER_FACTS, TurnSupersededError, type EngineStep } from '../booking-engine.rules.js';
 import { BookingEngineService } from '../booking-engine.service.js';
 import { requestSummary } from '../interpret/context.rules.js';
-import { type ChatLine, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
+import { type ChatLine, lastSpeaker, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
 import { TurnReader } from '../interpret/reader.service.js';
 import { type SlotCheck, SlotService } from '../slots/slot.service.js';
 import { AvailabilityProbe } from '../slots/probe.service.js';
@@ -128,7 +128,7 @@ export class TurnService {
       ? await this.prisma.deposit.findUnique({ where: { appointmentId: depositOf }, select: { id: true, state: true, amount: true, appointmentId: true } })
       : null;
     // BC-084: after staff wrote, "כן" answers them, not the bot's stored question: the model reads it.
-    const staffSpokeLast = input.history?.at(-1)?.from === 'staff';
+    const staffSpokeLast = lastSpeaker(input.history) === 'staff';
     const [textless, quick] = [!input.text.trim(), staffSpokeLast ? null : quickAnswer(question, input.text)] as const;
     const formPending = focus?.entity === 'appointment' && (await this.prisma.healthForm.count({ where: { appointmentId: focus.id, state: 'sent' } })) > 0;
     const waitlist = await this.waitlists.activeFor(conversation.customerId);

@@ -1,9 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { conversationLink } from '../../../domain/notifications/notifications.rules.js';
 import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
+import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import type { EngineStep } from '../booking-engine.rules.js';
-import { staffNoticesFor } from './notify.rules.js';
+import { PARKED_EFFECTS, parkedNotice, staffNoticesFor } from './notify.rules.js';
 
 /** Tells the team, after a commit, what the machines now wait for from them (new cards, reminders, handoffs). */
 @Injectable()
@@ -13,9 +14,11 @@ export class StaffNotifier {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly settings: SettingsService,
   ) {}
 
   async afterCommit(steps: readonly EngineStep[]): Promise<void> {
+    for (const step of steps) if (step.entity === 'parked_questions') await this.parked(step);
     for (const { notice, step } of staffNoticesFor(steps)) {
       try {
         const conversationId = notice.link === 'cards' ? null : await this.conversationOf(step);
@@ -24,6 +27,32 @@ export class StaffNotifier {
       } catch (error) {
         // A notice never fails the move that caused it.
         this.logger.warn(`staff notice failed: ${String(error)}`);
+      }
+    }
+  }
+
+  /** BC-087: each parked question has its own notice, with its words; never deduplicated by effect. */
+  private async parked(step: EngineStep): Promise<void> {
+    for (const effect of step.effects.filter((e) => PARKED_EFFECTS.includes(e))) {
+      try {
+        const q = await this.prisma.parkedQuestion.findUnique({
+          where: { id: step.id },
+          select: { question: true, askCount: true, createdAt: true, conversationId: true, customer: { select: { name: true } }, conversation: { select: { whatsappWindowExpiresAt: true } } },
+        });
+        if (!q) return;
+        const now = new Date();
+        const notice = parkedNotice(effect, {
+          customerName: q.customer.name,
+          question: q.question,
+          askCount: q.askCount,
+          hoursWaiting: Math.max(1, Math.round((now.getTime() - q.createdAt.getTime()) / 3_600_000)),
+          window: q.conversation.whatsappWindowExpiresAt,
+          now,
+          timeZone: (await this.settings.get()).timezone,
+        });
+        if (notice) await this.notifications.create({ title: notice.title, message: notice.message, type: notice.type, link: conversationLink(q.conversationId) });
+      } catch (error) {
+        this.logger.warn(`parked question notice failed: ${String(error)}`);
       }
     }
   }
@@ -46,6 +75,8 @@ export class StaffNotifier {
         return byCustomer((await this.prisma.healthForm.findUnique({ where: { id: step.id }, select: { customerId: true } }))?.customerId);
       case 'waitlist':
         return byCustomer((await this.prisma.waitlistEntry.findUnique({ where: { id: step.id }, select: { customerId: true } }))?.customerId);
+      case 'parked_questions':
+        return (await this.prisma.parkedQuestion.findUnique({ where: { id: step.id }, select: { conversationId: true } }))?.conversationId ?? null;
     }
   }
 }

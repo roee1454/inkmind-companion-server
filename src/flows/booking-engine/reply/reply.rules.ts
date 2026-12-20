@@ -3,7 +3,7 @@ import type { BotTexts } from '../../../domain/settings/settings.rules.js';
 import type { EngineStep } from '../booking-engine.rules.js';
 import type { SlotCheck } from '../slots/slot.service.js';
 import type { TurnDecision } from '../turn/turn.rules.js';
-import { slotLabel } from '../turn/question.rules.js';
+import { OPEN_QUESTION, slotLabel } from '../turn/question.rules.js';
 import { fillText, KIND_LABEL, renderOptions, slotVars, yourWords } from './text.rules.js';
 
 // What the bot says after a turn (docs/bot-spec README): the machine decides what to say, the model only
@@ -19,6 +19,8 @@ export type SayWhat =
   | 'ask_kind'
   | 'ask_again'
   | 'answer_question'
+  /** BC-087: after an answer to a question asked mid-booking, back to the booking: its open question or what is missing. */
+  | 'resume_flow'
   /** BC-085: the calendar question asked before the slot stage, answered from the calendar. */
   | 'availability_answer'
   /** B-77: after an answer to someone with nothing open, a short offer to book. */
@@ -108,6 +110,8 @@ export interface ReplyInput {
   inviteBooking?: boolean;
   /** Facts a free answer may use: the customer's next appointment, the price policy, an estimate given. */
   answerFacts?: string[];
+  /** BC-087: after an answer to a question asked mid-booking, where the booking stands (its open question, what is missing). */
+  resumeFlow?: string[] | null;
   /**
    * B-35: a question asked beside the main thing ("כן מאשר. אפשר לבוא עם חבר?"), answered after it. The FAQ answer
    * of such a message goes with it.
@@ -126,6 +130,7 @@ export interface ReplyInput {
   texts: BotTexts;
   /** The request after the turn, for the slot confirmation and the facts of the `say` parts. */
   request: {
+    state?: string;
     /** B-28: who the request is for when it is not the customer. */
     participant?: string | null;
     kind: 'consultation' | 'session' | 'touch_up' | null;
@@ -188,20 +193,6 @@ function dayFullFacts(note: Extract<NonNullable<ReplyInput['slotNote']>, { kind:
   ];
 }
 
-const OPEN_QUESTION: Record<BotQuestion['kind'], string> = {
-  choose_kind: 'פגישת ייעוץ או ישר לקעקוע',
-  choose_artist: 'אצל איזה מקעקע',
-  choose_slot: 'איזה מהמועדים מתאים',
-  choose_target: 'על איזה תור מדובר',
-  confirm_slot: 'האם לאשר את המועד',
-  confirm_cancel: 'האם לבטל את התור',
-  artist_return: 'האם מתאים לחכות עד שהמקעקע יחזור',
-  cancel_or_move: 'לבטל את התור או לקבוע מועד אחר',
-  next_session: 'האם לקבוע את הסשן הבא בפרויקט',
-  waitlist_offer: 'האם לקחת את המועד שהתפנה',
-  resume_request: 'האם להמשיך את הבקשה הקודמת',
-};
-
 const PROBLEM_FACT: Record<string, string> = {
   past: 'המועד כבר עבר',
   same_day: 'אי אפשר לקבוע לאותו יום, רק ממחר והלאה',
@@ -242,7 +233,9 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     return parts;
   }
   if (d.do === 'handoff' || effects.has('tell_customer_staff_will_answer')) {
-    say('handed_to_staff', d.do === 'handoff' && d.reason === 'complaint' ? ['הלקוח לא מרוצה ממשהו שקרה'] : []);
+    // BC-088: a handoff tells the customer in the studio's fixed words; a complaint is answered with a person's words first.
+    if (d.do === 'handoff' && d.reason === 'complaint') say('handed_to_staff', ['הלקוח לא מרוצה ממשהו שקרה']);
+    else fixed(input.texts.staffHoldAck);
     return parts;
   }
   if (d.do === 'reply') {
@@ -252,7 +245,14 @@ export function planReply(input: ReplyInput): ReplyPart[] {
       if (!(input.questionAnswered ?? Boolean(input.faqAnswer)))
         say('answer_question', [...(input.customerQuestion ? [`השאלה: ${input.customerQuestion}`] : []), ...studio]);
       if (input.otherQuestion) say('answer_question', [`השאלה: ${input.otherQuestion}`, ...studio]);
+      if (input.resumeFlow) say('resume_flow', input.resumeFlow);
       if (input.inviteBooking && !input.question) say('invite_booking');
+    } else if (d.reply === 'sign_form_first') {
+      // Roee 2026-12-20: the question is answered (or passed to staff), and the missing health form asked for with it.
+      const studio = [...(input.studioHours ? [`שעות הסטודיו: ${input.studioHours}`] : []), ...(input.answerFacts ?? [])];
+      if (input.faqAnswer) fixed(input.faqAnswer, true);
+      if (input.customerQuestion && !(input.questionAnswered ?? Boolean(input.faqAnswer))) say('answer_question', [`השאלה: ${input.customerQuestion}`, ...studio]);
+      say('sign_form_first');
     } else if (d.reply === 'haggle') say('haggle', [...(input.customerQuestion ? [`מה הלקוח כתב: ${input.customerQuestion}`] : []), ...(input.answerFacts ?? [])]);
     else if (d.reply === 'unknown_artist') say('unknown_artist', input.askedArtist ? [`השם שהלקוח כתב: ${input.askedArtist}`] : []);
     else say(REPLY_SAY[d.reply], d.reply === 'waitlist_place' && input.waitlist?.place ? [`מקום ברשימה: ${input.waitlist.place}`] : []);
@@ -370,7 +370,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     if (effects.has('send_hold_reminder')) fixed(fillText(input.texts.holdReminder, { ...appointmentVars(a), hoursLeft: String(a.hoursLeft ?? '') }));
     if (a.formValidUntil && !a.formLink) say('form_still_valid', [`בתוקף עד ${a.formValidUntil.getDate()}.${a.formValidUntil.getMonth() + 1}.${a.formValidUntil.getFullYear()}`]);
     // B-92: a reminder gives the link in a short line; "I held the slot for you" is said once, when it is held.
-    if (a.formLink && (effects.has('send_hold_reminder') || (d.do === 'reply' && d.reply === 'form_by_other'))) fixed(`הקישור להצהרת הבריאות: ${a.formLink}`);
+    if (a.formLink && (effects.has('send_hold_reminder') || (d.do === 'reply' && (d.reply === 'form_by_other' || d.reply === 'sign_form_first')))) fixed(`הקישור להצהרת הבריאות: ${a.formLink}`);
     else if (a.formLink) {
       // B-28: each person fills their own form; the link of someone else's appointment says whose it is.
       if (a.participant) fixed(`הקישור הבא הוא להצהרת הבריאות של ${yourWords(a.participant)}. ממלאים אותה בפרטים של ${yourWords(a.participant)}.`);

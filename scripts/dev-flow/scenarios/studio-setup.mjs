@@ -103,11 +103,10 @@ export default defineScenario({
       await ok('DELETE', `/time-blocks/${b.id}`, {}, [200, 204]);
     },
 
-    'the dashboard checklist items can be dismissed': async ({ ok, assert }) => {
-      await ok('POST', '/onboarding/checklist/items/google_calendar/dismiss', { body: {} }, [200, 201, 204]);
-      assert.equal((await ok('GET', '/onboarding/checklist')).items.google_calendar.dismissed, true);
-      await ok('POST', '/onboarding/checklist/dismiss', { body: {} }, [200, 201, 204]);
-      assert.equal((await ok('GET', '/onboarding/checklist')).cardDismissed, true);
+    'a later setup step can be skipped; stage 1 steps cannot (BC-086)': async ({ ok, fails, assert }) => {
+      await ok('POST', '/onboarding/setup/steps/review_link/skip', { body: {} }, [200, 201, 204]);
+      assert.equal((await ok('GET', '/onboarding/setup')).steps.find((s) => s.id === 'review_link').dismissed, true);
+      await fails('POST', '/onboarding/setup/steps/google_calendar/skip', { body: {} }, 400);
     },
   },
 });

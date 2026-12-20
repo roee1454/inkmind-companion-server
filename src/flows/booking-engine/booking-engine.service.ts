@@ -32,6 +32,8 @@ import { PrismaService, type Tx } from '../../platform/prisma/prisma.service.js'
 import { ConversationControlService } from '../../domain/conversations/control/control.service.js';
 import type { ControlMachineEvent } from '../../domain/conversations/machine/machine.rules.js';
 import type { WaitlistMachineEvent } from '../../domain/waitlist/machine/machine.rules.js';
+import type { ParkedQuestionMachineEvent } from '../../domain/conversations/parked-questions/machine.rules.js';
+import { ParkedQuestionsService, type ParkInput } from '../../domain/conversations/parked-questions/parked-questions.service.js';
 import {
   appointmentFacts,
   DEFAULT_SLOT_MINUTES,
@@ -85,6 +87,7 @@ export class BookingEngineService {
     private readonly offers: WaitlistOffers,
     private readonly customerHealth: CustomerHealthService,
     private readonly bus: EventBus,
+    private readonly parked: ParkedQuestionsService,
   ) {}
 
   /**
@@ -139,6 +142,17 @@ export class BookingEngineService {
     return r;
   }
 
+  /**
+   * BC-087: a question the bot passed to staff while it carries on. A new one tells staff and starts its reminder;
+   * the same topic asked again tells them again, at most once an hour.
+   */
+  async parkQuestion(tx: Tx, steps: EngineStep[], input: ParkInput) {
+    const r = await this.parked.park(tx, input);
+    if (r.created) steps.push({ entity: 'parked_questions', id: r.id, event: 'created', from: 'open', to: 'open', effects: ['notify_parked'] });
+    else if (r.step) this.record(steps, 'parked_questions', r.id, 'asked_again', r.step);
+    return r;
+  }
+
   /** A fired timer, already checked as current: its event as the `timer` actor. */
   private async timer(tx: Tx, steps: EngineStep[], job: TimerJob): Promise<void> {
     // The event was set by `timersFor` for this entity; a wrong one is refused by the machine and logged.
@@ -158,6 +172,9 @@ export class BookingEngineService {
         return;
       case 'conversations':
         await this.conversationControl(tx, steps, job.id, job.event as ControlMachineEvent, 'timer');
+        return;
+      case 'parked_questions':
+        this.record(steps, 'parked_questions', job.id, job.event, await this.parked.move(tx, job.id, job.event as ParkedQuestionMachineEvent, 'timer'));
         return;
     }
   }

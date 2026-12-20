@@ -24,6 +24,11 @@ export const customerBotSettingsSchema = z.object({
   waitlistExpiryDays: z.number().int(),
   staffIdleReminderHours: z.number().int(),
   proofReviewReminderHours: z.number().int(),
+  /** BC-087: a question the bot cannot answer is passed to staff and the bot carries on with the booking; off, the conversation goes to staff. */
+  parkUnknownQuestions: z.boolean(),
+  /** An unanswered parked question: staff are reminded after this many bot hours, and told again after `parkedQuestionEscalateHours`. */
+  parkedQuestionReminderHours: z.number().int(),
+  parkedQuestionEscalateHours: z.number().int(),
   /** Deposit per appointment kind in shekels; null means none. */
   depositConsultation: z.number().int().nullable(),
   depositSession: z.number().int().nullable(),
@@ -48,6 +53,9 @@ export const updateCustomerBotSettingsSchema = z.object({
   waitlistExpiryDays: z.number().int().min(1).max(365).optional(),
   staffIdleReminderHours: hours(72).optional(),
   proofReviewReminderHours: hours(72).optional(),
+  parkUnknownQuestions: z.boolean().optional(),
+  parkedQuestionReminderHours: hours(72).optional(),
+  parkedQuestionEscalateHours: hours(7 * 24).optional(),
   depositConsultation: deposit.optional(),
   depositSession: deposit.optional(),
   depositTouchUp: deposit.optional(),

@@ -16,6 +16,10 @@ _Avoid_: Agent, AI agent
 The machinery the bot and the assistant both run on: model access, prompts, history and tool plumbing.
 _Avoid_: Agent
 
+**Parked question** (שאלה ממתינה):
+A customer's question the bot had no answer for, passed to staff while the bot keeps the conversation and goes on with the booking. Staff answer it from the app without taking the conversation; it never expires (BC-087).
+_Avoid_: Ticket, task, open query
+
 ## People
 
 **Lead**:

@@ -9,6 +9,7 @@ import { EventBus } from '../../../platform/events/event-bus.service.js';
 import { EngineEscalations } from './escalation.service.js';
 import { EngineTurnRunner } from './runner.service.js';
 import { TimerScheduler } from '../timers/scheduler.service.js';
+import { StaffHoldAck } from './hold-ack.service.js';
 
 /** The customer has stopped writing for this long: their messages are read as one (X3). */
 export const ENGINE_DEBOUNCE_MS = 10_000;
@@ -46,6 +47,7 @@ export class EngineTurnTrigger implements OnModuleInit, OnApplicationBootstrap, 
     private readonly config: ConfigService<Env, true>,
     private readonly timers: TimerScheduler,
     private readonly escalations: EngineEscalations,
+    private readonly holdAck: StaffHoldAck,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -85,7 +87,13 @@ export class EngineTurnTrigger implements OnModuleInit, OnApplicationBootstrap, 
   private async onMessage(message: { conversationId: string; wamid: string; botShouldAnswer: boolean }): Promise<void> {
     const { conversationId } = message;
     // B-87: with staff holding the conversation, a new customer message starts the staff reminder again.
-    if (!message.botShouldAnswer) return this.timers.remindStaff(conversationId).catch((error: unknown) => this.logger.warn(`staff reminder not set: ${String(error)}`));
+    if (!message.botShouldAnswer) {
+      // BC-088: the customer hears that staff have the message, under the lock so two quick messages send it once.
+      await conversationLock
+        .runExclusive(conversationId, () => this.holdAck.customerWrote(conversationId), TURN_TIMEOUT_MS)
+        .catch((error: unknown) => this.logger.warn(`staff hold ack not sent: ${String(error)}`));
+      return this.timers.remindStaff(conversationId).catch((error: unknown) => this.logger.warn(`staff reminder not set: ${String(error)}`));
+    }
     this.lastWamid.set(conversationId, message.wamid);
     this.scheduler.schedule(conversationId, ENGINE_DEBOUNCE_MS, () => void this.runNow(conversationId));
     await this.setPhase(conversationId, 'cooldown');

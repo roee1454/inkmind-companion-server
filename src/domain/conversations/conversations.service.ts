@@ -15,6 +15,7 @@ import {
 import { ObjectStorage } from '../../platform/storage/object-storage.js';
 import { nameOfKey } from '../../platform/storage/media-file.rules.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { ParkedQuestionsService } from './parked-questions/parked-questions.service.js';
 import type {
   ConversationDto,
   MessageDto,
@@ -35,6 +36,7 @@ export class ConversationsService {
     private readonly events: EventsService,
     private readonly control: ConversationControlService,
     private readonly bus: EventBus,
+    private readonly parked: ParkedQuestionsService,
   ) {}
 
   /** Deletes the conversation with its messages (the database cascades them), inside the caller's transaction. */
@@ -315,6 +317,7 @@ export class ConversationsService {
         })
       ).map((d) => d.conversationId),
     );
+    const parked = await this.parked.openCounts(ids);
     return rows.map((c) => ({
       id: c.id,
       customerId: c.customerId,
@@ -335,6 +338,7 @@ export class ConversationsService {
       botLevelOverride: c.botLevelOverride,
       language: c.language,
       draftWaiting: drafts.has(c.id),
+      openParkedQuestions: parked.get(c.id) ?? 0,
     }));
   }
 
@@ -369,7 +373,7 @@ export class ConversationsService {
       where: { conversationId, ...older },
       orderBy: [{ timestamp: 'desc' }, { id: 'desc' }],
       take: query.limit + 1,
-      include: { senderStaff: { select: { name: true } } },
+      include: { senderStaff: { select: { name: true } }, answered: { select: { id: true } } },
     });
     const page = rows.slice(0, query.limit).reverse();
     return {
@@ -402,8 +406,15 @@ export class ConversationsService {
   }
 
   async toMessageDto(
-    m: Message & { senderStaff?: { name: string } | null },
+    m: Message & { senderStaff?: { name: string } | null; answered?: { id: string } | null },
   ): Promise<MessageDto> {
+    // Only a staff message can answer a parked question (BC-087).
+    const answered =
+      m.answered !== undefined
+        ? (m.answered?.id ?? null)
+        : m.senderType === 'staff'
+          ? ((await this.prisma.parkedQuestion.findUnique({ where: { answerMessageId: m.id }, select: { id: true } }))?.id ?? null)
+          : null;
     const staffName =
       m.senderStaff !== undefined
         ? (m.senderStaff?.name ?? null)
@@ -448,6 +459,7 @@ export class ConversationsService {
       whatsappMessageId: m.whatsappMessageId,
       appointmentId: m.appointmentId,
       clientId: m.clientId,
+      answersParkedQuestion: answered,
     };
   }
 }

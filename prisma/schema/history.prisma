@@ -9,6 +9,7 @@ enum StateEntity {
   health_forms
   deposits
   waitlist
+  parked_questions
 }
 
 enum TransitionOutcome {

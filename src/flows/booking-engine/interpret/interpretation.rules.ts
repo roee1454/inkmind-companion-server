@@ -119,6 +119,13 @@ export const NOT_UNDERSTOOD: Interpretation = {
 export interface ChatLine {
   from: 'customer' | 'bot' | 'staff';
   text: string;
+  /** BC-087: staff's answer to a question the bot parked: said beside the booking, not staff taking over. */
+  aside?: boolean;
+}
+
+/** Who spoke last, not counting staff's answers to parked questions (BC-087): the line the customer answers. */
+export function lastSpeaker(lines: readonly ChatLine[] | undefined): ChatLine['from'] | null {
+  return lines?.findLast((l) => !l.aside)?.from ?? null;
 }
 
 /** Everything the interpreter reads besides the message (prompts/interpreter.md, "What you get"). */

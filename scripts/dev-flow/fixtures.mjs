@@ -58,6 +58,7 @@ export const reading = (fields) => ({
   size: null,
   bigPiece: false,
   slotText: null,
+  availability: null,
   question: null,
   faq: null,
   otherFaqs: [],
@@ -70,7 +71,7 @@ export const reading = (fields) => ({
 /** One engine turn for the fake model: the interpreter's reading, then the phraser's JSON. */
 export const engineTurn = (fields, message) => [
   { text: JSON.stringify(reading(fields)) },
-  { text: JSON.stringify({ message, needsStaff: false, staffQuestion: null }) },
+  { text: JSON.stringify({ message, parked: null }) },
 ];
 
 export const inDays = (n, hour = 9) => {
