@@ -82,7 +82,12 @@ describe('Bot after staff wrote (BC-084, e2e)', () => {
 
   it('keeps the day staff named and the hour the customer answered, with the details said meanwhile', async () => {
     const c = await customer(t, 'רואי');
-    await c.says('רוצה קעקוע', { intent: 'book', kind: 'session' });
+    // The artist is named up front, so the request goes to the estimate once the details are in (BC-083).
+    await c.says('רוצה קעקוע אצל רואי', {
+      intent: 'book',
+      kind: 'session',
+      artist: 'רואי',
+    });
     expect((await c.request())!.state).toBe('collecting_details');
     await staffWrites(
       c.conversation.id,

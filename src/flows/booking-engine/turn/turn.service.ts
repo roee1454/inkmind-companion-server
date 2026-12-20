@@ -326,7 +326,8 @@ export class TurnService {
       case 'request_event':
         if (d.event === 'kind_chosen') await this.kindChosen(tx, steps, d.id, d.data, ctx);
         else if (d.event === 'other_artist_requested') await this.otherArtist(tx, steps, d.id, d.data, ctx);
-        else await this.requestEvent(tx, steps, d.id, d.event, d.data, ctx, slot);
+        else if ((await this.requestEvent(tx, steps, d.id, d.event, d.data, ctx, slot)).ok && ['details_given', 'consultation_accepted'].includes(d.event))
+          await this.takeKnownArtist(tx, steps, d.id, ctx);
         if (d.event === 'slot_change_requested' && slot) await this.proposeSlot(tx, steps, d.id, slot, ctx, d.agreed);
         return null;
       case 'check_slot':
@@ -364,9 +365,8 @@ export class TurnService {
     }
     const details = bookingRequestDetailsSchema.parse(from.details ?? {});
     const request = await this.engine.startRequest(tx, steps, { customerId: ctx.customerId, conversationId: ctx.conversationId, details });
-    if (kind) await this.requestEvent(tx, steps, request.id, 'kind_chosen', { kind }, ctx);
     // B-78: "any artist" comes back too.
-    if (from.staffId || from.anyArtist) await this.requestEvent(tx, steps, request.id, 'artist_chosen', from.staffId ? { artistId: from.staffId } : { anyArtist: true }, ctx);
+    if (kind) await this.kindChosen(tx, steps, request.id, { kind, ...(from.staffId ? { artistId: from.staffId } : from.anyArtist ? { anyArtist: true } : {}) }, ctx);
     return request.id;
   }
 
@@ -398,27 +398,23 @@ export class TurnService {
     return request.id;
   }
 
-  /** The kind, then an artist the customer already named (R12 is not asked again). */
+  /** BC-083: the kind, and an artist named with it or before it is kept; it is taken once the artist list is due (R12 is not asked again). */
   private async kindChosen(tx: Tx, steps: EngineStep[], id: string, data: RequestData, ctx: Ctx) {
-    const { artistId: named, anyArtist: anyNamed, ...rest } = data;
-    // B-10: an artist the request already has (named before the kind) is not asked for again.
-    const had = await tx.bookingRequest.findUniqueOrThrow({ where: { id }, select: { staffId: true, anyArtist: true } });
-    const artistId = named ?? had.staffId ?? undefined;
-    const anyArtist = anyNamed ?? (had.anyArtist || undefined);
-    const r = await this.requestEvent(tx, steps, id, 'kind_chosen', rest, ctx);
-    if (r.ok && (artistId || anyArtist)) {
-      const state = (await tx.bookingRequest.findUniqueOrThrow({ where: { id }, select: { state: true } })).state;
-      if (state === 'choosing_artist') await this.requestEvent(tx, steps, id, 'artist_chosen', artistId ? { artistId } : { anyArtist: true }, ctx);
-    }
+    if ((await this.requestEvent(tx, steps, id, 'kind_chosen', data, ctx)).ok) await this.takeKnownArtist(tx, steps, id, ctx);
+  }
+
+  /** The request is at the artist list with an artist already named or kept: the list is not asked, the artist is taken. */
+  private async takeKnownArtist(tx: Tx, steps: EngineStep[], id: string, ctx: Ctx, named?: { artistId?: string; anyArtist?: boolean }) {
+    const row = await tx.bookingRequest.findUniqueOrThrow({ where: { id }, select: { state: true, staffId: true, anyArtist: true } });
+    const artist = named?.artistId ? { artistId: named.artistId } : named?.anyArtist ? { anyArtist: true } : named ? null : row.staffId ? { artistId: row.staffId } : row.anyArtist ? { anyArtist: true } : null;
+    if (row.state === 'choosing_artist' && artist) await this.requestEvent(tx, steps, id, 'artist_chosen', artist, ctx);
   }
 
   /** B-26: "רוצה דווקא אצל מאיה" mid-way: the artist changes and the named one is taken in the same turn. */
   private async otherArtist(tx: Tx, steps: EngineStep[], id: string, data: RequestData, ctx: Ctx) {
     const { artistId, anyArtist, ...rest } = data;
     const r = await this.requestEvent(tx, steps, id, 'other_artist_requested', rest, ctx);
-    if (!r.ok || !(artistId || anyArtist)) return;
-    const state = (await tx.bookingRequest.findUniqueOrThrow({ where: { id }, select: { state: true } })).state;
-    if (state === 'choosing_artist') await this.requestEvent(tx, steps, id, 'artist_chosen', artistId ? { artistId } : { anyArtist: true }, ctx);
+    if (r.ok) await this.takeKnownArtist(tx, steps, id, ctx, { artistId, anyArtist });
   }
 
   /** BC-084: `agreed`, a yes to the time staff offered, takes a free slot at once: no "just checking", no second approval. */

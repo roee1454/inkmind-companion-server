@@ -133,8 +133,13 @@ export const bookingRequestMachine = defineMachine<
   final: ['approved', 'cancelled', 'abandoned'],
   on: {
     choosing_kind: {
+      // BC-083 (Roee, 2026-12-20): a tattoo asks for its details before the artists are shown. A consultation, a big piece
+      // and details already given go straight to the artist list.
       // R12 (Roee, 2026-12-14): with one artist too, the customer sees the work and says whether it suits.
-      kind_chosen: [{ to: 'choosing_artist', actors: customer, effects: ['list_artists'] }],
+      kind_chosen: [
+        { to: 'choosing_artist', guard: (f) => f.kind !== 'session' || f.bigPiece || f.detailsComplete, actors: customer, effects: ['list_artists'] },
+        { to: 'collecting_details', actors: customer, effects: ['ask_missing_details'] },
+      ],
       cancelled: [cancel],
       ...quietIn('choosing_kind'),
     },
@@ -145,13 +150,15 @@ export const bookingRequestMachine = defineMachine<
       ...quietIn('choosing_artist'),
     },
     collecting_details: {
+      // The artist comes after the details: complete details, or a big piece (a consultation), lead to the artist list.
       details_given: [
-        { to: 'choosing_slot', guard: (f) => f.bigPiece, actors: customer, effects: ['switch_to_consultation', 'ask_slot'] },
-        { to: 'awaiting_estimate', guard: (f) => f.detailsComplete, actors: customer, effects: ['open_estimate_card', 'tell_sent_to_artist'] },
+        { to: 'choosing_artist', guard: (f) => f.bigPiece, actors: customer, effects: ['switch_to_consultation', 'list_artists'] },
+        { to: 'choosing_artist', guard: (f) => f.detailsComplete, actors: customer, effects: ['list_artists'] },
         { to: 'collecting_details', guard: (f) => f.vagueAfterFollowUp, actors: customer, effects: ['suggest_consultation'] },
         { to: 'collecting_details', actors: customer, effects: ['ask_missing_details'] },
       ],
-      consultation_accepted: [toConsultation],
+      // No artist was chosen yet: the consultation goes on to the artist list (a known artist is taken right after).
+      consultation_accepted: [{ to: 'choosing_artist', actors: customer, effects: ['list_artists'] }],
       other_artist_requested: [otherArtist],
       cancelled: [cancel],
       ...quietIn('collecting_details'),

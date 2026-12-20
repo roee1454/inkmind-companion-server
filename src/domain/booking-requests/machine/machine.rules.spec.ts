@@ -18,9 +18,15 @@ describe('bookingRequestMachine', () => {
     expect(unreachableStates(bookingRequestMachine)).toEqual([]);
   });
 
-  it('both branches pick the artist first; a tattoo then collects details, a consultation picks a slot', () => {
-    expect(transition(bookingRequestMachine, 'choosing_kind', 'kind_chosen', facts(), 'customer')).toMatchObject({ to: 'choosing_artist' });
-    expect(transition(bookingRequestMachine, 'choosing_artist', 'artist_chosen', facts(), 'customer')).toMatchObject({ to: 'collecting_details' });
+  it('BC-083: a tattoo collects its details before the artist; a consultation picks the artist first, then a slot', () => {
+    expect(transition(bookingRequestMachine, 'choosing_kind', 'kind_chosen', facts(), 'customer')).toMatchObject({
+      to: 'collecting_details',
+      effects: ['ask_missing_details'],
+    });
+    expect(transition(bookingRequestMachine, 'choosing_kind', 'kind_chosen', facts({ detailsComplete: true }), 'customer')).toMatchObject({ to: 'choosing_artist' });
+    expect(transition(bookingRequestMachine, 'choosing_kind', 'kind_chosen', facts({ bigPiece: true }), 'customer')).toMatchObject({ to: 'choosing_artist' });
+    expect(transition(bookingRequestMachine, 'choosing_artist', 'artist_chosen', facts({ detailsComplete: true }), 'customer')).toMatchObject({ to: 'awaiting_estimate' });
+    expect(transition(bookingRequestMachine, 'collecting_details', 'consultation_accepted', facts({ kind: 'consultation' }), 'customer')).toMatchObject({ to: 'choosing_artist' });
     expect(transition(bookingRequestMachine, 'choosing_artist', 'artist_chosen', facts({ kind: 'consultation' }), 'customer')).toMatchObject({
       to: 'choosing_slot',
     });
@@ -38,18 +44,19 @@ describe('bookingRequestMachine', () => {
       to: 'choosing_artist',
       effects: ['ask_artist_return_ok'],
     });
-    expect(transition(bookingRequestMachine, 'choosing_artist', 'artist_return_accepted', facts(), 'customer')).toMatchObject({
-      to: 'collecting_details',
+    expect(transition(bookingRequestMachine, 'choosing_artist', 'artist_return_accepted', facts({ detailsComplete: true }), 'customer')).toMatchObject({
+      to: 'awaiting_estimate',
     });
   });
 
   it('a big piece goes to the consultation branch, complete details go to the artist', () => {
     expect(transition(bookingRequestMachine, 'collecting_details', 'details_given', facts({ bigPiece: true, detailsComplete: true }), 'customer')).toMatchObject({
-      to: 'choosing_slot',
-      effects: ['switch_to_consultation', 'ask_slot'],
+      to: 'choosing_artist',
+      effects: ['switch_to_consultation', 'list_artists'],
     });
     expect(transition(bookingRequestMachine, 'collecting_details', 'details_given', facts({ detailsComplete: true }), 'customer')).toMatchObject({
-      to: 'awaiting_estimate',
+      to: 'choosing_artist',
+      effects: ['list_artists'],
     });
     expect(transition(bookingRequestMachine, 'collecting_details', 'details_given', facts({ vagueAfterFollowUp: true }), 'customer')).toMatchObject({
       to: 'collecting_details',
