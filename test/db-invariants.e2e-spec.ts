@@ -185,6 +185,31 @@ describe('Database invariants (e2e)', () => {
     await expect(t.prisma.bookingRequest.create({ data: { customerId: c.id, participant: null } })).rejects.toThrow();
   });
 
+  it('BC-087: one open parked question per topic in a conversation; an answered one has its answer; reminder before escalation', async () => {
+    const c = await customer();
+    const conversation = await t.prisma.conversation.create({ data: { customerId: c.id } });
+    const now = new Date();
+    const park = (topicKey: string) =>
+      t.prisma.parkedQuestion.create({ data: { conversationId: conversation.id, customerId: c.id, topic: 'parking', topicKey, question: 'חניה?', lastAskedAt: now, lastNoticeAt: now } });
+    const first = await park('parking');
+    await expect(park('parking')).rejects.toThrow();
+    await park('other:כלב');
+    const set = (data: object) => t.prisma.parkedQuestion.update({ where: { id: first.id }, data });
+    // NULL answer, NULL time: refused.
+    await expect(set({ state: 'answered' })).rejects.toThrow();
+    await expect(set({ state: 'answered', answeredAt: now })).rejects.toThrow();
+    await expect(set({ state: 'answered', answerText: 'יש' })).rejects.toThrow();
+    await expect(set({ askCount: 0 })).rejects.toThrow();
+    await set({ state: 'answered', answeredAt: now, answerText: 'יש חניון' });
+    // Answered, the topic is free for a new question.
+    await park('parking');
+    const row = await t.prisma.settings.create({ data: SETTINGS_DEFAULTS });
+    const hours = (data: object) => t.prisma.settings.update({ where: { id: row.id }, data });
+    await expect(hours({ parkedQuestionReminderHours: 6, parkedQuestionEscalateHours: 6 })).rejects.toThrow();
+    await expect(hours({ parkedQuestionReminderHours: 0 })).rejects.toThrow();
+    await hours({ parkedQuestionReminderHours: 1, parkedQuestionEscalateHours: 3 });
+  });
+
   it('a deposit has an amount above zero and never negative rejections', async () => {
     const c = await customer();
     const projectId = await projectOf(c.id);

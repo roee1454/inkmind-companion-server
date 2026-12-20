@@ -57,8 +57,9 @@ model Staff {
   verifiedPayments      Payment[]
   preferredWaitlist     WaitlistEntry[]
   bookingRequests       BookingRequest[]
-  timeBlocks            TimeBlock[]       @relation("StaffTimeBlocks")
-  createdTimeBlocks     TimeBlock[]       @relation("TimeBlockCreator")
+  answeredQuestions     ParkedQuestion[]
+  timeBlocks            TimeBlock[]         @relation("StaffTimeBlocks")
+  createdTimeBlocks     TimeBlock[]         @relation("TimeBlockCreator")
   deletionLogs          DeletionLog[]
 
   @@map("staff")
@@ -161,12 +162,12 @@ model PasskeyCredential {
 /// The one-time challenge of a passkey ceremony. Deleted when spent; `staffId` is set for a registration (the signed-in
 /// member) and empty for a sign-in (nobody is known yet).
 model PasskeyChallenge {
-  id        String                    @id @default(cuid(2))
+  id        String                  @id @default(cuid(2))
   challenge String
   purpose   PasskeyChallengePurpose
   staffId   String?
-  expiresAt DateTime                  @db.Timestamptz
-  createdAt DateTime                  @default(now()) @db.Timestamptz
+  expiresAt DateTime                @db.Timestamptz
+  createdAt DateTime                @default(now()) @db.Timestamptz
 
   @@index([expiresAt])
   @@map("passkey_challenges")

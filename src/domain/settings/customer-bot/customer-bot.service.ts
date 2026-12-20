@@ -24,6 +24,9 @@ export class CustomerBotSettingsService {
     const hold = dto.holdHours ?? current.holdHours;
     if ((dto.holdReminderHours ?? current.holdReminderHours).some((h) => h >= hold))
       throw domainError('bot_settings_invalid', 'תזכורות השריון צריכות לצאת לפני שהשריון פג.');
+    const remind = dto.parkedQuestionReminderHours ?? current.parkedQuestionReminderHours;
+    if (remind >= (dto.parkedQuestionEscalateHours ?? current.parkedQuestionEscalateHours))
+      throw domainError('bot_settings_invalid', 'התזכורת על שאלה שמחכה צריכה לצאת לפני ההסלמה.');
     const { botTexts, holdReminderHours, ...rest } = dto;
     const row = await this.settings.update({
       ...rest,
@@ -48,6 +51,9 @@ const toDto = (row: Settings): CustomerBotSettings => ({
   waitlistExpiryDays: row.waitlistExpiryDays,
   staffIdleReminderHours: row.staffIdleReminderHours,
   proofReviewReminderHours: row.proofReviewReminderHours,
+  parkUnknownQuestions: row.parkUnknownQuestions,
+  parkedQuestionReminderHours: row.parkedQuestionReminderHours,
+  parkedQuestionEscalateHours: row.parkedQuestionEscalateHours,
   depositConsultation: row.depositConsultation,
   depositSession: row.depositSession,
   depositTouchUp: row.depositTouchUp,

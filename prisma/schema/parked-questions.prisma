@@ -1,0 +1,80 @@
+// A customer question the bot could not answer, parked for staff while the bot carries on with the booking (BC-087).
+
+/// What a parked question is about. `topicKey` dedupes by it (`other` adds the question's normalised words).
+/// Price is never parked (Roee, 2026-12-20): the bot always says the artist gives an estimate.
+enum ParkedQuestionTopic {
+  parking
+  what_to_bring
+  /// The address, the entrance, accessibility, a friend coming along.
+  location_access
+  /// A rule of the studio that is not in the settings or the FAQ.
+  studio_policy
+  aftercare
+  /// The artist's style or experience: can he do X.
+  artist
+  other
+}
+
+/// No expiry (Roee, 2026-12-20): every question needs an answer. `answered`, `resolved` and `cancelled` are final.
+enum ParkedQuestionState {
+  open
+  reminded
+  escalated
+  answered
+  resolved
+  cancelled
+}
+
+/// How a parked question ended without the answer route: staff answered it another way, or it was not needed.
+enum ParkedQuestionResolution {
+  answered_in_chat
+  not_needed
+  draft_discarded
+}
+
+model ParkedQuestion {
+  id               String                    @id @default(cuid(2))
+  conversationId   String
+  customerId       String
+  /// The request the conversation was about when it was asked: context for staff, never moved by this row.
+  bookingRequestId String?
+  /// The turn whose reply promised the answer; a discarded draft of it cancels the question.
+  botTurnId        String?
+  /// The customer's message that asked it.
+  messageId        String?
+  topic            ParkedQuestionTopic
+  /// Dedupe key: the topic, or `other:<normalised words>`.
+  topicKey         String
+  /// The question in a few Hebrew words (the phraser's), as staff read it.
+  question         String
+  /// The customer's own words, up to 300 characters.
+  customerWords    String?
+  state            ParkedQuestionState       @default(open)
+  version          Int                       @default(0)
+  /// How many times the customer asked it while it was open.
+  askCount         Int                       @default(1)
+  lastAskedAt      DateTime                  @db.Timestamptz
+  /// When staff were last told the customer asked again (at most once an hour).
+  lastNoticeAt     DateTime                  @db.Timestamptz
+  answerText       String?
+  /// The staff message that answered it (sent through the answer route, or named when it was resolved).
+  answerMessageId  String?                   @unique
+  answeredById     String?
+  answeredAt       DateTime?                 @db.Timestamptz
+  resolution       ParkedQuestionResolution?
+  createdAt        DateTime                  @default(now()) @db.Timestamptz
+  updatedAt        DateTime                  @updatedAt @db.Timestamptz
+
+  conversation   Conversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  customer       Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  bookingRequest BookingRequest? @relation(fields: [bookingRequestId], references: [id], onDelete: SetNull)
+  botTurn        BotTurn?        @relation(fields: [botTurnId], references: [id], onDelete: SetNull)
+  message        Message?        @relation("ParkedQuestionAsked", fields: [messageId], references: [id], onDelete: SetNull)
+  answerMessage  Message?        @relation("ParkedQuestionAnswer", fields: [answerMessageId], references: [id], onDelete: SetNull)
+  answeredBy     Staff?          @relation(fields: [answeredById], references: [id], onDelete: SetNull)
+
+  @@index([state, createdAt])
+  @@index([conversationId, state])
+  @@index([botTurnId])
+  @@map("parked_questions")
+}

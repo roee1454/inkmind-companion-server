@@ -37,6 +37,9 @@ export const ERRORS = {
   },
   cost_month_in_future: { status: 400, message: 'החודש הזה עוד לא התחיל.' },
   pause_in_past: { status: 400, message: 'זמן סיום ההשהיה צריך להיות בעתיד.' },
+  parked_question_not_found: { status: 404, message: 'השאלה לא נמצאה.' },
+  parked_question_not_open: { status: 409, message: 'כבר ענו על השאלה הזו.' },
+  parked_answer_message_invalid: { status: 400, message: 'ההודעה שנבחרה אינה הודעת צוות בשיחה הזו.' },
   bot_settings_invalid: { status: 400, message: 'הגדרות הבוט אינן תקינות.' },
   bot_card_not_open: { status: 409, message: 'הכרטיס כבר טופל.' },
   bot_card_action_invalid: {

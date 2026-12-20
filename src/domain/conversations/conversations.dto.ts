@@ -39,6 +39,8 @@ export const conversationSchema = z.object({
   language: z.enum(['he', 'en']),
   /** B-88: a reply the bot wrote waits for staff to send, edit or discard (`/conversations/{id}/bot-draft`). */
   draftWaiting: z.boolean(),
+  /** BC-087: questions the bot passed to staff that still wait for an answer (`/parked-questions`). */
+  openParkedQuestions: z.number().int(),
 });
 
 export const messageSchema = z.object({
@@ -78,6 +80,8 @@ export const messageSchema = z.object({
   appointmentId: z.string().nullable(),
   /** The id the app gave its send (BC-068), so it can swap its own copy for this one; null for everything else. */
   clientId: z.string().nullable(),
+  /** BC-087: the parked question this staff message answered; null for every other message. */
+  answersParkedQuestion: z.string().nullable(),
 });
 
 export const messagesPageSchema = z.object({

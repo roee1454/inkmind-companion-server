@@ -7,8 +7,8 @@ import type { LiveChange } from './protocol.rules.js';
 /**
  * Turns change-log rows into what the stream sends. The chat entities go whole, as their REST routes give
  * them, so a new message or an inbox row needs no request; the rest go as ids, and the app loads them.
- * A message or a bot turn changes its conversation's inbox row too (unread count, preview, waiting draft),
- * so that row is sent with it.
+ * A message, a bot turn or a parked question changes its conversation's inbox row too (unread count, preview,
+ * waiting draft, open questions), so that row is sent with it.
  */
 @Injectable()
 export class EntityLoader {
@@ -25,10 +25,15 @@ export class EntityLoader {
 
     const messages = await this.prisma.message.findMany({
       where: { id: { in: ids('message', 'upsert') } },
-      include: { senderStaff: { select: { name: true } } },
+      include: { senderStaff: { select: { name: true } }, answered: { select: { id: true } } },
     });
     const turns = await this.prisma.botTurn.findMany({
       where: { id: { in: ids('bot_turn', 'upsert') } },
+      select: { conversationId: true },
+    });
+    // BC-087: a parked question changes its conversation's inbox row (the count of open questions).
+    const parked = await this.prisma.parkedQuestion.findMany({
+      where: { id: { in: ids('parked_question', 'upsert') } },
       select: { conversationId: true },
     });
     const conversationIds = [
@@ -36,6 +41,7 @@ export class EntityLoader {
         ...ids('conversation', 'upsert'),
         ...messages.map((m) => m.conversationId),
         ...turns.map((t) => t.conversationId),
+        ...parked.map((q) => q.conversationId),
       ]),
     ];
     const summaries = conversationIds.length

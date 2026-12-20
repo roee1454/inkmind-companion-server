@@ -27,6 +27,7 @@ model Customer {
   projects        Project[]
   waitlist        WaitlistEntry[]
   bookingRequests BookingRequest[]
+  parkedQuestions ParkedQuestion[]
   healthForms     HealthForm[]
 
   @@map("customers")
