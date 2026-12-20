@@ -115,6 +115,8 @@ export interface ReplyInput {
   askedArtist?: string | null;
   /** The customer named a slot that could not be offered this turn. */
   slotNote?: { kind: 'unclear'; said?: string } | { kind: 'which_day' } | { kind: 'part_full'; day: string } | { kind: 'day_full'; day: string | null; why?: string; lastDay?: string; note?: string | null } | null;
+  /** B4: the slot offered is on a day the customer named before; their words, as a fact. */
+  askedBefore?: string | null;
   /** Given back to the bot with nothing unanswered (B-30): the open question is asked again. */
   pickUp?: boolean;
   /** The FAQ answer covers the customer's (first) question; unset means it does whenever there is one. */
@@ -303,14 +305,15 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (effects.has('ask_artist_return_ok'))
     say('ask_artist_return', [...(r?.artistName ? [`האמן: ${r.artistName}`] : []), ...(r?.artistBackOn ? [`פנוי מ־${r.artistBackOn}`] : [])]);
   const note = input.slotNote;
+  const askedBefore = input.askedBefore ? [input.askedBefore] : [];
   if (input.slot && input.slot.check !== 'ok') {
     const facts = input.slot.problem === 'beyond_horizon' && input.slot.lastDay ? [`אפשר לקבוע רק עד ${input.slot.lastDay}`] : input.slot.problem ? [PROBLEM_FACT[input.slot.problem]!] : [];
     // B-41: the waitlist is offered once the customer turns the alternatives down, not with them.
     const taken = input.slot.check === 'taken' || effects.has('apologize_slot_taken');
-    say(taken ? 'slot_taken' : 'slot_invalid', facts);
-  } else if (note?.kind === 'day_full') say('day_full', dayFullFacts(note, input.question?.kind === 'choose_slot'));
-  else if (note?.kind === 'part_full') say('part_full', [`היום: ${note.day}`]);
-  else if (input.question?.kind === 'choose_slot' && !input.slot && d.do !== 'reply') say('offer_day_slots');
+    say(taken ? 'slot_taken' : 'slot_invalid', [...facts, ...askedBefore]);
+  } else if (note?.kind === 'day_full') say('day_full', [...dayFullFacts(note, input.question?.kind === 'choose_slot'), ...askedBefore]);
+  else if (note?.kind === 'part_full') say('part_full', [`היום: ${note.day}`, ...askedBefore]);
+  else if (input.question?.kind === 'choose_slot' && !input.slot && d.do !== 'reply') say('offer_day_slots', askedBefore);
   else if (note?.kind === 'unclear') say('slot_unclear', note.said ? [`התאריך ${note.said} לא קיים`] : []);
   else if (note?.kind === 'which_day') say('ask_which_day');
   // B-95: a rejection reason already asks for another time.

@@ -8,7 +8,8 @@ import { nameOfKey } from '../../../platform/storage/media-file.rules.js';
 import { ObjectStorage } from '../../../platform/storage/object-storage.js';
 import type { EngineStep } from '../booking-engine.rules.js';
 import { BookingEngineService } from '../booking-engine.service.js';
-import { CustomerTeller } from '../reply/teller.service.js';
+import { CustomerTeller, type TellExtra } from '../reply/teller.service.js';
+import { SlotPick } from '../turn/slot-pick.service.js';
 import { requestFacts } from '../turn/request.rules.js';
 import { buildQuestionAnswerList } from '../../../domain/customers/health/health-answers.rules.js';
 import { type CardAction, CARD_ACTIONS, type CardKind, rejectionText } from './cards.rules.js';
@@ -24,6 +25,7 @@ export class BotCardsService {
     private readonly prisma: PrismaService,
     private readonly engine: BookingEngineService,
     private readonly teller: CustomerTeller,
+    private readonly pick: SlotPick,
     private readonly settings: SettingsService,
     private readonly storage: ObjectStorage,
   ) {}
@@ -189,7 +191,16 @@ export class BotCardsService {
       await this.backToBot(tx, steps, customer, staff.id);
       return customer;
     });
-    await this.teller.tell(steps, 'staff', customerId);
+    await this.teller.tell(steps, 'staff', customerId, await this.savedDay(steps, customerId));
+  }
+
+  /** B4: a move that asks for a slot (the estimate, "needs a consultation") first checks the day the customer named before. */
+  private async savedDay(steps: readonly EngineStep[], customerId: string): Promise<TellExtra> {
+    const asking = steps.find((s) => s.entity === 'booking_requests' && s.effects.includes('ask_slot'));
+    if (!asking) return {};
+    const artists = await this.prisma.staff.findMany({ where: { active: true }, select: { id: true } });
+    const saved = await this.pick.savedOffer(asking.id, { artists, customerId, now: new Date() });
+    return saved ? { ...(saved.lost ? { lost: saved.lost } : { offered: saved.offered ?? [] }), slotNote: saved.slotNote, askedBefore: saved.asked } : {};
   }
 
   /**

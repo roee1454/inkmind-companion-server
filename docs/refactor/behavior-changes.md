@@ -1344,3 +1344,13 @@ Requested by the owner (2026-12-20): `choosing_artist` happens once the bot alre
 - A customer who accepts the suggested consultation while details are collected goes to `choosing_artist` (the slot comes after the artist).
 - Known limit: a participant queued for someone else (B-28) with a kind but no details still starts at `choosing_artist` (artist first, details after, as before).
 **Status:** approved; requested by the owner (2026-12-20).
+
+## BC-082: The bot keeps a day said early and checks it later
+From the incident of 2026-12-20 ("נראה טוב / זמינים בשלישי הקרוב?" before any details): the bot promised to check, handed the conversation to staff and went silent. Report: project file `bot/availability-2026-12-19/report.md`. First of two steps; the availability check at any stage follows.
+- **Stretches of days are understood** (B1): "השבוע", "שבוע הבא", "בשבוע הקרוב", "בימים הקרובים", "חודש הבא", "סוף החודש" are the days in them from tomorrow, and the earliest free ones are offered; a part of the day said with them ("שבוע הבא בערב") is preferred, and said when none is free.
+- **"אחרי החגים"** (B2) is the day after Simchat Torah (23 Tishrei, from the Hebrew calendar) when it is at most 120 days away; otherwise the customer is asked which day. It was a fixed 2026-10-11.
+- **A saved day is read from when it was said** (B3): `details.slotSaidAt` is stored with `details.slotText`, so "שלישי הקרוב" said on Sunday and checked on Thursday is that Tuesday (now past, and said so), not next week's.
+- **The saved day is checked after the estimate** (B4): when the artist's estimate (or "needs a consultation") asks for a slot, the day the customer named earlier is checked and its free hours offered, or the time said as taken with alternatives; the bot no longer asks "which day?" again. The reply says these are the hours of the day they asked for. A full day keeps its note with the nearest free days (it was dropped).
+- **A calendar question beside the main thing never hands the conversation to staff** (G6): before the request reaches choosing a slot, the phraser gets the fact that the day is kept and its free hours are offered once a slot is asked for, and a "will check" in that reply is not turned into a staff handoff. When the turn checked the calendar, its slots answer the question and it is not asked again as a side question.
+- No schema migration (`details` is JSON, read through its Zod schema); no API change.
+**Status:** approved; requested by the owner (2026-12-20, decision card "תיקון מהיר ואז הכל").
