@@ -8390,6 +8390,13 @@
           "prefix": {
             "type": "string"
           },
+          "access": {
+            "type": "string",
+            "enum": [
+              "read",
+              "staff"
+            ]
+          },
           "expiresAt": {
             "type": "string",
             "format": "date-time",
@@ -8418,6 +8425,7 @@
           "id",
           "name",
           "prefix",
+          "access",
           "expiresAt",
           "lastUsedAt",
           "revokedAt",
@@ -8987,6 +8995,14 @@
           "state": {
             "type": "string",
             "maxLength": 2000
+          },
+          "access": {
+            "default": "read",
+            "type": "string",
+            "enum": [
+              "read",
+              "staff"
+            ]
           }
         },
         "required": [
@@ -10258,6 +10274,14 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 365
+          },
+          "access": {
+            "default": "read",
+            "type": "string",
+            "enum": [
+              "read",
+              "staff"
+            ]
           }
         },
         "required": [
@@ -10691,6 +10715,13 @@
           "prefix": {
             "type": "string"
           },
+          "access": {
+            "type": "string",
+            "enum": [
+              "read",
+              "staff"
+            ]
+          },
           "expiresAt": {
             "type": "string",
             "format": "date-time",
@@ -10722,6 +10753,7 @@
           "id",
           "name",
           "prefix",
+          "access",
           "expiresAt",
           "lastUsedAt",
           "revokedAt",
