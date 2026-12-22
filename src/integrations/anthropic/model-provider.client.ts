@@ -1,9 +1,10 @@
 import { createAnthropic } from '@ai-sdk/anthropic';
-import { wrapLanguageModel, type LanguageModel } from 'ai';
+import { wrapLanguageModel, type LanguageModel, type LanguageModelMiddleware } from 'ai';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { INTERPRETER_AI_MODEL, PHRASER_AI_MODEL } from './defaults.js';
 import type { Env } from '../../platform/config/env.schema.js';
+import { payerMiddleware } from './model-payer.client.js';
 import { SpendCap } from './spend-cap.client.js';
 
 /**
@@ -45,6 +46,7 @@ export class ModelProvider {
     });
     const base = this.provider(model);
     const cap = this.cap.middleware(model);
-    return cap ? wrapLanguageModel({ model: base, middleware: cap }) : base;
+    const middleware: LanguageModelMiddleware[] = [...(cap ? [cap] : []), ...(this.config.get('SIMULATION_TOKEN', { infer: true }) ? [payerMiddleware(model)] : [])];
+    return middleware.length ? wrapLanguageModel({ model: base, middleware }) : base;
   }
 }

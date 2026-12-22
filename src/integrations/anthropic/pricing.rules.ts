@@ -43,6 +43,14 @@ export function estimateCostUsd(model: string, u: TokenUsage): number | null {
 /** The price assumed for a model with no listed price when a budget is counted: Opus-level, so the ceiling errs early. */
 const UNKNOWN_MODEL_PRICE: ModelPrice = { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 10 };
 
+/** More than any of the bot's calls writes: they run at low effort and are cut after 15 seconds. */
+const MOST_OUTPUT_TOKENS = 8_000;
+
+/** The most a call can cost, before it is made: no token is shorter than a byte, and all of them are written to the cache. */
+export function mostUsd(model: string, promptBytes: number): number {
+  return costForBudgetUsd(model, { inputTokens: promptBytes, cacheReadTokens: 0, cacheWriteTokens: promptBytes, outputTokens: MOST_OUTPUT_TOKENS });
+}
+
 /** What a call cost, never null: an unlisted model is priced high (for the spend ceiling). */
 export function costForBudgetUsd(model: string, u: TokenUsage): number {
   const listed = estimateCostUsd(model, u);

@@ -44,3 +44,7 @@ An appointment to correct or refresh a tattoo that was already done.
 **Hold**:
 A pending appointment the bot created while the customer is still deciding, before price, deposit or confirmation. A pending appointment created by staff is not a hold.
 _Avoid_: Reservation
+
+**Simulation run**:
+One round of live tests with simulated customers, with its own budget. The bot answers simulated customers only while a run is open.
+_Avoid_: Test session

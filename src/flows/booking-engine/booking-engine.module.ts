@@ -10,6 +10,7 @@ import { StaffSimulation } from './simulation/staff-simulation.service.js';
 import { StaffSimulationTools } from './simulation/staff-simulation.tools.js';
 import { AppointmentsModule } from '../../domain/appointments/appointments.module.js';
 import { BookingRequestsModule } from '../../domain/booking-requests/booking-requests.module.js';
+import { CostsModule } from '../../domain/costs/costs.module.js';
 import { CustomersModule } from '../../domain/customers/customers.module.js';
 import { PaymentsModule } from '../../domain/payments/payments.module.js';
 import { SettingsModule } from '../../domain/settings/settings.module.js';
@@ -57,6 +58,7 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
     BookingRequestsModule,
     ClosuresModule,
     ConversationsModule,
+    CostsModule,
     CustomersModule,
     NotificationsModule,
     PaymentsModule,

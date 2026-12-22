@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { domainError } from '../../../platform/common/errors/domain-error.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
+import { SimulationRuns } from '../../../domain/costs/simulation-runs/simulation-runs.service.js';
 import { isSimulatedPhone } from '../../../domain/whatsapp/simulated-phone.rules.js';
 import { InboundMessageService } from '../inbound-message.service.js';
 import type { SimulatedMessageDto } from './simulation.dto.js';
@@ -20,10 +21,12 @@ export class SimulationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly inbound: InboundMessageService,
+    private readonly runs: SimulationRuns,
   ) {}
 
   async send(input: SimulatedMessageDto) {
     const phone = this.phoneOf(input.phone);
+    await this.runs.requireOpen();
     const started = new Date();
     const wamid = `sim.in.${randomUUID()}`;
     await this.inbound.process({
@@ -52,7 +55,7 @@ export class SimulationService {
     });
 
     const timedOut = await this.waitForBot(phone, started, input.waitSeconds);
-    return { wamid, timedOut, ...(await this.readSince(phone, started)) };
+    return { wamid, timedOut, ...(await this.readSince(phone, started)), run: await this.runs.latest() };
   }
 
   /** The whole conversation of a simulated customer, with what the bot did to the calendar. */
@@ -117,6 +120,8 @@ export class SimulationService {
     const begun = Date.now();
     while (Date.now() < deadline) {
       await sleep(POLL_MS);
+      // The run ended while the bot worked: no answer is coming.
+      if ((await this.runs.latest())?.state !== 'open') return false;
       const { conversation, replies } = await this.readSince(phone, since);
       if (!conversation) continue;
       const idle = conversation.botTurnPhase === null;

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { z } from 'zod';
+import { SimulationRuns } from '../../../domain/costs/simulation-runs/simulation-runs.service.js';
 import type { workWindowSchema } from '../../../domain/staff/staff.dto.js';
 import { StaffService } from '../../../domain/staff/staff.service.js';
 import { CustomerHealthService } from '../../../domain/customers/health/health.service.js';
@@ -20,6 +21,7 @@ export class StaffSimulation {
     private readonly bus: EventBus,
     private readonly staff: StaffService,
     private readonly health: CustomerHealthService,
+    private readonly runs: SimulationRuns,
   ) {}
 
   async cards(phone?: string) {
@@ -31,6 +33,7 @@ export class StaffSimulation {
 
   /** Only a simulated customer's card: a real one is decided in the app, or with the staff tools of an access that has them. */
   async act(kind: CardKind, entityId: string, decision: CardAction, actor: AuthUser) {
+    await this.runs.requireOpen();
     const card = (await this.cardsService.list()).cards.find((c) => c.kind === kind && c.entityId === entityId);
     if (!card) throw domainError('bot_card_not_open');
     const customer = await this.prisma.customer.findUniqueOrThrow({ where: { id: card.customerId }, select: { phone: true } });
@@ -40,6 +43,7 @@ export class StaffSimulation {
   }
 
   async fileHealthForm(phone: string, flagged: boolean) {
+    await this.runs.requireOpen();
     const customer = await this.customer(phone);
     const signedAt = new Date();
     // B-96: filed on the customer like the real webhook does, so a clean form signs them.

@@ -40,6 +40,8 @@ export const ERRORS = {
   parked_question_not_found: { status: 404, message: 'השאלה לא נמצאה.' },
   parked_question_not_open: { status: 409, message: 'כבר ענו על השאלה הזו.' },
   parked_answer_message_invalid: { status: 400, message: 'ההודעה שנבחרה אינה הודעת צוות בשיחה הזו.' },
+  simulation_run_open: { status: 409, message: 'כבר יש ריצת בדיקה פתוחה. עצרו אותה לפני שפותחים חדשה.' },
+  simulation_run_required: { status: 409, message: 'אין ריצת בדיקה פתוחה: לא נפתחה, נעצרה או שהתקציב שלה נגמר.' },
   bot_settings_invalid: { status: 400, message: 'הגדרות הבוט אינן תקינות.' },
   bot_card_not_open: { status: 409, message: 'הכרטיס כבר טופל.' },
   bot_card_action_invalid: {

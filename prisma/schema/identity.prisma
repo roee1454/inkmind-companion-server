@@ -61,6 +61,7 @@ model Staff {
   timeBlocks            TimeBlock[]         @relation("StaffTimeBlocks")
   createdTimeBlocks     TimeBlock[]         @relation("TimeBlockCreator")
   deletionLogs          DeletionLog[]
+  simulationRuns        SimulationRun[]
 
   @@map("staff")
 }
