@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   Body,
   Controller,
@@ -34,7 +32,7 @@ import {
   authorizeParamsSchema,
   tokenRequestSchema,
 } from './oauth.dto.js';
-import { errorPage, authorizePage } from './authorize-page.rules.js';
+import { AuthorizePageService } from './authorize-page.service.js';
 import { OAuthError, OAuthService } from './oauth.service.js';
 
 const STRICT = { default: { limit: 20, ttl: 60_000 } };
@@ -50,6 +48,7 @@ const PAGE_CSP =
 export class OAuthController {
   constructor(
     private readonly oauth: OAuthService,
+    private readonly page: AuthorizePageService,
     private readonly config: ConfigService<Env, true>,
   ) {}
 
@@ -99,15 +98,14 @@ export class OAuthController {
   @ApiExcludeEndpoint()
   @Get('oauth/fonts/:file')
   font(@Param('file') file: string, @Res() res: Response) {
-    if (file !== 'heebo.ttf' && file !== 'secular-one.ttf') {
-      throw new NotFoundException();
-    }
+    const font = this.page.font(file);
+    if (!font) throw new NotFoundException();
     res
       .set({
         'Content-Type': 'font/ttf',
         'Cache-Control': 'public, max-age=604800',
       })
-      .send(readFileSync(join(import.meta.dirname, 'fonts', file)));
+      .send(font);
   }
 
   @Public()
@@ -150,10 +148,10 @@ export class OAuthController {
       ? await this.oauth.clientFor(parsed.data)
       : null;
     if (!parsed.success || !client) {
-      res.status(400).send(errorPage());
+      res.status(400).send(this.page.refused());
       return;
     }
-    res.send(authorizePage(client.name, JSON.stringify(parsed.data)));
+    res.send(this.page.request(client.name, parsed.data));
   }
 
   /** Where Google sends the browser back to; the page reads the request it saved before leaving. */
@@ -166,7 +164,7 @@ export class OAuthController {
       .setHeader('Content-Security-Policy', PAGE_CSP)
       .setHeader('Cache-Control', 'no-store')
       .type('html')
-      .send(authorizePage(null, null));
+      .send(this.page.returning());
   }
 
   @ApiTags('oauth')

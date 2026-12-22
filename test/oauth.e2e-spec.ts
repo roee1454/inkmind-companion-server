@@ -43,12 +43,12 @@ describe('MCP OAuth sign-in (e2e)', () => {
     state: 'xyz',
   });
 
-  const approve = async (clientId: string, as = owner) => {
+  const approve = async (clientId: string, as = owner, access?: string) => {
     const res = await t
       .http()
       .post('/v1/oauth/authorize/approve')
       .set(bearer(as))
-      .send(params(clientId))
+      .send({ ...params(clientId), ...(access && { access }) })
       .expect(200);
     const url = new URL(res.body.redirectUrl);
     expect(url.searchParams.get('state')).toBe('xyz');
@@ -193,6 +193,23 @@ describe('MCP OAuth sign-in (e2e)', () => {
 
     const list = await t.http().get('/v1/access-tokens').set(bearer(owner));
     expect(list.body[0].name).toMatch(/^Claude · /);
+    // The consent decides the access; an approval that does not name one only looks.
+    expect(list.body[0].access).toBe('read');
+  });
+
+  it('gives the token the access the member chose on the page, whatever the client asks for', async () => {
+    const { client_id } = await register();
+    const code = await approve(client_id, owner, 'staff');
+    await exchange(client_id, code).expect(200);
+    const list = await t.http().get('/v1/access-tokens').set(bearer(owner));
+    expect(list.body[0].access).toBe('staff');
+
+    await t
+      .http()
+      .post('/v1/oauth/authorize/approve')
+      .set(bearer(owner))
+      .send({ ...params(client_id), access: 'admin' })
+      .expect(400);
   });
 
   it('is single-use and bound to the verifier', async () => {

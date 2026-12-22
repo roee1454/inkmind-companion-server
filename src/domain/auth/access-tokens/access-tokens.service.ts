@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import type { AccessToken } from '../../../generated/prisma/client.js';
+import type {
+  AccessToken,
+  McpAccess,
+} from '../../../generated/prisma/client.js';
 import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
 import {
   generateToken,
@@ -23,6 +26,7 @@ const toDto = (row: AccessToken): AccessTokenDto => ({
   id: row.id,
   name: row.name,
   prefix: row.prefix,
+  access: row.access,
   expiresAt: row.expiresAt?.toISOString() ?? null,
   lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
   revokedAt: row.revokedAt?.toISOString() ?? null,
@@ -49,6 +53,7 @@ export class AccessTokensService {
         name: dto.name,
         prefix: token.slice(0, TOKEN_PREFIX.length + 4),
         tokenHash: hashToken(token),
+        access: dto.access,
         expiresAt: dto.expiresInDays
           ? new Date(now.getTime() + dto.expiresInDays * DAY_MS)
           : null,
@@ -78,7 +83,11 @@ export class AccessTokensService {
   async authenticate(
     token: string,
     now = new Date(),
-  ): Promise<{ user: AuthUser; tokenId: string } | null> {
+  ): Promise<{
+    user: AuthUser;
+    access: McpAccess;
+    tokenId: string;
+  } | null> {
     if (!token.startsWith(TOKEN_PREFIX)) return null;
     const row = await this.prisma.accessToken.findUnique({
       where: { tokenHash: hashToken(token) },
@@ -107,6 +116,6 @@ export class AccessTokensService {
       });
     }
     const { active: _active, ...user } = row.staff;
-    return { user, tokenId: row.id };
+    return { user, access: row.access, tokenId: row.id };
   }
 }

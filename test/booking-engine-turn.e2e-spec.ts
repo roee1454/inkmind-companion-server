@@ -1,3 +1,4 @@
+import { dayMonth } from '../src/flows/booking-engine/reply/text.rules.js';
 import { SettingsService } from '../src/domain/settings/settings.service.js';
 import { NOT_UNDERSTOOD } from '../src/flows/booking-engine/interpret/interpretation.rules.js';
 import { GUARD_FALLBACK } from '../src/flows/booking-engine/reply/guard.rules.js';
@@ -127,7 +128,7 @@ describe('Booking engine turns (e2e)', () => {
       const slot = tenDaysAt10();
       read({ intent: 'propose_slot', slotText: slot.words });
       const second = await reply(await say(conv.id, slot.words));
-      expect(second.text).toContain(`${slot.start.getDate()}.${slot.start.getMonth() + 1} בשעה 10:00`);
+      expect(second.text).toContain(`${dayMonth(slot.start)} בשעה 10:00`);
       expect(second.text).not.toContain('{');
     });
 

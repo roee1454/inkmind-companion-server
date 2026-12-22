@@ -59,8 +59,9 @@ The routes are gone and `AuthService` no longer uses the code service; the piece
 
 ### OAuth for AI apps (`oauth/`, BC-073)
 
-- `OAuthController` serves the discovery documents (host root), registration, the authorize page, approve and token. `OAuthService` owns `oauth_clients` and `oauth_codes` (hashed, single-use, 60 s) and mints the access token through `AccessTokensService.create`; `oauth.rules.ts` holds the redirect-address rule, `authorize-page.rules.ts` the page.
+- `OAuthController` serves the discovery documents (host root), registration, the authorize page, approve and token. `OAuthService` owns `oauth_clients` and `oauth_codes` (hashed, single-use, 60 s) and mints the access token through `AccessTokensService.create`; `oauth.rules.ts` holds the redirect-address rule, `authorize-page.service.ts` puts the page together from `page/`.
 - Needs `MCP_ENABLED` and `PUBLIC_API_URL`; otherwise 404. The page signs in with Google (`returnTo: oauth`, back to `GET /oauth/authorize/return`, BC-081); only admins can approve.
+- BC-090: the member picks the access (`read` or `staff`) on the page; it goes with the code onto the token, and `McpTokenGuard` hands it to the tools. `page/ink.js` is a port of the app's ink (`lib/ui/motion/`, `lib/ui/brand/living_curtain.dart`): change the numbers there and here together.
 
 ### Sign-in with Google (`google-signin/`, BC-079)
 

@@ -28,6 +28,9 @@ import { ResponderService } from './reply/responder.service.js';
 import { SlotService } from './slots/slot.service.js';
 import { BotCardsController } from './staff/cards.controller.js';
 import { BotCardsService } from './staff/cards.service.js';
+import { CardFiles } from './staff/card-files.service.js';
+import { DecisionCardTools } from './staff/cards.tools.js';
+import { SlotTools } from './slots/slots.tools.js';
 import { StaffNotifier } from './staff/notifier.service.js';
 import { TurnReads } from './turn/reads.service.js';
 import { CatchUpService } from './interpret/catch-up.service.js';
@@ -62,7 +65,7 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
     WaitlistModule,
     WhatsAppModule,
   ],
-  providers: [HealthFormListener, SlotTakenListener, StaffAppMovesListener, BookingEngineService, InterpreterService, CatchUpService, TurnReader, SlotService, TurnService, TurnReads, SlotPick, AvailabilityProbe, TurnFiles, ParticipantRequests, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, EngineTurnRunner, EngineTurnTrigger, EngineTranscriber, EngineEscalations, StaffHoldAck, BotCardsService, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker, StaffSimulation, StaffSimulationTools, SimulationTokenGuard],
+  providers: [HealthFormListener, SlotTakenListener, StaffAppMovesListener, BookingEngineService, InterpreterService, CatchUpService, TurnReader, SlotService, TurnService, TurnReads, SlotPick, AvailabilityProbe, TurnFiles, ParticipantRequests, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, EngineTurnRunner, EngineTurnTrigger, EngineTranscriber, EngineEscalations, StaffHoldAck, BotCardsService, CardFiles, DecisionCardTools, SlotTools, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker, StaffSimulation, StaffSimulationTools, SimulationTokenGuard],
   exports: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, EngineTurnRunner],
 })
 export class BookingEngineModule {}

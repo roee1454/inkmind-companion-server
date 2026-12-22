@@ -38,3 +38,4 @@ BC-003, BC-005
 - The retry route's two reads of `Appointment` moved from the controller (rule 10) to `GoogleSyncService.retry`.
 - The four writes into `Appointment` are `AppointmentsService.recordGoogleSync(id, { googleSyncStatus, googleEventId? })`.
 - The module exports nothing: `bot`, `conversation-actions` and `health-declaration` imported it only for the push that is now an event. The service subscribes to `appointment.changed` in `onModuleInit`.
+- BC-090: `google-sync.tools.ts` (`retry_google_sync`).

@@ -29,11 +29,14 @@ export class StaffSimulation {
     return { cards: cards.filter((c) => c.customerId === customer.id) };
   }
 
+  /** Only a simulated customer's card: a real one is decided in the app, or with the staff tools of an access that has them. */
   async act(kind: CardKind, entityId: string, decision: CardAction, actor: AuthUser) {
-    await this.cardsService.act(kind, entityId, decision, actor);
-    const card = (await this.cardsService.list()).cards.find((c) => c.entityId === entityId);
-    const customerId = card?.customerId ?? (await this.customerOf(kind, entityId));
-    return { done: true, recent: customerId ? await this.recent(customerId) : [] };
+    const card = (await this.cardsService.list()).cards.find((c) => c.kind === kind && c.entityId === entityId);
+    if (!card) throw domainError('bot_card_not_open');
+    const customer = await this.prisma.customer.findUniqueOrThrow({ where: { id: card.customerId }, select: { phone: true } });
+    if (!isSimulatedPhone(customer.phone ?? '')) throw domainError('invalid_phone', 'רק כרטיס של לקוח סימולציה (+999).');
+    const customerId = await this.cardsService.act(kind, entityId, decision, actor);
+    return { done: true, recent: (await this.cardsService.recent(customerId)).recent };
   }
 
   async fileHealthForm(phone: string, flagged: boolean) {
@@ -54,7 +57,7 @@ export class StaffSimulation {
       flagged,
     });
     await this.bus.publish('health-form.filed', { customerId: customer.id, token: null, flagged, signedAt, answers: { simulated: true } });
-    return { filed: true, recent: await this.recent(customer.id) };
+    return { filed: true, recent: (await this.cardsService.recent(customer.id)).recent };
   }
 
   async addArtist(input: { name: string; workHours: z.infer<typeof workWindowSchema>[]; portfolioUrl?: string }, actor: AuthUser) {
@@ -76,19 +79,5 @@ export class StaffSimulation {
     const customer = await this.prisma.customer.findUnique({ where: { phone } });
     if (!customer) throw domainError('customer_not_found');
     return customer;
-  }
-
-  /** The customer a card was about, once it is decided and off the list. */
-  private async customerOf(kind: CardKind, id: string): Promise<string | null> {
-    if (kind === 'estimate' || kind === 'approval') return (await this.prisma.bookingRequest.findUnique({ where: { id } }))?.customerId ?? null;
-    if (kind === 'health_form') return (await this.prisma.healthForm.findUnique({ where: { id } }))?.customerId ?? null;
-    return (await this.prisma.deposit.findUnique({ where: { id }, include: { appointment: true } }))?.appointment?.customerId ?? null;
-  }
-
-  private async recent(customerId: string) {
-    const conversation = await this.prisma.conversation.findUnique({ where: { customerId } });
-    if (!conversation) return [];
-    const rows = await this.prisma.message.findMany({ where: { conversationId: conversation.id }, orderBy: { timestamp: 'desc' }, take: 6 });
-    return rows.reverse().map((m) => ({ from: m.senderType ?? m.direction, body: m.body, at: m.timestamp.toISOString() }));
   }
 }

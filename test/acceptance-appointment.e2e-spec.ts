@@ -6,6 +6,7 @@ import type { TimerJob } from '../src/flows/booking-engine/timers/timer.rules.js
 import { TimerScheduler } from '../src/flows/booking-engine/timers/scheduler.service.js';
 import { BookingTimerWorker } from '../src/flows/booking-engine/timers/timer.worker.js';
 import { customer, dm, engineStudio } from './helpers/acceptance.js';
+import { dayMonth } from '../src/flows/booking-engine/reply/text.rules.js';
 import { inDays } from './helpers/dates.js';
 import { makeAppointment, makeProject } from './helpers/factories.js';
 import { windowAround } from '../src/domain/waitlist/waitlist.rules.js';
@@ -234,7 +235,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       await c.says(words, { intent: 'propose_slot', slotText: words });
       const { reply } = await c.says('כן');
       expect(reply).toContain(`עם רואי, יום`);
-      expect(reply).toContain(`${dm(d)} בשעה 10:00. הכתובת: שוהם מרקט, קומה מינוס אחת. לפני התור: לאכול טוב`);
+      expect(reply).toContain(`${dayMonth(d)} בשעה 10:00. הכתובת: שוהם מרקט, קומה מינוס אחת. לפני התור: לאכול טוב`);
       expect(reply!.match(/התור נקבע/g)).toHaveLength(1);
     });
     it('A10: a confirmed appointment gets its reminder as the studio text', async () => {
@@ -281,11 +282,11 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       await c.says('Hi, I would like to book a consultation please', { intent: 'book', kind: 'consultation' }, { phrased: 'מתאים לך הסגנון שלו?', translated: 'Does his style suit you?', keepArtistStep: true });
       await c.says('yes', null, { phrased: 'מתי נוח לך?', translated: 'When suits you?' });
       expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).language).toBe('en');
-      await c.says(`${dm(d)} at 10:00`, { intent: 'propose_slot', slotText: words }, { translated: `Wednesday ${dm(d)} at 10:00, does that work?` });
-      await c.says('yes', null, { translated: `Booked for ${dm(d)} at 10:00` });
+      await c.says(`${dm(d)} at 10:00`, { intent: 'propose_slot', slotText: words }, { translated: `Wednesday ${dayMonth(d)} at 10:00, does that work?` });
+      await c.says('yes', null, { translated: `Booked for ${dayMonth(d)} at 10:00` });
       await t.prisma.conversation.update({ where: { id: c.conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() - 3_600_000) } });
       const reminders = t.bookingTimers.of('reminder_due');
-      t.models.translations.push(`Reminder: see you on ${dm(d)} at 10:00`);
+      t.models.translations.push(`Reminder: see you on ${dayMonth(d)} at 10:00`);
       await fire(reminders[0]!);
       expect(t.whatsapp.sentTemplates).toMatchObject([{ templateName: 'appointment_reminder_3d', languageCode: 'en' }]);
       const stored = await t.prisma.message.findFirstOrThrow({ where: { conversationId: c.conversation.id, type: 'template' } });
