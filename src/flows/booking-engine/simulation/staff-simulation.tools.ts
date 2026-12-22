@@ -3,9 +3,9 @@ import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { z } from 'zod';
 import { workWindowSchema } from '../../../domain/staff/staff.dto.js';
 import { WhatsAppConfig } from '../../../domain/whatsapp/whatsapp-config.service.js';
-import { type AuthUser, isAdminRole } from '../../../platform/common/auth/auth-user.js';
+import { isAdminRole } from '../../../platform/common/auth/auth-user.js';
 import { McpToolRegistry } from '../../../platform/mcp/mcp-tool-registry.service.js';
-import { defineTool, type McpToolSet } from '../../../platform/mcp/registration.tools.js';
+import { defineTool, type McpActor, type McpToolSet } from '../../../platform/mcp/registration.tools.js';
 import { CARD_KINDS, cardActionSchema } from '../staff/cards.rules.js';
 import { StaffSimulation } from './staff-simulation.service.js';
 
@@ -27,10 +27,11 @@ export class StaffSimulationTools implements McpToolSet, OnModuleInit {
     if (this.whatsapp.simulationEnabled()) this.registry.add(this);
   }
 
-  register(server: McpServer, actor: AuthUser): void {
+  register(server: McpServer, actor: McpActor): void {
     if (!isAdminRole(actor.role)) return;
     defineTool(
       server,
+      actor,
       {
         name: 'simulate_staff_cards',
         description:
@@ -42,28 +43,33 @@ export class StaffSimulationTools implements McpToolSet, OnModuleInit {
     );
     defineTool(
       server,
+      actor,
       {
         name: 'simulate_staff_card_action',
         description:
           'Do what a staff member does on a decision card in the app: estimate {action:"estimate", estimate:{priceMin, priceMax, durationMinutes, sessions}}, needs_consultation, decline, approve, propose_slot {start}, reject {reason, text?}, verify (deposit proof or health form), unrelated, will_talk. Returns the customer\'s conversation after the bot answered.',
         input: { kind: z.enum(CARD_KINDS), entityId: z.string().min(1), decision: cardActionSchema },
         effect: 'write',
+        simulation: true,
       },
       ({ kind, entityId, decision }) => this.simulation.act(kind, entityId, decision, actor),
     );
     defineTool(
       server,
+      actor,
       {
         name: 'simulate_health_form_filed',
         description:
           "File the health declaration of a simulated customer, as if they filled the studio's form from the link: `flagged` true means an answer that needs staff review. Returns the conversation after the bot answered.",
         input: { phone, flagged: z.boolean().default(false) },
         effect: 'write',
+        simulation: true,
       },
       ({ phone: number, flagged }) => this.simulation.fileHealthForm(number, flagged),
     );
     defineTool(
       server,
+      actor,
       {
         name: 'simulate_add_artist',
         description:
@@ -74,6 +80,7 @@ export class StaffSimulationTools implements McpToolSet, OnModuleInit {
           portfolioUrl: z.url().optional(),
         },
         effect: 'write',
+        simulation: true,
       },
       (args) => this.simulation.addArtist(args, actor),
     );

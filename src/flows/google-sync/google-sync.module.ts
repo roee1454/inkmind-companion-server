@@ -6,6 +6,7 @@ import { StaffModule } from '../../domain/staff/staff.module.js';
 import { OutboxModule } from '../../platform/outbox/outbox.module.js';
 import { GoogleCalendarController } from './google-sync.controller.js';
 import { GoogleOutboxWorker } from './google-outbox.worker.js';
+import { GoogleSyncTools } from './google-sync.tools.js';
 import { GoogleSyncService } from './google-sync.service.js';
 
 @Module({
@@ -17,6 +18,6 @@ import { GoogleSyncService } from './google-sync.service.js';
     StaffModule,
   ],
   controllers: [GoogleCalendarController],
-  providers: [GoogleSyncService, GoogleOutboxWorker],
+  providers: [GoogleSyncService, GoogleOutboxWorker, GoogleSyncTools],
 })
 export class GoogleSyncModule {}

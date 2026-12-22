@@ -15,7 +15,7 @@ import {
   connectionName,
   isAllowedRedirectUri,
 } from './oauth.rules.js';
-import type { AuthorizeParams, TokenRequest } from './oauth.dto.js';
+import type { Approval, AuthorizeParams, TokenRequest } from './oauth.dto.js';
 
 /** A failure in the shape RFC 6749 §5.2 gives the client; it is not a problem+json body. */
 export class OAuthError extends Error {
@@ -70,7 +70,7 @@ export class OAuthService {
   /** Mints the code for a member's approval and returns the address to send the browser to. */
   async approve(
     actor: AuthUser,
-    params: AuthorizeParams,
+    params: Approval,
     now = new Date(),
   ): Promise<string> {
     const client = await this.clientFor(params);
@@ -86,6 +86,7 @@ export class OAuthService {
         staffId: actor.id,
         redirectUri: params.redirect_uri,
         codeChallenge: params.code_challenge,
+        access: params.access,
         expiresAt: new Date(now.getTime() + CODE_TTL_MS),
       },
     });
@@ -126,6 +127,7 @@ export class OAuthService {
       {
         name: connectionName(row.client.name, now),
         expiresInDays: OAUTH_TOKEN_DAYS,
+        access: row.access,
       },
       now,
     );

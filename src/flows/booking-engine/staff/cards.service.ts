@@ -4,14 +4,13 @@ import { SettingsService } from '../../../domain/settings/settings.service.js';
 import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
 import { domainError } from '../../../platform/common/errors/domain-error.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
-import { nameOfKey } from '../../../platform/storage/media-file.rules.js';
-import { ObjectStorage } from '../../../platform/storage/object-storage.js';
 import type { EngineStep } from '../booking-engine.rules.js';
 import { BookingEngineService } from '../booking-engine.service.js';
 import { CustomerTeller, type TellExtra } from '../reply/teller.service.js';
 import { SlotPick } from '../turn/slot-pick.service.js';
 import { requestFacts } from '../turn/request.rules.js';
 import { buildQuestionAnswerList } from '../../../domain/customers/health/health-answers.rules.js';
+import { CardFiles } from './card-files.service.js';
 import { type CardAction, CARD_ACTIONS, type CardKind, rejectionText } from './cards.rules.js';
 import type { BotCardDto, BotCardsDtoShape } from './cards.dto.js';
 
@@ -27,7 +26,7 @@ export class BotCardsService {
     private readonly teller: CustomerTeller,
     private readonly pick: SlotPick,
     private readonly settings: SettingsService,
-    private readonly storage: ObjectStorage,
+    private readonly files: CardFiles,
   ) {}
 
   async list(): Promise<BotCardsDtoShape> {
@@ -142,46 +141,18 @@ export class BotCardsService {
           ...c,
           conversationId: conversationOf.get(c.customerId) ?? null,
           healthAnswers: c.kind === 'health_form' ? (answersOf.get(c.entityId) ?? []) : [],
-          receiptUrl: await this.receiptLink(c.receiptUrl),
-          referenceImages: await this.referenceImages(c.details?.references ?? []),
+          receiptUrl: await this.files.receiptLink(c.receiptUrl),
+          referenceImages: await this.files.links(c.details?.references ?? []),
         })),
       ),
     };
   }
 
   /**
-   * References are storage keys of the customer's files. A file that was still downloading when the bot
-   * read the message is kept as `message:<id>` (or the bare id) and shows once it arrived (BC-071).
+   * Runs a staff decision; refuses an action the card does not take or a card that is no longer open (409).
+   * Returns the card's customer.
    */
-  private async referenceImages(refs: string[]): Promise<BotCardDto['referenceImages']> {
-    const ids = refs.filter((r) => !r.startsWith('messages/')).map((r) => r.replace(/^message:/, ''));
-    const late = ids.length
-      ? await this.prisma.message.findMany({ where: { id: { in: ids } }, select: { id: true, mediaKey: true } })
-      : [];
-    const keys = refs.flatMap((r) => {
-      if (r.startsWith('messages/')) return [r];
-      const key = late.find((m) => m.id === r.replace(/^message:/, ''))?.mediaKey;
-      return key ? [key] : [];
-    });
-    return Promise.all(
-      [...new Set(keys)].map(async (key) => ({
-        url: await this.storage.signedUrl(key),
-        downloadUrl: await this.storage.signedUrl(key, undefined, nameOfKey(key)),
-        name: nameOfKey(key),
-      })),
-    );
-  }
-
-  /** A proof keeps the stable address of the message's file; the app needs a link it can load. */
-  private async receiptLink(stored: string | null): Promise<string | null> {
-    const id = stored?.match(/^\/v1\/messages\/([^/]+)\/media$/)?.[1];
-    if (!id) return stored;
-    const message = await this.prisma.message.findUnique({ where: { id }, select: { mediaKey: true } });
-    return message?.mediaKey ? this.storage.signedUrl(message.mediaKey) : null;
-  }
-
-  /** Runs a staff decision; refuses an action the card does not take or a card that is no longer open (409). */
-  async act(kind: CardKind, id: string, action: CardAction, staff: AuthUser): Promise<void> {
+  async act(kind: CardKind, id: string, action: CardAction, staff: AuthUser): Promise<string> {
     if (!CARD_ACTIONS[kind].includes(action.action)) throw domainError('bot_card_action_invalid');
     const { result: customerId, steps } = await this.engine.run(async (tx, steps) => {
       const customer = await this.dispatch(tx, steps, kind, id, action, staff);
@@ -192,6 +163,15 @@ export class BotCardsService {
       return customer;
     });
     await this.teller.tell(steps, 'staff', customerId, await this.savedDay(steps, customerId));
+    return customerId;
+  }
+
+  /** The end of the customer's conversation: what a decision made the bot say. */
+  async recent(customerId: string) {
+    const conversation = await this.prisma.conversation.findUnique({ where: { customerId }, select: { id: true } });
+    if (!conversation) return { conversationId: null, recent: [] };
+    const rows = await this.prisma.message.findMany({ where: { conversationId: conversation.id }, orderBy: { timestamp: 'desc' }, take: 6 });
+    return { conversationId: conversation.id, recent: rows.reverse().map((m) => ({ from: m.senderType ?? m.direction, body: m.body, at: m.timestamp.toISOString() })) };
   }
 
   /** B4: a move that asks for a slot (the estimate, "needs a consultation") first checks the day the customer named before. */

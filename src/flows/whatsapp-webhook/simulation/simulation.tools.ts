@@ -3,13 +3,13 @@ import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { z } from 'zod';
 import { WhatsAppConfig } from '../../../domain/whatsapp/whatsapp-config.service.js';
 import {
-  type AuthUser,
   isAdminRole,
 } from '../../../platform/common/auth/auth-user.js';
 import { domainError } from '../../../platform/common/errors/domain-error.js';
 import { McpToolRegistry } from '../../../platform/mcp/mcp-tool-registry.service.js';
 import {
   defineTool,
+  type McpActor,
   type McpToolSet,
 } from '../../../platform/mcp/registration.tools.js';
 import { simulatedMessageSchema } from './simulation.dto.js';
@@ -38,10 +38,11 @@ export class SimulationTools implements McpToolSet, OnModuleInit {
     if (this.whatsapp.simulationEnabled()) this.registry.add(this);
   }
 
-  register(server: McpServer, actor: AuthUser): void {
+  register(server: McpServer, actor: McpActor): void {
     if (!isAdminRole(actor.role)) return;
     defineTool(
       server,
+      actor,
       {
         name: 'simulate_customer_message',
         description:
@@ -58,6 +59,7 @@ export class SimulationTools implements McpToolSet, OnModuleInit {
             .describe("Seconds to wait for the bot's answer."),
         },
         effect: 'write',
+        simulation: true,
       },
       (args) => {
         if (!args.image && !args.text.trim())
@@ -67,6 +69,7 @@ export class SimulationTools implements McpToolSet, OnModuleInit {
     );
     defineTool(
       server,
+      actor,
       {
         name: 'get_simulated_conversation',
         description:

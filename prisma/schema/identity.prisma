@@ -83,6 +83,13 @@ model RefreshToken {
   @@map("refresh_tokens")
 }
 
+/// What an AI client may do with its access: `read` looks things up, `staff` also acts as a member of the team
+/// (answers customers, decides cards, books). Chosen by the member who connects it; an access made before BC-090 reads.
+enum McpAccess {
+  read
+  staff
+}
+
 /// A personal access token for the MCP endpoint: acts as its owner with the owner's role. Only the hash is stored; `prefix`
 /// (the first characters) lets the owner tell tokens apart in a list. Revoked, never deleted, so the list keeps the history.
 model AccessToken {
@@ -91,6 +98,7 @@ model AccessToken {
   name       String
   prefix     String
   tokenHash  String    @unique
+  access     McpAccess @default(read)
   expiresAt  DateTime? @db.Timestamptz
   lastUsedAt DateTime? @db.Timestamptz
   revokedAt  DateTime? @db.Timestamptz
@@ -234,6 +242,7 @@ model OAuthCode {
   staffId       String
   redirectUri   String
   codeChallenge String
+  access        McpAccess @default(read)
   expiresAt     DateTime  @db.Timestamptz
   usedAt        DateTime? @db.Timestamptz
   createdAt     DateTime  @default(now()) @db.Timestamptz

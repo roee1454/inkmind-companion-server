@@ -19,7 +19,10 @@ import { VoiceNotesController } from './voice-notes/voice-notes.controller.js';
 import { StaffVoiceNotes } from './voice-notes/voice-notes.service.js';
 import { ParkedQuestionsController } from './parked-questions/parked-questions.controller.js';
 import { ParkedQuestionActions } from './parked-questions/parked-questions.service.js';
-import { ParkedQuestionSimulationTools } from './parked-questions/parked-questions.tools.js';
+import { ParkedQuestionTools } from './parked-questions/parked-questions.tools.js';
+import { ParkedQuestionSimulationTools } from './parked-questions/simulation.tools.js';
+import { ConversationActionTools } from './conversation/actions.tools.js';
+import { TemplateTools } from './templates/templates.tools.js';
 
 @Module({
   imports: [
@@ -45,7 +48,10 @@ import { ParkedQuestionSimulationTools } from './parked-questions/parked-questio
     TemplateActionsService,
     StaffVoiceNotes,
     ParkedQuestionActions,
+    ParkedQuestionTools,
     ParkedQuestionSimulationTools,
+    ConversationActionTools,
+    TemplateTools,
   ],
 })
 export class StaffActionsModule {}

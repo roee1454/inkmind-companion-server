@@ -1,5 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { mcpAccessSchema } from '../access-tokens/access-tokens.dto.js';
 
 /** RFC 7591: a client announces its name and where codes may be sent. Other fields it sends are ignored. */
 export const registerClientSchema = z.object({
@@ -16,7 +17,10 @@ export const authorizeParamsSchema = z.object({
   state: z.string().max(2000).optional(),
 });
 
-export const approveSchema = authorizeParamsSchema;
+/** The member's answer on the consent screen. The client cannot ask for an access; only the member picks it. */
+export const approveSchema = authorizeParamsSchema.extend({
+  access: mcpAccessSchema.default('read'),
+});
 
 export const tokenRequestSchema = z.object({
   grant_type: z.literal('authorization_code'),
@@ -35,4 +39,5 @@ export class RegisterClientDto extends createZodDto(registerClientSchema) {}
 export class ApproveDto extends createZodDto(approveSchema) {}
 export class ApproveResultDto extends createZodDto(approveResultSchema) {}
 export type AuthorizeParams = z.infer<typeof authorizeParamsSchema>;
+export type Approval = z.infer<typeof approveSchema>;
 export type TokenRequest = z.infer<typeof tokenRequestSchema>;

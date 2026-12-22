@@ -2,8 +2,8 @@ import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 import { AccessTokensService } from '../../domain/auth/access-tokens/access-tokens.service.js';
-import type { AuthUser } from '../../platform/common/auth/auth-user.js';
 import { domainError } from '../../platform/common/errors/domain-error.js';
+import type { McpActor } from '../../platform/mcp/registration.tools.js';
 import type { Env } from '../../platform/config/env.schema.js';
 
 /** Authenticates `/mcp` with a personal access token, not a session JWT, and applies the `MCP_ENABLED` switch first. */
@@ -19,7 +19,7 @@ export class McpTokenGuard implements CanActivate {
       throw domainError('mcp_disabled');
     }
     const http = context.switchToHttp();
-    const request = http.getRequest<Request & { user?: AuthUser }>();
+    const request = http.getRequest<Request & { user?: McpActor }>();
     const [scheme, token] = (request.headers.authorization ?? '').split(' ');
     if (scheme !== 'Bearer' || !token) {
       this.pointToSignIn(http.getResponse<Response>());
@@ -30,7 +30,7 @@ export class McpTokenGuard implements CanActivate {
       this.pointToSignIn(http.getResponse<Response>());
       throw domainError('token_invalid');
     }
-    request.user = found.user;
+    request.user = { ...found.user, access: found.access };
     return true;
   }
 
