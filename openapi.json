@@ -8186,6 +8186,63 @@
         ]
       }
     },
+    "/v1/waitlist/{id}": {
+      "delete": {
+        "description": "Nothing is sent to the customer. A slot the entry was offered passes to the next in line. 409 `waitlist_entry_not_waiting` when the entry already left the list.",
+        "operationId": "WaitlistController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take an entry off the waitlist",
+        "tags": [
+          "waitlist"
+        ]
+      }
+    },
     "/v1/webhooks/health-declaration": {
       "get": {
         "operationId": "HealthDeclarationWebhookController_ping",
@@ -13380,6 +13437,8 @@
               "validation_failed",
               "voice_note_too_large",
               "voice_note_unreadable",
+              "waitlist_entry_not_found",
+              "waitlist_entry_not_waiting",
               "whatsapp_connection_failed",
               "whatsapp_not_configured",
               "whatsapp_send_failed",

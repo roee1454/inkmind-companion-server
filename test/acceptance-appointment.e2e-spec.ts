@@ -858,6 +858,27 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       });
       expect(body.entries[1]).toMatchObject({ conversationId: alone.conversation.id, artistId: owner.staff.id, currentAppointmentId: null, projectId: talkedAbout.id, projectTitle: 'ענף זית' });
     });
+
+    it('BC-151: staff take an entry off the list: the customer hears nothing, and a slot it was offered passes on', async () => {
+      const slot = tenDays(13);
+      const first = await waiting(slot);
+      const second = await waiting(slot);
+      await freeUp(slot);
+      expect((await entryOf(first.entry.id)).status).toBe('offered');
+      t.whatsapp.sentText.length = 0;
+      await t.http().delete(`/v1/waitlist/${first.entry.id}`).set(bearer(owner)).expect(204);
+      expect((await entryOf(first.entry.id)).status).toBe('cancelled');
+      expect((await entryOf(second.entry.id)).status).toBe('offered');
+      expect(t.whatsapp.sentText.map((m) => m.to)).toEqual([second.customer.phone]);
+      const left = await t.prisma.stateTransition.findFirstOrThrow({ where: { entity: 'waitlist', entityId: first.entry.id, event: 'left' } });
+      expect(left.actor).toBe(`staff:${owner.staff.id}`);
+      const { body } = await t.http().get('/v1/waitlist').set(bearer(owner)).expect(200);
+      expect(body.entries.map((e: { id: string }) => e.id)).toEqual([second.entry.id]);
+      const again = await t.http().delete(`/v1/waitlist/${first.entry.id}`).set(bearer(owner)).expect(409);
+      expect(again.body.code).toBe('waitlist_entry_not_waiting');
+      const unknown = await t.http().delete('/v1/waitlist/nobody').set(bearer(owner)).expect(404);
+      expect(unknown.body.code).toBe('waitlist_entry_not_found');
+    });
   });
 
   describe('machine 6: control', () => {

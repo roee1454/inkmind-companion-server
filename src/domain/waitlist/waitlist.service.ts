@@ -265,14 +265,7 @@ export class WaitlistService {
    * Runs one machine event (docs/bot-spec/05-waitlist.md). `slot` is the freed slot of `slot_freed`: it is
    * remembered, so the same slot is never offered to this entry twice.
    */
-  async move(
-    tx: Tx,
-    id: string,
-    event: WaitlistMachineEvent,
-    actor: MachineActor,
-    slot?: Date,
-    offeredAppointmentId?: string,
-  ) {
+  async move(tx: Tx, id: string, event: WaitlistMachineEvent, actor: MachineActor, slot?: Date, offeredAppointmentId?: string, actorId?: string) {
     const row = await tx.waitlistEntry.findUniqueOrThrow({ where: { id } });
     const from = waitlistMachineState(row.status);
     const offeredBefore = slot !== undefined && row.offeredSlots.some((s) => s.getTime() === slot.getTime());
@@ -283,6 +276,7 @@ export class WaitlistService {
       event,
       facts: { slotOfferedBefore: offeredBefore, lapsedOffers: row.lapsedOffers },
       actor,
+      actorId,
       write: async (to, version) =>
         (
           await tx.waitlistEntry.updateMany({
