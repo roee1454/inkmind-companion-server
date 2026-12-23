@@ -45,6 +45,7 @@ function dataOf(r: Interpretation): RequestData {
   if (r.description) details.description = r.description;
   if (r.placement) details.placement = r.placement;
   if (r.size !== null) details.size = r.size;
+  if (r.style) details.style = r.style;
   return {
     ...(r.kind ? { kind: r.kind } : {}),
     ...(Object.keys(details).length ? { details } : {}),

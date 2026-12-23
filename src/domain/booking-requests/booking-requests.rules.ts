@@ -2,11 +2,16 @@ import { z } from 'zod';
 
 // The JSON columns of `booking_requests` (docs/bot-spec/01-booking-request.md, states 3 and 4).
 
+/** The style of a piece, when the customer names one or plainly describes it (BC-103). The analytics count inquiries by it. */
+export const TATTOO_STYLES = ['fine_line', 'lettering', 'realism', 'traditional', 'blackwork', 'geometric', 'watercolor', 'anime', 'japanese', 'other'] as const;
+export type TattooStyle = (typeof TATTOO_STYLES)[number];
+
 export const bookingRequestDetailsSchema = z.object({
   description: z.string().min(1).optional(),
   placement: z.string().min(1).optional(),
   /** Centimetres, or the customer's own words for it ("כף יד", "3 אינץ'"; B-45). */
   size: z.union([z.number().positive(), z.string().min(1).max(60)]).optional(),
+  style: z.enum(TATTOO_STYLES).optional(),
   /** Storage keys of inspiration images. */
   references: z.array(z.string()).default([]),
   /** A cover-up, sleeve or piece over 20 cm, said at any point: later events still know (B-49). */

@@ -66,6 +66,8 @@ export const reading = (fields) => ({
   participant: null,
   withSelf: false,
   gender: null,
+  style: null,
+  source: null,
   ...fields,
 });
 /** One engine turn for the fake model: the interpreter's reading, then the phraser's JSON. */
