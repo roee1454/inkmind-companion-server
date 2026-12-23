@@ -4131,6 +4131,18 @@
             }
           },
           {
+            "name": "blacklisted",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -4390,6 +4402,137 @@
             "bearer": []
           }
         ],
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/v1/customers/{id}/blacklist": {
+      "put": {
+        "description": "A warning for staff: the customer is still answered and booked, and the mark shows wherever they do. Blocking a customer (`/conversations/{id}/block`) is the action that stops answering them.",
+        "operationId": "CustomersController_blacklist",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlacklistCustomerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Put the customer on the studio's blacklist, or change why they are on it (BC-102)",
+        "tags": [
+          "customers"
+        ]
+      },
+      "delete": {
+        "operationId": "CustomersController_unblacklist",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take the customer off the blacklist (BC-102)",
         "tags": [
           "customers"
         ]
@@ -9922,6 +10065,28 @@
         ],
         "additionalProperties": false
       },
+      "BlacklistCustomerDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "no_show",
+              "abusive",
+              "unpleasant",
+              "other"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "nullable": true
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "BootstrapStatusDto_Output": {
         "type": "object",
         "properties": {
@@ -10201,6 +10366,30 @@
                   "type": "string",
                   "nullable": true
                 },
+                "customerBlacklist": {
+                  "type": "object",
+                  "properties": {
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "no_show",
+                        "abusive",
+                        "unpleasant",
+                        "other"
+                      ]
+                    },
+                    "note": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "reason",
+                    "note"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                },
                 "participant": {
                   "type": "string",
                   "nullable": true
@@ -10378,6 +10567,7 @@
                 "customerId",
                 "conversationId",
                 "customerName",
+                "customerBlacklist",
                 "participant",
                 "since",
                 "actions",
@@ -10576,6 +10766,9 @@
             "type": "string",
             "nullable": true
           },
+          "customerBlacklisted": {
+            "type": "boolean"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -10679,6 +10872,7 @@
           "customerName",
           "customerPhone",
           "customerSource",
+          "customerBlacklisted",
           "status",
           "staffCallReason",
           "staffCallDetails",
@@ -11979,6 +12173,54 @@
               "nullable": true
             },
             "nullable": true
+          },
+          "blacklist": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "no_show",
+                  "abusive",
+                  "unpleasant",
+                  "other"
+                ]
+              },
+              "note": {
+                "type": "string",
+                "nullable": true
+              },
+              "since": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "by": {
+                "type": "string",
+                "enum": [
+                  "staff",
+                  "bot"
+                ]
+              },
+              "staffId": {
+                "type": "string",
+                "nullable": true
+              },
+              "staffName": {
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "required": [
+              "reason",
+              "note",
+              "since",
+              "by",
+              "staffId",
+              "staffName"
+            ],
+            "additionalProperties": false,
+            "nullable": true
           }
         },
         "required": [
@@ -11997,7 +12239,8 @@
           "healthDeclarationUrl",
           "allergies",
           "medicalNotes",
-          "healthDeclarationAnswers"
+          "healthDeclarationAnswers",
+          "blacklist"
         ],
         "additionalProperties": false
       },
@@ -12101,6 +12344,54 @@
                     "nullable": true
                   },
                   "nullable": true
+                },
+                "blacklist": {
+                  "type": "object",
+                  "properties": {
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "no_show",
+                        "abusive",
+                        "unpleasant",
+                        "other"
+                      ]
+                    },
+                    "note": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "since": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "by": {
+                      "type": "string",
+                      "enum": [
+                        "staff",
+                        "bot"
+                      ]
+                    },
+                    "staffId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "staffName": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "reason",
+                    "note",
+                    "since",
+                    "by",
+                    "staffId",
+                    "staffName"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
                 }
               },
               "required": [
@@ -12119,7 +12410,8 @@
                 "healthDeclarationUrl",
                 "allergies",
                 "medicalNotes",
-                "healthDeclarationAnswers"
+                "healthDeclarationAnswers",
+                "blacklist"
               ],
               "additionalProperties": false
             }
@@ -13867,6 +14159,7 @@
               "artist_not_available",
               "artist_unchanged",
               "attachment_too_large",
+              "blacklist_note_required",
               "closure_not_found",
               "completion_requires_final_price",
               "code_invalid",

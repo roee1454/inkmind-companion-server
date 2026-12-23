@@ -70,6 +70,16 @@ class StreamClient {
     }
   }
 
+  /** The changes frame that carries this record; frames about anything else may come before it. */
+  async nextAbout(entity: string, id: string, from = 0): Promise<Frame> {
+    for (let at = from; ; ) {
+      const frame = await this.next('changes', at);
+      if (frame.changes!.some((x) => x.entity === entity && x.id === id))
+        return frame;
+      at = this.frames.indexOf(frame) + 1;
+    }
+  }
+
   async whenClosed(): Promise<{ code: number; reason: string }> {
     const deadline = Date.now() + 4000;
     while (!this.closed && Date.now() < deadline)
@@ -164,6 +174,33 @@ describe('Live stream over WebSocket (e2e, BC-067)', () => {
       id: conversation.id,
       customerName: 'דנה',
       unreadCount: 1,
+    });
+  });
+
+  it("BC-102: a customer put on the blacklist sends their inbox row too, so the mark shows without a reload", async () => {
+    const customer = await makeCustomer(t, { name: 'דנה' });
+    const conversation = await makeConversation(t, customer.id);
+    await flush();
+    const c = await connect();
+    await c.next('live');
+    const from = c.frames.length;
+    const res = await t
+      .http()
+      .put(`/v1/customers/${customer.id}/blacklist`)
+      .set('Authorization', `Bearer ${owner.accessToken}`)
+      .send({ reason: 'no_show' });
+    expect(res.status).toBe(200);
+    await flush();
+    const frame = await c.nextAbout('customer', customer.id, from);
+    expect(frame.changes).toContainEqual({
+      entity: 'customer',
+      id: customer.id,
+      op: 'upsert',
+    });
+    const row = frame.changes!.find((x) => x.entity === 'conversation')!;
+    expect(row.data).toMatchObject({
+      id: conversation.id,
+      customerBlacklisted: true,
     });
   });
 

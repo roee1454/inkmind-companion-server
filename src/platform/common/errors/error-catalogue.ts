@@ -17,6 +17,10 @@ export const ERRORS = {
     status: 413,
     message: 'הקובץ גדול מדי לשליחה בוואטסאפ (עד 25MB).',
   },
+  blacklist_note_required: {
+    status: 400,
+    message: 'כשהסיבה היא "סיבה אחרת" צריך לכתוב מה קרה.',
+  },
   closure_not_found: { status: 404, message: 'יום הסגירה לא נמצא.' },
   completion_requires_final_price: {
     status: 400,
