@@ -48,6 +48,8 @@ export function readBotQuestion(json: unknown): BotQuestion | null {
 export type QuickAnswer = { kind: 'option'; value: string; index: number } | { kind: 'yes' } | { kind: 'no' };
 
 const YES = new Set(['כן', 'כן כן', 'כן בטח', 'בטח', 'סבבה', 'מעולה', 'אוקיי', 'אוקי', 'ok', 'okay', 'yes', 'yeah', 'yep', 'sure', 'יאללה', 'מאשר', 'מאשרת', 'נכון', '👍']);
+/** Words that go with a yes ("כן, מתאים", "כן תודה") and are not a yes alone. */
+const WITH_YES = new Set(['מתאים', 'סגור', 'בסדר', 'בבקשה', 'תודה']);
 const NO = new Set(['לא', 'לא תודה', 'לא כרגע', 'ממש לא', 'אל', 'no', 'nope', 'no thanks', '👎']);
 const WEEKDAYS = new Set(['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי']);
 const ORDINALS: Record<string, number> = {
@@ -63,6 +65,13 @@ const ORDINALS: Record<string, number> = {
  * model. Only a whole message that cannot mean anything else: anything longer or less certain goes to the
  * interpreter, which sees the same options and the conversation (research 2026-12-15, root cause 1).
  */
+/** A yes in one word or a few ("כן נכון", "כן, מתאים"), with nothing else said. */
+function isYes(t: string): boolean {
+  if (YES.has(t)) return true;
+  const words = t.split(/[\s,]+/u).filter(Boolean);
+  return words.length <= 3 && words.some((w) => YES.has(w)) && words.every((w) => YES.has(w) || WITH_YES.has(w));
+}
+
 export function quickAnswer(question: BotQuestion | null, text: string): QuickAnswer | null {
   if (!question) return null;
   const t = text
@@ -71,7 +80,7 @@ export function quickAnswer(question: BotQuestion | null, text: string): QuickAn
     .replace(/[.!,?]+$/u, '')
     .replace(/^(?:אפשרות|מספר)\s*(?=\d$)/u, '')
     .trim();
-  if (question.options.length === 1 && YES.has(t)) return { kind: 'option', value: question.options[0]!.value, index: 1 };
+  if (question.options.length === 1 && isYes(t)) return { kind: 'option', value: question.options[0]!.value, index: 1 };
   if (question.options.length) {
     // B-17: in a list of times "ראשון" and "שני" are weekdays, not "the first" and "the second" ("השנייה" still is).
     const ordinal = question.kind === 'choose_slot' && WEEKDAYS.has(t) ? undefined : ORDINALS[t];
@@ -79,7 +88,7 @@ export function quickAnswer(question: BotQuestion | null, text: string): QuickAn
     if (n === undefined || n < 1 || n > question.options.length) return null;
     return { kind: 'option', value: question.options[n - 1]!.value, index: n };
   }
-  if (YES.has(t)) return { kind: 'yes' };
+  if (isYes(t)) return { kind: 'yes' };
   if (NO.has(t)) return { kind: 'no' };
   return null;
 }

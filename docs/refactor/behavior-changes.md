@@ -1532,6 +1532,7 @@ Changes BC-042: an entry without an appointment matched the same weekday of any 
 "Cancel only Shiran's" opened a request for her or closed the open one, while the text said "ביטלתי את התור".
 - Cancelling or moving something of a named person is about their appointment, else their own open request; when neither is clear the bot asks which. Lists and questions name whose appointment it is.
 - A closed request is told with the appointments that stand. A phrased text that says an appointment was cancelled is refused by the guard unless one was, this turn or lately.
+- After the second live check (2026-12-23): a yes in a few words ("כן נכון", "כן, מתאים") is read without the model; an answer to a question about an appointment never opens a booking for the person it names; with no appointment of the person named the bot asks which one is meant, never the customer's own; the guard also knows "ביטלתי את הייעוץ".
 - Tests: `test/acceptance-existing-appointments.e2e-spec.ts`, `guard.rules.spec.ts`, `turn.rules.spec.ts`.
 **Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
 

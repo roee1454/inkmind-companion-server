@@ -366,6 +366,15 @@ describe('decideTurn: moving and cancelling an appointment that exists (BC-106, 
     expect(answer(q, '2', both)).toEqual({ do: 'appointment_event', id: 'a2', event: 'reschedule_requested', slotText: '2026-12-27 14:00' });
   });
 
+  it('a yes that names her again answers the question about her appointment, and books nothing for her', () => {
+    const q: BotQuestion = { kind: 'confirm_cancel', target: { entity: 'appointment', id: 'a2' }, options: [], askedAt, purpose: 'cancel' };
+    const said = { focus: appt, appointments: [mine, hers], question: q, quick: null, unclearStreak: 0, artists, ...noFiles };
+    expect(decideTurn({ ...said, reading: read({ intent: 'confirm', participant: 'שירן' }) })).toEqual({ do: 'appointment_event', id: 'a2', event: 'cancel_confirmed' });
+    expect(decideTurn({ ...said, reading: read({ intent: 'decline', participant: 'שירן' }) })).toEqual({ do: 'reply', reply: 'cancel_kept' });
+    // With no appointment of hers, a cancel for her is never about the customer's own.
+    expect(turn(appt, read({ intent: 'cancel', participant: 'שירן' }), { appointments: [mine] })).toEqual({ do: 'ask', kind: 'choose_target', targetId: null, purpose: 'cancel' });
+  });
+
   it('while a request is open, cancelling for a person closes their request, or asks which appointment is meant', () => {
     const openRequests = [{ id: 'r1', participant: null }, { id: 'r2', participant: 'שירן' }];
     expect(turn(req('choosing_slot'), read({ intent: 'cancel', participant: 'שירן' }), { openRequests })).toEqual({ do: 'request_event', id: 'r2', event: 'cancelled', data: {} });
