@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { SimulationRuns } from '../../../domain/costs/simulation-runs/simulation-runs.service.js';
 import { BotTurnLogService } from '../../../domain/conversations/turn-log/turn-log.service.js';
 import { MessagesService } from '../../../domain/conversations/messages/messages.service.js';
 import { conversationLink } from '../../../domain/notifications/notifications.rules.js';
@@ -37,7 +38,7 @@ const HISTORY_MESSAGES = 12;
 /** BC-087: how a staff answer to a parked question reads to the bot: an aside, not staff taking the conversation. */
 const ANSWER_MARK = '(תשובת הצוות לשאלה שהבוט העביר אליהם)';
 
-export type RunOutcome = { ran: false; reason: 'not_bot' | 'nothing_to_read' | 'window_closed' | 'flood' } | { ran: false; reason: 'outside_hours'; at: Date } | { ran: true; delivery: 'send' | 'draft' };
+export type RunOutcome = { ran: false; reason: 'not_bot' | 'nothing_to_read' | 'window_closed' | 'flood' | 'simulation_over' } | { ran: false; reason: 'outside_hours'; at: Date } | { ran: true; delivery: 'send' | 'draft' };
 
 /**
  * A customer turn end to end: who answers, the bot's hours, the
@@ -60,6 +61,7 @@ export class EngineTurnRunner {
     private readonly transcriber: EngineTranscriber,
     private readonly control: ConversationControlService,
     private readonly escalations: EngineEscalations,
+    private readonly simulationRuns: SimulationRuns,
   ) {}
 
   /** `pickUp`: given back by staff; with nothing unanswered the open question is asked again (B-30). */
@@ -147,14 +149,24 @@ export class EngineTurnRunner {
     const canRestart = restarts < MAX_TURN_RESTARTS;
     const newerMessage = () => this.hasNewerMessage(conversationId, pending.ids, readUntil);
     const restart = () => this.run(conversationId, new Date(), { ...opts, restarts: restarts + 1 });
+    // BC-091: a simulated customer is answered only while a test run is open; after a stop the bot says nothing more.
+    const { phone } = conversation.customer;
+    const over = async (): Promise<RunOutcome> => {
+      await this.prisma.$transaction((tx) => this.log.endUnfinished(tx, conversationId));
+      return { ran: false, reason: 'simulation_over' };
+    };
     let turn: Awaited<ReturnType<TurnService['handle']>>;
     try {
-      turn = await this.turns.handle({ conversationId, messageId: pending.lastId, text: pending.text, history: before, now, saidAt, language, mediaIds: pending.mediaIds, ...sinceStaff, ...(canRestart ? { superseded: newerMessage } : {}) });
+      const handled = await this.simulationRuns.pay(phone, () => this.turns.handle({ conversationId, messageId: pending.lastId, text: pending.text, history: before, now, saidAt, language, mediaIds: pending.mediaIds, ...sinceStaff, ...(canRestart ? { superseded: newerMessage } : {}) }));
+      if (handled.over) return over();
+      turn = handled.value;
     } catch (error) {
       if (error instanceof TurnSupersededError) return restart();
       throw error;
     }
-    const composed = await this.responder.compose(turn, conversation.customer.name || null, { firstReply: lastBot === null, previous: lastBot, conversationId, history, language });
+    const worded = await this.simulationRuns.pay(phone, () => this.responder.compose(turn, conversation.customer.name || null, { firstReply: lastBot === null, previous: lastBot, conversationId, history, language }));
+    if (worded.over) return over();
+    const composed = worded.value;
     // Second gate: what the turn decided is saved and stays, the reply that ignores the new message is not sent (nor kept as a draft).
     if (canRestart && (await newerMessage())) {
       await this.prisma.$transaction((tx) => this.log.end(tx, turn.turnId, { outcome: 'superseded', replyText: composed.text ?? null }));
@@ -269,7 +281,9 @@ export class EngineTurnRunner {
     const question = readBotQuestion(conversation.botQuestion);
     if (!question) return { ran: false, reason: 'nothing_to_read' };
     const turn = { decision: { do: 'external' as const }, steps: [], slot: null, question, faqAnswer: null, reading: null };
-    const reply = await this.responder.compose(turn, conversation.customer.name || null, { conversationId, pickUp: true, language });
+    const worded = await this.simulationRuns.pay(conversation.customer.phone, () => this.responder.compose(turn, conversation.customer.name || null, { conversationId, pickUp: true, language }));
+    if (worded.over) return { ran: false, reason: 'simulation_over' };
+    const reply = worded.value;
     if (!reply.text || reply.needsStaff) return { ran: false, reason: 'nothing_to_read' };
     if (delivery === 'draft' && reply.phrased) return { ran: false, reason: 'nothing_to_read' };
     await this.send(conversationId, conversation.customer.phone, reply.text);

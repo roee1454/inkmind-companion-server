@@ -185,6 +185,20 @@ describe('Database invariants (e2e)', () => {
     await expect(t.prisma.bookingRequest.create({ data: { customerId: c.id, participant: null } })).rejects.toThrow();
   });
 
+  it('BC-091: one open simulation run, no budget above $5, an ended run has its time', async () => {
+    const start = (budgetMicroUsd: number) => t.prisma.simulationRun.create({ data: { budgetMicroUsd } });
+    await expect(start(5_000_001)).rejects.toThrow();
+    await expect(start(0)).rejects.toThrow();
+    const run = await start(5_000_000);
+    await expect(start(1_000_000)).rejects.toThrow();
+    const set = (data: object) => t.prisma.simulationRun.update({ where: { id: run.id }, data });
+    // NULL end: refused.
+    await expect(set({ state: 'stopped' })).rejects.toThrow();
+    await expect(set({ endedAt: new Date() })).rejects.toThrow();
+    await set({ state: 'spent', endedAt: new Date() });
+    await start(1_000_000);
+  });
+
   it('BC-087: one open parked question per topic in a conversation; an answered one has its answer; reminder before escalation', async () => {
     const c = await customer();
     const conversation = await t.prisma.conversation.create({ data: { customerId: c.id } });

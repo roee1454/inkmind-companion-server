@@ -1,5 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { startRunSchema } from '../../../domain/costs/simulation-runs/simulation-runs.rules.js';
 
 export const simulatedMessageSchema = z
   .object({
@@ -16,3 +17,5 @@ export const simulatedMessageSchema = z
   .refine((v) => v.image || v.text.trim(), 'text or image is required');
 
 export class SimulatedMessageDto extends createZodDto(simulatedMessageSchema) {}
+
+export class StartSimulationRunDto extends createZodDto(startRunSchema) {}

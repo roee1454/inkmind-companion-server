@@ -12907,6 +12907,8 @@
               "parked_question_not_found",
               "parked_question_not_open",
               "parked_answer_message_invalid",
+              "simulation_run_open",
+              "simulation_run_required",
               "bot_settings_invalid",
               "bot_card_not_open",
               "bot_card_action_invalid",

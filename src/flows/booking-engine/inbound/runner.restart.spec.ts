@@ -66,6 +66,7 @@ function setup(
     { transcribePending: async () => undefined } as never,
     {} as never,
     { flooded: async () => false } as never,
+    { pay: async (_phone: string, work: () => Promise<unknown>) => ({ over: false, value: await work() }) } as never,
   );
   return { runner, turns, responder, log, send };
 }

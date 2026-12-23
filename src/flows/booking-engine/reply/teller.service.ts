@@ -1,3 +1,4 @@
+import { SimulationRuns } from '../../../domain/costs/simulation-runs/simulation-runs.service.js';
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { BotQuestionService } from '../../../domain/conversations/bot-question/bot-question.service.js';
 import { type BotQuestion, readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
@@ -52,6 +53,7 @@ export class CustomerTeller {
     private readonly control: ConversationControlService,
     private readonly log: BotTurnLogService,
     private readonly reads: TurnReads,
+    private readonly simulationRuns: SimulationRuns,
   ) {}
 
   async tell(all: readonly EngineStep[], by: 'staff' | 'timer', customer?: string, extra: TellExtra = {}): Promise<void> {
@@ -96,7 +98,11 @@ export class CustomerTeller {
     // B-58: in the conversation's language, the template too.
     // BC-084: a staff decision's message is worded knowing the conversation (what staff and the customer already said).
     const history = by === 'staff' ? await this.reads.history(conversation.id) : [];
-    const reply = await this.responder.compose(turn, conversation.customer.name || null, { fixedOnly: by === 'timer' && conversation.control !== 'bot', language: conversation.language, ...(history.length ? { history } : {}) });
+    const worded = await this.simulationRuns.pay(conversation.customer.phone, () =>
+      this.responder.compose(turn, conversation.customer.name || null, { fixedOnly: by === 'timer' && conversation.control !== 'bot', language: conversation.language, ...(history.length ? { history } : {}) }),
+    );
+    if (worded.over) return false;
+    const reply = worded.value;
     await this.prisma.$transaction((tx) => this.questions.set(tx, conversation.id, question));
     if (!reply.text) return false;
     // B-32: the wording was blocked and the fallback goes out: staff take the conversation and are told.

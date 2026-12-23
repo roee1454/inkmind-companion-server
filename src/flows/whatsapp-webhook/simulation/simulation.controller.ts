@@ -10,7 +10,8 @@ import {
 import { ApiExcludeController } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import { Public } from '../../../platform/common/auth/public.decorator.js';
-import { SimulatedMessageDto } from './simulation.dto.js';
+import { SimulationRuns } from '../../../domain/costs/simulation-runs/simulation-runs.service.js';
+import { SimulatedMessageDto, StartSimulationRunDto } from './simulation.dto.js';
 import { SimulationService } from './simulation.service.js';
 import { SimulationTokenGuard } from '../../../platform/common/auth/simulation-token.guard.js';
 
@@ -24,7 +25,27 @@ import { SimulationTokenGuard } from '../../../platform/common/auth/simulation-t
 @UseGuards(SimulationTokenGuard)
 @Controller('simulation')
 export class SimulationController {
-  constructor(private readonly simulation: SimulationService) {}
+  constructor(
+    private readonly simulation: SimulationService,
+    private readonly runs: SimulationRuns,
+  ) {}
+
+  /** BC-091: the bot answers simulated customers only while a run is open, up to its budget. */
+  @Post('run')
+  startRun(@Body() dto: StartSimulationRunDto) {
+    return this.runs.start(dto.budgetUsd, null);
+  }
+
+  @Get('run')
+  async run() {
+    return { run: await this.runs.latest() };
+  }
+
+  @Post('run/stop')
+  @HttpCode(200)
+  async stopRun() {
+    return { run: await this.runs.stop() };
+  }
 
   @Post('messages')
   @HttpCode(200)

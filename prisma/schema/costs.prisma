@@ -29,3 +29,28 @@ model CostSnapshot {
   @@unique([provider, month])
   @@map("cost_snapshots")
 }
+
+enum SimulationRunState {
+  open
+  /// The budget is used up.
+  spent
+  /// Someone stopped it.
+  stopped
+}
+
+/// One round of live tests with simulated customers (BC-091), and what its model calls cost. The bot answers a simulated
+/// customer only while a run is open. At most one is open, and no budget is above $5 (both held by the database).
+model SimulationRun {
+  id             String             @id @default(cuid(2))
+  state          SimulationRunState @default(open)
+  /// Millionths of a dollar: a call costs a fraction of a cent.
+  budgetMicroUsd Int
+  /// What the finished calls cost, and the most the running ones can.
+  spentMicroUsd  Int                @default(0)
+  startedById    String?
+  startedBy      Staff?             @relation(fields: [startedById], references: [id], onDelete: SetNull)
+  startedAt      DateTime           @default(now()) @db.Timestamptz
+  endedAt        DateTime?          @db.Timestamptz
+
+  @@map("simulation_runs")
+}
