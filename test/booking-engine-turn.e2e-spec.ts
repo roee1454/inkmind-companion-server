@@ -39,6 +39,19 @@ describe('Booking engine turns (e2e)', () => {
     return { words: `${d.getDate()}.${d.getMonth() + 1} בשעה 10:00`, start: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 10, 0) };
   };
 
+  it('BC-103: keeps the style the customer names on the request, for the analytics', async () => {
+    const { conversation: conv } = await conversation();
+    read({ intent: 'book', kind: 'session', description: 'ורד', style: 'fine_line' });
+    await say(conv.id, 'רוצה לעשות ורד בקו דק');
+    let request = await t.prisma.bookingRequest.findFirstOrThrow({ where: { conversationId: conv.id } });
+    expect(request.details).toMatchObject({ description: 'ורד', style: 'fine_line' });
+    // A later message that names no style does not erase it.
+    read({ intent: 'give_details', placement: 'קרסול' });
+    await say(conv.id, 'על הקרסול');
+    request = await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: request.id } });
+    expect(request.details).toMatchObject({ placement: 'קרסול', style: 'fine_line' });
+  });
+
   it('books a consultation: kind, slot, a bare yes, then staff approval with a soft hold', async () => {
     const { conversation: conv } = await conversation();
     read({ intent: 'book', kind: 'consultation' });

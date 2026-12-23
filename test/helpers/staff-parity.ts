@@ -3,6 +3,8 @@
  * route is missing here, so a new route gets a tool, or a reason why a connected assistant does not have it.
  */
 export const TOOL_OF_ROUTE: Record<string, string | string[]> = {
+  'GET /v1/analytics': 'get_analytics',
+  'GET /v1/analytics/source-links': 'get_source_links',
   'GET /v1/appointments': 'list_appointments',
   'POST /v1/appointments': 'create_appointment',
   'GET /v1/appointments/{id}': 'get_appointment',

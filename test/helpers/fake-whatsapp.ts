@@ -23,6 +23,8 @@ export class FakeWhatsAppGateway {
   uploaded: { mimeType: string; filename?: string }[] = [];
   sentMedia: { to: string; type: string; mediaId?: string; caption?: string; filename?: string; voice?: boolean }[] = [];
   templates: unknown[] = [];
+  /** What `getPhoneNumberInfo` answers; null makes it fail, as Meta does for bad credentials. */
+  phoneInfo: { displayPhoneNumber: string; verifiedName: string } | null = { displayPhoneNumber: '+972 50-123-4567', verifiedName: 'Inkmind' };
   private counter = 0;
 
   isConfigured = () => this.configured;
@@ -60,6 +62,10 @@ export class FakeWhatsAppGateway {
         return { wamid: `wamid.MEDIA${++this.counter}` };
       },
       getApprovedTemplates: async () => this.templates,
+      getPhoneNumberInfo: async () => {
+        if (!this.phoneInfo) throw new Error('boom');
+        return this.phoneInfo;
+      },
       sendTypingIndicator: async (wamid: string) => {
         this.typing.push(wamid);
       },
@@ -90,5 +96,6 @@ export class FakeWhatsAppGateway {
     this.uploaded = [];
     this.sentMedia = [];
     this.templates = [];
+    this.phoneInfo = { displayPhoneNumber: '+972 50-123-4567', verifiedName: 'Inkmind' };
   }
 }
