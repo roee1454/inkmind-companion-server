@@ -1,4 +1,7 @@
+import { domainError } from '../../src/platform/common/errors/domain-error.js';
+import type { NewTemplate, TemplateManagementClient } from '../../src/integrations/whatsapp/template-management.client.js';
 import type { WhatsAppClient } from '../../src/integrations/whatsapp/whatsapp.client.js';
+import type { MetaMessageTemplate } from '../../src/integrations/whatsapp/whatsapp.types.js';
 
 /** WhatsApp without the network: records what would be sent and serves canned media. */
 export class FakeWhatsAppGateway {
@@ -25,9 +28,45 @@ export class FakeWhatsAppGateway {
   templates: unknown[] = [];
   /** What `getPhoneNumberInfo` answers; null makes it fail, as Meta does for bad credentials. */
   phoneInfo: { displayPhoneNumber: string; verifiedName: string } | null = { displayPhoneNumber: '+972 50-123-4567', verifiedName: 'Inkmind' };
+  /** The account's templates as Meta lists them, whatever their status: a created one is added, a deleted one leaves. */
+  onMeta: MetaMessageTemplate[] = [];
+  createdTemplates: NewTemplate[] = [];
+  deletedTemplates: { id: string; name: string }[] = [];
+  /** What Meta answers a new template with. */
+  createAnswer = { status: 'PENDING', category: 'UTILITY' };
+  failCreateWith: Error | null = null;
+  failListWith: Error | null = null;
+  failDeleteWith: Error | null = null;
+  /** False: the account has no business account id, so its templates cannot be read or changed. */
+  manages = true;
   private counter = 0;
 
   isConfigured = () => this.configured;
+  managesTemplates = () => this.manages;
+
+  metaTemplates = (): TemplateManagementClient => {
+    if (!this.manages) throw domainError('whatsapp_not_configured');
+    return this.management;
+  };
+
+  private readonly management: TemplateManagementClient = {
+    list: async () => {
+      if (this.failListWith) throw this.failListWith;
+      return this.onMeta;
+    },
+    create: async (template) => {
+      if (this.failCreateWith) throw this.failCreateWith;
+      this.createdTemplates.push(template);
+      const id = `TPL${++this.counter}`;
+      this.onMeta.push({ id, name: template.name, language: template.language, ...this.createAnswer, components: [{ type: 'BODY', text: template.text }] });
+      return { id, ...this.createAnswer };
+    },
+    remove: async (id, name) => {
+      if (this.failDeleteWith) throw this.failDeleteWith;
+      this.deletedTemplates.push({ id, name });
+      this.onMeta = this.onMeta.filter((t) => t.id !== id);
+    },
+  };
 
   client = (): WhatsAppClient =>
     ({
@@ -97,5 +136,13 @@ export class FakeWhatsAppGateway {
     this.sentMedia = [];
     this.templates = [];
     this.phoneInfo = { displayPhoneNumber: '+972 50-123-4567', verifiedName: 'Inkmind' };
+    this.onMeta = [];
+    this.createdTemplates = [];
+    this.deletedTemplates = [];
+    this.createAnswer = { status: 'PENDING', category: 'UTILITY' };
+    this.failCreateWith = null;
+    this.failListWith = null;
+    this.failDeleteWith = null;
+    this.manages = true;
   }
 }

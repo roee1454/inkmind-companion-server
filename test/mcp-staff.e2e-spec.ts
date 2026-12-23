@@ -92,6 +92,7 @@ describe('MCP staff access (e2e)', () => {
       expect(by.get('send_message')).toMatchObject({ readOnlyHint: false, openWorldHint: true });
       expect(by.get('update_project')).toMatchObject({ readOnlyHint: false, openWorldHint: false });
       expect(by.get('delete_time_block')).toMatchObject({ destructiveHint: true });
+      expect(by.get('remove_from_waitlist')).toMatchObject({ readOnlyHint: false, destructiveHint: true });
     });
 
     it('the list of tokens says what each may do', async () => {
@@ -220,6 +221,16 @@ describe('MCP staff access (e2e)', () => {
       const made = await call('create_time_block', block);
       await call('delete_time_block', { id: made.id });
       expect(await call('list_time_blocks')).toEqual([]);
+    });
+
+    it('BC-151: takes an entry off the waitlist, under the member’s name', async () => {
+      const customer = await makeCustomer(t, {});
+      const entry = await t.prisma.waitlistEntry.create({ data: { customerId: customer.id, source: 'ai_bot', wantedStart: inDays(5) } });
+      expect(await call('remove_from_waitlist', { entryId: entry.id })).toEqual({ done: true });
+      expect((await call('list_waitlist')).entries).toEqual([]);
+      const left = await t.prisma.stateTransition.findFirstOrThrow({ where: { entity: 'waitlist', entityId: entry.id, event: 'left' } });
+      expect(left.actor).toBe(`staff:${owner.staff.id}`);
+      expect(await refusal('remove_from_waitlist', { entryId: entry.id })).toBe('waitlist_entry_not_waiting');
     });
 
     it('changes the member’s own hours and never a role', async () => {

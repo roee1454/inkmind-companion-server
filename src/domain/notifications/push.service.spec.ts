@@ -60,7 +60,7 @@ describe('PushService.broadcast', () => {
       device({ id: 'a' }),
       device({ id: 'b', token: 'https://push.test/2' }),
     ]);
-    expect(await service.broadcast({ title: 't', body: 'b' })).toEqual({
+    expect(await service.broadcast({ title: 't', body: 'b' }, ['s1'])).toEqual({
       sent: 2,
       failed: 0,
       skipped: 0,
@@ -68,12 +68,10 @@ describe('PushService.broadcast', () => {
     expect(webPush.send).toHaveBeenCalledTimes(2);
   });
 
-  it('limits the audience to one staff member when asked', async () => {
+  it('sends only to the devices of the named staff members who are active', async () => {
     const { service, findMany } = setup([]);
-    await service.broadcast({ title: 't', body: 'b' }, 'staff-1');
-    expect(findMany).toHaveBeenCalledWith({ where: { staff: { active: true }, staffId: 'staff-1' } });
-    await service.broadcast({ title: 't', body: 'b' });
-    expect(findMany).toHaveBeenLastCalledWith({ where: { staff: { active: true } } });
+    await service.broadcast({ title: 't', body: 'b' }, ['staff-1', 'staff-2']);
+    expect(findMany).toHaveBeenCalledWith({ where: { staff: { active: true }, staffId: { in: ['staff-1', 'staff-2'] } } });
   });
 
   it('skips platforms that have no sender yet, and devices without keys, instead of failing', async () => {
@@ -82,7 +80,7 @@ describe('PushService.broadcast', () => {
       device({ platform: 'fcm' }),
       device({ id: 'nokeys', p256dh: null }),
     ]);
-    expect(await service.broadcast({ title: 't', body: 'b' })).toEqual({
+    expect(await service.broadcast({ title: 't', body: 'b' }, ['s1'])).toEqual({
       sent: 0,
       failed: 0,
       skipped: 3,
@@ -94,7 +92,7 @@ describe('PushService.broadcast', () => {
     const { service, webPush } = setup([device({})], {
       isConfigured: () => false,
     });
-    expect(await service.broadcast({ title: 't', body: 'b' })).toEqual({
+    expect(await service.broadcast({ title: 't', body: 'b' }, ['s1'])).toEqual({
       sent: 0,
       failed: 0,
       skipped: 1,
@@ -119,7 +117,7 @@ describe('PushService.broadcast', () => {
       ],
       { send },
     );
-    expect(await service.broadcast({ title: 't', body: 'b' })).toEqual({
+    expect(await service.broadcast({ title: 't', body: 'b' }, ['s1'])).toEqual({
       sent: 1,
       failed: 2,
       skipped: 0,
@@ -134,7 +132,7 @@ describe('PushService.broadcast', () => {
       {},
       { isConfigured: () => true },
     );
-    expect(await service.broadcast({ title: 't', body: 'b' })).toEqual({
+    expect(await service.broadcast({ title: 't', body: 'b' }, ['s1'])).toEqual({
       sent: 1,
       failed: 0,
       skipped: 0,
@@ -151,7 +149,7 @@ describe('PushService.broadcast', () => {
       device({ id: 'f', platform: 'fcm', token: 'fcm-token' }),
       device({ id: 'i', platform: 'apns', token: 'apns-token' }),
     ]);
-    expect(await service.broadcast({ title: 't', body: 'b' })).toEqual({
+    expect(await service.broadcast({ title: 't', body: 'b' }, ['s1'])).toEqual({
       sent: 0,
       failed: 0,
       skipped: 2,
@@ -173,7 +171,7 @@ describe('PushService.broadcast', () => {
         }),
       },
     );
-    expect(await service.broadcast({ title: 't', body: 'b' })).toEqual({
+    expect(await service.broadcast({ title: 't', body: 'b' }, ['s1'])).toEqual({
       sent: 1,
       failed: 1,
       skipped: 0,
@@ -192,7 +190,7 @@ describe('PushService.broadcast', () => {
       {} as WebPushClient,
       {} as FcmClient,
     );
-    expect(await service.broadcast({ title: 't', body: 'b' })).toEqual({
+    expect(await service.broadcast({ title: 't', body: 'b' }, ['s1'])).toEqual({
       sent: 0,
       failed: 0,
       skipped: 0,

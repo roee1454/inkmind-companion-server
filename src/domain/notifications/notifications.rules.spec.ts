@@ -1,5 +1,6 @@
 import { notificationSelectorSchema } from './notifications.dto.js';
 import {
+  conversationIdOf,
   conversationLink,
   MAX_PUSH_BODY,
   whatsAppPushBody,
@@ -8,6 +9,12 @@ import {
 describe('notification links and titles', () => {
   it('links to the conversation route of the app', () => {
     expect(conversationLink('abc')).toBe('/conversations/abc');
+  });
+
+  it('reads the conversation back from its link, and from no other route', () => {
+    expect(conversationIdOf(conversationLink('abc'))).toBe('abc');
+    for (const link of ['/conversations', '/calendar', '/conversations/abc/files'])
+      expect(conversationIdOf(link)).toBeNull();
   });
 
   it('puts the sender before the message in a WhatsApp push', () => {

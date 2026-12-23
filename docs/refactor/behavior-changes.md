@@ -64,6 +64,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-160 | A slot staff vacate by moving an appointment to another time or artist is offered to the waitlist | `domain/appointments`, `waitlist_entries` | approved |
 | BC-131 | Staff hand an appointment or a whole project to another artist in one step, with a switch that tells the customer | routes `POST /appointments/{id}/artist`, `POST /projects/{id}/artist`, MCP tools `move_appointment_to_artist`, `move_project_to_artist`, `openapi.json` | approved |
 | BC-130 | An appointment's change of artist is checked against the new artist's calendar, leaves the previous artist's Google calendar, is logged, and the notice names both artists | `PATCH /appointments/{id}`, MCP `update_appointment`, error codes `artist_not_available`, `artist_unchanged`, `staff_inactive`, event `appointment.artist-changed` | approved |
+| BC-110 | Each staff member chooses what they are told about (only theirs, every system notification, or WhatsApp messages too) and turns notifications on and off | schema (two columns on `staff`, one on `notifications`), `GET /notifications` (a query flag), staff responses, `domain/notifications/audience` | approved |
 | BC-108 | The studio cancels while the customer has another request open: the apology is always sent and the open request goes on | `flows/booking-engine/staff`, `booking-requests` | approved |
 | BC-107 | The bot says an appointment was cancelled only when one was, and "cancel only hers" is about her appointment | booking engine, interpreter prompt | approved |
 | BC-106 | A move to a time already said is checked at once, with one yes, and a deposit already sent is not asked for again | booking engine | approved |
@@ -72,6 +73,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-100 | A staff decision sends nothing to a blocked customer, and is kept as a draft while the conversation is paused | booking engine | approved |
 | BC-099 | A picture turned down before the health form is signed does not end the deposit | deposit machine | approved |
 | BC-098 | A deactivated staff member gets no push notifications | `PushService` | approved |
+| BC-101 | Staff write a new wording of a WhatsApp template in the app and send it to Meta for approval; it replaces the wording in use only once Meta approves it as a service message | schema (one table), four routes (`/whatsapp/template-wordings`), `GET /whatsapp/templates` (two fields), every template send, webhook, lifecycle tick, MCP tools, errors | approved (2026-12-23) |
 | BC-091 | A round of live tests is a run with a hard budget (up to $5) and a stop; the bot answers simulated (`+999`) customers only while one is open | table `simulation_runs`, `/simulation/run`, MCP tools `start_simulation_run`, `stop_simulation_run`, `get_simulation_run`, error codes `simulation_run_open`, `simulation_run_required` | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
@@ -1597,6 +1599,20 @@ Requested by the owner (2026-12-23, project thread: an analytics screen for whic
 - **Source from words, tightened.** The words of a message name a source only in a customer's first message (was: every message until one matched). "חבר" or "חברה" alone is no longer a recommendation, and "בסטודיו" or "שלט" alone is no longer a walk-in; as an answer to the health form's "how did you hear about us" they still are. A Meta ad or post referral is read as before.
 - **Tracked links.** `GET /analytics/source-links` gives a `wa.me` link per place the studio advertises, each opening with Hebrew words the source is read back from ("היי, הגעתי מהאינסטגרם"). The number is read from Meta; without it the texts are returned with no link.
 - Tests: `test/analytics.e2e-spec.ts`, `inquiry.rules.spec.ts`, `analytics.rules.spec.ts`, `attribution.rules.spec.ts`, `test/booking-engine-inbound.e2e-spec.ts`, `test/booking-engine-turn.e2e-spec.ts`.
+
+## BC-101: The studio's own wording of a template, sent to Meta from the app
+Asked for by the owner (2026-12-23, project chat: when he does not like one of the fixed templates he wants to ask for approval of a new wording in the app). Until now a template's text could only be changed by hand on Meta or with the JSON file of the runbook.
+- **A wording** is a text staff write for one template of the catalog in one language (`he`, `en`), with the template's variables as `{name}`, `{day}`. It is stored in `template_wordings` and sent to Meta as a template of its own (`<template>_w<8 hex>`, UTILITY), so the template customers get now is not edited and keeps going out while Meta reviews the new one.
+- **Before it is sent** the server checks the rules Meta applies by machine and answers 400 `template_wording_invalid` with the rule in Hebrew: a variable the template does not have, a wording that starts or ends with a variable, two variables with no word between them, fewer than 2x+1 words for x variables, more than 1024 characters. One wording of a template and language waits at a time (409 `template_wording_waiting`, held by a unique index).
+- **Meta's answer** reaches the server three ways that end in one place (`WordingReview.apply`): the `message_template_status_update` and `template_category_update` webhooks, the list read when the page is opened, and the lifecycle tick while a wording waits. An approved wording that waited goes into use by itself and replaces the one before it; a refused one changes nothing and keeps Meta's reason; one Meta files as MARKETING is never used (the owner's rule: service templates only); one in use that Meta pauses, disables or deletes gives its place back to the original. Each of these tells staff with a notification that links to the template's page.
+- **Sending.** `TemplateWordings.resolve` is asked by the three places that send a template (the bot's `CustomerMessenger.sendTemplate`, the staff send and the lifecycle dispatcher): a send by the template's name goes out under the wording's name, with the values in the wording's own order, and the stored message is the text the customer read. A wording that needs a value the send does not have goes out as the original.
+- **Routes** (tag `whatsapp`): `GET /whatsapp/template-wordings` (every member), `POST /whatsapp/template-wordings`, `PUT /whatsapp/template-wordings/in-use` (an approved wording, or `null` for the original) and `DELETE /whatsapp/template-wordings/{id}` (also deletes it on Meta), the last three for owners and admins. `GET /whatsapp/templates` lists the wording in use in place of its original, and each template there gains `key` (the catalog name) and `custom`.
+- **MCP:** `list_template_wordings` for every assistant; `submit_template_wording`, `use_template_wording` and `withdraw_template_wording` for the assistant of an owner or an admin.
+- **Errors:** `template_not_found` 404, `template_wording_not_found` 404, `template_wording_invalid` 400, `template_wording_waiting` 409, `template_wording_not_approved` 409, `template_submit_failed` 502.
+- **Database:** partial unique indexes for one wording in use and one waiting per template and language; a CHECK that a wording in use is APPROVED and UTILITY; live changes as entity `template_wording`.
+- **Not done:** editing the original itself, buttons, headers and footers (the studio's templates have a body only), and an appeal of a refusal from the app.
+- Needs `WHATSAPP_BUSINESS_ACCOUNT_ID` and a token with `whatsapp_business_management` (already set on dev); without them the page says wordings cannot be sent. The dev Meta app already subscribes to both webhook fields.
+- Tests: `src/domain/whatsapp/templates/wording.rules.spec.ts`, `test/template-wordings.e2e-spec.ts`, `test/db-invariants.e2e-spec.ts`.
 **Status:** approved; requested by the owner (2026-12-23).
 
 ## BC-160: A slot staff vacate by moving an appointment goes to the waitlist
@@ -1637,6 +1653,17 @@ docs/bot-spec/02 asks for the address in the confirmed text; no setting held it,
 - Tests: `text.rules.spec.ts`, `test/settings.e2e-spec.ts`, A9 in `test/acceptance-appointment.e2e-spec.ts`.
 **Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
 
+## BC-110: Each staff member chooses what they are told about
+Every notification was listed for everyone and pushed to every device of every active member.
+- `Staff.notificationLevel` (`mine`, `system`, `everything`; default `everything`, as before) and `Staff.notificationsEnabled` (default on), read in `GET /staff` and set through `PATCH /staff/{id}` by the member or an admin, and through the `update_my_profile` tool.
+- `Notification.concerns` holds the active staff a notification concerns, set when it is created: the artists of the customer's open appointments, booking requests and projects, else the artist of their last appointment that was held, and the staff its cause names (the artist of an appointment made or changed in the app, and the one it moved from). The customer comes from a link to a conversation or from `about`.
+- `mine` is what concerns the member; `system` adds every system notification; `everything` adds every customer's WhatsApp message. What concerns nobody in particular (a new customer, a studio matter) concerns the owners and admins.
+- The list, the unread count, read and delete (the routes and the tools) cover only what reaches the caller. Read state stays shared: one member's read is everyone's.
+- The push goes to the members a notification reaches who have notifications on. Off stops the push only; the list still follows the level. The test push ignores the switch.
+- `GET /notifications?alerting=true` returns nothing while the caller's notifications are off, for the Android app, which raises its own alerts from this list.
+- Tests: `audience.rules.spec.ts`, `test/notification-audience.e2e-spec.ts`.
+**Status:** approved; requested by the owner (2026-12-23). The owner chose the screen, not each rule above: who a notification concerns and what the managers take are the builder's reading, to confirm at the merge.
+
 ## BC-120: The studio writes its own context for the bot
 Asked for by the owner (2026-12-23, project chat): more context that the studio adds itself, given to the bot before every reply and made cheap with prompt caching.
 - `Settings.botContext`: free text in the studio's own words, empty by default, at most 4,000 characters. It is the `botContext` field of `GET` and `PATCH /v1/settings/customer-bot`; owners and admins change it, and it is stored trimmed.
@@ -1645,3 +1672,17 @@ Asked for by the owner (2026-12-23, project chat): more context that the studio 
 - The output guard counts it among what the studio gave: a number or a price the studio wrote there may be said, and anything else is refused as before.
 - Tests: `prompts/base.rules.spec.ts`, `test/bot-studio-context.e2e-spec.ts`.
 **Status:** approved; asked for by the owner (2026-12-23).
+
+## BC-150: A waitlist entry carries what it links to
+`GET /v1/waitlist` named the customer and the artist, with no id to open the conversation, the artist, the appointment or the piece from the entry.
+- Each entry adds `conversationId`, `artistId`, `currentAppointmentId`, `projectId` and `projectTitle`: the piece of the appointment that would move, else the one the conversation is about. The MCP tool `list_waitlist` returns the same.
+- Tests: BC-150 beside W11 in `test/acceptance-appointment.e2e-spec.ts`.
+**Status:** approved: the owner asked for the waitlist redesign with search and internal links (2026-12-23); he decides at the merge.
+
+## BC-151: Staff take an entry off the waitlist
+The waitlist machine lets staff end an entry (`left`), and nothing in the app could send it: an entry left only by the customer's words or by a timer.
+- `DELETE /v1/waitlist/:id` runs `left` as the signed-in member through the engine (204). The customer is told nothing. A slot the entry was offered passes to the next in line, as after a refusal.
+- 404 `waitlist_entry_not_found`; 409 `waitlist_entry_not_waiting` when the entry already left the list. The transition is recorded under the member (`staff:<id>`).
+- An assistant connected as staff has the same act as the MCP tool `remove_from_waitlist` (BC-090).
+- Tests: BC-151 beside W11 in `test/acceptance-appointment.e2e-spec.ts`, and in `test/mcp-staff.e2e-spec.ts`.
+**Status:** approved: the owner picked the waitlist design that has this button (design A, 2026-12-23); he decides at the merge.

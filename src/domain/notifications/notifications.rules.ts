@@ -5,6 +5,11 @@ export function conversationLink(conversationId: string): string {
   return `/conversations/${conversationId}`;
 }
 
+/** The conversation a link opens, or null for any other route. */
+export function conversationIdOf(link: string): string | null {
+  return /^\/conversations\/([^/?#]+)$/.exec(link)?.[1] ?? null;
+}
+
 /** The title of every customer-message push. */
 export const WHATSAPP_PUSH_TITLE = 'INKMIND';
 

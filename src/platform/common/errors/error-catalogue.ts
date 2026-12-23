@@ -214,12 +214,26 @@ export const ERRORS = {
     status: 415,
     message: 'ניתן להעלות תמונות PNG, JPEG או WebP בלבד.',
   },
+  template_not_found: { status: 404, message: 'התבנית לא קיימת.' },
+  template_submit_failed: { status: 502, message: 'מטא לא קיבלה את הנוסח.' },
+  template_wording_invalid: { status: 400, message: 'הנוסח לא עומד בכללים של מטא.' },
+  template_wording_not_approved: {
+    status: 409,
+    message: 'אפשר להשתמש רק בנוסח שמטא אישרה כהודעת שירות.',
+  },
+  template_wording_not_found: { status: 404, message: 'הנוסח לא נמצא.' },
+  template_wording_waiting: {
+    status: 409,
+    message: 'נוסח אחר של התבנית הזאת כבר מחכה לאישור של מטא. אפשר לבטל אותו או לחכות לתשובה.',
+  },
   validation_failed: { status: 400, message: 'הנתונים שנשלחו אינם תקינים.' },
   voice_note_too_large: { status: 413, message: 'ההקלטה ארוכה מדי (עד 16MB).' },
   voice_note_unreadable: {
     status: 415,
     message: 'לא הצלחתי לקרוא את ההקלטה. כדאי להקליט שוב.',
   },
+  waitlist_entry_not_found: { status: 404, message: 'הרשומה ברשימת ההמתנה לא נמצאה.' },
+  waitlist_entry_not_waiting: { status: 409, message: 'הלקוח כבר לא ברשימת ההמתנה.' },
   whatsapp_connection_failed: {
     status: 502,
     message: 'בדיקת החיבור לוואטסאפ נכשלה.',

@@ -65,6 +65,7 @@ export class HealthFormListener implements OnModuleInit {
         : `התקבלה הצהרת בריאות מ${who} בלי תור שמחכה לה. ייתכן שהיא של מלווה שהוזמן יחד עם לקוח אחר.`,
       type: 'warning',
       ...(customer.conversation ? { link: conversationLink(customer.conversation.id) } : {}),
+      about: { customerId },
     });
   }
 }

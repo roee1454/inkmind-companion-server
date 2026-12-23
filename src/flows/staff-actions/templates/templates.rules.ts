@@ -1,145 +1,34 @@
-import { ENGINE_TEMPLATES } from '../../../domain/whatsapp/engine-templates.rules.js';
+import type { MetaMessageTemplate } from '../../../integrations/whatsapp/whatsapp.types.js';
+import { TEMPLATE_CATALOG } from '../../../domain/whatsapp/templates/catalog.rules.js';
+import { isWordingName } from '../../../domain/whatsapp/templates/wording.rules.js';
 
-/**
- * The one description of every WhatsApp template the studio sends: what it is called, when it goes out, which step of
- * the customer's journey it belongs to (1 to 7, the pages of the app's bot settings; null for staff-only templates) and
- * what each `{{n}}` stands for. The chat's template picker and the bot settings both read it through
- * `GET /v1/whatsapp/templates`, so a template has the same name and meaning on every screen.
- */
-export interface TemplateInfo {
-  label: string;
-  /** When it is sent, in one line. */
-  description: string;
-  step: number | null;
-  paramLabels: string[];
-}
-
-const CUSTOMER = 'שם הלקוח/ה';
-const DAY = 'יום ותאריך';
-
-export const TEMPLATE_CATALOG: Record<string, TemplateInfo> = {
-  [ENGINE_TEMPLATES.nudge]: {
-    label: 'תזכורת אחרי שקט',
-    description: 'כשהלקוח לא ענה בזמן שנקבע.',
-    step: 1,
-    paramLabels: [CUSTOMER],
-  },
-  [ENGINE_TEMPLATES.waitlistOffer]: {
-    label: 'הצעת מועד מרשימת ההמתנה',
-    description: 'כשהתפנה מועד שמתאים לבקשה.',
-    step: 2,
-    paramLabels: [CUSTOMER, DAY, 'שעה'],
-  },
-  [ENGINE_TEMPLATES.waitlistRemoved]: {
-    label: 'יצא מרשימת ההמתנה',
-    description: 'אחרי שתי הצעות שלא נענו.',
-    step: 2,
-    paramLabels: [CUSTOMER],
-  },
-  [ENGINE_TEMPLATES.waitlistExpired]: {
-    label: 'ההמתנה נגמרה',
-    description: 'כשתקופת ההמתנה עברה בלי מועד.',
-    step: 2,
-    paramLabels: [CUSTOMER],
-  },
-  [ENGINE_TEMPLATES.holdReminder]: {
-    label: 'תזכורת לשריון',
-    description: 'במקום ההודעה הקבועה, אחרי 24 שעות שקט.',
-    step: 3,
-    paramLabels: [CUSTOMER, DAY, 'שעה', 'שעות עד שהשריון פג'],
-  },
-  [ENGINE_TEMPLATES.holdExpired]: {
-    label: 'השריון פג',
-    description: 'במקום ההודעה הקבועה, אחרי 24 שעות שקט.',
-    step: 3,
-    paramLabels: [CUSTOMER, DAY],
-  },
-  [ENGINE_TEMPLATES.reminder3d]: {
-    label: 'תזכורת, 3 ימים לפני',
-    description: 'ב-10:00, שלושה ימים לפני התור.',
-    step: 5,
-    paramLabels: [CUSTOMER, DAY, 'שעה', 'שם המקעקע/ת'],
-  },
-  [ENGINE_TEMPLATES.reminder1d]: {
-    label: 'תזכורת, יום לפני',
-    description: 'ב-10:00, יום לפני התור.',
-    step: 5,
-    paramLabels: [CUSTOMER, 'שעה', 'שם המקעקע/ת'],
-  },
-  [ENGINE_TEMPLATES.nextSession]: {
-    label: 'בדיקת החלמה',
-    description: 'בסוף ההחלמה, כשיש עוד סשן בפרויקט.',
-    step: 7,
-    paramLabels: [CUSTOMER],
-  },
-  [ENGINE_TEMPLATES.review]: {
-    label: 'בקשת ביקורת',
-    description: 'שלושה ימים אחרי הסשן האחרון.',
-    step: 7,
-    paramLabels: [CUSTOMER, 'קישור לביקורת בגוגל'],
-  },
-  // Templates the bot does not send itself; staff may still pick them from the chat.
-  healing_check: {
-    label: 'בדיקת החלמה',
-    description: 'בסוף תקופת ההחלמה אחרי סשן.',
-    step: null,
-    paramLabels: [CUSTOMER],
-  },
-  nps_request: {
-    label: 'שאלת משוב (1–10)',
-    description: 'בסוף הפרויקט, כשהסטודיו שואל קודם על דירוג.',
-    step: null,
-    paramLabels: [CUSTOMER],
-  },
-  consultation_followup: {
-    label: 'מעקב אחרי פגישת ייעוץ',
-    description: 'כמה ימים אחרי ייעוץ, כשלא נקבע קעקוע.',
-    step: null,
-    paramLabels: [CUSTOMER],
-  },
-  general_update: {
-    label: 'עדכון כללי / יצירת קשר',
-    description: 'פתיחה מחודשת של חלון ההודעות מול הלקוח/ה.',
-    step: null,
-    paramLabels: [CUSTOMER, 'תוכן העדכון'],
-  },
-  // BC-087: staff have the answer to a parked question after WhatsApp's 24 hours; the customer writes back to get it.
-  staff_answer_ready: {
-    label: 'יש תשובה לשאלה',
-    description: 'כשהצוות ענה על שאלה ממתינה אחרי שחלון 24 השעות נסגר.',
-    step: null,
-    paramLabels: [CUSTOMER],
-  },
-  health_declaration_notice: {
-    label: 'קישור להצהרת בריאות',
-    description: 'הודעת תבנית עם קישור למילוי הצהרת בריאות דיגיטלית.',
-    step: null,
-    paramLabels: [CUSTOMER],
-  },
-};
-
-/** The templates the bot engine sends, by their name on Meta: the ones the bot settings list. */
-export const ENGINE_TEMPLATE_NAMES: string[] = Object.values(ENGINE_TEMPLATES);
-
-export function parseTemplateParameters(
-  templateName: string,
-  bodyText: string,
-  exampleBodyText?: string[],
-): Array<{
+export interface TemplateParam {
   index: number;
   label: string;
   placeholder: string;
   example?: string;
-}> {
+}
+
+/**
+ * The `{{n}}` parameters of a template body, each with what it stands for. `order` names the variable behind each
+ * number for a wording of the studio's own; an original takes them in the catalog's order.
+ */
+export function parseTemplateParameters(
+  templateName: string,
+  bodyText: string,
+  exampleBodyText?: string[],
+  order?: readonly string[],
+): TemplateParam[] {
   const matches = bodyText.match(/\{\{(\d+)\}\}/g) || [];
   const uniqueIndexes = Array.from(
     new Set(matches.map((m) => parseInt(m.replace(/\D/g, ''), 10))),
   ).sort((a, b) => a - b);
 
-  const knownMeta = TEMPLATE_CATALOG[templateName];
+  const variables = TEMPLATE_CATALOG[templateName]?.variables;
 
   return uniqueIndexes.map((idx, i) => {
-    const label = knownMeta?.paramLabels[i] || `פרמטר {{${idx}}}`;
+    const variable = order ? variables?.find((v) => v.key === order[i]) : variables?.[i];
+    const label = variable?.label || `פרמטר {{${idx}}}`;
     const example = exampleBodyText?.[i];
     const placeholder = example ? `למשל: ${example}` : `ערך עבור {{${idx}}}`;
     return {
@@ -149,6 +38,69 @@ export function parseTemplateParameters(
       example,
     };
   });
+}
+
+/** A wording of the studio's own, as far as the list of templates needs to know it. */
+export interface WordingOnMeta {
+  templateKey: string;
+  language: string;
+  metaName: string;
+  inUse: boolean;
+  variables: readonly string[];
+}
+
+export interface SendableTemplate {
+  id: string;
+  /** The name to send it by. */
+  name: string;
+  /** The template of the catalog it is a wording of; its own name for any other template. */
+  key: string;
+  /** The studio's own wording, approved in place of the original. */
+  custom: boolean;
+  displayName: string;
+  description: string;
+  language: string;
+  category: string;
+  status: string;
+  step: number | null;
+  bodyText: string;
+  params: TemplateParam[];
+}
+
+/**
+ * What staff may send now, out of what Meta approved: one text per template and language. A wording of the studio's
+ * own is listed only while it is the one in use, under the name and step of its template, and then the original it
+ * replaced is left out (BC-101).
+ */
+export function sendableTemplates(approved: readonly MetaMessageTemplate[], wordings: readonly WordingOnMeta[]): SendableTemplate[] {
+  const byMetaName = new Map(wordings.map((w) => [w.metaName, w]));
+  const replaced = new Set(wordings.filter((w) => w.inUse).map((w) => `${w.templateKey}:${w.language}`));
+  const keys = Object.keys(TEMPLATE_CATALOG);
+  const out: SendableTemplate[] = [];
+  for (const tpl of approved) {
+    if (shouldExcludeTemplate({ name: tpl.name, language: tpl.language })) continue;
+    const wording = byMetaName.get(tpl.name);
+    if (wording ? !wording.inUse : isWordingName(tpl.name, keys) || replaced.has(`${tpl.name}:${tpl.language}`)) continue;
+    const key = wording?.templateKey ?? tpl.name;
+    const known = TEMPLATE_CATALOG[key];
+    const body = tpl.components?.find((c) => c.type === 'BODY');
+    const bodyText = body?.text || '';
+    out.push({
+      id: tpl.id || tpl.name,
+      name: tpl.name,
+      key,
+      custom: Boolean(wording),
+      displayName: known?.label || tpl.name.replace(/_/g, ' '),
+      description: known?.description || `תבנית מאושרת Meta (${tpl.category})`,
+      language: tpl.language,
+      category: tpl.category,
+      status: tpl.status,
+      step: known?.step ?? null,
+      bodyText,
+      params: parseTemplateParameters(key, bodyText, body?.example?.body_text?.[0], wording?.variables),
+    });
+  }
+  return out;
 }
 
 /** Names the bot no longer sends (reworded as Utility under new names, 2026-12-16); they still sit on the dev account. */

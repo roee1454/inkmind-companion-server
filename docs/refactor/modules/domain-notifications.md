@@ -31,15 +31,17 @@ No import breaks the order once the moves below are done.
 
 ## Behavior changes
 
-None.
+BC-098, BC-110
 
 ## Done, and what differs from the plan above
 
 - `devices` is folded in: `devices.module.ts` is deleted, its controller, service and `push.service` live here, and `WebPushClient` is provided by this module.
+- BC-110: `audience/` decides who a notification concerns (`NotificationAudienceService.concerns`, from reads of customers, appointments, booking requests, projects and staff) and who it reaches (`reaches` and `reachesFilter` in `audience.rules.ts`, one rule for the list and for the push). The member's choice is two columns of `Staff`, written by the `staff` module.
 
 ## Layout
 
 ```
 notifications/   module, service, controller, dto, rules, push.service
+  audience/      audience.rules, audience.service
   devices/       devices.controller, devices.dto, devices.service
 ```

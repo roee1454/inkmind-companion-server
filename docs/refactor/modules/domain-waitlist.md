@@ -36,4 +36,6 @@ BC-003, BC-005
 - No `waitlist.rules.ts`: nothing decides which status may follow which today, and enforcing a table would change behavior. Add it with the first rule.
 - New engine (BC-042): `waitlist.rules.ts` holds the window of an entry without an appointment (`waitlistWindowSchema`, `windowAround`), which freed slot fits which entry (`offerStart`), the offered start (`offeredAt`) and the place in line (`placeInLine`). The service adds `join`, `activeFor`, `active`, `waiting`, `offeredBlocks` and `forStaff`; `GET /v1/waitlist` (`waitlist.controller.ts`) lists live entries for staff (W11). The offer flow itself is in `flows/booking-engine/waitlist`.
 - BC-105: `offerStart` and `placeInLine` compare the calendar day, and `attachCurrent` puts an entry on the appointment being moved.
+- BC-150: `forStaff` also returns what an entry links to: the conversation, the artist, the appointment it would move and the piece (that appointment's, else the conversation's active one).
+- BC-151: `move` takes the id of the staff member who ran the event; the route that removes an entry is in `flows/booking-engine/waitlist` (it needs the engine).
 - BC-160: an entry keeps the freed slot it is offered (`offeredStaffId`, `offeredMinutes`, written by `rememberOffered`), since staff may move the appointment that freed it; `offeredBlocks` reads them.

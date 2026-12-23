@@ -117,6 +117,8 @@ export class ArtistMoveService {
       ...projectMovedNotice({ title: project.title ?? '', customerName: customer?.name || 'לקוח', from: previous?.name ?? null, to: artist.name, appointments: moved.length }),
       type: 'info',
       link: `/projects/${id}`,
+      // The artist who gave it up hears of it too.
+      about: { customerId: project.customerId, staffIds: [project.primaryStaffId, dto.staffId] },
     });
 
     const next = moved[0]?.after.startTime ?? null;

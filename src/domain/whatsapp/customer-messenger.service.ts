@@ -13,6 +13,7 @@ import {
 } from '../../integrations/whatsapp/whatsapp.client.js';
 import { type MediaColumns, MessagesService } from '../conversations/messages/messages.service.js';
 import { templateParam } from './customer-text.rules.js';
+import { TemplateWordings } from './templates/wordings.service.js';
 import { WhatsAppGateway } from './whatsapp.gateway.service.js';
 
 export type ConversationWithCustomer = Conversation & { customer: Customer };
@@ -24,6 +25,7 @@ export class CustomerMessenger {
     private readonly prisma: PrismaService,
     private readonly gateway: WhatsAppGateway,
     private readonly messages: MessagesService,
+    private readonly wordings: TemplateWordings,
   ) {}
 
   async load(conversationId: string): Promise<ConversationWithCustomer> {
@@ -104,7 +106,8 @@ export class CustomerMessenger {
 
   /**
    * Sends an approved Meta template (the only way to reach a customer once the 24-hour window closed) and
-   * stores `shownAs`, the text staff see in the conversation.
+   * stores `shownAs`, the text staff see in the conversation. When the studio's own wording of the template is in
+   * use (BC-101), that wording is sent, and stored as the customer reads it.
    */
   async sendTemplate(
     conversation: ConversationWithCustomer,
@@ -113,18 +116,19 @@ export class CustomerMessenger {
     options: { senderType: SenderType },
   ): Promise<Message> {
     const client = this.gateway.client();
+    const send = await this.wordings.resolve(template.name, template.language, template.params);
     let wamid: string;
     try {
       ({ wamid } = await client.sendTemplate({
         to: this.phoneOf(conversation),
-        templateName: template.name,
+        templateName: send.name,
         languageCode: template.language ?? 'he',
-        components: template.params.length ? [{ type: 'body', parameters: template.params.map((text) => ({ type: 'text', text: templateParam(text) })) }] : [],
+        components: send.params.length ? [{ type: 'body', parameters: send.params.map((text) => ({ type: 'text', text: templateParam(text) })) }] : [],
       }));
     } catch (error) {
       throw this.failure(error, 'שליחת התבנית נכשלה.', 'שליחת התבנית נכשלה');
     }
-    return this.store(conversation.id, wamid, shownAs, 'template', options);
+    return this.store(conversation.id, wamid, send.body ?? shownAs, 'template', options);
   }
 
   async store(
