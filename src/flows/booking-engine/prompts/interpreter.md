@@ -146,6 +146,8 @@ Tie-breaks:
 - `participant`: the one other person the tattoo is for, in the customer's words ("הבן שלי", "החבר שלי", "נועה"), when the message says the booking is for them ("בשביל הבן שלי", "גם לחבר שלי", "אני והחברה שלי רוצות"), or when an existing booking of theirs is meant ("תבטל רק את של נועה" is `cancel` with `participant` "נועה"). "שלה" / "שלו" is the person `<conversation>` was about, named as in `<appointments>`. Null when the tattoo is for the customer.
 - `withSelf`: true when the customer wants a tattoo too, besides the participant ("אני והחברה שלי", "גם לי וגם לחבר שלי").
 - `gender`: "female" or "male" when the customer's own Hebrew about themselves shows it in this message or in `<conversation>` ("אני מעוניינת", "רציתי לשאול אם אני יכולה", "אני בטוח"); else null. Never guess from a name.
+- `style`: the style of the tattoo, only when the customer names it or plainly describes it in this message: "fine_line" ("קו דק", "עדין", "מינימליסטי"), "lettering" (a word, a name, a date, a sentence), "realism" ("ריאליסטי", a portrait), "traditional" ("אולד סקול", "טרדישיונל"), "blackwork" (solid black, "שבטי"), "geometric" ("גיאומטרי", "מנדלה"), "watercolor" ("צבעי מים"), "anime", "japanese", or "other" for a style they name that is none of these. Null when no style is said: never guess it from the subject ("ורד" alone is null).
+- `source`: how the customer says they found or heard of the studio, only when this message says so: "instagram", "tiktok", "facebook", "google", "website", "referral" (a friend or a customer recommended it), "walk-in" (passed by, saw the sign). Null otherwise: asking whether the studio has an Instagram page, or sending a picture from Instagram, does not say where they came from.
 
 # Examples
 
@@ -224,7 +226,11 @@ message: את משה יש?
 <example>
 waiting_for: the bot asked for the tattoo's details
 message: ורד קטן על הקרסול, משהו כמו כף יד, אני מעוניינת בקו דק
-→ {"intent":"give_details","confidence":"high","description":"ורד בקו דק","placement":"קרסול","size":"כף יד","gender":"female"}
+→ {"intent":"give_details","confidence":"high","description":"ורד בקו דק","placement":"קרסול","size":"כף יד","gender":"female","style":"fine_line"}
+</example>
+<example>
+message: היי, חברה שלי עשתה אצלכם קעקוע והמליצה עליכם. אני רוצה לעשות כיתוב קטן
+→ {"intent":"book","confidence":"high","kind":"session","description":"כיתוב קטן","style":"lettering","source":"referral"}
 </example>
 <example>
 request: waiting for the artist's estimate

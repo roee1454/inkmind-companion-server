@@ -144,6 +144,20 @@ describe('Acceptance: an appointment that already exists (e2e)', () => {
       expect(sentTo(c).at(-1)).toBe('ביטלתי את התור של שירן.');
     });
 
+    it('a yes in more words, read by the model with her name, still cancels hers and opens nothing for her (live round 2)', async () => {
+      const c = await customer(t);
+      const mine = await book(c, at(5, 12));
+      const hers = await book(c, at(5, 14), { participant: 'שירן' });
+      await c.says('תבטל רק את של שירן', { intent: 'cancel', participant: 'שירן' });
+      await c.says('כן, את של שירן', { intent: 'confirm', participant: 'שירן' });
+      expect(await statusOf(hers.id)).toBe('cancelled');
+      expect(await requests(c)).toHaveLength(0);
+      // Hers is gone: asking again never turns to the customer's own appointment.
+      await c.says('תבטל רק את של שירן', { intent: 'cancel', participant: 'שירן' });
+      expect((await c.question())!.kind).toBe('choose_target');
+      expect(await statusOf(mine.id)).toBe('confirmed');
+    });
+
     it('with two appointments the list names whose each is', async () => {
       const c = await customer(t);
       await book(c, at(5, 12));

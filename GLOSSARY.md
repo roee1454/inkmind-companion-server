@@ -30,6 +30,10 @@ _Avoid_: Ticket, task, open query
 A customer who has not had a session yet, as shown on the leads board by where their conversation stands. It is a view of a customer, never a stored record.
 _Avoid_: Prospect
 
+**Inquiry**:
+A customer in the period they first wrote in, as the analytics count them: where they came from and how far they got. Like a lead, a view of a customer, never a stored record.
+_Avoid_: Conversion, funnel entry
+
 ## Booking
 
 **Appointment**:

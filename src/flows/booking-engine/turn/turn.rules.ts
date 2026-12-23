@@ -26,6 +26,9 @@ export const ANY_ARTIST = 'any';
 /** About something that is already there: another person named with these is not one more booking. */
 const ABOUT_EXISTING = new Set(['cancel', 'reschedule', 'cant_come', 'paid', 'signed', 'status', 'withdraw', 'undo', 'leave_waitlist']);
 const ABOUT_APPOINTMENT = new Set(['cancel', 'reschedule', 'cant_come']);
+/** Questions about an appointment that exists: the person named in the answer is the one the question was about. */
+const APPOINTMENT_QUESTIONS = new Set(['confirm_cancel', 'choose_target', 'cancel_or_move']);
+const ANSWERS = new Set(['confirm', 'decline', 'choose_option']);
 
 const BOOKING_INTENTS = new Set(['book', 'choose_kind', 'give_details', 'propose_slot', 'ask_availability', 'choose_artist']);
 
@@ -42,6 +45,7 @@ function dataOf(r: Interpretation): RequestData {
   if (r.description) details.description = r.description;
   if (r.placement) details.placement = r.placement;
   if (r.size !== null) details.size = r.size;
+  if (r.style) details.style = r.style;
   return {
     ...(r.kind ? { kind: r.kind } : {}),
     ...(Object.keys(details).length ? { details } : {}),
@@ -170,6 +174,7 @@ function forParticipant(input: TurnInput): TurnDecision | null {
   const r = input.reading;
   const who = r.participant?.trim();
   if (!who || ABOUT_EXISTING.has(r.intent) || (input.openRequests ?? []).some((o) => o.participant && samePerson(o.participant, who))) return null;
+  if (input.question && APPOINTMENT_QUESTIONS.has(input.question.kind) && ANSWERS.has(r.intent)) return null;
   if (r.intent === 'change_slot' && appointmentNamed(input.appointments, who, null)) return null;
   const data = withArtist(dataOf(r), r, input.artists);
   if (input.focus?.entity === 'booking_request') return { do: 'add_participant', participant: who, data };
@@ -177,15 +182,15 @@ function forParticipant(input: TurnInput): TurnDecision | null {
 }
 
 /**
- * Cancelling or moving something of a person with no appointment by that name: their own open request closes, and
- * while the bot is on someone else's request it asks which appointment is meant, never touching the wrong one.
+ * Cancelling or moving something of a person with no appointment by that name: their own open request closes;
+ * otherwise the bot asks which appointment is meant, never touching someone else's.
  */
 function aboutTheirs(input: TurnInput, who: string): TurnDecision | null {
   const { intent, slotText } = input.reading;
   if (!ABOUT_APPOINTMENT.has(intent) && intent !== 'withdraw') return null;
   const request = input.openRequests?.find((o) => o.participant && samePerson(o.participant, who));
   if (request) return request.id !== input.focus?.id && (intent === 'cancel' || intent === 'withdraw') ? { do: 'request_event', id: request.id, event: 'cancelled', data: {} } : null;
-  if (intent === 'withdraw' || input.focus?.entity !== 'booking_request' || !input.appointments.length) return null;
+  if (intent === 'withdraw' || !input.appointments.length) return null;
   const purpose = intent === 'reschedule' ? 'reschedule' : 'cancel';
   return { do: 'ask', kind: 'choose_target', targetId: null, purpose, ...(purpose === 'reschedule' && slotText ? { slotText } : {}) };
 }

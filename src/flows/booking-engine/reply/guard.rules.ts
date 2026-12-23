@@ -146,6 +146,9 @@ export function guardPhrasing(text: string, facts: readonly string[], said: read
 const CANCELLED_CLAIMS = [
   /(?<!\p{L})(?:ביטלתי|בוטל(?:ה|ו)?)(?!\p{L})[^.!?\n]{0,20}(?<!\p{L})(?:ה|ל|ב)?(?:תור(?:ים)?|פגיש(?:ה|ת)|סשן)(?!\p{L})/u,
   /(?<!\p{L})(?:ה|ש?ה)?(?:תור(?:ים)?|פגיש(?:ה|ת)|סשן)(?!\p{L})[^.!?\n]{0,40}(?<!\p{L})(?:בוטל(?:ה|ו)?|מבוטל(?:ת|ים)?)(?!\p{L})/u,
+  // "הייעוץ" and "הקעקוע" only as the thing cancelled itself: "ביטלתי את הבקשה לייעוץ" closes a request.
+  /(?<!\p{L})ביטלתי(?: ל\p{L}+)? את ה(?:ייעוץ|קעקוע)(?!\p{L})/u,
+  /(?<!\p{L})ה(?:ייעוץ|קעקוע)(?!\p{L})[^.!?\n]{0,40}(?<!\p{L})(?:בוטל(?:ה|ו)?|מבוטל(?:ת|ים)?)(?!\p{L})/u,
 ];
 
 /** Words that tell the customer an appointment was cancelled, or null. "לא ביטלתי" and "אם התור יבוטל" are not such a claim. */

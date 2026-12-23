@@ -67,6 +67,7 @@ function setup(
     {} as never,
     { flooded: async () => false } as never,
     { pay: async (_phone: string, work: () => Promise<unknown>) => ({ over: false, value: await work() }) } as never,
+    { learnSource: async () => undefined } as never,
   );
   return { runner, turns, responder, log, send };
 }

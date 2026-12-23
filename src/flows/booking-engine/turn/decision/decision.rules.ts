@@ -69,7 +69,7 @@ export type RequestData = {
   artistId?: string;
   /** "Doesn't matter": a consultation takes the artist of the slot chosen (R10), staff assign one for a tattoo (R11). */
   anyArtist?: boolean;
-  details?: Partial<Pick<BookingRequestDetails, 'description' | 'placement' | 'size'>>;
+  details?: Partial<Pick<BookingRequestDetails, 'description' | 'placement' | 'size' | 'style'>>;
   bigPiece?: boolean;
   /** A day or hour said before the request asks for a slot: kept on the request and checked when it does (spec 01 §1). */
   slotText?: string;

@@ -21,6 +21,7 @@ import { deliveryFor, isAcknowledgement, lineText, MAX_TURN_RESTARTS, pendingCus
 import { EngineEscalations } from './escalation.service.js';
 import { readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { EngineTranscriber } from './transcriber.service.js';
+import { CustomerIntakeService } from '../../../domain/customers/intake/intake.service.js';
 import { caughtSummary } from '../interpret/catch-up.rules.js';
 import { bookingRequestMachine } from '../../../domain/booking-requests/machine/machine.rules.js';
 import { HANDOFF_DETAILS, HANDOFF_REASON } from '../turn/handoff.rules.js';
@@ -62,6 +63,7 @@ export class EngineTurnRunner {
     private readonly control: ConversationControlService,
     private readonly escalations: EngineEscalations,
     private readonly simulationRuns: SimulationRuns,
+    private readonly intake: CustomerIntakeService,
   ) {}
 
   /** `pickUp`: given back by staff; with nothing unanswered the open question is asked again (B-30). */
@@ -164,6 +166,8 @@ export class EngineTurnRunner {
       if (error instanceof TurnSupersededError) return restart();
       throw error;
     }
+    // BC-103: where the customer says they found the studio is kept for the analytics; a failure never costs the reply.
+    if (turn.reading?.source) await this.intake.learnSource(conversation.customerId, turn.reading.source).catch((e: unknown) => this.logger.warn(`source not saved: ${String(e)}`));
     const worded = await this.simulationRuns.pay(phone, () => this.responder.compose(turn, conversation.customer.name || null, { firstReply: lastBot === null, previous: lastBot, conversationId, history, language }));
     if (worded.over) return over();
     const composed = worded.value;

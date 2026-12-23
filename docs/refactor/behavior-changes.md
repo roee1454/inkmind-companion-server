@@ -1532,6 +1532,7 @@ Changes BC-042: an entry without an appointment matched the same weekday of any 
 "Cancel only Shiran's" opened a request for her or closed the open one, while the text said "ביטלתי את התור".
 - Cancelling or moving something of a named person is about their appointment, else their own open request; when neither is clear the bot asks which. Lists and questions name whose appointment it is.
 - A closed request is told with the appointments that stand. A phrased text that says an appointment was cancelled is refused by the guard unless one was, this turn or lately.
+- After the second live check (2026-12-23): a yes in a few words ("כן נכון", "כן, מתאים") is read without the model; an answer to a question about an appointment never opens a booking for the person it names; with no appointment of the person named the bot asks which one is meant, never the customer's own; the guard also knows "ביטלתי את הייעוץ".
 - Tests: `test/acceptance-existing-appointments.e2e-spec.ts`, `guard.rules.spec.ts`, `turn.rules.spec.ts`.
 **Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
 
@@ -1541,6 +1542,20 @@ The new request could not open beside the other, the turn failed and the custome
 - An open request that was moving this very appointment goes on as a new booking, with times offered.
 - Tests: `test/acceptance-existing-appointments.e2e-spec.ts`.
 **Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-103: Analytics of inquiries: sources, how far they get, where they stop, artists and styles
+Requested by the owner (2026-12-23, project thread: an analytics screen for which channels bring the most inquiries, which sources convert best, how many inquiries become a quote and an actual appointment, where customers stop, which artists and styles get more inquiries).
+- **Routes.** `GET /analytics?period=30d|90d|365d` and `GET /analytics/source-links`, owners and admins only (`domain/views/analytics`). MCP tools `get_analytics` and `get_source_links`, offered to owners and admins. The reports parked by BC-022 stay parked; this is a new view on the new engine's tables.
+- **An inquiry** is a customer created in the period, followed to where they stand today. Test customers of the simulation (`+999`) are left out and counted in `simulatedExcluded`; `includeSimulated=true` counts them.
+- **How far.** `asked` (a booking request, or an appointment staff made), `quoted` (the artist's estimate, or a price on an appointment), `reserved` (a held slot), `booked` (an appointment that was confirmed, whatever happened later). Each is counted on its own: a consultation is booked with no estimate.
+- **Where they stop.** One place per inquiry with no confirmed appointment: before asking to book, choosing the kind or the artist, describing the tattoo, choosing a slot, left while waiting for the studio, a hold that ran out, cancelled before confirming. A dropped request stopped at the state its log says it was dropped from. Open requests that wait for the estimate or for staff's approval are `waiting_studio`; anything touched in the last 3 days, and a pending hold, is `in_progress`.
+- **Sources** are the customer's `source` (unchanged column); a placeholder is `unknown`, a value staff typed that is not a known one is `other`. `bestSource` is named only among known sources with at least 5 inquiries: with fewer, one customer would decide it.
+- **Artists** count the inquiries that reached an artist (the request's, else the appointment's; "any artist" is its own row). **Styles** count the inquiries that asked to book.
+- **New data, no schema change.** The interpreter also reads `style` (one of a fixed list, kept on the request's `details`) and `source` (how the customer says they found the studio, kept on the customer unless a source is already known). Neither is guessed: a subject alone is no style, and asking about the studio's Instagram is no source.
+- **Source from words, tightened.** The words of a message name a source only in a customer's first message (was: every message until one matched). "חבר" or "חברה" alone is no longer a recommendation, and "בסטודיו" or "שלט" alone is no longer a walk-in; as an answer to the health form's "how did you hear about us" they still are. A Meta ad or post referral is read as before.
+- **Tracked links.** `GET /analytics/source-links` gives a `wa.me` link per place the studio advertises, each opening with Hebrew words the source is read back from ("היי, הגעתי מהאינסטגרם"). The number is read from Meta; without it the texts are returned with no link.
+- Tests: `test/analytics.e2e-spec.ts`, `inquiry.rules.spec.ts`, `analytics.rules.spec.ts`, `attribution.rules.spec.ts`, `test/booking-engine-inbound.e2e-spec.ts`, `test/booking-engine-turn.e2e-spec.ts`.
+**Status:** approved; requested by the owner (2026-12-23).
 
 ## BC-120: The studio writes its own context for the bot
 Asked for by the owner (2026-12-23, project chat): more context that the studio adds itself, given to the bot before every reply and made cheap with prompt caching.

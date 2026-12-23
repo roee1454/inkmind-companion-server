@@ -47,7 +47,7 @@ describe('check_dates', () => {
     const answer = {
       intent: 'propose_slot', confidence: 'high', kind: null, artist: null, option: null, description: null, placement: null, size: null, bigPiece: false,
       slotText: thursday.slot, availability: null, question: null, faq: null, otherFaqs: [], otherQuestion: null,
-      participant: null, withSelf: false, gender: null,
+      participant: null, withSelf: false, gender: null, style: null, source: null,
     };
     const replies = [call('2026-12-30'), call('2026-12-31'), { content: [{ type: 'text' as const, text: JSON.stringify(answer) }], finishReason: { unified: 'stop' as const, raw: undefined }, usage, warnings: [] }];
     const seen: string[] = [];
