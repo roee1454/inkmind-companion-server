@@ -195,6 +195,19 @@ export class BookingRequestsService {
     await tx.bookingRequest.update({ where: { id }, data: { details: { ...bookingRequestDetailsSchema.parse(details ?? {}), slotText } } });
   }
 
+  /**
+   * An appointment or a project went from one artist to another: the open requests about it that were with the
+   * previous artist (one that moves the appointment, a next session of the project) go on with the new one, and a
+   * time kept quietly in the previous artist's calendar is let go.
+   */
+  followArtist(about: { appointmentId: string } | { projectId: string }, from: string | null, to: string) {
+    const which = 'appointmentId' in about ? { replacesAppointmentId: about.appointmentId } : { projectId: about.projectId };
+    return this.prisma.bookingRequest.updateMany({
+      where: { state: OPEN, staffId: from, ...which },
+      data: { staffId: to, quietHoldStart: null, quietHoldStaffId: null, quietHoldUntil: null },
+    });
+  }
+
   attachAppointment(tx: Tx, id: string, appointmentId: string) {
     return tx.bookingRequest.update({ where: { id }, data: { appointmentId } });
   }

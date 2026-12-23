@@ -9,6 +9,7 @@ import { BookingEngineService } from '../booking-engine.service.js';
 import { CustomerTeller, type TellExtra } from '../reply/teller.service.js';
 import { SlotPick } from '../turn/slot-pick.service.js';
 import { requestFacts } from '../turn/request.rules.js';
+import { CustomerBlacklist } from '../../../domain/customers/blacklist/blacklist.service.js';
 import { buildQuestionAnswerList } from '../../../domain/customers/health/health-answers.rules.js';
 import { CardFiles } from './card-files.service.js';
 import { type CardAction, CARD_ACTIONS, type CardKind, rejectionText } from './cards.rules.js';
@@ -27,6 +28,7 @@ export class BotCardsService {
     private readonly pick: SlotPick,
     private readonly settings: SettingsService,
     private readonly files: CardFiles,
+    private readonly blacklist: CustomerBlacklist,
   ) {}
 
   async list(): Promise<BotCardsDtoShape> {
@@ -55,7 +57,7 @@ export class BotCardsService {
         orderBy: { updatedAt: 'asc' },
       }),
     ]);
-    const cards: Omit<BotCardDto, 'conversationId' | 'referenceImages' | 'healthAnswers'>[] = [
+    const cards: Omit<BotCardDto, 'conversationId' | 'referenceImages' | 'healthAnswers' | 'customerBlacklist'>[] = [
       ...requests.map((r) => {
         const kind: CardKind = r.state === 'awaiting_estimate' ? 'estimate' : 'approval';
         return {
@@ -135,11 +137,13 @@ export class BotCardsService {
       ]),
     );
     const conversationOf = new Map(conversations.map((c) => [c.customerId, c.id]));
+    const marks = await this.blacklist.marksOf(cards.map((c) => c.customerId));
     return {
       cards: await Promise.all(
         cards.map(async (c) => ({
           ...c,
           conversationId: conversationOf.get(c.customerId) ?? null,
+          customerBlacklist: marks.get(c.customerId) ?? null,
           healthAnswers: c.kind === 'health_form' ? (answersOf.get(c.entityId) ?? []) : [],
           receiptUrl: await this.files.receiptLink(c.receiptUrl),
           referenceImages: await this.files.links(c.details?.references ?? []),
