@@ -2,7 +2,7 @@ import type { BotQuestion } from '../../../domain/conversations/bot-question/bot
 import { type BookingRequestDetails, bookingEstimateSchema, bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { slotLabel } from '../turn/question.rules.js';
 import type { Focus } from '../turn/decision/decision.rules.js';
-import { studioBase, todayLabel } from '../prompts/base.rules.js';
+import { studioBase, studioContext, todayLabel } from '../prompts/base.rules.js';
 import type { Language } from '../turn/words.rules.js';
 import { calendarLines } from './model-date.rules.js';
 import { type ChatLine, type InterpreterContext, lastSpeaker } from './interpretation.rules.js';
@@ -157,6 +157,8 @@ export function statusLines(s: StatusSummary): string[] {
 export interface ContextInput {
   now: Date;
   language: Language;
+  /** BC-120: `Settings.botContext`, the studio's own words about itself. */
+  studioContext: string;
   question: BotQuestion | null;
   focus: Focus;
   request: RequestSummary | null;
@@ -180,6 +182,7 @@ export function interpreterContext(c: ContextInput): InterpreterContext {
   const bot = waitingFor(c.question, c.focus);
   return {
     base: studioBase(c.now, c.language),
+    studioContext: studioContext(c.studioContext),
     now: nowLabel(c.now),
     calendar: calendarLines(c.now),
     waitingFor: lastSpeaker(c.history) === 'staff' ? afterStaff(bot) : bot,

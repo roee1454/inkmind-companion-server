@@ -58,7 +58,7 @@ describe('check_dates', () => {
       },
     });
     const interpreter = new InterpreterService({ interpreter: () => model } as unknown as ModelProvider);
-    const ctx: InterpreterContext = { base: '', now: '', calendar: [], waitingFor: '', options: [], request: [], appointments: [], status: [], artists: [], faqs: [], conversation: [], attachments: 0 };
+    const ctx: InterpreterContext = { base: '', studioContext: null, now: '', calendar: [], waitingFor: '', options: [], request: [], appointments: [], status: [], artists: [], faqs: [], conversation: [], attachments: 0 };
     const reading = await interpreter.interpret('חמישי בשבוע הבא', ctx, { check_dates: checker().service.tool(scope) });
     expect(reading.slotText).toBe('2026-12-31');
     expect(seen[1]).toContain('is a Wednesday');
