@@ -1629,3 +1629,17 @@ Asked for by the owner (2026-12-23, project chat): more context that the studio 
 - The output guard counts it among what the studio gave: a number or a price the studio wrote there may be said, and anything else is refused as before.
 - Tests: `prompts/base.rules.spec.ts`, `test/bot-studio-context.e2e-spec.ts`.
 **Status:** approved; asked for by the owner (2026-12-23).
+
+## BC-150: A waitlist entry carries what it links to
+`GET /v1/waitlist` named the customer and the artist, with no id to open the conversation, the artist, the appointment or the piece from the entry.
+- Each entry adds `conversationId`, `artistId`, `currentAppointmentId`, `projectId` and `projectTitle`: the piece of the appointment that would move, else the one the conversation is about. The MCP tool `list_waitlist` returns the same.
+- Tests: BC-150 beside W11 in `test/acceptance-appointment.e2e-spec.ts`.
+**Status:** approved: the owner asked for the waitlist redesign with search and internal links (2026-12-23); he decides at the merge.
+
+## BC-151: Staff take an entry off the waitlist
+The waitlist machine lets staff end an entry (`left`), and nothing in the app could send it: an entry left only by the customer's words or by a timer.
+- `DELETE /v1/waitlist/:id` runs `left` as the signed-in member through the engine (204). The customer is told nothing. A slot the entry was offered passes to the next in line, as after a refusal.
+- 404 `waitlist_entry_not_found`; 409 `waitlist_entry_not_waiting` when the entry already left the list. The transition is recorded under the member (`staff:<id>`).
+- An assistant connected as staff has the same act as the MCP tool `remove_from_waitlist` (BC-090).
+- Tests: BC-151 beside W11 in `test/acceptance-appointment.e2e-spec.ts`, and in `test/mcp-staff.e2e-spec.ts`.
+**Status:** approved: the owner picked the waitlist design that has this button (design A, 2026-12-23); he decides at the merge.

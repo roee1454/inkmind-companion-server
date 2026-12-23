@@ -85,6 +85,7 @@ export const TOOL_OF_ROUTE: Record<string, string | string[]> = {
   'POST /v1/time-blocks': 'create_time_block',
   'DELETE /v1/time-blocks/{id}': 'delete_time_block',
   'GET /v1/waitlist': 'list_waitlist',
+  'DELETE /v1/waitlist/{id}': 'remove_from_waitlist',
   'GET /v1/whatsapp/templates': 'list_templates',
   'GET /v1/whatsapp/template-wordings': 'list_template_wordings',
   'POST /v1/whatsapp/template-wordings': 'submit_template_wording',

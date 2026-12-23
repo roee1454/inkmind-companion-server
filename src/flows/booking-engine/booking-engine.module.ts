@@ -3,6 +3,9 @@ import { SlotTakenListener } from './staff/slot-taken.service.js';
 import { StaffAppMovesListener } from './staff/app-moves.service.js';
 import { WaitlistTurns } from './waitlist/turns.service.js';
 import { WaitlistOffers } from './waitlist/offers.service.js';
+import { WaitlistRemovalController } from './waitlist/removal.controller.js';
+import { WaitlistRemoval } from './waitlist/removal.service.js';
+import { WaitlistRemovalTools } from './waitlist/removal.tools.js';
 import { Module } from '@nestjs/common';
 import { SimulationTokenGuard } from '../../platform/common/auth/simulation-token.guard.js';
 import { StaffSimulationController } from './simulation/staff-simulation.controller.js';
@@ -53,7 +56,7 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
 
 /** The customer bot: the booking engine of docs/bot-spec (the only bot since BC-055). */
 @Module({
-  controllers: [BotCardsController, StaffSimulationController],
+  controllers: [BotCardsController, StaffSimulationController, WaitlistRemovalController],
   imports: [
     AnthropicModule,
     AppointmentsModule,
@@ -69,7 +72,7 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
     WaitlistModule,
     WhatsAppModule,
   ],
-  providers: [HealthFormListener, SlotTakenListener, StaffAppMovesListener, BookingEngineService, InterpreterService, CatchUpService, TurnReader, DateCheckService, SlotService, TurnService, TurnReads, SlotPick, AvailabilityProbe, TurnFiles, ParticipantRequests, CustomerFacts, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, EngineTurnRunner, EngineTurnTrigger, EngineTranscriber, EngineEscalations, StaffHoldAck, BotCardsService, CardFiles, DecisionCardTools, SlotTools, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker, StaffSimulation, StaffSimulationTools, SimulationTokenGuard],
+  providers: [HealthFormListener, SlotTakenListener, StaffAppMovesListener, BookingEngineService, InterpreterService, CatchUpService, TurnReader, DateCheckService, SlotService, TurnService, TurnReads, SlotPick, AvailabilityProbe, TurnFiles, ParticipantRequests, CustomerFacts, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, WaitlistRemoval, WaitlistRemovalTools, EngineTurnRunner, EngineTurnTrigger, EngineTranscriber, EngineEscalations, StaffHoldAck, BotCardsService, CardFiles, DecisionCardTools, SlotTools, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker, StaffSimulation, StaffSimulationTools, SimulationTokenGuard],
   exports: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, EngineTurnRunner],
 })
 export class BookingEngineModule {}

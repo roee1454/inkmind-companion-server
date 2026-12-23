@@ -136,32 +136,37 @@ export class WaitlistService {
     });
   }
 
-  /** W11: every live entry for the staff list, oldest first, with its place in line. */
+  /** W11: every live entry for the staff list, oldest first, with its place in line and what the entry links to (BC-150). */
   async forStaff(): Promise<WaitlistDtoShape> {
+    const piece = { select: { id: true, title: true } } as const;
     const rows = await this.prisma.waitlistEntry.findMany({
-      where: { status: { in: [...ACTIVE] } },
-      orderBy: { createdAt: 'asc' },
+      where: { status: { in: [...ACTIVE] } }, orderBy: { createdAt: 'asc' },
       include: {
-        customer: { select: { name: true, phone: true } },
+        customer: { select: { name: true, phone: true, conversation: { select: { id: true, activeProject: piece } } } },
         preferredStaff: { select: { name: true } },
-        currentAppointment: { select: { startTime: true } },
+        currentAppointment: { select: { startTime: true, project: piece } },
       },
     });
     const iso = (d: Date | null | undefined) => d?.toISOString() ?? null;
     return {
       entries: rows.map((r) => {
         const window = waitlistWindowSchema.safeParse(r.window);
+        const project = r.currentAppointment?.project ?? r.customer.conversation?.activeProject ?? null;
         return {
-          id: r.id,
-          customerId: r.customerId,
+          id: r.id, customerId: r.customerId,
           customerName: r.customer.name || null,
           customerPhone: r.customer.phone || null,
+          conversationId: r.customer.conversation?.id ?? null,
           status: r.status as (typeof ACTIVE)[number],
           place: placeInLine(r, rows),
+          artistId: r.preferredStaffId,
           artistName: r.preferredStaff?.name ?? null,
           wantedStart: iso(r.wantedStart),
           window: window.success ? window.data : null,
+          currentAppointmentId: r.currentAppointmentId,
           currentAppointmentStart: iso(r.currentAppointment?.startTime),
+          projectId: project?.id ?? null,
+          projectTitle: project?.title || null,
           offeredStart: r.status === 'offered' ? iso(offeredAt(r)) : null,
           joinedAt: r.createdAt.toISOString(),
         };
@@ -260,14 +265,7 @@ export class WaitlistService {
    * Runs one machine event (docs/bot-spec/05-waitlist.md). `slot` is the freed slot of `slot_freed`: it is
    * remembered, so the same slot is never offered to this entry twice.
    */
-  async move(
-    tx: Tx,
-    id: string,
-    event: WaitlistMachineEvent,
-    actor: MachineActor,
-    slot?: Date,
-    offeredAppointmentId?: string,
-  ) {
+  async move(tx: Tx, id: string, event: WaitlistMachineEvent, actor: MachineActor, slot?: Date, offeredAppointmentId?: string, actorId?: string) {
     const row = await tx.waitlistEntry.findUniqueOrThrow({ where: { id } });
     const from = waitlistMachineState(row.status);
     const offeredBefore = slot !== undefined && row.offeredSlots.some((s) => s.getTime() === slot.getTime());
@@ -278,6 +276,7 @@ export class WaitlistService {
       event,
       facts: { slotOfferedBefore: offeredBefore, lapsedOffers: row.lapsedOffers },
       actor,
+      actorId,
       write: async (to, version) =>
         (
           await tx.waitlistEntry.updateMany({

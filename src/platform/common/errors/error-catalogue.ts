@@ -232,6 +232,8 @@ export const ERRORS = {
     status: 415,
     message: 'לא הצלחתי לקרוא את ההקלטה. כדאי להקליט שוב.',
   },
+  waitlist_entry_not_found: { status: 404, message: 'הרשומה ברשימת ההמתנה לא נמצאה.' },
+  waitlist_entry_not_waiting: { status: 409, message: 'הלקוח כבר לא ברשימת ההמתנה.' },
   whatsapp_connection_failed: {
     status: 502,
     message: 'בדיקת החיבור לוואטסאפ נכשלה.',

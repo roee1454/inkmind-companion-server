@@ -8536,6 +8536,63 @@
         ]
       }
     },
+    "/v1/waitlist/{id}": {
+      "delete": {
+        "description": "Nothing is sent to the customer. A slot the entry was offered passes to the next in line. 409 `waitlist_entry_not_waiting` when the entry already left the list.",
+        "operationId": "WaitlistController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take an entry off the waitlist",
+        "tags": [
+          "waitlist"
+        ]
+      }
+    },
     "/v1/webhooks/health-declaration": {
       "get": {
         "operationId": "HealthDeclarationWebhookController_ping",
@@ -14567,6 +14624,8 @@
               "validation_failed",
               "voice_note_too_large",
               "voice_note_unreadable",
+              "waitlist_entry_not_found",
+              "waitlist_entry_not_waiting",
               "whatsapp_connection_failed",
               "whatsapp_not_configured",
               "whatsapp_send_failed",
@@ -17925,6 +17984,10 @@
                   "type": "string",
                   "nullable": true
                 },
+                "conversationId": {
+                  "type": "string",
+                  "nullable": true
+                },
                 "status": {
                   "type": "string",
                   "enum": [
@@ -17937,6 +18000,10 @@
                   "exclusiveMinimum": true,
                   "maximum": 9007199254740991,
                   "minimum": 0
+                },
+                "artistId": {
+                  "type": "string",
+                  "nullable": true
                 },
                 "artistName": {
                   "type": "string",
@@ -17977,10 +18044,22 @@
                   "additionalProperties": false,
                   "nullable": true
                 },
+                "currentAppointmentId": {
+                  "type": "string",
+                  "nullable": true
+                },
                 "currentAppointmentStart": {
                   "type": "string",
                   "format": "date-time",
                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                  "nullable": true
+                },
+                "projectId": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "projectTitle": {
+                  "type": "string",
                   "nullable": true
                 },
                 "offeredStart": {
@@ -18000,12 +18079,17 @@
                 "customerId",
                 "customerName",
                 "customerPhone",
+                "conversationId",
                 "status",
                 "place",
+                "artistId",
                 "artistName",
                 "wantedStart",
                 "window",
+                "currentAppointmentId",
                 "currentAppointmentStart",
+                "projectId",
+                "projectTitle",
                 "offeredStart",
                 "joinedAt"
               ],
