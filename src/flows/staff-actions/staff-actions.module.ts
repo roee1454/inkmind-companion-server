@@ -6,6 +6,11 @@ import { FaqModule } from '../../domain/faq/faq.module.js';
 import { ProjectsModule } from '../../domain/projects/projects.module.js';
 import { SettingsModule } from '../../domain/settings/settings.module.js';
 import { WhatsAppModule } from '../../domain/whatsapp/whatsapp.module.js';
+import { BookingRequestsModule } from '../../domain/booking-requests/booking-requests.module.js';
+import { NotificationsModule } from '../../domain/notifications/notifications.module.js';
+import { AppointmentArtistController, ProjectArtistController } from './artist-move/artist-move.controller.js';
+import { ArtistMoveService } from './artist-move/artist-move.service.js';
+import { ArtistMoveTools } from './artist-move/artist-move.tools.js';
 import { MediaCategoryService } from './conversation/media-category.service.js';
 import {
   ConversationActionsController,
@@ -27,9 +32,11 @@ import { TemplateTools } from './templates/templates.tools.js';
 @Module({
   imports: [
     AppointmentsModule,
+    BookingRequestsModule,
     ConversationsModule,
     CustomersModule,
     FaqModule,
+    NotificationsModule,
     ProjectsModule,
     SettingsModule,
     WhatsAppModule,
@@ -40,6 +47,8 @@ import { TemplateTools } from './templates/templates.tools.js';
     BotDraftController,
     VoiceNotesController,
     ParkedQuestionsController,
+    AppointmentArtistController,
+    ProjectArtistController,
   ],
   providers: [
     ConversationActionsService,
@@ -52,6 +61,8 @@ import { TemplateTools } from './templates/templates.tools.js';
     ParkedQuestionSimulationTools,
     ConversationActionTools,
     TemplateTools,
+    ArtistMoveService,
+    ArtistMoveTools,
   ],
 })
 export class StaffActionsModule {}

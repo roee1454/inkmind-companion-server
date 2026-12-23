@@ -7,8 +7,8 @@ import type { LiveChange } from './protocol.rules.js';
 /**
  * Turns change-log rows into what the stream sends. The chat entities go whole, as their REST routes give
  * them, so a new message or an inbox row needs no request; the rest go as ids, and the app loads them.
- * A message, a bot turn or a parked question changes its conversation's inbox row too (unread count, preview,
- * waiting draft, open questions), so that row is sent with it.
+ * A message, a bot turn, a parked question or the customer changes the conversation's inbox row too (unread count,
+ * preview, waiting draft, open questions, the customer's name and blacklist mark), so that row is sent with it.
  */
 @Injectable()
 export class EntityLoader {
@@ -36,12 +36,21 @@ export class EntityLoader {
       where: { id: { in: ids('parked_question', 'upsert') } },
       select: { conversationId: true },
     });
+    // BC-102: a customer's name and blacklist mark show on their inbox row.
+    const customerIds = ids('customer', 'upsert');
+    const ofCustomers = customerIds.length
+      ? await this.prisma.conversation.findMany({
+          where: { customerId: { in: customerIds } },
+          select: { id: true },
+        })
+      : [];
     const conversationIds = [
       ...new Set([
         ...ids('conversation', 'upsert'),
         ...messages.map((m) => m.conversationId),
         ...turns.map((t) => t.conversationId),
         ...parked.map((q) => q.conversationId),
+        ...ofCustomers.map((c) => c.id),
       ]),
     ];
     const summaries = conversationIds.length

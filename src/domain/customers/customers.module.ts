@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { SettingsModule } from '../settings/settings.module.js';
+import { CustomerBlacklist } from './blacklist/blacklist.service.js';
 import { CustomerHealthService } from './health/health.service.js';
 import { HealthFormService } from './health/form.service.js';
 import { CustomerIntakeService } from './intake/intake.service.js';
@@ -17,6 +18,7 @@ import { CustomersService } from './customers.service.js';
     CustomerHealthService,
     HealthFormService,
     CustomerIntakeService,
+    CustomerBlacklist,
   ],
   exports: [
     CustomersService,
@@ -24,6 +26,7 @@ import { CustomersService } from './customers.service.js';
     CustomerHealthService,
     HealthFormService,
     CustomerIntakeService,
+    CustomerBlacklist,
   ],
 })
 export class CustomersModule {}

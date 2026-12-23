@@ -4,7 +4,9 @@ import { NotificationsService } from '../../../domain/notifications/notification
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import type { EngineStep } from '../booking-engine.rules.js';
-import { PARKED_EFFECTS, parkedNotice, staffNoticesFor } from './notify.rules.js';
+import type { BlacklistMark } from '../../../domain/customers/blacklist/blacklist.rules.js';
+import { CustomerBlacklist } from '../../../domain/customers/blacklist/blacklist.service.js';
+import { PARKED_EFFECTS, parkedNotice, staffNoticesFor, withBlacklistWarning } from './notify.rules.js';
 
 /** Tells the team, after a commit, what the machines now wait for from them (new cards, reminders, handoffs). */
 @Injectable()
@@ -15,6 +17,7 @@ export class StaffNotifier {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     private readonly settings: SettingsService,
+    private readonly blacklist: CustomerBlacklist,
   ) {}
 
   async afterCommit(steps: readonly EngineStep[]): Promise<void> {
@@ -24,7 +27,15 @@ export class StaffNotifier {
         const subject = await this.subjectOf(step);
         const conversationId = notice.link === 'cards' ? null : subject.conversationId;
         const link = conversationId ? conversationLink(conversationId) : notice.link === 'conversation' ? undefined : '/bot-cards';
-        await this.notifications.create({ title: notice.title, message: notice.message, type: notice.type, ...(link ? { link } : {}), about: { customerId: subject.customerId } });
+        // BC-102: a notice about a customer on the blacklist says so, so the decision is made knowing it.
+        const mark = await this.markOf(subject.customerId);
+        await this.notifications.create({
+          title: notice.title,
+          message: withBlacklistWarning(notice.message, mark),
+          type: mark ? 'warning' : notice.type,
+          ...(link ? { link } : {}),
+          about: { customerId: subject.customerId },
+        });
       } catch (error) {
         // A notice never fails the move that caused it.
         this.logger.warn(`staff notice failed: ${String(error)}`);
@@ -58,6 +69,16 @@ export class StaffNotifier {
     }
   }
 
+  /** The customer's blacklist mark. Never fails the notice: without the mark it still goes out. */
+  private async markOf(customerId: string | null): Promise<BlacklistMark | null> {
+    if (!customerId) return null;
+    try {
+      return (await this.blacklist.marksOf([customerId])).get(customerId) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
   /** The customer a step is about, whose artists its notice concerns, and the conversation the notice opens. */
   private async subjectOf(step: EngineStep): Promise<{ customerId: string | null; conversationId: string | null }> {
     const byCustomer = async (customerId: string | undefined) => ({
@@ -67,7 +88,10 @@ export class StaffNotifier {
     const both = (row: { customerId: string; conversationId: string | null } | null) => ({ customerId: row?.customerId ?? null, conversationId: row?.conversationId ?? null });
     switch (step.entity) {
       case 'conversations':
-        return { customerId: null, conversationId: step.id };
+        return {
+          customerId: (await this.prisma.conversation.findUnique({ where: { id: step.id }, select: { customerId: true } }))?.customerId ?? null,
+          conversationId: step.id,
+        };
       case 'booking_requests':
         return both(await this.prisma.bookingRequest.findUnique({ where: { id: step.id }, select: { customerId: true, conversationId: true } }));
       case 'appointments':

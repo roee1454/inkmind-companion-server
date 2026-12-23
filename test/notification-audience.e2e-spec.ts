@@ -123,7 +123,18 @@ describe('Who a notification reaches (BC-110, e2e)', () => {
         .expect(201);
       expect(await concernsOf('נקבע תור חדש')).toEqual([noa.staff.id]);
       await t.http().patch(`/v1/appointments/${created.body.id}`).set(bearer(owner)).send({ staffId: dana.staff.id, allowException: true }).expect(200);
-      expect(await concernsOf('עדכון תור')).toEqual([dana.staff.id, noa.staff.id].sort());
+      expect(await concernsOf('תור עבר למקעקע אחר')).toEqual([dana.staff.id, noa.staff.id].sort());
+    });
+
+    it('a move to another artist concerns the one who had it too, for an appointment and for a project', async () => {
+      const customer = await makeCustomer(t);
+      const project = await makeProject(t, customer.id, { primaryStaffId: noa.staff.id });
+      const a = await makeAppointment(t, customer.id, { projectId: project.id, staffId: noa.staff.id, status: 'completed', chargeWaived: true, startTime: new Date('2026-09-01T10:00:00Z') });
+      const both = [dana.staff.id, noa.staff.id].sort();
+      await post(owner, `/projects/${project.id}/artist`, { staffId: dana.staff.id }).expect((r) => expect(r.status).toBeLessThan(300));
+      expect(await concernsOf('פרויקט עבר למקעקע אחר')).toEqual(both);
+      await post(owner, `/appointments/${a.id}/artist`, { staffId: dana.staff.id }).expect((r) => expect(r.status).toBeLessThan(300));
+      expect(await concernsOf('תור עבר למקעקע אחר')).toEqual(both);
     });
   });
 
