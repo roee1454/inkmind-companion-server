@@ -8,9 +8,18 @@ export const ERRORS = {
   access_token_not_found: { status: 404, message: 'הטוקן לא נמצא.' },
   account_inactive: { status: 401, message: 'החשבון אינו פעיל.' },
   appointment_not_found: { status: 404, message: 'התור לא נמצא.' },
+  artist_not_available: {
+    status: 409,
+    message: 'המקעקע לא פנוי בזמן הזה.',
+  },
+  artist_unchanged: { status: 409, message: 'זה כבר המקעקע של התור.' },
   attachment_too_large: {
     status: 413,
     message: 'הקובץ גדול מדי לשליחה בוואטסאפ (עד 25MB).',
+  },
+  blacklist_note_required: {
+    status: 400,
+    message: 'כשהסיבה היא "סיבה אחרת" צריך לכתוב מה קרה.',
   },
   closure_not_found: { status: 404, message: 'יום הסגירה לא נמצא.' },
   completion_requires_final_price: {
@@ -188,6 +197,7 @@ export const ERRORS = {
   refresh_invalid: { status: 401, message: 'ההתחברות פגה. יש להתחבר מחדש.' },
   session_already_closed: { status: 409, message: 'הסשן כבר נסגר.' },
   session_cancelled: { status: 409, message: 'אי אפשר לסגור סשן שבוטל.' },
+  staff_inactive: { status: 409, message: 'איש הצוות אינו פעיל.' },
   staff_not_found: { status: 404, message: 'איש הצוות לא נמצא.' },
   status_change_not_allowed: {
     status: 409,

@@ -63,6 +63,7 @@ model Staff {
   deletionLogs          DeletionLog[]
   simulationRuns        SimulationRun[]
   templateWordings      TemplateWording[]
+  blacklistedCustomers  Customer[]          @relation("CustomerBlacklistedBy")
 
   @@map("staff")
 }

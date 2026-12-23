@@ -224,6 +224,36 @@ describe('Database invariants (e2e)', () => {
     await hours({ parkedQuestionReminderHours: 1, parkedQuestionEscalateHours: 3 });
   });
 
+  it('BC-102: the blacklist fields of a customer are set together and cleared together', async () => {
+    const c = await customer();
+    const staff = await t.prisma.staff.create({ data: { email: 'a@studio.test', role: 'staff', name: 'מאיה' } });
+    const set = (data: object) => t.prisma.customer.update({ where: { id: c.id }, data });
+    const now = new Date();
+    // Not on the list: every field is NULL, and a lone field is refused.
+    await expect(set({ blacklistReason: 'no_show' })).rejects.toThrow();
+    await expect(set({ blacklistNote: 'לא הגיע' })).rejects.toThrow();
+    await expect(set({ blacklistSource: 'staff' })).rejects.toThrow();
+    await expect(set({ blacklistedByStaffId: staff.id })).rejects.toThrow();
+    await expect(set({ blacklistedAt: now })).rejects.toThrow();
+    await expect(set({ blacklistedAt: now, blacklistReason: 'no_show' })).rejects.toThrow();
+    await expect(set({ blacklistedAt: now, blacklistSource: 'staff' })).rejects.toThrow();
+    // "Another reason" needs its note, and an empty one is no note.
+    await expect(set({ blacklistedAt: now, blacklistReason: 'other', blacklistSource: 'staff' })).rejects.toThrow();
+    await expect(set({ blacklistedAt: now, blacklistReason: 'other', blacklistSource: 'staff', blacklistNote: '  ' })).rejects.toThrow();
+    // The bot's mark names no staff member.
+    await expect(set({ blacklistedAt: now, blacklistReason: 'abusive', blacklistSource: 'bot', blacklistedByStaffId: staff.id })).rejects.toThrow();
+
+    await set({ blacklistedAt: now, blacklistReason: 'abusive', blacklistSource: 'bot', blacklistNote: null });
+    await set({ blacklistReason: 'other', blacklistSource: 'staff', blacklistNote: 'לא שילם', blacklistedByStaffId: staff.id });
+    // Half cleared is refused; all of it is not.
+    await expect(set({ blacklistedAt: null })).rejects.toThrow();
+    await expect(set({ blacklistedAt: null, blacklistReason: null, blacklistSource: null })).rejects.toThrow();
+    // A staff member who is deleted leaves the mark standing.
+    await t.prisma.staff.delete({ where: { id: staff.id } });
+    expect(await t.prisma.customer.findUniqueOrThrow({ where: { id: c.id } })).toMatchObject({ blacklistReason: 'other', blacklistSource: 'staff', blacklistedByStaffId: null });
+    await set({ blacklistedAt: null, blacklistReason: null, blacklistSource: null, blacklistNote: null, blacklistedByStaffId: null });
+  });
+
   it('a deposit has an amount above zero and never negative rejections', async () => {
     const c = await customer();
     const projectId = await projectOf(c.id);

@@ -1,6 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
+import { blacklistReasonSchema } from '../../../domain/customers/customers.dto.js';
 import { CARD_KINDS, cardActionSchema } from './cards.rules.js';
 
 export const botCardSchema = z.object({
@@ -11,6 +12,11 @@ export const botCardSchema = z.object({
   /** The customer's conversation, where the app shows the card beside the messages; null without one. */
   conversationId: z.string().nullable(),
   customerName: z.string().nullable(),
+  /**
+   * BC-102: the customer is on the studio's blacklist: why, and the studio's note. Null for everyone else. The card is
+   * decided like any other; the mark is there so the decision is made knowing it.
+   */
+  customerBlacklist: z.object({ reason: blacklistReasonSchema, note: z.string().nullable() }).nullable(),
   /** B-28: who the request or appointment is for when it is not the customer. */
   participant: z.string().nullable(),
   /** Since when the card waits. */
