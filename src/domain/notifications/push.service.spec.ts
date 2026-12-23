@@ -71,9 +71,9 @@ describe('PushService.broadcast', () => {
   it('limits the audience to one staff member when asked', async () => {
     const { service, findMany } = setup([]);
     await service.broadcast({ title: 't', body: 'b' }, 'staff-1');
-    expect(findMany).toHaveBeenCalledWith({ where: { staffId: 'staff-1' } });
+    expect(findMany).toHaveBeenCalledWith({ where: { staff: { active: true }, staffId: 'staff-1' } });
     await service.broadcast({ title: 't', body: 'b' });
-    expect(findMany).toHaveBeenLastCalledWith({ where: {} });
+    expect(findMany).toHaveBeenLastCalledWith({ where: { staff: { active: true } } });
   });
 
   it('skips platforms that have no sender yet, and devices without keys, instead of failing', async () => {
