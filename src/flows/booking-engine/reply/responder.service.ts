@@ -20,6 +20,7 @@ import { GUARD_FALLBACK, guardPhrasing, tidyPhrasing } from './guard.rules.js';
 import { PHRASER_PROMPT, TRANSLATOR_PROMPT } from '../prompts/prompts.loader.js';
 import type { Language } from '../turn/words.rules.js';
 import { lostInTranslation } from './translate.rules.js';
+import { todayLabel } from '../interpret/context.rules.js';
 import { buildPhraserInput, formatWorkHours, mergeWorkHours, phraserOutputSchema, type PhraserOutput, type PhraserTurn } from './phrasing.rules.js';
 import { LANGUAGE_HANDOFF, planReply, type ReplyInput } from './reply.rules.js';
 import { mismatchQuestion, withAvailability } from './availability.rules.js';
@@ -171,10 +172,11 @@ export class ResponderService {
     if (!says.length) return { text: fixed.join('\n\n'), needsStaff: false, ...withTemplate };
 
     const history = opts.history ?? [];
+    const today = todayLabel(new Date());
     // What the studio gave may be said; what the customer wrote may be said back as a date, an hour or a size (BC-053).
-    const facts = [...says.flatMap((p) => p.facts), ...fixed, ...(customerName ? [customerName] : []), ...history.filter((h) => h.from !== 'customer').map((h) => h.text)];
+    const facts = [...says.flatMap((p) => p.facts), ...fixed, ...(customerName ? [customerName] : []), ...history.filter((h) => h.from !== 'customer').map((h) => h.text), today];
     const said = history.filter((h) => h.from === 'customer').map((h) => h.text);
-    const prompt = buildPhraserInput(parts, { customerName, gender: reading?.gender ?? null, firstReply: opts.firstReply ?? false, history });
+    const prompt = buildPhraserInput(parts, { customerName, gender: reading?.gender ?? null, firstReply: opts.firstReply ?? false, history, today });
     const attempt = async (input: string) => {
       const out = await this.phrase(input);
       const text = out === null ? null : tidyPhrasing(out.message, opts.firstReply ?? false) || null;

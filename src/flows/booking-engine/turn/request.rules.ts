@@ -64,17 +64,17 @@ export function requestFacts(input: {
  * asked for. A bare hour ("14:00") is on the day of the slot being talked about, never today (C1); a past
  * or same-day time is not waited for.
  */
-export function wantedStart(slotText: string | null, askedFor: string | null, proposed: Date | null, now: Date): string | null {
+export function wantedStart(slotText: string | null, askedFor: string | null, proposed: Date | null, now: Date, saidAt = now): string | null {
   const reference = askedFor ? new Date(askedFor) : proposed;
-  const words = slotText ? readSlotWords(slotText, now, reference) : null;
+  const words = slotText ? readSlotWords(slotText, saidAt, reference) : null;
   const start = words?.kind === 'exact' ? words.start : null;
   if (start && !sameDay(start, now) && start > now) return start.toISOString();
   return askedFor;
 }
 
 /** B-70: the hours the customer said with the waitlist ask ("ברביעי בערב"), kept as the entry's window. */
-export function wantedHours(slotText: string | null, anchor: Date | null, now: Date): { from: number; to: number } | undefined {
-  const words = slotText ? readSlotWords(slotText, now, anchor) : null;
+export function wantedHours(slotText: string | null, anchor: Date | null, saidAt: Date): { from: number; to: number } | undefined {
+  const words = slotText ? readSlotWords(slotText, saidAt, anchor) : null;
   return words?.kind === 'day' ? partHours(words.timeOfDay, words.fromHour) : undefined;
 }
 

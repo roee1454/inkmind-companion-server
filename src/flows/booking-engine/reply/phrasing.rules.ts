@@ -112,6 +112,8 @@ export interface PhraserInput {
   gender: 'female' | 'male' | null;
   firstReply: boolean;
   history: readonly ChatLine[];
+  /** The studio's date today (todayLabel). */
+  today: string;
 }
 
 /** The user message of the phraser: the conversation, who the customer is, the goals with their facts, and what code adds. */
@@ -124,6 +126,7 @@ export function buildPhraserInput(parts: readonly ReplyPart[], input: PhraserInp
   const address = input.gender === 'female' ? 'אישה' : input.gender === 'male' ? 'גבר' : 'לא ידוע (ניסוח שמתאים לשניהם)';
   const opening = input.firstReply ? 'זו ההודעה הראשונה שלך בשיחה: שלום קצר עם השם, ואז לעניין.' : 'השיחה כבר באמצע: בלי שלום ובלי שם.';
   return [
+    `<today>\n${input.today}\n</today>`,
     input.history.length ? `<conversation>\n${input.history.map((h) => `${WHO[h.from]}: ${escapeText(h.text.slice(0, 400))}`).join('\n')}\n</conversation>` : '',
     `<customer>\nשם: ${input.customerName ? escapeText(input.customerName) : 'לא ידוע'}\nפנייה: ${address}\n${opening}\n</customer>`,
     `<goals>\n${goals}\n</goals>`,

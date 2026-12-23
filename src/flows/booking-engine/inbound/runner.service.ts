@@ -16,7 +16,7 @@ import { TurnService } from '../turn/turn.service.js';
 import { toldLanguage } from '../turn/words.rules.js';
 import { ConversationControlService } from '../../../domain/conversations/control/control.service.js';
 import type { BotLanguage } from '../../../generated/prisma/enums.js';
-import { deliveryFor, isAcknowledgement, lineText, MAX_TURN_RESTARTS, pendingCustomerText, quotedLine, readableBody, unreadableReply, windowClosesFirst } from './inbound.rules.js';
+import { deliveryFor, isAcknowledgement, lineText, MAX_TURN_RESTARTS, pendingCustomerText, saidAtOf, quotedLine, readableBody, unreadableReply, windowClosesFirst } from './inbound.rules.js';
 import { EngineEscalations } from './escalation.service.js';
 import { readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { EngineTranscriber } from './transcriber.service.js';
@@ -140,7 +140,7 @@ export class EngineTurnRunner {
     const sinceStaff = since.some((l) => l.from === 'staff' && !l.aside) ? { sinceStaff: since } : {};
 
     // B-18: "מחר" written at night is the day after the night, though the bot answers in the morning (Meta's time of sending).
-    const saidAt = recent.find((m) => m.id === pending.ids[0])?.timestamp ?? now;
+    const saidAt = saidAtOf(recent, pending.ids) ?? now;
     // A message that arrives while the turn runs restarts it (at most MAX_TURN_RESTARTS times per burst), so the bot never answers
     // from stale context: before anything is saved the turn just starts over; once saved, only the reply is thrown away.
     const readUntil = recent.find((m) => m.id === pending.lastId)?.createdAt ?? now;

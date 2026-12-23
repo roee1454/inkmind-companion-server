@@ -19,8 +19,9 @@ describe('the phraser input', () => {
       { customerName: 'דנה', gender: null, firstReply: false, history: [
         { from: 'customer', text: 'אפשר ביום שלישי?' },
         { from: 'bot', text: 'בטח, באיזו שעה?' },
-      ] },
+      ], today: 'יום רביעי 23.12.2026' },
     );
+    expect(input).toContain('<today>\nיום רביעי 23.12.2026\n</today>');
     expect(input).toContain('לקוח: אפשר ביום שלישי?');
     expect(input).toContain('אתה: בטח, באיזו שעה?');
     expect(input).toContain('<facts>\nהמועד תפוס\n</facts>');
@@ -29,6 +30,6 @@ describe('the phraser input', () => {
   });
 
   it('addresses the customer by the gender they wrote in, never by the name', () => {
-    expect(buildPhraserInput([{ kind: 'say', what: 'greeting', facts: [] }], { customerName: 'נועה', gender: 'female', firstReply: true, history: [] })).toContain('פנייה: אישה');
+    expect(buildPhraserInput([{ kind: 'say', what: 'greeting', facts: [] }], { customerName: 'נועה', gender: 'female', firstReply: true, history: [], today: 'יום רביעי 23.12.2026' })).toContain('פנייה: אישה');
   });
 });

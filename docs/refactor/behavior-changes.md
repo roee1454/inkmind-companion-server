@@ -1423,3 +1423,11 @@ Requested by the owner (2026-12-23, project thread: "כותרת: INKMIND, הוד
 - The title is `INKMIND` (was `הודעה חדשה: <name>`); the body is `<name>: <message>` on one line, cut at 1000 characters so a long message still fits a push.
 - The notifications screen is unchanged. Other notifications keep their own title and body. iOS adds its own "from INKMIND" line under the title of a home-screen web app; a site cannot remove it.
 **Status:** approved; requested by the owner (2026-12-23).
+
+## BC-093: The bot knows today's date and reads day words as of when they were written
+Requested by the owner (2026-12-23, project thread: "להביא גם לבוט שלנו את התאריך של היום ולוודא שהמנוע שלנו גם מחשב לפי התאריך הזה").
+- The phraser gets `<today>` (the studio's weekday and date), which it may say; the guard accepts its numbers.
+- The interpreter's `<now>`, the catch-up reading and a waitlist's wanted time are computed as of when the customer wrote (B-18), as slot words already were, not as of when the turn runs.
+- When several messages wait, that time is the last one that names a day (was: the first).
+- "אחרי ה-10 בינואר" is no longer read as "after 10:00" plus the whole of January.
+**Status:** approved; requested by the owner (2026-12-23).

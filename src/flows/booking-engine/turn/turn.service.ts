@@ -136,7 +136,8 @@ export class TurnService {
     const { reading, caught, agreedSlot } = await this.reader.read(
       input.text,
       {
-        now, question, focus,
+        // Read as of when the customer wrote (B-18), which the bot may answer later.
+        now: input.saidAt ?? now, question, focus,
         request: requestSummary(openRequest, nameOf(openRequest?.staffId ?? null)),
         appointments: appointmentRows.map((a) => ({ start: a.startTime, state: appointmentMachineState(a), kind: a.kind, artistName: nameOf(a.staffId) })),
         status: { deposit, formPending, waitlist: waitlist && { status: waitlist.status, wantedStart: waitlist.wantedStart } },
@@ -147,7 +148,7 @@ export class TurnService {
       },
       { skip: Boolean(quick || textless), ...(input.sinceStaff ? { sinceStaff: input.sinceStaff } : {}) },
     );
-    const wanted = reading?.intent === 'waitlist' ? wantedStart(reading.slotText, question?.wanted ?? null, openRequest?.proposedStart ?? null, now) : null;
+    const wanted = reading?.intent === 'waitlist' ? wantedStart(reading.slotText, question?.wanted ?? null, openRequest?.proposedStart ?? null, now, input.saidAt ?? now) : null;
     const lastDecision = lastTurn?.decision as { do?: string; reply?: string } | null;
     const decided = decideTurn({
       focus,
@@ -194,7 +195,7 @@ export class TurnService {
       offered: [],
       slot: null,
       slotNote: null,
-      ...(wanted && reading ? { waitHours: wantedHours(reading.slotText, new Date(wanted), now) } : {}),
+      ...(wanted && reading ? { waitHours: wantedHours(reading.slotText, new Date(wanted), input.saidAt ?? now) } : {}),
     };
     // The slot is checked before the transaction: the calendar reads go through their own client.
     let preSlot = await this.pick.beforeRun(decision, openRequest?.id ?? null, ctx);

@@ -476,3 +476,9 @@ describe('stretches of days (B1)', () => {
     expect(days('סוף החודש')).toEqual(['2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31']);
   });
 });
+
+describe('"אחרי ה-10 בינואר" is a date, not an hour', () => {
+  it('does not offer January from its first day', () => {
+    expect(resolveHebrewDateExpression('אחרי ה-10 בינואר', new Date(2026, 11, 23, 15, 0))).toMatchObject({ status: 'unrecognized' });
+  });
+});

@@ -10,11 +10,16 @@ import { type ChatLine, type InterpreterContext, lastSpeaker } from './interpret
 const HEBREW_DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 const KIND = { consultation: 'consultation', session: 'tattoo session', touch_up: 'touch-up' } as const;
 
-/** "יום שלישי 15.12.2026 23:10", the studio's clock (the process runs in the studio timezone). */
+/** "יום שלישי 15.12.2026", the studio's date (the process runs in the studio timezone). */
+export function todayLabel(now: Date): string {
+  return `יום ${HEBREW_DAYS[now.getDay()]} ${now.getDate()}.${now.getMonth() + 1}.${now.getFullYear()}`;
+}
+
+/** "יום שלישי 15.12.2026 23:10", the studio's clock. */
 export function nowLabel(now: Date): string {
   const hh = String(now.getHours()).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
-  return `יום ${HEBREW_DAYS[now.getDay()]} ${now.getDate()}.${now.getMonth() + 1}.${now.getFullYear()} ${hh}:${mm}`;
+  return `${todayLabel(now)} ${hh}:${mm}`;
 }
 
 /** What the bot waits for, in the words the interpreter's tie-breaks use ("a yes/no question"). */
