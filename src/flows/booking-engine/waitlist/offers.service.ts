@@ -25,8 +25,8 @@ export class WaitlistOffers {
   ) {}
 
   /** A request with a waitlist entry beside it became an appointment: the entry now follows it (R35). */
-  attachHeld(tx: Tx, customerId: string, appointmentId: string): Promise<void> {
-    return this.waitlists.attachCurrent(tx, customerId, appointmentId);
+  attachHeld(tx: Tx, customerId: string, appointmentId: string, replaces: string | null): Promise<void> {
+    return this.waitlists.attachCurrent(tx, customerId, appointmentId, replaces);
   }
 
   async move(tx: Tx, steps: EngineStep[], id: string, event: WaitlistMachineEvent, actor: MachineActor, slot?: Date, freedId?: string) {

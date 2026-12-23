@@ -1,29 +1,13 @@
-import type { CaughtUp } from '../interpret/catch-up.rules.js';
-import type { AppointmentMachineEvent, AppointmentMachineState } from '../../../domain/appointments/machine/machine.rules.js';
 import type { BookingRequestMachineEvent, BookingRequestMachineState } from '../../../domain/booking-requests/machine/machine.rules.js';
-import type { BookingRequestDetails } from '../../../domain/booking-requests/booking-requests.rules.js';
-import type { BotQuestion, BotQuestionKind, QuickAnswer } from '../../../domain/conversations/bot-question/bot-question.rules.js';
-import type { EngineStep } from '../booking-engine.rules.js';
+import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import type { Interpretation } from '../interpret/interpretation.rules.js';
-import type { Probe } from '../slots/probe.rules.js';
-import type { SlotCheck } from '../slots/slot.rules.js';
-import { appointmentByWords, artistByName } from './words.rules.js';
+import { appointmentNamed, newSlotWords, samePerson } from './decision/appointment.rules.js';
+import type { Focus, FocusCandidates, RequestData, TurnDecision, TurnInput } from './decision/decision.rules.js';
+import { artistByName } from './words.rules.js';
 
 // docs/bot-spec README: the model only reads the message; these rules decide what the engine does with
 // it. Every action targets one entity by id (rule 3); anything unclear is asked again, and a second
 // unclear reading in a row goes to staff (X9).
-
-export type Focus =
-  | { entity: 'booking_request'; id: string; state: BookingRequestMachineState }
-  | { entity: 'appointment'; id: string; state: AppointmentMachineState }
-  | null;
-
-export interface FocusCandidates {
-  /** The customer's open booking request, if any (at most one, by the partial unique index). */
-  openRequest: { id: string; state: BookingRequestMachineState } | null;
-  /** The customer's live appointments (held or confirmed), soonest first. */
-  appointments: { id: string; state: AppointmentMachineState; start: Date }[];
-}
 
 /** What the conversation is about now: the open request, else a held appointment, else the next confirmed one. */
 export function pickFocus(c: FocusCandidates): Focus {
@@ -33,134 +17,15 @@ export function pickFocus(c: FocusCandidates): Focus {
   return next ? { entity: 'appointment', id: next.id, state: next.state } : null;
 }
 
-export type Reply =
-  /** The interpreter was not sure: ask the open question again, phrased differently. */
-  | 'ask_again'
-  /** A question: the FAQ table, else free phrasing behind the output guard (X6, X7). */
-  | 'answer'
-  | 'greeting'
-  | 'still_checking'
-  | 'waiting_for_artist'
-  | 'unknown_artist'
-  | 'cancel_kept'
-  /** A payment proof waits for staff: never say it went through (D4). */
-  | 'proof_in_review'
-  /** A photo with no text: kept as a reference (R17). */
-  | 'reference_saved'
-  /** A held appointment's form is not signed: no other question is answered until it is (A2, the gate). */
-  | 'sign_form_first'
-  /** "I signed" while no form arrived (H3). */
-  | 'form_not_received'
-  /** B-74: the person being tattooed fills the form from the forwarded link. */
-  | 'form_by_other'
-  /** No open request or appointment and nothing to start: introduce the studio and offer to book. */
-  | 'offer_booking'
-  /** Already on the waitlist: their current place in line (W2). */
-  | 'waitlist_place'
-  /** "Am I talking to a bot?": honestly, the studio's automated assistant (D3). */
-  | 'about_bot'
-  /** Cancel or move with nothing booked on this number (B7). */
-  | 'no_appointment'
-  /** "I paid" with no deposit waiting for it: staff are told to look (E6). */
-  | 'payment_noted'
-  | 'no_deposit_due'
-  /** A picture with nothing open: thanks, and what would they like to book (E5). */
-  | 'picture_first'
-  /** Bargaining: the price is the artist's, said from the facts, never a discount (B-51). */
-  | 'haggle'
-  /** "רגע אני בודקת": no pressure, the open question stays open (B-79). */
-  | 'hold_on'
-  /** "לא לא טעות": nothing changed (B-80). */
-  | 'undo'
-  /** Thanks with nothing else: a short warm answer, never a handoff. */
-  | 'thanks';
-
-export type RequestData = {
-  kind?: 'consultation' | 'session';
-  artistId?: string;
-  /** "Doesn't matter": a consultation takes the artist of the slot chosen (R10), staff assign one for a tattoo (R11). */
-  anyArtist?: boolean;
-  details?: Partial<Pick<BookingRequestDetails, 'description' | 'placement' | 'size'>>;
-  bigPiece?: boolean;
-  /** A day or hour said before the request asks for a slot: kept on the request and checked when it does (spec 01 §1). */
-  slotText?: string;
-  /** B-44: "no, I want an estimate" to the details or the consultation suggestion. */
-  insistEstimate?: boolean;
-};
-
-export type TurnDecision =
-  /** `participant`: the request is for that person (B-28); `alsoFor`: a second request opens for them, taken after this one. */
-  | { do: 'start_request'; data: RequestData; slotText: string | null; participant?: string; alsoFor?: string }
-  /** B-28: one more person to book for while a request is open: their request waits until the open one goes to staff. */
-  | { do: 'add_participant'; participant: string; data: RequestData }
-  /** R4: the next session of an open project, with its artist, straight to choosing the slot. */
-  | { do: 'start_next_session'; projectId: string }
-  /** R50: a new request that starts from the choices of an abandoned one. */
-  | { do: 'resume_request'; fromId: string }
-  | { do: 'request_event'; id: string; event: BookingRequestMachineEvent; data: RequestData; slotText?: string; agreed?: boolean }
-  /** In choosing_slot: the code checks the slot, then sends `slot_proposed` with its verdict. `agreed`: see TurnInput. */
-  | { do: 'check_slot'; id: string; text: string | null; start: string | null; agreed?: boolean }
-  | { do: 'appointment_event'; id: string; event: AppointmentMachineEvent }
-  | { do: 'ask'; kind: BotQuestionKind; targetId: string | null; purpose?: 'cancel' | 'reschedule' }
-  | { do: 'reply'; reply: Reply; appointmentId?: string; waitlistId?: string }
-  /** Waits for a taken slot (R35, with the appointment they hold) or for a window like it (R36, W1). */
-  | { do: 'join_waitlist'; start: string }
-  | { do: 'waitlist_event'; id: string; event: 'accepted' | 'declined' | 'left' }
-  | { do: 'handoff'; reason: 'unclear' | 'wants_human' | 'medical' | 'complaint' | 'minor' | 'offensive' | 'language' | 'other_person' }
-  /** A file while a deposit is open: a possible proof for staff; the bot never judges it (D1). */
-  | { do: 'proof'; depositId: string; /** B-62: "I paid" with no file, for staff to check. */ claimed?: boolean }
-  /** Not a customer turn: staff or a timer moved a machine, and only its effects are said. Never returned by `decideTurn`. */
-  | { do: 'external' };
-
-export interface TurnInput {
-  focus: Focus;
-  /** Live appointments, for "which one?" when the customer cancels or moves and has more than one. */
-  appointments: { id: string; state: AppointmentMachineState; start?: Date }[];
-  question: BotQuestion | null;
-  /** A bare answer to the open question, read without the model. */
-  quick: QuickAnswer | null;
-  reading: Interpretation;
-  /** Low-confidence readings in a row before this one. */
-  unclearStreak: number;
-  artists: { id: string; name: string }[];
-  /** Files the customer sent with this turn. */
-  media: number;
-  /** The customer sent inspiration pictures and was asked the one follow-up question: whatever the answer, the artist estimates. */
-  inspiredFollowUp?: boolean;
-  /** The text of the turn is empty: only files came. */
-  textless: boolean;
-  /** The deposit of the focused appointment, if any. */
-  deposit: { id: string; state: string } | null;
-  /** The focused appointment waits for its health form. */
-  formPending?: boolean;
-  /** A project of the customer that waits for its next session to be booked (R4). */
-  openProject?: { id: string } | null;
-  /** The studio cancelled one of the customer's appointments lately: not wanting another time goes to staff (A20). */
-  studioCancelled?: boolean;
-  /** The customer's last request, abandoned not long ago, with choices worth keeping (R50). */
-  abandoned?: { id: string } | null;
-  /** The customer's entry still waiting or offered a slot. */
-  waitlist?: { id: string } | null;
-  /** The slot a waitlist request is about: the time the customer named, else the taken one they had asked for. */
-  wanted?: string | null;
-  /** The appointment the open request would move: cancelling during a move is about that appointment (B3). */
-  replaces?: string | null;
-  /** The message is written in another language than Hebrew (D9). */
-  foreign?: boolean;
-  /** An artist whose name is in the message, when the reading gave none ("אמרתי רועי"). */
-  textArtist?: string | null;
-  /** B-28: who the open requests are for: null for the customer, else the participant as said. */
-  participants?: (string | null)[];
-  /** BC-084: staff wrote last (a yes or no answers them); the customer said yes to the time staff offered. */
-  staffSpokeLast?: boolean;
-  agreedSlot?: boolean;
-}
-
 /** Deposit states in which a file from the customer may be the proof. */
 const OPEN_DEPOSIT = new Set(['awaiting_form', 'required', 'proof_received']);
 
 /** The value of the "doesn't matter" option of the artist list, and the interpreter's word for it. */
 export const ANY_ARTIST = 'any';
+
+/** About something that is already there: another person named with these is not one more booking. */
+const ABOUT_EXISTING = new Set(['cancel', 'reschedule', 'cant_come', 'paid', 'signed', 'status', 'withdraw', 'undo', 'leave_waitlist']);
+const ABOUT_APPOINTMENT = new Set(['cancel', 'reschedule', 'cant_come']);
 
 const BOOKING_INTENTS = new Set(['book', 'choose_kind', 'give_details', 'propose_slot', 'ask_availability', 'choose_artist']);
 
@@ -257,13 +122,18 @@ export function decideTurn(input: TurnInput): TurnDecision {
   if (r.intent === 'leave_waitlist' && input.waitlist) return { do: 'waitlist_event', id: input.waitlist.id, event: 'left' };
   if (r.intent === 'waitlist') {
     if (input.waitlist) return { do: 'reply', reply: 'waitlist_place', waitlistId: input.waitlist.id };
-    return input.wanted ? { do: 'join_waitlist', start: input.wanted } : { do: 'reply', reply: 'ask_again' };
+    const artistId = (r.artist && artistByName(input.artists, r.artist)) || input.textArtist;
+    return input.wanted ? { do: 'join_waitlist', start: input.wanted, ...(artistId ? { artistId } : {}) } : { do: 'reply', reply: 'ask_again' };
   }
   if (r.intent === 'paid' && f?.entity !== 'appointment') return { do: 'reply', reply: input.deposit?.state === 'proof_received' ? 'proof_in_review' : 'payment_noted' };
 
   // B-23, B-69: "בטל את של שישי" names the appointment, even with another one or an open request.
-  const named = ['cancel', 'reschedule', 'cant_come'].includes(r.intent) ? appointmentByWords(input.appointments, r.slotText ?? r.question) : null;
-  if (named && !(f?.entity === 'booking_request' && input.replaces === named && r.intent !== 'cancel')) return forAppointment(input, named, input.appointments.find((a) => a.id === named)!.state);
+  const who = r.participant?.trim() || null;
+  const named = ABOUT_APPOINTMENT.has(r.intent) || (r.intent === 'change_slot' && who) ? appointmentNamed(input.appointments, who, r.slotText ?? r.question, r.intent !== 'cancel') : null;
+  if (named && !(f?.entity === 'booking_request' && input.replaces === named && r.intent !== 'cancel')) return forAppointment(input, named);
+
+  const theirs = who && !named ? aboutTheirs(input, who) : null;
+  if (theirs) return theirs;
 
   if (q && (pickedOption(input) || (!input.staffSpokeLast && (saidYes(input) || saidNo(input))))) return answerTo(input, q);
   const gated = f?.entity === 'appointment' && f.state === 'held' && input.formPending ? f.id : null;
@@ -277,8 +147,8 @@ export function decideTurn(input: TurnInput): TurnDecision {
   if (f?.entity === 'booking_request' && r.intent === 'cancel' && input.studioCancelled) return { do: 'handoff', reason: 'wants_human' };
   if (f?.entity === 'booking_request') return forRequest(input, f.id, f.state);
   if ((r.intent === 'cancel' || r.intent === 'reschedule') && input.appointments.length > 1)
-    return { do: 'ask', kind: 'choose_target', targetId: null, purpose: r.intent };
-  if (f?.entity === 'appointment') return forAppointment(input, f.id, f.state);
+    return { do: 'ask', kind: 'choose_target', targetId: null, purpose: r.intent, ...(r.intent === 'reschedule' && r.slotText ? { slotText: r.slotText } : {}) };
+  if (f?.entity === 'appointment') return forAppointment(input, f.id);
   if (r.intent === 'cancel' || r.intent === 'reschedule' || r.intent === 'cant_come') return { do: 'reply', reply: 'no_appointment' };
   if (r.intent === 'withdraw') return { do: 'reply', reply: 'thanks' };
   if (BOOKING_INTENTS.has(r.intent) || (r.intent === 'thanks' && actionable(r))) {
@@ -299,10 +169,25 @@ export function decideTurn(input: TurnInput): TurnDecision {
 function forParticipant(input: TurnInput): TurnDecision | null {
   const r = input.reading;
   const who = r.participant?.trim();
-  if (!who || (input.participants ?? []).includes(who)) return null;
+  if (!who || ABOUT_EXISTING.has(r.intent) || (input.openRequests ?? []).some((o) => o.participant && samePerson(o.participant, who))) return null;
+  if (r.intent === 'change_slot' && appointmentNamed(input.appointments, who, null)) return null;
   const data = withArtist(dataOf(r), r, input.artists);
   if (input.focus?.entity === 'booking_request') return { do: 'add_participant', participant: who, data };
   return r.withSelf ? { do: 'start_request', data, slotText: r.slotText, alsoFor: who } : { do: 'start_request', data, slotText: r.slotText, participant: who };
+}
+
+/**
+ * Cancelling or moving something of a person with no appointment by that name: their own open request closes, and
+ * while the bot is on someone else's request it asks which appointment is meant, never touching the wrong one.
+ */
+function aboutTheirs(input: TurnInput, who: string): TurnDecision | null {
+  const { intent, slotText } = input.reading;
+  if (!ABOUT_APPOINTMENT.has(intent) && intent !== 'withdraw') return null;
+  const request = input.openRequests?.find((o) => o.participant && samePerson(o.participant, who));
+  if (request) return request.id !== input.focus?.id && (intent === 'cancel' || intent === 'withdraw') ? { do: 'request_event', id: request.id, event: 'cancelled', data: {} } : null;
+  if (intent === 'withdraw' || input.focus?.entity !== 'booking_request' || !input.appointments.length) return null;
+  const purpose = intent === 'reschedule' ? 'reschedule' : 'cancel';
+  return { do: 'ask', kind: 'choose_target', targetId: null, purpose, ...(purpose === 'reschedule' && slotText ? { slotText } : {}) };
 }
 
 /** B-07: "נו, אישרו?" is answered from what is in progress, never by promising to check. */
@@ -334,8 +219,9 @@ function answerTo(input: TurnInput, q: BotQuestion): TurnDecision {
       return value ? { do: 'check_slot', id, text: null, start: value } : { do: 'reply', reply: 'ask_again' };
     case 'choose_target': {
       const [, picked] = (value ?? '').split(':');
-      const targetId = picked ?? appointmentByWords(input.appointments, input.reading.slotText);
+      const targetId = picked ?? appointmentNamed(input.appointments, input.reading.participant, input.reading.slotText);
       if (!targetId) return { do: 'reply', reply: 'ask_again' };
+      if (q.purpose === 'reschedule' && q.slotText) return moveAppointment(input, targetId, q.slotText);
       return { do: 'ask', kind: 'confirm_cancel', targetId, purpose: q.purpose ?? 'cancel' };
     }
     case 'confirm_slot':
@@ -345,9 +231,7 @@ function answerTo(input: TurnInput, q: BotQuestion): TurnDecision {
     case 'confirm_cancel':
       if (saidYes(input)) {
         if (q.purpose !== 'reschedule') return { do: 'appointment_event', id, event: 'cancel_confirmed' };
-        // A held appointment is still free to move: it goes back to a request; a confirmed one opens a reschedule.
-        const held = input.appointments.find((a) => a.id === id)?.state === 'held';
-        return { do: 'appointment_event', id, event: held ? 'change_requested' : 'reschedule_requested' };
+        return moveAppointment(input, id, q.slotText, true);
       }
       // B3: no to cancelling the appointment being moved keeps it, and the move is dropped (A16).
       if (saidNo(input) && input.replaces === id && input.focus?.entity === 'booking_request')
@@ -356,6 +240,7 @@ function answerTo(input: TurnInput, q: BotQuestion): TurnDecision {
       return { do: 'reply', reply: 'ask_again' };
     case 'cancel_or_move': {
       const purpose = value === 'cancel' || value === 'reschedule' ? value : null;
+      if (purpose === 'reschedule') return moveAppointment(input, id, q.slotText);
       return purpose ? { do: 'ask', kind: 'confirm_cancel', targetId: id, purpose } : { do: 'reply', reply: 'ask_again' };
     }
     case 'waitlist_offer':
@@ -438,12 +323,28 @@ function forRequest(input: TurnInput, id: string, state: BookingRequestMachineSt
   }
 }
 
-function forAppointment(input: TurnInput, id: string, state: AppointmentMachineState): TurnDecision {
+/**
+ * A move goes on at once when the new time is known, and that time's own confirmation is the only yes asked. With
+ * none a confirmed appointment is asked about first; a held one is still free to move and goes back to a request.
+ */
+function moveAppointment(input: TurnInput, id: string, kept?: string, sure = false): TurnDecision {
+  const a = input.appointments.find((x) => x.id === id);
+  // One person has one open request: a second move, or a move beside a new booking, is for staff.
+  if (input.focus?.entity === 'booking_request' && (input.openRequests ?? []).some((o) => (o.participant ?? null) === (a?.participant ?? null))) return { do: 'handoff', reason: 'unclear' };
+  const slotText = newSlotWords(input.reading.slotText, a?.start) ?? newSlotWords(kept, a?.start);
+  const held = (a ?? input.focus)?.state === 'held';
+  if (!held && !slotText && !sure) return { do: 'ask', kind: 'confirm_cancel', targetId: id, purpose: 'reschedule' };
+  return { do: 'appointment_event', id, event: held ? 'change_requested' : 'reschedule_requested', ...(slotText ? { slotText } : {}) };
+}
+
+function forAppointment(input: TurnInput, id: string): TurnDecision {
   const r = input.reading;
   if (r.intent === 'cancel') return { do: 'ask', kind: 'confirm_cancel', targetId: id, purpose: 'cancel' };
-  if (r.intent === 'cant_come') return { do: 'ask', kind: 'cancel_or_move', targetId: id };
-  if (r.intent === 'reschedule' || r.intent === 'change_slot')
-    return state === 'held' ? { do: 'appointment_event', id, event: 'change_requested' } : { do: 'ask', kind: 'confirm_cancel', targetId: id, purpose: 'reschedule' };
+  if (r.intent === 'cant_come') {
+    const slotText = newSlotWords(r.slotText, input.appointments.find((a) => a.id === id)?.start);
+    return { do: 'ask', kind: 'cancel_or_move', targetId: id, ...(slotText ? { slotText } : {}) };
+  }
+  if (r.intent === 'reschedule' || r.intent === 'change_slot') return moveAppointment(input, id);
   if (r.intent === 'paid') {
     if (input.deposit?.state === 'proof_received') return { do: 'reply', reply: 'proof_in_review' };
     // B-62: "I paid" with no photo stops the hold clock like a photo would, and staff check; with nothing to pay, it is said.
@@ -452,28 +353,4 @@ function forAppointment(input: TurnInput, id: string, state: AppointmentMachineS
   if (r.intent === 'withdraw') return { do: 'reply', reply: 'thanks' };
   if (BOOKING_INTENTS.has(r.intent)) return { do: 'start_request', data: withArtist(dataOf(r), r, input.artists), slotText: r.slotText };
   return { do: 'reply', reply: r.intent === 'greeting' ? 'greeting' : 'answer' };
-}
-
-export interface TurnResult {
-  turnId: string;
-  decision: TurnDecision;
-  /** What the machines did; their effects are what the responder says. */
-  steps: EngineStep[];
-  /** The slot check of this turn, when there was one (its problem and alternatives are said to the customer). */
-  slot: SlotCheck | null;
-  /** What the bot now waits for; the responder ends its message with it. */
-  question: BotQuestion | null;
-  /** The studio's own answer when the interpreter matched a FAQ entry; it goes out as written (X6). */
-  faqAnswer: string | null;
-  reading: Interpretation | null;
-  /** The customer named a slot that could not be offered: not understood, or a day with nothing free (never silent). */
-  slotNote?: { kind: 'unclear'; said?: string } | { kind: 'which_day' } | { kind: 'part_full'; day: string } | { kind: 'day_full'; day: string | null; why?: string; lastDay?: string; note?: string | null } | null;
-  /** B-28: the bot moved on to the next person's request (null: the customer's own); its question is `question`. */
-  movedOnTo?: string | null;
-  /** BC-084: what the bot took from the conversation staff held, for staff to see. */
-  caughtUp?: CaughtUp;
-  /** B4: the slots offered are on a day the customer named earlier, as these words say it. */
-  askedBefore?: string | null;
-  /** BC-085: the calendar question asked before the slot stage, answered. */
-  probe?: Probe | null;
 }

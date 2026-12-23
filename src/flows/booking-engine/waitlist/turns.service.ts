@@ -26,24 +26,26 @@ export class WaitlistTurns {
 
   /**
    * With a held or confirmed appointment the entry is on the wanted slot only and keeps the appointment
-   * (R35); so it does while the customer is confirming another slot, and the request stays (C2 of the live
+   * (R35), also when they were moving it: a request still looking for a time closes, one with a slot goes on. So it does while the customer is confirming another slot, and the request stays (C2 of the live
    * test), the entry following the appointment it becomes. Without either it waits for a window around the
-   * wanted slot, and the open request is closed so a taken offer can open a new one (R36).
+   * wanted slot, and the open request is closed so a taken offer can open a new one (R36). `artistId`: the artist they
+   * named with the wish, else the request's.
    */
   async join(
     tx: Tx,
     steps: EngineStep[],
-    input: { customerId: string; start: Date; appointmentId: string | null; openRequestId: string | null; now: Date; hours?: { from: number; to: number } },
+    input: { customerId: string; start: Date; appointmentId: string | null; openRequestId: string | null; artistId?: string; now: Date; hours?: { from: number; to: number } },
   ): Promise<void> {
     const appointment = input.appointmentId ? await tx.appointment.findUnique({ where: { id: input.appointmentId } }) : null;
     const request = input.openRequestId ? await tx.bookingRequest.findUnique({ where: { id: input.openRequestId } }) : null;
-    const keepsRequest = !appointment && request?.proposedStart && KEEPS_SLOT.has(request.state);
+    const keepsRequest = request?.proposedStart && KEEPS_SLOT.has(request.state);
+    const preferredStaffId = input.artistId ?? request?.staffId ?? null;
     const entry = appointment
       ? await this.waitlists.join(tx, { customerId: input.customerId, preferredStaffId: appointment.staffId, currentAppointmentId: appointment.id, wantedStart: input.start })
       : keepsRequest
-        ? await this.waitlists.join(tx, { customerId: input.customerId, preferredStaffId: request.staffId, wantedStart: input.start })
-        : await this.waitlists.join(tx, { customerId: input.customerId, preferredStaffId: request?.staffId ?? null, wantedStart: input.start, window: windowAround(input.start, input.hours) });
-    if (!appointment && request && !keepsRequest) await this.engine.bookingRequest(tx, steps, request.id, 'cancelled', TIMER_FACTS, 'customer');
+        ? await this.waitlists.join(tx, { customerId: input.customerId, preferredStaffId, wantedStart: input.start })
+        : await this.waitlists.join(tx, { customerId: input.customerId, preferredStaffId, wantedStart: input.start, window: windowAround(input.start, input.hours) });
+    if (request && !keepsRequest && (!appointment || request.replacesAppointmentId === appointment.id)) await this.engine.bookingRequest(tx, steps, request.id, 'cancelled', TIMER_FACTS, 'customer');
     steps.push({ entity: 'waitlist', id: entry.id, event: 'created', from: 'waiting', to: 'waiting', effects: [] });
   }
 

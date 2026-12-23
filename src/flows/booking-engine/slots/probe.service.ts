@@ -6,7 +6,7 @@ import { fromYmd, toYmd } from '../../../platform/common/time/date-utils.js';
 import type { Interpretation } from '../interpret/interpretation.rules.js';
 import { slotMinutes } from '../turn/request.rules.js';
 import { SlotPick, type SlotCtx } from '../turn/slot-pick.service.js';
-import type { TurnDecision } from '../turn/turn.rules.js';
+import type { TurnDecision } from '../turn/decision/decision.rules.js';
 import { freeWindows, onDay, type Probe, quietHoldUntil } from './probe.rules.js';
 import { readSlotWords } from './slot.rules.js';
 import { SlotService } from './slot.service.js';

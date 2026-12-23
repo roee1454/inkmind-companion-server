@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BotTexts } from '../../../domain/settings/settings.rules.js';
-import { durationWords, estimateText, planReply, type ReplyInput } from './reply.rules.js';
+import { DEPOSIT_MOVES, durationWords, estimateText, planReply, type ReplyInput } from './reply.rules.js';
 
 const texts = {
   slotConfirmation: 'רק מוודא: {kind} עם {artist}, יום {weekday} {date} בשעה {time}. מאשר/ת?',
@@ -126,5 +126,24 @@ describe('estimateText (B-72)', () => {
     const question = { kind: 'choose_slot' as const, target: { entity: 'booking_request' as const, id: 'r1' }, options: [{ label: 'שלישי 22.12 ב־12:00', value: '2026-12-22T10:00:00.000Z' }], askedAt: '' };
     const parts = planReply({ ...base, decision: { do: 'external' }, steps: [step(['send_estimate', 'ask_slot'])], question, askedBefore: 'הלקוח ביקש קודם: "שלישי הקרוב"' });
     expect(parts).toContainEqual({ kind: 'say', what: 'offer_day_slots', facts: ['הלקוח ביקש קודם: "שלישי הקרוב"'] });
+  });
+});
+
+describe('planReply: a move of an appointment (BC-106)', () => {
+  const start = new Date(2026, 11, 20, 12, 0);
+  const confirm = (depositSent: boolean, stands: boolean) =>
+    planReply({ ...base, request: { ...request, deposit: depositSent ? null : 200, moves: { start, stands, depositSent } }, decision: { do: 'check_slot', id: 'r1', text: 'x', start: null }, steps: [step(['send_slot_confirmation'])] })[0] as { text: string };
+
+  it('says what stays meanwhile, and a deposit already sent moves instead of being asked for', () => {
+    expect(confirm(true, true).text).toContain('עד שהמועד החדש נסגר, התור שלך ביום ראשון 20.12');
+    expect(confirm(true, true).text).toContain(DEPOSIT_MOVES);
+    expect(confirm(true, true).text).not.toContain('תתבקש מקדמה');
+    expect(confirm(false, false).text).toContain('תתבקש מקדמה של 200 ₪');
+    expect(confirm(false, false).text).not.toContain('נשאר');
+  });
+
+  it('BC-107: a closed request names the appointments that stand', () => {
+    const parts = planReply({ ...base, decision: { do: 'request_event', id: 'r1', event: 'cancelled', data: {} }, standing: ['תור בשביל שירן'] });
+    expect(parts).toContainEqual({ kind: 'say', what: 'request_cancelled', facts: ['נשאר כמו שהוא, לא בוטל: תור בשביל שירן'] });
   });
 });

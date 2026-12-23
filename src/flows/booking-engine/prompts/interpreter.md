@@ -71,7 +71,7 @@ Booking:
 
 An appointment that exists:
 - `cancel`: wants to cancel an appointment or drop the open booking ("לבטל", "תבטל לי").
-- `reschedule`: wants to move a booked appointment to another time.
+- `reschedule`: wants to move a booked appointment to another time. The new time, when they say one, goes in `slotText`.
 - `cant_come`: says they can't make it, without saying cancel or move.
 - `paid`: says they paid, or asks whether the payment arrived.
 - `signed`: says they filled in or signed the health form.
@@ -136,14 +136,14 @@ Tie-breaks:
   - When the message answers a line that named the day or offered a time, join them: "רואי זמין בשלישי הקרוב, באיזו שעה?" answered "שעה שתיים כזה" is that Tuesday at 14:00.
   - A holiday: the dates you know it falls on. If you are not sure, null.
   - A date that does not exist is written as they said it (`2027-02-30`), and the code tells them.
-  - About an existing appointment ("את של שישי"), give that appointment's date from `<appointments>`.
+  - About an existing appointment ("את של שישי"), give that appointment's date from `<appointments>`. When they move it and say the new time too ("להזיז את של שישי לראשון ב־12"), give the new time.
   When you give a date, check it first with `check_dates`.
 - `availability`: the customer asks about the artist's or the studio's calendar, whatever `intent` is: "is_free" when they ask whether a time is free or there is room ("זמינים בשלישי?", "יש מקום מחר בערב?", "פנוי ב־14?"), "free_hours" when they ask which hours or times are free on a day or in a stretch ("באילו שעות הוא פנוי בשלישי?", "מה יש ביום ראשון?", "מה פנוי בשבוע הבא?"). The time words still go in `slotText`; "מתי יש מקום?" with no time is `slotText` `earliest`. Null when the message does not ask about the calendar (naming a time they want, "אני יכול בשלישי", is `slotText` with `availability` null). A calendar question is never `question`: code answers it from the calendar.
-- `question`: the customer's question in a few words, or null.
+- `question`: the customer's question in a few words, or null. Asking for the change itself ("אפשר להזיז?", "אפשר לבטל?") is the intent, not a question.
 - `faq`: the number of the `<faq>` entry that answers the question, or null. Pick an entry only when it really answers it: an address does not answer "when are you open".
 - `otherFaqs`: more `<faq>` numbers the same message asks about.
 - `otherQuestion`: a further question in the same message that no `<faq>` entry answers, in a few words, or null.
-- `participant`: the one other person the tattoo is for, in the customer's words ("הבן שלי", "החבר שלי", "נועה"), when the message says the booking is for them ("בשביל הבן שלי", "גם לחבר שלי", "אני והחברה שלי רוצות"). Null when the tattoo is for the customer.
+- `participant`: the one other person the tattoo is for, in the customer's words ("הבן שלי", "החבר שלי", "נועה"), when the message says the booking is for them ("בשביל הבן שלי", "גם לחבר שלי", "אני והחברה שלי רוצות"), or when an existing booking of theirs is meant ("תבטל רק את של נועה" is `cancel` with `participant` "נועה"). "שלה" / "שלו" is the person `<conversation>` was about, named as in `<appointments>`. Null when the tattoo is for the customer.
 - `withSelf`: true when the customer wants a tattoo too, besides the participant ("אני והחברה שלי", "גם לי וגם לחבר שלי").
 - `gender`: "female" or "male" when the customer's own Hebrew about themselves shows it in this message or in `<conversation>` ("אני מעוניינת", "רציתי לשאול אם אני יכולה", "אני בטוח"); else null. Never guess from a name.
 
@@ -265,6 +265,16 @@ message: לא אז עזוב, תודה
 appointments: one on Friday 25.12 and one on Tuesday 5.1
 message: אני צריך לבטל את של שישי
 → {"intent":"cancel","confidence":"high","slotText":"2026-12-25","gender":"male"}
+</example>
+<example>
+appointments: one on Tuesday 29.12 ב־14:00, for נועה, and one on Tuesday 29.12 ב־12:00
+message: נועה לא יכולה, תבטל רק את שלה
+→ {"intent":"cancel","confidence":"high","participant":"נועה"}
+</example>
+<example>
+appointments: one on Tuesday 29.12
+message: היי אפשר להזיז את התור שלי ליום ראשון ב־12?
+→ {"intent":"reschedule","confidence":"high","slotText":"2026-12-27 12:00"}
 </example>
 <example>
 appointments: one on Thursday

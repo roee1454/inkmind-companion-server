@@ -2,9 +2,10 @@ import type { BotQuestion } from '../../../domain/conversations/bot-question/bot
 import type { BotTexts } from '../../../domain/settings/settings.rules.js';
 import type { EngineStep } from '../booking-engine.rules.js';
 import type { SlotCheck } from '../slots/slot.service.js';
-import type { TurnDecision } from '../turn/turn.rules.js';
+import type { TurnDecision } from '../turn/decision/decision.rules.js';
 import { OPEN_QUESTION, slotLabel } from '../turn/question.rules.js';
-import { fillText, KIND_LABEL, renderOptions, slotVars, yourWords } from './text.rules.js';
+import { dayAndHour } from './facts/booked.rules.js';
+import { appointmentVars, fillText, KIND_LABEL, renderOptions, reviewText, slotVars, yourWords } from './text.rules.js';
 
 // What the bot says after a turn (docs/bot-spec README): the machine decides what to say, the model only
 // phrases the `say` parts, and sensitive texts (the slot confirmation, booking confirmed, payment) go out
@@ -136,8 +137,10 @@ export interface ReplyInput {
     kind: 'consultation' | 'session' | 'touch_up' | null;
     artistName: string | null;
     proposedStart: Date | null;
-    /** The deposit this kind needs, in shekels, or null for none. */
+    /** The deposit still to pay for it, in shekels, or null for none. */
     deposit: number | null;
+    /** The request moves an appointment: its time, whether it stands until the new one is settled, and whether its deposit was already sent. */
+    moves?: { start: Date; stands: boolean; depositSent: boolean } | null;
     missing: string[];
     /** Inspiration pictures the customer sent for this request. */
     inspirationPictures?: number;
@@ -151,14 +154,18 @@ export interface ReplyInput {
     /** BC-097: the booking as it stands, one fact a line. */
     known?: string[];
   } | null;
-  /** The customer's waitlist entry the turn is about: their place in line, and the slot waited for or offered. */
-  waitlist?: { place: number | null; start: Date | null; artistName: string | null; asked?: Date | null } | null;
+  /** The customer's waitlist entry the turn is about: their place in line, the slot waited for or offered, and the appointment they have meanwhile, which stays (`keeps`). */
+  waitlist?: { place: number | null; start: Date | null; artistName: string | null; asked?: Date | null; keeps?: Date | null } | null;
   /** The abandoned request whose choices are offered again (R50). */
   resume?: { kind: string | null; artistName: string | null; description: string | null } | null;
   /** The open project whose next session is offered (R4). */
   project?: { title: string | null; artistName: string | null } | null;
   /** B-28: the bot moved on to the next person's request this turn (null: the customer's own). */
   movedOnTo?: string | null;
+  /** The appointment the question or the change of this turn is about, in one line. */
+  about?: string | null;
+  /** The customer's appointments ahead, a line each: they stand when only an open request is closed. */
+  standing?: string[];
   /** The appointment a request became this turn, for the studio texts that follow the hold. */
   appointment: {
     /** B-28: who the appointment is for when it is not the customer; their health form is theirs to fill. */
@@ -175,6 +182,8 @@ export interface ReplyInput {
     hoursLeft: number | null;
     /** A new appointment that needs no form: until when the signed one is valid (H1). */
     formValidUntil?: Date | null;
+    /** A new time with nothing left for the customer to do: what the studio still checks. */
+    checking?: 'payment' | 'form' | null;
   } | null;
 }
 
@@ -218,6 +227,9 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   };
   const fixed = (text: string, first = false) => parts.push({ kind: 'fixed', text, ...(first ? { first } : {}) });
   const r = input.request;
+  const about = input.about ? [`התור: ${input.about}`] : [];
+  // While a confirmed appointment is being moved it stands, so the customer never thinks they lost it.
+  const stands = r?.moves?.stands ? [`התור הקיים ב${dayAndHour(r.moves.start)} נשאר עד שהמועד החדש נסגר`] : [];
   const effects = new Set(input.steps.flatMap((s) => s.effects));
   const d = input.decision;
 
@@ -263,7 +275,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     if (d.kind === 'choose_kind') say('ask_kind');
     else if (d.kind === 'choose_artist') sayArtists();
     else if (d.kind === 'choose_target') say('choose_target');
-    else if (d.kind === 'cancel_or_move') say('cancel_or_move');
+    else if (d.kind === 'cancel_or_move') say('cancel_or_move', about);
     else if (d.kind === 'next_session')
       say('offer_next_session', [
         ...(input.project?.title ? [`הפרויקט: ${input.project.title}`] : []),
@@ -275,13 +287,13 @@ export function planReply(input: ReplyInput): ReplyPart[] {
         ...(input.resume?.description ? [`הקעקוע: ${input.resume.description}`] : []),
         ...(input.resume?.artistName ? [`האמן: ${input.resume.artistName}`] : []),
       ]);
-    else if (d.kind === 'confirm_cancel') say(d.purpose === 'reschedule' ? 'confirm_reschedule' : 'confirm_cancel');
+    else if (d.kind === 'confirm_cancel') say(d.purpose === 'reschedule' ? 'confirm_reschedule' : 'confirm_cancel', about);
     else if (d.kind === 'confirm_slot' && r?.proposedStart) fixed(slotConfirmation(input.texts, r));
   }
 
   // What the machines did, in the order a customer should hear it.
   // A20: the studio's apology comes first; the free slots it offers follow as a list.
-  if (input.appointment && effects.has('send_studio_apology')) fixed(fillText(input.texts.studioCancelled, appointmentVars(input.appointment)));
+  if (input.appointment && effects.has('send_studio_apology')) fixed(fillText(input.texts.studioCancelled, appointmentVars(input.appointment)), true);
   if (effects.has('send_review_request') && input.review) fixed(reviewText(input.review));
   if (effects.has('offer_next_session'))
     say('offer_next_session_healed', [
@@ -309,7 +321,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (effects.has('ask_artist_return_ok'))
     say('ask_artist_return', [...(r?.artistName ? [`האמן: ${r.artistName}`] : []), ...(r?.artistBackOn ? [`פנוי מ־${r.artistBackOn}`] : [])]);
   const note = input.slotNote;
-  const askedBefore = input.askedBefore ? [input.askedBefore] : [];
+  const askedBefore = [...(input.askedBefore ? [input.askedBefore] : []), ...stands];
   if (input.slot && input.slot.check !== 'ok') {
     const facts = input.slot.problem === 'beyond_horizon' && input.slot.lastDay ? [`אפשר לקבוע רק עד ${input.slot.lastDay}`] : input.slot.problem ? [PROBLEM_FACT[input.slot.problem]!] : [];
     // B-41: the waitlist is offered once the customer turns the alternatives down, not with them.
@@ -317,7 +329,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     say(taken ? 'slot_taken' : 'slot_invalid', [...facts, ...askedBefore]);
   } else if (note?.kind === 'day_full') say('day_full', [...dayFullFacts(note, input.question?.kind === 'choose_slot'), ...askedBefore]);
   else if (note?.kind === 'part_full') say('part_full', [`היום: ${note.day}`, ...askedBefore]);
-  else if (input.question?.kind === 'choose_slot' && !input.slot && d.do !== 'reply') say('offer_day_slots', askedBefore);
+  else if (input.question?.kind === 'choose_slot' && !input.slot && d.do !== 'reply') say('offer_day_slots', [...askedBefore, ...(effects.has('send_studio_apology') ? ['הסטודיו ביטל את התור וכבר התנצל על זה, עכשיו רק מציעים מועד אחר'] : [])]);
   else if (note?.kind === 'unclear') say('slot_unclear', note.said ? [`התאריך ${note.said} לא קיים`] : []);
   else if (note?.kind === 'which_day') say('ask_which_day');
   // B-95: a rejection reason already asks for another time.
@@ -331,10 +343,12 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     } else fixed(slotConfirmation(input.texts, r));
   }
   if (effects.has('tell_checking_with_staff')) say('checking_with_staff');
-  if (d.do === 'request_event' && d.event === 'cancelled') say('request_cancelled');
-  if (effects.has('send_cancelled')) say('appointment_cancelled');
-  if (d.do === 'appointment_event' && effects.has('hand_to_staff')) say('cancel_needs_staff');
-  if (effects.has('open_reschedule_request') || effects.has('carry_requirements_to_request')) say('reschedule_opened');
+  if (d.do === 'request_event' && d.event === 'cancelled') say('request_cancelled', (input.standing ?? []).map((line) => `נשאר כמו שהוא, לא בוטל: ${line}`));
+  if (effects.has('send_cancelled')) say('appointment_cancelled', about);
+  if (d.do === 'appointment_event' && effects.has('hand_to_staff')) say('cancel_needs_staff', about);
+  // A new time said with the move is answered itself (free, taken or a list), so "which day suits you?" is not asked.
+  const answered = input.slot || note || input.question?.kind === 'choose_slot' || input.question?.kind === 'confirm_slot';
+  if ((effects.has('open_reschedule_request') || effects.has('carry_requirements_to_request')) && !answered) say('reschedule_opened', stands);
   if (d.do === 'start_request' && input.question?.kind === 'choose_kind') say('ask_kind');
   if (effects.has('send_nudge')) say('nudge');
   // B-28: someone else to book for waits until the open request goes to staff; then the bot moves on to them.
@@ -347,7 +361,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   }
   const w = input.waitlist;
   const wFacts = [...(w?.start ? [`המועד: ${slotLabel(w.start)}`] : []), ...(w?.artistName ? [`האמן: ${w.artistName}`] : [])];
-  if (d.do === 'join_waitlist') say('waitlist_joined', [...wFacts, ...(w?.place ? [`מקום ברשימה: ${w.place}`] : [])]);
+  if (d.do === 'join_waitlist') say('waitlist_joined', [...wFacts, ...(w?.place ? [`מקום ברשימה: ${w.place}`] : []), ...(w?.keeps ? [`התור הקיים ב${dayAndHour(w.keeps)} נשאר בינתיים`] : [])]);
   if (d.do === 'join_waitlist' && input.question?.kind === 'confirm_slot' && r?.proposedStart) {
     const v = slotVars(r.proposedStart);
     say('confirm_new_slot', [`המועד: יום ${v.weekday} ${v.date} ב־${v.time}`]);
@@ -378,6 +392,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
       if (a.participant) fixed(`הקישור הבא הוא להצהרת הבריאות של ${yourWords(a.participant)}. ממלאים אותה בפרטים של ${yourWords(a.participant)}.`);
       fixed(fillText(input.texts.healthFormRequest, { ...appointmentVars(a), link: a.formLink }));
     }
+    else if (a.checking) fixed(`המועד החדש שמור לך: ${dayAndHour(a.start)}. ${a.checking === 'payment' ? 'התשלום ששלחת' : 'הצהרת הבריאות שמילאת'} עדיין בבדיקה, ואעדכן כאן כשהתור סופי.`);
     else if (a.deposit !== null) fixed(fillText(input.texts.paymentDetails, { ...appointmentVars(a), paymentInstructions: a.paymentInstructions ?? '' }));
   }
 
@@ -425,6 +440,9 @@ export const PROOF_REJECTED = 'בדקתי את האסמכתא ששלחת ולא 
 export const PROOF_REJECTED_LAST = 'עדיין לא מצאתי את התשלום. העברתי את זה לצוות הסטודיו, ומישהו יחזור אליך כאן בהקדם 🖤';
 export const FORM_REJECTED = 'עברתי על הצהרת הבריאות, ולצערי לא אוכל לקבוע את התור הזה. מישהו מהסטודיו יחזור אליך כאן כדי להסביר 🖤';
 
+/** A move takes the deposit along: the customer is never asked for it twice. */
+export const DEPOSIT_MOVES = 'המקדמה שכבר שלחת עוברת למועד החדש, אין צורך לשלם שוב.';
+
 /** Not Hebrew: English is the language most customers of another language read. */
 export const LANGUAGE_HANDOFF = 'Thanks for your message. Someone from the studio will answer you here shortly 🖤';
 
@@ -435,29 +453,11 @@ function slotConfirmation(texts: BotTexts, r: NonNullable<ReplyInput['request']>
     artist: r.artistName ?? '',
     deposit: r.deposit === null ? '' : `${r.deposit} ₪`,
   };
-  const confirmation = fillText(texts.slotConfirmation, vars);
-  return r.deposit === null ? confirmation : `${confirmation}\n${fillText(texts.depositNotice, vars)}`;
-}
-
-/** A23: the same words the old lifecycle sent at the end of a project, with the studio's links. */
-function reviewText(r: NonNullable<ReplyInput['review']>): string {
   return [
-    `תודה רבה שבחרת ב${r.studioName}! ✨`,
-    'אשמח מאוד לשמוע איך היה, ולחוות דעת שתעזור לסטודיו להגיע ללקוחות חדשים.',
-    ...(r.googleReviewLink ? [`לחוות דעת בגוגל: ${r.googleReviewLink}`] : []),
-    ...(r.easyReviewLink ? [`ובאיזי: ${r.easyReviewLink}`] : []),
-    '',
-    'תודה על הזמן והפרגון, מחכה לראות אותך שוב 🖤',
+    fillText(texts.slotConfirmation, vars),
+    ...(r.moves?.stands ? [`עד שהמועד החדש נסגר, התור שלך ב${dayAndHour(r.moves.start)} נשאר.`] : []),
+    ...(r.moves?.depositSent ? [DEPOSIT_MOVES] : r.deposit === null ? [] : [fillText(texts.depositNotice, vars)]),
   ].join('\n');
-}
-
-function appointmentVars(a: NonNullable<ReplyInput['appointment']>): Record<string, string> {
-  return {
-    ...slotVars(a.start),
-    kind: KIND_LABEL[a.kind],
-    artist: a.artistName ?? '',
-    ...(a.deposit === null ? {} : { deposit: `${a.deposit} ₪` }),
-  };
 }
 
 /** "שעתיים", "3 שעות", "שעה וחצי", "45 דקות". */

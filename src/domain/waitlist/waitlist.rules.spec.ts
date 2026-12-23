@@ -19,6 +19,10 @@ describe('offerStart', () => {
     expect(offerStart({ ...base, preferredStaffId: 's2' }, slot, now)).toBeNull();
     expect(offerStart({ ...base, window: windowAround(new Date(2026, 11, 24, 18, 0)) }, slot, now)).toBeNull();
   });
+  it('BC-105: only on the day the customer asked for, not the same weekday of another week', () => {
+    expect(offerStart({ ...base, wantedStart: new Date(2026, 11, 24, 12, 0) }, slot, now)).toEqual(slot.start);
+    expect(offerStart({ ...base, wantedStart: new Date(2026, 11, 17, 13, 0) }, slot, now)).toBeNull();
+  });
   it('an entry with an appointment takes only its wanted slot, with the same artist', () => {
     const withAppt = { ...base, window: null, current: { staffId: 's1', durationMinutes: 60 }, wantedStart: new Date(2026, 11, 24, 14, 0) };
     expect(offerStart(withAppt, slot, now)).toEqual(withAppt.wantedStart);
@@ -41,6 +45,10 @@ describe('placeInLine', () => {
     expect(placeInLine({ createdAt: at(4), preferredStaffId: 's1', wantedStart: null, window: null }, active)).toBe(3);
     expect(placeInLine({ createdAt: at(4), preferredStaffId: null, wantedStart: null, window: null }, active)).toBe(4);
     expect(placeInLine({ createdAt: at(1), preferredStaffId: 's1', wantedStart: null, window: null }, active)).toBe(1);
+  });
+  it('BC-105: someone waiting for the same hours on another date is not ahead', () => {
+    const entry = (d: number, day: number) => ({ createdAt: new Date(2026, 11, d), preferredStaffId: null, wantedStart: new Date(2026, 11, day, 13, 0), window: windowAround(new Date(2026, 11, day, 13, 0)) });
+    expect(placeInLine(entry(3, 24), [entry(1, 17), entry(2, 24)])).toBe(2);
   });
   it('B-71: counts only the entries waiting for an overlapping time', () => {
     const at = (d: number) => new Date(2026, 11, d);

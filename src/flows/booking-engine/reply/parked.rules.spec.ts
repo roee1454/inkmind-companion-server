@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
-import { alreadyParkedFacts, parkable, parkedOf, resumeFacts } from './parked.rules.js';
+import { alreadyParkedFacts, asksTheMoveItself, parkable, parkedOf, resumeFacts } from './parked.rules.js';
 import type { ReplyInput } from './reply.rules.js';
 
 const request: NonNullable<ReplyInput['request']> = {
@@ -61,5 +61,12 @@ describe('parkable and alreadyParkedFacts', () => {
 
   it('tells the phraser what is already with the team', () => {
     expect(alreadyParkedFacts([{ question: 'יש חניה?' }])).toEqual(['כבר העברת לצוות ועוד אין תשובה: יש חניה?']);
+  });
+});
+
+describe('asksTheMoveItself (BC-106)', () => {
+  it('is the move or cancel asked as a question, not a question about it', () => {
+    for (const q of ['אפשר להזיז את התור', 'אפשר לבטל?', 'האם ניתן לשנות את המועד', 'להקדים את התור', 'ביטול התור']) expect(asksTheMoveItself(q), q).toBe(true);
+    for (const q of ['מה קורה עם המקדמה אם אני מבטל', 'אפשר לבטל ולקבל את הכסף', 'יש חניה', 'אפשר להביא חבר']) expect(asksTheMoveItself(q), q).toBe(false);
   });
 });

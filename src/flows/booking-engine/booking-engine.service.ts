@@ -363,6 +363,13 @@ export class BookingEngineService {
     const settings = await this.settings.get();
     const estimate = request.estimate === null ? null : bookingEstimateSchema.parse(request.estimate);
     if (request.staffId) await this.claimSlot(tx, request.staffId, request.proposedStart, estimate?.durationMinutes ?? null, request.replacesAppointmentId);
+    // B-28: a participant's signed declaration lives on their appointment, so a move takes it along.
+    const signed = request.participant && request.replacesAppointmentId
+      ? await tx.appointment.findFirst({
+          where: { id: request.replacesAppointmentId, participant: request.participant, healthDeclarationSigned: true },
+          select: { healthDeclarationSigned: true, healthDeclarationDate: true, healthDeclarationUrl: true, healthDeclarationAnswers: true },
+        })
+      : null;
     const appointment = await this.writer.create(
       tx,
       {
@@ -378,19 +385,20 @@ export class BookingEngineService {
         source: 'ai_bot',
         status: 'pending',
         ...(request.participant ? { participant: request.participant } : {}),
+        ...(signed ? { ...signed, healthDeclarationAnswers: signed.healthDeclarationAnswers ?? undefined } : {}),
       },
       attribution('bot', 'booking_request_approved'),
     );
     await this.requests.attachAppointment(tx, requestId, appointment.id);
-    await this.offers.attachHeld(tx, request.customerId, appointment.id);
+    await this.offers.attachHeld(tx, request.customerId, appointment.id, request.replacesAppointmentId);
     const c = request.customer;
     // B-28: someone the customer books for fills a form of their own; the customer's signed one does not cover them.
-    const formNeeded = Boolean(request.participant) || !(
+    const formNeeded = request.participant ? !signed : !(
       c.healthDeclarationSigned &&
       isHealthDeclarationValid(c.healthDeclarationDate?.toISOString(), settings.healthDeclarationValidityMonths)
     );
     // B-03: a form still open on the appointment being moved (a flagged one in staff review) moves with it, so the review is not skipped.
-    const carriedForm = request.replacesAppointmentId ? await this.forms.carryOpen(tx, request.replacesAppointmentId, appointment.id) : false;
+    const carriedForm = request.replacesAppointmentId ? await this.forms.carry(tx, request.replacesAppointmentId, appointment.id, request.participant !== null) : false;
     if (formNeeded && !carriedForm) await this.forms.create(tx, { customerId: c.id, appointmentId: appointment.id });
     // A move carries the old deposit as it stands; the old appointment is released only now (A15, A16).
     const carried = request.replacesAppointmentId ? await this.deposits.forAppointment(request.replacesAppointmentId, tx) : null;

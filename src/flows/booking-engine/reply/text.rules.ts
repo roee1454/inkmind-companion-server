@@ -93,3 +93,25 @@ function slotSentence(labels: readonly string[]): string {
 export function yourWords(participant: string): string {
   return participant.trim().replace(/(^|\s)שלי(?=$|\s|[.,!?])/gu, '$1שלך');
 }
+
+/** A23: the same words the old lifecycle sent at the end of a project, with the studio's links. */
+export function reviewText(r: { studioName: string; googleReviewLink: string | null; easyReviewLink: string | null }): string {
+  return [
+    `תודה רבה שבחרת ב${r.studioName}! ✨`,
+    'אשמח מאוד לשמוע איך היה, ולחוות דעת שתעזור לסטודיו להגיע ללקוחות חדשים.',
+    ...(r.googleReviewLink ? [`לחוות דעת בגוגל: ${r.googleReviewLink}`] : []),
+    ...(r.easyReviewLink ? [`ובאיזי: ${r.easyReviewLink}`] : []),
+    '',
+    'תודה על הזמן והפרגון, מחכה לראות אותך שוב 🖤',
+  ].join('\n');
+}
+
+/** The placeholders of the studio texts about an appointment. */
+export function appointmentVars(a: { kind: keyof typeof KIND_LABEL; start: Date; artistName: string | null; deposit: number | null }): Record<string, string> {
+  return {
+    ...slotVars(a.start),
+    kind: KIND_LABEL[a.kind],
+    artist: a.artistName ?? '',
+    ...(a.deposit === null ? {} : { deposit: `${a.deposit} ₪` }),
+  };
+}

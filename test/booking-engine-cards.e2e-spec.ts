@@ -142,5 +142,16 @@ describe('Booking engine cards (e2e)', () => {
     const r = await request({ state: 'awaiting_staff', softHold: true, proposedStart: inDays(10), estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, sessions: 1 } }, { control: 'paused', pausedUntil: until });
     await decide('approval', r.id, { action: 'approve' }, 204);
     expect(await t.prisma.conversation.findUniqueOrThrow({ where: { id: r.conversationId! } })).toMatchObject({ control: 'paused' });
+    // BC-100: nothing is sent while it is paused; what the decision would have said waits for staff.
+    expect(t.whatsapp.sentText).toEqual([]);
+    const draft = await t.prisma.botTurn.findFirst({ where: { conversationId: r.conversationId!, outcome: null } });
+    expect(draft?.replyText).toContain('https://forms.example.com/health?token=');
+  });
+
+  it('BC-100: a blocked customer gets nothing after a decision, and no draft waits', async () => {
+    const r = await request({ state: 'awaiting_staff', softHold: true, proposedStart: inDays(10), estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, sessions: 1 } }, { control: 'blocked' });
+    await decide('approval', r.id, { action: 'approve' }, 204);
+    expect(t.whatsapp.sentText).toEqual([]);
+    expect(await t.prisma.botTurn.count({ where: { conversationId: r.conversationId! } })).toBe(0);
   });
 });
