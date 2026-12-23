@@ -69,8 +69,11 @@ export const interpretationSchema = z.object({
   /** Centimetres, or the customer's own words for it ("כף יד", "3 אינץ'"). */
   size: z.union([z.number().positive(), z.string().min(1).max(60)]).nullable(),
   bigPiece: z.boolean(),
-  /** The date and time words exactly as the customer wrote them; resolved in code, never by the model. */
+  /** The date and time words exactly as the customer wrote them; checked and resolved in code (interpret/model-date.rules.ts). */
   slotText: z.string().nullable(),
+  /** BC-094: the first and last day `slotText` means, YYYY-MM-DD (the same for one day), as the model reads it. */
+  slotFrom: z.string().nullable(),
+  slotTo: z.string().nullable(),
   /**
    * The customer asks about the calendar, beside whatever else the message does: whether a time is free ("is_free":
    * "זמינים בשלישי?", "יש מקום ב־14?") or which hours are free ("free_hours": "באילו שעות הוא פנוי בשלישי?"). Code answers it.
@@ -105,6 +108,8 @@ export const NOT_UNDERSTOOD: Interpretation = {
   size: null,
   bigPiece: false,
   slotText: null,
+  slotFrom: null,
+  slotTo: null,
   availability: null,
   question: null,
   faq: null,
@@ -134,6 +139,8 @@ export interface InterpreterContext {
   base: string;
   /** "יום שלישי 15.12.2026 23:10", studio time. */
   now: string;
+  /** BC-094: today and the coming days with their weekdays, to look a date up in. */
+  calendar: string[];
   /** What the bot asked last and waits for, in plain English (interpret/context.rules.ts). */
   waitingFor: string;
   /** The choices the bot offered, in order. */
@@ -167,6 +174,7 @@ const numbered = (items: readonly string[]) => items.map((o, i) => `${i + 1}. ${
 export function buildInterpreterInput(message: string, ctx: InterpreterContext): string {
   const parts = [
     block('now', ctx.now),
+    block('calendar', ctx.calendar.join('\n')),
     block('waiting_for', ctx.waitingFor),
     ctx.options.length ? block('options', numbered(ctx.options)) : '',
     ctx.request.length ? block('request', ctx.request.map(escapeText).join('\n')) : '',

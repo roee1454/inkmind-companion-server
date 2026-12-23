@@ -10,6 +10,9 @@ export function stretchOf(expr: string, today: Date): { label: string; days: Dat
     return days;
   };
   const sunday = addDays(today, -today.getDay());
+  // "11.1.2027 עד 31.1.2027": the stretch the model read from the words (BC-094).
+  const dates = /^(\d{1,2})\.(\d{1,2})\.(\d{4}) עד (\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(expr)?.slice(1).map(Number);
+  if (dates) return { label: 'הטווח שביקשו', days: between(new Date(dates[2]!, dates[1]! - 1, dates[0]!), new Date(dates[5]!, dates[4]! - 1, dates[3]!)) };
   if (/^(?:ב?ה?שבוע\s+(?:ה)?בא)$/.test(expr)) return { label: 'שבוע הבא', days: between(addDays(sunday, 7), addDays(sunday, 13)) };
   if (/^(?:ב?ה?שבוע\s+ה?קרוב|ב?ימים\s+ה?קרובים)$/.test(expr)) return { label: 'השבוע הקרוב', days: between(today, addDays(today, 7)) };
   if (/^(?:ב?השבוע(?:\s+הזה)?|ב?שבוע\s+הזה)$/.test(expr)) {

@@ -5,7 +5,7 @@ import { createTestApp, type TestApp } from './helpers/test-app.js';
 /** The interpreter through the AI SDK with a scripted model: its JSON is validated, and a bad answer is "not understood". */
 describe('Booking engine interpreter (e2e)', () => {
   let t: TestApp;
-  const ctx = { base: '', now: 'יום שלישי 15.12.2026 10:00', waitingFor: 'nothing open', options: [], request: [], appointments: [], status: [], artists: [], faqs: [], conversation: [], attachments: 0 };
+  const ctx = { base: '', calendar: [], now: 'יום שלישי 15.12.2026 10:00', waitingFor: 'nothing open', options: [], request: [], appointments: [], status: [], artists: [], faqs: [], conversation: [], attachments: 0 };
 
   beforeAll(async () => {
     t = await createTestApp();

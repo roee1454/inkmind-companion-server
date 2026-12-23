@@ -4,6 +4,7 @@ import { CatchUpService } from './catch-up.service.js';
 import { agreedTo, type CaughtUp, withCatchUp } from './catch-up.rules.js';
 import { type ContextInput, interpreterContext, nowLabel, requestLines } from './context.rules.js';
 import type { ChatLine, Interpretation } from './interpretation.rules.js';
+import { withModelDate } from './model-date.rules.js';
 import { InterpreterService } from './interpreter.service.js';
 
 export interface TurnReading {
@@ -32,7 +33,9 @@ export class TurnReader {
       this.interpreter.interpret(text, interpreterContext(ctx)),
       opts.sinceStaff?.length ? this.catchUp.read(opts.sinceStaff, requestLines(ctx.request), ctx.now, nowLabel(ctx.now), studioBase(ctx.now, ctx.language)) : null,
     ]);
-    const reading = caught ? withCatchUp(read, caught, ctx.now) : read;
+    // BC-094: a day only the model could read; the catch-up's own words, when it gave them, are left as they are.
+    const dated = withModelDate(read, ctx.now);
+    const reading = caught ? withCatchUp(dated, caught, ctx.now) : dated;
     return { reading, caught, agreedSlot: agreedTo(caught, reading.slotText, ctx.now) };
   }
 }

@@ -4,6 +4,7 @@ import { slotLabel } from '../turn/question.rules.js';
 import type { Focus } from '../turn/turn.rules.js';
 import { studioBase, todayLabel } from '../prompts/base.rules.js';
 import type { Language } from '../turn/words.rules.js';
+import { calendarLines } from './model-date.rules.js';
 import { type ChatLine, type InterpreterContext, lastSpeaker } from './interpretation.rules.js';
 
 // The interpreter used to see only the bot's last message, so "כן", "ב־12 כמו קודם" and "את של שישי" had
@@ -178,6 +179,7 @@ export function interpreterContext(c: ContextInput): InterpreterContext {
   return {
     base: studioBase(c.now, c.language),
     now: nowLabel(c.now),
+    calendar: calendarLines(c.now),
     waitingFor: lastSpeaker(c.history) === 'staff' ? afterStaff(bot) : bot,
     // A link after an artist's name is for the customer, not for reading the answer.
     options: c.question?.options.map((o) => o.label.replace(/:\s+https?:\/\/\S+$/u, '')) ?? [],
