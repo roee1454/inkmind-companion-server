@@ -25,7 +25,7 @@ import { isBigPiece, mergeDetails, requestFacts, slotSaid, wantedHours, wantedSt
 import { type CheckedSlot, SlotPick, type SlotCtx } from './slot-pick.service.js';
 import { decideTurn, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
 import { HANDOFF_DETAILS, HANDOFF_REASON } from './handoff.rules.js';
-import { artistInText, languageOf } from './words.rules.js';
+import { artistInText, type Language, languageOf } from './words.rules.js';
 
 const LIVE = ['pending', 'confirmed'] as const;
 export type { TurnResult } from './turn.rules.js';
@@ -83,6 +83,8 @@ export class TurnService {
     now?: Date;
     /** When the customer wrote: day words are read from it, though the turn may run later (B-18). */
     saidAt?: Date;
+    /** The conversation's language; Hebrew unless the caller says. */
+    language?: Language;
     /** Files (photos, documents) the customer sent with this turn, by message id. */
     mediaIds?: string[];
     superseded?: () => Promise<boolean>;
@@ -137,7 +139,7 @@ export class TurnService {
       input.text,
       {
         // Read as of when the customer wrote (B-18), which the bot may answer later.
-        now: input.saidAt ?? now, question, focus,
+        now: input.saidAt ?? now, language: input.language ?? 'he', question, focus,
         request: requestSummary(openRequest, nameOf(openRequest?.staffId ?? null)),
         appointments: appointmentRows.map((a) => ({ start: a.startTime, state: appointmentMachineState(a), kind: a.kind, artistName: nameOf(a.staffId) })),
         status: { deposit, formPending, waitlist: waitlist && { status: waitlist.status, wantedStart: waitlist.wantedStart } },

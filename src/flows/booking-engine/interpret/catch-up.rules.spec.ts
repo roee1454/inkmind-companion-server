@@ -211,6 +211,7 @@ describe('interpreterContext after staff (BC-084)', () => {
   it('says the customer answers the staff line when staff wrote last', () => {
     const base = {
       now,
+      language: 'he' as const,
       question: null,
       focus: null,
       request: null,

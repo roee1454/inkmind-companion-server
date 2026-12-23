@@ -2,18 +2,14 @@ import type { BotQuestion } from '../../../domain/conversations/bot-question/bot
 import { type BookingRequestDetails, bookingEstimateSchema, bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { slotLabel } from '../turn/question.rules.js';
 import type { Focus } from '../turn/turn.rules.js';
+import { studioBase, todayLabel } from '../prompts/base.rules.js';
+import type { Language } from '../turn/words.rules.js';
 import { type ChatLine, type InterpreterContext, lastSpeaker } from './interpretation.rules.js';
 
 // The interpreter used to see only the bot's last message, so "כן", "ב־12 כמו קודם" and "את של שישי" had
 // nothing to refer to (research 2026-12-15, root cause 2). It now reads what a receptionist would know.
 
-const HEBREW_DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 const KIND = { consultation: 'consultation', session: 'tattoo session', touch_up: 'touch-up' } as const;
-
-/** "יום שלישי 15.12.2026", the studio's date (the process runs in the studio timezone). */
-export function todayLabel(now: Date): string {
-  return `יום ${HEBREW_DAYS[now.getDay()]} ${now.getDate()}.${now.getMonth() + 1}.${now.getFullYear()}`;
-}
 
 /** "יום שלישי 15.12.2026 23:10", the studio's clock. */
 export function nowLabel(now: Date): string {
@@ -157,6 +153,7 @@ export function statusLines(s: StatusSummary): string[] {
 
 export interface ContextInput {
   now: Date;
+  language: Language;
   question: BotQuestion | null;
   focus: Focus;
   request: RequestSummary | null;
@@ -179,6 +176,7 @@ export function afterStaff(bot: string): string {
 export function interpreterContext(c: ContextInput): InterpreterContext {
   const bot = waitingFor(c.question, c.focus);
   return {
+    base: studioBase(c.now, c.language),
     now: nowLabel(c.now),
     waitingFor: lastSpeaker(c.history) === 'staff' ? afterStaff(bot) : bot,
     // A link after an artist's name is for the customer, not for reading the answer.

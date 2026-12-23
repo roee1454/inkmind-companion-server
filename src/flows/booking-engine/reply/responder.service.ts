@@ -20,7 +20,7 @@ import { GUARD_FALLBACK, guardPhrasing, tidyPhrasing } from './guard.rules.js';
 import { PHRASER_PROMPT, TRANSLATOR_PROMPT } from '../prompts/prompts.loader.js';
 import type { Language } from '../turn/words.rules.js';
 import { lostInTranslation } from './translate.rules.js';
-import { todayLabel } from '../interpret/context.rules.js';
+import { studioBase, systemWithBase, todayLabel } from '../prompts/base.rules.js';
 import { buildPhraserInput, formatWorkHours, mergeWorkHours, phraserOutputSchema, type PhraserOutput, type PhraserTurn } from './phrasing.rules.js';
 import { LANGUAGE_HANDOFF, planReply, type ReplyInput } from './reply.rules.js';
 import { mismatchQuestion, withAvailability } from './availability.rules.js';
@@ -88,16 +88,16 @@ export class ResponderService {
   async compose(turn: ComposeTurn, customerName: string | null, opts: ComposeOptions = {}): Promise<ComposedReply> {
     const reply = await this.composeHebrew(turn, customerName, opts);
     if (opts.language !== 'en' || !reply.text) return reply;
-    const english = await this.translate(reply.text);
+    const english = await this.translate(reply.text, studioBase(new Date(), 'en'));
     if (english) return { ...reply, text: english, phrased: true };
     return { ...reply, text: LANGUAGE_HANDOFF, needsStaff: true, phrased: false };
   }
 
-  private async translate(hebrew: string): Promise<string | null> {
+  private async translate(hebrew: string, base: string): Promise<string | null> {
     try {
       const { text } = await generateText({
         model: this.models.translator(),
-        system: { role: 'system', content: TRANSLATOR_PROMPT, providerOptions: { anthropic: { cacheControl: { type: 'ephemeral', ttl: '1h' } } } },
+        system: systemWithBase(TRANSLATOR_PROMPT, base),
         prompt: hebrew,
         providerOptions: { anthropic: { effort: 'low' } },
         abortSignal: AbortSignal.timeout(PHRASER_TIMEOUT_MS),
@@ -176,9 +176,10 @@ export class ResponderService {
     // What the studio gave may be said; what the customer wrote may be said back as a date, an hour or a size (BC-053).
     const facts = [...says.flatMap((p) => p.facts), ...fixed, ...(customerName ? [customerName] : []), ...history.filter((h) => h.from !== 'customer').map((h) => h.text), today];
     const said = history.filter((h) => h.from === 'customer').map((h) => h.text);
-    const prompt = buildPhraserInput(parts, { customerName, gender: reading?.gender ?? null, firstReply: opts.firstReply ?? false, history, today });
+    const prompt = buildPhraserInput(parts, { customerName, gender: reading?.gender ?? null, firstReply: opts.firstReply ?? false, history });
+    const base = studioBase(new Date(), opts.language ?? 'he');
     const attempt = async (input: string) => {
-      const out = await this.phrase(input);
+      const out = await this.phrase(input, base);
       const text = out === null ? null : tidyPhrasing(out.message, opts.firstReply ?? false) || null;
       return { out, text, verdict: text === null ? null : guardPhrasing(text, facts, said) };
     };
@@ -268,12 +269,12 @@ export class ResponderService {
     return facts;
   }
 
-  private async phrase(prompt: string): Promise<PhraserOutput | null> {
+  private async phrase(prompt: string, base: string): Promise<PhraserOutput | null> {
     try {
       const { output } = await generateText({
         model: this.models.phraser(),
         // The instructions and voice examples are the same every turn: cached for an hour.
-        system: { role: 'system', content: PHRASER_PROMPT, providerOptions: { anthropic: { cacheControl: { type: 'ephemeral', ttl: '1h' } } } },
+        system: systemWithBase(PHRASER_PROMPT, base),
         prompt,
         output: Output.object({ schema: phraserOutputSchema }),
         providerOptions: { anthropic: { effort: 'low' } },

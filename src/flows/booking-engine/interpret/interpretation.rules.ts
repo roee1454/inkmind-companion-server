@@ -130,6 +130,8 @@ export function lastSpeaker(lines: readonly ChatLine[] | undefined): ChatLine['f
 
 /** Everything the interpreter reads besides the message (prompts/interpreter.md, "What you get"). */
 export interface InterpreterContext {
+  /** Today and the conversation's language (prompts/base.rules.ts): sent with the instructions of the call. */
+  base: string;
   /** "יום שלישי 15.12.2026 23:10", studio time. */
   now: string;
   /** What the bot asked last and waits for, in plain English (interpret/context.rules.ts). */

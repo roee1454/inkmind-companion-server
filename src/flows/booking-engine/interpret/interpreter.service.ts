@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { generateText, Output } from 'ai';
 import { ModelProvider } from '../../../integrations/anthropic/model-provider.client.js';
+import { systemWithBase } from '../prompts/base.rules.js';
 import { INTERPRETER_PROMPT } from '../prompts/prompts.loader.js';
 import { buildInterpreterInput, interpretationSchema, NOT_UNDERSTOOD, type InterpreterContext, type Interpretation } from './interpretation.rules.js';
 
@@ -23,7 +24,7 @@ export class InterpreterService {
         const result = await generateText({
           model: this.models.interpreter(),
           // The instructions are the same every turn: cached for an hour, so a turn pays for the conversation only.
-          system: { role: 'system', content: INTERPRETER_PROMPT, providerOptions: { anthropic: { cacheControl: { type: 'ephemeral', ttl: '1h' } } } },
+          system: systemWithBase(INTERPRETER_PROMPT, ctx.base),
           prompt,
           output: Output.object({ schema: interpretationSchema }),
           providerOptions: { anthropic: { effort: 'low' } },

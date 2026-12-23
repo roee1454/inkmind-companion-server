@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { studioBase } from '../prompts/base.rules.js';
 import { CatchUpService } from './catch-up.service.js';
 import { agreedTo, type CaughtUp, withCatchUp } from './catch-up.rules.js';
 import { type ContextInput, interpreterContext, nowLabel, requestLines } from './context.rules.js';
@@ -29,7 +30,7 @@ export class TurnReader {
     if (opts.skip) return { reading: null, caught: null, agreedSlot: false };
     const [read, caught] = await Promise.all([
       this.interpreter.interpret(text, interpreterContext(ctx)),
-      opts.sinceStaff?.length ? this.catchUp.read(opts.sinceStaff, requestLines(ctx.request), ctx.now, nowLabel(ctx.now)) : null,
+      opts.sinceStaff?.length ? this.catchUp.read(opts.sinceStaff, requestLines(ctx.request), ctx.now, nowLabel(ctx.now), studioBase(ctx.now, ctx.language)) : null,
     ]);
     const reading = caught ? withCatchUp(read, caught, ctx.now) : read;
     return { reading, caught, agreedSlot: agreedTo(caught, reading.slotText, ctx.now) };

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { generateText, Output } from 'ai';
 import { ModelProvider } from '../../../integrations/anthropic/model-provider.client.js';
+import { systemWithBase } from '../prompts/base.rules.js';
 import { CATCH_UP_PROMPT } from '../prompts/prompts.loader.js';
 import {
   buildCatchUpInput,
@@ -28,17 +29,12 @@ export class CatchUpService {
     request: readonly string[],
     now: Date,
     nowLabel: string,
+    base: string,
   ): Promise<CaughtUp> {
     try {
       const result = await generateText({
         model: this.models.catchUp(),
-        system: {
-          role: 'system',
-          content: CATCH_UP_PROMPT,
-          providerOptions: {
-            anthropic: { cacheControl: { type: 'ephemeral', ttl: '1h' } },
-          },
-        },
+        system: systemWithBase(CATCH_UP_PROMPT, base),
         prompt: buildCatchUpInput(lines, request, nowLabel),
         output: Output.object({ schema: catchUpSchema }),
         providerOptions: { anthropic: { effort: 'low' } },

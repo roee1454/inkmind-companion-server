@@ -149,7 +149,7 @@ export class EngineTurnRunner {
     const restart = () => this.run(conversationId, new Date(), { ...opts, restarts: restarts + 1 });
     let turn: Awaited<ReturnType<TurnService['handle']>>;
     try {
-      turn = await this.turns.handle({ conversationId, messageId: pending.lastId, text: pending.text, history: before, now, saidAt, mediaIds: pending.mediaIds, ...sinceStaff, ...(canRestart ? { superseded: newerMessage } : {}) });
+      turn = await this.turns.handle({ conversationId, messageId: pending.lastId, text: pending.text, history: before, now, saidAt, language, mediaIds: pending.mediaIds, ...sinceStaff, ...(canRestart ? { superseded: newerMessage } : {}) });
     } catch (error) {
       if (error instanceof TurnSupersededError) return restart();
       throw error;
