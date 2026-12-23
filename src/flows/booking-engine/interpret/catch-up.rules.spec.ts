@@ -193,6 +193,7 @@ describe('interpreterContext after staff (BC-084)', () => {
     const base = {
       now,
       language: 'he' as const,
+      studioContext: '',
       question: null,
       focus: null,
       request: null,
