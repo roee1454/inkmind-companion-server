@@ -21,7 +21,7 @@ import { ParticipantRequests } from './participants.service.js';
 import { questionAfter } from './question.rules.js';
 import { TurnReads } from './reads.service.js';
 import { caughtAnything } from '../interpret/catch-up.rules.js';
-import { isBigPiece, mergeDetails, requestFacts, slotSaid, wantedHours, wantedStart, withoutConfirmation } from './request.rules.js';
+import { isBigPiece, mergeDetails, requestFacts, slotSaid, wantedHours, wantedStart, withoutConfirmation, slotMinutes } from './request.rules.js';
 import { type CheckedSlot, SlotPick, type SlotCtx } from './slot-pick.service.js';
 import { decideTurn, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
 import { HANDOFF_DETAILS, HANDOFF_REASON } from './handoff.rules.js';
@@ -148,7 +148,11 @@ export class TurnService {
         history: input.history ?? [],
         attachments: mediaIds.length,
       },
-      { skip: Boolean(quick || textless), ...(input.sinceStaff ? { sinceStaff: input.sinceStaff } : {}) },
+      {
+        skip: Boolean(quick || textless),
+        ...(input.sinceStaff ? { sinceStaff: input.sinceStaff } : {}),
+        dates: { artists, staffId: openRequest?.staffId ?? null, durationMinutes: slotMinutes(openRequest?.estimate), requestId: openRequest?.id, customerId: conversation.customerId },
+      },
     );
     const wanted = reading?.intent === 'waitlist' ? wantedStart(reading.slotText, question?.wanted ?? null, openRequest?.proposedStart ?? null, now, input.saidAt ?? now) : null;
     const lastDecision = lastTurn?.decision as { do?: string; reply?: string } | null;

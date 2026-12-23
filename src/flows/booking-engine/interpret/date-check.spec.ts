@@ -1,0 +1,67 @@
+import { MockLanguageModelV4 } from 'ai/test';
+import { describe, expect, it, vi } from 'vitest';
+import type { ModelProvider } from '../../../integrations/anthropic/model-provider.client.js';
+import type { SlotService } from '../slots/slot.service.js';
+import { DateCheckService, type DateScope } from './date-check.service.js';
+import type { InterpreterContext } from './interpretation.rules.js';
+import { InterpreterService } from './interpreter.service.js';
+
+const saidAt = new Date(2026, 11, 23, 15, 0); // Wednesday
+const scope: DateScope = { artists: [{ id: 'a', name: 'רואי' }, { id: 'b', name: 'נועה' }], staffId: null, durationMinutes: 120, customerId: 'c', saidAt };
+
+function checker(free: Date[] = [], reason = 'full') {
+  const freeOnDaysAmong = vi.fn().mockResolvedValue(free);
+  const whyNoneOn = vi.fn().mockResolvedValue({ reason });
+  return { service: new DateCheckService({ freeOnDaysAmong, whyNoneOn } as unknown as SlotService), freeOnDaysAmong };
+}
+
+describe('check_dates', () => {
+  const thursday = { from: '2026-12-31', to: '2026-12-31', words: 'חמישי בשבוע הבא', artist: null };
+
+  it('refuses days that are wrong and says why, without reading the calendar', async () => {
+    const { service, freeOnDaysAmong } = checker();
+    expect(await service.check(scope, { ...thursday, from: '2026-12-30', to: '2026-12-30' })).toMatchObject({ ok: false, problem: expect.stringContaining('Wednesday') });
+    expect(await service.check(scope, { ...thursday, from: '2025-12-31' })).toMatchObject({ ok: false, problem: expect.stringContaining('before today') });
+    expect(freeOnDaysAmong).not.toHaveBeenCalled();
+  });
+
+  it('gives the weekday and the free days of the chosen artist', async () => {
+    const { service, freeOnDaysAmong } = checker([new Date(2026, 11, 31, 12, 0), new Date(2026, 11, 31, 14, 0)]);
+    expect(await service.check(scope, { ...thursday, artist: 'נועה' })).toMatchObject({ ok: true, from: '2026-12-31 Thursday', freeDays: ['2026-12-31 Thursday'], whyNot: null });
+    expect(freeOnDaysAmong.mock.calls[0]![0]).toEqual(['b']);
+  });
+
+  it('says why a day has nothing free', async () => {
+    const { service } = checker([], 'closed');
+    expect(await service.check(scope, thursday)).toMatchObject({ ok: true, freeDays: [], whyNot: 'closed' });
+  });
+
+  it('lets the interpreter correct a refused date before it answers', async () => {
+    const usage = { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } };
+    const call = (day: string) => ({
+      content: [{ type: 'tool-call' as const, toolCallId: day, toolName: 'check_dates', input: JSON.stringify({ ...thursday, from: day, to: day }) }],
+      finishReason: { unified: 'tool-calls' as const, raw: undefined },
+      usage,
+      warnings: [],
+    });
+    const answer = {
+      intent: 'propose_slot', confidence: 'high', kind: null, artist: null, option: null, description: null, placement: null, size: null, bigPiece: false,
+      slotText: thursday.words, slotFrom: thursday.from, slotTo: thursday.to, availability: null, question: null, faq: null, otherFaqs: [], otherQuestion: null,
+      participant: null, withSelf: false, gender: null,
+    };
+    const replies = [call('2026-12-30'), call('2026-12-31'), { content: [{ type: 'text' as const, text: JSON.stringify(answer) }], finishReason: { unified: 'stop' as const, raw: undefined }, usage, warnings: [] }];
+    const seen: string[] = [];
+    const model = new MockLanguageModelV4({
+      doGenerate: async (options) => {
+        seen.push(JSON.stringify(options.prompt));
+        return replies.shift()!;
+      },
+    });
+    const interpreter = new InterpreterService({ interpreter: () => model } as unknown as ModelProvider);
+    const ctx: InterpreterContext = { base: '', now: '', calendar: [], waitingFor: '', options: [], request: [], appointments: [], status: [], artists: [], faqs: [], conversation: [], attachments: 0 };
+    const reading = await interpreter.interpret(thursday.words, ctx, { check_dates: checker().service.tool(scope) });
+    expect(reading.slotFrom).toBe('2026-12-31');
+    expect(seen[1]).toContain('is a Wednesday');
+    expect(seen).toHaveLength(3);
+  });
+});

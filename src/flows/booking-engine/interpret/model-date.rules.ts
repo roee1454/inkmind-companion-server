@@ -41,9 +41,25 @@ function agrees(words: string, date: Date): boolean {
   return !day || Number(day[1] ?? day[2]) === date.getDate();
 }
 
-/** A YYYY-MM-DD the model gave: a real date, from the day of writing up to a year ahead. */
-function usable(ymd: string, saidAt: Date): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/u.test(ymd) && toYmd(fromYmd(ymd)) === ymd && ymd >= toYmd(saidAt) && ymd <= toYmd(addDays(saidAt, MAX_AHEAD_DAYS));
+const isDate = (ymd: string) => /^\d{4}-\d{2}-\d{2}$/u.test(ymd) && toYmd(fromYmd(ymd)) === ymd;
+
+/**
+ * What is wrong with the days the model worked out for these words, or null. The sentence goes back to the model
+ * (BC-095), so it says what to fix.
+ */
+export function modelDateProblem(words: string, from: string, to: string, saidAt: Date): string | null {
+  const today = toYmd(saidAt);
+  for (const ymd of [from, to]) {
+    if (!isDate(ymd)) return `${ymd} is not a date that exists (YYYY-MM-DD).`;
+    if (ymd < today) return `${ymd} is before today (${today}). Check the year and the month.`;
+    if (ymd > toYmd(addDays(saidAt, MAX_AHEAD_DAYS))) return `${ymd} is more than a year after today (${today}). Check the year.`;
+  }
+  if (to < from) return 'The last day is before the first day.';
+  if (to > toYmd(addDays(fromYmd(from), MAX_STRETCH_DAYS))) return 'The stretch is longer than two months.';
+  if (from === to && !agrees(words, fromYmd(from))) {
+    return `${from} is a ${WEEKDAYS_EN[fromYmd(from).getDay()]}, which is not the weekday or day of the month that "${words}" names.`;
+  }
+  return null;
 }
 
 function sameDays(code: SlotWords, from: string, to: string): boolean {
@@ -72,9 +88,7 @@ export function withModelDate(reading: Interpretation, saidAt: Date): Interpreta
   const { slotText, slotFrom } = reading;
   const slotTo = reading.slotTo ?? slotFrom;
   if (!slotText || !slotFrom || !slotTo || THE_CODES.test(slotText)) return reading;
-  if (!usable(slotFrom, saidAt) || !usable(slotTo, saidAt)) return reading;
-  if (slotTo < slotFrom || slotTo > toYmd(addDays(fromYmd(slotFrom), MAX_STRETCH_DAYS))) return reading;
-  if (slotFrom === slotTo && !agrees(slotText, fromYmd(slotFrom))) return reading;
+  if (modelDateProblem(slotText, slotFrom, slotTo, saidAt)) return reading;
   const code = readSlotWords(slotText, saidAt);
   // Several separate days, a date that does not exist and an hour with no day are asked about, as the code does.
   if (code.kind === 'choices' || code.kind === 'no_such_date' || code.kind === 'hour_only' || sameDays(code, slotFrom, slotTo)) return reading;

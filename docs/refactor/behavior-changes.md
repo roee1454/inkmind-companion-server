@@ -1433,9 +1433,17 @@ Requested by the owner (2026-12-23, project thread: "להביא גם לבוט ש
 **Status:** approved; requested by the owner (2026-12-23).
 
 ## BC-094: The model reads which days the customer means, the code checks them
-Recommended in the project thread (2026-12-23) after the owner showed the Claude app reading "אחרי ה10 בינואר" correctly and the bot not; to be confirmed by him before merge.
+The owner showed the Claude app reading "אחרי ה10 בינואר" correctly and the bot not (2026-12-23).
 - The interpreter also gives `slotFrom` and `slotTo`, the first and last day the words mean, looked up in a 60-day `<calendar>`.
 - The code checks them: real dates, from the day of writing up to a year ahead, at most two months long, and a single day agrees with a weekday or day of the month the words name.
 - Where the code reads the same days, the customer's words stand, exact hour included. Where it reads nothing or other days, the model's dates are used without an exact hour: the bot shows them with their free hours and the customer picks, so nothing is booked on the model's word alone.
 - The code alone reads: a time relative to the one talked about, "the earliest", holidays, separate days, a date that does not exist, an hour with no day.
-**Status:** approved; recommended in the project thread, awaiting the owner's explicit yes before merge.
+**Status:** approved; by the owner (2026-12-23).
+
+## BC-095: The model checks its days against the calendar and corrects them
+The owner asked for the loop the Claude app has: the model works out the date, the engine checks it, and on a refusal says why so the model tries again (2026-12-23).
+- Before giving `slotFrom` and `slotTo`, the interpreter calls `check_dates`, a read-only tool: it refuses days that are not real, past, over a year ahead, backwards, over two months long, or not the weekday or day of the month the words name, and says which.
+- For days that pass it returns their weekdays, the free days among the first 14, and why a single day has nothing free.
+- At most two checks, then the model must answer. A message with no date costs no extra call; one with a date costs a second model round trip.
+- The tool books and holds nothing. What the customer is told and what is booked still come from the engine, and BC-094's checks run again on the final answer.
+**Status:** approved; requested by the owner (2026-12-23).
