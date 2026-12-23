@@ -127,13 +127,18 @@ export class WaitlistService {
   /** Slots offered right now to an entry: blocked for everyone else until the offer is answered or lapses (W3). */
   async offeredBlocks(staffId: string, from: Date, to: Date) {
     const rows = await this.prisma.waitlistEntry.findMany({
-      where: { status: 'offered', offeredAppointment: { staffId } },
+      where: { status: 'offered', OR: [{ offeredStaffId: staffId }, { offeredStaffId: null, offeredAppointment: { staffId } }] },
       include: { offeredAppointment: { select: { durationMinutes: true } } },
     });
     return rows.flatMap((r) => {
       const start = r.offeredSlots.at(-1);
-      return start && start >= from && start < to ? [{ customerId: r.customerId, start, durationMinutes: r.offeredAppointment?.durationMinutes ?? null }] : [];
+      return start && start >= from && start < to ? [{ customerId: r.customerId, start, durationMinutes: r.offeredMinutes ?? r.offeredAppointment?.durationMinutes ?? null }] : [];
     });
+  }
+
+  /** The freed slot an entry was just offered, kept as it is now: the appointment that freed it may move on (BC-160). */
+  async rememberOffered(tx: Tx, id: string, slot: { staffId: string; durationMinutes: number }): Promise<void> {
+    await tx.waitlistEntry.update({ where: { id }, data: { offeredStaffId: slot.staffId, offeredMinutes: slot.durationMinutes } });
   }
 
   /** W11: every live entry for the staff list, oldest first, with its place in line. */

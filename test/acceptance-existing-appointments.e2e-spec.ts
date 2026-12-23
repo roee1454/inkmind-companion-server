@@ -1,3 +1,4 @@
+import { windowAround } from '../src/domain/waitlist/waitlist.rules.js';
 import { DEPOSIT_MOVES } from '../src/flows/booking-engine/reply/reply.rules.js';
 import { GUARD_FALLBACK } from '../src/flows/booking-engine/reply/guard.rules.js';
 import { addArtist, customer, engineStudio } from './helpers/acceptance.js';
@@ -35,6 +36,7 @@ describe('Acceptance: an appointment that already exists (e2e)', () => {
   const cancelInApp = (id: string) => t.http().patch(`/v1/appointments/${id}`).set(bearer(owner)).send({ status: 'cancelled' }).expect(200);
   const lastPrompt = () => t.models.phraserPrompts.at(-1) ?? '';
   const sentTo = (c: Talker) => t.whatsapp.sentText.filter((m) => m.to === c.customer.phone).map((m) => m.body);
+  const taken = async (start: Date, data: object = {}) => book(await customer(t, `תפוס ${Math.random()}`), start, data);
 
   describe('moving it', () => {
     it('with the new time said, that time is checked at once and its confirmation is the only yes asked', async () => {
@@ -230,8 +232,6 @@ describe('Acceptance: an appointment that already exists (e2e)', () => {
   });
 
   describe('waiting for another time', () => {
-    const taken = async (start: Date, data: object = {}) => book(await customer(t, `תפוס ${Math.random()}`), start, data);
-
     it('while moving a confirmed appointment: the entry moves that appointment, so the customer never ends with two', async () => {
       const c = await customer(t);
       await signed(c);
@@ -286,6 +286,68 @@ describe('Acceptance: an appointment that already exists (e2e)', () => {
       expect(await status()).toBe('watching');
       await cancelInApp(right.id);
       expect(await status()).toBe('offered');
+    });
+  });
+
+  describe('staff move it in the app: the time it leaves goes to the waitlist (BC-160)', () => {
+    /** A customer waiting, with no appointment, for the day and hours around `start` with the owner. */
+    const waitingFor = async (start: Date) => {
+      const c = await customer(t, `ממתין ${Math.random()}`);
+      const entry = await t.prisma.waitlistEntry.create({
+        data: { customerId: c.customer.id, source: 'ai_bot', preferredStaffId: owner.staff.id, wantedStart: start, window: windowAround(start) },
+      });
+      return { ...c, entry };
+    };
+    const entryOf = (id: string) => t.prisma.waitlistEntry.findUniqueOrThrow({ where: { id } });
+    const moveInApp = (id: string, body: object) => t.http().patch(`/v1/appointments/${id}`).set(bearer(owner)).send(body).expect(200);
+
+    it('to another time: the first in line is offered the old time, and the customer who was moved hears no apology', async () => {
+      const old = at(5, 13);
+      const first = await waitingFor(old);
+      const moved = await taken(old);
+      t.whatsapp.sentText.length = 0;
+      await moveInApp(moved.id, { startTime: at(6, 13).toISOString() });
+      expect(await entryOf(first.entry.id)).toMatchObject({ status: 'offered', offeredSlots: [old], offeredStaffId: owner.staff.id, offeredMinutes: 120 });
+      expect(t.whatsapp.sentText.map((m) => m.to)).toEqual([first.customer.phone]);
+      expect(await statusOf(moved.id)).toBe('confirmed');
+      await first.says('כן');
+      expect(await first.request()).toMatchObject({ state: 'confirming_slot', proposedStart: old, staffId: owner.staff.id });
+    });
+
+    it('to another artist: the time is offered with the artist who had it, and is kept from everyone else meanwhile', async () => {
+      const maya = await addArtist(t, 'מאיה');
+      const old = at(5, 13);
+      const first = await waitingFor(old);
+      const moved = await taken(old);
+      await moveInApp(moved.id, { staffId: maya.id });
+      expect(await entryOf(first.entry.id)).toMatchObject({ status: 'offered', offeredSlots: [old], offeredStaffId: owner.staff.id });
+      expect(lastPrompt()).toContain('האמן: רואי');
+      const other = await customer(t, 'אחר');
+      await other.says('ייעוץ אצל רואי', { intent: 'book', kind: 'consultation', artist: 'רואי' });
+      await other.says('ב־13:00', { intent: 'propose_slot', slotText: slot(old) });
+      expect((await other.request())!.state).toBe('choosing_slot');
+      await first.says('כן');
+      expect(await first.request()).toMatchObject({ state: 'confirming_slot', proposedStart: old, staffId: owner.staff.id });
+    });
+
+    it('a refused offer passes on the time that came free, not the one the appointment moved to', async () => {
+      const old = at(5, 13);
+      const first = await waitingFor(old);
+      const second = await waitingFor(old);
+      const moved = await taken(old);
+      await moveInApp(moved.id, { startTime: at(6, 13).toISOString() });
+      await first.says('לא');
+      expect((await entryOf(first.entry.id)).status).toBe('customer_declined');
+      expect(await entryOf(second.entry.id)).toMatchObject({ status: 'offered', offeredSlots: [old], offeredStaffId: owner.staff.id, offeredMinutes: 120 });
+    });
+
+    it('a shift that still covers part of the old time frees nothing', async () => {
+      const old = at(5, 13);
+      const first = await waitingFor(old);
+      const moved = await taken(old);
+      await moveInApp(moved.id, { startTime: at(5, 14).toISOString() });
+      await moveInApp(moved.id, { notes: 'מביאה סקיצה' });
+      expect((await entryOf(first.entry.id)).status).toBe('watching');
     });
   });
 });

@@ -49,3 +49,4 @@ settings/             module, service, rules
 ```
 
 - BC-038: `customer-bot/` (controller, service, dto): `GET`/`PATCH /v1/settings/customer-bot`, the new engine's settings for the app's "בוט לקוחות" screen.
+- BC-164: `Settings.address`, read and written through `studio/` (`GET`/`PATCH /v1/settings/studio`).

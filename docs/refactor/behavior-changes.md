@@ -1556,3 +1556,41 @@ Requested by the owner (2026-12-23, project thread: an analytics screen for whic
 - **Tracked links.** `GET /analytics/source-links` gives a `wa.me` link per place the studio advertises, each opening with Hebrew words the source is read back from ("היי, הגעתי מהאינסטגרם"). The number is read from Meta; without it the texts are returned with no link.
 - Tests: `test/analytics.e2e-spec.ts`, `inquiry.rules.spec.ts`, `analytics.rules.spec.ts`, `attribution.rules.spec.ts`, `test/booking-engine-inbound.e2e-spec.ts`, `test/booking-engine-turn.e2e-spec.ts`.
 **Status:** approved; requested by the owner (2026-12-23).
+
+## BC-160: A slot staff vacate by moving an appointment goes to the waitlist
+Second live round (2026-12-23): only a cancel or an expired hold offered the freed slot. An appointment staff moved in the app to another time, or to another artist, left its old slot unoffered.
+- An edit of an appointment that still stands frees its old slot when the artist changed or the new time shares no minute with the old one (`vacatesSlot`); a shift that still covers part of it frees nothing. `AppointmentWriter.announceVacated` is what a caller runs after its commit; `AppointmentsService.update` does.
+- The entry keeps the slot it is offered (`waitlist_entries.offeredStaffId`, `offeredMinutes`, migration `20261223201848_waitlist_offered_slot`), because the appointment that freed it now describes another slot. The hold for the offer, the artist said in it, the booking on a yes and the pass to the next entry on a no or a lapse all read the kept slot.
+- The customer whose appointment was moved hears nothing from this: the studio's apology stays for a studio cancel.
+- Tests: `test/acceptance-existing-appointments.e2e-spec.ts` ("staff move it in the app"), `appointment.rules.spec.ts`.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-161: The hours a customer says with the days are kept
+"רביעי אחרי אחת", "ראשון או שלישי, רק אחר הצהריים" and "באיזה ימים יש משהו ב־14:00" were answered with the first morning hours, and two days with the first day alone.
+- An earliest hour with no part of the day (`from 13:00`) is honoured, on a day and over a stretch. Separate days keep the part of the day or the hour said with them (`2027-01-17|2027-01-19 afternoon`).
+- The starts offered for named days are shared between the days (`dayOptions`): a day with nothing in the hours asked for is left out when another day has them, and when none has, the closest hours are offered and the customer is told.
+- The interpreter prompt names these forms.
+- Tests: `slot.rules.spec.ts`, `test/acceptance-request.e2e-spec.ts` ("the hours said with the days").
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-162: "ב-13" is an hour when the day is already known
+"כן, אבל אפשר ב-13 במקום?" about a proposed Wednesday at 12:00, and "ראשון ב15", were read as the 13th and the 15th of the month.
+- The interpreter prompt says so: a bare number after "ב" is an hour when the message names the day or a time is on the table, and a day of the month only with "ה" before it or a month after it.
+- `check_dates` now gets the customer's message and whether a time is on the table, and sends such a date back to the model with the reason (`bareHour`, `modelSlotProblem`). The day of the month the model names for that number is not held against the corrected answer.
+- Tests: `model-date.rules.spec.ts`, `date-check.spec.ts`. Not run against the real model yet.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-163: A refused waitlist offer is answered
+A no to an offered slot removed the entry and passed the slot on, but the turn had nothing to say, so the customer got "לא בטוח שהבנתי", and once that their place on the list stays.
+- New phrased goal `waitlist_declined`: the bot confirms that the customer is off the list, that an appointment they have stays as it is, and that they may ask to join again. It asks nothing.
+- Tests: W6 in `test/acceptance-appointment.e2e-spec.ts`.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-164: The studio address, said with "התור נקבע"
+docs/bot-spec/02 asks for the address in the confirmed text; no setting held it, so only a studio that typed it into the text said it.
+- `Settings.address` (nullable, migration `20261223203000_studio_address`), read and written with the studio settings: `GET /v1/settings/studio` returns `address`, `PATCH` takes it (up to 200 characters; null or an empty text clears it).
+- "התור נקבע" fills `{address}` where the studio's text has it, else adds a last line "📍 <address>". With no address written nothing changes. The address is also a fact for a free answer ("where are you?").
+- The reminders are unchanged: outside the 24 hours they are WhatsApp templates, whose wording needs Meta's approval.
+- `openapi.json` changes (`StudioSettingsDto`, `UpdateStudioSettingsDto`). The app's field is in the Companion repo.
+- Tests: `text.rules.spec.ts`, `test/settings.e2e-spec.ts`, A9 in `test/acceptance-appointment.e2e-spec.ts`.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.

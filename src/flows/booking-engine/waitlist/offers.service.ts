@@ -30,17 +30,20 @@ export class WaitlistOffers {
   }
 
   async move(tx: Tx, steps: EngineStep[], id: string, event: WaitlistMachineEvent, actor: MachineActor, slot?: Date, freedId?: string) {
-    const before = await tx.waitlistEntry.findUniqueOrThrow({ where: { id }, select: { offeredAppointmentId: true } });
+    const before = await tx.waitlistEntry.findUniqueOrThrow({ where: { id }, select: { offeredAppointmentId: true, offeredStaffId: true, offeredMinutes: true, offeredSlots: true } });
     const r = await this.waitlists.move(tx, id, event, actor, slot, freedId);
     if (r.ok) steps.push({ entity: 'waitlist', id, event, from: r.from, to: r.to, effects: r.effects });
-    if (r.ok && r.effects.includes('offer_next') && before.offeredAppointmentId) await this.slotFreed(tx, steps, before.offeredAppointmentId);
+    // The slot passes on as this entry was offered it: the appointment's row may describe a time it still holds.
+    const last = before.offeredSlots.at(-1);
+    const kept = before.offeredStaffId && last ? { staffId: before.offeredStaffId, start: last, durationMinutes: before.offeredMinutes ?? DEFAULT_MINUTES } : undefined;
+    if (r.ok && r.effects.includes('offer_next') && before.offeredAppointmentId) await this.slotFreed(tx, steps, before.offeredAppointmentId, new Date(), kept);
     return r;
   }
 
   /** The appointment's slot came free (cancelled, hold expired, moved): offered to the first entry it fits. */
   async slotFreed(tx: Tx, steps: EngineStep[], appointmentId: string, now = new Date(), freed?: { staffId: string | null; start: Date; durationMinutes: number }): Promise<void> {
     const a = await tx.appointment.findUnique({ where: { id: appointmentId } });
-    // A cancel in the app may have also moved the row: the slot it freed comes with the event.
+    // Staff may have moved the row since (BC-160): the slot it freed comes with the event.
     const staffId = freed ? freed.staffId : a?.staffId;
     if (!a || !staffId) return;
     const slot = { staffId, start: freed?.start ?? a.startTime, durationMinutes: freed?.durationMinutes ?? a.durationMinutes ?? DEFAULT_MINUTES, customerId: a.customerId };
@@ -48,7 +51,9 @@ export class WaitlistOffers {
       const at = offerStart({ ...e, current: e.currentAppointment }, slot, now);
       if (!at) continue;
       const r = await this.move(tx, steps, e.id, 'slot_freed', 'system', slot.start, appointmentId);
-      if (r.ok) return;
+      if (!r.ok) continue;
+      await this.waitlists.rememberOffered(tx, e.id, slot);
+      return;
     }
   }
 

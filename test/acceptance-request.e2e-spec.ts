@@ -422,6 +422,35 @@ describe('Acceptance: general and booking request (e2e)', () => {
         expect(days.every((d) => d === 12 || d === 13)).toBe(true);
       });
 
+      describe('BC-161: the hours said with the days', () => {
+        const at = new Date(2027, 0, 3, 10, 0);
+        const offered = async (c: Awaited<ReturnType<typeof customer>>) => (await c.question())!.options.map((o) => new Date(o.value));
+
+        it('"Wednesday after one" offers that day from 13:00 on', async () => {
+          const c = await choosingAt(at);
+          await c.says('ברביעי ה-13 לינואר, אחרי אחת בצהריים', { intent: 'propose_slot', slotText: '2027-01-13 from 13:00' }, { at });
+          const starts = await offered(c);
+          expect(starts.length).toBeGreaterThan(0);
+          expect(starts.every((s) => s.getDate() === 13 && s.getHours() >= 13)).toBe(true);
+        });
+
+        it('"Sunday or Tuesday, only the afternoon" offers both days, in the afternoon', async () => {
+          const c = await choosingAt(at);
+          await c.says('ראשון או שלישי, רק אחר הצהריים', { intent: 'propose_slot', slotText: '2027-01-17|2027-01-19 afternoon' }, { at });
+          const starts = await offered(c);
+          expect([...new Set(starts.map((s) => s.getDate()))]).toEqual([17, 19]);
+          expect(starts.every((s) => s.getHours() >= 15 && s.getHours() < 18)).toBe(true);
+        });
+
+        it('"which days of that week have something at 14:00" offers 14:00 or later on each day', async () => {
+          const c = await choosingAt(at);
+          await c.says('בשבוע של ה-24 לינואר, באיזה ימים יש משהו ב-14:00?', { intent: 'propose_slot', slotText: '2027-01-24..2027-01-29 14:00' }, { at });
+          const starts = await offered(c);
+          expect(new Set(starts.map((s) => s.getDate())).size).toBeGreaterThan(1);
+          expect(starts.every((s) => s.getHours() >= 14)).toBe(true);
+        });
+      });
+
       it('R28: on 20.12, "1.1" is January 1 of next year', async () => {
         const at = new Date(2027, 11, 20, 10, 0);
         const c = await choosingAt(at);

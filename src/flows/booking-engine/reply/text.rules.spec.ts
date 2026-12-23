@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { dayMonth, fillText, renderOptions, slotVars, timesSentence, yourWords } from './text.rules.js';
+import { appointmentVars, dayMonth, fillText, renderOptions, slotVars, timesSentence, withAddress, yourWords } from './text.rules.js';
 
 describe('studio texts', () => {
   it('fills placeholders and drops unknown ones without braces', () => {
     expect(fillText('נתראה ביום {weekday} {date} בשעה {time}.', { weekday: 'שני', date: '22.12', time: '12:00' })).toBe('נתראה ביום שני 22.12 בשעה 12:00.');
     expect(fillText('שלום {name}, נתראה', {})).toBe('שלום, נתראה');
+  });
+  it('BC-164: says the studio address with "התור נקבע", where the text asks for it or on its own last line', () => {
+    const a = { kind: 'consultation' as const, start: new Date(2026, 11, 22, 12, 0), artistName: 'רואי', deposit: null };
+    const said = (template: string, address: string | null) => fillText(withAddress(template, address), appointmentVars({ ...a, address }));
+    expect(said('התור נקבע ליום {weekday}. נתראה!', 'הרצל 5, תל אביב')).toBe('התור נקבע ליום שלישי. נתראה!\n📍 הרצל 5, תל אביב');
+    expect(said('התור נקבע. מחכה לך ב{address}, נתראה!', ' הרצל 5 ')).toBe('התור נקבע. מחכה לך בהרצל 5, נתראה!');
+    expect(said('התור נקבע ליום {weekday}. נתראה!', null)).toBe('התור נקבע ליום שלישי. נתראה!');
+    expect(said('התור נקבע. הכתובת: {address}', '  ')).toBe('התור נקבע. הכתובת:');
   });
   it('reads a slot in studio time', () => {
     expect(slotVars(new Date(2026, 11, 22, 9, 5))).toEqual({ weekday: 'שלישי', date: '22.12', time: '09:05' });

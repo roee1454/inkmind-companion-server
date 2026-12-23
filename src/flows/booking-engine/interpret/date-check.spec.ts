@@ -25,6 +25,13 @@ describe('check_dates', () => {
     expect(freeOnDaysAmong).not.toHaveBeenCalled();
   });
 
+  it('BC-162: reads "ב15" in the customer\'s message as the hour, not the 15th', async () => {
+    const { service } = checker();
+    const sunday = { slot: '2027-01-15', weekday: null, dayOfMonth: 15, artist: null };
+    expect(await service.check({ ...scope, said: 'אז ראשון ב15' }, sunday)).toMatchObject({ ok: false, problem: expect.stringContaining('that is the hour') });
+    expect(await service.check({ ...scope, said: 'אז ראשון ב15' }, { ...sunday, slot: '2026-12-27 15:00' })).toMatchObject({ ok: true });
+  });
+
   it('gives the weekday and the free days of the chosen artist', async () => {
     const { service, freeOnDaysAmong } = checker([new Date(2026, 11, 31, 12, 0), new Date(2026, 11, 31, 14, 0)]);
     expect(await service.check(scope, { ...thursday, artist: 'נועה' })).toMatchObject({ ok: true, days: ['2026-12-31 Thursday'], freeTimes: ['12:00', '14:00'], whyNot: null });

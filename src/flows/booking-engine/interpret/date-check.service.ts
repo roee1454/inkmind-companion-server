@@ -18,6 +18,9 @@ export interface DateScope {
   requestId?: string | undefined;
   customerId: string;
   saidAt: Date;
+  /** The customer's message, and whether a day is already being talked about (BC-162). */
+  said?: string;
+  dayOnTable?: boolean;
 }
 
 const inputSchema = z.object({
@@ -43,7 +46,7 @@ export class DateCheckService {
   }
 
   async check(scope: DateScope, { slot, weekday, dayOfMonth, artist }: z.infer<typeof inputSchema>) {
-    const problem = modelSlotProblem(slot, { weekday, dayOfMonth }, scope.saidAt);
+    const problem = modelSlotProblem(slot, { weekday, dayOfMonth, ...(scope.said !== undefined && { said: scope.said }), dayOnTable: scope.dayOnTable ?? false }, scope.saidAt);
     if (problem) return { ok: false as const, problem };
     const words = readSlotWords(slot);
     const all =

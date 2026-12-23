@@ -5,7 +5,7 @@ import type { SlotCheck } from '../slots/slot.service.js';
 import type { TurnDecision } from '../turn/decision/decision.rules.js';
 import { OPEN_QUESTION, slotLabel } from '../turn/question.rules.js';
 import { dayAndHour } from './facts/booked.rules.js';
-import { appointmentVars, fillText, KIND_LABEL, renderOptions, reviewText, slotVars, yourWords } from './text.rules.js';
+import { appointmentVars, fillText, KIND_LABEL, renderOptions, reviewText, slotVars, withAddress, yourWords } from './text.rules.js';
 
 // What the bot says after a turn (docs/bot-spec README): the machine decides what to say, the model only
 // phrases the `say` parts, and sensitive texts (the slot confirmation, booking confirmed, payment) go out
@@ -73,6 +73,7 @@ export type SayWhat =
   | 'waitlist_offer'
   | 'waitlist_moved'
   | 'waitlist_left'
+  | 'waitlist_declined'
   | 'waitlist_removed'
   | 'waitlist_expired'
   | 'form_still_valid'
@@ -178,6 +179,7 @@ export interface ReplyInput {
     /** The deposit to pay now (no form pending), in shekels. */
     deposit: number | null;
     paymentInstructions: string | null;
+    address?: string | null;
     /** For a hold reminder: whole hours until the hold ends. */
     hoursLeft: number | null;
     /** A new appointment that needs no form: until when the signed one is valid (H1). */
@@ -368,6 +370,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   }
   if (effects.has('send_offer')) say('waitlist_offer', [...wFacts, ...(w?.asked ? [`המועד שביקש: ${slotLabel(w.asked)} (המועד שהתפנה קרוב אליו, לא בדיוק הוא)`] : [])]);
   if (d.do === 'waitlist_event' && d.event === 'left') say('waitlist_left');
+  if (d.do === 'waitlist_event' && d.event === 'declined') say('waitlist_declined', w?.keeps ? [`התור הקיים ב${dayAndHour(w.keeps)} נשאר כמו שהוא`] : []);
   if (d.do === 'waitlist_event' && d.event === 'accepted' && effects.has('create_held_appointment')) say('waitlist_moved', wFacts);
   if (effects.has('send_removed')) say('waitlist_removed');
   if (effects.has('send_expired')) say('waitlist_expired');
@@ -379,7 +382,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (a && effects.has('send_studio_apology')) {
     // Said first, above; nothing is still missing from a cancelled appointment.
   } else if (a && effects.has('send_hold_expired')) fixed(fillText(input.texts.holdExpired, appointmentVars(a)));
-  else if (a && effects.has('send_booking_confirmed')) fixed(fillText(input.texts.bookingConfirmed, appointmentVars(a)));
+  else if (a && effects.has('send_booking_confirmed')) fixed(fillText(withAddress(input.texts.bookingConfirmed, a.address), appointmentVars(a)));
   else if (a && effects.has('send_reminder')) fixed(fillText(input.texts.appointmentReminder, appointmentVars(a)));
   else if (a) {
     // A hold reminder says what is still missing (A3): the form first, then the deposit.

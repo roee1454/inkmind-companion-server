@@ -238,6 +238,19 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(reply).toContain(`${dayMonth(d)} בשעה 10:00. הכתובת: שוהם מרקט, קומה מינוס אחת. לפני התור: לאכול טוב`);
       expect(reply!.match(/התור נקבע/g)).toHaveLength(1);
     });
+    it('A9, BC-164: the studio address is said with "התור נקבע", and is a fact for whoever asks where to come', async () => {
+      await t.app.get(SettingsService).update({ depositConsultation: null, address: 'הרצל 5, תל אביב' });
+      const c = await customer(t);
+      await t.prisma.customer.update({ where: { id: c.customer.id }, data: { healthDeclarationSigned: true, healthDeclarationDate: new Date() } });
+      const words = `${dm(inDays(10))} בשעה 10:00`;
+      await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
+      await c.says(words, { intent: 'propose_slot', slotText: modelSlot(words) });
+      const { reply } = await c.says('כן');
+      expect(reply).toContain('התור נקבע');
+      expect(reply!.endsWith('\n📍 הרצל 5, תל אביב')).toBe(true);
+      await c.says('איפה אתם נמצאים?', { intent: 'question', question: 'כתובת' }, { phrased: 'הסטודיו נמצא בהרצל 5, תל אביב.' });
+      expect(t.models.phraserPrompts.at(-1)).toContain('כתובת הסטודיו: הרצל 5, תל אביב');
+    });
     it('A10: a confirmed appointment gets its reminder as the studio text', async () => {
       await t.app.get(SettingsService).update({ depositConsultation: null });
       const c = await customer(t);
@@ -789,9 +802,14 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       const first = await waiting(slot);
       const second = await waiting(slot);
       await freeUp(slot);
+      t.models.phraserPrompts.length = 0;
       await first.says('לא');
       expect((await entryOf(first.entry.id)).status).toBe('customer_declined');
       expect((await entryOf(second.entry.id)).status).toBe('offered');
+      // BC-163: the no is answered as a no (off the list, welcome to ask again), never with "I did not understand".
+      expect(t.models.phraserPrompts.some((p) => p.includes('כבר לא ברשימת ההמתנה'))).toBe(true);
+      expect(t.models.phraserPrompts.some((p) => p.includes('לא בטוח שהבנת'))).toBe(false);
+      expect(await first.question()).toBeNull();
     });
 
     it('W7, W8, W9: an unanswered offer passes on and never comes back; two unanswered offers end the entry', async () => {

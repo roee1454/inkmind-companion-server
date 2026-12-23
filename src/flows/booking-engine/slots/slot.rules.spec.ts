@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { earliestOptions, hasPartOfDay, nearestAlternatives, nextDays, preferPartOfDay, readSlotWords, slotRuleProblem, slotWordsLabel } from './slot.rules.js';
+import { dayOptions, earliestOptions, hasPartOfDay, nearestAlternatives, nextDays, preferPartOfDay, readSlotWords, slotRuleProblem, slotWordsLabel } from './slot.rules.js';
 
 const local = (d: number, h: number, mo = 12, y = 2026) => new Date(y, mo - 1, d, h);
 
@@ -13,6 +13,10 @@ describe('slot rules', () => {
     expect(readSlotWords('2026-12-20 from 17:00')).toEqual({ kind: 'day', date: '2026-12-20', fromHour: 17 });
     expect(readSlotWords('2026-12-20..2026-12-22 morning')).toEqual({ kind: 'range', dates: ['2026-12-20', '2026-12-21', '2026-12-22'], timeOfDay: 'morning' });
     expect(readSlotWords('2026-12-20|2026-12-22')).toEqual({ kind: 'choices', dates: ['2026-12-20', '2026-12-22'] });
+    // BC-161: the hours said with several days are kept.
+    expect(readSlotWords('2026-12-20|2026-12-22 afternoon')).toEqual({ kind: 'choices', dates: ['2026-12-20', '2026-12-22'], timeOfDay: 'afternoon' });
+    expect(readSlotWords('2026-12-20|2026-12-22 14:00')).toEqual({ kind: 'choices', dates: ['2026-12-20', '2026-12-22'], fromHour: 14 });
+    expect(readSlotWords('2026-12-20..2026-12-21 14:00')).toEqual({ kind: 'range', dates: ['2026-12-20', '2026-12-21'], fromHour: 14 });
     expect(readSlotWords('earliest')).toEqual({ kind: 'earliest' });
     // Customer words are not read by the code any more.
     expect(readSlotWords('ראשון ב־15')).toEqual({ kind: 'unknown' });
@@ -63,6 +67,29 @@ describe('preferPartOfDay', () => {
   it('keeps the order when no part is named', () => {
     expect(preferPartOfDay(day, undefined)).toEqual(day);
   });
+  it('BC-161: "after 13:00" with no part of the day named is from that hour on', () => {
+    expect(preferPartOfDay(day, undefined, 13)).toEqual([at(13), at(14), at(16)]);
+  });
+});
+
+describe('dayOptions (BC-161)', () => {
+  const at = (d: number, h: number) => new Date(2026, 11, d, h, 0);
+  const hours = [9, 10, 11, 12, 13, 14, 15, 16, 17];
+  const sunday = hours.map((h) => at(20, h));
+  const tuesday = hours.map((h) => at(22, h));
+  it('offers the first six starts of one day, and only the hours asked for when they are named', () => {
+    expect(dayOptions(sunday, undefined)).toEqual(sunday.slice(0, 6));
+    expect(dayOptions(sunday, undefined, 13)).toEqual([13, 14, 15, 16, 17].map((h) => at(20, h)));
+  });
+  it('gives each named day its share, in the hours asked for', () => {
+    expect(dayOptions([...sunday, ...tuesday], 'afternoon')).toEqual([at(20, 15), at(20, 16), at(20, 17), at(22, 15), at(22, 16), at(22, 17)]);
+    expect(dayOptions([...sunday, ...tuesday], undefined)).toEqual([at(20, 9), at(20, 10), at(20, 11), at(22, 9), at(22, 10), at(22, 11)]);
+  });
+  it('leaves out a day with nothing in those hours when another day has them', () => {
+    expect(dayOptions([at(20, 9), at(20, 10), ...tuesday], 'afternoon')).toEqual([at(22, 15), at(22, 16), at(22, 17)]);
+    // No day has them: the closest hours of each, and the caller says so (B-38).
+    expect(dayOptions([at(20, 9), at(20, 10), at(22, 11)], 'evening')).toEqual([at(20, 9), at(20, 10), at(22, 11)]);
+  });
 });
 
 describe('earliest free times (H4)', () => {
@@ -78,5 +105,8 @@ describe('part of the day', () => {
     expect(hasPartOfDay([local(18, 10), local(18, 11)], 'evening')).toBe(false);
     expect(hasPartOfDay([local(18, 19)], 'evening')).toBe(true);
     expect(hasPartOfDay([local(18, 16)], 'afternoon', 17)).toBe(false);
+    // BC-161: an hour alone counts too.
+    expect(hasPartOfDay([local(18, 10)], undefined, 13)).toBe(false);
+    expect(hasPartOfDay([local(18, 13)], undefined, 13)).toBe(true);
   });
 });

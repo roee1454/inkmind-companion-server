@@ -55,7 +55,8 @@ model Staff {
   primaryProjects       Project[]
   sentMessages          Message[]
   verifiedPayments      Payment[]
-  preferredWaitlist     WaitlistEntry[]
+  preferredWaitlist     WaitlistEntry[]     @relation("WaitlistPreferred")
+  offeredWaitlist       WaitlistEntry[]     @relation("WaitlistOfferedStaff")
   bookingRequests       BookingRequest[]
   answeredQuestions     ParkedQuestion[]
   timeBlocks            TimeBlock[]         @relation("StaffTimeBlocks")
