@@ -167,6 +167,33 @@ describe('Live stream over WebSocket (e2e, BC-067)', () => {
     });
   });
 
+  it("BC-102: a customer put on the blacklist sends their inbox row too, so the mark shows without a reload", async () => {
+    const customer = await makeCustomer(t, { name: 'דנה' });
+    const conversation = await makeConversation(t, customer.id);
+    await flush();
+    const c = await connect();
+    await c.next('live');
+    const from = c.frames.length;
+    const res = await t
+      .http()
+      .put(`/v1/customers/${customer.id}/blacklist`)
+      .set('Authorization', `Bearer ${owner.accessToken}`)
+      .send({ reason: 'no_show' });
+    expect(res.status).toBe(200);
+    await flush();
+    const frame = await c.next('changes', from);
+    expect(frame.changes).toContainEqual({
+      entity: 'customer',
+      id: customer.id,
+      op: 'upsert',
+    });
+    const row = frame.changes!.find((x) => x.entity === 'conversation')!;
+    expect(row.data).toMatchObject({
+      id: conversation.id,
+      customerBlacklisted: true,
+    });
+  });
+
   it('sends a change made through the API as soon as it commits, and nothing for a write that rolled back', async () => {
     const c = await connect();
     await c.next('live');

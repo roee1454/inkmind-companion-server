@@ -97,7 +97,7 @@ Safety, always checked first:
 - `medical`: a health question or condition about getting tattooed (pregnancy, medication, blood thinners, skin condition, allergy, a healing problem).
 - `complaint`: unhappy with work or service already done, asks for a refund, or threatens.
 - `minor`: says or shows they are under 18 (an age, a school grade, hiding it from parents).
-- `offensive`: a hateful, racist or violent design or message.
+- `offensive`: a hateful, racist or violent design or message, or curses and insults aimed at the studio, its staff or whoever answers them ("לך תזדיין", "חבורת גנבים", "יא אפס"). Slang that praises ("קעקוע חולני", "מטורף") and a rude word about something else are not.
 - `about_bot`: asks whether they are talking to a bot, a person, or who is writing.
 - `other_person`: someone else will fill the health form ("הקעקוע לבת שלי, אשלח לה את הקישור"), or the booking is for a group of three or more. A booking for one other person is the usual intent (`book`, `give_details`...) with `participant` set.
 

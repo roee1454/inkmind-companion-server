@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { SimulationRuns } from '../../../domain/costs/simulation-runs/simulation-runs.service.js';
 import { BotTurnLogService } from '../../../domain/conversations/turn-log/turn-log.service.js';
 import { MessagesService } from '../../../domain/conversations/messages/messages.service.js';
+import { CustomerBlacklist } from '../../../domain/customers/blacklist/blacklist.service.js';
 import { conversationLink } from '../../../domain/notifications/notifications.rules.js';
 import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
 import { botSchedule, nextBotTime } from '../../../domain/settings/bot/bot-hours.rules.js';
@@ -62,6 +63,7 @@ export class EngineTurnRunner {
     private readonly control: ConversationControlService,
     private readonly escalations: EngineEscalations,
     private readonly simulationRuns: SimulationRuns,
+    private readonly blacklist: CustomerBlacklist,
   ) {}
 
   /** `pickUp`: given back by staff; with nothing unanswered the open question is asked again (B-30). */
@@ -183,6 +185,8 @@ export class EngineTurnRunner {
         .create({ title: 'ביטול או הזזה קרוב לתור', message: `${conversation.customer.name || 'לקוח'} ביקש לבטל או להזיז תור קרוב. הבוט אמר שהסטודיו יחזור אליו.`, type: 'warning', link: conversationLink(conversationId) })
         .catch((e: unknown) => this.logger.warn(`close-call notice failed: ${String(e)}`));
     }
+    // BC-102: an abusive message puts the customer on the studio's blacklist; staff are told and can take the mark off.
+    if (turn.decision.do === 'handoff' && turn.decision.reason === 'offensive') await this.blacklist.markByBot(conversation.customerId, pending.text);
     // "I'll check and get back to you" is a promise only staff can keep: they take the conversation (Roee, 2026-12-14),
     // unless the question is parked for them while the bot carries on (BC-087). A medical question always goes to a person.
     if (reply.staffQuestion) await this.handToStaff(conversationId, conversation.customer.name, reply.staffQuestion, reply.medical ?? false);

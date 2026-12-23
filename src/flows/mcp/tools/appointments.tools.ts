@@ -53,7 +53,7 @@ export class AppointmentsTools implements McpToolSet {
       {
         name: 'update_appointment',
         description:
-          'Edit an appointment, move it, or change its status. Only the fields sent change. `status: cancelled` cancels for the studio: the customer gets an apology with other times. `status: no_show` marks that they did not come. Moving the time does not tell the customer: do that with send_message. A session is completed only through close_session.',
+          'Edit an appointment, move it, or change its status. Only the fields sent change. `status: cancelled` cancels for the studio: the customer gets an apology with other times. `status: no_show` marks that they did not come (blacklist_customer then marks the customer for staff, when the studio wants that). Moving the time does not tell the customer: do that with send_message. A session is completed only through close_session.',
         input: { appointmentId, ...updateAppointmentSchema.shape },
         effect: 'customer',
       },

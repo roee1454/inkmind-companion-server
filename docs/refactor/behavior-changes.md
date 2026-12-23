@@ -1482,3 +1482,16 @@ Raised by the owner (2026-12-23, project thread: "אם אבירן מושבת כ�
 - A push goes only to devices of active staff. The devices stay registered, so a member who is activated again gets pushes at once.
 - Tests: `test/notifications.e2e-spec.ts`.
 **Status:** approved; asked about by the owner (2026-12-23).
+
+## BC-102: The studio's blacklist
+Requested by the owner (2026-12-23, project chat: "לקוחות מושחרים: לקוחות שעשו קטע לא נעים לסטודיו, הבריזו, קיללו, היו לא נעימים. שזו תהיה רשימה שגם נציג וגם הבוט יכולים לגשת אליה. לקוח מושחר יקבל שירות אבל הוא יהיה מסומן בסימן אזהרה רציני והסטודיו יוכל להתייחס לזה איך שירצה").
+- **The mark.** `customers.blacklistedAt`, `blacklistReason` (`no_show`, `abusive`, `unpleasant`, `other`), `blacklistNote`, `blacklistSource` (`staff`, `bot`) and `blacklistedByStaffId`: set together and cleared together (CHECK), and `other` needs a note. One writer, `CustomerBlacklist` (`domain/customers/blacklist`). Every change leaves a row in `state_transitions` (new entity `customers`), so who cleared a mark is kept.
+- **Not a block.** A blacklisted customer is answered and booked as before, by the bot too. Blocking (B-60) stays the action that stops answering. The models are never given the mark, so the bot cannot say it to the customer or change its tone.
+- **Routes.** `PUT /v1/customers/{id}/blacklist` `{reason, note?}` marks, or changes the reason and the note of a customer already marked (who marked and when stay). `DELETE /v1/customers/{id}/blacklist` clears. `GET /v1/customers?blacklisted=true` is the list, the last customer marked first. Any member may mark and clear a customer they may see. `CustomerDto.blacklist`, `ConversationDto.customerBlacklisted`, `BotCardDto.customerBlacklist`.
+- **The bot reads the list.** A staff notice about a card or a handoff of a blacklisted customer ends with the mark ("שימו לב: לקוח מושחר (הבריז מתור)") and is a warning. When a blacklisted customer writes after a day of silence, or for the first time, staff get "לקוח מושחר כתב לסטודיו" once; never about a blocked customer.
+- **The bot adds to the list.** A message the interpreter reads as `offensive` hands the conversation to staff as before, and now also marks the customer: `abusive`, source `bot`, the customer's words quoted in the note. Staff are told and can clear the mark. A customer already on the list stays as marked. The interpreter's `offensive` now names curses and insults aimed at the studio, beside a hateful design or message.
+- **Assistants (MCP).** `blacklist_customer` and `remove_customer_from_blacklist`; `list_customers` takes `blacklisted`. The staff instructions say to tell the person about the mark before deciding a card of that customer.
+- **Live.** A changed customer sends their conversation's inbox row too (the name and the mark are on it).
+- **Not done.** No-show does not mark a customer by itself: the app offers it when staff mark one. A deleted customer takes the mark with them, so the same number writing again starts clean.
+- Tests: `domain/customers/blacklist/blacklist.rules.spec.ts`, `test/customer-blacklist.e2e-spec.ts`, `test/db-invariants.e2e-spec.ts`, `test/live-stream.e2e-spec.ts`, `test/mcp-staff.e2e-spec.ts` (parity).
+**Status:** approved; requested by the owner (2026-12-23).

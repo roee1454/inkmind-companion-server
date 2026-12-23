@@ -30,7 +30,7 @@ export const INTENTS = [
   'complaint',
   /** The customer says or shows they are under 18 (E3). */
   'minor',
-  /** A hateful, racist or violent design or message (E4). */
+  /** A hateful, racist or violent design or message (E4), or abuse aimed at the studio: the bot blacklists the customer (BC-102). */
   'offensive',
   /** "Am I talking to a bot?", "who is this?" (D3). */
   'about_bot',

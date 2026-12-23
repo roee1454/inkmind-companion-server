@@ -287,7 +287,9 @@ export class ConversationsService {
           { id: 'desc' },
         ],
         include: {
-          customer: { select: { name: true, phone: true, source: true } },
+          customer: {
+            select: { name: true, phone: true, source: true, blacklistedAt: true },
+          },
         },
       }),
       this.prisma.message.groupBy({
@@ -324,6 +326,7 @@ export class ConversationsService {
       customerName: c.customer.name ?? '',
       customerPhone: c.customer.phone,
       customerSource: c.customer.source,
+      customerBlacklisted: c.customer.blacklistedAt !== null,
       status: c.status,
       staffCallReason: c.staffCallReason,
       staffCallDetails: staffCallDetailsOf(c),

@@ -48,6 +48,8 @@ export const TOOL_OF_ROUTE: Record<string, string | string[]> = {
   'POST /v1/customers': 'create_customer',
   'GET /v1/customers/{id}': 'get_customer',
   'PATCH /v1/customers/{id}': 'update_customer',
+  'PUT /v1/customers/{id}/blacklist': 'blacklist_customer',
+  'DELETE /v1/customers/{id}/blacklist': 'remove_customer_from_blacklist',
   'GET /v1/faq': 'list_faq',
   'GET /v1/messages/{id}/media': 'view_message_file',
   'GET /v1/notifications': 'list_notifications',
