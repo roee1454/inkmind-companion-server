@@ -164,10 +164,9 @@ export class BookingRequestsService {
   }
 
   /**
-   * BC-085: what the customer asked about the calendar before the slot stage, kept on the request: the words (and
-   * when they were said), and a time found free, kept quietly until `hold.until`; `hold: null` lets it go.
+   * BC-085: what the customer asked about the calendar before the slot stage, kept on the request: the slot, and a time found free, kept quietly until `hold.until`; `hold: null` lets it go.
    */
-  async rememberSlot(id: string, said: { slotText: string; slotSaidAt: string } | null, hold: { start: Date; staffId: string; until: Date } | null) {
+  async rememberSlot(id: string, said: { slotText: string } | null, hold: { start: Date; staffId: string; until: Date } | null) {
     const row = await this.prisma.bookingRequest.findUniqueOrThrow({ where: { id }, select: { details: true } });
     const details = bookingRequestDetailsSchema.parse(row.details ?? {});
     await this.prisma.bookingRequest.update({

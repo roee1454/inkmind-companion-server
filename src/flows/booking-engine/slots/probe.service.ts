@@ -7,8 +7,8 @@ import type { Interpretation } from '../interpret/interpretation.rules.js';
 import { slotMinutes } from '../turn/request.rules.js';
 import { SlotPick, type SlotCtx } from '../turn/slot-pick.service.js';
 import type { TurnDecision } from '../turn/turn.rules.js';
-import { bareHour, freeWindows, onDay, type Probe, quietHoldUntil } from './probe.rules.js';
-import { EARLIEST, readSlotWords } from './slot.rules.js';
+import { freeWindows, onDay, type Probe, quietHoldUntil } from './probe.rules.js';
+import { readSlotWords } from './slot.rules.js';
 import { SlotService } from './slot.service.js';
 
 /** The request has not reached choosing a slot: a calendar question is answered by the probe, not by the slot stage. */
@@ -17,7 +17,7 @@ const BEFORE_SLOT = new Set(['choosing_kind', 'choosing_artist', 'collecting_det
 const MAX_HOURS_DAYS = 3;
 
 type Artist = { id: string; name: string };
-type Said = { text: string; saidAt: Date; fresh: boolean };
+type Said = { text: string; fresh: boolean };
 
 /**
  * BC-085 (Roee, 2026-12-20): a day or hour the customer asks about, or names, before the request reaches the slot
@@ -33,14 +33,14 @@ export class AvailabilityProbe {
     private readonly availability: AppointmentAvailabilityService,
   ) {}
 
-  async after(input: { customerId: string; reading: Interpretation | null; decision: TurnDecision; slotWork: boolean; artists: Artist[]; now: Date; saidAt: Date }): Promise<Probe | null> {
+  async after(input: { customerId: string; reading: Interpretation | null; decision: TurnDecision; slotWork: boolean; artists: Artist[]; now: Date }): Promise<Probe | null> {
     const r = input.reading;
     if (!r || input.decision.do === 'handoff' || input.decision.do === 'external' || (!r.slotText && !r.availability)) return null;
     const request = await this.requests.openFor(input.customerId);
     // At the slot stage the slots offered answer it, except "which hours is he free": all of the day's free hours (decision 4).
     const slotStage = request?.state === 'choosing_slot' && r.availability === 'free_hours';
     if (!request || !(slotStage || (BEFORE_SLOT.has(request.state) && !input.slotWork))) return null;
-    const said = this.words(r.slotText, bookingRequestDetailsSchema.parse(request.details ?? {}), input.saidAt);
+    const said = this.words(r.slotText, bookingRequestDetailsSchema.parse(request.details ?? {}));
     if (!said) return null;
     const staffIds = request.staffId ? [request.staffId] : input.artists.map((a) => a.id);
     if (!staffIds.length) return null;
@@ -51,7 +51,7 @@ export class AvailabilityProbe {
     let probe = r.availability === 'free_hours' ? await this.hours(said, staffIds, base) : null;
     if (slotStage) return probe && this.verified(probe, staffIds, minutes, nameOf);
     if (!probe) {
-      const ctx: SlotCtx = { customerId: input.customerId, artists: input.artists, now: input.now, saidAt: said.saidAt, question: null, offered: [], slotNote: null, anyArtist: true };
+      const ctx: SlotCtx = { customerId: input.customerId, artists: input.artists, now: input.now, question: null, offered: [], slotNote: null, anyArtist: true };
       const slot = await this.pick.beforeRun({ do: 'check_slot', id: request.id, text: said.text, start: null }, request.id, ctx);
       const staffId = slot?.staffId ?? request.staffId;
       if (slot && slot.check.check === 'ok' && staffId) probe = { kind: 'free', start: slot.start, staffId, artist: nameOf(staffId) };
@@ -60,31 +60,28 @@ export class AvailabilityProbe {
     }
     probe = await this.verified(probe, staffIds, minutes, nameOf);
     const hold = probe.kind === 'free' ? { start: probe.start, staffId: probe.staffId, until: quietHoldUntil(probe.start, input.now) } : null;
-    await this.requests.rememberSlot(request.id, said.fresh ? { slotText: said.text, slotSaidAt: said.saidAt.toISOString() } : null, hold);
+    await this.requests.rememberSlot(request.id, said.fresh ? { slotText: said.text } : null, hold);
     return probe;
   }
 
   /**
-   * The words to read: what this message said, or what was kept when it only asks ("which hours?"). An hour with no
-   * day after a day was said ("ב־14" after "שלישי?") is that day at that hour.
+   * The slot to read: what this message said, or what was kept when it only asks ("which hours?"). An hour with no
+   * day after a day was said (14:00 after Tuesday) is that day at that hour.
    */
-  private words(text: string | null, kept: BookingRequestDetails, saidAt: Date): Said | null {
-    const keptAt = kept.slotSaidAt ? new Date(kept.slotSaidAt) : saidAt;
-    if (!text) return kept.slotText ? { text: kept.slotText, saidAt: keptAt, fresh: false } : null;
-    const bare = bareHour(text);
-    if (kept.slotText && (bare || readSlotWords(text, saidAt).kind === 'hour_only')) {
-      const day = readSlotWords(kept.slotText, keptAt);
+  private words(text: string | null, kept: BookingRequestDetails): Said | null {
+    if (!text) return kept.slotText ? { text: kept.slotText, fresh: false } : null;
+    if (kept.slotText && readSlotWords(text).kind === 'hour_only') {
+      const day = readSlotWords(kept.slotText);
       const anchor = day.kind === 'day' ? fromYmd(day.date) : day.kind === 'exact' ? day.start : null;
-      const start = anchor && bare ? new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate(), bare.hours, bare.minutes) : null;
-      const w = start ? { kind: 'exact' as const, start } : anchor ? readSlotWords(text, saidAt, anchor) : null;
-      if (w?.kind === 'exact') return { text: onDay(w.start), saidAt, fresh: true };
+      const w = anchor ? readSlotWords(text, anchor) : null;
+      if (w?.kind === 'exact') return { text: onDay(w.start), fresh: true };
     }
-    return { text, saidAt, fresh: true };
+    return { text, fresh: true };
   }
 
   /** "Which hours is he free on Tuesday?": every free stretch of the day, not three starts (Roee, decision 4). */
   private async hours(said: Said, staffIds: string[], base: { durationMinutes: number; requestId: string; customerId: string; now: Date }): Promise<Probe | null> {
-    const w = readSlotWords(said.text, said.saidAt);
+    const w = readSlotWords(said.text);
     const dates = w.kind === 'day' ? [w.date] : w.kind === 'choices' || w.kind === 'range' ? w.dates : w.kind === 'exact' ? [toYmd(w.start)] : [];
     const days: { date: string; windows: ReturnType<typeof freeWindows> }[] = [];
     for (const date of dates) {
@@ -100,8 +97,8 @@ export class AvailabilityProbe {
     const note = ctx.slotNote;
     if (note?.kind === 'which_day') return { kind: 'which_day' };
     if (note?.kind === 'unclear') return { kind: 'unclear', ...(note.said ? { said: note.said } : {}) };
-    const w = EARLIEST.test(said.text) ? null : readSlotWords(said.text, said.saidAt);
-    if (w?.kind === 'day' && ctx.offered.length && note?.kind !== 'day_full') return { kind: 'day_open', date: w.date, partFull: note?.kind === 'part_full' };
+    const w = readSlotWords(said.text);
+    if (w.kind === 'day' && ctx.offered.length && note?.kind !== 'day_full') return { kind: 'day_open', date: w.date, partFull: note?.kind === 'part_full' };
     if (ctx.offered.length || note) return { kind: 'days', offered: ctx.offered, note: note ?? null };
     return { kind: 'unclear' };
   }

@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import { studioBase } from '../prompts/base.rules.js';
+import { calendarLines } from './model-date.rules.js';
 import { CatchUpService } from './catch-up.service.js';
 import { agreedTo, type CaughtUp, withCatchUp } from './catch-up.rules.js';
+import { type DateScope, DateCheckService } from './date-check.service.js';
 import { type ContextInput, interpreterContext, nowLabel, requestLines } from './context.rules.js';
 import type { ChatLine, Interpretation } from './interpretation.rules.js';
 import { InterpreterService } from './interpreter.service.js';
@@ -23,15 +26,16 @@ export class TurnReader {
   constructor(
     private readonly interpreter: InterpreterService,
     private readonly catchUp: CatchUpService,
+    private readonly dates: DateCheckService,
   ) {}
 
-  async read(text: string, ctx: ContextInput, opts: { skip: boolean; sinceStaff?: readonly ChatLine[] }): Promise<TurnReading> {
+  async read(text: string, ctx: ContextInput, opts: { skip: boolean; sinceStaff?: readonly ChatLine[]; dates?: Omit<DateScope, 'saidAt'> }): Promise<TurnReading> {
     if (opts.skip) return { reading: null, caught: null, agreedSlot: false };
     const [read, caught] = await Promise.all([
-      this.interpreter.interpret(text, interpreterContext(ctx)),
-      opts.sinceStaff?.length ? this.catchUp.read(opts.sinceStaff, requestLines(ctx.request), ctx.now, nowLabel(ctx.now)) : null,
+      this.interpreter.interpret(text, interpreterContext(ctx), opts.dates && { check_dates: this.dates.tool({ ...opts.dates, saidAt: ctx.now }) }),
+      opts.sinceStaff?.length ? this.catchUp.read(opts.sinceStaff, requestLines(ctx.request), nowLabel(ctx.now), studioBase(ctx.now, ctx.language), calendarLines(ctx.now)) : null,
     ]);
-    const reading = caught ? withCatchUp(read, caught, ctx.now) : read;
-    return { reading, caught, agreedSlot: agreedTo(caught, reading.slotText, ctx.now) };
+    const reading = caught ? withCatchUp(read, caught) : read;
+    return { reading, caught, agreedSlot: agreedTo(caught, reading.slotText) };
   }
 }

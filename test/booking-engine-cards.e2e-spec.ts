@@ -1,5 +1,5 @@
 import { SettingsService } from '../src/domain/settings/settings.service.js';
-import { inDays, openAllWeek } from './helpers/dates.js';
+import { inDays, openAllWeek, ymd } from './helpers/dates.js';
 import { makeConversation, makeCustomer } from './helpers/factories.js';
 import { bearer, bootstrapOwner, createTestApp, resetDatabase, type SessionBody, type TestApp } from './helpers/test-app.js';
 
@@ -49,7 +49,7 @@ describe('Booking engine cards (e2e)', () => {
 
   it('B4: after the estimate, the day the customer named before is checked and its free hours offered, not asked again', async () => {
     const day = inDays(5);
-    const r = await request({ state: 'awaiting_estimate', details: { description: 'ורד', placement: 'אמה', size: 8, slotText: `${day.getDate()}.${day.getMonth() + 1}`, slotSaidAt: new Date().toISOString() } });
+    const r = await request({ state: 'awaiting_estimate', details: { description: 'ורד', placement: 'אמה', size: 8, slotText: ymd(day) } });
     t.models.phrasings.push('בדקתי את היום שביקשת, אלה השעות הפנויות בו');
     await decide('estimate', r.id, { action: 'estimate', estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180 } }, 204);
     const conversation = await t.prisma.conversation.findUniqueOrThrow({ where: { id: r.conversationId! } });
@@ -60,15 +60,13 @@ describe('Booking engine cards (e2e)', () => {
     expect(t.models.phraserPrompts.at(-1)).toContain('הלקוח ביקש קודם');
   });
 
-  it('B3: a saved day is read from when it was said: "Tuesday" said last week and passed is not next week\'s Tuesday', async () => {
-    const said = inDays(-5);
+  it('B3: a saved day that has passed is said as passed, not moved a week on', async () => {
     const passed = inDays(-3);
-    const weekday = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'][passed.getDay()]!;
-    const r = await request({ state: 'awaiting_estimate', details: { description: 'ורד', placement: 'אמה', size: 8, slotText: `${weekday} הקרוב`, slotSaidAt: said.toISOString() } });
+    const r = await request({ state: 'awaiting_estimate', details: { description: 'ורד', placement: 'אמה', size: 8, slotText: ymd(passed) } });
     await decide('estimate', r.id, { action: 'estimate', estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180 } }, 204);
     const conversation = await t.prisma.conversation.findUniqueOrThrow({ where: { id: r.conversationId! } });
     const options = (conversation.botQuestion as { options: { value: string }[] }).options.map((o) => new Date(o.value).toDateString());
-    // Read from today it would be the same weekday next week (in four days).
+    // A week after the passed day is in four days.
     expect(options).not.toContain(inDays(4).toDateString());
     expect(t.models.phraserPrompts.at(-1)).toContain('היום הזה כבר עבר');
   });

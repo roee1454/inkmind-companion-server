@@ -2,19 +2,21 @@ import type { BotQuestion } from '../../../domain/conversations/bot-question/bot
 import { type BookingRequestDetails, bookingEstimateSchema, bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { slotLabel } from '../turn/question.rules.js';
 import type { Focus } from '../turn/turn.rules.js';
+import { studioBase, todayLabel } from '../prompts/base.rules.js';
+import type { Language } from '../turn/words.rules.js';
+import { calendarLines } from './model-date.rules.js';
 import { type ChatLine, type InterpreterContext, lastSpeaker } from './interpretation.rules.js';
 
 // The interpreter used to see only the bot's last message, so "כן", "ב־12 כמו קודם" and "את של שישי" had
 // nothing to refer to (research 2026-12-15, root cause 2). It now reads what a receptionist would know.
 
-const HEBREW_DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 const KIND = { consultation: 'consultation', session: 'tattoo session', touch_up: 'touch-up' } as const;
 
-/** "יום שלישי 15.12.2026 23:10", the studio's clock (the process runs in the studio timezone). */
+/** "יום שלישי 15.12.2026 23:10", the studio's clock. */
 export function nowLabel(now: Date): string {
   const hh = String(now.getHours()).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
-  return `יום ${HEBREW_DAYS[now.getDay()]} ${now.getDate()}.${now.getMonth() + 1}.${now.getFullYear()} ${hh}:${mm}`;
+  return `${todayLabel(now)} ${hh}:${mm}`;
 }
 
 /** What the bot waits for, in the words the interpreter's tie-breaks use ("a yes/no question"). */
@@ -152,6 +154,7 @@ export function statusLines(s: StatusSummary): string[] {
 
 export interface ContextInput {
   now: Date;
+  language: Language;
   question: BotQuestion | null;
   focus: Focus;
   request: RequestSummary | null;
@@ -174,7 +177,9 @@ export function afterStaff(bot: string): string {
 export function interpreterContext(c: ContextInput): InterpreterContext {
   const bot = waitingFor(c.question, c.focus);
   return {
+    base: studioBase(c.now, c.language),
     now: nowLabel(c.now),
+    calendar: calendarLines(c.now),
     waitingFor: lastSpeaker(c.history) === 'staff' ? afterStaff(bot) : bot,
     // A link after an artist's name is for the customer, not for reading the answer.
     options: c.question?.options.map((o) => o.label.replace(/:\s+https?:\/\/\S+$/u, '')) ?? [],

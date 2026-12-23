@@ -25,7 +25,7 @@ export function mergeDetails(stored: unknown, patch: RequestData['details'] & { 
 }
 
 /** The day or hour words a decision carries, with when they were said: they are read from then (B3). */
-export const slotSaid = (text: string | undefined, at: Date) => (text ? { slotText: text, slotSaidAt: at.toISOString() } : {});
+export const slotSaid = (text: string | undefined) => (text ? { slotText: text } : {});
 
 export function isBigPiece(details: BookingRequestDetails, saidBig: boolean): boolean {
   return saidBig || details.bigPiece === true || (typeof details.size === 'number' && details.size > BIG_PIECE_CM);
@@ -66,15 +66,15 @@ export function requestFacts(input: {
  */
 export function wantedStart(slotText: string | null, askedFor: string | null, proposed: Date | null, now: Date): string | null {
   const reference = askedFor ? new Date(askedFor) : proposed;
-  const words = slotText ? readSlotWords(slotText, now, reference) : null;
+  const words = slotText ? readSlotWords(slotText, reference) : null;
   const start = words?.kind === 'exact' ? words.start : null;
   if (start && !sameDay(start, now) && start > now) return start.toISOString();
   return askedFor;
 }
 
 /** B-70: the hours the customer said with the waitlist ask ("ברביעי בערב"), kept as the entry's window. */
-export function wantedHours(slotText: string | null, anchor: Date | null, now: Date): { from: number; to: number } | undefined {
-  const words = slotText ? readSlotWords(slotText, now, anchor) : null;
+export function wantedHours(slotText: string | null, anchor: Date | null): { from: number; to: number } | undefined {
+  const words = slotText ? readSlotWords(slotText, anchor) : null;
   return words?.kind === 'day' ? partHours(words.timeOfDay, words.fromHour) : undefined;
 }
 

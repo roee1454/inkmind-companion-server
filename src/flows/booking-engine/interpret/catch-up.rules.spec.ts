@@ -40,23 +40,22 @@ describe('checkCatchUp', () => {
         description: { value: 'גוקו', quote: 'קעקוע של גוקו' },
         placement: { value: 'רגל', quote: 'ברגל שלי' },
         slot: {
-          text: 'שלישי הקרוב בשעה שתיים',
+          text: '2026-12-22 14:00',
           quotes: ['רואי זמין בשלישי הקרוב', 'שעה שתיים כזה'],
           agreedQuote: null,
         },
       }),
       handback,
-      now,
     );
     expect(c).toEqual({
       description: 'גוקו',
       placement: 'רגל',
       size: null,
-      slotText: 'שלישי הקרוב בשעה שתיים',
+      slotText: '2026-12-22 14:00',
       agreed: false,
     });
     expect(caughtSummary(c)).toBe(
-      'הקעקוע: גוקו · מיקום: רגל · מועד: שלישי הקרוב בשעה שתיים',
+      'הקעקוע: גוקו · מיקום: רגל · מועד: 22.12 ב־14:00',
     );
   });
 
@@ -66,13 +65,12 @@ describe('checkCatchUp', () => {
         description: { value: 'דרקון', quote: 'קעקוע של דרקון' },
         size: { value: 'קטן', quote: 'רואי זמין' },
         slot: {
-          text: 'רביעי ב־10',
+          text: '2026-12-23 10:00',
           quotes: ['ברביעי בעשר'],
           agreedQuote: null,
         },
       }),
       handback,
-      now,
     );
     expect(c).toEqual({
       description: null,
@@ -83,18 +81,8 @@ describe('checkCatchUp', () => {
     });
   });
 
-  it('drops a time whose words contradict the lines they are quoted from', () => {
-    const c = checkCatchUp(
-      out({
-        slot: {
-          text: 'שלישי ב־16:00',
-          quotes: ['יאללה אז שלישי ב14:00'],
-          agreedQuote: null,
-        },
-      }),
-      editedDraft,
-      now,
-    );
+  it('drops a time that is not in the form of slotText', () => {
+    const c = checkCatchUp(out({ slot: { text: 'שלישי בשתיים', quotes: ['יאללה אז שלישי ב14:00'], agreedQuote: null } }), editedDraft);
     expect(c.slotText).toBeNull();
   });
 
@@ -102,27 +90,25 @@ describe('checkCatchUp', () => {
     const agreed = checkCatchUp(
       out({
         slot: {
-          text: 'שלישי ב־14:00',
+          text: '2026-12-22 14:00',
           quotes: ['יאללה אז שלישי ב14:00'],
           agreedQuote: 'נשמע מעולה',
         },
       }),
       editedDraft,
-      now,
     );
-    expect(agreed).toMatchObject({ slotText: 'שלישי ב־14:00', agreed: true });
+    expect(agreed).toMatchObject({ slotText: '2026-12-22 14:00', agreed: true });
     const before = [editedDraft[1]!, editedDraft[0]!];
     expect(
       checkCatchUp(
         out({
           slot: {
-            text: 'שלישי ב־14:00',
+            text: '2026-12-22 14:00',
             quotes: ['יאללה אז שלישי ב14:00'],
             agreedQuote: 'נשמע מעולה',
           },
         }),
         before,
-        now,
       ).agreed,
     ).toBe(false);
     const dayOnly = [
@@ -132,12 +118,11 @@ describe('checkCatchUp', () => {
     expect(
       checkCatchUp(
         out({
-          slot: { text: 'שלישי', quotes: ['אז בשלישי'], agreedQuote: 'סגור' },
+          slot: { text: '2026-12-22', quotes: ['אז בשלישי'], agreedQuote: 'סגור' },
         }),
         dayOnly,
-        now,
       ),
-    ).toMatchObject({ slotText: 'שלישי', agreed: false });
+    ).toMatchObject({ slotText: '2026-12-22', agreed: false });
   });
 
   it('a yes quoted from staff is no customer agreement', () => {
@@ -145,13 +130,12 @@ describe('checkCatchUp', () => {
       checkCatchUp(
         out({
           slot: {
-            text: 'שלישי ב־14:00',
+            text: '2026-12-22 14:00',
             quotes: ['יאללה אז שלישי ב14:00'],
             agreedQuote: 'יאללה',
           },
         }),
         editedDraft,
-        now,
       ).agreed,
     ).toBe(false);
   });
@@ -167,7 +151,7 @@ describe('withCatchUp', () => {
     description: 'גוקו',
     placement: 'רגל',
     size: null,
-    slotText: 'שלישי הקרוב בשעה שתיים',
+    slotText: '2026-12-22 14:00',
     agreed: false,
   };
 
@@ -176,34 +160,31 @@ describe('withCatchUp', () => {
       reading({
         intent: 'give_details',
         description: 'בסגנון התמונות',
-        slotText: 'שעה שתיים',
+        slotText: '14:00',
       }),
       caught,
-      now,
     );
     expect(merged).toMatchObject({
       description: 'בסגנון התמונות',
       placement: 'רגל',
-      slotText: 'שלישי הקרוב בשעה שתיים',
+      slotText: '2026-12-22 14:00',
     });
   });
 
   it("keeps the customer's own exact time over the catch-up's", () => {
     expect(
       withCatchUp(
-        reading({ intent: 'propose_slot', slotText: 'רביעי ב־10:00' }),
+        reading({ intent: 'propose_slot', slotText: '2026-12-23 10:00' }),
         caught,
-        now,
       ).slotText,
-    ).toBe('רביעי ב־10:00');
+    ).toBe('2026-12-23 10:00');
   });
 
   it('agreement holds only for the same start, however it is written', () => {
-    const c = { ...caught, slotText: 'שלישי ב־14:00', agreed: true };
-    expect(agreedTo(c, 'שלישי ב14:00', now)).toBe(true);
-    expect(agreedTo(c, 'יום שלישי 22.12 ב־14:00', now)).toBe(true);
-    expect(agreedTo(c, 'שלישי ב־15:00', now)).toBe(false);
-    expect(agreedTo({ ...c, agreed: false }, 'שלישי ב־14:00', now)).toBe(false);
+    const c = { ...caught, slotText: '2026-12-22 14:00', agreed: true };
+    expect(agreedTo(c, '2026-12-22 14:00')).toBe(true);
+    expect(agreedTo(c, '2026-12-22 15:00')).toBe(false);
+    expect(agreedTo({ ...c, agreed: false }, '2026-12-22 14:00')).toBe(false);
   });
 });
 
@@ -211,6 +192,7 @@ describe('interpreterContext after staff (BC-084)', () => {
   it('says the customer answers the staff line when staff wrote last', () => {
     const base = {
       now,
+      language: 'he' as const,
       question: null,
       focus: null,
       request: null,

@@ -3,9 +3,8 @@ import { bookingRequestDetailsSchema } from '../../../domain/booking-requests/bo
 import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { addDays, fromYmd, toYmd } from '../../../platform/common/time/date-utils.js';
-import { EARLIEST, earliestOptions, hasPartOfDay, inWeekOf, nextDays, preferPartOfDay, readSlotWords, withSameHour } from '../slots/slot.rules.js';
+import { earliestOptions, hasPartOfDay, nextDays, preferPartOfDay, readSlotWords, slotWordsLabel, } from '../slots/slot.rules.js';
 import { type SlotCheck, SlotService } from '../slots/slot.service.js';
-import { saysSameDay } from '../../../domain/booking-requests/datetime/time-extraction.rules.js';
 import { WaitlistTurns } from '../waitlist/turns.service.js';
 import { dayLabel, slotMinutes } from './request.rules.js';
 import type { TurnDecision, TurnResult } from './turn.rules.js';
@@ -35,7 +34,6 @@ export interface SlotCtx {
   artists: { id: string }[];
   now: Date;
   /** When the customer wrote it: what day "מחר" is (B-18). */
-  saidAt: Date;
   /** The question open before the turn: slots it offered on one day make that the day talked about. */
   question: BotQuestion | null;
   offered: Date[];
@@ -84,11 +82,11 @@ export class SlotPick {
    */
   async savedOffer(requestId: string, ctx: { artists: { id: string }[]; customerId: string; now: Date }): Promise<SavedOffer | null> {
     const row = await this.prisma.bookingRequest.findUnique({ where: { id: requestId }, select: { details: true } });
-    const { slotText, slotSaidAt } = bookingRequestDetailsSchema.parse(row?.details ?? {});
+    const { slotText } = bookingRequestDetailsSchema.parse(row?.details ?? {});
     if (!slotText) return null;
-    const slotCtx: SlotCtx = { ...ctx, saidAt: slotSaidAt ? new Date(slotSaidAt) : ctx.now, question: null, offered: [], slotNote: null };
+    const slotCtx: SlotCtx = { ...ctx, question: null, offered: [], slotNote: null };
     const slot = await this.beforeRun({ do: 'check_slot', id: requestId, text: slotText, start: null }, requestId, slotCtx);
-    const asked = `הלקוח ביקש קודם: "${slotText}"`;
+    const asked = `הלקוח ביקש קודם: "${slotWordsLabel(slotText)}"`;
     if (slot?.check.check === 'ok') return { offered: [slot.start], slotNote: null, asked };
     if (slot) return { lost: { check: slot.check, wanted: slot.start }, slotNote: null, asked };
     if (!slotCtx.offered.length) return null;
@@ -113,18 +111,18 @@ export class SlotPick {
 
     const said = decision.do === 'check_slot' ? decision.text : decision.do === 'request_event' ? (decision.slotText ?? null) : null;
     const reference = said ? await this.reference(request) : null;
-    const text = said ? withSameHour(said, reference) : null;
+    const text = said;
     const start = decision.do === 'check_slot' && decision.start ? new Date(decision.start) : null;
     if (start) return check(start);
     if (!text) return null;
     const earliest = async (dates: string[]) => earliestOptions(await this.slots.freeOnDaysAmong(staffIds, { ...base, dates }));
-    if (EARLIEST.test(text)) {
+    const anchor = offeredDay(ctx.question) ?? reference;
+    const words = readSlotWords(text, anchor);
+    if (words.kind === 'earliest') {
       ctx.offered = await earliest(nextDays(ctx.now));
       ctx.slotNote = ctx.offered.length ? null : { kind: 'day_full', day: null };
       return null;
     }
-    const anchor = saysSameDay(text) ? reference : (offeredDay(ctx.question) ?? reference);
-    const words = inWeekOf(readSlotWords(text, ctx.saidAt, anchor), text, reference, ctx.now);
     switch (words.kind) {
       case 'exact':
         return check(words.start);

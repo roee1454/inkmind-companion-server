@@ -1,3 +1,4 @@
+import { toYmd } from '../../../platform/common/time/date-utils.js';
 // What the customer's words name without the model: an artist, an appointment, the language it is written in.
 
 type Artist = { id: string; name: string };
@@ -64,7 +65,8 @@ export function appointmentByWords(appointments: { id: string; start?: Date }[],
     const date = `${a.start.getDate()}.${a.start.getMonth() + 1}`;
     const dayHit = new RegExp(`(?<!\\p{L})(?:ב|של |ה|ל)?(?:יום )?${day}(?!\\p{L})`, 'u').test(text);
     const dateHit = new RegExp(`(?<!\\d)${date.replace('.', '[./]')}(?!\\d)`, 'u').test(text);
-    return dayHit || dateHit;
+    // BC-096: the model's `slotText` carries the date itself.
+    return dayHit || dateHit || text.startsWith(toYmd(a.start));
   });
   return hits.length === 1 ? hits[0]!.id : null;
 }
