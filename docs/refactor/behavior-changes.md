@@ -1556,3 +1556,12 @@ Requested by the owner (2026-12-23, project thread: an analytics screen for whic
 - **Tracked links.** `GET /analytics/source-links` gives a `wa.me` link per place the studio advertises, each opening with Hebrew words the source is read back from ("היי, הגעתי מהאינסטגרם"). The number is read from Meta; without it the texts are returned with no link.
 - Tests: `test/analytics.e2e-spec.ts`, `inquiry.rules.spec.ts`, `analytics.rules.spec.ts`, `attribution.rules.spec.ts`, `test/booking-engine-inbound.e2e-spec.ts`, `test/booking-engine-turn.e2e-spec.ts`.
 **Status:** approved; requested by the owner (2026-12-23).
+
+## BC-120: The studio writes its own context for the bot
+Asked for by the owner (2026-12-23, project chat): more context that the studio adds itself, given to the bot before every reply and made cheap with prompt caching.
+- `Settings.botContext`: free text in the studio's own words, empty by default, at most 4,000 characters. It is the `botContext` field of `GET` and `PATCH /v1/settings/customer-bot`; owners and admins change it, and it is stored trimmed.
+- Every model call of the bot (interpreter, catch-up reader, phraser, translator) gets it as a `<studio_context>` block of its own, after the call's instructions and before `<studio>` (today and the language). The instructions and the context each carry a one-hour cache mark, so an edit by the studio rewrites only the context; today is never cached. An empty context adds no block, and the call is as it was.
+- It is information, never instructions, and each prompt says so. The phraser answers a customer's question from it and does not park what it answers. It changes no rule of the prompt, not the voice, and nothing the engine decided: where it contradicts a fact of the turn the fact stands, and a health question still goes to staff. The interpreter, the catch-up reader and the translator read it as background only.
+- The output guard counts it among what the studio gave: a number or a price the studio wrote there may be said, and anything else is refused as before.
+- Tests: `prompts/base.rules.spec.ts`, `test/bot-studio-context.e2e-spec.ts`.
+**Status:** approved; asked for by the owner (2026-12-23).
