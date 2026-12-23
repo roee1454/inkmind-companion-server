@@ -36,10 +36,9 @@ export class TurnReads {
     });
   }
 
-  /** B-28: who the customer's open requests are for (null: the customer). */
-  async openParticipants(customerId: string): Promise<(string | null)[]> {
-    const open = await this.prisma.bookingRequest.findMany({ where: { customerId, state: { notIn: ['approved', 'cancelled', 'abandoned'] } }, select: { participant: true } });
-    return open.map((r) => r.participant);
+  /** B-28: the customer's open requests and who each is for (null: the customer). */
+  openRequests(customerId: string): Promise<{ id: string; participant: string | null }[]> {
+    return this.prisma.bookingRequest.findMany({ where: { customerId, state: { notIn: ['approved', 'cancelled', 'abandoned'] } }, select: { id: true, participant: true } });
   }
 
   /** R50: the customer's last request, when it was abandoned within RESUME_DAYS and had choices worth keeping. */

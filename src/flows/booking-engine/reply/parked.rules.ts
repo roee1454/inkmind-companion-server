@@ -10,6 +10,11 @@ import type { ReplyInput } from './reply.rules.js';
 /** Said as written when the phraser passed a question on but its text does not tell the customer. */
 export const PARKED_ACK = 'את השאלה הזו העברתי לצוות הסטודיו, ומישהו יחזור אליך עליה כאן 🖤';
 
+/** "אפשר להזיז את התור?" asks for the move or the cancel itself, which the booking rules do; about its money it is a real question. */
+export function asksTheMoveItself(question: string): boolean {
+  return /^(?:האם )?(?:אפשר|ניתן|יש אפשרות|אני יכולה?|אוכל|בקשה|רוצה)?\s*(?:בבקשה )?(?:להזיז|לבטל|לשנות|לדחות|להקדים|להחליף|להעביר|הזזת|ביטול|שינוי|דחיית|הקדמת)(?!\p{L})/u.test(question.trim()) && !/מקדמ|כסף|תשלום|לשלם|עולה|עלות|קנס|החזר|מחיר/u.test(question);
+}
+
 /** What the bot already passed on and has no answer for yet: said as "still with the team", never promised again. */
 export function alreadyParkedFacts(open: readonly { question: string }[]): string[] {
   return open.map((q) => `כבר העברת לצוות ועוד אין תשובה: ${q.question}`);

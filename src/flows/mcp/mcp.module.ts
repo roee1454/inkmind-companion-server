@@ -11,6 +11,7 @@ import { SettingsModule } from '../../domain/settings/settings.module.js';
 import { StaffModule } from '../../domain/staff/staff.module.js';
 import { TimeBlocksModule } from '../../domain/time-blocks/time-blocks.module.js';
 import { WaitlistModule } from '../../domain/waitlist/waitlist.module.js';
+import { ViewsModule } from '../../domain/views/views.module.js';
 import { McpController } from './mcp.controller.js';
 import { McpServerService } from './mcp-server.service.js';
 import { McpTokenGuard } from './mcp-token.guard.js';
@@ -36,6 +37,7 @@ import { StudioTools } from './tools/studio.tools.js';
     SettingsModule,
     StaffModule,
     TimeBlocksModule,
+    ViewsModule,
     WaitlistModule,
   ],
   controllers: [McpController],

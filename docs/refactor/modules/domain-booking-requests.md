@@ -17,3 +17,4 @@ Placed at T7, above `appointments` (T6): an approved request creates a held appo
 ## Done
 
 - Stage 2 (BC-032): table, partial unique index (one open request per customer), the machine and its spec. Nothing writes rows yet; the machine runner of stage 3 does.
+- BC-106, BC-108: `startReplacement` and `startAfterStudioCancel` carry the `participant`; the latter opens nothing beside another open request of the same person. `keepSlotWords` keeps the new time of a move.

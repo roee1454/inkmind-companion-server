@@ -559,15 +559,37 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(turn.decision).toEqual({ do: 'reply', reply: 'proof_in_review' });
     });
 
-    it('D8: staff mark a file "not a payment": the deposit is asked again, the payment voided, the file kept as a reference', async () => {
+    it('D8: staff mark a file "not a payment" before the form is signed: the deposit waits for the form again, the payment voided, the file kept as a reference', async () => {
       const c = await held();
       await c.says('', null, { file: 'image', phrased: 'תודה! הצוות יבדוק.' });
       const deposit = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId: c.appointment.id } });
       await t.http().post(`/v1/bot-cards/proof/${deposit.id}`).set(bearer(owner)).send({ decision: { action: 'unrelated' } }).expect(204);
-      expect((await t.prisma.deposit.findUniqueOrThrow({ where: { id: deposit.id } })).state).toBe('required');
+      expect((await t.prisma.deposit.findUniqueOrThrow({ where: { id: deposit.id } })).state).toBe('awaiting_form');
       expect(await t.prisma.payment.findMany({ where: { depositId: deposit.id } })).toMatchObject([{ status: 'voided' }]);
       const request = await t.prisma.bookingRequest.findFirstOrThrow({ where: { appointmentId: c.appointment.id } });
       expect((request.details as { references: string[] }).references).toHaveLength(1);
+    });
+
+    it.each(['unrelated', 'reject'])('BC-099: a picture sent before the form and turned down (%s): signing the form asks for the deposit', async (action) => {
+      const c = await held();
+      await c.says('', null, { file: 'image', phrased: 'תודה! הצוות יבדוק.' });
+      const deposit = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId: c.appointment.id } });
+      await t.http().post(`/v1/bot-cards/proof/${deposit.id}`).set(bearer(owner)).send({ decision: action === 'reject' ? { action, reason: 'other', text: 'x' } : { action } }).expect(204);
+      const form = await t.prisma.healthForm.findFirstOrThrow({ where: { appointmentId: c.appointment.id } });
+      await t.http().post('/v1/webhooks/health-declaration').set('x-webhook-secret', 'health-secret-test').send({ 'שם מלא': 'דנה', 'מספר טלפון נייד': c.customer.phone, token: form.token }).expect(200);
+      expect((await t.prisma.deposit.findUniqueOrThrow({ where: { id: deposit.id } })).state).toBe('required');
+      expect(sent().at(-1)).toContain('המקדמה היא 200 ₪');
+    });
+
+    it('BC-099: a picture that came while the form was in review and is "not a payment" after it: the deposit is asked for then', async () => {
+      const c = await held();
+      await c.says('', null, { file: 'image', phrased: 'תודה! הצוות יבדוק.' });
+      const deposit = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId: c.appointment.id } });
+      const form = await t.prisma.healthForm.findFirstOrThrow({ where: { appointmentId: c.appointment.id } });
+      await t.http().post('/v1/webhooks/health-declaration').set('x-webhook-secret', 'health-secret-test').send({ 'שם מלא': 'דנה', 'מספר טלפון נייד': c.customer.phone, token: form.token }).expect(200);
+      await t.http().post(`/v1/bot-cards/proof/${deposit.id}`).set(bearer(owner)).send({ decision: { action: 'unrelated' } }).expect(204);
+      expect((await t.prisma.deposit.findUniqueOrThrow({ where: { id: deposit.id } })).state).toBe('required');
+      expect(sent().at(-1)).toContain('המקדמה היא 200 ₪');
     });
 
     it('B-05: a proof staff turn down is said to the customer; the third time staff take the conversation', async () => {
@@ -793,7 +815,8 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(t.whatsapp.sentText.map((m) => m.to)).toContain(first.customer.phone);
     });
 
-    it('W10: an entry with no appointment ends after the expiry days with a message', async () => {
+    it('W10: an entry with no appointment ends after the expiry days, or once the time it waits for passed, with a message', async () => {
+      await t.app.get(SettingsService).update({ waitlistExpiryDays: 5 });
       const wanted = tenDays(13);
       await confirmedAt(wanted);
       const c = await customer(t);
@@ -801,7 +824,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       await c.says(`${dm(wanted)} בשעה 13:00`, { intent: 'propose_slot', slotText: modelSlot(`${dm(wanted)} בשעה 13:00`) });
       await c.says('רשימת המתנה', { intent: 'waitlist' });
       const [expiry] = t.bookingTimers.of('expiry_due');
-      expect(new Date(expiry!.at).getTime() - Date.now()).toBeGreaterThan(29 * 24 * 3_600_000);
+      expect(Math.round((new Date(expiry!.at).getTime() - Date.now()) / 3_600_000)).toBe(5 * 24);
       t.whatsapp.sentText.length = 0;
       await fire(expiry!);
       expect((await t.prisma.waitlistEntry.findFirstOrThrow({ where: { customerId: c.customer.id } })).status).toBe('expired');

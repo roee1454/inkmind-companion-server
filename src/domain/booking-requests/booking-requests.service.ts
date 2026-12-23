@@ -52,7 +52,7 @@ export class BookingRequestsService {
    */
   async startReplacement(
     tx: Tx,
-    appointment: { id: string; customerId: string; staffId: string | null; kind: AppointmentKind; projectId: string | null },
+    appointment: { id: string; customerId: string; participant: string | null; staffId: string | null; kind: AppointmentKind; projectId: string | null },
     conversationId: string | null,
     /** A slot already settled (a waitlist offer taken, W4): the request starts at confirming it. */
     at?: Date,
@@ -61,6 +61,7 @@ export class BookingRequestsService {
     return tx.bookingRequest.create({
       data: {
         customerId: appointment.customerId,
+        participant: appointment.participant,
         conversationId: conversationId ?? original?.conversationId ?? null,
         state: at ? 'confirming_slot' : 'choosing_slot',
         proposedStart: at ?? null,
@@ -76,13 +77,21 @@ export class BookingRequestsService {
 
   /**
    * A20: the studio cancelled; a new time is offered with what the customer and the artist had settled. It
-   * replaces nothing: the cancelled appointment's deposit stays with staff.
+   * replaces nothing: the cancelled appointment's deposit stays with staff. One person has one open request, so a move
+   * of this very appointment goes on as a new booking, and with a request open for something else none is started (null).
    */
-  async startAfterStudioCancel(tx: Tx, appointment: { id: string; customerId: string; staffId: string | null; kind: AppointmentKind; projectId: string }, conversationId: string) {
+  async startAfterStudioCancel(
+    tx: Tx,
+    appointment: { id: string; customerId: string; participant: string | null; staffId: string | null; kind: AppointmentKind; projectId: string },
+    conversationId: string,
+  ): Promise<BookingRequest | null> {
+    const open = await tx.bookingRequest.findFirst({ where: { customerId: appointment.customerId, participant: appointment.participant, state: OPEN } });
+    if (open) return open.replacesAppointmentId === appointment.id ? tx.bookingRequest.update({ where: { id: open.id }, data: { replacesAppointmentId: null } }) : null;
     const original = await tx.bookingRequest.findUnique({ where: { appointmentId: appointment.id } });
     return tx.bookingRequest.create({
       data: {
         customerId: appointment.customerId,
+        participant: appointment.participant,
         conversationId,
         state: 'choosing_slot',
         kind: appointment.kind,
@@ -178,6 +187,12 @@ export class BookingRequestsService {
         quietHoldUntil: hold?.until ?? null,
       },
     });
+  }
+
+  /** The new time said with "move my appointment", on the request that moves it: checked once it asks for a slot. */
+  async keepSlotWords(tx: Tx, id: string, slotText: string): Promise<void> {
+    const { details } = await tx.bookingRequest.findUniqueOrThrow({ where: { id }, select: { details: true } });
+    await tx.bookingRequest.update({ where: { id }, data: { details: { ...bookingRequestDetailsSchema.parse(details ?? {}), slotText } } });
   }
 
   attachAppointment(tx: Tx, id: string, appointmentId: string) {

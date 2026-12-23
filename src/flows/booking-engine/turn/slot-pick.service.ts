@@ -7,7 +7,7 @@ import { earliestOptions, hasPartOfDay, nextDays, preferPartOfDay, readSlotWords
 import { type SlotCheck, SlotService } from '../slots/slot.service.js';
 import { WaitlistTurns } from '../waitlist/turns.service.js';
 import { dayLabel, slotMinutes } from './request.rules.js';
-import type { TurnDecision, TurnResult } from './turn.rules.js';
+import type { TurnDecision, TurnResult } from './decision/decision.rules.js';
 
 /** At most this many starts of a named day are offered. */
 const MAX_DAY_OPTIONS = 6;

@@ -24,12 +24,13 @@ import { TurnReads } from './reads.service.js';
 import { caughtAnything } from '../interpret/catch-up.rules.js';
 import { isBigPiece, mergeDetails, requestFacts, slotSaid, wantedHours, wantedStart, withoutConfirmation, slotMinutes } from './request.rules.js';
 import { type CheckedSlot, SlotPick, type SlotCtx } from './slot-pick.service.js';
-import { decideTurn, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
+import type { RequestData, TurnDecision, TurnResult } from './decision/decision.rules.js';
+import { decideTurn, pickFocus } from './turn.rules.js';
 import { HANDOFF_DETAILS, HANDOFF_REASON } from './handoff.rules.js';
 import { artistInText, type Language, languageOf } from './words.rules.js';
 
 const LIVE = ['pending', 'confirmed'] as const;
-export type { TurnResult } from './turn.rules.js';
+export type { TurnResult } from './decision/decision.rules.js';
 
 /** Waitlist offers and endings are told to their own customer after commit (OffersService), never in this turn's reply (B-02). */
 const ownSteps = (steps: EngineStep[]) => steps.filter((s) => !isWaitlistNotice(s));
@@ -103,7 +104,7 @@ export class TurnService {
       this.prisma.appointment.findMany({
         where: { customerId: conversation.customerId, status: { in: [...LIVE] }, startTime: { gte: now } },
         orderBy: { startTime: 'asc' },
-        select: { id: true, status: true, cancelledBy: true, startTime: true, kind: true, staffId: true },
+        select: { id: true, status: true, cancelledBy: true, startTime: true, kind: true, staffId: true, participant: true },
       }),
       this.prisma.staff.findMany({ where: { active: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, portfolioUrl: true } }),
       this.settings.get(),
@@ -113,7 +114,7 @@ export class TurnService {
     // B-22: an artist who turned the open request down is not offered for it again.
     const declined = new Set(bookingRequestDetailsSchema.parse(openRequest?.details ?? {}).declinedArtists ?? []);
     const artists = allArtists.filter((a) => !declined.has(a.id));
-    const appointments = appointmentRows.map((a) => ({ id: a.id, state: appointmentMachineState(a), start: a.startTime }));
+    const appointments = appointmentRows.map((a) => ({ id: a.id, state: appointmentMachineState(a), start: a.startTime, participant: a.participant }));
     const focus = pickFocus({ openRequest: openRequest && { id: openRequest.id, state: openRequest.state }, appointments });
     const stored = readBotQuestion(conversation.botQuestion);
     // A question about a request that is no longer the open one (closed, or reset by staff) is not answered against.
@@ -142,7 +143,7 @@ export class TurnService {
         // Read as of when the customer wrote (B-18), which the bot may answer later.
         now: input.saidAt ?? now, language: input.language ?? 'he', question, focus,
         request: requestSummary(openRequest, nameOf(openRequest?.staffId ?? null)),
-        appointments: appointmentRows.map((a) => ({ start: a.startTime, state: appointmentMachineState(a), kind: a.kind, artistName: nameOf(a.staffId) })),
+        appointments: appointmentRows.map((a) => ({ start: a.startTime, state: appointmentMachineState(a), kind: a.kind, artistName: nameOf(a.staffId), participant: a.participant })),
         status: { deposit, formPending, waitlist: waitlist && { status: waitlist.status, wantedStart: waitlist.wantedStart } },
         artists: artists.map((a) => a.name),
         faqs: faqs.map((f) => f.question),
@@ -180,7 +181,7 @@ export class TurnService {
       replaces: openRequest?.replacesAppointmentId ?? null,
       foreign: languageOf(input.text) === 'other',
       textArtist: artistInText(artists, input.text),
-      participants: await this.reads.openParticipants(conversation.customerId),
+      openRequests: await this.reads.openRequests(conversation.customerId),
       staffSpokeLast,
       agreedSlot,
     });
@@ -191,7 +192,7 @@ export class TurnService {
     const ctx: Ctx = {
       conversationId: input.conversationId,
       customerId: conversation.customerId,
-      appointmentId: focus?.entity === 'appointment' ? focus.id : null,
+      appointmentId: focus?.entity === 'appointment' ? focus.id : (appointments.find((a) => a.id === openRequest?.replacesAppointmentId)?.id ?? null),
       openRequestId: openRequest?.id ?? null,
       media: mediaIds.length,
       artists,
@@ -251,7 +252,7 @@ export class TurnService {
     const faqAnswer = answers.length ? answers.join('\n\n') : null;
     const probe = await this.probe.after({ customerId: conversation.customerId, reading, decision, slotWork: Boolean(ctx.slot || ctx.slotNote || ctx.offered.length || later), artists, now });
     return { turnId: result.turnId, decision, steps, slot: ctx.slot, question: result.next, faqAnswer, reading, slotNote: ctx.slotNote, ...(movedOn ? { movedOnTo: movedOn.participant } : {}),
-      ...(later ? { askedBefore: `הלקוח ביקש קודם: "${slotWordsLabel(later.said)}"` } : {}), probe, ...(caught && caughtAnything(caught) ? { caughtUp: caught } : {}) };
+      ...(later && !(decision.do === 'appointment_event' && decision.slotText) ? { askedBefore: `הלקוח ביקש קודם: "${slotWordsLabel(later.said)}"` } : {}), probe, ...(caught && caughtAnything(caught) ? { caughtUp: caught } : {}) };
   }
 
   /**
@@ -317,7 +318,7 @@ export class TurnService {
       case 'resume_request':
         return this.resume(tx, steps, d.fromId, ctx);
       case 'join_waitlist':
-        await this.waitlistTurns.join(tx, steps, { customerId: ctx.customerId, start: new Date(d.start), appointmentId: ctx.appointmentId, openRequestId: ctx.openRequestId, now: ctx.now, hours: ctx.waitHours });
+        await this.waitlistTurns.join(tx, steps, { customerId: ctx.customerId, start: new Date(d.start), appointmentId: ctx.appointmentId, openRequestId: ctx.openRequestId, artistId: d.artistId, now: ctx.now, hours: ctx.waitHours });
         return null;
       case 'waitlist_event': {
         // A taken offer whose slot went meanwhile stays offered; its timer passes it on (W7).
@@ -340,6 +341,8 @@ export class TurnService {
         return null;
       case 'appointment_event': {
         const r = await this.engine.appointment(tx, steps, d.id, d.event, 'customer');
+        const move = d.slotText && steps.find((s) => s.entity === 'booking_requests' && s.event === 'reopened');
+        if (move) await this.requests.keepSlotWords(tx, move.id, d.slotText!);
         // B3: the appointment being moved is cancelled, so the move request closes with it.
         if (d.event === 'cancel_confirmed' && r.ok && r.to === 'cancelled_by_customer' && ctx.openRequestId) {
           const open = await tx.bookingRequest.findUnique({ where: { id: ctx.openRequestId }, select: { replacesAppointmentId: true } });

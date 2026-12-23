@@ -13,7 +13,7 @@ import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { type EngineStep, isWaitlistNotice } from '../booking-engine.rules.js';
 import type { SlotCheck } from '../slots/slot.rules.js';
 import { questionAfter } from '../turn/question.rules.js';
-import type { TurnResult } from '../turn/turn.rules.js';
+import type { TurnResult } from '../turn/decision/decision.rules.js';
 import { TurnReads } from '../turn/reads.service.js';
 import { ResponderService } from './responder.service.js';
 import type { TemplateMessage } from './template.rules.js';
@@ -35,9 +35,10 @@ const isWindowClosed = (error: unknown) =>
 
 /**
  * Tells the customer what a move they did not make means for them: a staff decision on a card, or a timer
- * (reminders, a nudge, an expired hold). A staff decision is always said. A timer is said unless the bot
- * is off or the conversation is paused or blocked; while staff control the conversation only studio texts
- * go out (C6), never a phrased one.
+ * (reminders, a nudge, an expired hold). A staff decision is said also when the bot is off or staff control the
+ * conversation; while it is paused the message waits for staff as a draft, and a blocked customer gets nothing. A
+ * timer is said unless the bot is off or the conversation is paused or blocked; while staff control the conversation
+ * only studio texts go out (C6), never a phrased one.
  */
 @Injectable()
 export class CustomerTeller {
@@ -76,7 +77,8 @@ export class CustomerTeller {
     if (!conversation) return false;
     const settings = await this.settings.get();
     const level = conversation.botLevelOverride ?? settings.botLevel;
-    if (by === 'timer' && (level === 'off' || conversation.control === 'paused' || conversation.control === 'blocked')) return false;
+    if (conversation.control === 'blocked') return false;
+    if (by === 'timer' && (level === 'off' || conversation.control === 'paused')) return false;
 
     const requestId = steps.find((s) => s.entity === 'booking_requests')?.id ?? null;
     // B-22: an artist who turned the request down is not listed for it again.
@@ -107,6 +109,11 @@ export class CustomerTeller {
     if (!reply.text) return false;
     // B-32: the wording was blocked and the fallback goes out: staff take the conversation and are told.
     if (reply.needsStaff && conversation.control === 'bot') await this.handToStaff(conversation);
+    // C11: nothing goes out while the conversation is paused; staff see what their decision would have said and may send it.
+    if (conversation.control === 'paused') {
+      await this.keepDraft(conversation, by, reply.text);
+      return true;
+    }
     // B-29: at the supervised level the bot's own wording waits for staff, a timer's or a card's like a turn's.
     if (level === 'supervised' && conversation.control === 'bot' && reply.phrased && !reply.needsStaff) {
       await this.keepDraft(conversation, by, reply.text);
@@ -139,7 +146,7 @@ export class CustomerTeller {
       await this.log.draft(tx, id, text);
     });
     await this.notifications
-      .create({ title: 'טיוטה של הבוט מחכה לאישור', message: `הודעה ל${conversation.customer.name || 'לקוח'} מחכה שתשלחו, תערכו או תמחקו.`, type: 'info', link: conversationLink(conversation.id) })
+      .create({ title: 'טיוטה של הבוט מחכה לאישור', message: `${conversation.control === 'paused' ? 'השיחה מושהית. ההודעה' : 'הודעה'} ל${conversation.customer.name || 'לקוח'} מחכה שתשלחו, תערכו או תמחקו.`, type: 'info', link: conversationLink(conversation.id) })
       .catch(() => null);
   }
 

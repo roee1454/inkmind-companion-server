@@ -1,5 +1,7 @@
 import { requestLines, requestSummary } from '../interpret/context.rules.js';
 import { slotWordsLabel } from '../slots/slot.rules.js';
+import { appointmentMachineState } from '../../../domain/appointments/machine/machine.rules.js';
+import type { AppointmentKind } from '../../../generated/prisma/enums.js';
 import { bookingRequestMachine } from '../../../domain/booking-requests/machine/machine.rules.js';
 import { type TemplateMessage, templateFor } from './template.rules.js';
 import { SlotService } from '../slots/slot.service.js';
@@ -17,25 +19,30 @@ import { parseWorkHours } from '../../../domain/staff/staff.rules.js';
 import { ModelProvider } from '../../../integrations/anthropic/model-provider.client.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { depositFor } from '../booking-engine.rules.js';
-import type { TurnResult } from '../turn/turn.rules.js';
-import { GUARD_FALLBACK, guardPhrasing, tidyPhrasing } from './guard.rules.js';
+import type { TurnResult } from '../turn/decision/decision.rules.js';
+import { claimsCancelled, GUARD_FALLBACK, type GuardVerdict, guardPhrasing, tidyPhrasing } from './guard.rules.js';
 import { PHRASER_PROMPT, TRANSLATOR_PROMPT } from '../prompts/prompts.loader.js';
 import type { Language } from '../turn/words.rules.js';
 import { lostInTranslation } from './translate.rules.js';
 import { studioBase, systemWithBase, todayLabel } from '../prompts/base.rules.js';
 import { buildPhraserInput, formatWorkHours, mergeWorkHours, phraserOutputSchema, type PhraserOutput, type PhraserTurn } from './phrasing.rules.js';
 import { LANGUAGE_HANDOFF, planReply, type ReplyInput } from './reply.rules.js';
+import { ALREADY_CANCELLED } from './facts/booked.rules.js';
+import { CustomerFacts } from './facts/customer-facts.service.js';
 import { mismatchQuestion, withAvailability } from './availability.rules.js';
-import { alreadyParkedFacts, PARKED_ACK, parkable, parkedOf, type ParkedAsk, resumeFacts } from './parked.rules.js';
+import { alreadyParkedFacts, asksTheMoveItself, PARKED_ACK, parkable, parkedOf, type ParkedAsk, resumeFacts } from './parked.rules.js';
 import { ParkedQuestionsService } from '../../../domain/conversations/parked-questions/parked-questions.service.js';
 
 const PHRASER_TIMEOUT_MS = 15_000;
 /** Intents whose `question` is the main thing of the message, answered by the decision itself, not as a side question. */
 const MAIN_QUESTION_INTENTS = new Set(['faq', 'question', 'status', 'haggle', 'medical', 'wants_human', 'about_bot', 'complaint']);
+/** Intents that ask for a change of an appointment: the question they come with is often the ask itself. */
+const MOVE_INTENTS = new Set(['cancel', 'reschedule', 'change_slot', 'cant_come']);
+/** Effects after which an appointment may be said to be cancelled. */
+const CANCEL_EFFECTS = new Set(['send_cancelled', 'send_studio_apology', 'send_hold_expired', 'reject_appointment']);
 /** Appointment effects that send the customer a studio text. */
 const APPOINTMENT_NOTICES = new Set(['send_studio_apology', 'send_booking_confirmed', 'send_hold_reminder', 'send_hold_expired', 'send_reminder']);
 const MISSING_LABEL = { description: 'תיאור', placement: 'מיקום בגוף', size: 'גודל משוער' } as const;
-const KIND_WORD = { consultation: 'פגישת ייעוץ', session: 'קעקוע', touch_up: 'תיקון' } as const;
 
 type ComposeTurn = Pick<TurnResult, 'decision' | 'steps' | 'slot' | 'question' | 'faqAnswer' | 'reading' | 'slotNote' | 'movedOnTo' | 'askedBefore' | 'probe'>;
 type ComposeOptions = { fixedOnly?: boolean; firstReply?: boolean; previous?: string | null; conversationId?: string; history?: readonly PhraserTurn[]; pickUp?: boolean; language?: Language };
@@ -80,6 +87,7 @@ export class ResponderService {
     private readonly waitlists: WaitlistService,
     private readonly policy: ProjectPolicyService,
     private readonly parkedQuestions: ParkedQuestionsService,
+    private readonly facts: CustomerFacts,
   ) {}
 
   /**
@@ -129,7 +137,7 @@ export class ResponderService {
     // A question asked mid-booking moves nothing, so its request is the conversation's open one (BC-087).
     const request = (await this.requestFacts(turn, settings)) ?? (park && pureAnswer ? await this.openRequestFacts(turn, opts.conversationId ?? null, settings) : null);
     const reading = turn.reading;
-    const asked = reading && !MAIN_QUESTION_INTENTS.has(reading.intent) ? reading.question : null;
+    const asked = reading?.question && !MAIN_QUESTION_INTENTS.has(reading.intent) && !(MOVE_INTENTS.has(reading.intent) && asksTheMoveItself(reading.question)) ? reading.question : null;
     // G6: "are you free Tuesday?" beside the main thing is a calendar question. When this turn checked the calendar its
     // slots answer it; otherwise the day is kept and offered once a slot is asked for. Never "I'll check" (a staff handoff).
     const calendarChecked = Boolean(turn.probe || turn.slot || turn.slotNote || turn.question?.kind === 'choose_slot' || turn.question?.kind === 'confirm_slot');
@@ -155,14 +163,16 @@ export class ResponderService {
       askedBefore: turn.askedBefore ?? null,
       ...(turn.movedOnTo !== undefined ? { movedOnTo: turn.movedOnTo } : {}),
       pickUp: opts.pickUp ?? false,
-      answerFacts: answering ? [...(calendarAsked && !calendarChecked ? [DAY_KEPT] : []), ...already, ...(await this.answerFacts(opts.conversationId ?? null, request, settings))] : [],
+      answerFacts: answering ? [...(calendarAsked && !calendarChecked ? [DAY_KEPT] : []), ...already, ...(await this.facts.forAnswer(opts.conversationId ?? null, request, settings))] : [],
       resumeFlow: park && pureAnswer ? resumeFacts(turn.question, request) : null,
-      inviteBooking: d.do === 'reply' && d.reply === 'answer' && !request && !turn.question && (await this.nothingOpen(opts.conversationId ?? null)),
+      inviteBooking: d.do === 'reply' && d.reply === 'answer' && !request && !turn.question && (await this.facts.nothingOpen(opts.conversationId ?? null)),
       project: await this.projectFacts(turn),
       resume: await this.resumeFacts(turn),
       review,
       waitlist,
       appointment,
+      about: await this.aboutAppointment(turn),
+      standing: d.do === 'request_event' && d.event === 'cancelled' ? await this.facts.standing(d.id) : [],
       studioHours: await this.studioHours(),
     }), turn.probe, { faqAnswer: turn.faqAnswer, missing: request?.missing ?? [] });
     // With staff in control only studio texts go out; nothing is phrased in the bot's own words.
@@ -181,10 +191,16 @@ export class ResponderService {
     const said = history.filter((h) => h.from === 'customer').map((h) => h.text);
     const prompt = buildPhraserInput(parts, { customerName, gender: reading?.gender ?? null, firstReply: opts.firstReply ?? false, history, booking });
     const base = studioBase(new Date(), opts.language ?? 'he');
+    // Only the machines cancel: a text that says so without them would leave the customer with an appointment they think is gone.
+    const cancelled = turn.steps.some((s) => s.effects.some((e) => CANCEL_EFFECTS.has(e))) || facts.some((f) => f.startsWith(ALREADY_CANCELLED));
+    const guard = (text: string): GuardVerdict => {
+      const claim = cancelled ? null : claimsCancelled(text);
+      return claim ? { ok: false, reason: 'cancelled', found: claim } : guardPhrasing(text, facts, said);
+    };
     const attempt = async (input: string) => {
       const out = await this.phrase(input, base);
       const text = out === null ? null : tidyPhrasing(out.message, opts.firstReply ?? false) || null;
-      return { out, text, verdict: text === null ? null : guardPhrasing(text, facts, said) };
+      return { out, text, verdict: text === null ? null : guard(text) };
     };
     let { out, text: phrased, verdict } = await attempt(prompt);
     // One more try before the fallback: the model is told what it may not say (a number or a price not in the facts).
@@ -202,7 +218,10 @@ export class ResponderService {
     const calendarAnswered = (calendarAsked && !calendarChecked) || (Boolean(turn.probe) && !reading?.otherQuestion);
     const promisedWords = answered && WILL_CHECK.test(phrased!);
     const customerAsked = [reading?.question, reading?.otherQuestion].flatMap((q) => (q?.trim() ? [q.trim()] : []));
-    const marks = calendarAnswered ? [] : parkedOf(out!.parked ?? [], { promisedWords, asked: customerAsked, park });
+    // What the engine did itself is no question for staff, however the model marked it; a health question always is.
+    const handled = !answering && (d.do === 'appointment_event' || d.do === 'request_event' || d.do === 'check_slot' || d.do === 'proof' || d.do === 'join_waitlist' || d.do === 'waitlist_event' || d.do === 'ask');
+    const marked = (out!.parked ?? []).filter((m) => !handled || m.topic === 'health');
+    const marks = calendarAnswered ? [] : parkedOf(marked, { promisedWords, asked: customerAsked, park });
     const medical = marks.some((m) => m.topic === 'health');
     const lead = parts.flatMap((p) => (p.kind === 'fixed' && p.first ? [p.text] : []));
     const after = parts.flatMap((p) => (p.kind === 'fixed' && !p.first ? [p.text] : []));
@@ -215,61 +234,6 @@ export class ResponderService {
     // The customer must hear that staff have the question: the fixed line when the phrasing forgot to say it.
     const ack = marks.length && !promisedWords ? [PARKED_ACK] : [];
     return { text: [...lead, ...ack, phrased, ...after].join('\n\n'), needsStaff: false, phrased: true, ...(marks.length ? { parked: parkable(marks) } : {}), ...withTemplate };
-  }
-
-  /** What a free answer may state: the customer's next appointment, how prices are given, an estimate already given. */
-  /** B-77: no open request and no appointment ahead: a customer who only asked something. */
-  private async nothingOpen(conversationId: string | null): Promise<boolean> {
-    if (!conversationId) return false;
-    const conversation = await this.prisma.conversation.findUnique({ where: { id: conversationId }, select: { customerId: true } });
-    if (!conversation) return false;
-    const [requests, appointments] = await Promise.all([
-      this.prisma.bookingRequest.count({ where: { customerId: conversation.customerId, state: { notIn: [...bookingRequestMachine.final] } } }),
-      this.prisma.appointment.count({ where: { customerId: conversation.customerId, status: { in: ['pending', 'confirmed'] }, startTime: { gte: new Date() } } }),
-    ]);
-    return requests === 0 && appointments === 0;
-  }
-
-  private async answerFacts(
-    conversationId: string | null,
-    request: ReplyInput['request'],
-    settings: Awaited<ReturnType<SettingsService['get']>>,
-  ): Promise<string[]> {
-    const facts = ['מחיר: המקעקע נותן הערכת מחיר אחרי שהוא רואה תיאור, מיקום על הגוף וגודל; מחיר סופי נקבע בסטודיו'];
-    // B-56: the studio's own policies, so a plain question is answered instead of "I'll check".
-    if (settings.studioName.trim()) facts.push(`שם הסטודיו: ${settings.studioName.trim()}`);
-    facts.push(`ביטול או הזזה של תור: אפשר עד ${settings.cancellationCutoffHours} שעות לפני; קרוב יותר מזה הסטודיו מטפל בזה`);
-    if (settings.healingPeriodDays) facts.push(`זמן החלמה משוער: ${settings.healingPeriodDays} ימים`);
-    if (settings.touchUpPolicy === 'free_within_days' && settings.touchUpFreeDays) facts.push(`טאצ'אפ: בחינם עד ${settings.touchUpFreeDays} ימים אחרי הקעקוע`);
-    if (settings.paymentInstructions?.trim()) facts.push(`איך משלמים מקדמה: ${settings.paymentInstructions.trim()}`);
-    for (const f of await this.prisma.faq.findMany({ orderBy: { createdAt: 'asc' }, select: { question: true, answer: true } }))
-      facts.push(`שאלה נפוצה: ${f.question} תשובת הסטודיו: ${f.answer}`);
-    if (request?.estimate) facts.push(...estimateLines(request.estimate));
-    const session = depositFor('session', settings, false);
-    if (session) facts.push(`מקדמה לתור קעקוע: ${session.amount} ₪`);
-    const consultation = depositFor('consultation', settings, false);
-    facts.push(consultation ? `מקדמה לפגישת ייעוץ: ${consultation.amount} ₪` : 'פגישת ייעוץ: בלי מקדמה');
-    // F4, "what did we agree": the open request as it stands.
-    if (request?.kind || request?.artistName || request?.proposedStart) {
-      const v = request.proposedStart ? slotVars(request.proposedStart) : null;
-      facts.push(
-        `הבקשה הפתוחה: ${request.kind ? KIND_WORD[request.kind] : 'עוד לא נבחר סוג'}${request.artistName ? ` אצל ${request.artistName}` : ''}${v ? `, מועד מוצע יום ${v.weekday} ${v.date} ב־${v.time}` : ''}`,
-      );
-    }
-    if (!conversationId) return facts;
-    const conversation = await this.prisma.conversation.findUnique({ where: { id: conversationId }, select: { customerId: true } });
-    const next = conversation
-      ? await this.prisma.appointment.findFirst({
-          where: { customerId: conversation.customerId, status: { in: ['pending', 'confirmed'] }, startTime: { gte: new Date() } },
-          orderBy: { startTime: 'asc' },
-          include: { staff: { select: { name: true } } },
-        })
-      : null;
-    if (next) {
-      const v = slotVars(next.startTime);
-      facts.push(`התור הקרוב של הלקוח: יום ${v.weekday} ${v.date} ב־${v.time}${next.staff ? ` אצל ${next.staff.name}` : ''}${next.status === 'pending' ? ' (שמור, עוד לא סופי)' : ''}`);
-    }
-    return facts;
   }
 
   private async phrase(prompt: string, base: string): Promise<PhraserOutput | null> {
@@ -326,8 +290,7 @@ export class ResponderService {
       kind: r.kind,
       artistName: r.staff?.name ?? null,
       proposedStart: r.proposedStart,
-      // A form may still be needed; the amount is what the customer is told either way.
-      deposit: r.kind ? (depositFor(r.kind, settings, false)?.amount ?? null) : null,
+      ...(await this.depositFacts(r, settings)),
       inspirationPictures: details.references.length,
       missing: (['description', 'placement', 'size'] as const).filter((k) => details[k] === undefined).map((k) => MISSING_LABEL[k]),
       artistHours: r.staff ? formatWorkHours(parseWorkHours(r.staff.workHours)) : null,
@@ -339,6 +302,23 @@ export class ResponderService {
     };
   }
 
+  /** What is still to pay for the request. A move takes the appointment's deposit along as it stands (A15). */
+  private async depositFacts(r: { kind: AppointmentKind | null; replacesAppointmentId: string | null }, settings: Awaited<ReturnType<SettingsService['get']>>): Promise<Pick<NonNullable<ReplyInput['request']>, 'deposit' | 'moves'>> {
+    // A form may still be needed; the amount is what the customer is told either way.
+    const amount = r.kind ? (depositFor(r.kind, settings, false)?.amount ?? null) : null;
+    const old = r.replacesAppointmentId ? await this.prisma.appointment.findUnique({ where: { id: r.replacesAppointmentId }, include: { deposit: { select: { state: true, amount: true } } } }) : null;
+    if (!old) return { deposit: amount, moves: null };
+    const depositSent = old.deposit?.state === 'verified' || old.deposit?.state === 'proof_received';
+    const owed = old.deposit?.state === 'required' || old.deposit?.state === 'awaiting_form' ? old.deposit.amount : amount;
+    return { deposit: depositSent ? null : owed, moves: { start: old.startTime, stands: appointmentMachineState(old) === 'confirmed', depositSent } };
+  }
+
+  /** The appointment a question or a change of this turn is about, in one line. */
+  private async aboutAppointment({ decision: d }: Pick<TurnResult, 'decision'>): Promise<string | null> {
+    const id = d.do === 'appointment_event' ? d.id : d.do === 'ask' && (d.kind === 'confirm_cancel' || d.kind === 'cancel_or_move') ? d.targetId : null;
+    return id ? this.facts.appointment(id) : null;
+  }
+
   /** The waitlist entry the turn is about: place in line (W1, W2) and the slot waited for or offered (W3). */
   private async waitlistFacts(turn: Pick<TurnResult, 'decision' | 'steps'>): Promise<ReplyInput['waitlist']> {
     const d = turn.decision;
@@ -348,7 +328,7 @@ export class ResponderService {
     if (!id) return null;
     const e = await this.prisma.waitlistEntry.findUnique({
       where: { id },
-      include: { offeredAppointment: { include: { staff: { select: { name: true } } } }, preferredStaff: { select: { name: true } } },
+      include: { offeredAppointment: { include: { staff: { select: { name: true } } } }, preferredStaff: { select: { name: true } }, currentAppointment: { select: { startTime: true } } },
     });
     if (!e) return null;
     const live = e.status === 'watching' || e.status === 'offered';
@@ -359,6 +339,7 @@ export class ResponderService {
       // B-70: an offer at another hour than the one asked for is not said as "exactly the slot you waited for".
       asked: start && e.wantedStart && start.getTime() !== e.wantedStart.getTime() ? e.wantedStart : null,
       artistName: e.offeredAppointment?.staff?.name ?? e.preferredStaff?.name ?? null,
+      keeps: e.currentAppointment?.startTime ?? null,
     };
   }
 
@@ -409,11 +390,16 @@ export class ResponderService {
       where: { id: appointmentId },
       include: { staff: { select: { name: true } }, customer: { select: { healthDeclarationDate: true } } },
     });
-    const [form, deposit, deadline] = await Promise.all([
-      this.prisma.healthForm.findFirst({ where: { appointmentId: a.id, state: 'sent' }, select: { token: true } }),
+    const created = step?.event === 'created';
+    const [open, deposit, deadline, origin] = await Promise.all([
+      this.prisma.healthForm.findFirst({ where: { appointmentId: a.id, state: { in: ['sent', 'staff_review'] } }, select: { token: true, state: true } }),
       this.prisma.deposit.findUnique({ where: { appointmentId: a.id }, select: { amount: true, state: true } }),
       step?.effects.includes('send_hold_reminder') ? this.timers.holdDeadline(a.id) : null,
+      created ? this.prisma.bookingRequest.findUnique({ where: { appointmentId: a.id }, select: { replacesAppointmentId: true } }) : null,
     ]);
+    const form = open?.state === 'sent' ? open : null;
+    const moved = Boolean(origin?.replacesAppointmentId);
+    const validity = settings.healthDeclarationValidityMonths;
     return {
       participant: a.participant,
       kind: a.kind,
@@ -425,9 +411,8 @@ export class ResponderService {
       hoursLeft: deadline ? Math.max(1, Math.round((deadline.getTime() - Date.now()) / 3_600_000)) : null,
       // H1: a new appointment that needs no form, because the last one is still valid: until when.
       formValidUntil:
-        step?.event === 'created' && !form && !a.participant && a.customer.healthDeclarationDate
-          ? addMonths(a.customer.healthDeclarationDate, settings.healthDeclarationValidityMonths)
-          : null,
+        created && !moved && !open && !a.participant && a.customer.healthDeclarationDate && validity >= 0 ? addMonths(a.customer.healthDeclarationDate, validity) : null,
+      checking: !moved || appointmentMachineState(a) !== 'held' ? null : open?.state === 'staff_review' ? 'form' : !open && deposit?.state === 'proof_received' ? 'payment' : null,
     };
   }
 }
@@ -448,8 +433,4 @@ function healthFormLink(formUrl: string | null, token: string): string | null {
   const url = new URL(formUrl);
   url.searchParams.set('token', token);
   return url.toString();
-}
-
-function estimateLines(e: { priceMin: number; priceMax: number; durationMinutes: number }): string[] {
-  return [`הערכת המחיר שנתן המקעקע: ${e.priceMin}-${e.priceMax} ₪`, `משך משוער: ${e.durationMinutes} דקות`];
 }

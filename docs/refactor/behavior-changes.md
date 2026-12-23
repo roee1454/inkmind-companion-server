@@ -57,6 +57,13 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-084 | After staff wrote to the customer, the bot reads what was settled meanwhile: a second model reading of that stretch (facts with quotes, kept only when the quotes are there), a yes answers staff and not the bot's stale question, a time staff offered and the customer accepted is taken without "just checking", a staff decision's message is worded knowing the conversation, staff get a notice of what the bot took | booking engine: `interpret/catch-up.*`, `interpret/reader.service.ts`, `prompts/catch-up.md`, `prompts/interpreter.md`, runner, turn, teller; one more model call after staff wrote | approved |
 | BC-086 | Studio setup steps in three stages: `GET /onboarding/setup` computes 12 steps (done, skipped, stage) on the server; skip and hide routes replace the checklist routes; stage 1 cannot be skipped and the card hides only once the bot is ready | `openapi.json` (routes, schemas), onboarding flow, two error codes | approved |
 | BC-090 | An AI app can be connected as staff: a token carries an access (`read` or `staff`) the member picks on the connect page, and with `staff` the MCP endpoint has a tool for what a staff member does in the app (price, consultation, approve a time, write to customers, book, projects); the connect page takes the ink look of the app | `access_tokens.access`, `oauth_codes.access` (default `read`), `POST /access-tokens`, `POST /oauth/authorize/approve`, `openapi.json`, MCP tools | approved |
+| BC-108 | The studio cancels while the customer has another request open: the apology is always sent and the open request goes on | `flows/booking-engine/staff`, `booking-requests` | approved |
+| BC-107 | The bot says an appointment was cancelled only when one was, and "cancel only hers" is about her appointment | booking engine, interpreter prompt | approved |
+| BC-106 | A move to a time already said is checked at once, with one yes, and a deposit already sent is not asked for again | booking engine | approved |
+| BC-105 | The waitlist keeps the date asked for, the artist named and the appointment being moved | `domain/waitlist`, booking engine | approved |
+| BC-104 | A companion's appointment shows no health data of the customer | appointment responses (values only) | approved |
+| BC-100 | A staff decision sends nothing to a blocked customer, and is kept as a draft while the conversation is paused | booking engine | approved |
+| BC-099 | A picture turned down before the health form is signed does not end the deposit | deposit machine | approved |
 | BC-098 | A deactivated staff member gets no push notifications | `PushService` | approved |
 | BC-091 | A round of live tests is a run with a hard budget (up to $5) and a stop; the bot answers simulated (`+999`) customers only while one is open | table `simulation_runs`, `/simulation/run`, MCP tools `start_simulation_run`, `stop_simulation_run`, `get_simulation_run`, error codes `simulation_run_open`, `simulation_run_required` | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
@@ -1494,4 +1501,71 @@ Requested by the owner (2026-12-23, project chat: "לקוחות מושחרים: 
 - **Live.** A changed customer sends their conversation's inbox row too (the name and the mark are on it).
 - **Not done.** No-show does not mark a customer by itself: the app offers it when staff mark one. A deleted customer takes the mark with them, so the same number writing again starts clean.
 - Tests: `domain/customers/blacklist/blacklist.rules.spec.ts`, `test/customer-blacklist.e2e-spec.ts`, `test/db-invariants.e2e-spec.ts`, `test/live-stream.e2e-spec.ts`, `test/mcp-staff.e2e-spec.ts` (parity).
+**Status:** approved; requested by the owner (2026-12-23).
+
+The live round of 2026-12-23 found eight severe faults. The owner got them as a list with an offer to fix them; the project's coordinator asked for the fix the same day. BC-099, BC-100 and BC-104 to BC-108 are those fixes, and merging them is the owner's approval.
+
+## BC-099: A picture turned down before the health form is signed does not end the deposit
+A picture sent before the form was signed moved the deposit to staff; "not a payment" left it `required`, and the payment details were never sent.
+- While the form is pending, a rejected or unrelated proof goes back to `awaiting_form`; signing the form then sends the payment details as usual.
+- With the form signed, "not a payment" sends the payment details, and a rejection does too when the customer never got them.
+- Tests: `machine.rules.spec.ts`, D8 and D11 in `test/acceptance-appointment.e2e-spec.ts`.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-100: Staff decisions send nothing to a blocked or paused customer
+A decision on a card wrote to the customer whatever the conversation's state.
+- Blocked: nothing is sent. Paused: the message is kept as a draft in the conversation and staff are notified. Timers stay silent, as before.
+- Tests: `test/booking-engine-cards.e2e-spec.ts`.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-104: A companion's appointment shows no health data of the customer
+The appointment of someone the customer booked for fell back to the customer's own declaration, medical notes and allergies.
+- An appointment with a `participant` shows only what was filed for it; the fields are null until then.
+- Tests: `test/acceptance-participants.e2e-spec.ts`.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-105: The waitlist keeps the date, the artist and the appointment
+Changes BC-042: an entry without an appointment matched the same weekday of any week.
+- Only a slot on the day the customer asked for is offered, and only entries for that day count in the place in line.
+- An artist named when joining is kept on the entry.
+- Joining while moving an appointment puts the entry on that appointment and closes the move, so taking the offer moves it and never leaves two. When the move already has a slot being confirmed, the entry follows the appointment it becomes.
+- An entry ends at the time it waits for when that is sooner than `waitlistExpiryDays`.
+- Tests: `waitlist.rules.spec.ts`, `timer.rules.spec.ts`, W10, W12 and W13.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-106: Moving an appointment to a time already said
+"אפשר להזיז לחמישי ב־14:00?" was asked about first, lost the time, and asked again for a deposit already paid.
+- The new time is checked in the same turn and its confirmation is the only yes asked. An hour alone is on the appointment's own day; with no new time the bot asks first, as before. With several appointments the time is kept until the customer says which.
+- The confirmation says that the appointment stands meanwhile. A deposit already sent moves and is not asked for; with one still in review the customer hears that the new time is kept and what is being checked.
+- A companion's appointment keeps its `participant` and signed form. A move or cancel asked as a question is not parked for staff.
+- Tests: `test/acceptance-existing-appointments.e2e-spec.ts`, `appointment.rules.spec.ts`, `turn.rules.spec.ts`.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-107: The bot says an appointment was cancelled only when one was
+"Cancel only Shiran's" opened a request for her or closed the open one, while the text said "ביטלתי את התור".
+- Cancelling or moving something of a named person is about their appointment, else their own open request; when neither is clear the bot asks which. Lists and questions name whose appointment it is.
+- A closed request is told with the appointments that stand. A phrased text that says an appointment was cancelled is refused by the guard unless one was, this turn or lately.
+- After the second live check (2026-12-23): a yes in a few words ("כן נכון", "כן, מתאים") is read without the model; an answer to a question about an appointment never opens a booking for the person it names; with no appointment of the person named the bot asks which one is meant, never the customer's own; the guard also knows "ביטלתי את הייעוץ".
+- Tests: `test/acceptance-existing-appointments.e2e-spec.ts`, `guard.rules.spec.ts`, `turn.rules.spec.ts`.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-108: The studio cancels while the customer has another request open
+The new request could not open beside the other, the turn failed and the customer was told nothing.
+- The apology is always sent, before the bot's own words. An open request about something else goes on unchanged, and staff are notified to offer another time.
+- An open request that was moving this very appointment goes on as a new booking, with times offered.
+- Tests: `test/acceptance-existing-appointments.e2e-spec.ts`.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-103: Analytics of inquiries: sources, how far they get, where they stop, artists and styles
+Requested by the owner (2026-12-23, project thread: an analytics screen for which channels bring the most inquiries, which sources convert best, how many inquiries become a quote and an actual appointment, where customers stop, which artists and styles get more inquiries).
+- **Routes.** `GET /analytics?period=30d|90d|365d` and `GET /analytics/source-links`, owners and admins only (`domain/views/analytics`). MCP tools `get_analytics` and `get_source_links`, offered to owners and admins. The reports parked by BC-022 stay parked; this is a new view on the new engine's tables.
+- **An inquiry** is a customer created in the period, followed to where they stand today. Test customers of the simulation (`+999`) are left out and counted in `simulatedExcluded`; `includeSimulated=true` counts them.
+- **How far.** `asked` (a booking request, or an appointment staff made), `quoted` (the artist's estimate, or a price on an appointment), `reserved` (a held slot), `booked` (an appointment that was confirmed, whatever happened later). Each is counted on its own: a consultation is booked with no estimate.
+- **Where they stop.** One place per inquiry with no confirmed appointment: before asking to book, choosing the kind or the artist, describing the tattoo, choosing a slot, left while waiting for the studio, a hold that ran out, cancelled before confirming. A dropped request stopped at the state its log says it was dropped from. Open requests that wait for the estimate or for staff's approval are `waiting_studio`; anything touched in the last 3 days, and a pending hold, is `in_progress`.
+- **Sources** are the customer's `source` (unchanged column); a placeholder is `unknown`, a value staff typed that is not a known one is `other`. `bestSource` is named only among known sources with at least 5 inquiries: with fewer, one customer would decide it.
+- **Artists** count the inquiries that reached an artist (the request's, else the appointment's; "any artist" is its own row). **Styles** count the inquiries that asked to book.
+- **New data, no schema change.** The interpreter also reads `style` (one of a fixed list, kept on the request's `details`) and `source` (how the customer says they found the studio, kept on the customer unless a source is already known). Neither is guessed: a subject alone is no style, and asking about the studio's Instagram is no source.
+- **Source from words, tightened.** The words of a message name a source only in a customer's first message (was: every message until one matched). "חבר" or "חברה" alone is no longer a recommendation, and "בסטודיו" or "שלט" alone is no longer a walk-in; as an answer to the health form's "how did you hear about us" they still are. A Meta ad or post referral is read as before.
+- **Tracked links.** `GET /analytics/source-links` gives a `wa.me` link per place the studio advertises, each opening with Hebrew words the source is read back from ("היי, הגעתי מהאינסטגרם"). The number is read from Meta; without it the texts are returned with no link.
+- Tests: `test/analytics.e2e-spec.ts`, `inquiry.rules.spec.ts`, `analytics.rules.spec.ts`, `attribution.rules.spec.ts`, `test/booking-engine-inbound.e2e-spec.ts`, `test/booking-engine-turn.e2e-spec.ts`.
 **Status:** approved; requested by the owner (2026-12-23).

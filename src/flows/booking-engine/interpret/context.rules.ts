@@ -1,7 +1,7 @@
 import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { type BookingRequestDetails, bookingEstimateSchema, bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { slotLabel } from '../turn/question.rules.js';
-import type { Focus } from '../turn/turn.rules.js';
+import type { Focus } from '../turn/decision/decision.rules.js';
 import { studioBase, todayLabel } from '../prompts/base.rules.js';
 import type { Language } from '../turn/words.rules.js';
 import { calendarLines } from './model-date.rules.js';
@@ -120,12 +120,14 @@ export interface AppointmentSummary {
   state: string;
   kind: string;
   artistName: string | null;
+  /** B-28: who it is for when it is not the customer. */
+  participant?: string | null;
 }
 
 export function appointmentLines(list: readonly AppointmentSummary[]): string[] {
   return list.map(
     (a) =>
-      `${slotLabel(a.start)}: ${KIND[a.kind as keyof typeof KIND] ?? a.kind}${a.artistName ? ` with ${a.artistName}` : ''}, ${a.state === 'held' ? 'held (not final yet)' : 'confirmed'}`,
+      `${slotLabel(a.start)}: ${KIND[a.kind as keyof typeof KIND] ?? a.kind}${a.artistName ? ` with ${a.artistName}` : ''}${a.participant ? `, for ${a.participant}` : ''}, ${a.state === 'held' ? 'held (not final yet)' : 'confirmed'}`,
   );
 }
 

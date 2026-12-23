@@ -70,6 +70,16 @@ class StreamClient {
     }
   }
 
+  /** The changes frame that carries this record; frames about anything else may come before it. */
+  async nextAbout(entity: string, id: string, from = 0): Promise<Frame> {
+    for (let at = from; ; ) {
+      const frame = await this.next('changes', at);
+      if (frame.changes!.some((x) => x.entity === entity && x.id === id))
+        return frame;
+      at = this.frames.indexOf(frame) + 1;
+    }
+  }
+
   async whenClosed(): Promise<{ code: number; reason: string }> {
     const deadline = Date.now() + 4000;
     while (!this.closed && Date.now() < deadline)
@@ -181,7 +191,7 @@ describe('Live stream over WebSocket (e2e, BC-067)', () => {
       .send({ reason: 'no_show' });
     expect(res.status).toBe(200);
     await flush();
-    const frame = await c.next('changes', from);
+    const frame = await c.nextAbout('customer', customer.id, from);
     expect(frame.changes).toContainEqual({
       entity: 'customer',
       id: customer.id,

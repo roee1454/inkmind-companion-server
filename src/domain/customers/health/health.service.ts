@@ -5,10 +5,8 @@ import {
 } from '../../../platform/common/phone/phone.js';
 import type { Customer, Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
+import { isPlaceholderSource } from '../intake/source.rules.js';
 import { customerFieldsFromForm, type HealthDeclarationFiling } from './health-declaration.rules.js';
-
-/** Sources that only say "we do not know yet": a survey answer may replace them. */
-const PLACEHOLDER_SOURCES = ['unknown', 'whatsapp', 'google_form'];
 
 /** The customer's side of a submitted health declaration. */
 @Injectable()
@@ -63,8 +61,7 @@ export class CustomerHealthService {
         },
       });
     }
-    const placeholderSource =
-      !existing.source || PLACEHOLDER_SOURCES.includes(existing.source);
+    const placeholderSource = isPlaceholderSource(existing.source);
     return this.prisma.customer.update({
       where: { id: existing.id },
       data: {

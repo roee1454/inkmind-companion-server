@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { TATTOO_STYLES } from '../../../domain/booking-requests/booking-requests.rules.js';
+import { SAID_SOURCES } from '../../../domain/customers/intake/source.rules.js';
 
 // What the interpreter may say about a customer's message (docs/bot-spec README: the model only
 // interprets free text; the engine decides). Nothing here moves a machine by itself.
@@ -93,6 +95,10 @@ export const interpretationSchema = z.object({
   withSelf: z.boolean(),
   /** From the customer's own first-person Hebrew, never from a name; the phraser addresses them by it. */
   gender: z.enum(['female', 'male']).nullable(),
+  /** BC-103: the style of the piece when the customer names or plainly describes one; never guessed from the subject. */
+  style: z.enum(TATTOO_STYLES).nullable(),
+  /** BC-103: how the customer says they found the studio ("ראיתי אתכם בטיקטוק", "חברה המליצה"), or null. */
+  source: z.enum(SAID_SOURCES).nullable(),
 });
 export type Interpretation = z.infer<typeof interpretationSchema>;
 
@@ -116,6 +122,8 @@ export const NOT_UNDERSTOOD: Interpretation = {
   participant: null,
   withSelf: false,
   gender: null,
+  style: null,
+  source: null,
 };
 
 /** One line of the conversation as the models read it. */
