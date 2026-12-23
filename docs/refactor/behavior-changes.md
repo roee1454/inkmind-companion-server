@@ -1418,7 +1418,7 @@ Requested by the owner (2026-12-22, project thread: "תן לו יכולות לה
 - **Connect page.** `oauth/page/` in the look of the app's sign-in screens: living ink, light and dark, still when less motion is asked for.
 **Status:** approved; requested by the owner (2026-12-22).
 
-## BC-091: The push for a customer's message names the studio in its title
+## BC-092: The push for a customer's message names the studio in its title
 Requested by the owner (2026-12-23, project thread: "כותרת: INKMIND, הודעה: שם לקוח: תוכן ההודעה עד כמה שאפשר").
 - The title is `INKMIND` (was `הודעה חדשה: <name>`); the body is `<name>: <message>` on one line, cut at 1000 characters so a long message still fits a push.
 - The notifications screen is unchanged. Other notifications keep their own title and body. iOS adds its own "from INKMIND" line under the title of a home-screen web app; a site cannot remove it.
