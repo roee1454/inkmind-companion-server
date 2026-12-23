@@ -256,7 +256,7 @@ describe('Notifications and devices (e2e)', () => {
       });
     });
 
-    it('pushes a WhatsApp message with the sender in the title and the conversation as the link', async () => {
+    it('pushes a WhatsApp message with the sender before the text and the conversation as the link', async () => {
       await registerWebDevice(owner, 'https://push.test/one');
       await service().createWhatsAppMessage({
         sender: 'נועה',
@@ -265,8 +265,8 @@ describe('Notifications and devices (e2e)', () => {
       });
       await settle();
       expect(t.webPush.sent[0]!.payload).toEqual({
-        title: 'הודעה חדשה: נועה',
-        body: 'שלום',
+        title: 'INKMIND',
+        body: '\u200Fנועה: שלום',
         url: '/conversations/c9',
       });
     });

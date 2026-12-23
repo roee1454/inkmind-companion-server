@@ -18,7 +18,11 @@ import type {
   NotificationSelectorDto,
   NotificationsQueryDto,
 } from './notifications.dto.js';
-import { conversationLink, whatsAppPushTitle } from './notifications.rules.js';
+import {
+  conversationLink,
+  WHATSAPP_PUSH_TITLE,
+  whatsAppPushBody,
+} from './notifications.rules.js';
 
 export interface NewNotification {
   title: string;
@@ -82,8 +86,8 @@ export class NotificationsService {
         link,
       },
       {
-        title: whatsAppPushTitle(input.sender),
-        body: input.preview,
+        title: WHATSAPP_PUSH_TITLE,
+        body: whatsAppPushBody(input.sender, input.preview),
         url: link,
       },
     );
