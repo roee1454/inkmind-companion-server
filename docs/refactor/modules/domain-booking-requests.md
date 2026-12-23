@@ -18,3 +18,4 @@ Placed at T7, above `appointments` (T6): an approved request creates a held appo
 
 - Stage 2 (BC-032): table, partial unique index (one open request per customer), the machine and its spec. Nothing writes rows yet; the machine runner of stage 3 does.
 - BC-106, BC-108: `startReplacement` and `startAfterStudioCancel` carry the `participant`; the latter opens nothing beside another open request of the same person. `keepSlotWords` keeps the new time of a move.
+- BC-130, BC-131: `followArtist` moves the open requests about an appointment, or of a project, from the previous artist to the new one and drops their quiet hold.

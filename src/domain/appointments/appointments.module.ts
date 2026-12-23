@@ -13,6 +13,7 @@ import { AppointmentAvailabilityService } from './availability/availability.serv
 import { AppointmentWriter } from './appointment-writer.service.js';
 import { AppointmentsController } from './appointments.controller.js';
 import { AppointmentsService } from './appointments.service.js';
+import { ArtistChangeService } from './artist-change/artist-change.service.js';
 import { CloseSessionController } from './close-session/close-session.controller.js';
 import { CloseSessionService } from './close-session/close-session.service.js';
 import { GoogleBusyService } from './availability/google-busy.service.js';
@@ -40,6 +41,7 @@ import { ProjectAppointmentsController } from './project-appointments.controller
     AppointmentAvailabilityService,
     AppointmentWriter,
     AppointmentsService,
+    ArtistChangeService,
     CloseSessionService,
     GoogleBusyService,
   ],
@@ -48,6 +50,7 @@ import { ProjectAppointmentsController } from './project-appointments.controller
     AppointmentAvailabilityService,
     AppointmentWriter,
     AppointmentsService,
+    ArtistChangeService,
     CloseSessionService,
   ],
 })

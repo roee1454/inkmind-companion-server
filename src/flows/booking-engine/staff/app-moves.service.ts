@@ -39,6 +39,7 @@ export class StaffAppMovesListener implements OnModuleInit {
   onModuleInit(): void {
     this.bus.on('appointment.changed', ({ appointmentId }) => this.onChanged(appointmentId));
     this.bus.on('appointment.slot-freed', (freed) => this.onFreed(freed));
+    this.bus.on('appointment.artist-changed', (moved) => this.onArtistChanged(moved));
     this.bus.on('conversation.control-moved', (moved) => this.onControl(moved));
   }
 
@@ -62,6 +63,11 @@ export class StaffAppMovesListener implements OnModuleInit {
       // The after-session timers (A23, A24) start from this step; their times come from the row, so a later edit sets the same ones.
       if (to === 'completed') steps.push({ entity: 'appointments', id: appointmentId, event: 'completed_in_app', from: 'confirmed', to: 'completed', effects: [] });
     });
+  }
+
+  /** BC-130: staff handed the appointment to another artist, so a customer's open request to move it offers that artist's times. */
+  async onArtistChanged(moved: AppEvents['appointment.artist-changed']): Promise<void> {
+    if (moved.to) await this.requests.followArtist({ appointmentId: moved.appointmentId }, moved.from, moved.to);
   }
 
   async onFreed(freed: AppEvents['appointment.slot-freed']): Promise<void> {

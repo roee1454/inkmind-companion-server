@@ -44,6 +44,12 @@ export interface AppEvents {
     from: string;
     to: string;
   };
+  /** Staff handed the appointment to another artist (or took it from one): whatever follows an appointment's artist hears it. */
+  'appointment.artist-changed': {
+    appointmentId: string;
+    from: string | null;
+    to: string | null;
+  };
   /** Carries the slot because the row may already describe another time (a cancel that also moved it). */
   'appointment.slot-freed': {
     appointmentId: string;
