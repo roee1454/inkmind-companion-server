@@ -32,6 +32,8 @@ export class WhatsAppApiError extends Error {
     readonly code: number | null,
     readonly title: string | null,
     readonly httpStatus: number,
+    /** Meta's own explanation for a person (`error_user_msg`), where it gives one: a refused template has it. */
+    readonly userMessage: string | null = null,
   ) {
     super(message);
     this.name = 'WhatsAppApiError';
@@ -49,10 +51,11 @@ interface GraphErrorEnvelope {
     type?: string;
     code?: number;
     error_subcode?: number;
+    error_user_msg?: string;
   };
 }
 
-async function throwGraphError(res: Response): Promise<never> {
+export async function throwGraphError(res: Response): Promise<never> {
   let body: GraphErrorEnvelope = {};
   try {
     body = (await res.json()) as GraphErrorEnvelope;
@@ -65,6 +68,7 @@ async function throwGraphError(res: Response): Promise<never> {
     err?.code ?? null,
     err?.type ?? null,
     res.status,
+    err?.error_user_msg ?? null,
   );
 }
 

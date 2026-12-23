@@ -1,6 +1,6 @@
 # WhatsApp message templates
 
-Outside WhatsApp's 24-hour window only a template that Meta approved reaches the customer. The new bot engine sends its timer messages that way (BC-039). The parameters each template takes are listed in `src/flows/booking-engine/reply/template.rules.ts` (`ENGINE_TEMPLATES`). What each template is called, when it goes out, its step of the customer's journey and its parameter labels are written once, in `TEMPLATE_CATALOG` (`src/flows/staff-actions/templates/templates.rules.ts`). `GET /v1/whatsapp/templates` returns it with what Meta approved, and both the chat's template picker and the bot settings in the app read that one answer. A new template goes into `ENGINE_TEMPLATES`, the catalog and this file together; a test fails when one is missing from the catalog.
+Outside WhatsApp's 24-hour window only a template that Meta approved reaches the customer. The new bot engine sends its timer messages that way (BC-039). The parameters each template takes are listed in `src/flows/booking-engine/reply/template.rules.ts` (`ENGINE_TEMPLATES`). What each template is called, when it goes out, its step of the customer's journey and its parameter labels are written once, in `TEMPLATE_CATALOG` (`src/domain/whatsapp/templates/catalog.rules.ts`), with the variables each one is sent with. `GET /v1/whatsapp/templates` returns it with what Meta approved, and both the chat's template picker and the bot settings in the app read that one answer. A new template goes into `ENGINE_TEMPLATES`, the catalog and this file together; a test fails when one is missing from the catalog.
 
 `whatsapp-templates.json` holds every template the server sends, in the body format of the Graph API: `POST https://graph.facebook.com/v25.0/{WABA_ID}/message_templates`, one call per entry, with the account's system-user token. Each account (dev, production) needs its own submission, and approval takes from minutes to a day or two. The token and the WABA id are in the Dokploy environment of each project (`WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_BUSINESS_ACCOUNT_ID`); never write them here.
 
@@ -31,3 +31,14 @@ Before submitting this file to production, keep production's existing approved t
 **Style.** Every template opens with "היי {{1}} ✨" ("Hi {{1}} ✨") and ends with 🖤. 📍 is used only on the address line ("שוהם מרקט, קומה מינוס אחת") of the two appointment reminders. No other emoji.
 
 Change a text here first, then submit it again: Meta does not allow editing an approved template's text in place in every case, and production must get the same text.
+
+## Wordings sent from the app (BC-101)
+
+An owner or an admin can write a new wording of any template in the app (Settings, customer bot, messages and templates, the template's page) and send it to Meta from there. The server sends it as a template of its own named `<template>_w<8 hex>`, always UTILITY, in the account of that deployment, and uses it in place of the original once Meta approves it. The texts in `whatsapp-templates.json` stay the originals: a wording lives in that deployment's database (`template_wordings`) and on its WhatsApp account only.
+
+- A wording approved on dev is not on production. It has to be written again in production's app, which sends it to production's account.
+- The same rules hold as for the originals: a service message about the customer's own booking, the style above, no offers and no invitation to book. Meta approves what it reads as marketing under MARKETING instead of refusing it (since April 2025); the server never sends such a wording and tells staff to reword it.
+- Deleting a wording in the app deletes its template on Meta. Deleting a `_w` template on Meta by hand is also safe: the server notices on the next look and goes back to the original.
+- Never delete an original on Meta while a wording replaces it: the original is what goes out when the wording is paused, removed, or missing a value.
+- The account needs `WHATSAPP_BUSINESS_ACCOUNT_ID` and a token with `whatsapp_business_management`, and the Meta app must subscribe to `message_template_status_update` and `template_category_update` (without the webhooks the answer is still read, when the page is opened and every 15 minutes while a wording waits).
+

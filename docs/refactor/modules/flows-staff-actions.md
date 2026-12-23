@@ -59,7 +59,7 @@ Files are grouped by concept; the root keeps only the module. `customer-messages
 ```
 staff-actions/        staff-actions.module
   conversation/       actions.controller, actions.dto, actions.service, draft.controller, draft.dto, draft.service, media-category.service
-  templates/          template-actions.service, templates.rules
+  templates/          template-actions.service, templates.rules, templates.tools
   voice-notes/        voice-notes.controller, voice-notes.dto, voice-notes.service (`StaffVoiceNotes`)
 ```
 
@@ -71,3 +71,4 @@ staff-actions/        staff-actions.module
 
 - BC-070: `POST /conversations/{id}/voice-notes` (`voice-notes/`): a staff recording becomes a WhatsApp voice note (Ogg Opus, `voice: true`), takes the conversation over, repeats safely with `clientId`.
 - BC-090: the MCP tools of this flow, for an assistant connected as staff: `conversation/actions.tools.ts`, `templates/templates.tools.ts`, `parked-questions/parked-questions.tools.ts` (the simulated ones moved to `parked-questions/simulation.tools.ts`). They join the endpoint through `McpToolRegistry`, because flows do not import each other.
+- BC-101: the template catalog moved to `domain/whatsapp/templates/catalog.rules.ts`. `templates.rules` keeps what the chat's list needs (`sendableTemplates`: a wording in use is listed in place of its original), and `templates.tools` has the four wording tools.

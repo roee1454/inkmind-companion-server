@@ -2,7 +2,7 @@
 
 > Sending to a customer: credentials config, the sending gateway, the error log, the admin diagnostics, and the Hebrew templates more than one flow uses.
 
-**Owns:** `WhatsappErrorLog`  
+**Owns:** `WhatsappErrorLog`, `TemplateWording`  
 **Built from:** `modules/whatsapp` (without `webhook/`) + `conversation-actions/customer-messenger.ts` + `ai/engine/deterministic-templates.ts`
 
 ## Today
@@ -38,3 +38,4 @@ None.
 - Moved: `whatsapp.module.ts` (was `whatsapp-core.module.ts`, class `WhatsAppModule`), `whatsapp.gateway.service.ts`, `customer-messenger.service.ts` (now provided here, no longer by staff actions), `customer-text.rules.ts` (was `deterministic-templates.ts`, with its spec). The diagnostics controller moved with the module; the webhook module no longer lists it.
 - The webhook folder and `whatsapp-webhook.module.ts` stay in `modules/whatsapp` until `flows/whatsapp-webhook` is moved.
 - The templates were not split: the whole `deterministic-templates` file moved. Only `STUDIO_LOCATION_TEXT` is shared (by staff actions); `DETERMINISTIC_TEMPLATES` is used only by the bot tools, so it moves to `flows/bot` when the bot does.
+- BC-101 added `templates/`: `catalog.rules` (the one description of every template, moved down from `flows/staff-actions` because the wordings need it too), `wording.rules` (what Meta accepts, how `{name}` becomes `{{1}}`, what a report from Meta does to a wording), `wordings.service` and `wordings.controller` (the routes of the app's template page, and `resolve`, which every template send asks) and `review.service` (Meta's answers, from the webhook, the page and the lifecycle tick). The module now imports `NotificationsModule` (T1), to tell staff what Meta decided. Meta's template management calls are `integrations/whatsapp/template-management.client.ts`.

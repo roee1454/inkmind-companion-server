@@ -49,6 +49,13 @@ An appointment to correct or refresh a tattoo that was already done.
 A pending appointment the bot created while the customer is still deciding, before price, deposit or confirmation. A pending appointment created by staff is not a hold.
 _Avoid_: Reservation
 
+**Template**:
+A WhatsApp message Meta approved in advance, the only message that reaches a customer after the 24-hour window. The studio's templates are listed once, in the template catalog.
+
+**Wording**:
+The studio's own text for one template in one language, written in the app and sent to Meta for approval. The wording in use is the one customers get; without one they get the original.
+_Avoid_: Version, variant, custom template
+
 **Simulation run**:
 One round of live tests with simulated customers, with its own budget. The bot answers simulated customers only while a run is open.
 _Avoid_: Test session

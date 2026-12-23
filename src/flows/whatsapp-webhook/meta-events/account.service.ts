@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { WhatsAppInboundEvent } from '../../../integrations/whatsapp/whatsapp.types.js';
 import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
+import { WordingReview } from '../../../domain/whatsapp/templates/review.service.js';
 import { WhatsAppErrorLog } from '../../../domain/whatsapp/whatsapp-error-log.service.js';
 import { accountNotice, isAccountField } from './meta-events.rules.js';
 
@@ -18,6 +19,7 @@ export class AccountChangeService {
   constructor(
     private readonly notifications: NotificationsService,
     private readonly errors: WhatsAppErrorLog,
+    private readonly wordings: WordingReview,
   ) {}
 
   async report(event: AccountEvent): Promise<void> {
@@ -26,6 +28,8 @@ export class AccountChangeService {
       .map(([k, v]) => `${k}=${v}`)
       .join(', ');
     await this.errors.log('webhook_processing', `${event.field}${event.event ? ` ${event.event}` : ''}: ${details}`);
+    // A wording staff sent from the app has its own answer: what Meta decided, and what customers get now (BC-101).
+    if (await this.wordings.fromWebhook(event)) return;
     const notice = accountNotice(event);
     if (!notice) return;
     await this.notifications
