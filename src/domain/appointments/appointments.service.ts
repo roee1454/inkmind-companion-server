@@ -297,6 +297,7 @@ export class AppointmentsService {
       message: `נקבע תור עבור ${customer.name || dto.leadName || 'לקוח'} לתאריך ${formatStudioDate(startTime, timezone)} בשעה ${formatStudioTime(startTime, timezone)}`,
       type: 'success',
       link: '/calendar',
+      about: { customerId: created.customerId, staffIds: [created.staffId] },
     });
     this.changed(created.id, created.customerId);
     return this.get(created.id);
@@ -363,6 +364,11 @@ export class AppointmentsService {
           }),
       type: dto.status === 'cancelled' ? 'warning' : 'info',
       link: '/calendar',
+      // Moved between artists: the one who gave it up hears of it too.
+      about: {
+        customerId: after.customerId,
+        staffIds: [before.staffId, after.staffId],
+      },
     });
     this.changed(id, after.customerId);
     return this.get(id);

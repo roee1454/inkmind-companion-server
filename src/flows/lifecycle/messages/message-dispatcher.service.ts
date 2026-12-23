@@ -102,6 +102,7 @@ export class LifecycleMessageDispatcher {
         `WhatsApp 24h window closed for ${customer.phone} and no template configured for ${triggerName}.`,
       );
       await this.notify(
+        customer.id,
         'שליחת תזכורת נחסמה',
         `חלון 24 שעות סגור עבור ${who} ואין תבנית מוגדרת עבור ${triggerName}.`,
       );
@@ -128,6 +129,7 @@ export class LifecycleMessageDispatcher {
         `Lifecycle template send failed for ${customer.phone} (${templateName}): ${error instanceof Error ? error.message : String(error)}`,
       );
       await this.notify(
+        customer.id,
         'שליחת תזכורת בוואטסאפ נכשלה',
         `לא ניתן לשלוח תזכורת אוטומטית ללקוח ${who} (חלון 24 שעות נסגר ותבנית נכשלה).`,
       );
@@ -135,9 +137,15 @@ export class LifecycleMessageDispatcher {
     }
   }
 
-  private notify(title: string, message: string) {
+  private notify(customerId: string, title: string, message: string) {
     return this.notifications
-      .create({ title, message, type: 'warning', link: '/conversations' })
+      .create({
+        title,
+        message,
+        type: 'warning',
+        link: '/conversations',
+        about: { customerId },
+      })
       .catch(() => null);
   }
 
