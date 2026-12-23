@@ -25,6 +25,7 @@ import { EngineTurnTrigger } from './inbound/engine-trigger.service.js';
 import { EngineTurnRunner } from './inbound/runner.service.js';
 import { InterpreterService } from './interpret/interpreter.service.js';
 import { CustomerTeller } from './reply/teller.service.js';
+import { CustomerFacts } from './reply/facts/customer-facts.service.js';
 import { ResponderService } from './reply/responder.service.js';
 import { SlotService } from './slots/slot.service.js';
 import { BotCardsController } from './staff/cards.controller.js';
@@ -68,7 +69,7 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
     WaitlistModule,
     WhatsAppModule,
   ],
-  providers: [HealthFormListener, SlotTakenListener, StaffAppMovesListener, BookingEngineService, InterpreterService, CatchUpService, TurnReader, DateCheckService, SlotService, TurnService, TurnReads, SlotPick, AvailabilityProbe, TurnFiles, ParticipantRequests, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, EngineTurnRunner, EngineTurnTrigger, EngineTranscriber, EngineEscalations, StaffHoldAck, BotCardsService, CardFiles, DecisionCardTools, SlotTools, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker, StaffSimulation, StaffSimulationTools, SimulationTokenGuard],
+  providers: [HealthFormListener, SlotTakenListener, StaffAppMovesListener, BookingEngineService, InterpreterService, CatchUpService, TurnReader, DateCheckService, SlotService, TurnService, TurnReads, SlotPick, AvailabilityProbe, TurnFiles, ParticipantRequests, CustomerFacts, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, EngineTurnRunner, EngineTurnTrigger, EngineTranscriber, EngineEscalations, StaffHoldAck, BotCardsService, CardFiles, DecisionCardTools, SlotTools, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker, StaffSimulation, StaffSimulationTools, SimulationTokenGuard],
   exports: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, EngineTurnRunner],
 })
 export class BookingEngineModule {}

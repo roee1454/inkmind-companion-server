@@ -31,6 +31,8 @@ export const botQuestionSchema = z.object({
   purpose: z.enum(['cancel', 'reschedule']).optional(),
   /** For a `choose_slot` list after a taken slot: the slot the customer asked for, for the waitlist (R35, R36). */
   wanted: z.iso.datetime().optional(),
+  /** For a question about moving an appointment: the new time the customer already said, checked once they answer. */
+  slotText: z.string().optional(),
   askedAt: z.iso.datetime(),
 });
 

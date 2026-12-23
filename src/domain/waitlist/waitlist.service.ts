@@ -91,11 +91,12 @@ export class WaitlistService {
 
   /**
    * C2 of the live test: an entry joined on one slot while the customer was confirming another (R35)
-   * follows the appointment that slot became, so a freed wanted slot moves it instead of opening a request.
+   * follows the appointment that slot became, so a freed wanted slot moves it instead of opening a request. So does
+   * an entry on the appointment this one `replaces`.
    */
-  async attachCurrent(tx: Tx, customerId: string, appointmentId: string): Promise<void> {
+  async attachCurrent(tx: Tx, customerId: string, appointmentId: string, replaces: string | null): Promise<void> {
     await tx.waitlistEntry.updateMany({
-      where: { customerId, status: 'watching', currentAppointmentId: null, window: { equals: Prisma.DbNull } },
+      where: { customerId, status: 'watching', OR: [{ currentAppointmentId: null, window: { equals: Prisma.DbNull } }, ...(replaces ? [{ currentAppointmentId: replaces }] : [])] },
       data: { currentAppointmentId: appointmentId },
     });
   }

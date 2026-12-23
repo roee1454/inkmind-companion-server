@@ -129,7 +129,7 @@ function allowed(t: Token, v: Values): boolean {
   }
 }
 
-export type GuardVerdict = { ok: true } | { ok: false; reason: 'number' | 'money'; found: string };
+export type GuardVerdict = { ok: true } | { ok: false; reason: 'number' | 'money' | 'cancelled'; found: string };
 
 /**
  * `facts` are what the studio gave (the goals' facts, the fixed texts, FAQ answers, the bot's earlier messages);
@@ -141,6 +141,20 @@ export function guardPhrasing(text: string, facts: readonly string[], said: read
   const money = text.match(MONEY_WORDS);
   if (money && !MONEY_WORDS.test(facts.join('\n'))) return { ok: false, reason: 'money', found: money[0] };
   return { ok: true };
+}
+
+const CANCELLED_CLAIMS = [
+  /(?<!\p{L})(?:ביטלתי|בוטל(?:ה|ו)?)(?!\p{L})[^.!?\n]{0,20}(?<!\p{L})(?:ה|ל|ב)?(?:תור(?:ים)?|פגיש(?:ה|ת)|סשן)(?!\p{L})/u,
+  /(?<!\p{L})(?:ה|ש?ה)?(?:תור(?:ים)?|פגיש(?:ה|ת)|סשן)(?!\p{L})[^.!?\n]{0,40}(?<!\p{L})(?:בוטל(?:ה|ו)?|מבוטל(?:ת|ים)?)(?!\p{L})/u,
+];
+
+/** Words that tell the customer an appointment was cancelled, or null. "לא ביטלתי" and "אם התור יבוטל" are not such a claim. */
+export function claimsCancelled(text: string): string | null {
+  for (const re of CANCELLED_CLAIMS) {
+    const m = re.exec(text);
+    if (m && !/(?<!\p{L})(?:לא|אם|עוד לא)(?!\p{L})/u.test(`${text.slice(Math.max(0, m.index - 6), m.index)}${m[0]}`)) return m[0];
+  }
+  return null;
 }
 
 /** What goes out instead of a blocked text; the conversation is marked for staff (X7). */

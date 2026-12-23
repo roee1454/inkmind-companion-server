@@ -7,7 +7,7 @@ import {
 import type { BookingRequestMachineFacts } from '../../../domain/booking-requests/machine/machine.rules.js';
 import { slotVars } from '../reply/text.rules.js';
 import { partHours, readSlotWords } from '../slots/slot.rules.js';
-import type { RequestData } from './turn.rules.js';
+import type { RequestData } from './decision/decision.rules.js';
 import { DEFAULT_SLOT_MINUTES } from '../booking-engine.rules.js';
 
 /** Over this many centimetres a piece goes to a consultation (docs/bot-spec/01, state 3). */

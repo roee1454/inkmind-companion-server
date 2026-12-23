@@ -78,3 +78,4 @@ appointments/      module, service, controller, dto, mapper, rules, writer.servi
 ```
 
 - BC-056: `price-quote.rules` is gone with the staff quote route; `ActiveAppointmentService` keeps the reads (`forStaff`, `activeAppointments`, the deposit marks) and lost `pastCustomerInfo` and `cancel`. Appointments no longer move `Conversation.state` (no advance or reconcile calls). `attachMedia` files a receipt or a reference image only.
+- BC-104: the mapper falls back to the customer's health fields only for the customer's own appointment.

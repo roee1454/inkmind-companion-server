@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guardPhrasing, hebrewOnly, keepStudioEmoji, tidyPhrasing } from './guard.rules.js';
+import { claimsCancelled, guardPhrasing, hebrewOnly, keepStudioEmoji, tidyPhrasing } from './guard.rules.js';
 
 describe('guardPhrasing (X7)', () => {
   it('lets through numbers that are in the facts', () => {
@@ -85,5 +85,16 @@ describe('hebrewOnly inside a line (live test S1-1)', () => {
     expect(hebrewOnly('מתי נוח לך? Two sentences, no greeting. Good.הסטודיו פתוח')).toBe('מתי נוח לך? הסטודיו פתוח');
     expect(hebrewOnly('העבודות של רואי: https://example.com/roee')).toBe('העבודות של רואי: https://example.com/roee');
     expect(hebrewOnly('אפשר ב OK?')).toBe('אפשר ב OK?');
+  });
+});
+
+describe('claimsCancelled (BC-107)', () => {
+  it('finds a text that says an appointment was cancelled', () => {
+    for (const text of ['ביטלתי את התור של שירן.', 'סגור, התור שלה בוטל.', 'ביטלתי לך את הפגישה', 'שני התורים בוטלו', 'הפגישה שלך ביום שלישי מבוטלת'])
+      expect(claimsCancelled(text), text).not.toBeNull();
+  });
+  it('leaves a request closed, a question, a no and a condition alone', () => {
+    for (const text of ['סגרתי את הבקשה, אפשר לחזור מתי שרוצים', 'לבטל את התור ביום שלישי?', 'לא ביטלתי את התור', 'התור לא בוטל, הוא נשאר', 'אם התור בוטל המקדמה אצל הסטודיו', 'ביטלתי את הבקשה'])
+      expect(claimsCancelled(text), text).toBeNull();
   });
 });

@@ -122,3 +122,12 @@ describe('timerJobId', () => {
     expect(id).toBe('booking_requests-abc-hold_expired-3-1797271200000');
   });
 });
+
+describe('the end of a waitlist entry (W10, BC-105)', () => {
+  const expiry = (extra: Partial<TimerContext>) => timersFor(step('waitlist', '', 'waiting', 'created'), { ...ctx, waitlistCreatedAt: now, ...extra }).map((x) => [x.event, (x.at.getTime() - now.getTime()) / H]);
+  it('is the expiry days, or the wanted time when that is sooner', () => {
+    expect(expiry({ waitlistWantedStart: new Date(now.getTime() + 100 * H) })).toEqual([['expiry_due', 100]]);
+    expect(expiry({ waitlistWantedStart: new Date(now.getTime() + 2000 * H) })).toEqual([['expiry_due', 720]]);
+    expect(expiry({ waitlistWantedStart: new Date(now.getTime() + 2000 * H), waitlistHasAppointment: true })).toEqual([['expiry_due', 2000]]);
+  });
+});

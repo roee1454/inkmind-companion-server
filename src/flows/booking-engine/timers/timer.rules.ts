@@ -153,10 +153,10 @@ export function timersFor(step: StepForTimers, ctx: TimerContext): TimerSpec[] {
       if (entered && step.to === 'offered') out.push(t('offer_timer_due', addBotMinutes(now, s.waitlistOfferMinutes, schedule)));
       // Set on joining, and again on each return to waiting: a timer set in another state would be stale.
       if (step.to === 'waiting' && (step.event === 'created' || step.from === 'offered')) {
-        const ends = ctx.waitlistHasAppointment
-          ? (ctx.waitlistWantedStart ?? null)
-          : new Date((ctx.waitlistCreatedAt ?? now).getTime() + s.waitlistExpiryDays * 24 * H);
-        if (ends) out.push(t('expiry_due', ends));
+        // Nobody waits past the time they asked for.
+        const expiry = ctx.waitlistHasAppointment ? null : (ctx.waitlistCreatedAt ?? now).getTime() + s.waitlistExpiryDays * 24 * H;
+        const ends = [expiry, ctx.waitlistWantedStart?.getTime() ?? null].filter((at) => at !== null);
+        if (ends.length) out.push(t('expiry_due', new Date(Math.min(...ends))));
       }
       break;
     case 'conversations':

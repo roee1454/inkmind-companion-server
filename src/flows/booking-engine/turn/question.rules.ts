@@ -1,7 +1,8 @@
 import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import type { EngineStep } from '../booking-engine.rules.js';
-import { dayMonth } from '../reply/text.rules.js';
-import { ANY_ARTIST, type TurnDecision } from './turn.rules.js';
+import { dayMonth, yourWords } from '../reply/text.rules.js';
+import type { TurnDecision } from './decision/decision.rules.js';
+import { ANY_ARTIST } from './turn.rules.js';
 
 const HEBREW_DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 
@@ -10,6 +11,11 @@ export function slotLabel(start: Date): string {
   const hh = String(start.getHours()).padStart(2, '0');
   const mm = String(start.getMinutes()).padStart(2, '0');
   return `יום ${HEBREW_DAYS[start.getDay()]} ${dayMonth(start)} ב־${hh}:${mm}`;
+}
+
+/** An appointment as the customer knows it: its time, and whose it is when it is not theirs (B-28). */
+export function appointmentLabel(a: { start: Date; participant?: string | null }): string {
+  return `${slotLabel(a.start)}${a.participant ? ` בשביל ${yourWords(a.participant)}` : ''}`;
 }
 
 /** The open question of each kind, as a fact for the phraser when the bot asks it again. */
@@ -38,7 +44,7 @@ export interface QuestionContext {
   /** Slots the code offered this turn (alternatives, or the free starts of a day the customer named). */
   offeredSlots: Date[];
   /** For a `choose_target` list: the customer's live appointments, labelled. */
-  targets: { id: string; start: Date }[];
+  targets: { id: string; start: Date; participant?: string | null }[];
   askedAt: string;
   /** The question open before this turn: a reply that moved nothing leaves it open. */
   previous: BotQuestion | null;
@@ -58,6 +64,7 @@ export function questionAfter(decision: TurnDecision, steps: readonly EngineStep
     ...ctx.artists.map((a) => ({ label: a.portfolioUrl ? `${a.name}: ${a.portfolioUrl}` : a.name, value: a.id })),
     ...(ctx.artists.length > 1 ? [{ label: 'לא משנה לי', value: ANY_ARTIST }] : []),
   ];
+  const later = decision.do === 'ask' && decision.slotText ? { slotText: decision.slotText } : {};
   const slots = ctx.offeredSlots.map((s) => ({ label: slotLabel(s), value: s.toISOString() }));
 
   if (decision.do === 'ask') {
@@ -71,12 +78,14 @@ export function questionAfter(decision: TurnDecision, steps: readonly EngineStep
           ...base,
           kind: 'choose_target',
           target: null,
-          options: ctx.targets.map((t) => ({ label: slotLabel(t.start), value: `appointment:${t.id}` })),
+          options: ctx.targets.map((t) => ({ label: appointmentLabel(t), value: `appointment:${t.id}` })),
           ...(decision.purpose ? { purpose: decision.purpose } : {}),
+          ...later,
         };
       case 'cancel_or_move':
         return {
           ...base,
+          ...later,
           kind: 'cancel_or_move',
           target: decision.targetId ? { entity: 'appointment', id: decision.targetId } : null,
           options: [
@@ -105,10 +114,14 @@ export function questionAfter(decision: TurnDecision, steps: readonly EngineStep
   if (decision.do === 'join_waitlist' && ctx.previous?.kind === 'confirm_slot') return ctx.previous;
   // B-28: someone else to book for waits their turn; the open question still stands.
   if (decision.do === 'add_participant') return ctx.previous;
+  // Another person's request closed: the one being talked about goes on.
+  if (decision.do === 'request_event' && decision.event === 'cancelled' && ctx.requestId !== decision.id) return ctx.previous;
   // An answer, "ask again" or "no such artist" moves nothing: the customer still owes the same answer (R9, R24, R38).
   if (decision.do === 'reply' && steps.length === 0) return ctx.previous;
   // A reminder or nudge leaves every entity where it was: the open question still stands.
   if (decision.do === 'external' && steps.every((s) => s.from === s.to)) return ctx.previous;
+  // So does a cancelled appointment while a request for something else is open (A20).
+  if (decision.do === 'external' && ctx.previous?.target?.entity === 'booking_request' && !steps.some((s) => s.entity === 'booking_requests')) return ctx.previous;
 
   const offer = steps.find((s) => s.entity === 'waitlist' && s.effects.includes('send_offer'));
   if (offer) return { ...base, kind: 'waitlist_offer', target: { entity: 'waitlist_entry', id: offer.id }, options: [] };
@@ -120,7 +133,7 @@ export function questionAfter(decision: TurnDecision, steps: readonly EngineStep
   if (effects.has('list_artists') && !artistTaken) return { ...base, kind: 'choose_artist', target: onRequest, options: artists };
   if (slots.length)
     return { ...base, kind: 'choose_slot', target: onRequest, options: slots, ...(ctx.wanted ? { wanted: ctx.wanted.toISOString() } : {}) };
-  const started = steps.find((s) => s.entity === 'booking_requests' && s.event === 'created');
+  const started = steps.find((s) => s.entity === 'booking_requests' && s.event === 'created' && s.to === 'choosing_kind');
   const kindChosen = steps.some((s) => s.entity === 'booking_requests' && s.event === 'kind_chosen');
   if (started && !kindChosen) return { ...base, kind: 'choose_kind', target: onRequest, options: KIND_OPTIONS };
   return null;
