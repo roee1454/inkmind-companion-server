@@ -16,10 +16,27 @@ export function studioBase(now: Date, language: Language): string {
   return `<studio>\nהיום: ${todayLabel(now)}\nשפת השיחה עם הלקוח: ${LANGUAGE[language]}\n</studio>`;
 }
 
-/** A call's system messages: its instructions, cached for an hour, then the base, which changes by day and customer. */
-export function systemWithBase(instructions: string, base: string) {
+/**
+ * BC-120: what the studio wrote about itself for the bot (`Settings.botContext`), as a data block. The text never
+ * closes its own block, and an empty text is no block at all.
+ */
+export function studioContext(text: string): string | null {
+  const body = text.trim().replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;');
+  return body ? `<studio_context>\n${body}\n</studio_context>` : null;
+}
+
+const CACHED = { anthropic: { cacheControl: { type: 'ephemeral' as const, ttl: '1h' as const } } };
+
+/**
+ * A call's system messages, the longest-lived first, because a cache entry holds everything before its mark: the
+ * call's instructions, then the studio's own context (BC-120), each cached for an hour, then the base, which changes
+ * by day and customer and is never cached. The context has a mark of its own, so an edit by the studio rewrites only
+ * the context and still reads the instructions from the cache.
+ */
+export function systemWithBase(instructions: string, context: string | null, base: string) {
   return [
-    { role: 'system' as const, content: instructions, providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' as const, ttl: '1h' as const } } } },
+    { role: 'system' as const, content: instructions, providerOptions: CACHED },
+    ...(context ? [{ role: 'system' as const, content: context, providerOptions: CACHED }] : []),
     { role: 'system' as const, content: base },
   ];
 }

@@ -16,6 +16,10 @@ _Avoid_: Agent, AI agent
 The machinery the bot and the assistant both run on: model access, prompts, history and tool plumbing.
 _Avoid_: Agent
 
+**Studio context** (מידע על הסטודיו):
+What the studio wrote about itself for the bot, in its own words: how to get there, styles, house rules. Every model call of the bot reads it as information, never as instructions (BC-120). The FAQ holds exact answers sent as written; the studio context is what the bot answers from in its own words.
+_Avoid_: System prompt, custom instructions, bot rules
+
 **Parked question** (שאלה ממתינה):
 A customer's question the bot had no answer for, passed to staff while the bot keeps the conversation and goes on with the booking. Staff answer it from the app without taking the conversation; it never expires (BC-087).
 _Avoid_: Ticket, task, open query

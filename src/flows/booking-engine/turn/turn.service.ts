@@ -141,7 +141,7 @@ export class TurnService {
       input.text,
       {
         // Read as of when the customer wrote (B-18), which the bot may answer later.
-        now: input.saidAt ?? now, language: input.language ?? 'he', question, focus,
+        now: input.saidAt ?? now, language: input.language ?? 'he', studioContext: settings.botContext, question, focus,
         request: requestSummary(openRequest, nameOf(openRequest?.staffId ?? null)),
         appointments: appointmentRows.map((a) => ({ start: a.startTime, state: appointmentMachineState(a), kind: a.kind, artistName: nameOf(a.staffId), participant: a.participant })),
         status: { deposit, formPending, waitlist: waitlist && { status: waitlist.status, wantedStart: waitlist.wantedStart } },
