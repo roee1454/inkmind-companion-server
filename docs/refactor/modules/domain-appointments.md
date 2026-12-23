@@ -52,7 +52,7 @@ Imports that break the order once files sit where this spec places them. Each on
 
 ## Behavior changes
 
-BC-001, BC-002, BC-003, BC-004, BC-005
+BC-001, BC-002, BC-003, BC-004, BC-005, BC-130
 
 ## Done, and what differs from the plan above
 
@@ -75,7 +75,9 @@ Files are grouped by concept; the root keeps the module and the appointment's ow
 appointments/      module, service, controller, dto, mapper, rules, writer.service, active-appointment.service, project-appointments.controller
   availability/    availability.service, slots.rules, google-busy.service, google-busy.rules
   close-session/   close-session.service, close-session.controller
+  artist-change/   artist-change.service, artist-change.rules
 ```
 
 - BC-056: `price-quote.rules` is gone with the staff quote route; `ActiveAppointmentService` keeps the reads (`forStaff`, `activeAppointments`, the deposit marks) and lost `pastCustomerInfo` and `cancel`. Appointments no longer move `Conversation.state` (no advance or reconcile calls). `attachMedia` files a receipt or a reference image only.
 - BC-104: the mapper falls back to the customer's health fields only for the customer's own appointment.
+- BC-130: `artist-change/` holds what a change of artist needs: `ArtistChangeService` (the member is active, the new artist's calendar is free at the appointment's time, the team notice) and its pure wording. The writer does the rest inside its own transaction: it queues the removal of the previous artist's Google event, clears the event id and logs the change; `announceArtistChanged` publishes `appointment.artist-changed` after the commit.

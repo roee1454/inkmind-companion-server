@@ -39,3 +39,4 @@ BC-003, BC-005
 - The four writes into `Appointment` are `AppointmentsService.recordGoogleSync(id, { googleSyncStatus, googleEventId? })`.
 - The module exports nothing: `bot`, `conversation-actions` and `health-declaration` imported it only for the push that is now an event. The service subscribes to `appointment.changed` in `onModuleInit`.
 - BC-090: `google-sync.tools.ts` (`retry_google_sync`).
+- BC-130: a change of artist needs nothing new here: the writer queues `gcal_delete_event` for the previous artist's calendar and clears the event id, so the push that follows makes the event in the new artist's calendar.

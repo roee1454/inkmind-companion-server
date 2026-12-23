@@ -608,6 +608,103 @@
         ]
       }
     },
+    "/v1/appointments/{id}/artist": {
+      "post": {
+        "description": "BC-131. Its Google event leaves the previous artist's calendar and the team is notified with both names. `moveProject` gives the artist the project too; `notifyCustomer` sends the customer a short message, and `customerTold` in the answer says whether it reached them. 409 `artist_not_available` says why the artist is not free then (send `allowException` to move it anyway), `artist_unchanged` when it is already theirs, `staff_inactive` for a member who left. 403 for an artist moving what is not theirs.",
+        "operationId": "AppointmentArtistController_move",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveAppointmentToArtistDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentMovedToArtistDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Hand an appointment to another artist",
+        "tags": [
+          "appointments"
+        ]
+      }
+    },
     "/v1/appointments/{id}/close-session": {
       "post": {
         "description": "The only way a session or touch-up becomes completed. Returns the project finance after closing.",
@@ -6444,6 +6541,103 @@
         ]
       }
     },
+    "/v1/projects/{id}/artist": {
+      "post": {
+        "description": "BC-131. The artist manages the project from now on and the bot books its next sessions with them. Unless `moveAppointments` is false, its pending and confirmed appointments that are still ahead go with it, all or none. 409 `artist_not_available` says why the artist is not free then (send `allowException` to move it anyway), `artist_unchanged` when it is already theirs, `staff_inactive` for a member who left. 403 for an artist moving what is not theirs.",
+        "operationId": "ProjectArtistController_move",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveProjectToArtistDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectMovedToArtistDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Hand a project to another artist, with its open appointments",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
     "/v1/projects/{id}/complete": {
       "post": {
         "operationId": "ProjectsController_complete",
@@ -9499,6 +9693,319 @@
           "allergies",
           "googleSyncStatus",
           "googleEventId"
+        ],
+        "additionalProperties": false
+      },
+      "AppointmentMovedToArtistDto_Output": {
+        "type": "object",
+        "properties": {
+          "appointment": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "projectId": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "consultation",
+                  "session",
+                  "touch_up"
+                ]
+              },
+              "projectPosition": {
+                "type": "object",
+                "properties": {
+                  "sessionNumber": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "nullable": true
+                  },
+                  "sessionCount": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "hasConsultation": {
+                    "type": "boolean"
+                  },
+                  "appointmentCount": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "sessionNumber",
+                  "sessionCount",
+                  "hasConsultation",
+                  "appointmentCount"
+                ],
+                "additionalProperties": false,
+                "nullable": true
+              },
+              "projectBalance": {
+                "type": "object",
+                "properties": {
+                  "billed": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "paid": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "refunded": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "due": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "credit": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "billed",
+                  "paid",
+                  "refunded",
+                  "due",
+                  "credit"
+                ],
+                "additionalProperties": false,
+                "nullable": true
+              },
+              "customerId": {
+                "type": "string"
+              },
+              "chatId": {
+                "type": "string",
+                "nullable": true
+              },
+              "staffId": {
+                "type": "string",
+                "nullable": true
+              },
+              "startTime": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "durationMinutes": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "confirmed",
+                  "cancelled",
+                  "completed",
+                  "no_show"
+                ]
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "leadName": {
+                "type": "string",
+                "nullable": true
+              },
+              "participant": {
+                "type": "string",
+                "nullable": true
+              },
+              "leadPhone": {
+                "type": "string",
+                "nullable": true
+              },
+              "staffName": {
+                "type": "string",
+                "nullable": true
+              },
+              "style": {
+                "type": "string",
+                "nullable": true
+              },
+              "priceMin": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "nullable": true
+              },
+              "priceMax": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "nullable": true
+              },
+              "finalPrice": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "nullable": true
+              },
+              "chargeWaived": {
+                "type": "boolean"
+              },
+              "depositAmount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "nullable": true
+              },
+              "hasDeposit": {
+                "type": "boolean"
+              },
+              "slotConfirmed": {
+                "type": "boolean"
+              },
+              "notes": {
+                "type": "string",
+                "nullable": true
+              },
+              "isException": {
+                "type": "boolean"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "ai_bot",
+                  "staff_manual",
+                  null
+                ],
+                "nullable": true
+              },
+              "referenceImages": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "paymentReceiptUrl": {
+                "type": "string",
+                "nullable": true
+              },
+              "healthDeclarationSigned": {
+                "type": "boolean"
+              },
+              "healthDeclarationDate": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "nullable": true
+              },
+              "healthDeclarationFileUrl": {
+                "type": "string",
+                "nullable": true
+              },
+              "medicalNotes": {
+                "type": "string",
+                "nullable": true
+              },
+              "healthDeclarationAnswers": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {},
+                "nullable": true
+              },
+              "allergies": {
+                "type": "string",
+                "nullable": true
+              },
+              "googleSyncStatus": {
+                "type": "string",
+                "enum": [
+                  "synced",
+                  "pending",
+                  "push_failed",
+                  null
+                ],
+                "nullable": true
+              },
+              "googleEventId": {
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "required": [
+              "id",
+              "projectId",
+              "kind",
+              "projectPosition",
+              "projectBalance",
+              "customerId",
+              "chatId",
+              "staffId",
+              "startTime",
+              "durationMinutes",
+              "status",
+              "createdAt",
+              "leadName",
+              "participant",
+              "leadPhone",
+              "staffName",
+              "style",
+              "priceMin",
+              "priceMax",
+              "finalPrice",
+              "chargeWaived",
+              "depositAmount",
+              "hasDeposit",
+              "slotConfirmed",
+              "notes",
+              "isException",
+              "source",
+              "referenceImages",
+              "paymentReceiptUrl",
+              "healthDeclarationSigned",
+              "healthDeclarationDate",
+              "healthDeclarationFileUrl",
+              "medicalNotes",
+              "healthDeclarationAnswers",
+              "allergies",
+              "googleSyncStatus",
+              "googleEventId"
+            ],
+            "additionalProperties": false
+          },
+          "projectMoved": {
+            "type": "boolean"
+          },
+          "customerTold": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "not_asked",
+              "window_closed",
+              "no_conversation",
+              "blocked",
+              "failed"
+            ]
+          }
+        },
+        "required": [
+          "appointment",
+          "projectMoved",
+          "customerTold"
         ],
         "additionalProperties": false
       },
@@ -12711,6 +13218,59 @@
         ],
         "additionalProperties": false
       },
+      "MoveAppointmentToArtistDto": {
+        "type": "object",
+        "properties": {
+          "staffId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "allowException": {
+            "default": false,
+            "type": "boolean"
+          },
+          "notifyCustomer": {
+            "default": false,
+            "type": "boolean"
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "moveProject": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "staffId"
+        ]
+      },
+      "MoveProjectToArtistDto": {
+        "type": "object",
+        "properties": {
+          "staffId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "allowException": {
+            "default": false,
+            "type": "boolean"
+          },
+          "notifyCustomer": {
+            "default": false,
+            "type": "boolean"
+          },
+          "moveAppointments": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "staffId"
+        ]
+      },
       "MovedAppointmentDto_Output": {
         "type": "object",
         "properties": {
@@ -13596,6 +14156,8 @@
               "access_token_not_found",
               "account_inactive",
               "appointment_not_found",
+              "artist_not_available",
+              "artist_unchanged",
               "attachment_too_large",
               "blacklist_note_required",
               "closure_not_found",
@@ -13667,6 +14229,7 @@
               "refresh_invalid",
               "session_already_closed",
               "session_cancelled",
+              "staff_inactive",
               "staff_not_found",
               "status_change_not_allowed",
               "time_block_not_found",
@@ -14398,6 +14961,510 @@
           "quoteMax",
           "estimatedSessions",
           "depositApplication"
+        ],
+        "additionalProperties": false
+      },
+      "ProjectMovedToArtistDto_Output": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "stage": {
+                "type": "string",
+                "enum": [
+                  "inquiry",
+                  "consultation_scheduled",
+                  "consultation_done",
+                  "quoted",
+                  "booked",
+                  "in_progress",
+                  "completed",
+                  "lost"
+                ]
+              },
+              "stageChangedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "nullable": true
+              },
+              "lostReason": {
+                "type": "string",
+                "enum": [
+                  "price",
+                  "no_response",
+                  "chose_other_studio",
+                  "customer_cancelled",
+                  "no_show",
+                  "other",
+                  null
+                ],
+                "nullable": true
+              },
+              "lostNote": {
+                "type": "string",
+                "nullable": true
+              },
+              "quoteMin": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "nullable": true
+              },
+              "quoteMax": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "nullable": true
+              },
+              "estimatedSessions": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "nullable": true
+              },
+              "customer": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "phone": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "phone"
+                ],
+                "additionalProperties": false
+              },
+              "canManage": {
+                "type": "boolean"
+              },
+              "timeline": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "consultation",
+                        "session",
+                        "touch_up"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "confirmed",
+                        "cancelled",
+                        "completed",
+                        "no_show"
+                      ]
+                    },
+                    "startTime": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "projectPosition": {
+                      "type": "object",
+                      "properties": {
+                        "sessionNumber": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "nullable": true
+                        },
+                        "sessionCount": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "hasConsultation": {
+                          "type": "boolean"
+                        },
+                        "appointmentCount": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "sessionNumber",
+                        "sessionCount",
+                        "hasConsultation",
+                        "appointmentCount"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "status",
+                    "startTime",
+                    "projectPosition"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "otherProjects": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "inquiry",
+                        "consultation_scheduled",
+                        "consultation_done",
+                        "quoted",
+                        "booked",
+                        "in_progress",
+                        "completed",
+                        "lost"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "stage"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "attachable": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "consultation",
+                        "session",
+                        "touch_up"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "confirmed",
+                        "cancelled",
+                        "completed",
+                        "no_show"
+                      ]
+                    },
+                    "startTime": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "projectTitle": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "status",
+                    "startTime",
+                    "projectTitle"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "primaryStaffId": {
+                "type": "string",
+                "nullable": true
+              },
+              "reschedules": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "appointmentId": {
+                      "type": "string"
+                    },
+                    "fromStart": {
+                      "type": "string"
+                    },
+                    "toStart": {
+                      "type": "string"
+                    },
+                    "actor": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "appointmentId",
+                    "fromStart",
+                    "toStart",
+                    "actor",
+                    "at"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "files": {
+                "type": "object",
+                "properties": {
+                  "inspiration": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "downloadUrl": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "mime": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "width": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "nullable": true
+                        },
+                        "height": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "nullable": true
+                        },
+                        "receivedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                          "nullable": true
+                        },
+                        "payment": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "deposit",
+                                "payment",
+                                "refund"
+                              ]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "pending_verification",
+                                "verified",
+                                "rejected",
+                                "voided"
+                              ]
+                            },
+                            "amount": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "status",
+                            "amount"
+                          ],
+                          "additionalProperties": false,
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "url",
+                        "downloadUrl",
+                        "name",
+                        "mime",
+                        "width",
+                        "height",
+                        "receivedAt",
+                        "payment"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "receipts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "downloadUrl": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "mime": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "width": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "nullable": true
+                        },
+                        "height": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "nullable": true
+                        },
+                        "receivedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                          "nullable": true
+                        },
+                        "payment": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "deposit",
+                                "payment",
+                                "refund"
+                              ]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "pending_verification",
+                                "verified",
+                                "rejected",
+                                "voided"
+                              ]
+                            },
+                            "amount": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "status",
+                            "amount"
+                          ],
+                          "additionalProperties": false,
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "url",
+                        "downloadUrl",
+                        "name",
+                        "mime",
+                        "width",
+                        "height",
+                        "receivedAt",
+                        "payment"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "inspiration",
+                  "receipts"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "stage",
+              "stageChangedAt",
+              "lostReason",
+              "lostNote",
+              "quoteMin",
+              "quoteMax",
+              "estimatedSessions",
+              "customer",
+              "canManage",
+              "timeline",
+              "otherProjects",
+              "attachable",
+              "primaryStaffId",
+              "reschedules",
+              "files"
+            ],
+            "additionalProperties": false
+          },
+          "movedAppointmentIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "customerTold": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "not_asked",
+              "window_closed",
+              "no_conversation",
+              "blocked",
+              "failed"
+            ]
+          }
+        },
+        "required": [
+          "project",
+          "movedAppointmentIds",
+          "customerTold"
         ],
         "additionalProperties": false
       },
