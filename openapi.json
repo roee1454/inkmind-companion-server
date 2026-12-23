@@ -5009,11 +5009,24 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "alerting",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "false",
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Newest first",
+            "description": "Newest first: the notifications that reach the caller at the level they chose (`notificationLevel` of their staff record)",
             "content": {
               "application/json": {
                 "schema": {
@@ -5104,7 +5117,7 @@
             "bearer": []
           }
         ],
-        "summary": "Delete: some by id, all of one kind, or everything (`{\"all\": true}`). Exactly one selector is required.",
+        "summary": "Delete: some by id, all of one kind, or everything (`{\"all\": true}`), among the notifications that reach the caller. Exactly one selector is required.",
         "tags": [
           "notifications"
         ]
@@ -5161,7 +5174,7 @@
             "bearer": []
           }
         ],
-        "summary": "Mark read: some by id, all of one kind, or everything (`{\"all\": true}`). Exactly one selector is required.",
+        "summary": "Mark read: some by id, all of one kind, or everything (`{\"all\": true}`), among the notifications that reach the caller. Exactly one selector is required.",
         "tags": [
           "notifications"
         ]
@@ -10638,6 +10651,17 @@
               "googleLinked": {
                 "type": "boolean"
               },
+              "notificationsEnabled": {
+                "type": "boolean"
+              },
+              "notificationLevel": {
+                "type": "string",
+                "enum": [
+                  "mine",
+                  "system",
+                  "everything"
+                ]
+              },
               "createdAt": {
                 "type": "string",
                 "format": "date-time",
@@ -10658,6 +10682,8 @@
               "invitePending",
               "inviteExpiresAt",
               "googleLinked",
+              "notificationsEnabled",
+              "notificationLevel",
               "createdAt"
             ],
             "additionalProperties": false
@@ -14195,6 +14221,17 @@
           "googleLinked": {
             "type": "boolean"
           },
+          "notificationsEnabled": {
+            "type": "boolean"
+          },
+          "notificationLevel": {
+            "type": "string",
+            "enum": [
+              "mine",
+              "system",
+              "everything"
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -14215,6 +14252,8 @@
           "invitePending",
           "inviteExpiresAt",
           "googleLinked",
+          "notificationsEnabled",
+          "notificationLevel",
           "createdAt"
         ],
         "additionalProperties": false
@@ -15377,6 +15416,17 @@
                 "endTime"
               ]
             }
+          },
+          "notificationsEnabled": {
+            "type": "boolean"
+          },
+          "notificationLevel": {
+            "type": "string",
+            "enum": [
+              "mine",
+              "system",
+              "everything"
+            ]
           }
         }
       },

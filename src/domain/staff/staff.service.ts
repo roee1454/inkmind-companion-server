@@ -59,6 +59,8 @@ export function toStaffDto(row: StaffRow, avatarUrl: string | null): StaffDto {
         ? (row.inviteTokenExpiresAt?.toISOString() ?? null)
         : null,
     googleLinked: row.googleSub !== null,
+    notificationsEnabled: row.notificationsEnabled,
+    notificationLevel: row.notificationLevel,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -148,12 +150,17 @@ export class StaffService {
               : normalizeUrl(dto.portfolioUrl),
           bio: dto.bio === undefined ? undefined : dto.bio || null,
           workHours: dto.workHours,
+          notificationsEnabled: dto.notificationsEnabled,
+          notificationLevel: dto.notificationLevel,
         },
       });
     });
     if (dto.active === false)
       await this.bus.publish('staff.deactivated', { staffId: id });
     this.changed(id);
+    // What reaches the member changed: an open app refetches its list and its unread count.
+    if (dto.notificationLevel !== undefined)
+      this.events.emit({ type: 'notification.changed' });
     return this.dto(row);
   }
 

@@ -62,7 +62,7 @@ export class DevicesService {
         url: '/notifications',
         tag: 'test-push',
       },
-      staffId,
+      [staffId],
     );
     return { sent: result.sent };
   }

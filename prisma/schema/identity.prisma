@@ -22,6 +22,16 @@ enum PushPlatform {
   fcm
 }
 
+/// What a staff member chose to be told about (BC-110). The rule is `reaches` in `notifications/audience/audience.rules.ts`.
+enum NotificationLevel {
+  /// Only what concerns them; an owner or admin also takes what concerns nobody in particular.
+  mine
+  /// Every system notification, and the WhatsApp messages of their own customers.
+  system
+  /// Every system notification and every customer's WhatsApp message.
+  everything
+}
+
 model Staff {
   id                   String    @id @default(cuid(2))
   email                String    @unique
@@ -40,6 +50,9 @@ model Staff {
   /// The Google account's stable id (`sub`), pinned at the member's first Google sign-in; later sign-ins match on it,
   /// not on the address, which Google lets a person change.
   googleSub            String?   @unique
+  /// BC-110: off stops the push to every device of the member; the list in the app still follows `notificationLevel`.
+  notificationsEnabled Boolean   @default(true)
+  notificationLevel    NotificationLevel @default(everything)
   createdAt            DateTime  @default(now()) @db.Timestamptz
   updatedAt            DateTime  @updatedAt @db.Timestamptz
 
