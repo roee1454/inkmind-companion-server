@@ -28,13 +28,13 @@ export class CatchUpService {
     lines: readonly ChatLine[],
     request: readonly string[],
     nowLabel: string,
-    base: string,
+    system: { context: string | null; base: string },
     calendar: readonly string[],
   ): Promise<CaughtUp> {
     try {
       const result = await generateText({
         model: this.models.catchUp(),
-        system: systemWithBase(CATCH_UP_PROMPT, base),
+        system: systemWithBase(CATCH_UP_PROMPT, system.context, system.base),
         prompt: buildCatchUpInput(lines, request, nowLabel, calendar),
         output: Output.object({ schema: catchUpSchema }),
         providerOptions: { anthropic: { effort: 'low' } },

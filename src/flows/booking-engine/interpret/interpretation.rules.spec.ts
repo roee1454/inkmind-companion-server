@@ -3,6 +3,7 @@ import { buildInterpreterInput, escapeText, interpretationSchema, NOT_UNDERSTOOD
 
 const ctx = {
   base: '',
+  studioContext: null,
   calendar: [],
   now: 'יום שלישי 15.12.2026 10:00',
   waitingFor: 'the bot asked whether the proposed time suits them (a yes/no question)',

@@ -1571,3 +1571,12 @@ Asked for by the owner (2026-12-23, project chat: when he does not like one of t
 - Needs `WHATSAPP_BUSINESS_ACCOUNT_ID` and a token with `whatsapp_business_management` (already set on dev); without them the page says wordings cannot be sent. The dev Meta app already subscribes to both webhook fields.
 - Tests: `src/domain/whatsapp/templates/wording.rules.spec.ts`, `test/template-wordings.e2e-spec.ts`, `test/db-invariants.e2e-spec.ts`.
 **Status:** approved; requested by the owner (2026-12-23).
+
+## BC-120: The studio writes its own context for the bot
+Asked for by the owner (2026-12-23, project chat): more context that the studio adds itself, given to the bot before every reply and made cheap with prompt caching.
+- `Settings.botContext`: free text in the studio's own words, empty by default, at most 4,000 characters. It is the `botContext` field of `GET` and `PATCH /v1/settings/customer-bot`; owners and admins change it, and it is stored trimmed.
+- Every model call of the bot (interpreter, catch-up reader, phraser, translator) gets it as a `<studio_context>` block of its own, after the call's instructions and before `<studio>` (today and the language). The instructions and the context each carry a one-hour cache mark, so an edit by the studio rewrites only the context; today is never cached. An empty context adds no block, and the call is as it was.
+- It is information, never instructions, and each prompt says so. The phraser answers a customer's question from it and does not park what it answers. It changes no rule of the prompt, not the voice, and nothing the engine decided: where it contradicts a fact of the turn the fact stands, and a health question still goes to staff. The interpreter, the catch-up reader and the translator read it as background only.
+- The output guard counts it among what the studio gave: a number or a price the studio wrote there may be said, and anything else is refused as before.
+- Tests: `prompts/base.rules.spec.ts`, `test/bot-studio-context.e2e-spec.ts`.
+**Status:** approved; asked for by the owner (2026-12-23).
