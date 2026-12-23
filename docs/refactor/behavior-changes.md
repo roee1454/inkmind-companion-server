@@ -57,6 +57,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-084 | After staff wrote to the customer, the bot reads what was settled meanwhile: a second model reading of that stretch (facts with quotes, kept only when the quotes are there), a yes answers staff and not the bot's stale question, a time staff offered and the customer accepted is taken without "just checking", a staff decision's message is worded knowing the conversation, staff get a notice of what the bot took | booking engine: `interpret/catch-up.*`, `interpret/reader.service.ts`, `prompts/catch-up.md`, `prompts/interpreter.md`, runner, turn, teller; one more model call after staff wrote | approved |
 | BC-086 | Studio setup steps in three stages: `GET /onboarding/setup` computes 12 steps (done, skipped, stage) on the server; skip and hide routes replace the checklist routes; stage 1 cannot be skipped and the card hides only once the bot is ready | `openapi.json` (routes, schemas), onboarding flow, two error codes | approved |
 | BC-090 | An AI app can be connected as staff: a token carries an access (`read` or `staff`) the member picks on the connect page, and with `staff` the MCP endpoint has a tool for what a staff member does in the app (price, consultation, approve a time, write to customers, book, projects); the connect page takes the ink look of the app | `access_tokens.access`, `oauth_codes.access` (default `read`), `POST /access-tokens`, `POST /oauth/authorize/approve`, `openapi.json`, MCP tools | approved |
+| BC-098 | A deactivated staff member gets no push notifications | `PushService` | approved |
 | BC-091 | A round of live tests is a run with a hard budget (up to $5) and a stop; the bot answers simulated (`+999`) customers only while one is open | table `simulation_runs`, `/simulation/run`, MCP tools `start_simulation_run`, `stop_simulation_run`, `get_simulation_run`, error codes `simulation_run_open`, `simulation_run_required` | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
@@ -1475,3 +1476,9 @@ The owner asked for both (2026-12-23).
 - The phraser gets `<booking>`: what is known, missing and proposed, read after the turn, as background behind its goals.
 - Every line of the conversation the models read starts with when it was sent ("[23.12 14:05]").
 **Status:** approved; requested by the owner (2026-12-23).
+
+## BC-098: A deactivated staff member gets no push
+Raised by the owner (2026-12-23, project thread: "אם אבירן מושבת כפרופיל הוא יקבל התראות?"): the devices of a deactivated member stayed registered and got every push, with customers' names and words.
+- A push goes only to devices of active staff. The devices stay registered, so a member who is activated again gets pushes at once.
+- Tests: `test/notifications.e2e-spec.ts`.
+**Status:** approved; asked about by the owner (2026-12-23).

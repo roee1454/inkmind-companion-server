@@ -17,7 +17,7 @@ export interface PushResult {
 const NOTHING_SENT: PushResult = { sent: 0, failed: 0, skipped: 0 };
 
 /**
- * Delivers a push to every registered device of one staff member, or of all. A failure never throws:
+ * Delivers a push to every registered device of one active staff member, or of all of them. A failure never throws:
  * a notification must not fail the action that caused it. Expired Web Push subscriptions and FCM tokens Firebase no
  * longer knows are removed.
  */
@@ -34,7 +34,7 @@ export class PushService {
   async broadcast(payload: PushPayload, staffId?: string): Promise<PushResult> {
     try {
       const devices = await this.prisma.deviceToken.findMany({
-        where: staffId ? { staffId } : {},
+        where: { staff: { active: true }, ...(staffId ? { staffId } : {}) },
       });
       const result = { ...NOTHING_SENT };
       await Promise.all(
