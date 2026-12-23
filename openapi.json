@@ -11290,6 +11290,9 @@
             "maximum": 9007199254740991,
             "nullable": true
           },
+          "botContext": {
+            "type": "string"
+          },
           "botTexts": {
             "type": "object",
             "properties": {
@@ -11369,6 +11372,7 @@
           "depositConsultation",
           "depositSession",
           "depositTouchUp",
+          "botContext",
           "botTexts"
         ],
         "additionalProperties": false
@@ -15486,6 +15490,10 @@
             "minimum": 1,
             "maximum": 100000,
             "nullable": true
+          },
+          "botContext": {
+            "type": "string",
+            "maxLength": 4000
           },
           "botTexts": {
             "type": "object",

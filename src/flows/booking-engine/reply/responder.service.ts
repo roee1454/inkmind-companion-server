@@ -24,7 +24,7 @@ import { claimsCancelled, GUARD_FALLBACK, type GuardVerdict, guardPhrasing, tidy
 import { PHRASER_PROMPT, TRANSLATOR_PROMPT } from '../prompts/prompts.loader.js';
 import type { Language } from '../turn/words.rules.js';
 import { lostInTranslation } from './translate.rules.js';
-import { studioBase, systemWithBase, todayLabel } from '../prompts/base.rules.js';
+import { studioBase, studioContext, systemWithBase, todayLabel } from '../prompts/base.rules.js';
 import { buildPhraserInput, formatWorkHours, mergeWorkHours, phraserOutputSchema, type PhraserOutput, type PhraserTurn } from './phrasing.rules.js';
 import { LANGUAGE_HANDOFF, planReply, type ReplyInput } from './reply.rules.js';
 import { ALREADY_CANCELLED } from './facts/booked.rules.js';
@@ -96,18 +96,19 @@ export class ResponderService {
    * the fixed English line and staff answer.
    */
   async compose(turn: ComposeTurn, customerName: string | null, opts: ComposeOptions = {}): Promise<ComposedReply> {
-    const reply = await this.composeHebrew(turn, customerName, opts);
+    const settings = await this.settings.get();
+    const reply = await this.composeHebrew(turn, customerName, opts, settings);
     if (opts.language !== 'en' || !reply.text) return reply;
-    const english = await this.translate(reply.text, studioBase(new Date(), 'en'));
+    const english = await this.translate(reply.text, studioContext(settings.botContext), studioBase(new Date(), 'en'));
     if (english) return { ...reply, text: english, phrased: true };
     return { ...reply, text: LANGUAGE_HANDOFF, needsStaff: true, phrased: false };
   }
 
-  private async translate(hebrew: string, base: string): Promise<string | null> {
+  private async translate(hebrew: string, context: string | null, base: string): Promise<string | null> {
     try {
       const { text } = await generateText({
         model: this.models.translator(),
-        system: systemWithBase(TRANSLATOR_PROMPT, base),
+        system: systemWithBase(TRANSLATOR_PROMPT, context, base),
         prompt: hebrew,
         providerOptions: { anthropic: { effort: 'low' } },
         abortSignal: AbortSignal.timeout(PHRASER_TIMEOUT_MS),
@@ -123,8 +124,7 @@ export class ResponderService {
     }
   }
 
-  private async composeHebrew(turn: ComposeTurn, customerName: string | null, opts: ComposeOptions = {}): Promise<ComposedReply> {
-    const settings = await this.settings.get();
+  private async composeHebrew(turn: ComposeTurn, customerName: string | null, opts: ComposeOptions, settings: Awaited<ReturnType<SettingsService['get']>>): Promise<ComposedReply> {
     // BC-087: a question the bot cannot answer is parked for staff and the bot goes on with the booking.
     const park = settings.parkUnknownQuestions;
     const appointment = await this.turnAppointment(turn, settings);
@@ -186,11 +186,11 @@ export class ResponderService {
     const history = opts.history ?? [];
     const booking = request?.known ?? (await this.openRequestFacts(turn, opts.conversationId ?? null, settings))?.known ?? [];
     const today = todayLabel(new Date());
-    // What the studio gave may be said; what the customer wrote may be said back as a date, an hour or a size (BC-053).
-    const facts = [...says.flatMap((p) => p.facts), ...fixed, ...(customerName ? [customerName] : []), ...history.filter((h) => h.from !== 'customer').map((h) => h.text), today, ...booking];
+    // What the studio gave may be said, its own context included (BC-120); what the customer wrote may be said back as a date, an hour or a size (BC-053).
+    const facts = [...says.flatMap((p) => p.facts), ...fixed, ...(customerName ? [customerName] : []), ...history.filter((h) => h.from !== 'customer').map((h) => h.text), today, ...booking, settings.botContext];
     const said = history.filter((h) => h.from === 'customer').map((h) => h.text);
     const prompt = buildPhraserInput(parts, { customerName, gender: reading?.gender ?? null, firstReply: opts.firstReply ?? false, history, booking });
-    const base = studioBase(new Date(), opts.language ?? 'he');
+    const [context, base] = [studioContext(settings.botContext), studioBase(new Date(), opts.language ?? 'he')];
     // Only the machines cancel: a text that says so without them would leave the customer with an appointment they think is gone.
     const cancelled = turn.steps.some((s) => s.effects.some((e) => CANCEL_EFFECTS.has(e))) || facts.some((f) => f.startsWith(ALREADY_CANCELLED));
     const guard = (text: string): GuardVerdict => {
@@ -198,7 +198,7 @@ export class ResponderService {
       return claim ? { ok: false, reason: 'cancelled', found: claim } : guardPhrasing(text, facts, said);
     };
     const attempt = async (input: string) => {
-      const out = await this.phrase(input, base);
+      const out = await this.phrase(input, context, base);
       const text = out === null ? null : tidyPhrasing(out.message, opts.firstReply ?? false) || null;
       return { out, text, verdict: text === null ? null : guard(text) };
     };
@@ -236,12 +236,12 @@ export class ResponderService {
     return { text: [...lead, ...ack, phrased, ...after].join('\n\n'), needsStaff: false, phrased: true, ...(marks.length ? { parked: parkable(marks) } : {}), ...withTemplate };
   }
 
-  private async phrase(prompt: string, base: string): Promise<PhraserOutput | null> {
+  private async phrase(prompt: string, context: string | null, base: string): Promise<PhraserOutput | null> {
     try {
       const { output } = await generateText({
         model: this.models.phraser(),
-        // The instructions and voice examples are the same every turn: cached for an hour.
-        system: systemWithBase(PHRASER_PROMPT, base),
+        // The instructions, the voice examples and the studio's context are the same every turn: cached for an hour.
+        system: systemWithBase(PHRASER_PROMPT, context, base),
         prompt,
         output: Output.object({ schema: phraserOutputSchema }),
         providerOptions: { anthropic: { effort: 'low' } },

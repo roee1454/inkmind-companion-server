@@ -56,7 +56,7 @@ export class StudioTools implements McpToolSet {
     defineTool(
       server,
       actor,
-      { name: 'get_bot_settings', description: 'How the customer bot works: its level, hours, texts and reminder times.', input: {}, effect: 'read' },
+      { name: 'get_bot_settings', description: 'How the customer bot works: its level, hours, texts and reminder times, and what the studio wrote about itself for the bot (`botContext`).', input: {}, effect: 'read' },
       () => this.customerBot.get(),
     );
     defineTool(
