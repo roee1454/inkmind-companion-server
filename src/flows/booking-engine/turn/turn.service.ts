@@ -1,3 +1,4 @@
+import { slotWordsLabel } from '../slots/slot.rules.js';
 import { Injectable } from '@nestjs/common';
 import { appointmentMachineState } from '../../../domain/appointments/machine/machine.rules.js';
 import { bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
@@ -21,11 +22,11 @@ import { ParticipantRequests } from './participants.service.js';
 import { questionAfter } from './question.rules.js';
 import { TurnReads } from './reads.service.js';
 import { caughtAnything } from '../interpret/catch-up.rules.js';
-import { isBigPiece, mergeDetails, requestFacts, slotSaid, wantedHours, wantedStart, withoutConfirmation } from './request.rules.js';
+import { isBigPiece, mergeDetails, requestFacts, slotSaid, wantedHours, wantedStart, withoutConfirmation, slotMinutes } from './request.rules.js';
 import { type CheckedSlot, SlotPick, type SlotCtx } from './slot-pick.service.js';
 import { decideTurn, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
 import { HANDOFF_DETAILS, HANDOFF_REASON } from './handoff.rules.js';
-import { artistInText, languageOf } from './words.rules.js';
+import { artistInText, type Language, languageOf } from './words.rules.js';
 
 const LIVE = ['pending', 'confirmed'] as const;
 export type { TurnResult } from './turn.rules.js';
@@ -83,6 +84,8 @@ export class TurnService {
     now?: Date;
     /** When the customer wrote: day words are read from it, though the turn may run later (B-18). */
     saidAt?: Date;
+    /** The conversation's language; Hebrew unless the caller says. */
+    language?: Language;
     /** Files (photos, documents) the customer sent with this turn, by message id. */
     mediaIds?: string[];
     superseded?: () => Promise<boolean>;
@@ -136,7 +139,8 @@ export class TurnService {
     const { reading, caught, agreedSlot } = await this.reader.read(
       input.text,
       {
-        now, question, focus,
+        // Read as of when the customer wrote (B-18), which the bot may answer later.
+        now: input.saidAt ?? now, language: input.language ?? 'he', question, focus,
         request: requestSummary(openRequest, nameOf(openRequest?.staffId ?? null)),
         appointments: appointmentRows.map((a) => ({ start: a.startTime, state: appointmentMachineState(a), kind: a.kind, artistName: nameOf(a.staffId) })),
         status: { deposit, formPending, waitlist: waitlist && { status: waitlist.status, wantedStart: waitlist.wantedStart } },
@@ -145,7 +149,11 @@ export class TurnService {
         history: input.history ?? [],
         attachments: mediaIds.length,
       },
-      { skip: Boolean(quick || textless), ...(input.sinceStaff ? { sinceStaff: input.sinceStaff } : {}) },
+      {
+        skip: Boolean(quick || textless),
+        ...(input.sinceStaff ? { sinceStaff: input.sinceStaff } : {}),
+        dates: { artists, staffId: openRequest?.staffId ?? null, durationMinutes: slotMinutes(openRequest?.estimate), requestId: openRequest?.id, customerId: conversation.customerId },
+      },
     );
     const wanted = reading?.intent === 'waitlist' ? wantedStart(reading.slotText, question?.wanted ?? null, openRequest?.proposedStart ?? null, now) : null;
     const lastDecision = lastTurn?.decision as { do?: string; reply?: string } | null;
@@ -189,12 +197,11 @@ export class TurnService {
       artists,
       staffApproval: settings.staffApprovalBeforeHold,
       now,
-      saidAt: input.saidAt ?? now,
       question,
       offered: [],
       slot: null,
       slotNote: null,
-      ...(wanted && reading ? { waitHours: wantedHours(reading.slotText, new Date(wanted), now) } : {}),
+      ...(wanted && reading ? { waitHours: wantedHours(reading.slotText, new Date(wanted)) } : {}),
     };
     // The slot is checked before the transaction: the calendar reads go through their own client.
     let preSlot = await this.pick.beforeRun(decision, openRequest?.id ?? null, ctx);
@@ -242,9 +249,9 @@ export class TurnService {
     const asked = [reading?.faq, ...(reading?.otherFaqs ?? [])].filter((n): n is number => typeof n === 'number');
     const answers = [...new Set(asked)].map((n) => faqs[n - 1]?.answer).filter((a): a is string => Boolean(a));
     const faqAnswer = answers.length ? answers.join('\n\n') : null;
-    const probe = await this.probe.after({ customerId: conversation.customerId, reading, decision, slotWork: Boolean(ctx.slot || ctx.slotNote || ctx.offered.length || later), artists, now, saidAt: ctx.saidAt });
+    const probe = await this.probe.after({ customerId: conversation.customerId, reading, decision, slotWork: Boolean(ctx.slot || ctx.slotNote || ctx.offered.length || later), artists, now });
     return { turnId: result.turnId, decision, steps, slot: ctx.slot, question: result.next, faqAnswer, reading, slotNote: ctx.slotNote, ...(movedOn ? { movedOnTo: movedOn.participant } : {}),
-      ...(later ? { askedBefore: `הלקוח ביקש קודם: "${later.said}"` } : {}), probe, ...(caught && caughtAnything(caught) ? { caughtUp: caught } : {}) };
+      ...(later ? { askedBefore: `הלקוח ביקש קודם: "${slotWordsLabel(later.said)}"` } : {}), probe, ...(caught && caughtAnything(caught) ? { caughtUp: caught } : {}) };
   }
 
   /**
@@ -256,12 +263,10 @@ export class TurnService {
     const asking = steps.find((s) => s.entity === 'booking_requests' && s.effects.includes('ask_slot'));
     if (!asking) return null;
     const row = await this.prisma.bookingRequest.findUnique({ where: { id: asking.id }, select: { details: true } });
-    const { slotText: text, slotSaidAt } = bookingRequestDetailsSchema.parse(row?.details ?? {});
+    const { slotText: text } = bookingRequestDetailsSchema.parse(row?.details ?? {});
     if (!text) return null;
     const again: TurnDecision = { do: 'check_slot', id: asking.id, text, start: null };
-    // B3: "שלישי הקרוב" is the Tuesday after the day it was said, not after today.
-    const [turnSaidAt, saidAt] = [ctx.saidAt, slotSaidAt ? new Date(slotSaidAt) : ctx.saidAt];
-    const slot = await this.pick.beforeRun(again, asking.id, Object.assign(ctx, { saidAt })).finally(() => (ctx.saidAt = turnSaidAt));
+    const slot = await this.pick.beforeRun(again, asking.id, ctx);
     // Not understood: the request just asks for a slot, as it would have. A full day keeps its note with the nearest days.
     if (!slot && !ctx.offered.length) return (ctx.slotNote = null);
     const { result, steps: more } = await this.engine.run(async (tx, more) => {
@@ -291,7 +296,7 @@ export class TurnService {
   ): Promise<string | null> {
     switch (d.do) {
       case 'start_request': {
-        const said = { ...d.data.details, ...slotSaid(d.data.slotText, ctx.saidAt), ...(d.data.bigPiece ? { bigPiece: true } : {}) };
+        const said = { ...d.data.details, ...slotSaid(d.data.slotText), ...(d.data.bigPiece ? { bigPiece: true } : {}) };
         const request = await this.engine.startRequest(tx, steps, {
           customerId: ctx.customerId,
           conversationId: ctx.conversationId,
@@ -439,11 +444,11 @@ export class TurnService {
     const row = await tx.bookingRequest.findUniqueOrThrow({ where: { id } });
     const merged = mergeDetails(
       row.details,
-      { ...data.details, ...slotSaid(data.slotText, ctx.saidAt), ...(data.bigPiece ? { bigPiece: true } : {}), ...(data.insistEstimate ? { insistEstimate: true } : {}) },
+      { ...data.details, ...slotSaid(data.slotText), ...(data.bigPiece ? { bigPiece: true } : {}), ...(data.insistEstimate ? { insistEstimate: true } : {}) },
       { append: event === 'details_added' },
     );
     // A proposed slot answers what was said earlier: it is not checked again.
-    const { slotText: _used, slotSaidAt: _when, ...withoutSlot } = merged;
+    const { slotText: _used, ...withoutSlot } = merged;
     const details = event === 'slot_proposed' ? withoutSlot : merged;
     const detailsChanged = Boolean(data.details || data.slotText || data.bigPiece) || (event === 'slot_proposed' && _used !== undefined);
     // An answer with no new details: asked once more, then a consultation is suggested (R14).

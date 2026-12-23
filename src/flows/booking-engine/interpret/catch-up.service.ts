@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { generateText, Output } from 'ai';
 import { ModelProvider } from '../../../integrations/anthropic/model-provider.client.js';
+import { systemWithBase } from '../prompts/base.rules.js';
 import { CATCH_UP_PROMPT } from '../prompts/prompts.loader.js';
 import {
   buildCatchUpInput,
@@ -26,28 +27,23 @@ export class CatchUpService {
   async read(
     lines: readonly ChatLine[],
     request: readonly string[],
-    now: Date,
     nowLabel: string,
+    base: string,
+    calendar: readonly string[],
   ): Promise<CaughtUp> {
     try {
       const result = await generateText({
         model: this.models.catchUp(),
-        system: {
-          role: 'system',
-          content: CATCH_UP_PROMPT,
-          providerOptions: {
-            anthropic: { cacheControl: { type: 'ephemeral', ttl: '1h' } },
-          },
-        },
-        prompt: buildCatchUpInput(lines, request, nowLabel),
+        system: systemWithBase(CATCH_UP_PROMPT, base),
+        prompt: buildCatchUpInput(lines, request, nowLabel, calendar),
         output: Output.object({ schema: catchUpSchema }),
         providerOptions: { anthropic: { effort: 'low' } },
         abortSignal: AbortSignal.timeout(CATCH_UP_TIMEOUT_MS),
       });
-      return checkCatchUp(result.output, lines, now);
+      return checkCatchUp(result.output, lines);
     } catch (error) {
       this.logger.warn(`catch-up reading failed: ${String(error)}`);
-      return checkCatchUp(NOTHING_CAUGHT, lines, now);
+      return checkCatchUp(NOTHING_CAUGHT, lines);
     }
   }
 }

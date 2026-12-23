@@ -3,7 +3,7 @@ import { NOT_UNDERSTOOD } from '../src/flows/booking-engine/interpret/interpreta
 import { ResponderService } from '../src/flows/booking-engine/reply/responder.service.js';
 import { SlotService } from '../src/flows/booking-engine/slots/slot.service.js';
 import { TurnService } from '../src/flows/booking-engine/turn/turn.service.js';
-import { inDays, openAllWeek } from './helpers/dates.js';
+import { inDays, openAllWeek, ymd } from './helpers/dates.js';
 import { makeAppointment, makeConversation, makeCustomer } from './helpers/factories.js';
 import { bootstrapOwner, createTestApp, resetDatabase, type SessionBody, type TestApp } from './helpers/test-app.js';
 
@@ -48,18 +48,18 @@ describe('Booking engine calendar probe (e2e)', () => {
 
   it('a day without an hour: there is room, which hour; the hour then is free and kept quietly, never "reserved"', async () => {
     const { conv, request } = await collecting();
-    read({ intent: 'ask_availability', slotText: dayWords, availability: 'is_free' });
+    read({ intent: 'ask_availability', slotText: ymd(day), availability: 'is_free' });
     const first = await say(conv.id, `פנויים ב-${dayWords}?`);
     expect(first.probe).toMatchObject({ kind: 'day_open', date: expect.any(String) });
     t.models.phrasings.push(JSON.stringify({ message: 'יש מקום ביום הזה. באיזו שעה נוח לך?', parked: null }));
     const asked = await reply(first);
     expect(asked).toMatchObject({ needsStaff: false, text: 'יש מקום ביום הזה. באיזו שעה נוח לך?' });
 
-    read({ intent: 'propose_slot', slotText: 'ב-14' });
+    read({ intent: 'propose_slot', slotText: '14:00' });
     const second = await say(conv.id, 'ב-14');
     expect(second.probe).toMatchObject({ kind: 'free', start: at(14), staffId: owner.staff.id });
     const kept = await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: request.id } });
-    expect(kept).toMatchObject({ state: 'collecting_details', quietHoldStart: at(14), quietHoldStaffId: owner.staff.id, details: { slotText: `${dayWords} ב-14:00` } });
+    expect(kept).toMatchObject({ state: 'collecting_details', quietHoldStart: at(14), quietHoldStaffId: owner.staff.id, details: { slotText: `${ymd(day)} 14:00` } });
     t.models.phrasings.push(JSON.stringify({ message: 'בשעה 14:00 פנוי. מה הרעיון לקעקוע?', parked: null }));
     const out = await reply(second);
     expect(out.staffQuestion).toBeUndefined();
@@ -68,7 +68,7 @@ describe('Booking engine calendar probe (e2e)', () => {
 
   it('a time kept quietly for one customer is not offered to another until the request moves on', async () => {
     const { conv, request } = await collecting();
-    read({ intent: 'ask_availability', slotText: `${dayWords} ב-14:00`, availability: 'is_free' });
+    read({ intent: 'ask_availability', slotText: `${ymd(day)} 14:00`, availability: 'is_free' });
     expect((await say(conv.id, `יש מקום ב-${dayWords} ב-14?`)).probe).toMatchObject({ kind: 'free' });
     const other = await makeCustomer(t);
     const slots = t.app.get(SlotService);
@@ -84,21 +84,21 @@ describe('Booking engine calendar probe (e2e)', () => {
 
   it('a taken time is said as taken with the nearest free ones, and lets go of what was kept', async () => {
     const { conv, request } = await collecting();
-    read({ intent: 'ask_availability', slotText: `${dayWords} ב-11:00`, availability: 'is_free' });
+    read({ intent: 'ask_availability', slotText: `${ymd(day)} 11:00`, availability: 'is_free' });
     await say(conv.id, `${dayWords} ב-11?`);
     const someone = await makeCustomer(t);
     await makeAppointment(t, someone.id, { staffId: owner.staff.id, startTime: at(16), status: 'confirmed', durationMinutes: 120 });
-    read({ intent: 'ask_availability', slotText: `${dayWords} ב-16:00`, availability: 'is_free' });
+    read({ intent: 'ask_availability', slotText: `${ymd(day)} 16:00`, availability: 'is_free' });
     const turn = await say(conv.id, `ואם ${dayWords} ב-16?`);
     expect(turn.probe).toMatchObject({ kind: 'taken', start: at(16), check: { check: 'taken', alternatives: expect.any(Array) } });
-    expect(await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: request.id } })).toMatchObject({ quietHoldStart: null, details: { slotText: `${dayWords} ב-16:00` } });
+    expect(await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: request.id } })).toMatchObject({ quietHoldStart: null, details: { slotText: `${ymd(day)} 16:00` } });
   });
 
   it('"which hours is he free" lists the free stretches of the day', async () => {
     const { conv } = await collecting();
     const someone = await makeCustomer(t);
     await makeAppointment(t, someone.id, { staffId: owner.staff.id, startTime: at(12), status: 'confirmed', durationMinutes: 120 });
-    read({ intent: 'ask_availability', slotText: dayWords, availability: 'free_hours' });
+    read({ intent: 'ask_availability', slotText: ymd(day), availability: 'free_hours' });
     const turn = await say(conv.id, `באילו שעות הוא פנוי ב-${dayWords}?`);
     expect(turn.probe).toMatchObject({ kind: 'hours' });
     const windows = turn.probe?.kind === 'hours' ? turn.probe.days[0]!.windows.map((w) => [w.from.getHours(), w.to.getHours()]) : [];

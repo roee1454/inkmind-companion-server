@@ -1,61 +1,78 @@
-import { resolveHebrewDateExpression } from '../../../domain/booking-requests/datetime/date-resolution-engine.rules.js';
-import type { TimeOfDay } from '../../../domain/booking-requests/datetime/time-extraction.rules.js';
+import { addDays, fromYmd, toYmd } from '../../../platform/common/time/date-utils.js';
 
 // The code's side of choosing a slot (docs/bot-spec/01-booking-request.md, state 5). Local dates are
-// studio dates: the process runs in the studio timezone.
+// studio dates: the process runs in the studio timezone. The model reads the customer's words into `slotText`
+// (BC-096); the code only parses that fixed form, checks it and looks in the calendar.
+
+export type TimeOfDay = 'morning' | 'noon' | 'afternoon' | 'evening' | 'night';
 
 export type SlotWords =
   | { kind: 'exact'; start: Date }
   | { kind: 'day'; date: string; timeOfDay?: TimeOfDay; fromHour?: number }
   | { kind: 'choices'; dates: string[] }
-  /** A stretch of days ("בינואר", "שבוע הבא בערב"): the earliest free days in it are offered. */
+  /** A stretch of days: the earliest free days in it are offered. */
   | { kind: 'range'; dates: string[]; timeOfDay?: TimeOfDay; fromHour?: number }
+  | { kind: 'earliest' }
   /** An hour with no day and no day talked about (B-37): the day is asked. */
   | { kind: 'hour_only' }
-  /** "30.2": a date that does not exist (B-19). */
+  /** 30.2: a date that does not exist (B-19). */
   | { kind: 'no_such_date'; said: string }
   | { kind: 'unknown' };
 
-const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** "2026-12-31", "2026-12-31 14:00", "2027-01-11..2027-01-31 evening", "2026-12-27|2026-12-29", "14:00", "earliest". */
+const SLOT = /^(?<days>\d{4}-\d{2}-\d{2}(?:(?:\.\.|(?:\|\d{4}-\d{2}-\d{2})*\|)\d{4}-\d{2}-\d{2})?)?\s*(?:(?<time>(?:[01]\d|2[0-3]):[0-5]\d)|(?<part>morning|noon|afternoon|evening|night)|from (?<from>(?:[01]\d|2[0-3])):[0-5]\d)?$/u;
+/** A stretch longer than this is cut: the earliest free days in it are what is offered. */
+const MAX_RANGE_DAYS = 62;
+
+const isRealDate = (ymd: string) => toYmd(fromYmd(ymd)) === ymd;
 
 /**
- * The customer's slot words as a start, a day without an hour, a few candidate days, or nothing. An hour
- * with no day is read on `anchor`, the day being talked about ("באותו יום ב־10", or after slots of one day).
+ * The `slotText` the model wrote as a start, a day without an hour, a few candidate days, or nothing. An hour
+ * with no day is read on `anchor`, the day being talked about.
  */
-export function readSlotWords(text: string, now: Date, anchor: Date | null = null): SlotWords {
-  const relative = anchor ? relativeToSlot(text, anchor) : null;
-  if (relative) return { kind: 'exact', start: relative };
-  const r = resolveHebrewDateExpression(text, now);
-  if (r.status === 'time_only') {
+export function readSlotWords(text: string, anchor: Date | null = null): SlotWords {
+  const value = text.trim();
+  if (value === 'earliest') return { kind: 'earliest' };
+  const g = SLOT.exec(value)?.groups;
+  if (!value || !g) return { kind: 'unknown' };
+  const hours = {
+    ...(g.part ? { timeOfDay: g.part as TimeOfDay } : {}),
+    ...(g.from ? { fromHour: Number(g.from) } : {}),
+  };
+  const at = (day: Date) => {
+    const [hh, mm] = g.time!.split(':').map(Number);
+    return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hh, mm);
+  };
+  if (!g.days) {
     if (!anchor) return { kind: 'hour_only' };
-    if (!r.timeSlot) return { kind: 'day', date: ymd(anchor), ...(r.timeOfDay ? { timeOfDay: r.timeOfDay } : {}), ...(r.fromHour !== undefined ? { fromHour: r.fromHour } : {}) };
-    const [hh, mm] = r.timeSlot.split(':').map(Number);
-    return { kind: 'exact', start: new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate(), hh, mm) };
+    return g.time ? { kind: 'exact', start: at(anchor) } : { kind: 'day', date: toYmd(anchor), ...hours };
   }
-  if (r.status === 'resolved') {
-    if (!r.timeSlot)
-      return { kind: 'day', date: r.date, ...(r.timeOfDay ? { timeOfDay: r.timeOfDay } : {}), ...(r.fromHour !== undefined ? { fromHour: r.fromHour } : {}) };
-    const [y, m, d] = r.date.split('-').map(Number);
-    const [hh, mm] = r.timeSlot.split(':').map(Number);
-    return { kind: 'exact', start: new Date(y, m - 1, d, hh, mm) };
+  const named = g.days.split(/\.\.|\|/u);
+  const wrong = named.find((d) => !isRealDate(d));
+  if (wrong) return { kind: 'no_such_date', said: `${Number(wrong.slice(8))}.${Number(wrong.slice(5, 7))}` };
+  if (g.days.includes('..')) {
+    const [from, to] = named as [string, string];
+    const dates: string[] = [];
+    for (let d = fromYmd(from); toYmd(d) <= to && dates.length < MAX_RANGE_DAYS; d = addDays(d, 1)) dates.push(toYmd(d));
+    if (!dates.length) return { kind: 'unknown' };
+    return { kind: 'range', dates, ...hours, ...(g.time ? { fromHour: Number(g.time.slice(0, 2)) } : {}) };
   }
-  if (r.status === 'ambiguous' && r.candidates?.length && r.range)
-    return { kind: 'range', dates: r.candidates.map((c) => c.date), ...(r.timeOfDay ? { timeOfDay: r.timeOfDay } : {}), ...(r.fromHour !== undefined ? { fromHour: r.fromHour } : {}) };
-  if (r.status === 'ambiguous' && r.candidates?.length) return { kind: 'choices', dates: r.candidates.map((c) => c.date) };
-  if (r.status === 'unrecognized' && r.noSuchDate) return { kind: 'no_such_date', said: r.noSuchDate };
-  return { kind: 'unknown' };
+  if (named.length > 1) return { kind: 'choices', dates: named };
+  if (g.time) return { kind: 'exact', start: at(fromYmd(named[0]!)) };
+  return { kind: 'day', date: named[0]!, ...hours };
 }
 
-const SHIFT_AMOUNT: Record<string, number> = { 'רבע שעה': 15, 'חצי שעה': 30, שעה: 60, 'שעה וחצי': 90, שעתיים: 120 };
-const SHIFT = /(רבע\s+שעה|חצי\s+שעה|שעה\s+וחצי|שעתיים|שעה)\s+(אחרי|אחר\s+כך|מאוחר\s+יותר|יותר\s+מאוחר|לפני|קודם|מוקדם\s+יותר|יותר\s+מוקדם)/u;
-
-/** "חצי שעה אחרי", "שעה קודם": a shift from the slot talked about (B-43). */
-export function relativeToSlot(text: string, slot: Date): Date | null {
-  const m = SHIFT.exec(text);
-  if (!m?.[1] || !m[2]) return null;
-  const minutes = SHIFT_AMOUNT[m[1].replace(/\s+/gu, ' ')] ?? 0;
-  const later = /אחרי|אחר|מאוחר/u.test(m[2]);
-  return new Date(slot.getTime() + (later ? 1 : -1) * minutes * 60_000);
+/** A `slotText` as staff read it: "31.12 ב־14:00", "11.1 עד 31.1 בערב". */
+export function slotWordsLabel(text: string): string {
+  const parts: Record<string, string> = { morning: 'בבוקר', noon: 'בצהריים', afternoon: 'אחה״צ', evening: 'בערב', night: 'בלילה' };
+  return text
+    .replace('earliest', 'הכי מוקדם שיש')
+    .replace(/(\d{4})-(\d{2})-(\d{2})/gu, (_, _y, m, d) => `${Number(d)}.${Number(m)}`)
+    .replace('..', ' עד ')
+    .replace(/\|/gu, ' או ')
+    .replace(/from (\d{2}:\d{2})/u, 'החל מ־$1')
+    .replace(/(?<!מ־)\b(\d{2}:\d{2})$/u, 'ב־$1')
+    .replace(/morning|noon|afternoon|evening|night/u, (w) => parts[w]!);
 }
 
 export type SlotRuleProblem = 'past' | 'same_day' | 'beyond_horizon';
@@ -151,39 +168,6 @@ export function hasPartOfDay(slots: readonly Date[], part: TimeOfDay | undefined
   });
 }
 
-const SAME_HOUR = /(?:ב?אותה\s+(?:שעה|השעה)|באותו\s+זמן|same\s+time)/u;
-
-const BARE_WEEKDAY = /(?:^|[\sבל])(ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)(?:$|[\s,?!.])/u;
-const DATED = /\d{1,2}[./]\d{1,2}|הבא|הקרוב|שבוע|מחר|היום/u;
-
-/**
- * "Move it to Wednesday" about a slot already proposed means the Wednesday of that slot's week (Sunday to Saturday),
- * not the nearest one: the day shifts by whole weeks into that week. Words with a date or "next" are left as read.
- */
-export function inWeekOf(words: SlotWords, text: string, previous: Date | null, now: Date): SlotWords {
-  if (!previous || (words.kind !== 'exact' && words.kind !== 'day') || !BARE_WEEKDAY.test(text) || DATED.test(text)) return words;
-  const day = words.kind === 'exact' ? new Date(words.start) : new Date(`${words.date}T00:00:00`);
-  const weekStart = new Date(previous.getFullYear(), previous.getMonth(), previous.getDate() - previous.getDay());
-  const target = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + day.getDay());
-  const shift = Math.round((target.getTime() - new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime()) / 86_400_000);
-  if (shift === 0) return words;
-  const moved = new Date(day.getFullYear(), day.getMonth(), day.getDate() + shift, day.getHours(), day.getMinutes());
-  if (moved <= now) return words;
-  if (words.kind === 'exact') return { kind: 'exact', start: moved };
-  const date = `${moved.getFullYear()}-${String(moved.getMonth() + 1).padStart(2, '0')}-${String(moved.getDate()).padStart(2, '0')}`;
-  return { ...words, date };
-}
-
-/** "Wednesday at the same time": the hour of the slot the request had, written out so the words resolve to it. */
-export function withSameHour(text: string, previous: Date | null): string {
-  if (!previous || !SAME_HOUR.test(text)) return text;
-  const hh = String(previous.getHours()).padStart(2, '0');
-  const mm = String(previous.getMinutes()).padStart(2, '0');
-  return `${text.replace(SAME_HOUR, ' ').trim()} ב-${hh}:${mm}`;
-}
-
-/** "הכי מוקדם שיש", "מה שהכי קרוב", "ASAP": the customer wants the first free time, whatever the day (H4, A3). */
-export const EARLIEST = /(?:הכי\s+מוקדם|מוקדם\s+ביותר|הכי\s+קרוב|מה\s+שהכי\s+קרוב|הראשון\s+שפנוי|asap|כמה\s+שיותר\s+מהר)/iu;
 /** How far ahead the first free times are looked for. */
 export const EARLIEST_DAYS = 21;
 

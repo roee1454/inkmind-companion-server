@@ -165,7 +165,7 @@ export const ANY_ARTIST = 'any';
 const BOOKING_INTENTS = new Set(['book', 'choose_kind', 'give_details', 'propose_slot', 'ask_availability', 'choose_artist']);
 
 /** The words for the earliest free time: `ask_availability` with no time named offers the three earliest days (B-50). */
-export const EARLIEST_WORDS = 'הכי מוקדם שיש';
+export const EARLIEST_WORDS = 'earliest';
 
 /** Something in the reading the engine can act on, whatever the model thought of its own certainty (B-11). */
 function actionable(r: Interpretation): boolean {

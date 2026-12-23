@@ -69,7 +69,10 @@ export const interpretationSchema = z.object({
   /** Centimetres, or the customer's own words for it ("כף יד", "3 אינץ'"). */
   size: z.union([z.number().positive(), z.string().min(1).max(60)]).nullable(),
   bigPiece: z.boolean(),
-  /** The date and time words exactly as the customer wrote them; resolved in code, never by the model. */
+  /**
+   * BC-096: the day and hour the customer means, read by the model from their words, in the fixed form
+   * `readSlotWords` parses ("2026-12-31 14:00", "2027-01-11..2027-01-31 evening", "earliest").
+   */
   slotText: z.string().nullable(),
   /**
    * The customer asks about the calendar, beside whatever else the message does: whether a time is free ("is_free":
@@ -119,6 +122,8 @@ export const NOT_UNDERSTOOD: Interpretation = {
 export interface ChatLine {
   from: 'customer' | 'bot' | 'staff';
   text: string;
+  /** When it was sent. */
+  at?: Date;
   /** BC-087: staff's answer to a question the bot parked: said beside the booking, not staff taking over. */
   aside?: boolean;
 }
@@ -130,8 +135,12 @@ export function lastSpeaker(lines: readonly ChatLine[] | undefined): ChatLine['f
 
 /** Everything the interpreter reads besides the message (prompts/interpreter.md, "What you get"). */
 export interface InterpreterContext {
+  /** Today and the conversation's language (prompts/base.rules.ts): sent with the instructions of the call. */
+  base: string;
   /** "יום שלישי 15.12.2026 23:10", studio time. */
   now: string;
+  /** BC-094: today and the coming days with their weekdays, to look a date up in. */
+  calendar: string[];
   /** What the bot asked last and waits for, in plain English (interpret/context.rules.ts). */
   waitingFor: string;
   /** The choices the bot offered, in order. */
@@ -153,6 +162,13 @@ export interface InterpreterContext {
 
 const WHO: Record<ChatLine['from'], string> = { customer: 'לקוח', bot: 'בוט', staff: 'צוות' };
 
+/** "[23.12 14:05] " before a line of the conversation, so "מחר" said two days ago is read from then (BC-097). */
+export function sentAt(at: Date | undefined): string {
+  if (!at) return '';
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `[${at.getDate()}.${at.getMonth() + 1} ${two(at.getHours())}:${two(at.getMinutes())}] `;
+}
+
 /** Customer text may hold tags of its own; it never closes a data block (X1). */
 export function escapeText(text: string): string {
   return text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;');
@@ -165,6 +181,7 @@ const numbered = (items: readonly string[]) => items.map((o, i) => `${i + 1}. ${
 export function buildInterpreterInput(message: string, ctx: InterpreterContext): string {
   const parts = [
     block('now', ctx.now),
+    block('calendar', ctx.calendar.join('\n')),
     block('waiting_for', ctx.waitingFor),
     ctx.options.length ? block('options', numbered(ctx.options)) : '',
     ctx.request.length ? block('request', ctx.request.map(escapeText).join('\n')) : '',
@@ -172,7 +189,7 @@ export function buildInterpreterInput(message: string, ctx: InterpreterContext):
     ctx.status.length ? block('status', ctx.status.join('\n')) : '',
     ctx.artists.length ? block('artists', ctx.artists.map(escapeText).join('\n')) : '',
     ctx.faqs.length ? block('faq', numbered(ctx.faqs)) : '',
-    ctx.conversation.length ? block('conversation', ctx.conversation.map((l) => `${WHO[l.from]}: ${escapeText(l.text.slice(0, 400))}`).join('\n')) : '',
+    ctx.conversation.length ? block('conversation', ctx.conversation.map((l) => `${sentAt(l.at)}${WHO[l.from]}: ${escapeText(l.text.slice(0, 400))}`).join('\n')) : '',
     ctx.attachments ? block('attachments', `${ctx.attachments} ${ctx.attachments === 1 ? 'file' : 'files'} (photo or document)`) : '',
     block('message', escapeText(message)),
   ];

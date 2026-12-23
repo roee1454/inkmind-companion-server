@@ -1429,3 +1429,49 @@ The owner's standing rule (2026-12-14): at most $5 for a round of live tests, wi
 - **Not covered:** what the assistants that play the customer and the staff cost on their own accounts, and starting run after run: each is up to $5, so a new one needs the owner's word (the tool says so, and is marked so that clients ask first).
 - Tests: `test/simulation-run.e2e-spec.ts`, `test/db-invariants.e2e-spec.ts`, `model-payer.client.spec.ts`, `pricing.rules.spec.ts`.
 **Status:** approved; the owner's standing rule (2026-12-14), offered in the thread of BC-090.
+
+## BC-092: The push for a customer's message names the studio in its title
+Requested by the owner (2026-12-23, project thread: "כותרת: INKMIND, הודעה: שם לקוח: תוכן ההודעה עד כמה שאפשר").
+- The title is `INKMIND` (was `הודעה חדשה: <name>`); the body is `<name>: <message>` on one line, cut at 1000 characters so a long message still fits a push.
+- The notifications screen is unchanged. Other notifications keep their own title and body. iOS adds its own "from INKMIND" line under the title of a home-screen web app; a site cannot remove it.
+**Status:** approved; requested by the owner (2026-12-23).
+
+## BC-093: The bot knows today's date and reads day words as of when they were written
+Requested by the owner (2026-12-23, project thread: "להביא גם לבוט שלנו את התאריך של היום ולוודא שהמנוע שלנו גם מחשב לפי התאריך הזה").
+- Every model call (interpreter, catch-up, phraser, translator) gets, beside its instructions, `<studio>`: today's weekday and date and the conversation's language. The phraser may say the date; the guard accepts its numbers. (Asked 2026-12-23: "להשתיל ברמת הבסיס את התאריך של היום והשפה שמדברים בה".)
+- The interpreter's `<now>`, the catch-up reading and a waitlist's wanted time are computed as of when the customer wrote (B-18), as slot words already were, not as of when the turn runs.
+- When several messages wait, that time is the last one that names a day (was: the first).
+- "אחרי ה-10 בינואר" is no longer read as "after 10:00" plus the whole of January.
+**Status:** approved; requested by the owner (2026-12-23).
+
+## BC-094: The model reads which days the customer means, the code checks them
+The owner showed the Claude app reading "אחרי ה10 בינואר" correctly and the bot not (2026-12-23).
+- The interpreter also gives `slotFrom` and `slotTo`, the first and last day the words mean, looked up in a 60-day `<calendar>`.
+- The code checks them: real dates, from the day of writing up to a year ahead, at most two months long, and a single day agrees with a weekday or day of the month the words name.
+- Where the code reads the same days, the customer's words stand, exact hour included. Where it reads nothing or other days, the model's dates are used without an exact hour: the bot shows them with their free hours and the customer picks, so nothing is booked on the model's word alone.
+- The code alone reads: a time relative to the one talked about, "the earliest", holidays, separate days, a date that does not exist, an hour with no day.
+**Status:** approved; by the owner (2026-12-23).
+
+## BC-095: The model checks its days against the calendar and corrects them
+The owner asked for the loop the Claude app has: the model works out the date, the engine checks it, and on a refusal says why so the model tries again (2026-12-23).
+- Before giving `slotFrom` and `slotTo`, the interpreter calls `check_dates`, a read-only tool: it refuses days that are not real, past, over a year ahead, backwards, over two months long, or not the weekday or day of the month the words name, and says which.
+- For days that pass it returns their weekdays, the free days among the first 14, and why a single day has nothing free.
+- At most two checks, then the model must answer. A message with no date costs no extra call; one with a date costs a second model round trip.
+- The tool books and holds nothing. What the customer is told and what is booked still come from the engine, and BC-094's checks run again on the final answer.
+**Status:** approved; requested by the owner (2026-12-23).
+
+## BC-096: Only the model reads dates; the code checks them
+The owner asked for the model to work out the date and the engine to check it, and for the other date and calendar logic of the bot to be deleted (2026-12-23). It replaces BC-094's two readers.
+- The Hebrew date reader (`domain/booking-requests/datetime`) is deleted, with its words for relative times ("שעה אחרי", "באותו יום", "באותה שעה", a bare weekday against a proposed time) and for "the earliest".
+- `slotText` is now the model's answer in one fixed form (`2026-12-31 14:00`, `2027-01-11..2027-01-31 evening`, `2026-12-27|2026-12-29`, `14:00`, `earliest`). The code parses it, refuses dates that do not exist, and checks the calendar as before.
+- `check_dates` takes that value with the weekday and day of month the customer named, and returns the free days and times.
+- The catch-up reader after staff wrote gives the same form. It no longer compares its time with the quoted words; the quotes must still be in the conversation.
+- `details.slotSaidAt` is gone. A request saved before this with Hebrew words in `slotText` is read as unclear and the customer is asked again.
+- The staff's `find_free_slots` tool is not part of the bot and is unchanged.
+**Status:** approved; requested by the owner (2026-12-23).
+
+## BC-097: The booking's state for the reply writer, and a time on every line
+The owner asked for both (2026-12-23).
+- The phraser gets `<booking>`: what is known, missing and proposed, read after the turn, as background behind its goals.
+- Every line of the conversation the models read starts with when it was sent ("[23.12 14:05]").
+**Status:** approved; requested by the owner (2026-12-23).

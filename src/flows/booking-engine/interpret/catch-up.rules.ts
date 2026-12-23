@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import { readSlotWords } from '../slots/slot.rules.js';
+import { readSlotWords, slotWordsLabel } from '../slots/slot.rules.js';
 import {
   escapeText,
+  sentAt,
   type ChatLine,
   type Interpretation,
 } from './interpretation.rules.js';
@@ -21,7 +22,7 @@ export const catchUpSchema = z.object({
   size: quoted(
     z.union([z.number().positive(), z.string().min(1).max(60)]),
   ).nullable(),
-  /** The day and hour, in Hebrew words joined from the lines that said them ("שלישי הקרוב בשתיים"). */
+  /** The day and hour the lines settled, in the form of `slotText` ("2026-12-29 14:00"). */
   slot: z
     .object({
       text: z.string().min(1).max(80),
@@ -81,7 +82,6 @@ function lineOf(
 export function checkCatchUp(
   raw: CatchUpOutput,
   lines: readonly ChatLine[],
-  now: Date,
 ): CaughtUp {
   const fromCustomer = <T>(
     fact: { value: T; quote: string } | null,
@@ -89,18 +89,9 @@ export function checkCatchUp(
     fact && lineOf(lines, fact.quote, 'customer') >= 0 ? fact.value : null;
   const slot = raw.slot;
   const quotesFound = slot ? slot.quotes.map((q) => lineOf(lines, q)) : [];
-  let slotText: string | null =
-    slot && quotesFound.every((i) => i >= 0) ? slot.text.trim() : null;
-  const words = slotText ? readSlotWords(slotText, now) : null;
-  // The joined words and the quotes they came from must name the same time when both name one.
-  const fromQuotes =
-    slot && slotText ? readSlotWords(slot.quotes.join(' '), now) : null;
-  if (
-    words?.kind === 'exact' &&
-    fromQuotes?.kind === 'exact' &&
-    words.start.getTime() !== fromQuotes.start.getTime()
-  )
-    slotText = null;
+  const text = slot && quotesFound.every((i) => i >= 0) ? slot.text.trim() : null;
+  const words = text ? readSlotWords(text) : null;
+  const slotText = words && words.kind !== 'unknown' ? text : null;
   let agreed = false;
   if (slot && slotText && slot.agreedQuote && words?.kind === 'exact') {
     const offer = Math.min(
@@ -125,18 +116,10 @@ export function checkCatchUp(
 }
 
 /** Whether the turn's time is the one the customer agreed to when staff offered it (the same start, however written). */
-export function agreedTo(
-  c: CaughtUp | null,
-  slotText: string | null | undefined,
-  now: Date,
-): boolean {
+export function agreedTo(c: CaughtUp | null, slotText: string | null | undefined): boolean {
   if (!c?.agreed || !c.slotText || !slotText) return false;
-  const [a, b] = [readSlotWords(c.slotText, now), readSlotWords(slotText, now)];
-  return (
-    a.kind === 'exact' &&
-    b.kind === 'exact' &&
-    a.start.getTime() === b.start.getTime()
-  );
+  const [a, b] = [readSlotWords(c.slotText), readSlotWords(slotText)];
+  return a.kind === 'exact' && b.kind === 'exact' && a.start.getTime() === b.start.getTime();
 }
 
 export function caughtAnything(c: CaughtUp): boolean {
@@ -151,10 +134,9 @@ export function caughtAnything(c: CaughtUp): boolean {
 export function withCatchUp(
   reading: Interpretation,
   c: CaughtUp,
-  now: Date,
 ): Interpretation {
-  const own = reading.slotText ? readSlotWords(reading.slotText, now) : null;
-  const theirs = c.slotText ? readSlotWords(c.slotText, now) : null;
+  const own = reading.slotText ? readSlotWords(reading.slotText) : null;
+  const theirs = c.slotText ? readSlotWords(c.slotText) : null;
   const slotText =
     !reading.slotText || (own?.kind !== 'exact' && theirs?.kind === 'exact')
       ? (c.slotText ?? reading.slotText)
@@ -178,7 +160,7 @@ export function caughtSummary(c: CaughtUp): string {
       : []),
     ...(c.slotText
       ? [
-          `מועד: ${c.slotText}${c.agreed ? ' (הלקוח הסכים למועד שהצוות הציע)' : ''}`,
+          `מועד: ${slotWordsLabel(c.slotText)}${c.agreed ? ' (הלקוח הסכים למועד שהצוות הציע)' : ''}`,
         ]
       : []),
   ].join(' · ');
@@ -195,13 +177,15 @@ export function buildCatchUpInput(
   lines: readonly ChatLine[],
   request: readonly string[],
   now: string,
+  calendar: readonly string[],
 ): string {
   return [
     `<now>\n${now}\n</now>`,
+    `<calendar>\n${calendar.join('\n')}\n</calendar>`,
     request.length
       ? `<request>\n${request.map(escapeText).join('\n')}\n</request>`
       : '',
-    `<conversation>\n${lines.map((l, i) => `${i + 1}. ${WHO[l.from]}: ${escapeText(l.text.slice(0, 400))}`).join('\n')}\n</conversation>`,
+    `<conversation>\n${lines.map((l, i) => `${i + 1}. ${sentAt(l.at)}${WHO[l.from]}: ${escapeText(l.text.slice(0, 400))}`).join('\n')}\n</conversation>`,
   ]
     .filter(Boolean)
     .join('\n\n');

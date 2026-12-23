@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { buildInterpreterInput, escapeText, interpretationSchema, NOT_UNDERSTOOD, lastSpeaker } from './interpretation.rules.js';
 
 const ctx = {
+  base: '',
+  calendar: [],
   now: 'יום שלישי 15.12.2026 10:00',
   waitingFor: 'the bot asked whether the proposed time suits them (a yes/no question)',
   options: ['ראשון 15:00', 'שני 11:00'],
