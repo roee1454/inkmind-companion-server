@@ -9,7 +9,7 @@ studio-setup → customers → ai-agent → booking → session → smoke
 | Scenario | Story |
 |---|---|
 | `studio-setup` | first owner, onboarding wizard, payment policy, an artist, closures, FAQ, time blocks |
-| `customers` | three customers from different sources, search, VIP, duplicate phone |
+| `customers` | three customers from different sources, search, VIP, duplicate phone, the blacklist |
 | `ai-agent` | AI off → on, a lead writes, the bot answers, staff take over, resume |
 | `booking` | appointment, price quote, deposit, confirmation, the reminder timer |
 | `session` | close the session, payments, project completed, the customer is no longer a lead |
