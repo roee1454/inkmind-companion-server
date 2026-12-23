@@ -266,4 +266,29 @@ describe('Database invariants (e2e)', () => {
     await expect(deposit(200, -1)).rejects.toThrow();
     await deposit(200);
   });
+
+  it('BC-101: one wording of a template and language is in use, one waits, and only an approved service wording is ever in use', async () => {
+    let n = 0;
+    const wording = (data: object = {}) =>
+      t.prisma.templateWording.create({
+        data: { templateKey: 'hold_reminder', language: 'he', body: 'x', variables: [], metaName: `hold_reminder_w${++n}`, metaStatus: 'APPROVED', category: 'UTILITY', ...data },
+      });
+    await wording({ inUse: true });
+    await expect(wording({ inUse: true })).rejects.toThrow();
+    await wording({ inUse: true, language: 'en' });
+    await wording();
+
+    await wording({ metaStatus: 'PENDING' });
+    await expect(wording({ metaStatus: 'PENDING' })).rejects.toThrow();
+    await expect(wording({ metaStatus: 'IN_APPEAL' })).rejects.toThrow();
+    await wording({ metaStatus: 'PENDING', templateKey: 'booking_nudge' });
+
+    const other = { templateKey: 'review_request', inUse: true };
+    await expect(wording({ ...other, metaStatus: 'PENDING' })).rejects.toThrow();
+    await expect(wording({ ...other, metaStatus: 'REJECTED' })).rejects.toThrow();
+    await expect(wording({ ...other, category: 'MARKETING' })).rejects.toThrow();
+    const used = await wording(other);
+    await expect(t.prisma.templateWording.update({ where: { id: used.id }, data: { category: 'MARKETING' } })).rejects.toThrow();
+    await t.prisma.templateWording.update({ where: { id: used.id }, data: { category: 'MARKETING', inUse: false } });
+  });
 });

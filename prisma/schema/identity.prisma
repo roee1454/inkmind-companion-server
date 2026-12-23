@@ -75,6 +75,7 @@ model Staff {
   createdTimeBlocks     TimeBlock[]         @relation("TimeBlockCreator")
   deletionLogs          DeletionLog[]
   simulationRuns        SimulationRun[]
+  templateWordings      TemplateWording[]
   blacklistedCustomers  Customer[]          @relation("CustomerBlacklistedBy")
 
   @@map("staff")

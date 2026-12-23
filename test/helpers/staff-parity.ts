@@ -87,6 +87,10 @@ export const TOOL_OF_ROUTE: Record<string, string | string[]> = {
   'GET /v1/waitlist': 'list_waitlist',
   'DELETE /v1/waitlist/{id}': 'remove_from_waitlist',
   'GET /v1/whatsapp/templates': 'list_templates',
+  'GET /v1/whatsapp/template-wordings': 'list_template_wordings',
+  'POST /v1/whatsapp/template-wordings': 'submit_template_wording',
+  'PUT /v1/whatsapp/template-wordings/in-use': 'use_template_wording',
+  'DELETE /v1/whatsapp/template-wordings/{id}': 'withdraw_template_wording',
 };
 
 const MANAGEMENT = 'managing the studio (owners and admins), which stays with a person in the app';

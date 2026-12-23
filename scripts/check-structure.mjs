@@ -41,6 +41,7 @@ const OWNERS = {
   HealthForm: 'domain/customers',
   Deposit: 'domain/payments',
   WhatsappErrorLog: 'domain/whatsapp',
+  TemplateWording: 'domain/whatsapp',
   StateTransition: 'platform/history',
   OutboxEvent: 'platform/outbox',
   DeletionLog: 'platform/history',

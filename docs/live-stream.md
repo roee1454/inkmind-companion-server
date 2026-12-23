@@ -25,7 +25,7 @@ Keep the cursor of the last frame you applied (`changes`, `reset` or `live`) and
 
 - `data`, when present, is the same JSON as the REST route that reads the entity. Today: `message` (`MessageDto`, with `conversationId` beside it) and `conversation` (`ConversationDto`). A new message, a delivery tick, a read mark or a waiting bot draft also sends its conversation's inbox row.
 - Without `data`, load that entity (or the screens that show it) from REST.
-- Entities: `conversation`, `message`, `bot_turn`, `customer`, `health_form`, `appointment`, `waitlist_entry`, `booking_request`, `project`, `payment`, `deposit`, `staff`, `google_credential`, `notification`, `settings`, `closure`, `faq`, `time_block`.
+- Entities: `conversation`, `message`, `bot_turn`, `customer`, `health_form`, `appointment`, `waitlist_entry`, `booking_request`, `project`, `payment`, `deposit`, `staff`, `google_credential`, `notification`, `settings`, `closure`, `faq`, `time_block`, `template_wording`.
 - Applying a frame twice does no harm: it always describes the entity as it is.
 - `{"type":"ping","at":"…"}` every 20 seconds. Treat 45 seconds without any frame as a dead connection: close it and reconnect.
 
