@@ -121,6 +121,10 @@ model WaitlistEntry {
   notBefore            DateTime?         @db.Timestamptz
   status               WaitlistStatus    @default(watching)
   offeredAppointmentId String?
+  /// The freed slot of the offer in flight, as it was when it came free: staff may since have moved the
+  /// appointment that freed it to another time or artist, so its row no longer describes the slot (BC-160).
+  offeredStaffId       String?
+  offeredMinutes       Int?
   source               AppointmentSource
   notes                String?
   /// Offers this entry let lapse; the second removes it.
@@ -138,7 +142,8 @@ model WaitlistEntry {
   customer           Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
   currentAppointment Appointment? @relation("WaitlistCurrent", fields: [currentAppointmentId], references: [id], onDelete: SetNull)
   offeredAppointment Appointment? @relation("WaitlistOffered", fields: [offeredAppointmentId], references: [id], onDelete: SetNull)
-  preferredStaff     Staff?       @relation(fields: [preferredStaffId], references: [id], onDelete: SetNull)
+  preferredStaff     Staff?       @relation("WaitlistPreferred", fields: [preferredStaffId], references: [id], onDelete: SetNull)
+  offeredStaff       Staff?       @relation("WaitlistOfferedStaff", fields: [offeredStaffId], references: [id], onDelete: SetNull)
 
   @@index([status])
   @@map("waitlist_entries")

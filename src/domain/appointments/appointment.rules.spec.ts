@@ -2,6 +2,7 @@ import {
   canChangeAppointmentStatus,
   completionNeedsPrice,
   statusStamps,
+  vacatesSlot,
 } from './appointment.rules.js';
 import { attribution } from '../../platform/history/attribution.js';
 
@@ -165,5 +166,30 @@ describe('statusStamps', () => {
         current: blank,
       }),
     ).toEqual({ statusChangedAt: now });
+  });
+});
+
+describe('vacatesSlot (BC-160)', () => {
+  const at = (h: number) => new Date(2026, 11, 28, h, 0);
+  const a = { status: 'confirmed' as const, staffId: 's1', startTime: at(13), durationMinutes: 120 };
+
+  it('frees the old time when the appointment goes to another artist or to a time that shares no minute with it', () => {
+    expect(vacatesSlot(a, { ...a, staffId: 's2' })).toBe(true);
+    expect(vacatesSlot(a, { ...a, startTime: at(15) })).toBe(true);
+    expect(vacatesSlot(a, { ...a, startTime: at(10) })).toBe(true);
+    expect(vacatesSlot(a, { ...a, startTime: new Date(2026, 11, 29, 13, 0) })).toBe(true);
+  });
+
+  it('frees nothing when the new time still covers part of the old one, or nothing about the time changed', () => {
+    expect(vacatesSlot(a, { ...a, startTime: at(14) })).toBe(false);
+    expect(vacatesSlot(a, { ...a, startTime: at(12) })).toBe(false);
+    expect(vacatesSlot(a, { ...a, durationMinutes: 60 })).toBe(false);
+    expect(vacatesSlot(a, a)).toBe(false);
+  });
+
+  it('only for an appointment that held its time before and after: a cancel frees it on its own path', () => {
+    expect(vacatesSlot(a, { ...a, status: 'cancelled', startTime: at(16) })).toBe(false);
+    expect(vacatesSlot({ ...a, status: 'completed' }, { ...a, status: 'completed', startTime: at(16) })).toBe(false);
+    expect(vacatesSlot({ ...a, status: 'pending' }, { ...a, status: 'confirmed', staffId: 's2' })).toBe(true);
   });
 });

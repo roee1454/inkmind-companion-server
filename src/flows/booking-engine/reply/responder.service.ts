@@ -328,17 +328,18 @@ export class ResponderService {
     if (!id) return null;
     const e = await this.prisma.waitlistEntry.findUnique({
       where: { id },
-      include: { offeredAppointment: { include: { staff: { select: { name: true } } } }, preferredStaff: { select: { name: true } }, currentAppointment: { select: { startTime: true } } },
+      include: { offeredStaff: { select: { name: true } }, offeredAppointment: { include: { staff: { select: { name: true } } } }, preferredStaff: { select: { name: true } }, currentAppointment: { select: { startTime: true } } },
     });
     if (!e) return null;
     const live = e.status === 'watching' || e.status === 'offered';
-    const start = e.status === 'offered' || e.status === 'customer_accepted' ? offeredAt(e) : e.wantedStart;
+    const offer = e.status === 'offered' || e.status === 'customer_accepted';
+    const start = offer ? offeredAt(e) : e.wantedStart;
     return {
       place: live ? placeInLine(e, await this.waitlists.active()) : null,
       start,
       // B-70: an offer at another hour than the one asked for is not said as "exactly the slot you waited for".
       asked: start && e.wantedStart && start.getTime() !== e.wantedStart.getTime() ? e.wantedStart : null,
-      artistName: e.offeredAppointment?.staff?.name ?? e.preferredStaff?.name ?? null,
+      artistName: (offer ? e.offeredStaff?.name : null) ?? e.offeredAppointment?.staff?.name ?? e.preferredStaff?.name ?? null,
       keeps: e.currentAppointment?.startTime ?? null,
     };
   }
@@ -408,6 +409,7 @@ export class ResponderService {
       formLink: form ? healthFormLink(settings.healthDeclarationFormUrl, form.token) : null,
       deposit: deposit?.state === 'required' ? deposit.amount : null,
       paymentInstructions: settings.paymentInstructions,
+      address: settings.address,
       hoursLeft: deadline ? Math.max(1, Math.round((deadline.getTime() - Date.now()) / 3_600_000)) : null,
       // H1: a new appointment that needs no form, because the last one is still valid: until when.
       formValidUntil:

@@ -57,6 +57,11 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-084 | After staff wrote to the customer, the bot reads what was settled meanwhile: a second model reading of that stretch (facts with quotes, kept only when the quotes are there), a yes answers staff and not the bot's stale question, a time staff offered and the customer accepted is taken without "just checking", a staff decision's message is worded knowing the conversation, staff get a notice of what the bot took | booking engine: `interpret/catch-up.*`, `interpret/reader.service.ts`, `prompts/catch-up.md`, `prompts/interpreter.md`, runner, turn, teller; one more model call after staff wrote | approved |
 | BC-086 | Studio setup steps in three stages: `GET /onboarding/setup` computes 12 steps (done, skipped, stage) on the server; skip and hide routes replace the checklist routes; stage 1 cannot be skipped and the card hides only once the bot is ready | `openapi.json` (routes, schemas), onboarding flow, two error codes | approved |
 | BC-090 | An AI app can be connected as staff: a token carries an access (`read` or `staff`) the member picks on the connect page, and with `staff` the MCP endpoint has a tool for what a staff member does in the app (price, consultation, approve a time, write to customers, book, projects); the connect page takes the ink look of the app | `access_tokens.access`, `oauth_codes.access` (default `read`), `POST /access-tokens`, `POST /oauth/authorize/approve`, `openapi.json`, MCP tools | approved |
+| BC-164 | The studio address is a setting, said with "התור נקבע" and to a customer who asks | `GET`/`PATCH /settings/studio`, `settings`, booking engine | approved |
+| BC-163 | A refused waitlist offer is answered: off the list, welcome to ask again | booking engine | approved |
+| BC-162 | "ב-13" is an hour when the day is already known, never the 13th of the month | interpreter prompt, `check_dates` | approved |
+| BC-161 | The hours said with the days are kept in the times offered, on each of the days named | booking engine | approved |
+| BC-160 | A slot staff vacate by moving an appointment to another time or artist is offered to the waitlist | `domain/appointments`, `waitlist_entries` | approved |
 | BC-131 | Staff hand an appointment or a whole project to another artist in one step, with a switch that tells the customer | routes `POST /appointments/{id}/artist`, `POST /projects/{id}/artist`, MCP tools `move_appointment_to_artist`, `move_project_to_artist`, `openapi.json` | approved |
 | BC-130 | An appointment's change of artist is checked against the new artist's calendar, leaves the previous artist's Google calendar, is logged, and the notice names both artists | `PATCH /appointments/{id}`, MCP `update_appointment`, error codes `artist_not_available`, `artist_unchanged`, `staff_inactive`, event `appointment.artist-changed` | approved |
 | BC-110 | Each staff member chooses what they are told about (only theirs, every system notification, or WhatsApp messages too) and turns notifications on and off | schema (two columns on `staff`, one on `notifications`), `GET /notifications` (a query flag), staff responses, `domain/notifications/audience` | approved |
@@ -1529,7 +1534,7 @@ Asked by the owner (2026-12-23, project chat: "להעביר פגישה למקע�
 - **Notice.** Title "תור עבר למקעקע אחר", with the customer, the day, the hour and both artists.
 - **Log.** A history row of the appointment with reason `artist_changed:<reason>` and both staff ids in `meta`.
 - **The customer's own move request.** An open request that replaces this appointment and stood with the previous artist goes on with the new one, without its quiet hold (new event `appointment.artist-changed`, heard by the booking engine).
-- **Not done.** The hour the previous artist gets back is not offered to the waitlist: an offer reads its artist from the appointment that freed the slot, and this appointment now names the new artist. A time moved by staff in the app is not offered either, today.
+- The hour the previous artist gets back is offered to the waitlist, as is a time staff move the appointment away from (BC-160).
 - Tests: `test/artist-move.e2e-spec.ts`, `domain/appointments/artist-change/artist-change.rules.spec.ts`.
 **Status:** approved; asked for by the owner (2026-12-23). The owner decides at the merge.
 
@@ -1609,6 +1614,44 @@ Asked for by the owner (2026-12-23, project chat: when he does not like one of t
 - Needs `WHATSAPP_BUSINESS_ACCOUNT_ID` and a token with `whatsapp_business_management` (already set on dev); without them the page says wordings cannot be sent. The dev Meta app already subscribes to both webhook fields.
 - Tests: `src/domain/whatsapp/templates/wording.rules.spec.ts`, `test/template-wordings.e2e-spec.ts`, `test/db-invariants.e2e-spec.ts`.
 **Status:** approved; requested by the owner (2026-12-23).
+
+## BC-160: A slot staff vacate by moving an appointment goes to the waitlist
+Second live round (2026-12-23): only a cancel or an expired hold offered the freed slot. An appointment staff moved in the app to another time, or to another artist, left its old slot unoffered.
+- An edit of an appointment that still stands frees its old slot when the artist changed or the new time shares no minute with the old one (`vacatesSlot`); a shift that still covers part of it frees nothing. `AppointmentWriter.announceVacated` is what a caller runs after its commit; `AppointmentsService.update` does, and so does a project handed to another artist with its appointments (BC-131).
+- The entry keeps the slot it is offered (`waitlist_entries.offeredStaffId`, `offeredMinutes`, migration `20261223201848_waitlist_offered_slot`), because the appointment that freed it now describes another slot. The hold for the offer, the artist said in it, the booking on a yes and the pass to the next entry on a no or a lapse all read the kept slot.
+- The customer whose appointment was moved hears nothing from this: the studio's apology stays for a studio cancel.
+- Tests: `test/acceptance-existing-appointments.e2e-spec.ts` ("staff move it in the app"), `appointment.rules.spec.ts`.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-161: The hours a customer says with the days are kept
+"רביעי אחרי אחת", "ראשון או שלישי, רק אחר הצהריים" and "באיזה ימים יש משהו ב־14:00" were answered with the first morning hours, and two days with the first day alone.
+- An earliest hour with no part of the day (`from 13:00`) is honoured, on a day and over a stretch. Separate days keep the part of the day or the hour said with them (`2027-01-17|2027-01-19 afternoon`).
+- The starts offered for named days are shared between the days (`dayOptions`): a day with nothing in the hours asked for is left out when another day has them, and when none has, the closest hours are offered and the customer is told.
+- The interpreter prompt names these forms.
+- Tests: `slot.rules.spec.ts`, `test/acceptance-request.e2e-spec.ts` ("the hours said with the days").
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-162: "ב-13" is an hour when the day is already known
+"כן, אבל אפשר ב-13 במקום?" about a proposed Wednesday at 12:00, and "ראשון ב15", were read as the 13th and the 15th of the month.
+- The interpreter prompt says so: a bare number after "ב" is an hour when the message names the day or a time is on the table, and a day of the month only with "ה" before it or a month after it.
+- `check_dates` now gets the customer's message and whether a time is on the table, and sends such a date back to the model with the reason (`bareHour`, `modelSlotProblem`). The day of the month the model names for that number is not held against the corrected answer.
+- Tests: `model-date.rules.spec.ts`, `date-check.spec.ts`. Not run against the real model yet.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-163: A refused waitlist offer is answered
+A no to an offered slot removed the entry and passed the slot on, but the turn had nothing to say, so the customer got "לא בטוח שהבנתי", and once that their place on the list stays.
+- New phrased goal `waitlist_declined`: the bot confirms that the customer is off the list, that an appointment they have stays as it is, and that they may ask to join again. It asks nothing.
+- Tests: W6 in `test/acceptance-appointment.e2e-spec.ts`.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-164: The studio address, said with "התור נקבע"
+docs/bot-spec/02 asks for the address in the confirmed text; no setting held it, so only a studio that typed it into the text said it.
+- `Settings.address` (nullable, migration `20261223203000_studio_address`), read and written with the studio settings: `GET /v1/settings/studio` returns `address`, `PATCH` takes it (up to 200 characters; null or an empty text clears it).
+- "התור נקבע" fills `{address}` where the studio's text has it, else adds a last line "📍 <address>". With no address written nothing changes. The address is also a fact for a free answer ("where are you?").
+- The reminders are unchanged: outside the 24 hours they are WhatsApp templates, whose wording needs Meta's approval.
+- `openapi.json` changes (`StudioSettingsDto`, `UpdateStudioSettingsDto`). The app's field is in the Companion repo.
+- Tests: `text.rules.spec.ts`, `test/settings.e2e-spec.ts`, A9 in `test/acceptance-appointment.e2e-spec.ts`.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
 
 ## BC-110: Each staff member chooses what they are told about
 Every notification was listed for everyone and pushed to every device of every active member.

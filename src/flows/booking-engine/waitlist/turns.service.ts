@@ -53,9 +53,9 @@ export class WaitlistTurns {
   async checkOffer(entryId: string, customerId: string, now: Date): Promise<{ start: Date; check: SlotCheck } | null> {
     const e = await this.prisma.waitlistEntry.findUnique({ where: { id: entryId }, include: { offeredAppointment: true, currentAppointment: true } });
     const start = e && offeredAt(e);
-    const staffId = e?.offeredAppointment?.staffId;
+    const staffId = e?.offeredStaffId ?? e?.offeredAppointment?.staffId;
     if (!e || !start || !staffId) return null;
-    const minutes = e.currentAppointment?.durationMinutes ?? e.offeredAppointment?.durationMinutes ?? DEFAULT_MINUTES;
+    const minutes = e.currentAppointment?.durationMinutes ?? e.offeredMinutes ?? e.offeredAppointment?.durationMinutes ?? DEFAULT_MINUTES;
     return { start, check: await this.slots.check({ staffId, start, durationMinutes: minutes, customerId, now }) };
   }
 
@@ -78,7 +78,7 @@ export class WaitlistTurns {
       customerId: e.customerId,
       conversationId,
       kind: last?.kind ?? 'consultation',
-      staffId: e.offeredAppointment?.staffId ?? last?.staffId ?? null,
+      staffId: e.offeredStaffId ?? e.offeredAppointment?.staffId ?? last?.staffId ?? null,
       details: last?.details ?? null,
       estimate: last?.estimate ?? null,
       proposedStart: start,

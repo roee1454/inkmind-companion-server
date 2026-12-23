@@ -9,7 +9,7 @@ export type TimeOfDay = 'morning' | 'noon' | 'afternoon' | 'evening' | 'night';
 export type SlotWords =
   | { kind: 'exact'; start: Date }
   | { kind: 'day'; date: string; timeOfDay?: TimeOfDay; fromHour?: number }
-  | { kind: 'choices'; dates: string[] }
+  | { kind: 'choices'; dates: string[]; timeOfDay?: TimeOfDay; fromHour?: number }
   /** A stretch of days: the earliest free days in it are offered. */
   | { kind: 'range'; dates: string[]; timeOfDay?: TimeOfDay; fromHour?: number }
   | { kind: 'earliest' }
@@ -39,6 +39,8 @@ export function readSlotWords(text: string, anchor: Date | null = null): SlotWor
     ...(g.part ? { timeOfDay: g.part as TimeOfDay } : {}),
     ...(g.from ? { fromHour: Number(g.from) } : {}),
   };
+  // An hour said with several days ("ראשון או שלישי ב־14:00") is the earliest hour on each of them.
+  const fromTime = g.time ? { fromHour: Number(g.time.slice(0, 2)) } : {};
   const at = (day: Date) => {
     const [hh, mm] = g.time!.split(':').map(Number);
     return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hh, mm);
@@ -55,9 +57,9 @@ export function readSlotWords(text: string, anchor: Date | null = null): SlotWor
     const dates: string[] = [];
     for (let d = fromYmd(from); toYmd(d) <= to && dates.length < MAX_RANGE_DAYS; d = addDays(d, 1)) dates.push(toYmd(d));
     if (!dates.length) return { kind: 'unknown' };
-    return { kind: 'range', dates, ...hours, ...(g.time ? { fromHour: Number(g.time.slice(0, 2)) } : {}) };
+    return { kind: 'range', dates, ...hours, ...fromTime };
   }
-  if (named.length > 1) return { kind: 'choices', dates: named };
+  if (named.length > 1) return { kind: 'choices', dates: named, ...hours, ...fromTime };
   if (g.time) return { kind: 'exact', start: at(fromYmd(named[0]!)) };
   return { kind: 'day', date: named[0]!, ...hours };
 }
@@ -147,8 +149,9 @@ export function partHours(part: TimeOfDay | undefined, fromHour?: number): { fro
  * closest others to make three; no part named keeps them all.
  */
 export function preferPartOfDay(slots: readonly Date[], part: TimeOfDay | undefined, fromHour?: number): Date[] {
-  if (!part) return [...slots];
-  const [from, to] = fromHour !== undefined ? [fromHour, 24] : PART_OF_DAY[part];
+  const hours = partHours(part, fromHour);
+  if (!hours) return [...slots];
+  const { from, to } = hours;
   const distance = (d: Date) => {
     const h = d.getHours() + d.getMinutes() / 60;
     return h < from ? from - h : h >= to ? h - to + 0.01 : 0;
@@ -160,12 +163,34 @@ export function preferPartOfDay(slots: readonly Date[], part: TimeOfDay | undefi
 
 /** Whether any of the slots is in the part of the day asked for ("שישי בערב" with only morning free is not, B-38). */
 export function hasPartOfDay(slots: readonly Date[], part: TimeOfDay | undefined, fromHour?: number): boolean {
-  if (!part) return true;
-  const [from, to] = fromHour !== undefined ? [fromHour, 24] : PART_OF_DAY[part];
+  const hours = partHours(part, fromHour);
+  if (!hours) return true;
+  const { from, to } = hours;
   return slots.some((d) => {
     const h = d.getHours() + d.getMinutes() / 60;
     return h >= from && h < to;
   });
+}
+
+/** At most this many starts are offered for the days a customer named. */
+const MAX_DAY_OPTIONS = 6;
+
+/**
+ * The starts offered for the days a customer named, the hours they asked for first. Each day gets its share,
+ * so "ראשון או שלישי" never comes back as Sunday morning alone; a day with nothing in the hours asked for
+ * is left out when another day has them.
+ */
+export function dayOptions(free: readonly Date[], part: TimeOfDay | undefined, fromHour?: number): Date[] {
+  const byDay = new Map<string, Date[]>();
+  for (const s of free) byDay.set(toYmd(s), [...(byDay.get(toYmd(s)) ?? []), s]);
+  const all = [...byDay.values()];
+  const inHours = all.filter((day) => hasPartOfDay(day, part, fromHour));
+  const days = inHours.length ? inHours : all;
+  const each = Math.max(1, Math.floor(MAX_DAY_OPTIONS / Math.max(1, days.length)));
+  return days
+    .flatMap((day) => preferPartOfDay(day, part, fromHour).slice(0, each))
+    .sort((a, b) => a.getTime() - b.getTime())
+    .slice(0, MAX_DAY_OPTIONS);
 }
 
 /** How far ahead the first free times are looked for. */

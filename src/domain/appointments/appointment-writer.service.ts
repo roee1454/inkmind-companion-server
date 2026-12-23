@@ -14,6 +14,7 @@ import {
   completionNeedsPrice,
   isReschedule,
   statusStamps,
+  vacatesSlot,
 } from './appointment.rules.js';
 import { type Attribution } from '../../platform/history/attribution.js';
 import type { MachineActor } from '../../platform/machines/machine.rules.js';
@@ -276,6 +277,11 @@ export class AppointmentWriter {
     return this.bus.publish('appointment.changed', { appointmentId });
   }
 
+  /** For the caller to run after its commit when the write may have moved the appointment to another time or artist. */
+  async announceVacated(before: Appointment, after: Appointment): Promise<void> {
+    if (vacatesSlot(before, after)) await this.announceFreed(before);
+  }
+
   /** For the caller to run after its commit when the write changed the appointment's artist. */
   async announceArtistChanged(
     before: Appointment,
@@ -289,7 +295,7 @@ export class AppointmentWriter {
     });
   }
 
-  /** The slot a cancelled appointment held (`before` is the row before the cancel) is free again. */
+  /** The slot an appointment held (`before` is the row before the cancel or the move) is free again. */
   announceFreed(before: Appointment): Promise<void> {
     return this.bus.publish('appointment.slot-freed', {
       appointmentId: before.id,

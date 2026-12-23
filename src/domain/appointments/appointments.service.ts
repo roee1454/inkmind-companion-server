@@ -348,7 +348,7 @@ export class AppointmentsService {
       // The customer's own "move me earlier" request is moot once the booking is cancelled.
       await this.waitlist.cancelWatchingFor(id);
       await this.writer.announceFreed(before);
-    }
+    } else await this.writer.announceVacated(before, after);
     await this.writer.announceArtistChanged(before, after);
     await this.writer.announceChanged(id);
     const customerName = await this.nameOf(after.customerId);

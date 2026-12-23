@@ -48,6 +48,8 @@ model Settings {
   onboardingCompleted Boolean @default(false)
   setupChecklist      Json?
   logoKey             String?
+  /// Where customers come to, as they are told it: said with "התור נקבע" and when they ask (BC-164).
+  address             String?
 
   /// New studios get fixed bot hours (B-87); always_on stays a choice in the settings.
   botScheduleMode BotScheduleMode @default(custom_hours)

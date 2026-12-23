@@ -101,6 +101,7 @@ export class ArtistMoveService {
       return pairs;
     });
     for (const { before, after } of moved) {
+      await this.writer.announceVacated(before, after);
       await this.writer.announceArtistChanged(before, after);
       await this.writer.announceChanged(after.id);
       this.events.emit({ type: 'appointment.updated', appointmentId: after.id });

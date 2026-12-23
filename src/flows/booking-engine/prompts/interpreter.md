@@ -128,10 +128,11 @@ Tie-breaks:
   - separate days: `2026-12-27|2026-12-29`
   - an hour when no day is being talked about: `14:00`
   - "as soon as possible", "מתי שאפשר": `earliest`
-  A day or a stretch may end with a part of the day (` morning`, ` noon`, ` afternoon`, ` evening`, ` night`) or with the earliest hour (` from 17:00`). Null when the message names no time.
+  A day, a stretch or separate days may end with a part of the day (` morning`, ` noon`, ` afternoon`, ` evening`, ` night`) or with the earliest hour (` from 17:00`): "ברביעי אחרי אחת" is that Wednesday with ` from 13:00`, "ראשון או שלישי, רק אחר הצהריים" is `2027-01-17|2027-01-19 afternoon`. Null when the message names no time.
   Look every date up in `<calendar>`, never count in your head. Read the whole sentence and the conversation:
   - Weeks start on Sunday. "חמישי בשבוע הבא" is the Thursday of the week after this one. "אחרי ה-10 בינואר" is `2027-01-11..2027-01-31`. "תחילת ינואר" is its first 7 days. A day of the month with no month ("ה-15") is the next such date.
   - An hour from 1 to 8 with no "בבוקר" is in the afternoon ("בשתיים" is 14:00).
+  - A bare number after "ב" ("ב-13", "ב15") is an hour whenever the day is known without it: the message names the day ("ראשון ב15" is that Sunday at 15:00), or a time is on the table ("כן, אבל אפשר ב-13 במקום?" about a proposed Wednesday at 12:00 is that Wednesday at 13:00). It is a day of the month only with "ה" before it or a month after it ("ה-13", "ב-13 לחודש", "ב-13.1", "ב-13 בינואר").
   - Words about a time already on the table (`proposed time`, `<options>`, a line that offered one) are worked out from it: "שעה אחרי", "באותו יום ב־10", "רביעי באותה שעה". A bare weekday about a proposed time is that weekday of the same week.
   - When the message answers a line that named the day or offered a time, join them: "רואי זמין בשלישי הקרוב, באיזו שעה?" answered "שעה שתיים כזה" is that Tuesday at 14:00.
   - A holiday: the dates you know it falls on. If you are not sure, null.

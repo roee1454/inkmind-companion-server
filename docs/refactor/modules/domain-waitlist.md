@@ -38,3 +38,4 @@ BC-003, BC-005
 - BC-105: `offerStart` and `placeInLine` compare the calendar day, and `attachCurrent` puts an entry on the appointment being moved.
 - BC-150: `forStaff` also returns what an entry links to: the conversation, the artist, the appointment it would move and the piece (that appointment's, else the conversation's active one).
 - BC-151: `move` takes the id of the staff member who ran the event; the route that removes an entry is in `flows/booking-engine/waitlist` (it needs the engine).
+- BC-160: an entry keeps the freed slot it is offered (`offeredStaffId`, `offeredMinutes`, written by `rememberOffered`), since staff may move the appointment that freed it; `offeredBlocks` reads them.

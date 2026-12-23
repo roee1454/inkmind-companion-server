@@ -86,6 +86,7 @@ export class CustomerFacts {
     const facts = ['מחיר: המקעקע נותן הערכת מחיר אחרי שהוא רואה תיאור, מיקום על הגוף וגודל; מחיר סופי נקבע בסטודיו'];
     // B-56: the studio's own policies, so a plain question is answered instead of "I'll check".
     if (settings.studioName.trim()) facts.push(`שם הסטודיו: ${settings.studioName.trim()}`);
+    if (settings.address?.trim()) facts.push(`כתובת הסטודיו: ${settings.address.trim()}`);
     facts.push(`ביטול או הזזה של תור: אפשר עד ${settings.cancellationCutoffHours} שעות לפני; קרוב יותר מזה הסטודיו מטפל בזה`);
     if (settings.healingPeriodDays) facts.push(`זמן החלמה משוער: ${settings.healingPeriodDays} ימים`);
     if (settings.touchUpPolicy === 'free_within_days' && settings.touchUpFreeDays) facts.push(`טאצ'אפ: בחינם עד ${settings.touchUpFreeDays} ימים אחרי הקעקוע`);

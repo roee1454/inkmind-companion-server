@@ -3,14 +3,12 @@ import { bookingRequestDetailsSchema } from '../../../domain/booking-requests/bo
 import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { addDays, fromYmd, toYmd } from '../../../platform/common/time/date-utils.js';
-import { earliestOptions, hasPartOfDay, nextDays, preferPartOfDay, readSlotWords, slotWordsLabel, } from '../slots/slot.rules.js';
+import { dayOptions, earliestOptions, hasPartOfDay, nextDays, readSlotWords, slotWordsLabel } from '../slots/slot.rules.js';
 import { type SlotCheck, SlotService } from '../slots/slot.service.js';
 import { WaitlistTurns } from '../waitlist/turns.service.js';
 import { dayLabel, slotMinutes } from './request.rules.js';
 import type { TurnDecision, TurnResult } from './decision/decision.rules.js';
 
-/** At most this many starts of a named day are offered. */
-const MAX_DAY_OPTIONS = 6;
 /** How many days after a full day are looked in for the nearest free ones (B-38). */
 const AFTER_FULL_DAYS = 14;
 
@@ -139,11 +137,9 @@ export class SlotPick {
       case 'choices': {
         const dates = words.kind === 'day' ? [words.date] : words.dates;
         const free = await this.slots.freeOnDaysAmong(staffIds, { ...base, dates });
-        const part = words.kind === 'day' ? words.timeOfDay : undefined;
-        const fromHour = words.kind === 'day' ? words.fromHour : undefined;
-        ctx.offered = preferPartOfDay(free, part, fromHour).slice(0, MAX_DAY_OPTIONS).sort((a, b) => a.getTime() - b.getTime());
+        ctx.offered = dayOptions(free, words.timeOfDay, words.fromHour);
         // "שישי בערב" with only the morning free says so, never swaps the evening for the morning quietly (B-38).
-        if (ctx.offered.length && !hasPartOfDay(free, part, fromHour) && words.kind === 'day') ctx.slotNote = { kind: 'part_full', day: dayLabel(words.date) };
+        if (ctx.offered.length && !hasPartOfDay(free, words.timeOfDay, words.fromHour)) ctx.slotNote = { kind: 'part_full', day: dates.map(dayLabel).join(', ') };
         if (ctx.offered.length) return null;
         // Nothing that day: why, and the nearest free days after it (B-38, B-39, B-40).
         const why = await this.slots.whyNoneOn(staffIds, dates[0]!, ctx.now);

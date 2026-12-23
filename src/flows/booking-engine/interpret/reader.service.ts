@@ -29,10 +29,11 @@ export class TurnReader {
     private readonly dates: DateCheckService,
   ) {}
 
-  async read(text: string, ctx: ContextInput, opts: { skip: boolean; sinceStaff?: readonly ChatLine[]; dates?: Omit<DateScope, 'saidAt'> }): Promise<TurnReading> {
+  async read(text: string, ctx: ContextInput, opts: { skip: boolean; sinceStaff?: readonly ChatLine[]; dates?: Omit<DateScope, 'saidAt' | 'said' | 'dayOnTable'> }): Promise<TurnReading> {
     if (opts.skip) return { reading: null, caught: null, agreedSlot: false };
+    const dayOnTable = Boolean(ctx.request?.proposedStart) || ctx.question?.kind === 'choose_slot';
     const [read, caught] = await Promise.all([
-      this.interpreter.interpret(text, interpreterContext(ctx), opts.dates && { check_dates: this.dates.tool({ ...opts.dates, saidAt: ctx.now }) }),
+      this.interpreter.interpret(text, interpreterContext(ctx), opts.dates && { check_dates: this.dates.tool({ ...opts.dates, saidAt: ctx.now, said: text, dayOnTable }) }),
       opts.sinceStaff?.length ? this.catchUp.read(opts.sinceStaff, requestLines(ctx.request), nowLabel(ctx.now), { context: studioContext(ctx.studioContext), base: studioBase(ctx.now, ctx.language) }, calendarLines(ctx.now)) : null,
     ]);
     const reading = caught ? withCatchUp(read, caught) : read;
