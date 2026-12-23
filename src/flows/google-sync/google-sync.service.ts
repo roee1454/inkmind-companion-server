@@ -144,6 +144,7 @@ export class GoogleSyncService implements OnModuleInit {
           : `הסנכרון ליומן גוגל נכשל עבור התור של ${who}. בדקו את חיבור היומן בהגדרות.`,
         type: 'warning',
         link: '/calendar',
+        about: { customerId: a.customerId, staffIds: [a.staffId] },
       })
       .catch(() => null);
   }

@@ -129,6 +129,7 @@ export class LifecycleCleanupService {
           message: `${unclosed.length} סשנים הסתיימו ועדיין לא נסגרו עם מחיר סופי:\n${lines.join('\n')}${more}`,
           type: 'warning',
           link: '/calendar',
+          about: { staffIds: unclosed.map((a) => a.staffId) },
         }),
     );
     return 1;

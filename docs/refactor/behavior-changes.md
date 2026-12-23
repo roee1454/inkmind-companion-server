@@ -59,6 +59,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-090 | An AI app can be connected as staff: a token carries an access (`read` or `staff`) the member picks on the connect page, and with `staff` the MCP endpoint has a tool for what a staff member does in the app (price, consultation, approve a time, write to customers, book, projects); the connect page takes the ink look of the app | `access_tokens.access`, `oauth_codes.access` (default `read`), `POST /access-tokens`, `POST /oauth/authorize/approve`, `openapi.json`, MCP tools | approved |
 | BC-131 | Staff hand an appointment or a whole project to another artist in one step, with a switch that tells the customer | routes `POST /appointments/{id}/artist`, `POST /projects/{id}/artist`, MCP tools `move_appointment_to_artist`, `move_project_to_artist`, `openapi.json` | approved |
 | BC-130 | An appointment's change of artist is checked against the new artist's calendar, leaves the previous artist's Google calendar, is logged, and the notice names both artists | `PATCH /appointments/{id}`, MCP `update_appointment`, error codes `artist_not_available`, `artist_unchanged`, `staff_inactive`, event `appointment.artist-changed` | approved |
+| BC-110 | Each staff member chooses what they are told about (only theirs, every system notification, or WhatsApp messages too) and turns notifications on and off | schema (two columns on `staff`, one on `notifications`), `GET /notifications` (a query flag), staff responses, `domain/notifications/audience` | approved |
 | BC-108 | The studio cancels while the customer has another request open: the apology is always sent and the open request goes on | `flows/booking-engine/staff`, `booking-requests` | approved |
 | BC-107 | The bot says an appointment was cancelled only when one was, and "cancel only hers" is about her appointment | booking engine, interpreter prompt | approved |
 | BC-106 | A move to a time already said is checked at once, with one yes, and a deposit already sent is not asked for again | booking engine | approved |
@@ -1593,6 +1594,17 @@ Requested by the owner (2026-12-23, project thread: an analytics screen for whic
 - **Tracked links.** `GET /analytics/source-links` gives a `wa.me` link per place the studio advertises, each opening with Hebrew words the source is read back from ("היי, הגעתי מהאינסטגרם"). The number is read from Meta; without it the texts are returned with no link.
 - Tests: `test/analytics.e2e-spec.ts`, `inquiry.rules.spec.ts`, `analytics.rules.spec.ts`, `attribution.rules.spec.ts`, `test/booking-engine-inbound.e2e-spec.ts`, `test/booking-engine-turn.e2e-spec.ts`.
 **Status:** approved; requested by the owner (2026-12-23).
+
+## BC-110: Each staff member chooses what they are told about
+Every notification was listed for everyone and pushed to every device of every active member.
+- `Staff.notificationLevel` (`mine`, `system`, `everything`; default `everything`, as before) and `Staff.notificationsEnabled` (default on), read in `GET /staff` and set through `PATCH /staff/{id}` by the member or an admin, and through the `update_my_profile` tool.
+- `Notification.concerns` holds the active staff a notification concerns, set when it is created: the artists of the customer's open appointments, booking requests and projects, else the artist of their last appointment that was held, and the staff its cause names (the artist of an appointment made or changed in the app, and the one it moved from). The customer comes from a link to a conversation or from `about`.
+- `mine` is what concerns the member; `system` adds every system notification; `everything` adds every customer's WhatsApp message. What concerns nobody in particular (a new customer, a studio matter) concerns the owners and admins.
+- The list, the unread count, read and delete (the routes and the tools) cover only what reaches the caller. Read state stays shared: one member's read is everyone's.
+- The push goes to the members a notification reaches who have notifications on. Off stops the push only; the list still follows the level. The test push ignores the switch.
+- `GET /notifications?alerting=true` returns nothing while the caller's notifications are off, for the Android app, which raises its own alerts from this list.
+- Tests: `audience.rules.spec.ts`, `test/notification-audience.e2e-spec.ts`.
+**Status:** approved; requested by the owner (2026-12-23). The owner chose the screen, not each rule above: who a notification concerns and what the managers take are the builder's reading, to confirm at the merge.
 
 ## BC-120: The studio writes its own context for the bot
 Asked for by the owner (2026-12-23, project chat): more context that the studio adds itself, given to the bot before every reply and made cheap with prompt caching.

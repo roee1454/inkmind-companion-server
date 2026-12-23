@@ -24,11 +24,18 @@ export class StaffNotifier {
     for (const step of steps) if (step.entity === 'parked_questions') await this.parked(step);
     for (const { notice, step } of staffNoticesFor(steps)) {
       try {
-        const conversationId = notice.link === 'cards' ? null : await this.conversationOf(step);
+        const subject = await this.subjectOf(step);
+        const conversationId = notice.link === 'cards' ? null : subject.conversationId;
         const link = conversationId ? conversationLink(conversationId) : notice.link === 'conversation' ? undefined : '/bot-cards';
         // BC-102: a notice about a customer on the blacklist says so, so the decision is made knowing it.
-        const mark = await this.markOf(step, conversationId);
-        await this.notifications.create({ title: notice.title, message: withBlacklistWarning(notice.message, mark), type: mark ? 'warning' : notice.type, ...(link ? { link } : {}) });
+        const mark = await this.markOf(subject.customerId);
+        await this.notifications.create({
+          title: notice.title,
+          message: withBlacklistWarning(notice.message, mark),
+          type: mark ? 'warning' : notice.type,
+          ...(link ? { link } : {}),
+          about: { customerId: subject.customerId },
+        });
       } catch (error) {
         // A notice never fails the move that caused it.
         this.logger.warn(`staff notice failed: ${String(error)}`);
@@ -62,25 +69,31 @@ export class StaffNotifier {
     }
   }
 
-  /** The blacklist mark of the step's customer. Never fails the notice: without the mark it still goes out. */
-  private async markOf(step: EngineStep, conversationId: string | null): Promise<BlacklistMark | null> {
+  /** The customer's blacklist mark. Never fails the notice: without the mark it still goes out. */
+  private async markOf(customerId: string | null): Promise<BlacklistMark | null> {
+    if (!customerId) return null;
     try {
-      const id = conversationId ?? (await this.conversationOf(step));
-      const c = id ? await this.prisma.conversation.findUnique({ where: { id }, select: { customerId: true } }) : null;
-      return c ? ((await this.blacklist.marksOf([c.customerId])).get(c.customerId) ?? null) : null;
+      return (await this.blacklist.marksOf([customerId])).get(customerId) ?? null;
     } catch {
       return null;
     }
   }
 
-  private async conversationOf(step: EngineStep): Promise<string | null> {
-    const byCustomer = async (customerId: string | undefined) =>
-      customerId ? ((await this.prisma.conversation.findUnique({ where: { customerId }, select: { id: true } }))?.id ?? null) : null;
+  /** The customer a step is about, whose artists its notice concerns, and the conversation the notice opens. */
+  private async subjectOf(step: EngineStep): Promise<{ customerId: string | null; conversationId: string | null }> {
+    const byCustomer = async (customerId: string | undefined) => ({
+      customerId: customerId ?? null,
+      conversationId: customerId ? ((await this.prisma.conversation.findUnique({ where: { customerId }, select: { id: true } }))?.id ?? null) : null,
+    });
+    const both = (row: { customerId: string; conversationId: string | null } | null) => ({ customerId: row?.customerId ?? null, conversationId: row?.conversationId ?? null });
     switch (step.entity) {
       case 'conversations':
-        return step.id;
+        return {
+          customerId: (await this.prisma.conversation.findUnique({ where: { id: step.id }, select: { customerId: true } }))?.customerId ?? null,
+          conversationId: step.id,
+        };
       case 'booking_requests':
-        return (await this.prisma.bookingRequest.findUnique({ where: { id: step.id }, select: { conversationId: true } }))?.conversationId ?? null;
+        return both(await this.prisma.bookingRequest.findUnique({ where: { id: step.id }, select: { customerId: true, conversationId: true } }));
       case 'appointments':
         return byCustomer((await this.prisma.appointment.findUnique({ where: { id: step.id }, select: { customerId: true } }))?.customerId);
       case 'deposits':
@@ -92,7 +105,7 @@ export class StaffNotifier {
       case 'waitlist':
         return byCustomer((await this.prisma.waitlistEntry.findUnique({ where: { id: step.id }, select: { customerId: true } }))?.customerId);
       case 'parked_questions':
-        return (await this.prisma.parkedQuestion.findUnique({ where: { id: step.id }, select: { conversationId: true } }))?.conversationId ?? null;
+        return both(await this.prisma.parkedQuestion.findUnique({ where: { id: step.id }, select: { customerId: true, conversationId: true } }));
     }
   }
 }

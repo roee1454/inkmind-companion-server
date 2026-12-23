@@ -95,6 +95,7 @@ export class CustomerBlacklist {
         message: `הגיעה הודעה פוגענית מאת ${marked.name || 'לקוח'}, והבוט הוסיף לרשימת המושחרים. אם זו טעות, אפשר להסיר את הסימון בכרטיס הלקוח.`,
         type: 'warning',
         link: customerLink(customerId),
+        about: { customerId },
       });
       return true;
     } catch (error) {
