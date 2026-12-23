@@ -4,8 +4,6 @@ import {
 } from '../src/domain/notifications/audience/audience.rules.js';
 import { conversationLink } from '../src/domain/notifications/notifications.rules.js';
 import { NotificationsService } from '../src/domain/notifications/notifications.service.js';
-import type { DomainEvent } from '../src/platform/events/domain-event.js';
-import { EventsService } from '../src/platform/events/events.service.js';
 import {
   makeAppointment,
   makeConversation,
@@ -254,19 +252,6 @@ describe('Who a notification reaches (BC-110, e2e)', () => {
       expect((await choose(dana, noa, { notificationLevel: 'everything' }).expect(403)).body.code).toBe('forbidden');
       await choose(noa, noa, { notificationLevel: 'loud' }).expect(400);
       expect(await t.prisma.staff.findUniqueOrThrow({ where: { id: noa.staff.id } })).toMatchObject({ notificationLevel: 'system', notificationsEnabled: false });
-    });
-
-    it('tells open apps to read the list again when a level changes, and not when only the switch does', async () => {
-      const seen: DomainEvent[] = [];
-      const sub = t.app.get(EventsService).stream.subscribe((e) => seen.push(e));
-      await choose(noa, noa, { notificationsEnabled: false }).expect(200);
-      await choose(noa, noa, { notificationLevel: 'mine' }).expect(200);
-      sub.unsubscribe();
-      expect(seen.filter((e) => e.type !== 'data.changed')).toEqual([
-        { type: 'staff.updated', staffId: noa.staff.id },
-        { type: 'staff.updated', staffId: noa.staff.id },
-        { type: 'notification.changed' },
-      ]);
     });
   });
 });

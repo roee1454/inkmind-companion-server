@@ -158,9 +158,6 @@ export class StaffService {
     if (dto.active === false)
       await this.bus.publish('staff.deactivated', { staffId: id });
     this.changed(id);
-    // What reaches the member changed: an open app refetches its list and its unread count.
-    if (dto.notificationLevel !== undefined)
-      this.events.emit({ type: 'notification.changed' });
     return this.dto(row);
   }
 

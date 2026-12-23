@@ -1552,6 +1552,5 @@ Every notification was listed for everyone and pushed to every device of every a
 - The list, the unread count, read and delete (the routes and the tools) cover only what reaches the caller. Read state stays shared: one member's read is everyone's.
 - The push goes to the members a notification reaches who have notifications on. Off stops the push only; the list still follows the level. The test push ignores the switch.
 - `GET /notifications?alerting=true` returns nothing while the caller's notifications are off, for the Android app, which raises its own alerts from this list.
-- A change of level emits `notification.changed`, so open apps read the list again.
 - Tests: `audience.rules.spec.ts`, `test/notification-audience.e2e-spec.ts`.
 **Status:** approved; requested by the owner (2026-12-23). The owner chose the screen, not each rule above: who a notification concerns and what the managers take are the builder's reading, to confirm at the merge.
