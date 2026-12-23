@@ -27,8 +27,8 @@ export class InterpreterService {
       try {
         const result = await generateText({
           model: this.models.interpreter(),
-          // The instructions are the same every turn: cached for an hour, so a turn pays for the conversation only.
-          system: systemWithBase(INTERPRETER_PROMPT, ctx.base),
+          // The instructions and the studio's context are the same every turn: cached for an hour, so a turn pays for the conversation only.
+          system: systemWithBase(INTERPRETER_PROMPT, ctx.studioContext, ctx.base),
           prompt,
           output: Output.object({ schema: interpretationSchema }),
           providerOptions: { anthropic: { effort: 'low' } },

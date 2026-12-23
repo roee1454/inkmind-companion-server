@@ -49,3 +49,4 @@ settings/             module, service, rules
 ```
 
 - BC-038: `customer-bot/` (controller, service, dto): `GET`/`PATCH /v1/settings/customer-bot`, the new engine's settings for the app's "בוט לקוחות" screen.
+- BC-120: `Settings.botContext`, the studio's own context for the bot, is one more field of those two routes (`BOT_CONTEXT_MAX` characters at most, stored trimmed). What the bot does with it is in `flows-booking-engine.md`.

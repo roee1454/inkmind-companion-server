@@ -145,6 +145,8 @@ export function lastSpeaker(lines: readonly ChatLine[] | undefined): ChatLine['f
 export interface InterpreterContext {
   /** Today and the conversation's language (prompts/base.rules.ts): sent with the instructions of the call. */
   base: string;
+  /** BC-120: the studio's own context as a block (prompts/base.rules.ts), or null when the studio wrote none. */
+  studioContext: string | null;
   /** "יום שלישי 15.12.2026 23:10", studio time. */
   now: string;
   /** BC-094: today and the coming days with their weekdays, to look a date up in. */
