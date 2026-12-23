@@ -148,6 +148,8 @@ export interface ReplyInput {
     /** The artist's estimate, for `send_estimate`. */
     estimate: { priceMin: number; priceMax: number; durationMinutes: number; sessions: number } | null;
     staffRejectionReason: string | null;
+    /** BC-097: the booking as it stands, one fact a line. */
+    known?: string[];
   } | null;
   /** The customer's waitlist entry the turn is about: their place in line, and the slot waited for or offered. */
   waitlist?: { place: number | null; start: Date | null; artistName: string | null; asked?: Date | null } | null;

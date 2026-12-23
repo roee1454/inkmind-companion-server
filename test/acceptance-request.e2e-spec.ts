@@ -7,7 +7,7 @@ import { CustomerTeller } from '../src/flows/booking-engine/reply/teller.service
 import type { TimerJob } from '../src/flows/booking-engine/timers/timer.rules.js';
 import { SettingsService } from '../src/domain/settings/settings.service.js';
 import { addArtist, customer, dm, engineStudio } from './helpers/acceptance.js';
-import { inDays } from './helpers/dates.js';
+import { inDays, modelSlot, ymd } from './helpers/dates.js';
 import { makeAppointment, makeCustomer, makeProject } from './helpers/factories.js';
 import { bearer, createTestApp, resetDatabase, type SessionBody, type TestApp } from './helpers/test-app.js';
 
@@ -43,7 +43,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
     it('a dotted date with an hour ("24.12 ב10") is that day at that hour, not today at 24:12', async () => {
       const c = await atChoosingSlot();
       const d = inDays(10);
-      await c.says(`${dm(d)} ב10`, { intent: 'propose_slot', slotText: `${dm(d)} ב10` });
+      await c.says(`${dm(d)} ב10`, { intent: 'propose_slot', slotText: modelSlot(`${dm(d)} ב10`) });
       expect((await c.request())!.proposedStart).toEqual(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 10, 0));
     });
 
@@ -57,7 +57,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
     it('an artist and a day in the first message are taken: the bot goes straight to confirming that slot', async () => {
       const c = await customer(t);
       const slot = tenDaysAt(12);
-      await c.says(`רוצה ייעוץ אצל רואי ב־${slot.words}`, { intent: 'book', kind: 'consultation', artist: 'רואי', slotText: slot.words }, { keepArtistStep: true });
+      await c.says(`רוצה ייעוץ אצל רואי ב־${slot.words}`, { intent: 'book', kind: 'consultation', artist: 'רואי', slotText: modelSlot(slot.words) }, { keepArtistStep: true });
       const request = (await c.request())!;
       expect(request.state).toBe('confirming_slot');
       expect(request.proposedStart).toEqual(slot.start);
@@ -126,7 +126,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
       const c = await customer(t);
       await c.says('רוצה ייעוץ אצל רואי', { intent: 'book', kind: 'consultation', artist: 'רואי' });
       const slot = tenDaysAt(12);
-      await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await c.says(slot.words, { intent: 'propose_slot', slotText: modelSlot(slot.words) });
       expect((await c.request())!.state).toBe('confirming_slot');
       const { reply } = await c.says('בעצם אני מעדיף את מאיה', { intent: 'other_artist' }, { phrased: 'אין בעיה, אצל מי מהם?' });
       expect((await c.request())!.state).toBe('choosing_artist');
@@ -135,7 +135,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
 
     it('H4: "the earliest you have" offers the first free times', async () => {
       const c = await atChoosingSlot();
-      await c.says('מה הכי מוקדם שיש?', { intent: 'propose_slot', slotText: 'הכי מוקדם שיש' }, { phrased: 'יש כמה מועדים קרובים' });
+      await c.says('מה הכי מוקדם שיש?', { intent: 'propose_slot', slotText: 'earliest' }, { phrased: 'יש כמה מועדים קרובים' });
       const q = (await c.question())!;
       expect(q.kind).toBe('choose_slot');
       expect(q.options).toHaveLength(3);
@@ -359,7 +359,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
     it('R22: a free slot is confirmed back with the full date', async () => {
       const c = await atChoosingSlot();
       const slot = tenDaysAt(15);
-      const { reply } = await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      const { reply } = await c.says(slot.words, { intent: 'propose_slot', slotText: modelSlot(slot.words) });
       expect((await c.request())!.state).toBe('confirming_slot');
       expect(reply).toContain(dm(slot.start));
       expect(reply).toContain('15:00');
@@ -370,7 +370,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
       const slot = tenDaysAt(13);
       await makeAppointment(t, other.id, { staffId: owner.staff.id, startTime: slot.start, durationMinutes: 120, status: 'confirmed' });
       const c = await atChoosingSlot();
-      const { reply } = await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      const { reply } = await c.says(slot.words, { intent: 'propose_slot', slotText: modelSlot(slot.words) });
       const q = (await c.question())!;
       expect(q.kind).toBe('choose_slot');
       expect(q.options).toHaveLength(3);
@@ -384,7 +384,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
       const slot = tenDaysAt(13);
       await makeAppointment(t, other.id, { staffId: owner.staff.id, startTime: slot.start, durationMinutes: 120, status: 'confirmed' });
       const c = await atChoosingSlot();
-      await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await c.says(slot.words, { intent: 'propose_slot', slotText: modelSlot(slot.words) });
       await c.says('מעוניין', { intent: 'confirm' });
       expect((await c.request())!.proposedStart).toBeNull();
       expect((await c.question())!.kind).toBe('choose_slot');
@@ -392,12 +392,12 @@ describe('Acceptance: general and booking request (e2e)', () => {
 
     it('R25: "12.1" is the 12th of January, never 12:01', async () => {
       const c = await atChoosingSlot();
-      await c.says('12.1 בשעה 10:00', { intent: 'propose_slot', slotText: '12.1 בשעה 10:00' });
+      await c.says('12.1 בשעה 10:00', { intent: 'propose_slot', slotText: modelSlot('12.1 בשעה 10:00') });
       const start = (await c.request())!.proposedStart!;
       expect([start.getDate(), start.getMonth(), start.getHours(), start.getMinutes()]).toEqual([12, 0, 10, 0]);
     });
 
-    describe('date words, read in studio time against the day they were written', () => {
+    describe('the model\'s dates, checked in studio time against the day they were written', () => {
       /** A consultation at choosing_slot, as of `at`. */
       const choosingAt = async (at: Date) => {
         const c = await customer(t);
@@ -409,14 +409,14 @@ describe('Acceptance: general and booking request (e2e)', () => {
       it('R26: on Sunday, "Sunday" is next Sunday, never today', async () => {
         const at = new Date(2027, 0, 3, 10, 0);
         const c = await choosingAt(at);
-        await c.says('ראשון', { intent: 'propose_slot', slotText: 'ראשון' }, { at });
+        await c.says('ראשון', { intent: 'propose_slot', slotText: '2027-01-10' }, { at });
         expect(await offeredDays(c)).toEqual([10]);
       });
 
       it('R27: "the middle of next week" is Tuesday and Wednesday of next week', async () => {
         const at = new Date(2027, 0, 3, 10, 0);
         const c = await choosingAt(at);
-        await c.says('באמצע השבוע הבא', { intent: 'propose_slot', slotText: 'באמצע השבוע הבא' }, { at });
+        await c.says('באמצע השבוע הבא', { intent: 'propose_slot', slotText: '2027-01-12|2027-01-13' }, { at });
         const days = await offeredDays(c);
         expect(days.length).toBeGreaterThan(0);
         expect(days.every((d) => d === 12 || d === 13)).toBe(true);
@@ -425,28 +425,28 @@ describe('Acceptance: general and booking request (e2e)', () => {
       it('R28: on 20.12, "1.1" is January 1 of next year', async () => {
         const at = new Date(2027, 11, 20, 10, 0);
         const c = await choosingAt(at);
-        await c.says('1.1 בשעה 10:00', { intent: 'propose_slot', slotText: '1.1 בשעה 10:00' }, { at });
+        await c.says('1.1 בשעה 10:00', { intent: 'propose_slot', slotText: '2028-01-01 10:00' }, { at });
         expect((await c.request())!.proposedStart).toEqual(new Date(2028, 0, 1, 10, 0));
       });
 
       it('R29: at 23:30, "tomorrow at 10" is 10:00 tomorrow in studio time', async () => {
         const at = new Date(2027, 0, 3, 23, 30);
         const c = await choosingAt(at);
-        await c.says('מחר ב־10', { intent: 'propose_slot', slotText: 'מחר ב־10' }, { at });
+        await c.says('מחר ב־10', { intent: 'propose_slot', slotText: '2027-01-04 10:00' }, { at });
         expect((await c.request())!.proposedStart).toEqual(new Date(2027, 0, 4, 10, 0));
       });
     });
 
     it('R30: "today at 18" cannot be booked the same day', async () => {
       const c = await atChoosingSlot();
-      await c.says('היום ב־18', { intent: 'propose_slot', slotText: 'היום ב־18' });
+      await c.says('היום ב־18', { intent: 'propose_slot', slotText: `${ymd(new Date())} 18:00` });
       expect((await c.request())!.proposedStart).toBeNull();
     });
 
     it('R37: "sababa" confirms the slot', async () => {
       const c = await atChoosingSlot();
       const slot = tenDaysAt(10);
-      await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await c.says(slot.words, { intent: 'propose_slot', slotText: modelSlot(slot.words) });
       await c.says('סבבה', { intent: 'confirm' });
       expect((await c.request())!.state).toBe('awaiting_staff');
     });
@@ -454,7 +454,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
     it('R38: "umm" at confirming asks again', async () => {
       const c = await atChoosingSlot();
       const slot = tenDaysAt(10);
-      await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await c.says(slot.words, { intent: 'propose_slot', slotText: modelSlot(slot.words) });
       await c.says('אממ', { intent: 'other', confidence: 'low' });
       expect((await c.request())!.state).toBe('confirming_slot');
       expect((await c.question())!.kind).toBe('confirm_slot');
@@ -464,7 +464,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
       await t.prisma.settings.updateMany({ data: { staffApprovalBeforeHold: false } });
       const c = await atChoosingSlot();
       const slot = tenDaysAt(10);
-      await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await c.says(slot.words, { intent: 'propose_slot', slotText: modelSlot(slot.words) });
       await c.says('כן');
       const appt = await t.prisma.appointment.findFirstOrThrow({ where: { customerId: c.customer.id } });
       expect(appt.startTime.getTime()).toBe(slot.start.getTime());
@@ -474,11 +474,11 @@ describe('Acceptance: general and booking request (e2e)', () => {
     it('R43: a slot held for staff approval is not offered to another customer', async () => {
       const slot = tenDaysAt(10);
       const first = await atChoosingSlot();
-      await first.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await first.says(slot.words, { intent: 'propose_slot', slotText: modelSlot(slot.words) });
       await first.says('כן');
       const second = await customer(t, 'יעל');
       await second.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
-      await second.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await second.says(slot.words, { intent: 'propose_slot', slotText: modelSlot(slot.words) });
       expect((await second.request())!.proposedStart).toBeNull();
       expect((await second.question())!.kind).toBe('choose_slot');
     });
@@ -486,7 +486,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
     it('R46: waiting for staff, the customer wants another time: the hold is released', async () => {
       const c = await atChoosingSlot();
       const slot = tenDaysAt(10);
-      await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await c.says(slot.words, { intent: 'propose_slot', slotText: modelSlot(slot.words) });
       await c.says('כן');
       await c.says('בעצם אפשר מועד אחר?', { intent: 'change_slot' });
       expect(await c.request()).toMatchObject({ state: 'choosing_slot', softHold: false });
@@ -505,7 +505,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
       expect(await c.request()).toMatchObject({ state: 'choosing_slot', kind: 'session', staffId: owner.staff.id, projectId: project.id });
       expect((await c.request())!.estimate).toMatchObject({ durationMinutes: 180, priceMin: 1500, priceMax: 2500 });
       const slot = tenDaysAt(10);
-      await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await c.says(slot.words, { intent: 'propose_slot', slotText: modelSlot(slot.words) });
       await c.says('כן');
       const appt = await t.prisma.appointment.findFirstOrThrow({ where: { customerId: c.customer.id, status: 'pending' } });
       expect(appt).toMatchObject({ projectId: project.id, durationMinutes: 180 });
@@ -543,7 +543,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
       const slot = tenDaysAt(10);
       const other = await makeCustomer(t);
       await makeAppointment(t, other.id, { staffId: owner.staff.id, startTime: slot.start, durationMinutes: 120, status: 'confirmed' });
-      await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await c.says(slot.words, { intent: 'propose_slot', slotText: modelSlot(slot.words) });
       expect(await c.request()).toMatchObject({ state: 'confirming_slot', staffId: mia.id, proposedStart: slot.start });
     });
     it('R11: tattoo, "doesn\'t matter": the estimate card goes to staff, and whoever answers it is the artist', async () => {
@@ -602,14 +602,14 @@ describe('Acceptance: general and booking request (e2e)', () => {
       const c = await atChoosingSlot();
       const far = inDays(150);
       const words = `${dm(far)} בשעה 10:00`;
-      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says(words, { intent: 'propose_slot', slotText: modelSlot(words) });
       expect((await c.request())!).toMatchObject({ state: 'choosing_slot', proposedStart: null });
     });
 
     it('R34: a two-hour slot at 19:00 when the artist works until 20:00 is not proposed', async () => {
       const c = await atChoosingSlot();
       const slot = tenDaysAt(19);
-      await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await c.says(slot.words, { intent: 'propose_slot', slotText: modelSlot(slot.words) });
       expect((await c.request())!.proposedStart).toBeNull();
       const q = await c.question();
       for (const o of q?.options ?? []) expect(new Date(o.value).getHours()).toBeLessThanOrEqual(18);
@@ -622,7 +622,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
       const sat = inDays(10);
       while (sat.getDay() !== 6) sat.setDate(sat.getDate() + 1);
       const words = `${dm(sat)} בשעה 12:00`;
-      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says(words, { intent: 'propose_slot', slotText: modelSlot(words) });
       expect((await c.request())!.proposedStart).toBeNull();
       for (const o of (await c.question())?.options ?? []) expect([5, 6]).not.toContain(new Date(o.value).getDay());
     });
@@ -632,7 +632,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
       const d = slot.start;
       await t.prisma.studioClosure.create({ data: { date: new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), reason: 'חג', source: 'hebcal' } });
       const c = await atChoosingSlot();
-      await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await c.says(slot.words, { intent: 'propose_slot', slotText: modelSlot(slot.words) });
       expect((await c.request())!).toMatchObject({ state: 'choosing_slot', proposedStart: null });
       const options = (await c.question())?.options ?? [];
       expect(options.length).toBeGreaterThan(0);
@@ -644,7 +644,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
       await t.app.get(SettingsService).update({ depositConsultation: 200 });
       const c = await atChoosingSlot();
       const slot = tenDaysAt(10);
-      const { reply } = await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      const { reply } = await c.says(slot.words, { intent: 'propose_slot', slotText: modelSlot(slot.words) });
       const days = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
       expect(reply).toContain(dm(slot.start));
       expect(reply).toContain(days[slot.start.getDay()]!);
@@ -655,7 +655,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
     it('R40: the slot was taken meanwhile: on yes, options instead of a hold', async () => {
       const c = await atChoosingSlot();
       const slot = tenDaysAt(10);
-      await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await c.says(slot.words, { intent: 'propose_slot', slotText: modelSlot(slot.words) });
       const other = await makeCustomer(t);
       await makeAppointment(t, other.id, { staffId: owner.staff.id, startTime: slot.start, durationMinutes: 120, status: 'confirmed' });
       await c.says('כן');
@@ -670,8 +670,8 @@ describe('Acceptance: general and booking request (e2e)', () => {
       const a = await atChoosingSlot();
       const b = await atChoosingSlot();
       // Both proposed before either held it: neither saw the other's choice.
-      await a.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
-      await b.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+      await a.says(slot.words, { intent: 'propose_slot', slotText: modelSlot(slot.words) });
+      await b.says(slot.words, { intent: 'propose_slot', slotText: modelSlot(slot.words) });
       await Promise.all([a.says('כן'), b.says('כן')]);
       const states = [(await a.request())!.state, (await b.request())!.state].sort();
       expect(states).toEqual(['approved', 'choosing_slot']);
@@ -681,7 +681,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
       const waiting = async (hour = 10) => {
         const c = await atChoosingSlot();
         const slot = tenDaysAt(hour);
-        await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+        await c.says(slot.words, { intent: 'propose_slot', slotText: modelSlot(slot.words) });
         await c.says('כן');
         const r = (await c.request())!;
         expect(r).toMatchObject({ state: 'awaiting_staff', softHold: true });
@@ -768,7 +768,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
       try {
         const c = await customer(t);
         await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
-        await c.says(slot.words, { intent: 'propose_slot', slotText: slot.words });
+        await c.says(slot.words, { intent: 'propose_slot', slotText: modelSlot(slot.words) });
         await c.says('כן', { intent: 'confirm' });
         expect((await c.request())!.state).toBe('awaiting_staff');
       } finally {

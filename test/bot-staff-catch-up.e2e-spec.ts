@@ -7,7 +7,7 @@ import {
   engineStudio,
   type Reading,
 } from './helpers/acceptance.js';
-import { inDays } from './helpers/dates.js';
+import { inDays, modelSlot, ymd } from './helpers/dates.js';
 import { makeMessage } from './helpers/factories.js';
 import {
   bearer,
@@ -106,14 +106,14 @@ describe('Bot after staff wrote (BC-084, e2e)', () => {
         intent: 'give_details',
         description: 'גוקו',
         size: 10,
-        slotText: 'שעה שתיים',
+        slotText: '14:00',
       },
       {
         description: { value: 'גוקו', quote: 'קעקוע של גוקו' },
         placement: { value: 'רגל', quote: 'ברגל שלי' },
         size: null,
         slot: {
-          text: `${dm(day)} בשעה שתיים`,
+          text: `${ymd(day)} 14:00`,
           quotes: [`זמין ב־${dm(day)}`, 'שעה שתיים כזה'],
           agreedQuote: null,
         },
@@ -128,12 +128,12 @@ describe('Bot after staff wrote (BC-084, e2e)', () => {
         description: 'גוקו',
         placement: 'רגל',
         size: 10,
-        slotText: `${dm(day)} בשעה שתיים`,
+        slotText: `${ymd(day)} 14:00`,
       },
     });
     expect(turn!.interpretation).toMatchObject({
       placement: 'רגל',
-      slotText: `${dm(day)} בשעה שתיים`,
+      slotText: `${ymd(day)} 14:00`,
     });
     const notice = await t.prisma.notification.findFirst({
       where: { title: 'הבוט קלט מהשיחה עם הצוות' },
@@ -166,13 +166,13 @@ describe('Bot after staff wrote (BC-084, e2e)', () => {
 
     const { turn } = await botAnswers(
       c.conversation.id,
-      { intent: 'confirm', slotText: `${dm(day)} ב־14:00` },
+      { intent: 'confirm', slotText: modelSlot(`${dm(day)} ב־14:00`) },
       {
         description: null,
         placement: null,
         size: null,
         slot: {
-          text: `${dm(day)} ב־14:00`,
+          text: modelSlot(`${dm(day)} ב־14:00`),
           quotes: [`אז ${dm(day)} ב14:00`],
           agreedQuote: 'נשמע מעולה',
         },
@@ -197,14 +197,14 @@ describe('Bot after staff wrote (BC-084, e2e)', () => {
 
     await botAnswers(
       c.conversation.id,
-      { intent: 'confirm', slotText: `${dm(day)} ב־14:00` },
+      { intent: 'confirm', slotText: modelSlot(`${dm(day)} ב־14:00`) },
       // "בטח" is not in the customer's line: no agreement, the bot asks to confirm.
       {
         description: null,
         placement: null,
         size: null,
         slot: {
-          text: `${dm(day)} ב־14:00`,
+          text: modelSlot(`${dm(day)} ב־14:00`),
           quotes: [`אז ${dm(day)} ב14:00`],
           agreedQuote: 'בטח',
         },
@@ -222,7 +222,7 @@ describe('Bot after staff wrote (BC-084, e2e)', () => {
     await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
     await c.says(`${dm(day)} ב־14:00`, {
       intent: 'propose_slot',
-      slotText: `${dm(day)} ב־14:00`,
+      slotText: modelSlot(`${dm(day)} ב־14:00`),
     });
     expect(t.models.catchUpPrompts).toHaveLength(0);
     expect((await c.request())!.state).toBe('confirming_slot');

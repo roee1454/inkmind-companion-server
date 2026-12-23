@@ -7,7 +7,7 @@ import { TimerScheduler } from '../src/flows/booking-engine/timers/scheduler.ser
 import { BookingTimerWorker } from '../src/flows/booking-engine/timers/timer.worker.js';
 import { customer, dm, engineStudio } from './helpers/acceptance.js';
 import { dayMonth } from '../src/flows/booking-engine/reply/text.rules.js';
-import { inDays } from './helpers/dates.js';
+import { inDays, modelSlot, ymd } from './helpers/dates.js';
 import { makeAppointment, makeProject } from './helpers/factories.js';
 import { windowAround } from '../src/domain/waitlist/waitlist.rules.js';
 import { bearer, createTestApp, resetDatabase, type SessionBody, type TestApp } from './helpers/test-app.js';
@@ -42,7 +42,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
     const d = inDays(10);
     const words = `${dm(d)} בשעה 10:00`;
     await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
-    await c.says(words, { intent: 'propose_slot', slotText: words });
+    await c.says(words, { intent: 'propose_slot', slotText: modelSlot(words) });
     const said = await c.says('כן');
     const appointment = await t.prisma.appointment.findFirstOrThrow({ where: { customerId: c.customer.id } });
     return { ...c, appointment, said };
@@ -158,7 +158,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
 
       const d = inDays(12);
       const words = `${dm(d)} בשעה 12:00`;
-      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says(words, { intent: 'propose_slot', slotText: modelSlot(words) });
       await c.says('כן');
       const next = await t.prisma.appointment.findFirstOrThrow({ where: { customerId: c.customer.id, status: 'pending' } });
       expect(next.id).not.toBe(c.appointment.id);
@@ -178,7 +178,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
 
       const d = inDays(14);
       const words = `${dm(d)} בשעה 12:00`;
-      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says(words, { intent: 'propose_slot', slotText: modelSlot(words) });
       await c.says('כן');
       const old = await t.prisma.appointment.findUniqueOrThrow({ where: { id: c.appointment.id } });
       expect(old.status).not.toBe('confirmed');
@@ -207,7 +207,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect((await c.request())!).toMatchObject({ state: 'choosing_slot', replacesAppointmentId: appointment.id });
       const d = inDays(12);
       const words = `${dm(d)} באותה שעה`;
-      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says(words, { intent: 'propose_slot', slotText: `${ymd(d)} 12:00` });
       expect((await c.request())!.proposedStart).toEqual(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0));
     });
 
@@ -232,7 +232,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       const d = inDays(10);
       const words = `${dm(d)} בשעה 10:00`;
       await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
-      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says(words, { intent: 'propose_slot', slotText: modelSlot(words) });
       const { reply } = await c.says('כן');
       expect(reply).toContain(`עם רואי, יום`);
       expect(reply).toContain(`${dayMonth(d)} בשעה 10:00. הכתובת: שוהם מרקט, קומה מינוס אחת. לפני התור: לאכול טוב`);
@@ -245,7 +245,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       const d = inDays(10);
       const words = `${dm(d)} בשעה 10:00`;
       await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
-      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says(words, { intent: 'propose_slot', slotText: modelSlot(words) });
       const { reply } = await c.says('כן');
       expect(reply).toContain('התור נקבע');
       const [reminder] = t.bookingTimers.of('reminder_due');
@@ -260,7 +260,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       const d = inDays(10);
       const words = `${dm(d)} בשעה 10:00`;
       await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
-      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says(words, { intent: 'propose_slot', slotText: modelSlot(words) });
       await c.says('כן');
       await t.prisma.conversation.update({ where: { id: c.conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() - 3_600_000) } });
       const reminders = t.bookingTimers.of('reminder_due');
@@ -282,7 +282,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       await c.says('Hi, I would like to book a consultation please', { intent: 'book', kind: 'consultation' }, { phrased: 'מתאים לך הסגנון שלו?', translated: 'Does his style suit you?', keepArtistStep: true });
       await c.says('yes', null, { phrased: 'מתי נוח לך?', translated: 'When suits you?' });
       expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).language).toBe('en');
-      await c.says(`${dm(d)} at 10:00`, { intent: 'propose_slot', slotText: words }, { translated: `Wednesday ${dayMonth(d)} at 10:00, does that work?` });
+      await c.says(`${dm(d)} at 10:00`, { intent: 'propose_slot', slotText: modelSlot(words) }, { translated: `Wednesday ${dayMonth(d)} at 10:00, does that work?` });
       await c.says('yes', null, { translated: `Booked for ${dayMonth(d)} at 10:00` });
       await t.prisma.conversation.update({ where: { id: c.conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() - 3_600_000) } });
       const reminders = t.bookingTimers.of('reminder_due');
@@ -410,7 +410,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       const d = inDays(10);
       const words = `${dm(d)} בשעה 10:00`;
       await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
-      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says(words, { intent: 'propose_slot', slotText: modelSlot(words) });
       await c.says('כן');
       const [end] = t.bookingTimers.of('end_passed');
       await fire(end!, new Date(new Date(end!.at).getTime() + 2 * 3_600_000));
@@ -438,7 +438,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       const d = inDays(10);
       const words = `${dm(d)} בשעה 10:00`;
       await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
-      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says(words, { intent: 'propose_slot', slotText: modelSlot(words) });
       await c.says('כן');
       const appointment = await t.prisma.appointment.findFirstOrThrow({ where: { customerId: c.customer.id } });
       expect(await t.prisma.healthForm.count({ where: { appointmentId: appointment.id } })).toBe(0);
@@ -532,7 +532,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       const d = inDays(12);
       const words = `${dm(d)} בשעה 10:00`;
       await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
-      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says(words, { intent: 'propose_slot', slotText: modelSlot(words) });
       await c.says('כן');
       const next = await t.prisma.appointment.findFirstOrThrow({ where: { customerId: c.customer.id, status: 'pending' } });
       expect(await t.prisma.healthForm.count({ where: { appointmentId: next.id } })).toBe(0);
@@ -661,7 +661,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       const c = await customer(t);
       await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
       const words = `${dm(wanted)} בשעה 13:00`;
-      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says(words, { intent: 'propose_slot', slotText: modelSlot(words) });
       expect((await c.question())!).toMatchObject({ kind: 'choose_slot', wanted: wanted.toISOString() });
       expect(lastPrompt()).toContain('רשימת המתנה');
       await c.says('אף אחד לא מתאים, תכניס אותי לרשימת המתנה', { intent: 'waitlist' });
@@ -679,8 +679,8 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       const c = await customer(t);
       await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
       const words = `${dm(wanted)} בשעה 13:00`;
-      await c.says(words, { intent: 'propose_slot', slotText: words });
-      await c.says('תכניס אותי לרשימה לאותו יום בצהריים', { intent: 'waitlist', slotText: `${dm(wanted)} בצהריים` });
+      await c.says(words, { intent: 'propose_slot', slotText: modelSlot(words) });
+      await c.says('תכניס אותי לרשימה לאותו יום בצהריים', { intent: 'waitlist', slotText: modelSlot(`${dm(wanted)} בצהריים`) });
       const entry = await t.prisma.waitlistEntry.findFirstOrThrow({ where: { customerId: c.customer.id } });
       expect(entry.window).toMatchObject({ days: [wanted.getDay()], from: '12:00', to: '15:00' });
     });
@@ -700,7 +700,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       const wanted = tenDays(10);
       // The appointment at 16:00 that day, whatever the time now (at 10 days + 6 hours it overlapped 10:00 at night).
       const c = await confirmedIn((tenDays(16).getTime() - Date.now()) / 3_600_000);
-      await c.says('אבל הייתי מעדיף את 10:00 באותו יום', { intent: 'waitlist', slotText: `${dm(wanted)} בשעה 10:00` });
+      await c.says('אבל הייתי מעדיף את 10:00 באותו יום', { intent: 'waitlist', slotText: modelSlot(`${dm(wanted)} בשעה 10:00`) });
       const entry = await t.prisma.waitlistEntry.findFirstOrThrow({ where: { customerId: c.customer.id } });
       expect(entry).toMatchObject({ currentAppointmentId: c.appointment.id, wantedStart: wanted, window: null });
       await freeUp(wanted);
@@ -720,7 +720,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       const c = await customer(t);
       await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
       const words = `${dm(slot)} בשעה 16:00`;
-      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says(words, { intent: 'propose_slot', slotText: modelSlot(words) });
       expect((await c.request())!.state).toBe('confirming_slot');
       await c.says('כן, ותוסיף אותי לרשימה ל־14:00', { intent: 'waitlist', slotText: '14:00' });
       expect((await c.request())!).toMatchObject({ state: 'confirming_slot', proposedStart: slot });
@@ -744,7 +744,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       const other = await customer(t, 'אחר');
       await other.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
       const words = `${dm(slot)} בשעה 13:00`;
-      await other.says(words, { intent: 'propose_slot', slotText: words });
+      await other.says(words, { intent: 'propose_slot', slotText: modelSlot(words) });
       expect((await other.request())!.state).toBe('choosing_slot');
       await first.says('כן');
       expect(await first.request()).toMatchObject({ state: 'confirming_slot', proposedStart: slot, staffId: owner.staff.id });
@@ -798,7 +798,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       await confirmedAt(wanted);
       const c = await customer(t);
       await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' });
-      await c.says(`${dm(wanted)} בשעה 13:00`, { intent: 'propose_slot', slotText: `${dm(wanted)} בשעה 13:00` });
+      await c.says(`${dm(wanted)} בשעה 13:00`, { intent: 'propose_slot', slotText: modelSlot(`${dm(wanted)} בשעה 13:00`) });
       await c.says('רשימת המתנה', { intent: 'waitlist' });
       const [expiry] = t.bookingTimers.of('expiry_due');
       expect(new Date(expiry!.at).getTime() - Date.now()).toBeGreaterThan(29 * 24 * 3_600_000);
@@ -901,7 +901,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       await t.prisma.conversation.update({ where: { id: c.conversation.id }, data: { whatsappWindowExpiresAt: new Date(Date.now() + 3_600_000) } });
       await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' }, { phrased: 'מתי נוח לך?' });
       const words = `${dm(inDays(10))} בשעה 10:00`;
-      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says(words, { intent: 'propose_slot', slotText: modelSlot(words) });
       expect((await c.question())!.kind).toBe('confirm_slot');
       await t.http().post(`/v1/conversations/${c.conversation.id}/messages`).set(bearer(owner)).send({ body: 'כאן רואי, רגע בודק' }).expect(201);
       const before = sent().length;
@@ -930,7 +930,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(t.whatsapp.sentText).toEqual([]);
       const d = inDays(10);
       const words = `${dm(d)} בשעה 10:00`;
-      await c.says(words, { intent: 'propose_slot', slotText: words });
+      await c.says(words, { intent: 'propose_slot', slotText: modelSlot(words) });
       expect(sent()).toHaveLength(1);
       expect(sent()[0]).toContain('מתאים לך?');
     });

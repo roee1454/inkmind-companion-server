@@ -125,13 +125,13 @@ export class EngineTurnRunner {
         const from = m.direction === 'inbound' ? ('customer' as const) : m.senderType === 'ai_bot' ? ('bot' as const) : ('staff' as const);
         // BC-087: staff answered a question the bot passed on; the bot stays in charge and reads it as such.
         const aside = from === 'staff' && Boolean(m.answered);
-        return { id: m.id, from, text: aside ? `${ANSWER_MARK} ${m.text}` : m.text, ...(aside ? { aside } : {}) };
+        return { id: m.id, from, at: m.timestamp, text: aside ? `${ANSWER_MARK} ${m.text}` : m.text, ...(aside ? { aside } : {}) };
       });
     // The interpreter reads the conversation before the new message; the phraser reads it with the message.
     const earlier = lines.filter((l) => !pending.ids.includes(l.id)).slice(-HISTORY_MESSAGES);
     // BC-078: a reply that quotes an older message is read against it, not against the bot's last line.
     const quoted = quotedLine(recent, pending.ids, earlier);
-    const line = ({ from, text, ...l }: { from: 'customer' | 'bot' | 'staff'; text: string; aside?: boolean }) => ({ from, text, ...(l.aside ? { aside: true } : {}) });
+    const line = ({ from, text, ...l }: { from: 'customer' | 'bot' | 'staff'; text: string; at?: Date; aside?: boolean }) => ({ from, text, ...(l.at ? { at: l.at } : {}), ...(l.aside ? { aside: true } : {}) });
     const before = [...earlier, ...(quoted ? [quoted] : [])].map(line);
     const history = lines.slice(-HISTORY_MESSAGES).map(line);
     // BC-084: staff wrote since the last message a bot turn read: that stretch of the conversation is read for what it settled.

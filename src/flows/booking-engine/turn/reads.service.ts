@@ -82,12 +82,12 @@ export class TurnReads {
       where: { conversationId },
       orderBy: [{ createdAt: 'desc' }, { timestamp: 'desc' }],
       take,
-      select: { direction: true, type: true, body: true, transcript: true, senderType: true, whatsappMessageId: true, platformKind: true, forwarded: true },
+      select: { direction: true, type: true, body: true, transcript: true, senderType: true, whatsappMessageId: true, platformKind: true, forwarded: true, timestamp: true },
     });
     return rows
       .filter((m) => !isStaffNote(m.whatsappMessageId))
       .reverse()
-      .map((m) => ({ from: m.direction === 'inbound' ? ('customer' as const) : m.senderType === 'ai_bot' ? ('bot' as const) : ('staff' as const), text: lineText({ ...m, body: readableBody(m) }) }))
+      .map((m) => ({ from: m.direction === 'inbound' ? ('customer' as const) : m.senderType === 'ai_bot' ? ('bot' as const) : ('staff' as const), at: m.timestamp, text: lineText({ ...m, body: readableBody(m) }) }))
       .filter((l) => l.text);
   }
 

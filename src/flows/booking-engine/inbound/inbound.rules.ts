@@ -147,7 +147,7 @@ export function windowHandoff(input: { window: Date; botBack: Date | null; timeZ
   return `הלקוח כתב מחוץ לשעות הבוט. הבוט חוזר לענות רק ב${at(input.botBack)}, אחרי שחלון 24 השעות של וואטסאפ נסגר (${at(input.window)}). עד אז אפשר לענות ללקוח רגיל, ואחר כך רק בתבנית מאושרת.`;
 }
 
-type Line = { id: string; from: 'customer' | 'bot' | 'staff'; text: string };
+type Line = { id: string; from: 'customer' | 'bot' | 'staff'; text: string; at?: Date };
 
 /**
  * BC-078: the customer answered by quoting an older message ("swipe to reply"). The quoted message joins the history as
@@ -155,7 +155,7 @@ type Line = { id: string; from: 'customer' | 'bot' | 'staff'; text: string };
  * quote is the last line anyway, or is older than the messages the turn reads.
  */
 export function quotedLine(
-  recent: readonly { id: string; direction: string; senderType: string; type: string; body: string | null; whatsappMessageId: string; replyToWamid: string | null; platformKind?: string | null }[],
+  recent: readonly { id: string; direction: string; senderType: string; type: string; body: string | null; whatsappMessageId: string; replyToWamid: string | null; platformKind?: string | null; timestamp?: Date }[],
   pendingIds: readonly string[],
   earlier: readonly Line[],
 ): Line | null {
@@ -165,7 +165,7 @@ export function quotedLine(
   const text = lineText(target);
   if (!text) return null;
   const from = target.direction === 'inbound' ? 'customer' : target.senderType === 'ai_bot' ? 'bot' : 'staff';
-  return { id: target.id, from, text: `${QUOTED_MARK} ${text}` };
+  return { id: target.id, from, text: `${QUOTED_MARK} ${text}`, ...(target.timestamp ? { at: target.timestamp } : {}) };
 }
 
 /** BC-088: the "staff have your message" line is said again at most this often while the customer keeps writing. */

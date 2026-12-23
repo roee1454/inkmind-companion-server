@@ -27,23 +27,23 @@ export class CatchUpService {
   async read(
     lines: readonly ChatLine[],
     request: readonly string[],
-    now: Date,
     nowLabel: string,
     base: string,
+    calendar: readonly string[],
   ): Promise<CaughtUp> {
     try {
       const result = await generateText({
         model: this.models.catchUp(),
         system: systemWithBase(CATCH_UP_PROMPT, base),
-        prompt: buildCatchUpInput(lines, request, nowLabel),
+        prompt: buildCatchUpInput(lines, request, nowLabel, calendar),
         output: Output.object({ schema: catchUpSchema }),
         providerOptions: { anthropic: { effort: 'low' } },
         abortSignal: AbortSignal.timeout(CATCH_UP_TIMEOUT_MS),
       });
-      return checkCatchUp(result.output, lines, now);
+      return checkCatchUp(result.output, lines);
     } catch (error) {
       this.logger.warn(`catch-up reading failed: ${String(error)}`);
-      return checkCatchUp(NOTHING_CAUGHT, lines, now);
+      return checkCatchUp(NOTHING_CAUGHT, lines);
     }
   }
 }

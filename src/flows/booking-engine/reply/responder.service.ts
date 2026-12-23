@@ -1,3 +1,5 @@
+import { requestLines, requestSummary } from '../interpret/context.rules.js';
+import { slotWordsLabel } from '../slots/slot.rules.js';
 import { bookingRequestMachine } from '../../../domain/booking-requests/machine/machine.rules.js';
 import { type TemplateMessage, templateFor } from './template.rules.js';
 import { SlotService } from '../slots/slot.service.js';
@@ -172,11 +174,12 @@ export class ResponderService {
     if (!says.length) return { text: fixed.join('\n\n'), needsStaff: false, ...withTemplate };
 
     const history = opts.history ?? [];
+    const booking = request?.known ?? (await this.openRequestFacts(turn, opts.conversationId ?? null, settings))?.known ?? [];
     const today = todayLabel(new Date());
     // What the studio gave may be said; what the customer wrote may be said back as a date, an hour or a size (BC-053).
-    const facts = [...says.flatMap((p) => p.facts), ...fixed, ...(customerName ? [customerName] : []), ...history.filter((h) => h.from !== 'customer').map((h) => h.text), today];
+    const facts = [...says.flatMap((p) => p.facts), ...fixed, ...(customerName ? [customerName] : []), ...history.filter((h) => h.from !== 'customer').map((h) => h.text), today, ...booking];
     const said = history.filter((h) => h.from === 'customer').map((h) => h.text);
-    const prompt = buildPhraserInput(parts, { customerName, gender: reading?.gender ?? null, firstReply: opts.firstReply ?? false, history });
+    const prompt = buildPhraserInput(parts, { customerName, gender: reading?.gender ?? null, firstReply: opts.firstReply ?? false, history, booking });
     const base = studioBase(new Date(), opts.language ?? 'he');
     const attempt = async (input: string) => {
       const out = await this.phrase(input, base);
@@ -331,6 +334,8 @@ export class ResponderService {
       artistBackOn: await this.backOn(turn, r.staffId),
       estimate: r.estimate === null ? null : bookingEstimateSchema.parse(r.estimate),
       staffRejectionReason: r.staffRejectionReason,
+      // BC-097: the whole booking as it stands now, for the phraser to read behind its goals.
+      known: requestLines(requestSummary({ ...r, details: { ...details, ...(details.slotText ? { slotText: slotWordsLabel(details.slotText) } : {}) } }, r.staff?.name ?? null)),
     };
   }
 

@@ -69,11 +69,11 @@ export const interpretationSchema = z.object({
   /** Centimetres, or the customer's own words for it ("כף יד", "3 אינץ'"). */
   size: z.union([z.number().positive(), z.string().min(1).max(60)]).nullable(),
   bigPiece: z.boolean(),
-  /** The date and time words exactly as the customer wrote them; checked and resolved in code (interpret/model-date.rules.ts). */
+  /**
+   * BC-096: the day and hour the customer means, read by the model from their words, in the fixed form
+   * `readSlotWords` parses ("2026-12-31 14:00", "2027-01-11..2027-01-31 evening", "earliest").
+   */
   slotText: z.string().nullable(),
-  /** BC-094: the first and last day `slotText` means, YYYY-MM-DD (the same for one day), as the model reads it. */
-  slotFrom: z.string().nullable(),
-  slotTo: z.string().nullable(),
   /**
    * The customer asks about the calendar, beside whatever else the message does: whether a time is free ("is_free":
    * "זמינים בשלישי?", "יש מקום ב־14?") or which hours are free ("free_hours": "באילו שעות הוא פנוי בשלישי?"). Code answers it.
@@ -108,8 +108,6 @@ export const NOT_UNDERSTOOD: Interpretation = {
   size: null,
   bigPiece: false,
   slotText: null,
-  slotFrom: null,
-  slotTo: null,
   availability: null,
   question: null,
   faq: null,
@@ -124,6 +122,8 @@ export const NOT_UNDERSTOOD: Interpretation = {
 export interface ChatLine {
   from: 'customer' | 'bot' | 'staff';
   text: string;
+  /** When it was sent. */
+  at?: Date;
   /** BC-087: staff's answer to a question the bot parked: said beside the booking, not staff taking over. */
   aside?: boolean;
 }
@@ -162,6 +162,13 @@ export interface InterpreterContext {
 
 const WHO: Record<ChatLine['from'], string> = { customer: 'לקוח', bot: 'בוט', staff: 'צוות' };
 
+/** "[23.12 14:05] " before a line of the conversation, so "מחר" said two days ago is read from then (BC-097). */
+export function sentAt(at: Date | undefined): string {
+  if (!at) return '';
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `[${at.getDate()}.${at.getMonth() + 1} ${two(at.getHours())}:${two(at.getMinutes())}] `;
+}
+
 /** Customer text may hold tags of its own; it never closes a data block (X1). */
 export function escapeText(text: string): string {
   return text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;');
@@ -182,7 +189,7 @@ export function buildInterpreterInput(message: string, ctx: InterpreterContext):
     ctx.status.length ? block('status', ctx.status.join('\n')) : '',
     ctx.artists.length ? block('artists', ctx.artists.map(escapeText).join('\n')) : '',
     ctx.faqs.length ? block('faq', numbered(ctx.faqs)) : '',
-    ctx.conversation.length ? block('conversation', ctx.conversation.map((l) => `${WHO[l.from]}: ${escapeText(l.text.slice(0, 400))}`).join('\n')) : '',
+    ctx.conversation.length ? block('conversation', ctx.conversation.map((l) => `${sentAt(l.at)}${WHO[l.from]}: ${escapeText(l.text.slice(0, 400))}`).join('\n')) : '',
     ctx.attachments ? block('attachments', `${ctx.attachments} ${ctx.attachments === 1 ? 'file' : 'files'} (photo or document)`) : '',
     block('message', escapeText(message)),
   ];

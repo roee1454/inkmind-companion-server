@@ -16,18 +16,18 @@ function checker(free: Date[] = [], reason = 'full') {
 }
 
 describe('check_dates', () => {
-  const thursday = { from: '2026-12-31', to: '2026-12-31', words: 'חמישי בשבוע הבא', artist: null };
+  const thursday = { slot: '2026-12-31', weekday: 'Thursday' as const, dayOfMonth: null, artist: null };
 
   it('refuses days that are wrong and says why, without reading the calendar', async () => {
     const { service, freeOnDaysAmong } = checker();
-    expect(await service.check(scope, { ...thursday, from: '2026-12-30', to: '2026-12-30' })).toMatchObject({ ok: false, problem: expect.stringContaining('Wednesday') });
-    expect(await service.check(scope, { ...thursday, from: '2025-12-31' })).toMatchObject({ ok: false, problem: expect.stringContaining('before today') });
+    expect(await service.check(scope, { ...thursday, slot: '2026-12-30' })).toMatchObject({ ok: false, problem: expect.stringContaining('Wednesday') });
+    expect(await service.check(scope, { ...thursday, slot: '2025-12-31' })).toMatchObject({ ok: false, problem: expect.stringContaining('before today') });
     expect(freeOnDaysAmong).not.toHaveBeenCalled();
   });
 
   it('gives the weekday and the free days of the chosen artist', async () => {
     const { service, freeOnDaysAmong } = checker([new Date(2026, 11, 31, 12, 0), new Date(2026, 11, 31, 14, 0)]);
-    expect(await service.check(scope, { ...thursday, artist: 'נועה' })).toMatchObject({ ok: true, from: '2026-12-31 Thursday', freeDays: ['2026-12-31 Thursday'], whyNot: null });
+    expect(await service.check(scope, { ...thursday, artist: 'נועה' })).toMatchObject({ ok: true, days: ['2026-12-31 Thursday'], freeTimes: ['12:00', '14:00'], whyNot: null });
     expect(freeOnDaysAmong.mock.calls[0]![0]).toEqual(['b']);
   });
 
@@ -39,14 +39,14 @@ describe('check_dates', () => {
   it('lets the interpreter correct a refused date before it answers', async () => {
     const usage = { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } };
     const call = (day: string) => ({
-      content: [{ type: 'tool-call' as const, toolCallId: day, toolName: 'check_dates', input: JSON.stringify({ ...thursday, from: day, to: day }) }],
+      content: [{ type: 'tool-call' as const, toolCallId: day, toolName: 'check_dates', input: JSON.stringify({ ...thursday, slot: day }) }],
       finishReason: { unified: 'tool-calls' as const, raw: undefined },
       usage,
       warnings: [],
     });
     const answer = {
       intent: 'propose_slot', confidence: 'high', kind: null, artist: null, option: null, description: null, placement: null, size: null, bigPiece: false,
-      slotText: thursday.words, slotFrom: thursday.from, slotTo: thursday.to, availability: null, question: null, faq: null, otherFaqs: [], otherQuestion: null,
+      slotText: thursday.slot, availability: null, question: null, faq: null, otherFaqs: [], otherQuestion: null,
       participant: null, withSelf: false, gender: null,
     };
     const replies = [call('2026-12-30'), call('2026-12-31'), { content: [{ type: 'text' as const, text: JSON.stringify(answer) }], finishReason: { unified: 'stop' as const, raw: undefined }, usage, warnings: [] }];
@@ -59,9 +59,10 @@ describe('check_dates', () => {
     });
     const interpreter = new InterpreterService({ interpreter: () => model } as unknown as ModelProvider);
     const ctx: InterpreterContext = { base: '', now: '', calendar: [], waitingFor: '', options: [], request: [], appointments: [], status: [], artists: [], faqs: [], conversation: [], attachments: 0 };
-    const reading = await interpreter.interpret(thursday.words, ctx, { check_dates: checker().service.tool(scope) });
-    expect(reading.slotFrom).toBe('2026-12-31');
+    const reading = await interpreter.interpret('חמישי בשבוע הבא', ctx, { check_dates: checker().service.tool(scope) });
+    expect(reading.slotText).toBe('2026-12-31');
     expect(seen[1]).toContain('is a Wednesday');
+    expect(seen[2]).toContain('freeDays');
     expect(seen).toHaveLength(3);
   });
 });

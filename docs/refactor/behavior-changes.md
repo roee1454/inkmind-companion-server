@@ -1447,3 +1447,19 @@ The owner asked for the loop the Claude app has: the model works out the date, t
 - At most two checks, then the model must answer. A message with no date costs no extra call; one with a date costs a second model round trip.
 - The tool books and holds nothing. What the customer is told and what is booked still come from the engine, and BC-094's checks run again on the final answer.
 **Status:** approved; requested by the owner (2026-12-23).
+
+## BC-096: Only the model reads dates; the code checks them
+The owner asked for the model to work out the date and the engine to check it, and for the other date and calendar logic of the bot to be deleted (2026-12-23). It replaces BC-094's two readers.
+- The Hebrew date reader (`domain/booking-requests/datetime`) is deleted, with its words for relative times ("שעה אחרי", "באותו יום", "באותה שעה", a bare weekday against a proposed time) and for "the earliest".
+- `slotText` is now the model's answer in one fixed form (`2026-12-31 14:00`, `2027-01-11..2027-01-31 evening`, `2026-12-27|2026-12-29`, `14:00`, `earliest`). The code parses it, refuses dates that do not exist, and checks the calendar as before.
+- `check_dates` takes that value with the weekday and day of month the customer named, and returns the free days and times.
+- The catch-up reader after staff wrote gives the same form. It no longer compares its time with the quoted words; the quotes must still be in the conversation.
+- `details.slotSaidAt` is gone. A request saved before this with Hebrew words in `slotText` is read as unclear and the customer is asked again.
+- The staff's `find_free_slots` tool is not part of the bot and is unchanged.
+**Status:** approved; requested by the owner (2026-12-23).
+
+## BC-097: The booking's state for the reply writer, and a time on every line
+The owner asked for both (2026-12-23).
+- The phraser gets `<booking>`: what is known, missing and proposed, read after the turn, as background behind its goals.
+- Every line of the conversation the models read starts with when it was sent ("[23.12 14:05]").
+**Status:** approved; requested by the owner (2026-12-23).

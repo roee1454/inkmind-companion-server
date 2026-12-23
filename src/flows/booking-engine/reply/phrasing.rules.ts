@@ -1,3 +1,4 @@
+import { sentAt } from '../interpret/interpretation.rules.js';
 import { z } from 'zod';
 import { escapeText, type ChatLine } from '../interpret/interpretation.rules.js';
 import type { ReplyPart, SayWhat } from './reply.rules.js';
@@ -112,6 +113,8 @@ export interface PhraserInput {
   gender: 'female' | 'male' | null;
   firstReply: boolean;
   history: readonly ChatLine[];
+  /** BC-097: the booking as it stands after this turn, one fact a line. */
+  booking?: readonly string[];
 }
 
 /** The user message of the phraser: the conversation, who the customer is, the goals with their facts, and what code adds. */
@@ -124,7 +127,8 @@ export function buildPhraserInput(parts: readonly ReplyPart[], input: PhraserInp
   const address = input.gender === 'female' ? 'אישה' : input.gender === 'male' ? 'גבר' : 'לא ידוע (ניסוח שמתאים לשניהם)';
   const opening = input.firstReply ? 'זו ההודעה הראשונה שלך בשיחה: שלום קצר עם השם, ואז לעניין.' : 'השיחה כבר באמצע: בלי שלום ובלי שם.';
   return [
-    input.history.length ? `<conversation>\n${input.history.map((h) => `${WHO[h.from]}: ${escapeText(h.text.slice(0, 400))}`).join('\n')}\n</conversation>` : '',
+    input.history.length ? `<conversation>\n${input.history.map((h) => `${sentAt(h.at)}${WHO[h.from]}: ${escapeText(h.text.slice(0, 400))}`).join('\n')}\n</conversation>` : '',
+    input.booking?.length ? `<booking>\n${input.booking.map(escapeText).join('\n')}\n</booking>` : '',
     `<customer>\nשם: ${input.customerName ? escapeText(input.customerName) : 'לא ידוע'}\nפנייה: ${address}\n${opening}\n</customer>`,
     `<goals>\n${goals}\n</goals>`,
     appended.length ? `<appended>\n${appended.map(escapeText).join('\n\n')}\n</appended>` : '',
