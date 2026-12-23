@@ -14,8 +14,8 @@ describe('blacklist rules', () => {
   });
 
   it('says the mark in one line, with the note when there is one', () => {
-    expect(blacklistWarning({ reason: 'no_show', note: null })).toBe('לקוח מושחר (הבריז מתור)');
-    expect(blacklistWarning({ reason: 'abusive', note: 'קילל את דנה בטלפון' })).toBe('לקוח מושחר (קילל או פגע: קילל את דנה בטלפון)');
+    expect(blacklistWarning({ reason: 'no_show', note: null })).toBe('לקוח מושחר (הברזה מתור)');
+    expect(blacklistWarning({ reason: 'abusive', note: 'קילל את דנה בטלפון' })).toBe('לקוח מושחר (קללות או פגיעה: קילל את דנה בטלפון)');
     expect(blacklistWarning({ reason: 'other', note: 'לא שילם על סשן' })).toBe('לקוח מושחר (לא שילם על סשן)');
   });
 

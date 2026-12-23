@@ -174,7 +174,7 @@ describe('Customer blacklist (e2e)', () => {
       expect(body.cards).toMatchObject([{ kind: 'estimate', customerName: 'רוני', customerBlacklist: { reason: 'no_show', note: 'הבריז פעמיים' } }]);
       const [notice] = await notices('בקשה להערכת מחיר');
       expect(notice).toMatchObject({ type: 'warning' });
-      expect(notice!.message).toBe('לקוח שלח פרטים לקעקוע ומחכה להערכה. שימו לב: לקוח מושחר (הבריז מתור: הבריז פעמיים).');
+      expect(notice!.message).toBe('לקוח שלח פרטים לקעקוע ומחכה להערכה. שימו לב: לקוח מושחר (הברזה מתור: הבריז פעמיים).');
     });
 
     it('a card and a notice of a customer who is not on the list are as before', async () => {
@@ -272,7 +272,7 @@ describe('Customer blacklist (e2e)', () => {
 
       await post('היי, אפשר לקבוע?');
       const [notice] = await notices(RETURNED);
-      expect(notice).toMatchObject({ type: 'warning', link: `/conversations/${conv.id}`, message: 'דנה כתב עכשיו. לקוח מושחר (הבריז מתור: הבריזה פעמיים).' });
+      expect(notice).toMatchObject({ type: 'warning', link: `/conversations/${conv.id}`, message: 'הודעה חדשה מאת דנה. לקוח מושחר (הברזה מתור: הבריזה פעמיים).' });
       await post('אני פנויה ביום שלישי');
       expect(await notices(RETURNED)).toHaveLength(1);
     });
@@ -281,7 +281,7 @@ describe('Customer blacklist (e2e)', () => {
       const c = (await t.http().post('/v1/customers').set(bearer(owner)).send({ phone: `+${PHONE}`, name: 'רון' }).expect(201)).body;
       await mark(c.id, { reason: 'unpleasant' }).expect(200);
       await post('שלום');
-      expect(await notices(RETURNED)).toMatchObject([{ message: 'רון כתב עכשיו. לקוח מושחר (התנהגות לא נעימה).' }]);
+      expect(await notices(RETURNED)).toMatchObject([{ message: 'הודעה חדשה מאת רון. לקוח מושחר (התנהגות לא נעימה).' }]);
     });
 
     it('nobody is told about a customer who is not on the list, or one who is blocked', async () => {

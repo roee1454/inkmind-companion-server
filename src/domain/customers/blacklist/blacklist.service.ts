@@ -92,7 +92,7 @@ export class CustomerBlacklist {
       this.announce(customerId);
       await this.notifications.create({
         title: 'הבוט הוסיף לקוח לרשימת המושחרים',
-        message: `${marked.name || 'לקוח'} כתב הודעה פוגענית, והבוט סימן אותו כלקוח מושחר. אם זו טעות, אפשר להסיר את הסימון בכרטיס הלקוח.`,
+        message: `הגיעה הודעה פוגענית מאת ${marked.name || 'לקוח'}, והבוט הוסיף לרשימת המושחרים. אם זו טעות, אפשר להסיר את הסימון בכרטיס הלקוח.`,
         type: 'warning',
         link: customerLink(customerId),
       });
@@ -128,7 +128,7 @@ export class CustomerBlacklist {
       if (!returnedAfterSilence(previous?.timestamp ?? null, message.at)) return false;
       await this.notifications.create({
         title: 'לקוח מושחר כתב לסטודיו',
-        message: `${customer.name || 'לקוח'} כתב עכשיו. ${blacklistWarning({ reason: customer.blacklistReason, note: customer.blacklistNote })}.`,
+        message: `הודעה חדשה מאת ${customer.name || 'לקוח'}. ${blacklistWarning({ reason: customer.blacklistReason, note: customer.blacklistNote })}.`,
         type: 'warning',
         link: conversationLink(message.conversationId),
       });

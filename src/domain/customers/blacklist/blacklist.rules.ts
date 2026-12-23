@@ -5,8 +5,8 @@ export const BLACKLIST_REASONS = ['no_show', 'abusive', 'unpleasant', 'other'] a
 export type BlacklistReasonCode = (typeof BLACKLIST_REASONS)[number];
 
 export const BLACKLIST_REASON_LABEL: Record<BlacklistReasonCode, string> = {
-  no_show: 'הבריז מתור',
-  abusive: 'קילל או פגע',
+  no_show: 'הברזה מתור',
+  abusive: 'קללות או פגיעה',
   unpleasant: 'התנהגות לא נעימה',
   other: 'סיבה אחרת',
 };
