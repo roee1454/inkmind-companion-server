@@ -1556,3 +1556,9 @@ Requested by the owner (2026-12-23, project thread: an analytics screen for whic
 - **Tracked links.** `GET /analytics/source-links` gives a `wa.me` link per place the studio advertises, each opening with Hebrew words the source is read back from ("היי, הגעתי מהאינסטגרם"). The number is read from Meta; without it the texts are returned with no link.
 - Tests: `test/analytics.e2e-spec.ts`, `inquiry.rules.spec.ts`, `analytics.rules.spec.ts`, `attribution.rules.spec.ts`, `test/booking-engine-inbound.e2e-spec.ts`, `test/booking-engine-turn.e2e-spec.ts`.
 **Status:** approved; requested by the owner (2026-12-23).
+
+## BC-150: A waitlist entry carries what it links to
+`GET /v1/waitlist` named the customer and the artist, with no id to open the conversation, the artist, the appointment or the piece from the entry.
+- Each entry adds `conversationId`, `artistId`, `currentAppointmentId`, `projectId` and `projectTitle`: the piece of the appointment that would move, else the one the conversation is about. The MCP tool `list_waitlist` returns the same.
+- Tests: BC-150 beside W11 in `test/acceptance-appointment.e2e-spec.ts`.
+**Status:** approved: the owner asked for the waitlist redesign with search and internal links (2026-12-23); he decides at the merge.

@@ -839,6 +839,25 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       expect(res.body.entries.map((e: { place: number }) => e.place)).toEqual([1, 2]);
       expect(res.body.entries[0]).toMatchObject({ customerId: a.customer.id, status: 'watching', artistName: 'רואי', wantedStart: slot.toISOString() });
     });
+
+    it('BC-150: an entry carries what it links to: the conversation, the artist, the appointment it would move and the piece', async () => {
+      const wanted = tenDays(10);
+      const c = await confirmedIn((tenDays(16).getTime() - Date.now()) / 3_600_000);
+      await t.prisma.project.update({ where: { id: c.appointment.projectId }, data: { title: 'שרוול יפני' } });
+      await c.says('אבל הייתי מעדיף את 10:00 באותו יום', { intent: 'waitlist', slotText: modelSlot(`${dm(wanted)} בשעה 10:00`) });
+      const alone = await waiting(tenDays(13));
+      const talkedAbout = await makeProject(t, alone.customer.id, { title: 'ענף זית' });
+      await t.prisma.conversation.update({ where: { id: alone.conversation.id }, data: { activeProjectId: talkedAbout.id } });
+      const { body } = await t.http().get('/v1/waitlist').set(bearer(owner)).expect(200);
+      expect(body.entries[0]).toMatchObject({
+        conversationId: c.conversation.id,
+        artistId: owner.staff.id,
+        currentAppointmentId: c.appointment.id,
+        projectId: c.appointment.projectId,
+        projectTitle: 'שרוול יפני',
+      });
+      expect(body.entries[1]).toMatchObject({ conversationId: alone.conversation.id, artistId: owner.staff.id, currentAppointmentId: null, projectId: talkedAbout.id, projectTitle: 'ענף זית' });
+    });
   });
 
   describe('machine 6: control', () => {
