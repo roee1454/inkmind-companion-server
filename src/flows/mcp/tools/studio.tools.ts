@@ -7,6 +7,9 @@ import { PolicyService } from '../../../domain/settings/policy/policy.service.js
 import { ProjectPolicyService } from '../../../domain/settings/project-policy/project-policy.service.js';
 import { StudioSettingsService } from '../../../domain/settings/studio/studio-settings.service.js';
 import { StaffService } from '../../../domain/staff/staff.service.js';
+import { ANALYTICS_PERIODS } from '../../../domain/views/analytics/analytics.rules.js';
+import { AnalyticsService } from '../../../domain/views/analytics/analytics.service.js';
+import { isAdminRole } from '../../../platform/common/auth/auth-user.js';
 import { defineTool, type McpActor, type McpToolSet } from '../../../platform/mcp/registration.tools.js';
 
 /** The studio itself, read only: who works there and when, its settings and policies, what the bot knows. */
@@ -19,6 +22,7 @@ export class StudioTools implements McpToolSet {
     private readonly projectPolicy: ProjectPolicyService,
     private readonly customerBot: CustomerBotSettingsService,
     private readonly faq: FaqService,
+    private readonly analytics: AnalyticsService,
   ) {}
 
   register(server: McpServer, actor: McpActor): void {
@@ -60,6 +64,31 @@ export class StudioTools implements McpToolSet {
       actor,
       { name: 'list_faq', description: "The questions and answers the bot answers customers from. The studio's own words: use them when you answer too.", input: {}, effect: 'read' },
       () => this.faq.list(),
+    );
+    // The analytics are the owner's and the admins', in the app and here.
+    if (!isAdminRole(actor.role)) return;
+    defineTool(
+      server,
+      actor,
+      {
+        name: 'get_analytics',
+        description:
+          'Where new customers (inquiries) of the last 30, 90 or 365 days came from and how far they got: by source, how many asked to book, got an estimate, had a slot held and a confirmed appointment, where the rest stopped, and by artist and style. Test customers (+999) are left out unless includeSimulated is true. Small numbers are counts, not trends.',
+        input: { period: z.enum(ANALYTICS_PERIODS).default('30d'), includeSimulated: z.boolean().default(false) },
+        effect: 'read',
+      },
+      (query) => this.analytics.inquiries(query),
+    );
+    defineTool(
+      server,
+      actor,
+      {
+        name: 'get_source_links',
+        description: 'A WhatsApp link per place the studio advertises (Instagram, TikTok, Google...). A customer who writes through one is counted under that source.',
+        input: {},
+        effect: 'read',
+      },
+      () => this.analytics.sourceLinks(),
     );
   }
 }
