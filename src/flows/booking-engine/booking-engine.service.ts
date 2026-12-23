@@ -132,8 +132,8 @@ export class BookingEngineService {
     return request;
   }
 
-  async waitlist(tx: Tx, steps: EngineStep[], id: string, event: WaitlistMachineEvent, actor: MachineActor, slot?: Date, offeredAppointmentId?: string) {
-    return this.offers.move(tx, steps, id, event, actor, slot, offeredAppointmentId);
+  async waitlist(tx: Tx, steps: EngineStep[], id: string, event: WaitlistMachineEvent, actor: MachineActor, slot?: Date, offeredAppointmentId?: string, actorId?: string) {
+    return this.offers.move(tx, steps, id, event, actor, slot, offeredAppointmentId, actorId);
   }
 
   async conversationControl(tx: Tx, steps: EngineStep[], conversationId: string, event: ControlMachineEvent, actor: MachineActor, pausedUntil?: Date, actorId?: string, reason?: string, details?: string) {

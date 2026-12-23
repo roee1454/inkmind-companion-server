@@ -29,9 +29,9 @@ export class WaitlistOffers {
     return this.waitlists.attachCurrent(tx, customerId, appointmentId, replaces);
   }
 
-  async move(tx: Tx, steps: EngineStep[], id: string, event: WaitlistMachineEvent, actor: MachineActor, slot?: Date, freedId?: string) {
+  async move(tx: Tx, steps: EngineStep[], id: string, event: WaitlistMachineEvent, actor: MachineActor, slot?: Date, freedId?: string, actorId?: string) {
     const before = await tx.waitlistEntry.findUniqueOrThrow({ where: { id }, select: { offeredAppointmentId: true } });
-    const r = await this.waitlists.move(tx, id, event, actor, slot, freedId);
+    const r = await this.waitlists.move(tx, id, event, actor, slot, freedId, actorId);
     if (r.ok) steps.push({ entity: 'waitlist', id, event, from: r.from, to: r.to, effects: r.effects });
     if (r.ok && r.effects.includes('offer_next') && before.offeredAppointmentId) await this.slotFreed(tx, steps, before.offeredAppointmentId);
     return r;
