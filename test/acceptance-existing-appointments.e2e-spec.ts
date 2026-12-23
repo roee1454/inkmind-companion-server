@@ -3,7 +3,7 @@ import { DEPOSIT_MOVES } from '../src/flows/booking-engine/reply/reply.rules.js'
 import { GUARD_FALLBACK } from '../src/flows/booking-engine/reply/guard.rules.js';
 import { addArtist, customer, engineStudio } from './helpers/acceptance.js';
 import { inDays, ymd } from './helpers/dates.js';
-import { makeAppointment } from './helpers/factories.js';
+import { makeAppointment, makeProject } from './helpers/factories.js';
 import { bearer, createTestApp, resetDatabase, type SessionBody, type TestApp } from './helpers/test-app.js';
 
 /** What the live round of 2026-12-23 found about appointments that already exist (BC-105 to BC-108): moving, cancelling, waiting for another time. */
@@ -328,6 +328,18 @@ describe('Acceptance: an appointment that already exists (e2e)', () => {
       expect((await other.request())!.state).toBe('choosing_slot');
       await first.says('כן');
       expect(await first.request()).toMatchObject({ state: 'confirming_slot', proposedStart: old, staffId: owner.staff.id });
+    });
+
+    it('a project handed to another artist: the time of each appointment that goes with it is offered', async () => {
+      const maya = await addArtist(t, 'מאיה');
+      const old = at(5, 13);
+      const first = await waitingFor(old);
+      const c = await customer(t, 'בעל הפרויקט');
+      const project = await makeProject(t, c.customer.id, { primaryStaffId: owner.staff.id });
+      const moved = await book(c, old, { projectId: project.id });
+      await t.http().post(`/v1/projects/${project.id}/artist`).set(bearer(owner)).send({ staffId: maya.id }).expect(200);
+      expect((await t.prisma.appointment.findUniqueOrThrow({ where: { id: moved.id } })).staffId).toBe(maya.id);
+      expect(await entryOf(first.entry.id)).toMatchObject({ status: 'offered', offeredSlots: [old], offeredStaffId: owner.staff.id });
     });
 
     it('a refused offer passes on the time that came free, not the one the appointment moved to', async () => {

@@ -1,3 +1,4 @@
+import { type BlacklistMark, blacklistWarning } from '../../../domain/customers/blacklist/blacklist.rules.js';
 import type { EngineStep } from '../booking-engine.rules.js';
 
 // Which machine effects tell the team (docs/bot-spec): a new card, a reminder about one, or a
@@ -42,6 +43,11 @@ export function staffNoticesFor(steps: readonly EngineStep[]): { notice: StaffNo
       out.push({ notice, step });
     }
   return out;
+}
+
+/** BC-102: a notice about a customer on the studio's blacklist ends with the mark. */
+export function withBlacklistWarning(message: string, mark: BlacklistMark | null): string {
+  return mark ? `${message} שימו לב: ${blacklistWarning(mark)}.` : message;
 }
 
 /** What a parked question's notice reads (BC-087): who asked, what, and how long WhatsApp still lets staff answer. */

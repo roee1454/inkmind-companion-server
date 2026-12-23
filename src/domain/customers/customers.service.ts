@@ -13,8 +13,10 @@ import {
   PrismaService,
   type Tx,
 } from '../../platform/prisma/prisma.service.js';
+import { CustomerBlacklist } from './blacklist/blacklist.service.js';
 import { CustomerLifecycleService } from './lifecycle/lifecycle.service.js';
 import type {
+  BlacklistCustomerDto,
   CustomerDto,
   CustomerListDto,
   CreateCustomerDto,
@@ -48,12 +50,14 @@ export class CustomersService {
     private readonly prisma: PrismaService,
     private readonly lifecycle: CustomerLifecycleService,
     private readonly events: EventsService,
+    private readonly blacklisted: CustomerBlacklist,
   ) {}
 
   /**
    * Admins see every customer; an artist sees the customers they talk to or have an appointment with.
    * Plain `recent` listing pages by keyset; searching or sorting by name works on the whole visible set
    * (a studio's customer list is small) and pages by offset, so phone search keeps the old app's rules.
+   * The blacklist (BC-102) is listed the same way, the last customer marked first.
    */
   async list(
     query: CustomersQueryDto,
@@ -65,10 +69,14 @@ export class CustomersService {
         query.updatedSince
           ? { updatedAt: { gt: new Date(query.updatedSince) } }
           : {},
+        query.blacklisted === undefined
+          ? {}
+          : { blacklistedAt: query.blacklisted === 'true' ? { not: null } : null },
       ],
     };
+    const blacklist = query.blacklisted === 'true';
 
-    if (!query.q && query.sort === 'recent') {
+    if (!query.q && query.sort === 'recent' && !blacklist) {
       const after = query.cursor ? decodeCursor(query.cursor) : null;
       if (query.cursor && !after) throw domainError('invalid_cursor');
       const rows = await this.prisma.customer.findMany({
@@ -101,7 +109,10 @@ export class CustomersService {
 
     const all = await this.prisma.customer.findMany({
       where,
-      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      orderBy: [
+        blacklist ? { blacklistedAt: 'desc' } : { updatedAt: 'desc' },
+        { id: 'desc' },
+      ],
     });
     const matching = all.filter((c) => matchesCustomerSearch(c, query.q ?? ''));
     const ordered = query.sort === 'name' ? sortByName(matching) : matching;
@@ -147,6 +158,24 @@ export class CustomersService {
       .catch(rethrowPhoneTaken);
     this.events.emit({ type: 'customer.updated', customerId: id });
     return (await this.toDtos([row]))[0]!;
+  }
+
+  /** BC-102: puts a customer the member may see on the blacklist, or changes why they are on it. */
+  async blacklist(
+    id: string,
+    dto: BlacklistCustomerDto,
+    actor: AuthUser,
+  ): Promise<CustomerDto> {
+    await this.get(id, actor);
+    const row = await this.blacklisted.mark(id, dto, actor.id);
+    return (await this.toDtos([row]))[0]!;
+  }
+
+  /** Takes the customer off the blacklist; one who was not on it is returned as they are. */
+  async unblacklist(id: string, actor: AuthUser): Promise<CustomerDto> {
+    const current = await this.get(id, actor);
+    const row = await this.blacklisted.clear(id, actor.id);
+    return row ? (await this.toDtos([row]))[0]! : current;
   }
 
   /** A dated note goes on top of the customer's notes, so the newest reads first. */
@@ -212,6 +241,17 @@ export class CustomersService {
     const conversationOf = new Map(
       conversations.map((c) => [c.customerId, c.id]),
     );
+    const markers = rows.flatMap((r) => r.blacklistedByStaffId ?? []);
+    const markerName = new Map(
+      markers.length
+        ? (
+            await this.prisma.staff.findMany({
+              where: { id: { in: markers } },
+              select: { id: true, name: true },
+            })
+          ).map((m) => [m.id, m.name])
+        : [],
+    );
     return rows.map((row) => ({
       id: row.id,
       name: row.name,
@@ -231,6 +271,19 @@ export class CustomersService {
       healthDeclarationAnswers:
         (row.healthDeclarationAnswers as CustomerDto['healthDeclarationAnswers']) ??
         null,
+      blacklist:
+        row.blacklistedAt && row.blacklistReason && row.blacklistSource
+          ? {
+              reason: row.blacklistReason,
+              note: row.blacklistNote,
+              since: row.blacklistedAt.toISOString(),
+              by: row.blacklistSource,
+              staffId: row.blacklistedByStaffId,
+              staffName: row.blacklistedByStaffId
+                ? (markerName.get(row.blacklistedByStaffId) ?? null)
+                : null,
+            }
+          : null,
     }));
   }
 }

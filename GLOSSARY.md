@@ -30,6 +30,10 @@ _Avoid_: Ticket, task, open query
 A customer who has not had a session yet, as shown on the leads board by where their conversation stands. It is a view of a customer, never a stored record.
 _Avoid_: Prospect
 
+**Blacklisted customer** (לקוח מושחר):
+A customer the studio marked after a bad experience: did not show up, cursed, was unpleasant. They are still answered and booked; the mark is a warning staff see wherever the customer shows (BC-102).
+_Avoid_: Blocked (a blocked customer is not answered), banned
+
 **Inquiry**:
 A customer in the period they first wrote in, as the analytics count them: where they came from and how far they got. Like a lead, a view of a customer, never a stored record.
 _Avoid_: Conversion, funnel entry
