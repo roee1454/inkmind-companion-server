@@ -133,7 +133,11 @@ export class FcmClient {
               priority: 'HIGH',
               ...(payload.tag ? { notification: { tag: payload.tag } } : {}),
             },
-            apns: { headers: { 'apns-priority': '10' } },
+            apns: {
+              headers: { 'apns-priority': '10' },
+              // APNs plays a sound only when the payload names one.
+              payload: { aps: { sound: 'default' } },
+            },
           },
         }),
       },
