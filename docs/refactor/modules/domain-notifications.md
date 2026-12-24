@@ -31,7 +31,7 @@ No import breaks the order once the moves below are done.
 
 ## Behavior changes
 
-BC-098, BC-110
+BC-098, BC-110, BC-165
 
 ## Done, and what differs from the plan above
 

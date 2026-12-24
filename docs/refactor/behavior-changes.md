@@ -57,6 +57,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-084 | After staff wrote to the customer, the bot reads what was settled meanwhile: a second model reading of that stretch (facts with quotes, kept only when the quotes are there), a yes answers staff and not the bot's stale question, a time staff offered and the customer accepted is taken without "just checking", a staff decision's message is worded knowing the conversation, staff get a notice of what the bot took | booking engine: `interpret/catch-up.*`, `interpret/reader.service.ts`, `prompts/catch-up.md`, `prompts/interpreter.md`, runner, turn, teller; one more model call after staff wrote | approved |
 | BC-086 | Studio setup steps in three stages: `GET /onboarding/setup` computes 12 steps (done, skipped, stage) on the server; skip and hide routes replace the checklist routes; stage 1 cannot be skipped and the card hides only once the bot is ready | `openapi.json` (routes, schemas), onboarding flow, two error codes | approved |
 | BC-090 | An AI app can be connected as staff: a token carries an access (`read` or `staff`) the member picks on the connect page, and with `staff` the MCP endpoint has a tool for what a staff member does in the app (price, consultation, approve a time, write to customers, book, projects); the connect page takes the ink look of the app | `access_tokens.access`, `oauth_codes.access` (default `read`), `POST /access-tokens`, `POST /oauth/authorize/approve`, `openapi.json`, MCP tools | approved |
+| BC-165 | A push to an iPhone plays the system sound | outbound push (FCM, iOS only) | approved |
 | BC-164 | The studio address is a setting, said with "התור נקבע" and to a customer who asks | `GET`/`PATCH /settings/studio`, `settings`, booking engine | approved |
 | BC-163 | A refused waitlist offer is answered: off the list, welcome to ask again | booking engine | approved |
 | BC-162 | "ב-13" is an hour when the day is already known, never the 13th of the month | interpreter prompt, `check_dates` | approved |
@@ -1652,6 +1653,13 @@ docs/bot-spec/02 asks for the address in the confirmed text; no setting held it,
 - `openapi.json` changes (`StudioSettingsDto`, `UpdateStudioSettingsDto`). The app's field is in the Companion repo.
 - Tests: `text.rules.spec.ts`, `test/settings.e2e-spec.ts`, A9 in `test/acceptance-appointment.e2e-spec.ts`.
 **Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-165: A push to an iPhone plays the system sound
+The FCM message carried no sound for Apple devices. APNs plays one only when `aps.sound` names it, so the notification arrived silently; on Android the notification channel decides, and in a browser the browser does.
+- `FcmClient` adds `apns.payload.aps.sound: "default"`. FCM merges it with the title and body it writes into `aps.alert`. Android and Web Push messages are unchanged.
+- No badge count: the server sends none and the icon keeps none.
+- Tests: `fcm.client.spec.ts`.
+**Status:** approved by the coordinator with the iPhone app (2026-12-24); the owner decides at the merge.
 
 ## BC-110: Each staff member chooses what they are told about
 Every notification was listed for everyone and pushed to every device of every active member.

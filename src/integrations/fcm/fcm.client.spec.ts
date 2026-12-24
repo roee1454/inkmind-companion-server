@@ -103,7 +103,10 @@ describe('FcmClient', () => {
         notification: { title: 'הודעה חדשה', body: 'שלום' },
         data: { url: '/conversations/c1', tag: 'conv-c1' },
         android: { priority: 'HIGH', notification: { tag: 'conv-c1' } },
-        apns: { headers: { 'apns-priority': '10' } },
+        apns: {
+          headers: { 'apns-priority': '10' },
+          payload: { aps: { sound: 'default' } },
+        },
       },
     });
   });
