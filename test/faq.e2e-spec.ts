@@ -138,5 +138,19 @@ describe('FAQ (e2e)', () => {
       await run('20261225120000_faq_aftercare_defaults');
       expect((await list()).map((f) => f.answer)).toEqual(['לפי הדף שקיבלת.']);
     });
+
+    it('adds the studio address once, and leaves an address the studio already has (BC-172)', async () => {
+      await run('20261225133500_faq_address_default');
+      await run('20261225133500_faq_address_default');
+      const [entry, ...rest] = await list();
+      expect(rest).toEqual([]);
+      expect(entry).toMatchObject({
+        question: 'מה הכתובת של הסטודיו?',
+        answer: expect.stringContaining('הדקל 30') as string,
+      });
+      await t.prisma.faq.updateMany({ data: { answer: 'עברנו דירה.' } });
+      await run('20261225133500_faq_address_default');
+      expect((await list()).map((f) => f.answer)).toEqual(['עברנו דירה.']);
+    });
   });
 });
