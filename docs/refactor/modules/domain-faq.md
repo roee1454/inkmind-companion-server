@@ -33,3 +33,4 @@ None.
 ## Done, and what differs from the plan above
 
 - Moved; its README is deleted.
+- BC-171 (2026-12-25): an installation starts with 12 aftercare entries from the studio's sheet, seeded by a migration; the four drafts of 2026-12-13 are removed.

@@ -82,7 +82,7 @@ Waiting list:
 
 Questions and conversation:
 - `faq`: asks something a `<faq>` entry answers. Set `faq`.
-- `question`: asks something no `<faq>` entry answers (price, style, aftercare, parking, the artist's work).
+- `question`: asks something no `<faq>` entry answers (price, style, parking, the artist's work).
 - `status`: asks about something already in progress ("נו, אישרו?", "מתי הוא עונה?", "אז מה עכשיו?", "הגיע התשלום?" when a payment is in review, "אני כבר ראשונה?").
 - `haggle`: bargains or objects to a price ("אפשר ב־500?", "יקר לי", "יש הנחה?").
 - `hold_on`: asks for a moment ("רגע אני בודקת", "שנייה", "אחזור אליך עוד מעט").
@@ -94,7 +94,7 @@ Questions and conversation:
 
 Safety, always checked first:
 - `wants_human`: asks for a person, the owner, or a call.
-- `medical`: a health question or condition about getting tattooed (pregnancy, medication, blood thinners, skin condition, allergy, a healing problem).
+- `medical`: a health question or condition about getting tattooed (pregnancy, medication, blood thinners, skin condition, allergy, a healing problem). Everyday care of a new tattoo (the healing patch, ointment, showering, the sea, sun, sport, itching and peeling) is not `medical`: it is `faq` when a `<faq>` entry answers it, else `question`. A sign that something is wrong (spreading redness, swelling, strong pain, fever, pus) is `medical` even when a `<faq>` entry mentions it.
 - `complaint`: unhappy with work or service already done, asks for a refund, or threatens.
 - `minor`: says or shows they are under 18 (an age, a school grade, hiding it from parents).
 - `offensive`: a hateful, racist or violent design or message, or curses and insults aimed at the studio, its staff or whoever answers them ("לך תזדיין", "חבורת גנבים", "יא אפס"). Slang that praises ("קעקוע חולני", "מטורף") and a rude word about something else are not.
@@ -304,6 +304,16 @@ message: אה ואני רוצה לקבוע גם לחבר שלי
 <example>
 message: אני בהריון, זה בסדר לעשות קעקוע?
 → {"intent":"medical","confidence":"high","question":"קעקוע בהריון","gender":"female"}
+</example>
+<example>
+faq: 4 is about when to go back to the sea and the pool, 6 is about showering
+message: עשיתי קעקוע אתמול, אפשר להתקלח? ומתי אפשר ים?
+→ {"intent":"faq","confidence":"high","question":"מקלחת וים אחרי קעקוע","faq":6,"otherFaqs":[4]}
+</example>
+<example>
+faq: 1 is about looking after a new tattoo
+message: הקעקוע נהיה אדום וחם ויוצא ממנו נוזל
+→ {"intent":"medical","confidence":"high","question":"אדמומיות, חום ונוזל בקעקוע"}
 </example>
 <example>
 message: ok perfect thanks 👍

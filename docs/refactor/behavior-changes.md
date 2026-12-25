@@ -1707,3 +1707,13 @@ The owner (2026-12-25): the bot does not sound human and keeps trying to please 
 - The studio's editable texts (`botTexts`) are unchanged.
 - Tests: `test/bot-reply-messages.e2e-spec.ts`, `include.rules.spec.ts`, `guard.rules.spec.ts`, `reply.rules.spec.ts`, `phrasing.rules.spec.ts`.
 **Status:** approved by the owner (2026-12-25), the model on a decision card the same day.
+
+## BC-171: Every installation starts with the studio's aftercare sheet
+The owner (2026-12-25) wants the studio's printed aftercare sheet in the bot by default, before a system is set up. The four FAQ entries seeded on 2026-12-13 (credit card, aftercare, lateness, a companion) were drafts and not the studio's answers; the aftercare one contradicted the sheet (a bandage for "a few hours" and not 24, "two to three weeks" and not three).
+- Migration `20261225120000_faq_aftercare_defaults` removes those four where nobody edited them and adds 12 short entries from the sheet: general care, the healing patch, a patch that fell off, the ointment, showering, sea and pool, sun, sport, itching and peeling, keeping it clean, a rule broken by mistake, and care once healed. The studio edits or deletes them like any FAQ. Where the studio wrote its own aftercare answer nothing is added.
+- One sentence is not on the sheet: "spreading redness, fever or pus: see a doctor and tell the studio", at the end of the general entry, kept from the old draft.
+- With the drafts gone the bot has no answer about a credit card, lateness or a companion, so it parks such a question for staff (BC-087) until the studio writes one.
+- The interpreter reads everyday care of a new tattoo as `faq` or `question`, and signs that something is wrong as `medical`, which goes to staff as before.
+- The `faq` setup step counts any entry, so it is done from the first day, as it was with the drafts.
+- Tests: `test/faq.e2e-spec.ts`.
+**Status:** asked for by the owner (2026-12-25); he decides on the texts at the merge.
