@@ -36,7 +36,6 @@ describe('Settings (e2e)', () => {
         studioName: 'INKMIND Tattoos',
         timezone: 'Asia/Jerusalem',
         currency: 'ILS',
-        address: null,
         logoUrl: null,
         onboardingCompleted: false,
       });
@@ -97,19 +96,6 @@ describe('Settings (e2e)', () => {
       ).toBe('INKMIND');
       const bad = await patch('studio', { studioName: 'x' }).expect(400);
       expect(bad.body.errors[0].path).toBe('studioName');
-    });
-
-    it('BC-164: keeps the studio address, leaves it alone when it is not sent, and clears it with an empty text', async () => {
-      const read = async () => (await get('studio').expect(200)).body.address;
-      expect(await read()).toBeNull();
-      const saved = await patch('studio', { studioName: 'INKMIND', address: '  הרצל 5, תל אביב  ' }).expect(200);
-      expect(saved.body.address).toBe('הרצל 5, תל אביב');
-      await patch('studio', { studioName: 'INKMIND Tattoos' }).expect(200);
-      expect(await read()).toBe('הרצל 5, תל אביב');
-      const long = await patch('studio', { studioName: 'INKMIND', address: 'א'.repeat(201) }).expect(400);
-      expect(long.body.errors[0].path).toBe('address');
-      await patch('studio', { studioName: 'INKMIND', address: '' }).expect(200);
-      expect(await read()).toBeNull();
     });
 
     it('stores a logo under a content-hashed key and replaces it without leaving the old file', async () => {

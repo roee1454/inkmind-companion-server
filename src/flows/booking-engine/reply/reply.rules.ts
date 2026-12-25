@@ -7,7 +7,7 @@ import { OPEN_QUESTION, slotLabel } from '../turn/question.rules.js';
 import { dayAndHour } from './facts/booked.rules.js';
 import type { SayWhat } from './wording/goals.rules.js';
 import { type Include, includeOf } from './wording/include.rules.js';
-import { appointmentVars, fillText, KIND_LABEL, renderOptions, reviewText, slotVars, withAddress, yourWords } from './text.rules.js';
+import { appointmentVars, fillText, KIND_LABEL, renderOptions, reviewText, slotVars, yourWords } from './text.rules.js';
 
 // What the bot says after a turn (docs/bot-spec README): the machine decides what to say, the model only
 // phrases the `say` parts, and sensitive texts (the slot confirmation, booking confirmed, payment) go out
@@ -107,7 +107,6 @@ export interface ReplyInput {
     /** The deposit to pay now (no form pending), in shekels. */
     deposit: number | null;
     paymentInstructions: string | null;
-    address?: string | null;
     /** For a hold reminder: whole hours until the hold ends. */
     hoursLeft: number | null;
     /** A new appointment that needs no form: until when the signed one is valid (H1). */
@@ -310,7 +309,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (a && effects.has('send_studio_apology')) {
     // Said first, above; nothing is still missing from a cancelled appointment.
   } else if (a && effects.has('send_hold_expired')) fixed(fillText(input.texts.holdExpired, appointmentVars(a)));
-  else if (a && effects.has('send_booking_confirmed')) fixed(fillText(withAddress(input.texts.bookingConfirmed, a.address), appointmentVars(a)));
+  else if (a && effects.has('send_booking_confirmed')) fixed(fillText(input.texts.bookingConfirmed, appointmentVars(a)));
   else if (a && effects.has('send_reminder')) fixed(fillText(input.texts.appointmentReminder, appointmentVars(a)));
   else if (a) {
     // A hold reminder says what is still missing (A3): the form first, then the deposit.

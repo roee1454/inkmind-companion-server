@@ -424,7 +424,6 @@ export class ResponderService {
       formLink: form ? healthFormLink(settings.healthDeclarationFormUrl, form.token) : null,
       deposit: deposit?.state === 'required' ? deposit.amount : null,
       paymentInstructions: settings.paymentInstructions,
-      address: settings.address,
       hoursLeft: deadline ? Math.max(1, Math.round((deadline.getTime() - Date.now()) / 3_600_000)) : null,
       // H1: a new appointment that needs no form, because the last one is still valid: until when.
       formValidUntil:
