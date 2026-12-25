@@ -7,6 +7,7 @@ interface ModelPrice {
 }
 
 const PRICES: Record<string, ModelPrice> = {
+  'claude-sonnet-5-6': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 4 },
   'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 4 },
   'claude-haiku-5-5': {
     input: 0.1,
@@ -43,7 +44,7 @@ export function estimateCostUsd(model: string, u: TokenUsage): number | null {
 /** The price assumed for a model with no listed price when a budget is counted: Opus-level, so the ceiling errs early. */
 const UNKNOWN_MODEL_PRICE: ModelPrice = { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 10 };
 
-/** More than any of the bot's calls writes: they run at low or medium effort and are cut after 15 seconds. */
+/** More than any of the bot's calls writes: they run at low effort and are cut after 15 seconds. */
 const MOST_OUTPUT_TOKENS = 8_000;
 
 /** The most a call can cost, before it is made: no token is shorter than a byte, and all of them are written to the cache. */

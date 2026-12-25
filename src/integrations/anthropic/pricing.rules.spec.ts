@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { INTERPRETER_AI_MODEL, PHRASER_AI_MODEL, TRANSLATOR_AI_MODEL } from './defaults.js';
 import { costForBudgetUsd, estimateCostUsd, mostUsd } from './pricing.rules.js';
 
 describe('estimateCostUsd', () => {
@@ -11,6 +12,11 @@ describe('estimateCostUsd', () => {
     });
     // 500k fresh * 2 + 400k * 0.1 + 100k * 4 + 100k * 10, per million
     expect(cost).toBeCloseTo(1 + 0.04 + 0.4 + 1, 6);
+  });
+
+  it('knows the price of every model the bot uses', () => {
+    for (const model of [INTERPRETER_AI_MODEL, PHRASER_AI_MODEL, TRANSLATOR_AI_MODEL])
+      expect(estimateCostUsd(model, { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 }), model).not.toBeNull();
   });
 
   it('does not guess for an unknown model', () => {

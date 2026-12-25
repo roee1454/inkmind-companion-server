@@ -16,7 +16,6 @@ import { botTextsSchema } from '../../../domain/settings/settings.rules.js';
 import { ProjectPolicyService } from '../../../domain/settings/project-policy/project-policy.service.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { parseWorkHours } from '../../../domain/staff/staff.rules.js';
-import { PHRASER_EFFORT } from '../../../integrations/anthropic/defaults.js';
 import { ModelProvider } from '../../../integrations/anthropic/model-provider.client.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { depositFor } from '../booking-engine.rules.js';
@@ -259,7 +258,7 @@ export class ResponderService {
         system: systemWithBase(PHRASER_PROMPT, context, base),
         prompt,
         output: Output.object({ schema: phraserOutputSchema }),
-        providerOptions: { anthropic: { effort: PHRASER_EFFORT } },
+        providerOptions: { anthropic: { effort: 'low' } },
         abortSignal: AbortSignal.timeout(PHRASER_TIMEOUT_MS),
       });
       return output;
