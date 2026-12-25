@@ -1,10 +1,10 @@
-// Words cases.json with today's bot and with the new guide on three models, and writes results.json.
+// Words cases.json with today's bot and with the new guide, by model and effort, and writes results.json.
 // Needs only Node and ANTHROPIC_API_KEY in the environment:
 //   node --env-file=<file with the key> scripts/phraser-compare/run.mjs
 // It stops before any call that could take the total over CAP_USD, and never prints the key.
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const CAP_USD = 1;
+const CAP_USD = 0.4;
 const MAX_TOKENS = 2000;
 const here = (file) => new URL(file, import.meta.url);
 const key = process.env.ANTHROPIC_API_KEY;
@@ -23,10 +23,22 @@ const PRICE = {
   'claude-opus-5-6': { in: 4, out: 20, read: 0.2 },
 };
 const ARMS = [
-  { arm: 'today', model: 'claude-haiku-5-5', guide: 'old' },
-  { arm: 'haiku', model: 'claude-haiku-5-5', guide: 'new' },
-  { arm: 'sonnet', model: 'claude-sonnet-5-6', guide: 'new' },
-  { arm: 'opus', model: 'claude-opus-5-6', guide: 'new' },
+  { arm: 'today-low', model: 'claude-haiku-5-5', guide: 'old', effort: 'low' },
+  {
+    arm: 'today-medium',
+    model: 'claude-haiku-5-5',
+    guide: 'old',
+    effort: 'medium',
+  },
+  { arm: 'haiku-low', model: 'claude-haiku-5-5', guide: 'new', effort: 'low' },
+  {
+    arm: 'haiku-medium',
+    model: 'claude-haiku-5-5',
+    guide: 'new',
+    effort: 'medium',
+  },
+  { arm: 'sonnet', model: 'claude-sonnet-5-6', guide: 'new', effort: 'low' },
+  { arm: 'opus', model: 'claude-opus-5-6', guide: 'new', effort: 'low' },
 ];
 const TOPICS = [
   'parking',
@@ -48,15 +60,17 @@ const MARK = {
     topic: { type: 'string', enum: TOPICS },
   },
 };
-const SCHEMA = {
+const schema = (guide) => ({
   type: 'object',
   additionalProperties: false,
-  required: ['message', 'parked'],
+  required: [guide === 'old' ? 'message' : 'messages', 'parked'],
   properties: {
-    message: { type: 'string' },
+    ...(guide === 'old'
+      ? { message: { type: 'string' } }
+      : { messages: { type: 'array', items: { type: 'string' } } }),
     parked: { anyOf: [{ type: 'array', items: MARK }, { type: 'null' }] },
   },
-};
+});
 
 let spent = 0;
 const results = [];
@@ -68,7 +82,7 @@ function save() {
   );
 }
 
-function request(model, guide, input) {
+function request({ model, guide, effort }, input) {
   return {
     method: 'POST',
     headers: {
@@ -89,15 +103,16 @@ function request(model, guide, input) {
       ],
       messages: [{ role: 'user', content: input }],
       output_config: {
-        effort: 'low',
-        format: { type: 'json_schema', schema: SCHEMA },
+        effort,
+        format: { type: 'json_schema', schema: schema(guide) },
       },
     }),
   };
 }
 
 /** Runs one model over every case. False when the cap was reached. */
-async function runArm({ arm, model, guide }) {
+async function runArm(setup) {
+  const { arm, model, guide } = setup;
   const p = PRICE[model];
   for (const c of cases) {
     const input = c.input[guide];
@@ -116,7 +131,7 @@ async function runArm({ arm, model, guide }) {
     const started = Date.now();
     const res = await fetch(
       'https://api.anthropic.com/v1/messages',
-      request(model, guide, input),
+      request(setup, input),
     );
     const body = await res.json();
     if (!res.ok) {
@@ -150,7 +165,7 @@ async function runArm({ arm, model, guide }) {
       id: c.id,
       model: body.model,
       stop: body.stop_reason,
-      message: out?.message ?? null,
+      messages: out ? (out.messages ?? [out.message]) : null,
       parked: out?.parked ?? null,
       ms: Date.now() - started,
       usage: u,
@@ -173,7 +188,7 @@ for (const arm of ARMS) if (!(await runArm(arm))) break;
 save();
 console.log(
   'done:',
-  results.filter((r) => r.message).length,
+  results.filter((r) => r.messages).length,
   'messages, total USD',
   spent.toFixed(4),
 );
