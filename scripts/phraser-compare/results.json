@@ -1,0 +1,2110 @@
+{
+ "spentUsd": 0.1782,
+ "results": [
+  {
+   "arm": "today",
+   "id": "open",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "היי Roee ✨ מעולה שבחרת ברואי. לחשוב על זה קודם בפגישת ייעוץ, או שכבר יודע מה בא לך ורוצה לקבוע ישר לקעקוע?",
+   "parked": null,
+   "ms": 2745,
+   "usage": {
+    "input_tokens": 291,
+    "cache_creation_input_tokens": 7423,
+    "cache_read_input_tokens": 0,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 7423,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 93,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.0010034750000000002
+  },
+  {
+   "arm": "today",
+   "id": "address",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "היי דניאל, הסטודיו נמצא בכתובת שאני עדיין בודק עם הצוות, ומישהו יחזור אליך על זה כאן. בינתיים, מה בא לך לעשות אצל רואי? ואיפה על הגוף חשבת?",
+   "parked": [
+    {
+     "question": "כתובת הסטודיו",
+     "topic": "location_access"
+    }
+   ],
+   "ms": 1498,
+   "usage": {
+    "input_tokens": 949,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 7423,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 135,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00023663
+  },
+  {
+   "arm": "today",
+   "id": "size",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "סבבה, לא חייבים לדעת את הגודל עכשיו. העברתי את הפרטים לרואי, והוא יחזור אלייך עם טווח מחיר ומשך, ואעדכן אותך פה.",
+   "parked": null,
+   "ms": 1400,
+   "usage": {
+    "input_tokens": 387,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 7423,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 91,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00015843
+  },
+  {
+   "arm": "today",
+   "id": "picture",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "סבבה, נמר שחור אפור על הכתף נשמע מגניב. בערך באיזה גודל חשבת? ואם יש עוד תמונה או רעיון, שלח לי.",
+   "parked": null,
+   "ms": 1243,
+   "usage": {
+    "input_tokens": 574,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 7423,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 80,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00017163
+  },
+  {
+   "arm": "today",
+   "id": "artists",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "מעולה, לזכר סבתא זה נשמע משמעותי. יש לך מקעקע שבא לך לעבוד איתו, או שמתאים לך שאקבע אצל מי שפנוי?",
+   "parked": null,
+   "ms": 1227,
+   "usage": {
+    "input_tokens": 485,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 7423,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 85,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00016523000000000002
+  },
+  {
+   "arm": "today",
+   "id": "declined",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "רואי לא ייקח את הפורטרט הזה, סורי. אבל דור חיילי עושה עבודות ריאליסטיות כאלה, ואם מדבר אליך, תסתכל על העבודות שלו למטה ואפשר לתאם איתו.",
+   "parked": null,
+   "ms": 3663,
+   "usage": {
+    "input_tokens": 404,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 7423,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 500,
+    "output_tokens_details": {
+     "thinking_tokens": 394
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00036463
+  },
+  {
+   "arm": "today",
+   "id": "slots",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "סבבה, רביעי 30.12 פנוי אצל רואי. באיזו שעה נוח לך?",
+   "parked": null,
+   "ms": 1207,
+   "usage": {
+    "input_tokens": 435,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 7423,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 51,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00014323000000000002
+  },
+  {
+   "arm": "today",
+   "id": "taken",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "אה, סליחה איתי, פספסתי. המועד של רביעי 11:00 כבר תפוס, מצטער. אפשר להיכנס לרשימת המתנה עליו, או שמתאים לך אחד מהמועדים האלה?",
+   "parked": null,
+   "ms": 1326,
+   "usage": {
+    "input_tokens": 451,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 7423,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 99,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00016883000000000002
+  },
+  {
+   "arm": "today",
+   "id": "toolong",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "שני, חמישי 31.12 ב־16:00 לא יצא כי סשן של 3 שעות ייגמר אחרי סוף יום העבודה ב־18:00. מה שפנוי באותו יום מופיע למטה, תבחרי מה נוח לך.",
+   "parked": null,
+   "ms": 1697,
+   "usage": {
+    "input_tokens": 429,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 7423,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 107,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00017062999999999998
+  },
+  {
+   "arm": "today",
+   "id": "full",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "אין מקום ביום שני 28.12, אבל יש לי כמה מועדים קרובים שפנויים, מופיעים מתחת. בלי לחץ, תבחר מה שמתאים לך.",
+   "parked": null,
+   "ms": 1399,
+   "usage": {
+    "input_tokens": 501,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 7423,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 84,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00016633000000000002
+  },
+  {
+   "arm": "today",
+   "id": "haggle",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "מבין שזה יקר לך. המחיר נקבע על ידי רואי לפי העבודה, וההערכה שלו היא 800-1200 ₪. אם רוצים לחסוך, אפשר לדבר איתו על גודל או פירוט, ואז זה משתנה.",
+   "parked": null,
+   "ms": 1240,
+   "usage": {
+    "input_tokens": 424,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 7423,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 111,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00017213
+  },
+  {
+   "arm": "today",
+   "id": "pain",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "אז ככה, הצלעות זה אחד המקומות שמרגישים יותר, במיוחד על העצם וליד הבטן. זה נורמלי, והרוב אומרים שזה נסבל ושזה נגמר מהר יחסית. בערך באיזה גודל חשבת על המשפט?",
+   "parked": null,
+   "ms": 1817,
+   "usage": {
+    "input_tokens": 825,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 7423,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 119,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00021623
+  },
+  {
+   "arm": "today",
+   "id": "complaint",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "היי ליאור, מצטער לשמוע. אני מעביר את זה עכשיו לסטודיו, ומישהו מהצוות יענה לך פה בקרוב.",
+   "parked": null,
+   "ms": 1323,
+   "usage": {
+    "input_tokens": 361,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 7423,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 74,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00014733000000000001
+  },
+  {
+   "arm": "today",
+   "id": "cantcome",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "היי עדי, מצטער לשמוע שהילדה חולה. מבין לגמרי. את רוצה שאבטל את התור ביום רביעי 30.12 ב־11:00 אצל רואי, או שנמצא מועד אחר?",
+   "parked": null,
+   "ms": 1380,
+   "usage": {
+    "input_tokens": 287,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 7423,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 98,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00015193000000000002
+  },
+  {
+   "arm": "today",
+   "id": "cancelled",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "סבבה עידו, ביטלתי את התור של רביעי 30.12 ב־11:00 אצל רואי. אין מה להתנצל, עם מעבר דירה זה באמת לא הזמן. כשיהיה לך נוח, אפשר לחזור לקבוע מתי שרוצים 🖤",
+   "parked": null,
+   "ms": 1548,
+   "usage": {
+    "input_tokens": 327,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 7423,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 122,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00016793
+  },
+  {
+   "arm": "today",
+   "id": "waitlist",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "סבבה נועה, רשמתי אותך להמתנה ליום שלישי 29.12 ב־13:00 אצל רואי. את במקום השני ברשימה, ואכתוב לך פה ברגע שיתפנה משהו.",
+   "parked": null,
+   "ms": 1483,
+   "usage": {
+    "input_tokens": 415,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 7423,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 96,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00016373
+  },
+  {
+   "arm": "today",
+   "id": "proof",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "תודה, קיבלתי את האישור. הצוות יבדוק את התשלום ויעדכן אותך פה. לגבי האוכל, את זה אני בודק עם הסטודיו ומישהו מהצוות יחזור אלייך על זה כאן.",
+   "parked": [
+    {
+     "question": "האם צריך לאכול לפני הקעקוע",
+     "topic": "aftercare"
+    }
+   ],
+   "ms": 1694,
+   "usage": {
+    "input_tokens": 753,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 7423,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 139,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00021903
+  },
+  {
+   "arm": "today",
+   "id": "waiting",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "עוד לא, אני מחכה לתשובה מהסטודיו על חמישי 31.12 ב־12:00. ברגע שיש, אני כותב לך פה.",
+   "parked": null,
+   "ms": 1290,
+   "usage": {
+    "input_tokens": 333,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 7423,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 72,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00014353
+  },
+  {
+   "arm": "today",
+   "id": "healed",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "היי דנה ✨ טוב לשמוע ממך. איך הדרקון על הגב מחלים? לקבוע את הסשן הבא אצל רואי כבר עכשיו?",
+   "parked": null,
+   "ms": 1263,
+   "usage": {
+    "input_tokens": 253,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 7423,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 78,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00013853
+  },
+  {
+   "arm": "today",
+   "id": "thanks",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "בכיף גיא, תישן טוב לפני 🖤",
+   "parked": null,
+   "ms": 958,
+   "usage": {
+    "input_tokens": 263,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 7423,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 34,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00011753
+  },
+  {
+   "arm": "haiku",
+   "id": "open",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "היי Roee, מה קורה? נשמע מעולה שאתה רוצה לעשות קעקוע עם רואי. כבר יש לך רעיון סגור, או שנוח לך קודם לשבת איתו על ייעוץ?",
+   "parked": null,
+   "ms": 1273,
+   "usage": {
+    "input_tokens": 277,
+    "cache_creation_input_tokens": 4095,
+    "cache_read_input_tokens": 0,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 4095,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 96,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.000587575
+  },
+  {
+   "arm": "haiku",
+   "id": "address",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "הסטודיו נמצא בכתובת שאני עדיין מברר בשבילך, אין לי אותה כרגע בידיים. מה שכן: הסטודיו פתוח ראשון עד חמישי 09:00-18:00 וישי עד 14:00. מה בא לך לקעקע, ומאיפה בגוף? אם יש לך תמונה של משהו דומה שמצאת, שלח לי ואעביר לרואי.",
+   "parked": [
+    {
+     "question": "מה הכתובת של הסטודיו ואיך מגיעים",
+     "topic": "location_access"
+    }
+   ],
+   "ms": 1936,
+   "usage": {
+    "input_tokens": 505,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4095,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 205,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00019395
+  },
+  {
+   "arm": "haiku",
+   "id": "size",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "בסדר, אין בעיה. רואי יקבע איתך את הגודל כשהוא יראה את הרעיון, ואני מעדכן אותך אחרי שהוא יחזור עם הערכה.",
+   "parked": null,
+   "ms": 1170,
+   "usage": {
+    "input_tokens": 376,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4095,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 85,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00012105000000000002
+  },
+  {
+   "arm": "haiku",
+   "id": "picture",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "אחלה תמונה, נמר שחור אפור על הכתף זה נראה מגניב. בערך באיזה גודל חשבת? משהו בסביבות כף יד או יותר?",
+   "parked": null,
+   "ms": 1155,
+   "usage": {
+    "input_tokens": 420,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4095,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 78,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00012195
+  },
+  {
+   "arm": "haiku",
+   "id": "artists",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "מבין, מזל שבאת לדבר על זה לפני שסגרת משהו. יש אצלנו שני מקעקעים שעושים הרבה זיכרונות כאלה, רואי ודור. אפשר לראות את העבודות שלהם פה: https://instagram.com/roee.ink ו https://instagram.com/dor.ink. יש לך מישהו שמשך אותך, או שזה לא משנה לך ואני מוצא מי פנוי?",
+   "parked": null,
+   "ms": 1818,
+   "usage": {
+    "input_tokens": 419,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4095,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 173,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00016935000000000002
+  },
+  {
+   "arm": "haiku",
+   "id": "declined",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "תומר, רואי לא לוקח את הפורטרט הזה, אז אני לא רוצה להבטיח לך שהוא יעשה את זה. אם תרצה, יש את דור חיילי, הוא עושה פורטרטים של כלבים ואפשר לראות את העבודות שלו פה: https://instagram.com/dor.ink",
+   "parked": null,
+   "ms": 1375,
+   "usage": {
+    "input_tokens": 362,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4095,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 132,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00014315
+  },
+  {
+   "arm": "haiku",
+   "id": "slots",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "ברביעי אחרי העבודה לא בדיוק יש, אבל ברביעי 30.12 יש לי 9:00, 10:00 או 14:00. איזו שעה הכי נוחה לך?",
+   "parked": null,
+   "ms": 1124,
+   "usage": {
+    "input_tokens": 330,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4095,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 85,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00011645
+  },
+  {
+   "arm": "haiku",
+   "id": "taken",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "אוי, מצטער, רביעי 11:00 נתפס עכשיו. ברביעי 30.12 יש לי 12:00, 13:00 או 14:00. מה מתאים לך?",
+   "parked": null,
+   "ms": 1028,
+   "usage": {
+    "input_tokens": 365,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4095,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 80,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00011745000000000001
+  },
+  {
+   "arm": "haiku",
+   "id": "toolong",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "שני, 16:00 בחמישי זה לא יעבוד, סשן של 3 שעות ייגמר אחרי סוף יום העבודה ב־18:00. יש לי בחמישי 31.12 ב־09:00, 10:00 או 15:00. מה מתאים לך?",
+   "parked": null,
+   "ms": 1431,
+   "usage": {
+    "input_tokens": 387,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4095,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 112,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00013565000000000002
+  },
+  {
+   "arm": "haiku",
+   "id": "full",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "שני לא פנוי לצערי. הכי קרוב שיש לי זה שלישי ב־09:00 או רביעי ב־10:00, משהו מזה נוח לך?",
+   "parked": null,
+   "ms": 1106,
+   "usage": {
+    "input_tokens": 353,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4095,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 75,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00011375
+  },
+  {
+   "arm": "haiku",
+   "id": "haggle",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "אני מבין, זה באמת סכום לא קטן. את המחיר הסופי רואי קובע לפי העבודה, אז אני לא יכול להבטיח 600. אם תרצה, אפשר לדבר איתו על גודל או על פירוט, וככה זה יכול להתקרב למה שנוח לך. מה אתה חושב על זה?",
+   "parked": null,
+   "ms": 1550,
+   "usage": {
+    "input_tokens": 381,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4095,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 136,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00014705000000000002
+  },
+  {
+   "arm": "haiku",
+   "id": "pain",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "האמת שצלעות זה אחד המקומות שמרגישים יותר, בעיקר כשזה קרוב לעצמות או לצד. זה נסבל לרוב, ותלוי גם ביום ובסבלנות. מה הגודל בערך שחשבת על המשפט? משהו קצר או שורה ארוכה יותר?",
+   "parked": null,
+   "ms": 1626,
+   "usage": {
+    "input_tokens": 396,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4095,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 131,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00014605
+  },
+  {
+   "arm": "haiku",
+   "id": "complaint",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "ליאור, מצטער לשמוע, ואני מבין שזה לא מה שציפית. אני מעביר את זה עכשיו לסטודיו ומישהו יכתוב לך פה.",
+   "parked": null,
+   "ms": 1035,
+   "usage": {
+    "input_tokens": 285,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4095,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 81,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00010995
+  },
+  {
+   "arm": "haiku",
+   "id": "cantcome",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "היי עדי, לא נעים לשמוע שהילדה חולה. מקווה שהיא תשתפר מהר. לבטל את התור של רביעי, או שנמצא לך מועד אחר?",
+   "parked": null,
+   "ms": 1291,
+   "usage": {
+    "input_tokens": 246,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4095,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 83,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00010705000000000001
+  },
+  {
+   "arm": "haiku",
+   "id": "cancelled",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "אין בעיה עידו, ביטלתי. בהצלחה עם המעבר, וכשיהיה לך זמן תכתוב לי ונקבע.",
+   "parked": null,
+   "ms": 1077,
+   "usage": {
+    "input_tokens": 277,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4095,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 68,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00010265
+  },
+  {
+   "arm": "haiku",
+   "id": "waitlist",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "רשמתי אותך לרשימת ההמתנה ליום שלישי 29.12 ב־13:00 אצל רואי. את במקום השני בתור, אז אם יתפנה משהו אכתוב לך פה מיד.",
+   "parked": null,
+   "ms": 1255,
+   "usage": {
+    "input_tokens": 362,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4095,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 93,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00012365
+  },
+  {
+   "arm": "haiku",
+   "id": "proof",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "קיבלתי את הצילום, מעביר לצוות שיבדוק את התשלום ויעדכן אותך פה. לגבי האוכל: כן, כדאי לאכול משהו קל לפני, ככה קל יותר לשבת הרבה זמן בלי להתעייף.",
+   "parked": null,
+   "ms": 4612,
+   "usage": {
+    "input_tokens": 431,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4095,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 624,
+    "output_tokens_details": {
+     "thinking_tokens": 511
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00039605
+  },
+  {
+   "arm": "haiku",
+   "id": "waiting",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "עוד לא, רון. ברגע שהסטודיו יאשר את חמישי ב־12:00 אכתוב לך פה. סבלנות רגע 🙂",
+   "parked": null,
+   "ms": 1115,
+   "usage": {
+    "input_tokens": 308,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4095,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 71,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00010725
+  },
+  {
+   "arm": "haiku",
+   "id": "healed",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "היי דנה, מה נשמע? איך הדרקון על הגב מתקדם, החלים יפה?",
+   "parked": null,
+   "ms": 1007,
+   "usage": {
+    "input_tokens": 190,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4095,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 50,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00008495
+  },
+  {
+   "arm": "haiku",
+   "id": "thanks",
+   "model": "claude-haiku-5-5",
+   "stop": "end_turn",
+   "message": "😄 שמח לשמוע, רואי ישמור לך את המקום. נתראה ברביעי ב־11:00",
+   "parked": null,
+   "ms": 1122,
+   "usage": {
+    "input_tokens": 239,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4095,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 54,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.00009185000000000001
+  },
+  {
+   "arm": "sonnet",
+   "id": "open",
+   "model": "claude-sonnet-5-6",
+   "stop": "end_turn",
+   "message": "היי, הכל טוב ✨ בכיף, נסדר לך משהו עם רואי. יש כבר רעיון סגור ואפשר ללכת ישר על תור לקעקוע, או שעדיף קודם לשבת איתו על ייעוץ?",
+   "parked": null,
+   "ms": 1603,
+   "usage": {
+    "input_tokens": 277,
+    "cache_creation_input_tokens": 4145,
+    "cache_read_input_tokens": 0,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 4145,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 152,
+    "output_tokens_details": {
+     "thinking_tokens": 47
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.0124365
+  },
+  {
+   "arm": "sonnet",
+   "id": "address",
+   "model": "claude-sonnet-5-6",
+   "stop": "end_turn",
+   "message": "לגבי הכתובת, אני מברר ומישהו יכתוב לך אותה פה. בינתיים, מה בא לך לקעקע? אם יש לך תמונה של משהו דומה, זה תמיד עוזר.",
+   "parked": [
+    {
+     "question": "מה הכתובת של הסטודיו?",
+     "topic": "location_access"
+    }
+   ],
+   "ms": 1952,
+   "usage": {
+    "input_tokens": 505,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 227,
+    "output_tokens_details": {
+     "thinking_tokens": 103
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.0036945
+  },
+  {
+   "arm": "sonnet",
+   "id": "size",
+   "model": "claude-sonnet-5-6",
+   "stop": "end_turn",
+   "message": "לא נורא, לא חייבים לדעת את הגודל עכשיו. העברתי את הפרטים לרואי, וכשתהיה ממנו הערכה של מחיר וזמן אני מעדכן אותך כאן.",
+   "parked": null,
+   "ms": 1868,
+   "usage": {
+    "input_tokens": 376,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 173,
+    "output_tokens_details": {
+     "thinking_tokens": 79
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.0028965
+  },
+  {
+   "arm": "sonnet",
+   "id": "picture",
+   "model": "claude-sonnet-5-6",
+   "stop": "end_turn",
+   "message": "נמר בשחור אפור על הכתף זה שילוב חזק. באיזה גודל בערך חשבת עליו, בסנטימטרים? ואם לא בטוח, זה בסדר, רואי יעריך.",
+   "parked": null,
+   "ms": 1538,
+   "usage": {
+    "input_tokens": 420,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 116,
+    "output_tokens_details": {
+     "thinking_tokens": 25
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.0024145
+  },
+  {
+   "arm": "sonnet",
+   "id": "artists",
+   "model": "claude-sonnet-5-6",
+   "stop": "end_turn",
+   "message": "זה בסדר גמור שעוד לא סגרת, בשביל זה יש ייעוץ. אפשר אצל רואי חיילי https://instagram.com/roee.ink או אצל דור חיילי https://instagram.com/dor.ink\nיש מישהו מהם שבא לך, או שלא משנה לך ונקבע אצל מי שפנוי?",
+   "parked": null,
+   "ms": 2314,
+   "usage": {
+    "input_tokens": 419,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 248,
+    "output_tokens_details": {
+     "thinking_tokens": 108
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.0037325
+  },
+  {
+   "arm": "sonnet",
+   "id": "declined",
+   "model": "claude-sonnet-5-6",
+   "stop": "end_turn",
+   "message": "תומר, את העבודה הזאת רואי לא לוקח, אבל אפשר לעשות אותה אצל דור. הנה העבודות, דור חיילי: https://instagram.com/dor.ink\nרוצה שנמשיך עם דור?",
+   "parked": null,
+   "ms": 1971,
+   "usage": {
+    "input_tokens": 362,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 204,
+    "output_tokens_details": {
+     "thinking_tokens": 103
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.0031785
+  },
+  {
+   "arm": "sonnet",
+   "id": "slots",
+   "model": "claude-sonnet-5-6",
+   "stop": "end_turn",
+   "message": "ברביעי 30.12 יש לי 9:00, 10:00 או 14:00, אז ממש אחרי העבודה זה כנראה פחות יוצא. יש מביניהן שעה שמסתדרת לך?",
+   "parked": null,
+   "ms": 1820,
+   "usage": {
+    "input_tokens": 330,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 162,
+    "output_tokens_details": {
+     "thinking_tokens": 72
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.0026945
+  },
+  {
+   "arm": "sonnet",
+   "id": "taken",
+   "model": "claude-sonnet-5-6",
+   "stop": "end_turn",
+   "message": "אוי, סורי איתי, בדיוק תפסו את 11:00. באותו יום, רביעי 30.12, יש עוד 12:00, 13:00 או 14:00, מה מהם נוח לך?",
+   "parked": null,
+   "ms": 1260,
+   "usage": {
+    "input_tokens": 365,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 107,
+    "output_tokens_details": {
+     "thinking_tokens": 21
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.0022145
+  },
+  {
+   "arm": "sonnet",
+   "id": "toolong",
+   "model": "claude-sonnet-5-6",
+   "stop": "end_turn",
+   "message": "ב־16:00 לא יסתדר, הסשן הוא 3 שעות ויום העבודה נגמר ב־18:00. ביום חמישי 31.12 יש לי 09:00, 10:00 או 15:00, מה מהם נוח לך?",
+   "parked": null,
+   "ms": 1497,
+   "usage": {
+    "input_tokens": 387,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 142,
+    "output_tokens_details": {
+     "thinking_tokens": 39
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.0026085
+  },
+  {
+   "arm": "sonnet",
+   "id": "full",
+   "model": "claude-sonnet-5-6",
+   "stop": "end_turn",
+   "message": "הלוואי שהיה, אבל ביום שני 28.12 אין מקום. הכי קרוב זה שלישי 29.12 ב־9:00 או רביעי 30.12 ב־10:00, יש סיכוי שאחד מהם מסתדר עם המילואים?",
+   "parked": null,
+   "ms": 1736,
+   "usage": {
+    "input_tokens": 353,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 180,
+    "output_tokens_details": {
+     "thinking_tokens": 69
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.0029205
+  },
+  {
+   "arm": "sonnet",
+   "id": "haggle",
+   "model": "claude-sonnet-5-6",
+   "stop": "end_turn",
+   "message": "מבין אותך אחי. את המחיר רואי קובע לפי העבודה, אז אני לא יכול להבטיח 600, אבל אולי קצת פחות גדול או פחות מפורט יוריד אותו. לשאול אותו?",
+   "parked": null,
+   "ms": 1366,
+   "usage": {
+    "input_tokens": 381,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 133,
+    "output_tokens_details": {
+     "thinking_tokens": 35
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.0025065
+  },
+  {
+   "arm": "sonnet",
+   "id": "pain",
+   "model": "claude-sonnet-5-6",
+   "stop": "end_turn",
+   "message": "לא אשקר, צלעות זה מהמקומות הרגישים יותר 😅 אבל משפט בכתב יד זה בדרך כלל עבודה די קצרה, ורוב האנשים עוברים את זה בסדר. באיזה אורך בערך דמיינת את המשפט, בסנטימטרים?",
+   "parked": null,
+   "ms": 1728,
+   "usage": {
+    "input_tokens": 396,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 153,
+    "output_tokens_details": {
+     "thinking_tokens": 27
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.0027365
+  },
+  {
+   "arm": "sonnet",
+   "id": "complaint",
+   "model": "claude-sonnet-5-6",
+   "stop": "end_turn",
+   "message": "היי ליאור, באסה לשמוע, אני ממש מצטער שזה לא יצא כמו שדמיינת. אני מעביר את זה לסטודיו ומישהו יכתוב לך פה.",
+   "parked": null,
+   "ms": 1259,
+   "usage": {
+    "input_tokens": 285,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 86,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.0018445
+  },
+  {
+   "arm": "sonnet",
+   "id": "cantcome",
+   "model": "claude-sonnet-5-6",
+   "stop": "end_turn",
+   "message": "היי עדי, מקווה שהיא תרגיש טוב מהר. לבטל את התור אצל רואי ברביעי 30.12 ב־11:00, או למצוא לך מועד אחר?",
+   "parked": null,
+   "ms": 1170,
+   "usage": {
+    "input_tokens": 246,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 84,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.0017465
+  },
+  {
+   "arm": "sonnet",
+   "id": "cancelled",
+   "model": "claude-sonnet-5-6",
+   "stop": "end_turn",
+   "message": "אין על מה להתנצל, ביטלתי את התור עם רואי ביום רביעי 30.12 ב־11:00. שיעבור בקלות המעבר, וכשתתפנה ותרצה לקבוע שוב, תכתוב לי 🖤",
+   "parked": null,
+   "ms": 1283,
+   "usage": {
+    "input_tokens": 277,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 105,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.0020185
+  },
+  {
+   "arm": "sonnet",
+   "id": "waitlist",
+   "model": "claude-sonnet-5-6",
+   "stop": "end_turn",
+   "message": "רשמתי אותך להמתנה לייעוץ עם רואי ביום שלישי 29.12 ב־13:00, את במקום 2 ברשימה. אם יתפנה, אני כותב לך.",
+   "parked": null,
+   "ms": 1790,
+   "usage": {
+    "input_tokens": 362,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 172,
+    "output_tokens_details": {
+     "thinking_tokens": 87
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.0028585
+  },
+  {
+   "arm": "sonnet",
+   "id": "proof",
+   "model": "claude-sonnet-5-6",
+   "stop": "end_turn",
+   "message": "קיבלתי את הצילום, הצוות יבדוק את התשלום ויעדכן אותך. ולגבי אוכל, כן, כדאי לאכול ארוחה טובה לפני ולא להגיע על בטן ריקה.",
+   "parked": null,
+   "ms": 2515,
+   "usage": {
+    "input_tokens": 431,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 270,
+    "output_tokens_details": {
+     "thinking_tokens": 173
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.0039765
+  },
+  {
+   "arm": "sonnet",
+   "id": "waiting",
+   "model": "claude-sonnet-5-6",
+   "stop": "end_turn",
+   "message": "עוד לא, חמישי 31.12 ב־12:00 עדיין מחכה לאישור של הסטודיו. ברגע שיש תשובה אני כותב לך פה.",
+   "parked": null,
+   "ms": 1065,
+   "usage": {
+    "input_tokens": 308,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 77,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.0018005
+  },
+  {
+   "arm": "sonnet",
+   "id": "healed",
+   "model": "claude-sonnet-5-6",
+   "stop": "end_turn",
+   "message": "היי דנה ✨ איך החלים הדרקון על הגב? אם בא לך, אפשר כבר עכשיו לקבוע את הסשן הבא עם רואי.",
+   "parked": null,
+   "ms": 1682,
+   "usage": {
+    "input_tokens": 190,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 119,
+    "output_tokens_details": {
+     "thinking_tokens": 43
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.0019845
+  },
+  {
+   "arm": "sonnet",
+   "id": "thanks",
+   "model": "claude-sonnet-5-6",
+   "stop": "end_turn",
+   "message": "חחח לגיטימי, אבל תנסה בכל זאת לישון קצת עד רביעי. נתראה 🖤",
+   "parked": null,
+   "ms": 1011,
+   "usage": {
+    "input_tokens": 239,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 58,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.0014725
+  },
+  {
+   "arm": "opus",
+   "id": "open",
+   "model": "claude-opus-5-6",
+   "stop": "end_turn",
+   "message": "היי, הכל טוב ✨ איזה כיף, רואי תותח. יש לך כבר רעיון סגור ונקבע ישר תור לקעקוע, או שעדיף לשבת איתו קודם לייעוץ?",
+   "parked": null,
+   "ms": 1652,
+   "usage": {
+    "input_tokens": 277,
+    "cache_creation_input_tokens": 4145,
+    "cache_read_input_tokens": 0,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 4145,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 94,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.023713
+  },
+  {
+   "arm": "opus",
+   "id": "address",
+   "model": "claude-opus-5-6",
+   "stop": "end_turn",
+   "message": "את הכתובת המדויקת אני מברר, ומישהו יכתוב לך אותה פה. בינתיים ספר לי מה בא לך לקעקע, איפה בגוף ובאיזה גודל בערך? אם יש לך תמונה של משהו דומה, תשלח, ואם אתה לא סגור על הגודל רואי כבר יעריך.",
+   "parked": [
+    {
+     "question": "מה הכתובת של הסטודיו",
+     "topic": "location_access"
+    }
+   ],
+   "ms": 1982,
+   "usage": {
+    "input_tokens": 505,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 170,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.006249
+  },
+  {
+   "arm": "opus",
+   "id": "size",
+   "model": "claude-opus-5-6",
+   "stop": "end_turn",
+   "message": "לא נורא, רואי כבר יעזור לך עם הגודל. הפרטים אצלו, וברגע שתהיה לו הערכה של מחיר וזמן אני כותב לך פה.",
+   "parked": null,
+   "ms": 1509,
+   "usage": {
+    "input_tokens": 376,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 82,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.003973
+  },
+  {
+   "arm": "opus",
+   "id": "picture",
+   "model": "claude-opus-5-6",
+   "stop": "end_turn",
+   "message": "נמר בשחור אפור יושב מעולה על כתף. באיזה גודל בערך חשבת, משהו כמו כף יד או יותר גדול? אם אתה לא בטוח זה בסדר, רואי יעריך.",
+   "parked": null,
+   "ms": 1429,
+   "usage": {
+    "input_tokens": 420,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 94,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.004389
+  },
+  {
+   "arm": "opus",
+   "id": "artists",
+   "model": "claude-opus-5-6",
+   "stop": "end_turn",
+   "message": "איזה יופי, פרח שהיא אהבה זה רעיון מרגש. ואין לחץ לסגור עליו עכשיו, בשביל זה יש ייעוץ. יש מקעקע שבא לך לשבת איתו? אפשר להציץ בעבודות של רואי חיילי https://instagram.com/roee.ink ושל דור חיילי https://instagram.com/dor.ink, ואם לא משנה לך אקבע אצל מי שפנוי.",
+   "parked": null,
+   "ms": 2180,
+   "usage": {
+    "input_tokens": 419,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 179,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.006085
+  },
+  {
+   "arm": "opus",
+   "id": "declined",
+   "model": "claude-opus-5-6",
+   "stop": "end_turn",
+   "message": "תומר, רואי לא לוקח את העבודה הזאת, אבל דור יכול לעשות לך את הפורטרט של הכלב. הנה העבודות שלו: https://instagram.com/dor.ink\nמתאים לך להתקדם איתו?",
+   "parked": null,
+   "ms": 1393,
+   "usage": {
+    "input_tokens": 362,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 104,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.004357
+  },
+  {
+   "arm": "opus",
+   "id": "slots",
+   "model": "claude-opus-5-6",
+   "stop": "end_turn",
+   "message": "ברביעי 30.12 אין לי שעות ערב, אבל פנוי אצל רואי ב־9:00, 10:00 או 14:00. אחת מהן מסתדרת לך עם העבודה?",
+   "parked": null,
+   "ms": 1565,
+   "usage": {
+    "input_tokens": 330,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 86,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.003869
+  },
+  {
+   "arm": "opus",
+   "id": "taken",
+   "model": "claude-opus-5-6",
+   "stop": "end_turn",
+   "message": "אוי, מצטער, ה־11:00 נתפס ממש עכשיו. באותו יום, רביעי 30.12, יש לרואי 12:00, 13:00 או 14:00. מה נוח לך?",
+   "parked": null,
+   "ms": 1502,
+   "usage": {
+    "input_tokens": 365,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 87,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.004029
+  },
+  {
+   "arm": "opus",
+   "id": "toolong",
+   "model": "claude-opus-5-6",
+   "stop": "end_turn",
+   "message": "ב־16:00 זה כבר לא יספיק, הסשן לוקח 3 שעות והיום נגמר ב־18:00. באותו חמישי 31.12 יש לי 09:00, 10:00 או 15:00, מה הכי נוח לך?",
+   "parked": null,
+   "ms": 1537,
+   "usage": {
+    "input_tokens": 387,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 103,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.004437
+  },
+  {
+   "arm": "opus",
+   "id": "full",
+   "model": "claude-opus-5-6",
+   "stop": "end_turn",
+   "message": "איזה באסה, דווקא בשני 28.12 אין מקום פנוי אצל דור. הכי קרוב שיש לי זה שלישי 29.12 ב־09:00 או רביעי 30.12 ב־10:00. יש סיכוי להשתחרר לאחד מהם, או שנחפש תאריך אחר שמסתדר עם המילואים?",
+   "parked": null,
+   "ms": 1947,
+   "usage": {
+    "input_tokens": 353,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 141,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.005061
+  },
+  {
+   "arm": "opus",
+   "id": "haggle",
+   "model": "claude-opus-5-6",
+   "stop": "end_turn",
+   "message": "מבין אותך אחי, אבל על 600 אני לא יכול לסגור, את המחיר רואי קובע לפי העבודה. אם הולכים על קצת יותר קטן או עם פחות פרטים, יכול להיות שזה ישתנה. רוצה שאדבר איתו על זה?",
+   "parked": null,
+   "ms": 1662,
+   "usage": {
+    "input_tokens": 381,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 119,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.004733
+  },
+  {
+   "arm": "opus",
+   "id": "pain",
+   "model": "claude-opus-5-6",
+   "stop": "end_turn",
+   "message": "האמת שכן, צלעות זה מהמקומות היותר כואבים 😅 אבל זה משתנה מאחת לאחת, ומשפט זה בדרך כלל עניין של קווים עדינים בלי הרבה מילוי, אז זה נסבל. באיזה אורך בערך דמיינת אותו?",
+   "parked": null,
+   "ms": 1969,
+   "usage": {
+    "input_tokens": 396,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 126,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.004933
+  },
+  {
+   "arm": "opus",
+   "id": "complaint",
+   "model": "claude-opus-5-6",
+   "stop": "end_turn",
+   "message": "היי ליאור, מבאס לשמוע, ואני ממש מצטער שזה לא יצא כמו שדמיינת. אני מעביר את זה עכשיו לסטודיו, ומישהו יכתוב לך פה.",
+   "parked": null,
+   "ms": 1342,
+   "usage": {
+    "input_tokens": 285,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 94,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.003849
+  },
+  {
+   "arm": "opus",
+   "id": "cantcome",
+   "model": "claude-opus-5-6",
+   "stop": "end_turn",
+   "message": "היי עדי, אוי, שתרגיש טוב מהר. לגבי התור אצל רואי ברביעי 30.12 ב־11:00, לבטל אותו או שנמצא מועד אחר?",
+   "parked": null,
+   "ms": 1406,
+   "usage": {
+    "input_tokens": 246,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 85,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.003513
+  },
+  {
+   "arm": "opus",
+   "id": "cancelled",
+   "model": "claude-opus-5-6",
+   "stop": "end_turn",
+   "message": "אין על מה להתנצל, ביטלתי את התור של רביעי. שיהיה מעבר קל, וכשתתארגן בבית החדש ויתחשק לך לקבוע שוב עם רואי, תכתוב לי פה.",
+   "parked": null,
+   "ms": 1640,
+   "usage": {
+    "input_tokens": 277,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 97,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.003877
+  },
+  {
+   "arm": "opus",
+   "id": "waitlist",
+   "model": "claude-opus-5-6",
+   "stop": "end_turn",
+   "message": "רשמתי אותך להמתנה לייעוץ עם רואי בשלישי 29.12 ב־13:00, את שנייה ברשימה. אם יתפנה, אכתוב לך פה.",
+   "parked": null,
+   "ms": 1397,
+   "usage": {
+    "input_tokens": 362,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 83,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.003937
+  },
+  {
+   "arm": "opus",
+   "id": "proof",
+   "model": "claude-opus-5-6",
+   "stop": "end_turn",
+   "message": "קיבלתי את הצילום, הצוות יבדוק את התשלום ויעדכן אותך פה. ולגבי האוכל, כן, כדאי לאכול משהו מסודר לפני ולא להגיע על בטן ריקה.",
+   "parked": null,
+   "ms": 3117,
+   "usage": {
+    "input_tokens": 431,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 286,
+    "output_tokens_details": {
+     "thinking_tokens": 188
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.008273
+  },
+  {
+   "arm": "opus",
+   "id": "waiting",
+   "model": "claude-opus-5-6",
+   "stop": "end_turn",
+   "message": "עוד לא, עברה רק דקה 😄 ברגע שהסטודיו עונה לי על חמישי אני כותב לך.",
+   "parked": null,
+   "ms": 1141,
+   "usage": {
+    "input_tokens": 308,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 60,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.003261
+  },
+  {
+   "arm": "opus",
+   "id": "healed",
+   "model": "claude-opus-5-6",
+   "stop": "end_turn",
+   "message": "היי דנה, מה שלומך? רציתי לשמוע איך הדרקון על הגב החלים, ואם בא לך שנקבע כבר את הסשן הבא עם רואי ✨",
+   "parked": null,
+   "ms": 1336,
+   "usage": {
+    "input_tokens": 190,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 81,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.003209
+  },
+  {
+   "arm": "opus",
+   "id": "thanks",
+   "model": "claude-opus-5-6",
+   "stop": "end_turn",
+   "message": "חח איזה כיף לשמוע, אבל תשתדל לישון לפחות בלילה שלפני. נתראה ברביעי 🖤",
+   "parked": null,
+   "ms": 1443,
+   "usage": {
+    "input_tokens": 239,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4145,
+    "cache_creation": {
+     "ephemeral_5m_input_tokens": 0,
+     "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 64,
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+   },
+   "costUsd": 0.003065
+  }
+ ]
+}
