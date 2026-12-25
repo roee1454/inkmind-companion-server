@@ -49,5 +49,6 @@ settings/             module, service, rules
 ```
 
 - BC-038: `customer-bot/` (controller, service, dto): `GET`/`PATCH /v1/settings/customer-bot`, the new engine's settings for the app's "בוט לקוחות" screen.
+- BC-174, BC-176, BC-177 (2026-12-25): `depositSession` and `depositTouchUp` are gone; the review links have defaults; `botTexts` has `arrivalInfo` and `tattooPreparation`, which may be empty.
 - BC-173 (2026-12-25): `Settings.address` (BC-164) is gone; the address is an FAQ entry (BC-172).
 - BC-120: `Settings.botContext`, the studio's own context for the bot, is one more field of those two routes (`BOT_CONTEXT_MAX` characters at most, stored trimmed). What the bot does with it is in `flows-booking-engine.md`.

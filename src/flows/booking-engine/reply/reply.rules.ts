@@ -1,7 +1,9 @@
+import type { BookingEstimate } from '../../../domain/booking-requests/booking-requests.rules.js';
 import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import type { BotTexts } from '../../../domain/settings/settings.rules.js';
 import type { EngineStep } from '../booking-engine.rules.js';
 import type { SlotCheck } from '../slots/slot.service.js';
+import { changedParts } from '../turn/booked/change.rules.js';
 import type { TurnDecision } from '../turn/decision/decision.rules.js';
 import { OPEN_QUESTION, slotLabel } from '../turn/question.rules.js';
 import { dayAndHour } from './facts/booked.rules.js';
@@ -15,10 +17,11 @@ import { appointmentVars, fillText, KIND_LABEL, renderOptions, reviewText, slotV
 
 /**
  * A fixed text goes after the phrased part, unless `first` (a text the phrased question follows, such as the estimate).
+ * An `own` text is a message of its own, after the others.
  * An `include` is a list the phrased part says in its own sentence; `text` is the list as code writes it, for when it did not.
  */
 export type ReplyPart =
-  | { kind: 'fixed'; text: string; first?: boolean }
+  | { kind: 'fixed'; text: string; first?: boolean; own?: boolean }
   | { kind: 'say'; what: SayWhat; facts: string[] }
   | { kind: 'include'; text: string; include: Include };
 
@@ -78,7 +81,7 @@ export interface ReplyInput {
     /** The day an away artist is back (R8), as d.m. */
     artistBackOn?: string | null;
     /** The artist's estimate, for `send_estimate`. */
-    estimate: { priceMin: number; priceMax: number; durationMinutes: number; sessions: number } | null;
+    estimate: BookingEstimate | null;
     staffRejectionReason: string | null;
     /** BC-097: the booking as it stands, one fact a line. */
     known?: string[];
@@ -273,6 +276,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   }
   if (effects.has('tell_checking_with_staff')) say('checking_with_staff');
   if (d.do === 'request_event' && d.event === 'cancelled') say('request_cancelled', (input.standing ?? []).map((line) => `נשאר כמו שהוא, לא בוטל: ${line}`));
+  if (d.do === 'change_details') say('change_passed_on', [...about, ...(changedParts(d.details, d.bigPiece) ? [`השינוי: ${changedParts(d.details, d.bigPiece)}`] : d.said ? [] : ['הלקוח שלח תמונה חדשה'])]);
   if (effects.has('send_cancelled')) say('appointment_cancelled', about);
   if (d.do === 'appointment_event' && effects.has('hand_to_staff')) say('cancel_needs_staff', about);
   // A new time said with the move is answered itself (free, taken or a list), so "which day suits you?" is not asked.
@@ -309,7 +313,11 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (a && effects.has('send_studio_apology')) {
     // Said first, above; nothing is still missing from a cancelled appointment.
   } else if (a && effects.has('send_hold_expired')) fixed(fillText(input.texts.holdExpired, appointmentVars(a)));
-  else if (a && effects.has('send_booking_confirmed')) fixed(fillText(input.texts.bookingConfirmed, appointmentVars(a)));
+  else if (a && effects.has('send_booking_confirmed')) {
+    fixed(fillText(input.texts.bookingConfirmed, appointmentVars(a)));
+    const info = [input.texts.arrivalInfo, ...(a.kind === 'consultation' ? [] : [input.texts.tattooPreparation])].map((t) => t.trim()).filter(Boolean);
+    if (info.length) parts.push({ kind: 'fixed', text: info.join('\n\n'), own: true });
+  }
   else if (a && effects.has('send_reminder')) fixed(fillText(input.texts.appointmentReminder, appointmentVars(a)));
   else if (a) {
     // A hold reminder says what is still missing (A3): the form first, then the deposit.
@@ -340,6 +348,13 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   // A customer's message always gets an answer: a turn that found nothing to say asks again (never silent).
   if (!parts.length && d.do !== 'external') say('ask_again');
   return dedupe(parts);
+}
+
+/** The studio's own texts as they are sent: one message before the phrased ones (`first`) or after them, and the `own` ones apart. */
+export function studioMessages(parts: readonly ReplyPart[], when?: 'first' | 'after'): string[] {
+  const texts = parts.flatMap((p) => (p.kind === 'say' || (when && (p.kind !== 'fixed' || Boolean(p.first) !== (when === 'first'))) ? [] : [p]));
+  const own = (p: ReplyPart) => p.kind === 'fixed' && Boolean(p.own);
+  return [texts.filter((p) => !own(p)).map((p) => p.text).join('\n\n'), ...texts.filter(own).map((p) => p.text)].filter(Boolean);
 }
 
 const REPLY_SAY: Record<Extract<TurnDecision, { do: 'reply' }>['reply'], SayWhat> = {
@@ -406,14 +421,15 @@ export function durationWords(minutes: number): string {
 
 /**
  * The artist's estimate as said to the customer (B-72). The range is for the whole piece, the length is of one
- * session, and with several sessions only the first is booked now.
+ * session, and with several sessions only the first is booked now. BC-174: the deposit is of this job, and comes off its price.
  */
 export function estimateText(e: NonNullable<NonNullable<ReplyInput['request']>['estimate']>, artistName: string | null): string {
   const who = artistName ? `${artistName} העריך` : 'ההערכה';
   const range = `${e.priceMin === e.priceMax ? `${e.priceMin}` : `${e.priceMin}-${e.priceMax}`} ₪`;
+  const deposit = e.deposit ? ` המקדמה היא ${e.deposit} ₪, והיא יורדת מהמחיר הסופי.` : '';
   if (e.sessions > 1)
-    return `${who}: ${range} לכל העבודה (טווח, לא מחיר סופי), בערך ${e.sessions} סשנים של כ־${durationWords(e.durationMinutes)} כל אחד. עכשיו נקבע את הסשן הראשון.`;
-  return `${who}: ${range} (טווח, לא מחיר סופי), וסשן של כ־${durationWords(e.durationMinutes)}.`;
+    return `${who}: ${range} לכל העבודה (טווח, לא מחיר סופי), בערך ${e.sessions} סשנים של כ־${durationWords(e.durationMinutes)} כל אחד.${deposit} עכשיו נקבע את הסשן הראשון.`;
+  return `${who}: ${range} (טווח, לא מחיר סופי), וסשן של כ־${durationWords(e.durationMinutes)}.${deposit}`;
 }
 
 /** The same `say` twice (an effect and the decision naming the same thing) is said once. */

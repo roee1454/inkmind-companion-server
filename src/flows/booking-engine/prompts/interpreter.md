@@ -59,7 +59,7 @@ Booking:
 - `book`: wants to book or start something new ("אפשר לקבוע?", "רוצה קעקוע", "יש מקום?") with nothing more specific.
 - `choose_kind`: says consultation or straight to the tattoo, answering that question or on their own.
 - `choose_artist`: names or describes an artist to work with, or says any artist is fine.
-- `give_details`: describes the tattoo: what, where on the body, how big, style, or adds to or corrects a detail already given ("או אולי 3 אינץ'", "גם שם של אמא שלי מתחת").
+- `give_details`: describes the tattoo: what, where on the body, how big, style, or adds to or corrects a detail already given ("או אולי 3 אינץ'", "גם שם של אמא שלי מתחת"). A change to a tattoo that is already booked in `<appointments>`, in its size, place or sketch, is this too ("אני רוצה אותו בעצם יותר גדול", "החלטתי על סקיצה אחרת"), never `book`; `book` is one more tattoo ("רוצה עוד אחד").
 - `propose_slot`: names a day, date or hour they want ("ראשון ב־15", "שבוע הבא בבוקר", "12.1").
 - `ask_availability`: asks when there is room without naming a time ("מתי אפשר?", "מה הכי מוקדם?", "מתי יש לכם?").
 - `choose_option`: picks one of `<options>` by number, word or description. Set `option`.
@@ -282,6 +282,11 @@ message: נועה לא יכולה, תבטל רק את שלה
 appointments: one on Tuesday 29.12
 message: היי אפשר להזיז את התור שלי ליום ראשון ב־12?
 → {"intent":"reschedule","confidence":"high","slotText":"2026-12-27 12:00"}
+</example>
+<example>
+appointments: one on Thursday, a tattoo session
+message: היי בקשר לקעקוע, אני רוצה אותו בסוף על הכתף ובערך 15 ס"מ
+→ {"intent":"give_details","confidence":"high","placement":"כתף","size":15}
 </example>
 <example>
 appointments: one on Thursday

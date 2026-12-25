@@ -1,15 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { appointmentMachineState } from '../../../domain/appointments/machine/machine.rules.js';
+import { bookingRequestDetailsSchema, CONSULTATION_MINUTES } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { BookingRequestsService } from '../../../domain/booking-requests/booking-requests.service.js';
 import { offeredAt, windowAround } from '../../../domain/waitlist/waitlist.rules.js';
 import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
 import { TIMER_FACTS, type EngineStep } from '../booking-engine.rules.js';
 import { BookingEngineService } from '../booking-engine.service.js';
+import { onDay, quietHoldUntil } from '../slots/probe.rules.js';
 import type { SlotCheck } from '../slots/slot.service.js';
 import { SlotService } from '../slots/slot.service.js';
 
-const DEFAULT_MINUTES = 120;
 /** A request with a slot it is confirming or waiting on: joining the list for another slot keeps it (R35). */
 const KEEPS_SLOT = new Set(['confirming_slot', 'awaiting_staff']);
 
@@ -55,7 +56,7 @@ export class WaitlistTurns {
     const start = e && offeredAt(e);
     const staffId = e?.offeredStaffId ?? e?.offeredAppointment?.staffId;
     if (!e || !start || !staffId) return null;
-    const minutes = e.currentAppointment?.durationMinutes ?? e.offeredMinutes ?? e.offeredAppointment?.durationMinutes ?? DEFAULT_MINUTES;
+    const minutes = e.currentAppointment?.durationMinutes ?? e.offeredMinutes ?? e.offeredAppointment?.durationMinutes ?? CONSULTATION_MINUTES;
     return { start, check: await this.slots.check({ staffId, start, durationMinutes: minutes, customerId, now }) };
   }
 
@@ -74,11 +75,21 @@ export class WaitlistTurns {
       return request.id;
     }
     const last = await tx.bookingRequest.findFirst({ where: { customerId: e.customerId }, orderBy: { createdAt: 'desc' } });
+    const kind = last?.kind ?? 'consultation';
+    const staffId = e.offeredStaffId ?? e.offeredAppointment?.staffId ?? last?.staffId ?? null;
+    if (kind !== 'consultation' && !last?.estimate) {
+      // BC-174: nobody said yet how long this tattoo takes, so the time is kept while the artist estimates it.
+      const details = { ...bookingRequestDetailsSchema.parse(last?.details ?? {}), slotText: onDay(start) };
+      const kept = staffId ? { start, staffId, until: quietHoldUntil(start, new Date()) } : undefined;
+      const waiting = await this.requests.startAwaitingEstimate(tx, { customerId: e.customerId, conversationId, staffId, details, ...(kept ? { kept } : {}) });
+      steps.push({ entity: 'booking_requests', id: waiting.id, event: 'created', from: 'awaiting_estimate', to: 'awaiting_estimate', effects: ['open_estimate_card', 'tell_sent_to_artist'] });
+      return waiting.id;
+    }
     const request = await this.requests.startAtSlot(tx, {
       customerId: e.customerId,
       conversationId,
-      kind: last?.kind ?? 'consultation',
-      staffId: e.offeredStaffId ?? e.offeredAppointment?.staffId ?? last?.staffId ?? null,
+      kind,
+      staffId,
       details: last?.details ?? null,
       estimate: last?.estimate ?? null,
       proposedStart: start,

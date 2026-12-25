@@ -109,21 +109,21 @@ describe('MCP staff access (e2e)', () => {
       expect((await call('list_decision_cards')).cards).toMatchObject([{ kind: 'estimate', entityId: r.id, customerName: 'דנה' }]);
 
       t.models.phrasings.push('מתי נוח לך?');
-      const answer = await call('give_estimate', { requestId: r.id, priceMin: 800, priceMax: 1200, durationMinutes: 180 });
+      const answer = await call('give_estimate', { requestId: r.id, priceMin: 800, priceMax: 1200, durationMinutes: 180, deposit: 200 });
       expect(await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: r.id } })).toMatchObject({
         state: 'choosing_slot',
-        estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, sessions: 1 },
+        estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, deposit: 200, sessions: 1 },
       });
       expect(t.whatsapp.sentText[0]!.body).toContain('800-1200 ₪');
       // The agent sees what the customer was told without another call.
       expect(answer).toMatchObject({ done: true, conversationId: r.conversationId, recent: [{ body: expect.stringContaining('800-1200 ₪') }, { body: 'מתי נוח לך?' }] });
 
-      expect(await refusal('give_estimate', { requestId: r.id, priceMin: 1, priceMax: 2, durationMinutes: 60 })).toBeTruthy();
+      expect(await refusal('give_estimate', { requestId: r.id, priceMin: 1, priceMax: 2, durationMinutes: 60, deposit: 0 })).toBeTruthy();
     });
 
     it('refuses a range that is upside down, before anything is said', async () => {
       const r = await request({ state: 'awaiting_estimate' });
-      expect(await refusal('give_estimate', { requestId: r.id, priceMin: 1200, priceMax: 800, durationMinutes: 180 })).toBe('validation_failed');
+      expect(await refusal('give_estimate', { requestId: r.id, priceMin: 1200, priceMax: 800, durationMinutes: 180, deposit: 200 })).toBe('validation_failed');
       expect(t.whatsapp.sentText).toEqual([]);
     });
 
@@ -136,7 +136,7 @@ describe('MCP staff access (e2e)', () => {
     });
 
     it('approves a time: the appointment is held and the health form goes out', async () => {
-      const r = await request({ state: 'awaiting_staff', softHold: true, proposedStart: inDays(10), estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, sessions: 1 } });
+      const r = await request({ state: 'awaiting_staff', softHold: true, proposedStart: inDays(10), estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, deposit: 200, sessions: 1 } });
       const free = await call('find_free_slots', { staffId: owner.staff.id, from: inDays(10).toISOString().slice(0, 10), days: 1, durationMinutes: 180, requestId: r.id });
       expect(JSON.stringify(free)).toContain('T');
       await call('approve_booking', { requestId: r.id });
@@ -196,7 +196,7 @@ describe('MCP staff access (e2e)', () => {
   describe('the calendar, customers and projects', () => {
     it('books, moves and closes a session, with the same rules as the app', async () => {
       const customer = await call('create_customer', { phone: '0501234567', name: 'נועה' });
-      const booked = await call('create_appointment', { customerId: customer.id, staffId: owner.staff.id, startTime: inDays(3).toISOString(), status: 'confirmed' });
+      const booked = await call('create_appointment', { customerId: customer.id, staffId: owner.staff.id, startTime: inDays(3).toISOString(), durationMinutes: 120, status: 'confirmed' });
       const moved = await call('update_appointment', { appointmentId: booked.id, startTime: inDays(4).toISOString() });
       expect(moved.startTime).toBe(inDays(4).toISOString());
       expect(await refusal('update_appointment', { appointmentId: booked.id, status: 'completed' })).toBeTruthy();

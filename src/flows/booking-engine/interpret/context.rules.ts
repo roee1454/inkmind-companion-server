@@ -1,5 +1,5 @@
 import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
-import { type BookingRequestDetails, bookingEstimateSchema, bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
+import { type BookingEstimate, type BookingRequestDetails, bookingEstimateSchema, bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { slotLabel } from '../turn/question.rules.js';
 import type { Focus } from '../turn/decision/decision.rules.js';
 import { studioBase, studioContext, todayLabel } from '../prompts/base.rules.js';
@@ -82,7 +82,7 @@ export interface RequestSummary {
   anyArtist: boolean;
   details: BookingRequestDetails;
   proposedStart: Date | null;
-  estimate: { priceMin: number; priceMax: number; durationMinutes: number } | null;
+  estimate: Pick<BookingEstimate, 'priceMin' | 'priceMax' | 'durationMinutes'> | null;
 }
 
 /** The open request as the readers summarize it; its stored JSON read through the schemas. */
@@ -111,7 +111,7 @@ export function requestLines(r: RequestSummary | null): string[] {
     ...(d.references.length ? [`inspiration images: ${d.references.length}`] : []),
     ...(d.slotText ? [`time they mentioned earlier: ${d.slotText}`] : []),
     ...(r.proposedStart ? [`proposed time: ${slotLabel(r.proposedStart)}`] : []),
-    ...(r.estimate ? [`artist's estimate: ${r.estimate.priceMin}-${r.estimate.priceMax} ₪, about ${r.estimate.durationMinutes} minutes`] : []),
+    ...(r.estimate ? [`${r.estimate.priceMin === null ? 'length:' : `artist's estimate: ${r.estimate.priceMin}-${r.estimate.priceMax} ₪,`} about ${r.estimate.durationMinutes} minutes`] : []),
   ];
 }
 

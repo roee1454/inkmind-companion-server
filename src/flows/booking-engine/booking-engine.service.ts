@@ -10,7 +10,7 @@ import type {
   BookingRequestMachineEvent,
   BookingRequestMachineFacts,
 } from '../../domain/booking-requests/machine/machine.rules.js';
-import { bookingEstimateSchema } from '../../domain/booking-requests/booking-requests.rules.js';
+import { bookingEstimateSchema, bookingRequestDetailsSchema, CONSULTATION_MINUTES, describeTattoo } from '../../domain/booking-requests/booking-requests.rules.js';
 import { CustomerHealthService } from '../../domain/customers/health/health.service.js';
 import { HealthFormService } from '../../domain/customers/health/form.service.js';
 import { isHealthDeclarationValid } from '../../domain/customers/health/health-declaration.rules.js';
@@ -36,8 +36,7 @@ import type { ParkedQuestionMachineEvent } from '../../domain/conversations/park
 import { ParkedQuestionsService, type ParkInput } from '../../domain/conversations/parked-questions/parked-questions.service.js';
 import {
   appointmentFacts,
-  DEFAULT_SLOT_MINUTES,
-  depositFor,
+  depositAmountFor,
   SlotTakenMeanwhileError,
   reactionsToAppointment,
   TIMER_FACTS,
@@ -362,7 +361,10 @@ export class BookingEngineService {
     if (!request.kind || !request.proposedStart) throw new Error(`booking request ${requestId} approved without a kind or a slot`);
     const settings = await this.settings.get();
     const estimate = request.estimate === null ? null : bookingEstimateSchema.parse(request.estimate);
-    if (request.staffId) await this.claimSlot(tx, request.staffId, request.proposedStart, estimate?.durationMinutes ?? null, request.replacesAppointmentId);
+    // BC-174: a tattoo is booked by its own length and deposit, never by a default.
+    if (!estimate && request.kind !== 'consultation') throw new Error(`booking request ${requestId} approved without an estimate`);
+    const durationMinutes = estimate?.durationMinutes ?? CONSULTATION_MINUTES;
+    if (request.staffId) await this.claimSlot(tx, request.staffId, request.proposedStart, durationMinutes, request.replacesAppointmentId);
     // B-28: a participant's signed declaration lives on their appointment, so a move takes it along.
     const signed = request.participant && request.replacesAppointmentId
       ? await tx.appointment.findFirst({
@@ -379,9 +381,10 @@ export class BookingEngineService {
         staffId: request.staffId,
         kind: request.kind,
         startTime: request.proposedStart,
-        durationMinutes: estimate?.durationMinutes ?? null,
+        durationMinutes,
         priceMin: estimate?.priceMin ?? null,
         priceMax: estimate?.priceMax ?? null,
+        ...(await this.artistNotes(tx, request)),
         source: 'ai_bot',
         status: 'pending',
         ...(request.participant ? { participant: request.participant } : {}),
@@ -406,8 +409,8 @@ export class BookingEngineService {
       await this.deposits.moveToAppointment(tx, carried.id, appointment.id);
       await this.ledger.moveDepositPayments(tx, carried.id, appointment.id);
     } else {
-      const deposit = depositFor(request.kind, settings, formNeeded);
-      if (deposit) await this.deposits.create(tx, { appointmentId: appointment.id, ...deposit });
+      const amount = depositAmountFor(request.kind, estimate, settings.depositConsultation);
+      if (amount) await this.deposits.create(tx, { appointmentId: appointment.id, amount, state: formNeeded ? 'awaiting_form' : 'required' });
     }
     steps.push({ entity: 'appointments', id: appointment.id, event: 'created', from: 'held', to: 'held', effects: [] });
     if (request.replacesAppointmentId) {
@@ -418,13 +421,22 @@ export class BookingEngineService {
     await this.confirmIfReady(tx, steps, appointment.id);
   }
 
+  /** What the artist reads on the appointment: the tattoo as the customer described it, or all that the moved appointment said. */
+  private async artistNotes(tx: Tx, request: { details: unknown; replacesAppointmentId: string | null }) {
+    const old = request.replacesAppointmentId
+      ? await tx.appointment.findUnique({ where: { id: request.replacesAppointmentId }, select: { tattooDescription: true, notes: true, referenceImages: true } })
+      : null;
+    if (old) return { ...old, referenceImages: old.referenceImages ?? undefined };
+    return { tattooDescription: describeTattoo(bookingRequestDetailsSchema.parse(request.details ?? {})) };
+  }
+
   /**
    * B-14: holds of one artist wait on a transaction lock, so of two customers confirming the same slot at once
    * the second sees the first one's appointment, and its slot is checked again instead of booked twice.
    */
-  private async claimSlot(tx: Tx, staffId: string, start: Date, minutes: number | null, replaces: string | null): Promise<void> {
+  private async claimSlot(tx: Tx, staffId: string, start: Date, minutes: number, replaces: string | null): Promise<void> {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`hold:${staffId}`}))`;
-    const length = (m: number | null) => (m ?? DEFAULT_SLOT_MINUTES) * 60_000;
+    const length = (m: number | null) => (m ?? CONSULTATION_MINUTES) * 60_000;
     const end = new Date(start.getTime() + length(minutes));
     const nearby = await tx.appointment.findMany({
       where: { staffId, status: { in: ['pending', 'confirmed'] }, startTime: { lt: end, gt: new Date(start.getTime() - 24 * 3_600_000) }, ...(replaces ? { id: { not: replaces } } : {}) },

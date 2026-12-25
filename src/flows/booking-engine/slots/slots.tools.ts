@@ -30,7 +30,7 @@ export class SlotTools implements McpToolSet, OnModuleInit {
           staffId: z.string().min(1),
           from: z.iso.date().describe('First day, YYYY-MM-DD in the studio timezone.'),
           days: z.number().int().min(1).max(14).default(7),
-          durationMinutes: z.number().int().min(15).max(1440).default(120),
+          durationMinutes: z.number().int().min(15).max(1440).describe('How long the appointment is: the length on the estimate of the job, two hours for a consultation.'),
           requestId: z.string().optional().describe('The request of an approval card: the time kept for it counts as free.'),
         },
         effect: 'read',

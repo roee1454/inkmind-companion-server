@@ -150,7 +150,7 @@ describe('Bot after staff wrote (BC-084, e2e)', () => {
       .send({
         decision: {
           action: 'estimate',
-          estimate: { priceMin: 1400, priceMax: 1700, durationMinutes: 240 },
+          estimate: { priceMin: 1400, priceMax: 1700, durationMinutes: 240, deposit: 200 },
         },
       })
       .expect(204);

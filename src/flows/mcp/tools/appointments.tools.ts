@@ -42,7 +42,8 @@ export class AppointmentsTools implements McpToolSet {
         name: 'create_appointment',
         description:
           'Book an appointment by hand, as staff do in the calendar. A project is created unless `projectId` continues one. Nothing is written to the customer. For a time a customer already asked for, answer their card with approve_booking instead, so the bot carries on.',
-        input: createAppointmentSchema.shape,
+        // BC-174: an assistant says how long this job takes; the API's default is never its guess.
+        input: { ...createAppointmentSchema.shape, durationMinutes: createAppointmentSchema.shape.durationMinutes.unwrap() },
         effect: 'write',
       },
       (dto) => this.appointments.create(dto),

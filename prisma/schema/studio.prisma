@@ -78,14 +78,12 @@ model Settings {
   /// A parked question nobody answered: staff are reminded after this many bot hours, and told again (escalated) after the second.
   parkedQuestionReminderHours Int      @default(2)
   parkedQuestionEscalateHours Int      @default(6)
-  /// Deposit per appointment kind, in whole currency units; null means none.
+  /// The deposit of a consultation, in whole currency units; null means none. A tattoo's deposit is on its own estimate (BC-174).
   depositConsultation         Int?
-  depositSession              Int?
-  depositTouchUp              Int?
   /// BC-120: what the studio wrote about itself for the bot, in its own words; every model call of the bot gets it. Empty: none.
   botContext                  String   @default("")
   /// The fixed customer texts, edited by the studio; read and written through `botTextsSchema`.
-  botTexts                    Json     @default("{\"slotConfirmation\": \"רק מוודא: {kind} עם {artist}, יום {weekday} {date} בשעה {time}. מתאים לך?\", \"depositNotice\": \"אחרי אישור המועד יש מקדמה של {deposit}.\", \"healthFormRequest\": \"שריינתי לך את המועד. כדי לאשר אותו צריך למלא הצהרת בריאות קצרה: {link}\", \"paymentDetails\": \"המקדמה היא {deposit}. אפשר לשלם כך: {paymentInstructions}. אחרי התשלום אפשר לשלוח כאן צילום של האישור.\", \"bookingConfirmed\": \"התור נקבע: {kind} עם {artist}, יום {weekday} {date} בשעה {time}. נתראה!\", \"holdReminder\": \"תזכורת: המועד שלך ביום {weekday} {date} עדיין משוריין, והוא ישתחרר בעוד {hoursLeft} שעות אם מה שחסר לא יושלם.\", \"holdExpired\": \"המועד שהיה משוריין לך ביום {weekday} {date} שוחרר, כי מה שחסר לא הושלם בזמן. אם מתאים לך, אמצא לך מועד חדש.\", \"appointmentReminder\": \"תזכורת: נתראה ביום {weekday} {date} בשעה {time} עם {artist}.\", \"studioCancelled\": \"אני מצטער מאוד, הסטודיו נאלץ לבטל את התור שלך ביום {weekday} {date} בשעה {time} עם {artist}. אשמח לקבוע לך מועד אחר.\", \"staffHoldAck\": \"קיבלתי 🖤 ההודעה שלך כבר אצל הצוות, ומישהו מהסטודיו יענה לך כאן בהקדם.\"}")
+  botTexts                    Json     @default("{\"slotConfirmation\": \"רק מוודא: {kind} עם {artist}, יום {weekday} {date} בשעה {time}. מתאים לך?\", \"depositNotice\": \"אחרי אישור המועד יש מקדמה של {deposit}.\", \"healthFormRequest\": \"שריינתי לך את המועד. כדי לאשר אותו צריך למלא הצהרת בריאות קצרה: {link}\", \"paymentDetails\": \"המקדמה היא {deposit}. אפשר לשלם כך: {paymentInstructions}. אחרי התשלום אפשר לשלוח כאן צילום של האישור.\", \"bookingConfirmed\": \"התור נקבע: {kind} עם {artist}, יום {weekday} {date} בשעה {time}. נתראה!\", \"holdReminder\": \"תזכורת: המועד שלך ביום {weekday} {date} עדיין משוריין, והוא ישתחרר בעוד {hoursLeft} שעות אם מה שחסר לא יושלם.\", \"holdExpired\": \"המועד שהיה משוריין לך ביום {weekday} {date} שוחרר, כי מה שחסר לא הושלם בזמן. אם מתאים לך, אמצא לך מועד חדש.\", \"appointmentReminder\": \"תזכורת: נתראה ביום {weekday} {date} בשעה {time} עם {artist}.\", \"studioCancelled\": \"אני מצטער מאוד, הסטודיו נאלץ לבטל את התור שלך ביום {weekday} {date} בשעה {time} עם {artist}. אשמח לקבוע לך מועד אחר.\", \"staffHoldAck\": \"קיבלתי 🖤 ההודעה שלך כבר אצל הצוות, ומישהו מהסטודיו יענה לך כאן בהקדם.\", \"arrivalInfo\": \"📍 הדקל 30, שוהם, במתחם שוהם מרקט, קומה מינוס 1. יש חניה בשפע.\", \"tattooPreparation\": \"לקראת הקעקוע: לאכול, לשתות ולישון טוב ביום שלפני, בלי אלכוהול ובלי סמים ביום שלפני וביום עצמו. אם יש תרופות קבועות, אנטיביוטיקה או מדללי דם, או שינוי בגודל, במיקום או בסקיצה, חשוב לעדכן אותי מראש.\"}")
 
   paymentInstructions     String?
   depositRequired         Boolean             @default(false)
@@ -106,8 +104,8 @@ model Settings {
   inquiryLostAfterDays      Int?
   dormantAfterMonths        Int?
   postProjectFeedback       PostProjectFeedback?
-  googleReviewLink          String?
-  easyReviewLink            String?
+  googleReviewLink          String?              @default("https://share.google/0dS770x25tY9SrLVf")
+  easyReviewLink            String?              @default("https://easy.co.il/en/page/10068219")
 
   /// Monthly spending ceilings of the costs page (BC-074), in the studio currency; 0 means none.
   costBudgetClaude   Int     @default(0)
@@ -145,6 +143,8 @@ model Faq {
   id        String   @id @default(cuid(2))
   question  String
   answer    String
+  /// BC-178: a WhatsApp location pin sent after the answer, read through `faqLocationSchema`.
+  location  Json?
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
 

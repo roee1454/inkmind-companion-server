@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
+import { bookingEstimateSchema, bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
 import { domainError } from '../../../platform/common/errors/domain-error.js';
@@ -72,6 +72,7 @@ export class BotCardsService {
           artistName: r.staff?.name ?? null,
           start: r.proposedStart?.toISOString() ?? null,
           details: bookingRequestDetailsSchema.parse(r.details ?? {}),
+          estimate: r.kind !== 'consultation' && r.estimate !== null ? bookingEstimateSchema.parse(r.estimate) : null,
           amount: null,
           receiptUrl: null,
           flagged: null,
@@ -89,6 +90,7 @@ export class BotCardsService {
         artistName: null,
         start: d.appointment.startTime.toISOString(),
         details: null,
+        estimate: null,
         amount: d.amount,
         receiptUrl: d.proofs[0]?.receiptUrl ?? null,
         flagged: null,
@@ -105,6 +107,7 @@ export class BotCardsService {
         artistName: null,
         start: null,
         details: null,
+        estimate: null,
         amount: null,
         receiptUrl: null,
         flagged: f.flagged,
@@ -121,6 +124,7 @@ export class BotCardsService {
         artistName: d.appointment.staff?.name ?? null,
         start: d.appointment.startTime.toISOString(),
         details: null,
+        estimate: null,
         amount: d.amount,
         receiptUrl: null,
         flagged: null,

@@ -57,6 +57,12 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-084 | After staff wrote to the customer, the bot reads what was settled meanwhile: a second model reading of that stretch (facts with quotes, kept only when the quotes are there), a yes answers staff and not the bot's stale question, a time staff offered and the customer accepted is taken without "just checking", a staff decision's message is worded knowing the conversation, staff get a notice of what the bot took | booking engine: `interpret/catch-up.*`, `interpret/reader.service.ts`, `prompts/catch-up.md`, `prompts/interpreter.md`, runner, turn, teller; one more model call after staff wrote | approved |
 | BC-086 | Studio setup steps in three stages: `GET /onboarding/setup` computes 12 steps (done, skipped, stage) on the server; skip and hide routes replace the checklist routes; stage 1 cannot be skipped and the card hides only once the bot is ready | `openapi.json` (routes, schemas), onboarding flow, two error codes | approved |
 | BC-090 | An AI app can be connected as staff: a token carries an access (`read` or `staff`) the member picks on the connect page, and with `staff` the MCP endpoint has a tool for what a staff member does in the app (price, consultation, approve a time, write to customers, book, projects); the connect page takes the ink look of the app | `access_tokens.access`, `oauth_codes.access` (default `read`), `POST /access-tokens`, `POST /oauth/authorize/approve`, `openapi.json`, MCP tools | approved |
+| BC-179 | The artists of "who would you like?" go out as WhatsApp cards to swipe, each with a picture and a link to the work | booking engine (reply), WhatsApp client | approved |
+| BC-178 | A FAQ entry can carry a place; the answer to "what is the address?" is followed by a location pin | `faq.location`, `GET /faq`, booking engine (reply), WhatsApp client | approved |
+| BC-177 | "The appointment is set" is followed by how to arrive and, for a tattoo, how to prepare; two texts the studio edits or empties | `botTexts` (two keys), `GET`/`PATCH /settings/customer-bot` | approved |
+| BC-176 | Every installation starts with the studio's Google and Easy review links | `settings` (defaults, migration), setup checklist | approved |
+| BC-175 | A change of size, place or sketch after booking updates the appointment and its artist, and opens no request | booking engine (turn, interpreter prompt), notifications | approved |
+| BC-174 | The length and the deposit of a tattoo come only from the artist's estimate | estimate card and `give_estimate` (`deposit` required), `depositSession` and `depositTouchUp` removed, `create_appointment` | approved |
 | BC-173 | The studio address setting is removed (reverts BC-164): the bot answers the address from the FAQ | `GET`/`PATCH /settings/studio`, `settings`, booking engine | approved |
 | BC-172 | Every installation starts with the studio's address among the FAQ | `faq` (one entry, migration) | approved |
 | BC-171 | Every installation starts with the studio's aftercare sheet as 12 FAQ entries; the four invented drafts are removed | `faq` (migration), interpreter prompt | approved |
@@ -1735,3 +1741,60 @@ BC-164 added `Settings.address` during the fixes of a live bot round, approved b
 - `openapi.json` changes. **Deploy the app first:** an app built between BC-164 and this change requires the field in the answer.
 - The app deletes the whole page. The studio's name, time zone, currency and logo stay in the server: messages, mail and dates use them.
 **Status:** approved: asked for by the owner (2026-12-25).
+
+## BC-174: The length and the deposit belong to the job
+The owner (2026-12-25): every job has its own length and its own deposit, with no default the bot could use by mistake. Until now a tattoo's deposit was one amount per kind in the settings, a move and a next session with no estimate were booked as two hours, and the customer was not told that the deposit comes off the price.
+- **The estimate** takes `deposit` beside the price range and the length: whole currency units, 0 for "no deposit", never above `priceMax`. It is required, like the length: `POST /v1/bot-cards/estimate/:id` answers 400 without it, and so does the MCP tool `give_estimate`. The customer reads the range, the length, the deposit, and that it comes off the final price.
+- **The settings** `depositSession` and `depositTouchUp` are gone. `depositConsultation` stays: a consultation is two hours with the studio's deposit, before the meeting, as before.
+- **Holding a tattoo with no estimate is an error**, not two hours. The appointment always stores the length it was booked for, and the deposit is the job's.
+- **A move** is checked by the appointment's length as it is now, also when staff change it while the move is open. What the customer still owes is the appointment's own deposit.
+- **The next session** of a project takes the length and the deposit of its last one. When either is not on record the request waits for the artist's estimate first, with the quote kept on the project. `depositPerSession: not_required` still means none.
+- **A taken waitlist offer** with no estimate goes to the artist the same way, and the slot is kept quietly meanwhile.
+- "Is Tuesday free?" before the estimate is still answered for two hours (BC-085). It books nothing, and the time is checked again by the real length.
+- The decision cards carry `estimate` (`durationMinutes`, `priceMin`, `priceMax`, `deposit`), so whoever approves a time sees what is approved.
+- MCP: `create_appointment` requires `durationMinutes`, and `find_free_slots` too, so an assistant never works on the API's default.
+- Migration `20261225190000_terms_per_job`: an estimate already given gets the deposit its customer would have been asked for (the setting of its kind, at most `priceMax`); an open move takes the terms of its appointment; an open tattoo that reached a slot with no estimate goes back to the artist for one.
+- `openapi.json` changes. **Deploy the app first:** the new app sends `deposit`, which the old server ignores; an estimate from an older app is refused by the new server.
+- Tests: `booking-engine.rules.spec.ts`, `cards.rules.spec.ts`, `reply.rules.spec.ts`, `test/booking-engine.e2e-spec.ts`, `test/booking-engine-cards.e2e-spec.ts`, BC-174 beside R4 in `test/acceptance-request.e2e-spec.ts`.
+**Status:** approved by the owner (2026-12-25).
+
+## BC-175: A change to a booked tattoo stays on its appointment
+"Can it be bigger?" about a tattoo already booked opened a new booking request, and so a new project. The owner (2026-12-25): tell the artist and update the job and the appointment as needed, do not open a new job.
+- Details of the tattoo (`give_details`), or a picture, from a customer whose tattoo is booked go on that appointment: its description, and the details and pictures of its request. The time, the length and the price do not change. A description the artist wrote is kept, with "עדכון מהלקוח: ..." under it.
+- The team is notified with what changes, what it was before, and that the length or the price is updated on the appointment itself. The customer hears that the artist has it.
+- With more than one appointment and none named, the bot asks which, and the answer applies the change that was said.
+- Details said while an appointment is being moved are about that appointment. "I want another one" still opens a request.
+- Tests: `test/bot-studio-ways.e2e-spec.ts`.
+**Status:** approved by the owner (2026-12-25).
+
+## BC-176: The review links are there from the start
+The owner (2026-12-25) gave the studio's Google and Easy links to be there by default.
+- `Settings.googleReviewLink` and `easyReviewLink` have them as schema defaults, and migration `20261225191000_studio_defaults` fills them where they are empty. A link the studio set is kept.
+- The `review_link` setup step is therefore done from the first day.
+- The message three days after a tattoo is a Meta template with the Google link only. To name Easy there too, a new wording has to be sent to Meta (BC-101).
+- Tests: `test/db-invariants.e2e-spec.ts`, `test/settings.e2e-spec.ts`, `test/onboarding.e2e-spec.ts`.
+**Status:** approved by the owner (2026-12-25).
+
+## BC-177: How to arrive and how to prepare
+The studio's own texts told a customer who booked where to come, that there is parking, and how to prepare. The bot said none of it.
+- Two texts in `botTexts`: `arrivalInfo`, for every appointment, and `tattooPreparation`, for a tattoo or a touch-up. They go out together as one message after `bookingConfirmed`. Unlike the other texts they may be empty, and then nothing is sent.
+- Both are facts for a question the customer asks ("is there parking?", "may I drink the day before?").
+- An installation without them gets the studio's texts (migration `20261225191000_studio_defaults`).
+- When the 24-hour window is closed only the approved template goes out, as before.
+- This brings back a "📍" line that BC-173 removed; the owner approved it on 2026-12-25, as a text and not as an address setting.
+- Tests: `reply.rules.spec.ts`, `test/customer-bot-settings.e2e-spec.ts`.
+**Status:** approved by the owner (2026-12-25).
+
+## BC-178: A location pin with the address
+- `Faq.location` (`latitude`, `longitude`, `name`, `address`, or null) is on the default address entry (migration `20261225191000_studio_defaults`) and is returned by `GET /v1/faq`. `POST` and `PUT` take it too: left out, an entry keeps its pin when the text is edited; null removes it.
+- When the bot answers from an entry that has a place, a WhatsApp location message follows the reply. It is stored as a `location` message with the name and the address, as an inbound one is.
+- A draft for staff has no pin, and a pin that fails to send is only logged: the address is already in the text.
+- Tests: `test/bot-studio-ways.e2e-spec.ts`, `test/faq.e2e-spec.ts`.
+**Status:** approved by the owner (2026-12-25).
+
+## BC-179: The artists as cards to swipe
+- When the bot asks which artist, a WhatsApp media carousel follows the question: a card for each artist with a picture, the name and a button to the portfolio. WhatsApp requires a button on every card; the choice itself is still made in words.
+- It needs 2 to 10 artists, each with a portfolio link and a picture WhatsApp takes: the uploaded one (JPEG or PNG), else the one of the connected Google account. Otherwise the names and the links are said in the text, as before; so also when WhatsApp refuses the cards, in a draft, and in a conversation that got the cards within a day.
+- Staff see the names and the links in the conversation, as an `interactive` message.
+- Tests: `test/bot-studio-ways.e2e-spec.ts`.
+**Status:** approved by the owner (2026-12-25).

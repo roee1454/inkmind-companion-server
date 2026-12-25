@@ -340,7 +340,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       const session = async (opts: { completesProject: boolean }) => {
         const c = await customer(t);
         const project = await makeProject(t, c.customer.id, { title: 'דרקון', primaryStaffId: owner.staff.id, stage: 'in_progress', quoteMin: 1500, quoteMax: 2500 });
-        const appointment = await makeAppointment(t, c.customer.id, { projectId: project.id, staffId: owner.staff.id, kind: 'session', status: 'confirmed', startTime: new Date(Date.now() - 4 * 3_600_000), durationMinutes: 180 });
+        const appointment = await makeAppointment(t, c.customer.id, { projectId: project.id, staffId: owner.staff.id, kind: 'session', status: 'confirmed', startTime: new Date(Date.now() - 4 * 3_600_000), durationMinutes: 180, depositAmount: 200 });
         await t
           .http()
           .post(`/v1/appointments/${appointment.id}/close-session`)

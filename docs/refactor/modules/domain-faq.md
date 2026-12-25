@@ -35,3 +35,4 @@ None.
 - Moved; its README is deleted.
 - BC-171 (2026-12-25): an installation starts with 12 aftercare entries from the studio's sheet, seeded by a migration; the four drafts of 2026-12-13 are removed.
 - BC-172 (2026-12-25): the studio's address is a default entry too.
+- BC-178 (2026-12-25): `Faq.location`, read and written through `faqLocationSchema`: the pin the bot sends after the answer. The default address entry has one.

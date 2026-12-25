@@ -47,7 +47,7 @@ export class StaffSimulationTools implements McpToolSet, OnModuleInit {
       {
         name: 'simulate_staff_card_action',
         description:
-          'Do what a staff member does on a decision card in the app: estimate {action:"estimate", estimate:{priceMin, priceMax, durationMinutes, sessions}}, needs_consultation, decline, approve, propose_slot {start}, reject {reason, text?}, verify (deposit proof or health form), unrelated, will_talk. Returns the customer\'s conversation after the bot answered.',
+          'Do what a staff member does on a decision card in the app: estimate {action:"estimate", estimate:{priceMin, priceMax, durationMinutes, deposit, sessions}}, needs_consultation, decline, approve, propose_slot {start}, reject {reason, text?}, verify (deposit proof or health form), unrelated, will_talk. Returns the customer\'s conversation after the bot answered.',
         input: { kind: z.enum(CARD_KINDS), entityId: z.string().min(1), decision: cardActionSchema },
         effect: 'write',
         simulation: true,

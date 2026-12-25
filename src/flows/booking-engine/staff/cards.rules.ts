@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { bookingEstimateSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
+import { artistEstimateSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
 
 // Decision cards (docs/bot-spec, stage 6): a card is not stored, it is an entity waiting for staff.
 // A request waiting for an estimate or for approval, a payment proof, a flagged health form, and a deposit of
@@ -15,7 +15,7 @@ export const REJECTION_REASONS = {
 } as const;
 
 export const cardActionSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('estimate'), estimate: bookingEstimateSchema }),
+  z.object({ action: z.literal('estimate'), estimate: artistEstimateSchema }),
   z.object({ action: z.literal('needs_consultation') }),
   z.object({ action: z.literal('decline') }),
   z.object({ action: z.literal('approve') }),

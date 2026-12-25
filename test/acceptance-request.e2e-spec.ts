@@ -525,19 +525,27 @@ describe('Acceptance: general and booking request (e2e)', () => {
       await t.app.get(SettingsService).update({ staffApprovalBeforeHold: false });
       const c = await customer(t);
       const project = await makeProject(t, c.customer.id, { title: 'דרקון על הגב', primaryStaffId: owner.staff.id, stage: 'in_progress', quoteMin: 1500, quoteMax: 2500 });
-      await makeAppointment(t, c.customer.id, { projectId: project.id, staffId: owner.staff.id, kind: 'session', status: 'completed', finalPrice: 2000, startTime: inDays(-20), durationMinutes: 180 });
+      await makeAppointment(t, c.customer.id, { projectId: project.id, staffId: owner.staff.id, kind: 'session', status: 'completed', finalPrice: 2000, startTime: inDays(-20), durationMinutes: 180, depositAmount: 200 });
       const { reply } = await c.says('היי, רוצה לקבוע', { intent: 'book' }, { phrased: 'היי דנה! לקבוע את הסשן הבא של דרקון על הגב אצל רואי?' });
       expect(reply).toContain('דנה');
       expect((await c.question())!.kind).toBe('next_session');
       expect(await c.request()).toBeNull();
       await c.says('כן', null, { phrased: 'מתי נוח לך?' });
       expect(await c.request()).toMatchObject({ state: 'choosing_slot', kind: 'session', staffId: owner.staff.id, projectId: project.id });
-      expect((await c.request())!.estimate).toMatchObject({ durationMinutes: 180, priceMin: 1500, priceMax: 2500 });
+      expect((await c.request())!.estimate).toMatchObject({ durationMinutes: 180, deposit: 200, priceMin: 1500, priceMax: 2500 });
       const slot = tenDaysAt(10);
       await c.says(slot.words, { intent: 'propose_slot', slotText: modelSlot(slot.words) });
       await c.says('כן');
       const appt = await t.prisma.appointment.findFirstOrThrow({ where: { customerId: c.customer.id, status: 'pending' } });
       expect(appt).toMatchObject({ projectId: project.id, durationMinutes: 180 });
+    });
+    it('BC-174: the last session has no deposit on record, so the artist is asked for the length and the deposit first', async () => {
+      const c = await customer(t);
+      const project = await makeProject(t, c.customer.id, { title: 'דרקון על הגב', primaryStaffId: owner.staff.id, stage: 'in_progress' });
+      await makeAppointment(t, c.customer.id, { projectId: project.id, staffId: owner.staff.id, kind: 'session', status: 'completed', finalPrice: 2000, startTime: inDays(-20), durationMinutes: 180 });
+      await c.says('היי, רוצה לקבוע', { intent: 'book' }, { phrased: 'היי דנה! לקבוע את הסשן הבא?' });
+      await c.says('כן', null, { phrased: 'שלחתי לרואי.' });
+      expect(await c.request()).toMatchObject({ state: 'awaiting_estimate', kind: 'session', staffId: owner.staff.id, projectId: project.id, estimate: null });
     });
     it('R4: "no" to the next session opens a new request as usual', async () => {
       const c = await customer(t);
@@ -586,7 +594,7 @@ describe('Acceptance: general and booking request (e2e)', () => {
         .http()
         .post(`/v1/bot-cards/estimate/${r.id}`)
         .set(bearer(owner))
-        .send({ decision: { action: 'estimate', estimate: { priceMin: 600, priceMax: 900, durationMinutes: 120 } } })
+        .send({ decision: { action: 'estimate', estimate: { priceMin: 600, priceMax: 900, durationMinutes: 120, deposit: 200 } } })
         .expect(204);
       expect(await c.request()).toMatchObject({ state: 'choosing_slot', staffId: owner.staff.id });
     });

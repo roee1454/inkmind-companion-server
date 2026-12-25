@@ -27,6 +27,8 @@ export const botCardSchema = z.object({
   /** The proposed slot (approval) or the appointment (proof). */
   start: z.iso.datetime().nullable(),
   details: bookingRequestDetailsSchema.nullable(),
+  /** BC-174: the artist's own terms for the job, on an approval card; null for a consultation and on other cards. */
+  estimate: z.object({ durationMinutes: z.number().int(), priceMin: z.number().int().nullable(), priceMax: z.number().int().nullable(), deposit: z.number().int() }).nullable(),
   amount: z.number().int().nullable(),
   /** The deposit receipt as a time-limited link to the file (BC-069); null when there is none. */
   receiptUrl: z.string().nullable(),

@@ -53,6 +53,24 @@ describe('FAQ (e2e)', () => {
     ).toHaveLength(1);
   });
 
+  it('BC-178: an entry keeps its place when the text is edited, and null removes it', async () => {
+    const location = {
+      latitude: 32.006199,
+      longitude: 34.951401,
+      name: 'Ink Mind',
+      address: 'הדקל 30',
+    };
+    const post = (body: object) =>
+      t.http().post('/v1/faq').set(bearer(owner)).send(body);
+    const text = { question: 'איפה אתם?', answer: 'הדקל 30' };
+    const { id } = (await post({ ...text, location }).expect(201)).body;
+    const put = (body: object) =>
+      t.http().put(`/v1/faq/${id}`).set(bearer(owner)).send(body).expect(200);
+    expect((await put({ ...text, answer: 'רחוב הדקל 30' })).body.location).toEqual(location);
+    expect((await put({ ...text, location: null })).body.location).toBeNull();
+    await post({ ...text, location: { ...location, latitude: 100 } }).expect(400);
+  });
+
   it('answers 404 for a missing entry and 400 for blank text', async () => {
     expect(
       (
@@ -137,6 +155,21 @@ describe('FAQ (e2e)', () => {
       });
       await run('20261225120000_faq_aftercare_defaults');
       expect((await list()).map((f) => f.answer)).toEqual(['לפי הדף שקיבלת.']);
+    });
+
+    it('puts the pin on the address entry, not on an address the studio wrote (BC-178)', async () => {
+      const pin = sql('20261225191000_studio_defaults')
+        .split(/;\s*$/m)
+        .find((s) => s.includes('UPDATE "faq"'))!;
+      await run('20261225133500_faq_address_default');
+      await t.prisma.$executeRawUnsafe(pin);
+      expect(await list()).toMatchObject([
+        { location: { latitude: 32.006199, longitude: 34.951401 } },
+      ]);
+      await t.prisma.faq.deleteMany();
+      await create('מה הכתובת של הסטודיו?', 'עברנו דירה.');
+      await t.prisma.$executeRawUnsafe(pin);
+      expect(await list()).toMatchObject([{ location: null }]);
     });
 
     it('adds the studio address once, and leaves an address the studio already has (BC-172)', async () => {

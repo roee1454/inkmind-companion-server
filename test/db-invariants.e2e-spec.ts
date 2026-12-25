@@ -147,12 +147,15 @@ describe('Database invariants (e2e)', () => {
     ).rejects.toThrow();
   });
 
-  it('a deposit per kind is none or above zero, and the default bot texts are complete', async () => {
+  it('the consultation deposit is none or above zero, and the default bot texts are complete', async () => {
     const row = await t.prisma.settings.create({ data: SETTINGS_DEFAULTS });
     expect(botTextsSchema.safeParse(row.botTexts).success).toBe(true);
     const set = (data: object) => t.prisma.settings.update({ where: { id: row.id }, data });
-    await expect(set({ depositSession: 0 })).rejects.toThrow();
-    await set({ depositSession: 300, depositConsultation: null });
+    // BC-176: every installation starts with the studio's review links.
+    expect(row).toMatchObject({ googleReviewLink: expect.stringContaining('share.google'), easyReviewLink: expect.stringContaining('easy.co.il') });
+    await expect(set({ depositConsultation: 0 })).rejects.toThrow();
+    await set({ depositConsultation: 300 });
+    await set({ depositConsultation: null });
   });
 
   it('a customer has at most one open booking request', async () => {

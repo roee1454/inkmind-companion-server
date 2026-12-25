@@ -104,6 +104,27 @@ export class CustomerMessenger {
     return this.store(conversation.id, wamid, body, 'text', options);
   }
 
+  /** Sends a location pin and stores it as an inbound one reads: the name and the address. */
+  async sendLocation(
+    conversation: ConversationWithCustomer,
+    location: { latitude: number; longitude: number; name: string; address: string },
+    options: { senderType: SenderType },
+  ): Promise<Message> {
+    const { wamid } = await this.gateway.client().sendLocation({ to: this.phoneOf(conversation), ...location });
+    return this.store(conversation.id, wamid, `${location.name} — ${location.address}`, 'location', options);
+  }
+
+  /** Sends cards to swipe through and stores `shownAs`, what staff see in the conversation. */
+  async sendCarousel(
+    conversation: ConversationWithCustomer,
+    carousel: { text: string; cards: { picture: string; text: string; button: string; url: string }[] },
+    shownAs: string,
+    options: { senderType: SenderType },
+  ): Promise<Message> {
+    const { wamid } = await this.gateway.client().sendCarousel({ to: this.phoneOf(conversation), bodyText: carousel.text, cards: carousel.cards });
+    return this.store(conversation.id, wamid, shownAs, 'interactive', options);
+  }
+
   /**
    * Sends an approved Meta template (the only way to reach a customer once the 24-hour window closed) and
    * stores `shownAs`, the text staff see in the conversation. When the studio's own wording of the template is in

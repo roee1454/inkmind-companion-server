@@ -30,6 +30,8 @@ import { InterpreterService } from './interpret/interpreter.service.js';
 import { CustomerTeller } from './reply/teller.service.js';
 import { CustomerFacts } from './reply/facts/customer-facts.service.js';
 import { ResponderService } from './reply/responder.service.js';
+import { ArtistCards } from './reply/rich/artist-cards.service.js';
+import { RichSender } from './reply/rich/rich-sender.service.js';
 import { SlotService } from './slots/slot.service.js';
 import { BotCardsController } from './staff/cards.controller.js';
 import { BotCardsService } from './staff/cards.service.js';
@@ -48,6 +50,8 @@ import { TurnService } from './turn/turn.service.js';
 import { SlotPick } from './turn/slot-pick.service.js';
 import { AvailabilityProbe } from './slots/probe.service.js';
 import { ParticipantRequests } from './turn/participants.service.js';
+import { BookedChange } from './turn/booked/change.service.js';
+import { NextSession } from './turn/booked/next-session.service.js';
 import { TurnFiles } from './turn/turn-files.service.js';
 import { ClosuresModule } from '../../domain/closures/closures.module.js';
 import { TimerScheduler } from './timers/scheduler.service.js';
@@ -72,7 +76,7 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
     WaitlistModule,
     WhatsAppModule,
   ],
-  providers: [HealthFormListener, SlotTakenListener, StaffAppMovesListener, BookingEngineService, InterpreterService, CatchUpService, TurnReader, DateCheckService, SlotService, TurnService, TurnReads, SlotPick, AvailabilityProbe, TurnFiles, ParticipantRequests, CustomerFacts, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, WaitlistRemoval, WaitlistRemovalTools, EngineTurnRunner, EngineTurnTrigger, EngineTranscriber, EngineEscalations, StaffHoldAck, BotCardsService, CardFiles, DecisionCardTools, SlotTools, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker, StaffSimulation, StaffSimulationTools, SimulationTokenGuard],
+  providers: [HealthFormListener, SlotTakenListener, StaffAppMovesListener, BookingEngineService, InterpreterService, CatchUpService, TurnReader, DateCheckService, SlotService, TurnService, TurnReads, SlotPick, AvailabilityProbe, TurnFiles, ParticipantRequests, NextSession, BookedChange, CustomerFacts, ArtistCards, RichSender, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, WaitlistRemoval, WaitlistRemovalTools, EngineTurnRunner, EngineTurnTrigger, EngineTranscriber, EngineEscalations, StaffHoldAck, BotCardsService, CardFiles, DecisionCardTools, SlotTools, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker, StaffSimulation, StaffSimulationTools, SimulationTokenGuard],
   exports: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, EngineTurnRunner],
 })
 export class BookingEngineModule {}

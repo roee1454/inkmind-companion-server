@@ -1,5 +1,4 @@
 import {
-  bookingEstimateSchema,
   type BookingRequestDetails,
   bookingRequestDetailsSchema,
   detailsComplete,
@@ -8,7 +7,6 @@ import type { BookingRequestMachineFacts } from '../../../domain/booking-request
 import { slotVars } from '../reply/text.rules.js';
 import { partHours, readSlotWords } from '../slots/slot.rules.js';
 import type { RequestData } from './decision/decision.rules.js';
-import { DEFAULT_SLOT_MINUTES } from '../booking-engine.rules.js';
 
 /** Over this many centimetres a piece goes to a consultation (docs/bot-spec/01, state 3). */
 const BIG_PIECE_CM = 20;
@@ -29,10 +27,6 @@ export const slotSaid = (text: string | undefined) => (text ? { slotText: text }
 
 export function isBigPiece(details: BookingRequestDetails, saidBig: boolean): boolean {
   return saidBig || details.bigPiece === true || (typeof details.size === 'number' && details.size > BIG_PIECE_CM);
-}
-
-export function slotMinutes(estimate: unknown): number {
-  return estimate === null || estimate === undefined ? DEFAULT_SLOT_MINUTES : bookingEstimateSchema.parse(estimate).durationMinutes;
 }
 
 export function requestFacts(input: {

@@ -1,10 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { AppointmentAvailabilityService } from '../../../domain/appointments/availability/availability.service.js';
-import { type BookingRequestDetails, bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
+import { type BookingRequestDetails, bookingRequestDetailsSchema, slotMinutes } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { BookingRequestsService } from '../../../domain/booking-requests/booking-requests.service.js';
 import { fromYmd, toYmd } from '../../../platform/common/time/date-utils.js';
 import type { Interpretation } from '../interpret/interpretation.rules.js';
-import { slotMinutes } from '../turn/request.rules.js';
 import { SlotPick, type SlotCtx } from '../turn/slot-pick.service.js';
 import type { TurnDecision } from '../turn/decision/decision.rules.js';
 import { freeWindows, onDay, type Probe, quietHoldUntil } from './probe.rules.js';

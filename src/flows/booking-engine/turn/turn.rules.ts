@@ -93,10 +93,12 @@ export function decideTurn(input: TurnInput): TurnDecision {
   // A file while a deposit is open goes to staff as a possible proof (D1, D3), unless the customer says it is
   // an inspiration picture; a file never signs the form (H2).
   if (input.media > 0 && input.deposit && OPEN_DEPOSIT.has(input.deposit.state) && r.intent !== 'give_details') return { do: 'proof', depositId: input.deposit.id };
-  if (input.media > 0 && input.textless) return { do: 'reply', reply: f ? 'reference_saved' : 'picture_first' };
   // A photo with a caption that asks nothing ("הנה תמונת השראה") is a reference too, not something to ask again.
-  if (input.media > 0 && (r.confidence === 'low' || r.intent === 'other' || r.intent === 'greeting'))
+  if (input.media > 0 && (input.textless || r.confidence === 'low' || r.intent === 'other' || r.intent === 'greeting')) {
+    // BC-175: a picture for the only tattoo booked is a new sketch for its artist.
+    if (f?.entity === 'appointment' && input.appointments.length === 1) return { do: 'change_details', id: f.id, details: {}, bigPiece: false, said: input.text || null };
     return { do: 'reply', reply: f ? 'reference_saved' : 'picture_first' };
+  }
   // A bare answer to the open question ("2", "כן") is read without the model.
   if (q && input.quick) return answerTo(input, q);
   if (input.foreign) return { do: 'handoff', reason: 'language' };
@@ -175,7 +177,7 @@ function forParticipant(input: TurnInput): TurnDecision | null {
   const who = r.participant?.trim();
   if (!who || ABOUT_EXISTING.has(r.intent) || (input.openRequests ?? []).some((o) => o.participant && samePerson(o.participant, who))) return null;
   if (input.question && APPOINTMENT_QUESTIONS.has(input.question.kind) && ANSWERS.has(r.intent)) return null;
-  if (r.intent === 'change_slot' && appointmentNamed(input.appointments, who, null)) return null;
+  if ((r.intent === 'change_slot' || r.intent === 'give_details') && appointmentNamed(input.appointments, who, null)) return null;
   const data = withArtist(dataOf(r), r, input.artists);
   if (input.focus?.entity === 'booking_request') return { do: 'add_participant', participant: who, data };
   return r.withSelf ? { do: 'start_request', data, slotText: r.slotText, alsoFor: who } : { do: 'start_request', data, slotText: r.slotText, participant: who };
@@ -226,6 +228,7 @@ function answerTo(input: TurnInput, q: BotQuestion): TurnDecision {
       const [, picked] = (value ?? '').split(':');
       const targetId = picked ?? appointmentNamed(input.appointments, input.reading.participant, input.reading.slotText);
       if (!targetId) return { do: 'reply', reply: 'ask_again' };
+      if (q.change) return { do: 'change_details', id: targetId, ...q.change };
       if (q.purpose === 'reschedule' && q.slotText) return moveAppointment(input, targetId, q.slotText);
       return { do: 'ask', kind: 'confirm_cancel', targetId, purpose: q.purpose ?? 'cancel' };
     }
@@ -272,6 +275,8 @@ function forRequest(input: TurnInput, id: string, state: BookingRequestMachineSt
   const r = input.reading;
   const data = dataOf(r);
   const keep = alongArtist(r);
+  // BC-175: details said while an appointment is being moved are about that appointment.
+  if (r.intent === 'give_details' && input.replaces && data.details) return changeBooked(input, input.replaces);
   const ev = (event: BookingRequestMachineEvent, d: RequestData = {}, slotText?: string): TurnDecision => ({
     do: 'request_event',
     id,
@@ -342,6 +347,14 @@ function moveAppointment(input: TurnInput, id: string, kept?: string, sure = fal
   return { do: 'appointment_event', id, event: held ? 'change_requested' : 'reschedule_requested', ...(slotText ? { slotText } : {}) };
 }
 
+/** BC-175: another size, place or sketch for a booked tattoo. With several booked and none named, the bot asks which. */
+function changeBooked(input: TurnInput, id: string): TurnDecision {
+  const r = input.reading;
+  const change = { details: dataOf(r).details ?? {}, bigPiece: r.bigPiece, said: input.text || null };
+  const target = input.appointments.length > 1 && !input.replaces ? appointmentNamed(input.appointments, r.participant?.trim() || null, r.slotText) : id;
+  return target ? { do: 'change_details', id: target, ...change } : { do: 'ask', kind: 'choose_target', targetId: null, change };
+}
+
 function forAppointment(input: TurnInput, id: string): TurnDecision {
   const r = input.reading;
   if (r.intent === 'cancel') return { do: 'ask', kind: 'confirm_cancel', targetId: id, purpose: 'cancel' };
@@ -356,6 +369,7 @@ function forAppointment(input: TurnInput, id: string): TurnDecision {
     return input.deposit && OPEN_DEPOSIT.has(input.deposit.state) ? { do: 'proof', depositId: input.deposit.id, claimed: true } : { do: 'reply', reply: 'no_deposit_due' };
   }
   if (r.intent === 'withdraw') return { do: 'reply', reply: 'thanks' };
+  if (r.intent === 'give_details') return changeBooked(input, id);
   if (BOOKING_INTENTS.has(r.intent)) return { do: 'start_request', data: withArtist(dataOf(r), r, input.artists), slotText: r.slotText };
   return { do: 'reply', reply: r.intent === 'greeting' ? 'greeting' : 'answer' };
 }

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { CONSULTATION_MINUTES } from '../../../domain/booking-requests/booking-requests.rules.js';
 import type { WaitlistMachineEvent } from '../../../domain/waitlist/machine/machine.rules.js';
 import { offerStart } from '../../../domain/waitlist/waitlist.rules.js';
 import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
@@ -7,9 +8,6 @@ import type { Tx } from '../../../platform/prisma/prisma.service.js';
 import { type EngineStep, isWaitlistNotice } from '../booking-engine.rules.js';
 import { CustomerTeller } from '../reply/teller.service.js';
 import { TimerScheduler } from '../timers/scheduler.service.js';
-
-/** A slot with no length on record is offered as two hours, as the engine books one. */
-const DEFAULT_MINUTES = 120;
 
 /**
  * docs/bot-spec/05-waitlist.md: a freed slot goes to the first entry in line it fits (FIFO), held for them
@@ -35,7 +33,7 @@ export class WaitlistOffers {
     if (r.ok) steps.push({ entity: 'waitlist', id, event, from: r.from, to: r.to, effects: r.effects });
     // The slot passes on as this entry was offered it: the appointment's row may describe a time it still holds.
     const last = before.offeredSlots.at(-1);
-    const kept = before.offeredStaffId && last ? { staffId: before.offeredStaffId, start: last, durationMinutes: before.offeredMinutes ?? DEFAULT_MINUTES } : undefined;
+    const kept = before.offeredStaffId && last ? { staffId: before.offeredStaffId, start: last, durationMinutes: before.offeredMinutes ?? CONSULTATION_MINUTES } : undefined;
     if (r.ok && r.effects.includes('offer_next') && before.offeredAppointmentId) await this.slotFreed(tx, steps, before.offeredAppointmentId, new Date(), kept);
     return r;
   }
@@ -46,7 +44,7 @@ export class WaitlistOffers {
     // Staff may have moved the row since (BC-160): the slot it freed comes with the event.
     const staffId = freed ? freed.staffId : a?.staffId;
     if (!a || !staffId) return;
-    const slot = { staffId, start: freed?.start ?? a.startTime, durationMinutes: freed?.durationMinutes ?? a.durationMinutes ?? DEFAULT_MINUTES, customerId: a.customerId };
+    const slot = { staffId, start: freed?.start ?? a.startTime, durationMinutes: freed?.durationMinutes ?? a.durationMinutes ?? CONSULTATION_MINUTES, customerId: a.customerId };
     for (const e of await this.waitlists.waiting(tx)) {
       const at = offerStart({ ...e, current: e.currentAppointment }, slot, now);
       if (!at) continue;

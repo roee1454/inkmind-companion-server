@@ -1,6 +1,6 @@
 import { domainError } from '../../src/platform/common/errors/domain-error.js';
 import type { NewTemplate, TemplateManagementClient } from '../../src/integrations/whatsapp/template-management.client.js';
-import type { WhatsAppClient } from '../../src/integrations/whatsapp/whatsapp.client.js';
+import type { SendCarouselParams, SendLocationParams, WhatsAppClient } from '../../src/integrations/whatsapp/whatsapp.client.js';
 import type { MetaMessageTemplate } from '../../src/integrations/whatsapp/whatsapp.types.js';
 
 /** WhatsApp without the network: records what would be sent and serves canned media. */
@@ -25,6 +25,10 @@ export class FakeWhatsAppGateway {
   /** What each upload was called and its type, in order. */
   uploaded: { mimeType: string; filename?: string }[] = [];
   sentMedia: { to: string; type: string; mediaId?: string; caption?: string; filename?: string; voice?: boolean }[] = [];
+  sentLocations: SendLocationParams[] = [];
+  sentCarousels: SendCarouselParams[] = [];
+  /** Thrown by a carousel only, as when Meta does not take one of its pictures. */
+  refuseCarouselWith: Error | null = null;
   templates: unknown[] = [];
   /** What `getPhoneNumberInfo` answers; null makes it fail, as Meta does for bad credentials. */
   phoneInfo: { displayPhoneNumber: string; verifiedName: string } | null = { displayPhoneNumber: '+972 50-123-4567', verifiedName: 'Inkmind' };
@@ -78,6 +82,16 @@ export class FakeWhatsAppGateway {
         if (this.failSendWith) throw this.failSendWith;
         this.sentText.push(params);
         return { wamid: `wamid.OUT${++this.counter}` };
+      },
+      sendLocation: async (params: SendLocationParams) => {
+        if (this.failSendWith) throw this.failSendWith;
+        this.sentLocations.push(params);
+        return { wamid: `wamid.LOC${++this.counter}` };
+      },
+      sendCarousel: async (params: SendCarouselParams) => {
+        if (this.failSendWith ?? this.refuseCarouselWith) throw (this.failSendWith ?? this.refuseCarouselWith)!;
+        this.sentCarousels.push(params);
+        return { wamid: `wamid.CAR${++this.counter}` };
       },
       sendTemplate: async (params: {
         to: string;
@@ -134,6 +148,9 @@ export class FakeWhatsAppGateway {
     this.uploads = 0;
     this.uploaded = [];
     this.sentMedia = [];
+    this.sentLocations = [];
+    this.sentCarousels = [];
+    this.refuseCarouselWith = null;
     this.templates = [];
     this.phoneInfo = { displayPhoneNumber: '+972 50-123-4567', verifiedName: 'Inkmind' };
     this.onMeta = [];

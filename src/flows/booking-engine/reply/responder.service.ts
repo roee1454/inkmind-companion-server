@@ -7,7 +7,9 @@ import { type TemplateMessage, templateFor } from './template.rules.js';
 import { SlotService } from '../slots/slot.service.js';
 import { offeredAt, placeInLine } from '../../../domain/waitlist/waitlist.rules.js';
 import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
-import { slotVars } from './text.rules.js';
+import { renderOptions, slotVars } from './text.rules.js';
+import { ArtistCards } from './rich/artist-cards.service.js';
+import { artistsMessage, type RichMessage, withoutLinks } from './rich/rich.rules.js';
 import { TimerScheduler } from '../timers/scheduler.service.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { generateText, Output } from 'ai';
@@ -19,7 +21,7 @@ import { parseWorkHours } from '../../../domain/staff/staff.rules.js';
 import { PHRASER_EFFORT } from '../../../integrations/anthropic/defaults.js';
 import { ModelProvider } from '../../../integrations/anthropic/model-provider.client.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
-import { depositFor } from '../booking-engine.rules.js';
+import { depositAmountFor } from '../booking-engine.rules.js';
 import type { TurnResult } from '../turn/decision/decision.rules.js';
 import { claimsCancelled, GUARD_FALLBACK, type GuardVerdict, guardPhrasing, tidyMessages } from './guard.rules.js';
 import { PHRASER_PROMPT, TRANSLATOR_PROMPT } from '../prompts/prompts.loader.js';
@@ -27,7 +29,7 @@ import type { Language } from '../turn/words.rules.js';
 import { lostInTranslation } from './translate.rules.js';
 import { studioBase, studioContext, systemWithBase, todayLabel } from '../prompts/base.rules.js';
 import { buildPhraserInput, formatWorkHours, mergeWorkHours, phraserOutputSchema, type PhraserOutput, type PhraserTurn } from './phrasing.rules.js';
-import { LANGUAGE_HANDOFF, planReply, type ReplyInput } from './reply.rules.js';
+import { LANGUAGE_HANDOFF, planReply, type ReplyInput, studioMessages } from './reply.rules.js';
 import { ALREADY_CANCELLED } from './facts/booked.rules.js';
 import { checkIncluded } from './wording/include.rules.js';
 import { CustomerFacts } from './facts/customer-facts.service.js';
@@ -48,16 +50,20 @@ const CANCEL_EFFECTS = new Set(['send_cancelled', 'send_studio_apology', 'send_h
 const APPOINTMENT_NOTICES = new Set(['send_studio_apology', 'send_booking_confirmed', 'send_hold_reminder', 'send_hold_expired', 'send_reminder']);
 const MISSING_LABEL = { description: 'תיאור', placement: 'מיקום בגוף', size: 'גודל משוער' } as const;
 
-type ComposeTurn = Pick<TurnResult, 'decision' | 'steps' | 'slot' | 'question' | 'faqAnswer' | 'reading' | 'slotNote' | 'movedOnTo' | 'askedBefore' | 'probe'>;
-type ComposeOptions = { fixedOnly?: boolean; firstReply?: boolean; previous?: string | null; conversationId?: string; history?: readonly PhraserTurn[]; pickUp?: boolean; language?: Language };
+type ComposeTurn = Pick<TurnResult, 'decision' | 'steps' | 'slot' | 'question' | 'faqAnswer' | 'pin' | 'reading' | 'slotNote' | 'movedOnTo' | 'askedBefore' | 'probe'>;
+type ComposeOptions = { fixedOnly?: boolean; firstReply?: boolean; previous?: string | null; conversationId?: string; history?: readonly PhraserTurn[]; pickUp?: boolean; language?: Language; textOnly?: boolean };
 
 export interface ComposedReply {
   /** The whole reply as one text (a draft, a template, the turn's log), or null when the turn has nothing to say. */
   text: string | null;
   /** The reply as it is sent: one WhatsApp message each, in order (BC-170). Joined, they are `text`. */
   messages: string[];
+  /** A pin or artist cards, sent after the messages. A `textOnly` reply (a draft, a template) has none. */
+  rich?: RichMessage[];
   /** The model's text broke the output guard (X7) or the model failed: the conversation goes to staff. */
   needsStaff: boolean;
+  /** The text names the artists to choose from. */
+  asksArtist?: boolean;
   /** Some of the text is the model's wording; a reply of studio texts and lists only is not (C8). */
   phrased?: boolean;
   /** The approved template that says the same, for a timer message outside WhatsApp's 24-hour window. */
@@ -96,6 +102,7 @@ export class ResponderService {
     private readonly policy: ProjectPolicyService,
     private readonly parkedQuestions: ParkedQuestionsService,
     private readonly facts: CustomerFacts,
+    private readonly cards: ArtistCards,
   ) {}
 
   /**
@@ -105,7 +112,10 @@ export class ResponderService {
    */
   async compose(turn: ComposeTurn, customerName: string | null, opts: ComposeOptions = {}): Promise<ComposedReply> {
     const settings = await this.settings.get();
-    const reply = await this.composeHebrew(turn, customerName, opts, settings);
+    const cards = opts.textOnly ? null : await this.cards.of(turn.question, opts.conversationId ?? null);
+    const reply = await this.composeHebrew(cards ? { ...turn, question: withoutLinks(turn.question!) } : turn, customerName, opts, settings);
+    const rich: RichMessage[] = [...(turn.pin ? [{ kind: 'location' as const, location: turn.pin }] : []), ...(cards && reply.asksArtist ? [artistsMessage(cards, turn.question!)] : [])];
+    if (rich.length && !opts.textOnly && !reply.needsStaff && !reply.medical) reply.rich = rich;
     if (opts.language !== 'en' || !reply.text) return reply;
     const english = await this.translate(reply.text, studioContext(settings.botContext), studioBase(new Date(), 'en'));
     if (!english) return { ...reply, ...replyOf([LANGUAGE_HANDOFF]), needsStaff: true, phrased: false };
@@ -187,8 +197,9 @@ export class ResponderService {
     // With staff in control only studio texts go out; nothing is phrased in the bot's own words.
     const parts = opts.fixedOnly ? planned.filter((p) => p.kind !== 'say') : planned;
     const fixed = parts.flatMap((p) => (p.kind === 'say' ? [] : [p.text]));
+    const asks = turn.question?.kind === 'choose_artist' && (parts.some((p) => p.kind === 'include') || fixed.includes(renderOptions(turn.question) ?? '')) ? { asksArtist: true } : {};
     const says = parts.filter((p) => p.kind === 'say');
-    if (!says.length) return { ...replyOf([fixed.join('\n\n')].filter(Boolean)), needsStaff: false, ...withTemplate };
+    if (!says.length) return { ...replyOf(studioMessages(parts)), needsStaff: false, ...asks, ...withTemplate };
 
     const history = opts.history ?? [];
     const list = parts.find((p) => p.kind === 'include');
@@ -209,11 +220,10 @@ export class ResponderService {
       return wrong ? { ok: false, reason: 'slot', found: wrong } : guardPhrasing(text, facts, said);
     };
     // The studio's own texts go out as written, one message before the model's and one after them.
-    const studioText = (first: boolean) => [parts.flatMap((p) => (p.kind === 'fixed' && Boolean(p.first) === first ? [p.text] : [])).join('\n\n')].filter(Boolean);
-    const [lead, after] = [studioText(true), studioText(false)];
+    const [lead, after] = [studioMessages(parts, 'first'), studioMessages(parts, 'after')];
     const attempt = async (input: string) => {
       const out = await this.phrase(input, context, base);
-      const messages = out ? tidyMessages(out.messages, opts.firstReply ?? false, MOST_MESSAGES - lead.length - after.length) : [];
+      const messages = out ? tidyMessages(out.messages, opts.firstReply ?? false, Math.max(1, MOST_MESSAGES - lead.length - after.length)) : [];
       const phrased = messages.join('\n\n');
       return { out, messages, phrased, verdict: phrased ? guard(phrased) : null };
     };
@@ -234,21 +244,21 @@ export class ResponderService {
     const promisedWords = answered && WILL_CHECK.test(phrased);
     const customerAsked = [reading?.question, reading?.otherQuestion].flatMap((q) => (q?.trim() ? [q.trim()] : []));
     // What the engine did itself is no question for staff, however the model marked it; a health question always is.
-    const handled = !answering && (d.do === 'appointment_event' || d.do === 'request_event' || d.do === 'check_slot' || d.do === 'proof' || d.do === 'join_waitlist' || d.do === 'waitlist_event' || d.do === 'ask');
+    const handled = !answering && (d.do === 'appointment_event' || d.do === 'request_event' || d.do === 'check_slot' || d.do === 'proof' || d.do === 'join_waitlist' || d.do === 'waitlist_event' || d.do === 'change_details' || d.do === 'ask');
     const marked = (out!.parked ?? []).filter((m) => !handled || m.topic === 'health');
     const marks = calendarAnswered ? [] : parkedOf(marked, { promisedWords, asked: customerAsked, park });
     const medical = marks.some((m) => m.topic === 'health');
     // The list goes out as code writes it only when the model's sentence lost a choice.
     if (list && included(phrased).missing) messages = [...messages, list.text];
     // BC-085: the calendars disagree, the one calendar question staff answer.
-    if (turn.probe?.kind === 'mismatch') return { ...replyOf([...lead, ...messages, ...after]), needsStaff: false, phrased: true, staffQuestion: mismatchQuestion(turn.probe), ...withTemplate };
+    if (turn.probe?.kind === 'mismatch') return { ...replyOf([...lead, ...messages, ...after]), needsStaff: false, phrased: true, staffQuestion: mismatchQuestion(turn.probe), ...asks, ...withTemplate };
     // A medical question goes to a person whatever else is open: the customer hears that staff have it, nothing more.
     if (medical) return { ...replyOf([botTextsSchema.parse(settings.botTexts).staffHoldAck]), needsStaff: false, phrased: false, staffQuestion: marks.find((m) => m.topic === 'health')!.question, medical: true, ...withTemplate };
     // Parking off: the promise is kept by staff taking the conversation (Roee, 2026-12-14).
-    if (marks.length && !park) return { ...replyOf([...lead, ...messages, ...after]), needsStaff: false, phrased: true, staffQuestion: marks.map((m) => m.question).join(' / '), ...withTemplate };
+    if (marks.length && !park) return { ...replyOf([...lead, ...messages, ...after]), needsStaff: false, phrased: true, staffQuestion: marks.map((m) => m.question).join(' / '), ...asks, ...withTemplate };
     // The customer must hear that staff have the question: the fixed line when the phrasing forgot to say it.
     const ack = marks.length && !promisedWords ? [PARKED_ACK] : [];
-    return { ...replyOf([...lead, ...ack, ...messages, ...after]), needsStaff: false, phrased: true, ...(marks.length ? { parked: parkable(marks) } : {}), ...withTemplate };
+    return { ...replyOf([...lead, ...ack, ...messages, ...after]), needsStaff: false, phrased: true, ...asks, ...(marks.length ? { parked: parkable(marks) } : {}), ...withTemplate };
   }
 
   private async phrase(prompt: string, context: string | null, base: string): Promise<PhraserOutput | null> {
@@ -280,7 +290,7 @@ export class ResponderService {
     const id =
       turn.steps.find((s) => s.entity === 'booking_requests')?.id ??
       (turn.question?.target?.entity === 'booking_request' ? turn.question.target.id : null) ??
-      ('id' in turn.decision && turn.decision.do !== 'appointment_event' ? turn.decision.id : null);
+      ('id' in turn.decision && turn.decision.do !== 'appointment_event' && turn.decision.do !== 'change_details' ? turn.decision.id : null);
     return id ? this.requestById(id, turn, settings) : null;
   }
 
@@ -318,9 +328,9 @@ export class ResponderService {
   }
 
   /** What is still to pay for the request. A move takes the appointment's deposit along as it stands (A15). */
-  private async depositFacts(r: { kind: AppointmentKind | null; replacesAppointmentId: string | null }, settings: Awaited<ReturnType<SettingsService['get']>>): Promise<Pick<NonNullable<ReplyInput['request']>, 'deposit' | 'moves'>> {
+  private async depositFacts(r: { kind: AppointmentKind | null; estimate: unknown; replacesAppointmentId: string | null }, settings: Awaited<ReturnType<SettingsService['get']>>): Promise<Pick<NonNullable<ReplyInput['request']>, 'deposit' | 'moves'>> {
     // A form may still be needed; the amount is what the customer is told either way.
-    const amount = r.kind ? (depositFor(r.kind, settings, false)?.amount ?? null) : null;
+    const amount = r.kind ? depositAmountFor(r.kind, r.estimate === null ? null : bookingEstimateSchema.parse(r.estimate), settings.depositConsultation) : null;
     const old = r.replacesAppointmentId ? await this.prisma.appointment.findUnique({ where: { id: r.replacesAppointmentId }, include: { deposit: { select: { state: true, amount: true } } } }) : null;
     if (!old) return { deposit: amount, moves: null };
     const depositSent = old.deposit?.state === 'verified' || old.deposit?.state === 'proof_received';
@@ -330,7 +340,7 @@ export class ResponderService {
 
   /** The appointment a question or a change of this turn is about, in one line. */
   private async aboutAppointment({ decision: d }: Pick<TurnResult, 'decision'>): Promise<string | null> {
-    const id = d.do === 'appointment_event' ? d.id : d.do === 'ask' && (d.kind === 'confirm_cancel' || d.kind === 'cancel_or_move') ? d.targetId : null;
+    const id = d.do === 'appointment_event' || d.do === 'change_details' ? d.id : d.do === 'ask' && (d.kind === 'confirm_cancel' || d.kind === 'cancel_or_move') ? d.targetId : null;
     return id ? this.facts.appointment(id) : null;
   }
 

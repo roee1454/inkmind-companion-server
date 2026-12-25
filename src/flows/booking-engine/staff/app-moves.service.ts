@@ -1,5 +1,6 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type { AppointmentMachineState } from '../../../domain/appointments/machine/machine.rules.js';
+import { slotMinutes } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { BookingRequestsService } from '../../../domain/booking-requests/booking-requests.service.js';
 import { conversationLink } from '../../../domain/notifications/notifications.rules.js';
 import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
@@ -10,7 +11,6 @@ import { BookingEngineService } from '../booking-engine.service.js';
 import { CustomerTeller } from '../reply/teller.service.js';
 import { SlotService } from '../slots/slot.service.js';
 import { TimerScheduler } from '../timers/scheduler.service.js';
-import { slotMinutes } from '../turn/request.rules.js';
 import { WaitlistOffers } from '../waitlist/offers.service.js';
 
 /** Where a status staff set in the app leaves the appointment, as the machines see it. */
@@ -49,7 +49,8 @@ export class StaffAppMovesListener implements OnModuleInit {
   }
 
   async onChanged(appointmentId: string): Promise<void> {
-    const a = await this.prisma.appointment.findUnique({ where: { id: appointmentId }, select: { status: true } });
+    const a = await this.prisma.appointment.findUnique({ where: { id: appointmentId } });
+    if (a) await this.prisma.$transaction((tx) => this.requests.followTerms(tx, a));
     // An appointment staff confirmed or moved in the app gets the engine's reminders for its time, as the old
     // lifecycle reminders did for every confirmed appointment (a timer for an old time goes stale).
     if (a?.status === 'confirmed') {
