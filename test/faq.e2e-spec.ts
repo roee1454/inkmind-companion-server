@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import {
   addMember,
   bearer,
@@ -89,5 +90,53 @@ describe('FAQ (e2e)', () => {
       .delete(`/v1/faq/${entry.id}`)
       .set(bearer(artist))
       .expect(403);
+  });
+
+  // BC-171: the migration that gives every installation the aftercare entries, run again on tables a test filled.
+  describe('the entries an installation starts with', () => {
+    const sql = (name: string) =>
+      readFileSync(`prisma/migrations/${name}/migration.sql`, 'utf8');
+    const run = async (name: string) => {
+      const statements = sql(name)
+        .replace(/^--.*$/gm, '')
+        .split(/;\s*$/m)
+        .filter((s) => s.trim());
+      for (const s of statements) await t.prisma.$executeRawUnsafe(s);
+    };
+    const seedDrafts = async () => {
+      await run('20261213130000_seed_faq_drafts');
+      await run('20261216090000_faq_seed_voice');
+    };
+    const list = async () =>
+      (await t.http().get('/v1/faq').set(bearer(owner)).expect(200)).body as {
+        question: string;
+        answer: string;
+      }[];
+
+    it('replaces the invented drafts with the aftercare sheet, the general answer first', async () => {
+      await seedDrafts();
+      await create('מה הכתובת?', 'רחוב הדקל');
+      await run('20261225120000_faq_aftercare_defaults');
+      const entries = await list();
+      expect(entries).toHaveLength(13);
+      const questions = entries.map((f) => f.question);
+      expect(questions).toContain('מה הכתובת?');
+      expect(questions.filter((q) => q !== 'מה הכתובת?')[0]).toBe(
+        'איך מטפלים בקעקוע חדש?',
+      );
+      for (const draft of ['אשראי', 'מאחר', 'חבר או חברה', 'אחרי שעושים'])
+        expect(questions.some((q) => q.includes(draft))).toBe(false);
+      expect(JSON.stringify(entries)).not.toContain('כמה שעות');
+    });
+
+    it('keeps an aftercare answer the studio wrote and adds nothing that could contradict it', async () => {
+      await seedDrafts();
+      await t.prisma.faq.updateMany({
+        where: { question: 'איך מטפלים בקעקוע אחרי שעושים אותו?' },
+        data: { answer: 'לפי הדף שקיבלת.' },
+      });
+      await run('20261225120000_faq_aftercare_defaults');
+      expect((await list()).map((f) => f.answer)).toEqual(['לפי הדף שקיבלת.']);
+    });
   });
 });
