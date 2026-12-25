@@ -56,6 +56,8 @@ export type Reply =
   | 'no_deposit_due'
   /** A picture with nothing open: thanks, and what would they like to book (E5). */
   | 'picture_first'
+  /** BC-180: "how much?" while the details are missing: they are what an estimate needs. */
+  | 'price_first'
   /** Bargaining: the price is the artist's, said from the facts, never a discount (B-51). */
   | 'haggle'
   /** "רגע אני בודקת": no pressure, the open question stays open (B-79). */

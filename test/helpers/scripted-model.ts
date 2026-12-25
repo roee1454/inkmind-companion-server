@@ -43,7 +43,7 @@ export class ScriptedModels {
       },
     }));
 
-  /** What the catch-up reader answers (BC-084), one object per call, in order; nothing settled when empty. */
+  /** What the catch-up reader answers (BC-084), one object per call, in order; a field left out is not settled. */
   catchUps: object[] = [];
   /** What the catch-up reader was given, one prompt per call, as text. */
   catchUpPrompts: string[] = [];
@@ -53,7 +53,7 @@ export class ScriptedModels {
       doGenerate: async (options) => {
         this.catchUpPrompts.push(JSON.stringify(options.prompt));
         return {
-          content: [{ type: 'text' as const, text: JSON.stringify(this.catchUps.shift() ?? { description: null, placement: null, size: null, slot: null }) }],
+          content: [{ type: 'text' as const, text: JSON.stringify({ kind: null, artist: null, description: null, placement: null, size: null, slot: null, ...this.catchUps.shift() }) }],
           finishReason: { unified: 'stop' as const, raw: undefined },
           usage: this.usage(),
           warnings: [],

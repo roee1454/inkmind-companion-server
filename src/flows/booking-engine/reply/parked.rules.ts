@@ -21,7 +21,7 @@ export function alreadyParkedFacts(open: readonly { question: string }[]): strin
 }
 
 /**
- * Where the booking stands after an answer to a question asked mid-booking: its open question, or what is
+ * Where the booking stands after an answer to a question asked mid-booking, or once staff give it back (BC-180): its open question, or what is
  * missing, or what it waits for. Null with nothing open (the offer to book covers that) or nothing to go back to.
  * Words of a wait never sound like "will get back to you", which reads as a promise to check (`WILL_CHECK`).
  */
@@ -33,6 +33,8 @@ export function resumeFacts(question: BotQuestion | null, request: ReplyInput['r
   switch (request?.state) {
     case 'collecting_details':
       return request.missing.length ? [`חסר: ${request.missing.join(', ')}`] : null;
+    case 'choosing_slot':
+      return ['חסר: איזה יום ושעה מתאימים', ...(request.artistHours ? [`הימים והשעות של ${request.artistName ?? 'המקעקע'}: ${request.artistHours}`] : [])];
     case 'awaiting_estimate':
       return [`${request.artistName ?? 'המקעקע'} עובר על הפרטים, ואעדכן כשתהיה הערכה (בלי שאלה)`];
     case 'awaiting_staff':

@@ -116,7 +116,7 @@ export function decideTurn(input: TurnInput): TurnDecision {
 
   // B-11: "low" is only a signal. A reading with something to act on goes on; only an empty one is asked again.
   const namesArtist = f?.entity === 'booking_request' && f.state === 'choosing_artist' && Boolean(input.textArtist);
-  if (r.confidence === 'low' && !actionable(r) && !namesArtist && !(input.inspiredFollowUp && f?.entity === 'booking_request' && f.state === 'collecting_details') && !['faq', 'question', 'greeting', 'thanks', 'hold_on', 'status'].includes(r.intent))
+  if (r.confidence === 'low' && !actionable(r) && !namesArtist && !(input.inspiredFollowUp && f?.entity === 'booking_request' && f.state === 'collecting_details') && !['faq', 'question', 'ask_price', 'greeting', 'thanks', 'hold_on', 'status'].includes(r.intent))
     return input.unclearStreak >= 1 ? { do: 'handoff', reason: 'unclear' } : { do: 'reply', reply: 'ask_again' };
 
   // Conversation moves that change nothing (B-79, B-80).
@@ -145,7 +145,8 @@ export function decideTurn(input: TurnInput): TurnDecision {
   const gated = f?.entity === 'appointment' && f.state === 'held' && input.formPending ? f.id : null;
   if (r.intent === 'status') return statusReply(input);
   if (r.intent === 'haggle') return { do: 'reply', reply: 'haggle' };
-  if (r.intent === 'faq' || r.intent === 'question')
+  if (r.intent === 'ask_price' && !gated) return priceAsked(input);
+  if (r.intent === 'faq' || r.intent === 'question' || r.intent === 'ask_price')
     // Roee 2026-12-20: the question is answered and the missing health form asked for in the same message.
     return gated ? { do: 'reply', reply: 'sign_form_first', appointmentId: gated } : { do: 'reply', reply: 'answer' };
   if (r.intent === 'signed' && gated) return { do: 'reply', reply: 'form_not_received', appointmentId: gated };
@@ -205,6 +206,25 @@ function statusReply(input: TurnInput): TurnDecision {
   if (input.deposit?.state === 'proof_received') return { do: 'reply', reply: 'proof_in_review' };
   if (input.waitlist) return { do: 'reply', reply: 'waitlist_place', waitlistId: input.waitlist.id };
   return { do: 'reply', reply: 'answer' };
+}
+
+/**
+ * BC-180: a price comes only from the artist's estimate, which needs the idea, the place and the size. So the question
+ * opens a tattoo request, or moves the open one, and the customer is asked for what is missing. Past the details it is
+ * answered from the facts, the estimate among them.
+ */
+function priceAsked(input: TurnInput): TurnDecision {
+  const r = input.reading;
+  const f = input.focus;
+  const data = withArtist({ ...dataOf(r), kind: 'session' }, r, input.artists);
+  const answer: TurnDecision = { do: 'reply', reply: 'answer' };
+  if (r.kind === 'consultation') return answer;
+  if (!f) return input.openProject ? answer : { do: 'start_request', data, slotText: r.slotText };
+  if (f.entity === 'appointment') return answer;
+  if (f.state === 'choosing_kind') return { do: 'request_event', id: f.id, event: 'kind_chosen', data };
+  if (f.state === 'collecting_details' && !data.details && !data.bigPiece) return { do: 'reply', reply: 'price_first' };
+  if (f.state === 'collecting_details' || f.state === 'awaiting_estimate') return forRequest(input, f.id, f.state);
+  return answer;
 }
 
 /** The customer answered the bot's open question, by number or yes/no. */

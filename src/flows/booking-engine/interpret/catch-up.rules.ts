@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { readSlotWords, slotWordsLabel } from '../slots/slot.rules.js';
 import {
   escapeText,
+  NOT_UNDERSTOOD,
   sentAt,
   type ChatLine,
   type Interpretation,
@@ -17,6 +18,10 @@ const quoted = <T extends z.ZodTypeAny>(value: T) =>
   z.object({ value, quote: z.string().min(1).max(200) });
 
 export const catchUpSchema = z.object({
+  /** BC-180: what is going to be booked, when staff said it or the customer asked for it or agreed to it. */
+  kind: quoted(z.enum(['consultation', 'session'])).nullable(),
+  /** BC-180: the artist it is with, by name; for a staff member's "אצלי", the name of the one who wrote it. */
+  artist: quoted(z.string().min(1).max(60)).nullable(),
   description: quoted(z.string().min(1).max(200)).nullable(),
   placement: quoted(z.string().min(1).max(60)).nullable(),
   size: quoted(
@@ -36,6 +41,8 @@ export const catchUpSchema = z.object({
 export type CatchUpOutput = z.infer<typeof catchUpSchema>;
 
 export const NOTHING_CAUGHT: CatchUpOutput = {
+  kind: null,
+  artist: null,
   description: null,
   placement: null,
   size: null,
@@ -44,6 +51,8 @@ export const NOTHING_CAUGHT: CatchUpOutput = {
 
 /** What survived the check: facts for the open request, and whether the customer agreed to a time staff offered. */
 export interface CaughtUp {
+  kind: 'consultation' | 'session' | null;
+  artist: string | null;
   description: string | null;
   placement: string | null;
   size: number | string | null;
@@ -75,7 +84,8 @@ function lineOf(
 }
 
 /**
- * Keeps only what the conversation really says. A detail must be quoted from the customer's own words. A slot must be
+ * Keeps only what the conversation really says. A detail must be quoted from the customer's own words. The kind and the
+ * artist may be staff's word too, never the bot's; the artist is named in the quoted line or is who wrote it. A slot must be
  * quoted from the lines, and its words must not contradict them. "Agreed" needs a concrete start, an offer quoted from
  * a staff line, and the customer's yes quoted from a later customer line.
  */
@@ -87,6 +97,17 @@ export function checkCatchUp(
     fact: { value: T; quote: string } | null,
   ): T | null =>
     fact && lineOf(lines, fact.quote, 'customer') >= 0 ? fact.value : null;
+  const settled = <T>(
+    fact: { value: T; quote: string } | null,
+  ): { value: T; line: ChatLine } | null => {
+    // The latest line that says it: the bot may have asked the same words before.
+    const q = fact && plain(fact.quote);
+    const line = q
+      ? lines.findLast((l) => l.from !== 'bot' && plain(l.text).includes(q))
+      : undefined;
+    return fact && line ? { value: fact.value, line } : null;
+  };
+  const artist = settled(raw.artist);
   const slot = raw.slot;
   const quotesFound = slot ? slot.quotes.map((q) => lineOf(lines, q)) : [];
   const text = slot && quotesFound.every((i) => i >= 0) ? slot.text.trim() : null;
@@ -107,6 +128,13 @@ export function checkCatchUp(
     agreed = Number.isFinite(offer) && yes > offer;
   }
   return {
+    kind: settled(raw.kind)?.value ?? null,
+    artist:
+      artist &&
+      (plain(artist.line.text).includes(plain(artist.value)) ||
+        artist.line.staffName === artist.value)
+        ? artist.value
+        : null,
     description: fromCustomer(raw.description),
     placement: fromCustomer(raw.placement),
     size: fromCustomer(raw.size),
@@ -123,17 +151,29 @@ export function agreedTo(c: CaughtUp | null, slotText: string | null | undefined
 }
 
 export function caughtAnything(c: CaughtUp): boolean {
-  return Boolean(c.description || c.placement || c.size !== null || c.slotText);
+  return Boolean(
+    c.kind ||
+    c.artist ||
+    c.description ||
+    c.placement ||
+    c.size !== null ||
+    c.slotText,
+  );
 }
+
+/** Intents that say nothing of their own once staff settled what is booked: "סבבה" to "אקבע לך ייעוץ" goes on to book it. */
+const FOLLOWS_STAFF = new Set<Interpretation['intent']>(['confirm', 'other']);
 
 /**
  * The turn's reading with what the catch-up found: a field the new message left empty is filled. A time from the
  * catch-up replaces the message's own words only when those name no exact time and the catch-up's do ("בשתיים"
- * answering "שלישי, באיזו שעה?").
+ * answering "שלישי, באיזו שעה?"). `nothingOpen`: with no request and no appointment, the kind and the artist staff
+ * settled start the booking (BC-180).
  */
 export function withCatchUp(
   reading: Interpretation,
   c: CaughtUp,
+  nothingOpen = false,
 ): Interpretation {
   const own = reading.slotText ? readSlotWords(reading.slotText) : null;
   const theirs = c.slotText ? readSlotWords(c.slotText) : null;
@@ -143,6 +183,16 @@ export function withCatchUp(
       : reading.slotText;
   return {
     ...reading,
+    ...(nothingOpen
+      ? {
+          intent:
+            c.kind && FOLLOWS_STAFF.has(reading.intent)
+              ? ('book' as const)
+              : reading.intent,
+          kind: reading.kind ?? c.kind,
+          artist: reading.artist ?? c.artist,
+        }
+      : {}),
     description: reading.description ?? c.description,
     placement: reading.placement ?? c.placement,
     size: reading.size ?? c.size,
@@ -150,9 +200,22 @@ export function withCatchUp(
   };
 }
 
+/** BC-180: the reading of a conversation given back with no new message: only what the stretch staff held settled. */
+export function pickUpReading(c: CaughtUp): Interpretation {
+  return withCatchUp(
+    { ...NOT_UNDERSTOOD, intent: 'book', confidence: 'high' },
+    c,
+    true,
+  );
+}
+
+const KIND = { consultation: 'פגישת ייעוץ', session: 'קעקוע' } as const;
+
 /** What staff are told the bot took from the conversation, in one line. */
 export function caughtSummary(c: CaughtUp): string {
   return [
+    ...(c.kind ? [`לקבוע: ${KIND[c.kind]}`] : []),
+    ...(c.artist ? [`אצל: ${c.artist}`] : []),
     ...(c.description ? [`הקעקוע: ${c.description}`] : []),
     ...(c.placement ? [`מיקום: ${c.placement}`] : []),
     ...(c.size !== null
@@ -185,7 +248,7 @@ export function buildCatchUpInput(
     request.length
       ? `<request>\n${request.map(escapeText).join('\n')}\n</request>`
       : '',
-    `<conversation>\n${lines.map((l, i) => `${i + 1}. ${sentAt(l.at)}${WHO[l.from]}: ${escapeText(l.text.slice(0, 400))}`).join('\n')}\n</conversation>`,
+    `<conversation>\n${lines.map((l, i) => `${i + 1}. ${sentAt(l.at)}${WHO[l.from]}${l.staffName ? ` (${escapeText(l.staffName)})` : ''}: ${escapeText(l.text.slice(0, 400))}`).join('\n')}\n</conversation>`,
   ]
     .filter(Boolean)
     .join('\n\n');

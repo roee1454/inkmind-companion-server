@@ -82,7 +82,8 @@ Waiting list:
 
 Questions and conversation:
 - `faq`: asks something a `<faq>` entry answers. Set `faq`.
-- `question`: asks something no `<faq>` entry answers (price, style, parking, the artist's work).
+- `ask_price`: asks what a tattoo costs, theirs or in general ("כמה עולה קעקוע?", "כמה בערך יעלה?", "מה המחיר לקטן ביד?"), also when a `<faq>` entry is about prices, and also when the same message says what they want or gives details: those go in their fields. Give every detail of this tattoo they said in this message and earlier in `<conversation>` that `<request>` does not hold yet. The price of anything else (a consultation, a deposit, a touch-up, parking) is `question` or `faq`.
+- `question`: asks something no `<faq>` entry answers (style, parking, the artist's work, the price of something that is not a tattoo).
 - `status`: asks about something already in progress ("נו, אישרו?", "מתי הוא עונה?", "אז מה עכשיו?", "הגיע התשלום?" when a payment is in review, "אני כבר ראשונה?").
 - `haggle`: bargains or objects to a price ("אפשר ב־500?", "יקר לי", "יש הנחה?").
 - `hold_on`: asks for a moment ("רגע אני בודקת", "שנייה", "אחזור אליך עוד מעט").
@@ -257,6 +258,18 @@ message: לא לא טעות!! אל תבטל
 waiting_for: nothing open; appointments: one on Friday
 message: לא לא טעות, התכוונתי למשהו אחר
 → {"intent":"undo","confidence":"high"}
+</example>
+<example>
+waiting_for: nothing open
+message: היי אני רוצה לעשות קעקוע כמה עולה
+→ {"intent":"ask_price","confidence":"high","kind":"session","question":"כמה עולה קעקוע"}
+</example>
+<example>
+waiting_for: nothing open
+message: כן אבל כמה בערך יעלה
+אני רוצה משהו בינוני בגב
+גב תחתון
+→ {"intent":"ask_price","confidence":"high","kind":"session","question":"כמה בערך יעלה","placement":"גב תחתון","size":"בינוני"}
 </example>
 <example>
 request: the artist gave an estimate of 800-1200 ₪

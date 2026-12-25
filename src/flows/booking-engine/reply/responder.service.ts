@@ -41,7 +41,7 @@ const PHRASER_TIMEOUT_MS = 15_000;
 /** Messages in one reply: each one counts against WhatsApp's free messages of the month. */
 const MOST_MESSAGES = 3;
 /** Intents whose `question` is the main thing of the message, answered by the decision itself, not as a side question. */
-const MAIN_QUESTION_INTENTS = new Set(['faq', 'question', 'status', 'haggle', 'medical', 'wants_human', 'about_bot', 'complaint']);
+const MAIN_QUESTION_INTENTS = new Set(['faq', 'question', 'ask_price', 'status', 'haggle', 'medical', 'wants_human', 'about_bot', 'complaint']);
 /** Intents that ask for a change of an appointment: the question they come with is often the ask itself. */
 const MOVE_INTENTS = new Set(['cancel', 'reschedule', 'change_slot', 'cant_come']);
 /** Effects after which an appointment may be said to be cancelled. */
@@ -154,7 +154,8 @@ export class ResponderService {
     const d = turn.decision;
     const pureAnswer = d.do === 'reply' && d.reply === 'answer';
     // A question asked mid-booking moves nothing, so its request is the conversation's open one (BC-087).
-    const request = (await this.requestFacts(turn, settings)) ?? (park && pureAnswer ? await this.openRequestFacts(turn, opts.conversationId ?? null, settings) : null);
+    const resuming = (park && pureAnswer) || (Boolean(opts.pickUp) && !turn.question);
+    const request = (await this.requestFacts(turn, settings)) ?? (resuming || (d.do === 'reply' && d.reply === 'price_first') ? await this.openRequestFacts(turn, opts.conversationId ?? null, settings) : null);
     const reading = turn.reading;
     const asked = reading?.question && !MAIN_QUESTION_INTENTS.has(reading.intent) && !(MOVE_INTENTS.has(reading.intent) && asksTheMoveItself(reading.question)) ? reading.question : null;
     // G6: "are you free Tuesday?" beside the main thing is a calendar question. When this turn checked the calendar its
@@ -183,7 +184,8 @@ export class ResponderService {
       ...(turn.movedOnTo !== undefined ? { movedOnTo: turn.movedOnTo } : {}),
       pickUp: opts.pickUp ?? false,
       answerFacts: answering ? [...(calendarAsked && !calendarChecked ? [DAY_KEPT] : []), ...already, ...(await this.facts.forAnswer(opts.conversationId ?? null, request, settings))] : [],
-      resumeFlow: park && pureAnswer ? resumeFacts(turn.question, request) : null,
+      resumeFlow: resuming ? resumeFacts(turn.question, request) : null,
+      priceAsked: reading?.intent === 'ask_price',
       inviteBooking: d.do === 'reply' && d.reply === 'answer' && !request && !turn.question && (await this.facts.nothingOpen(opts.conversationId ?? null)),
       project: await this.projectFacts(turn),
       resume: await this.resumeFacts(turn),
