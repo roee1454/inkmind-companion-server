@@ -151,7 +151,7 @@ export class ConversationActionsController {
   @HttpCode(200)
   @ApiOperation({
     summary: 'Hand the conversation back to the bot',
-    description: 'Optionally running a turn now (needs the 24-hour window open): the bot answers what the customer left unanswered, or asks its open question again.',
+    description: 'Optionally running a turn now (needs the 24-hour window open): the bot answers what the customer left unanswered, or goes on with the booking from what staff and the customer settled.',
   })
   @ApiProblems(409)
   @ZodResponse({ status: 200, type: OkDto })

@@ -26,6 +26,8 @@ export const INTENTS = [
   'leave_waitlist',
   'faq',
   'question',
+  /** What a tattoo would cost, theirs or in general: the way to an estimate is its details (BC-180). */
+  'ask_price',
   'wants_human',
   'medical',
   /** Unhappy with work or service already done, a refund, a threat (live test E1). */
@@ -132,6 +134,8 @@ export interface ChatLine {
   text: string;
   /** When it was sent. */
   at?: Date;
+  /** Who of the staff wrote it, so "אצלי" is read as that artist (BC-180). */
+  staffName?: string;
   /** BC-087: staff's answer to a question the bot parked: said beside the booking, not staff taking over. */
   aside?: boolean;
 }

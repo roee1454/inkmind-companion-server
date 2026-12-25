@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { type Interpretation, NOT_UNDERSTOOD } from './interpretation.rules.js';
 import {
   agreedTo,
+  buildCatchUpInput,
   type CatchUpOutput,
   caughtSummary,
   checkCatchUp,
   NOTHING_CAUGHT,
+  pickUpReading,
   withCatchUp,
 } from './catch-up.rules.js';
 import { afterStaff, interpreterContext } from './context.rules.js';
@@ -48,6 +50,8 @@ describe('checkCatchUp', () => {
       handback,
     );
     expect(c).toEqual({
+      kind: null,
+      artist: null,
       description: 'גוקו',
       placement: 'רגל',
       size: null,
@@ -73,6 +77,8 @@ describe('checkCatchUp', () => {
       handback,
     );
     expect(c).toEqual({
+      kind: null,
+      artist: null,
       description: null,
       placement: null,
       size: null,
@@ -141,6 +147,41 @@ describe('checkCatchUp', () => {
   });
 });
 
+// The conversation of 2026-12-25 that started BC-180: staff wrote last, then gave it back.
+const toConsult = [
+  { from: 'bot' as const, text: 'רוצה שנקבע ייעוץ לפני?' },
+  { from: 'staff' as const, text: 'תכתוב לי פה קצת יותר על הקעקוע נקבע לך פגישת יעוץ', staffName: 'רואי חיילי' },
+  { from: 'customer' as const, text: 'אני רוצה קעקוע בנוני של כדור כדורגל על היד קדמית' },
+  { from: 'staff' as const, text: 'הבנתי אין בעיה אז אני אקבע לך אצלי ייעוץ פשוט', staffName: 'רואי חיילי' },
+];
+
+describe('what staff settled is booked (BC-180)', () => {
+  const quote = 'אני אקבע לך אצלי ייעוץ';
+
+  it('keeps the kind staff named, and the one who wrote "אצלי" as the artist', () => {
+    const c = checkCatchUp(out({ kind: { value: 'consultation', quote }, artist: { value: 'רואי חיילי', quote } }), toConsult);
+    expect(c).toMatchObject({ kind: 'consultation', artist: 'רואי חיילי' });
+    expect(caughtSummary(c)).toBe('לקבוע: פגישת ייעוץ · אצל: רואי חיילי');
+    expect(pickUpReading(c)).toMatchObject({ intent: 'book', confidence: 'high', kind: 'consultation', artist: 'רואי חיילי' });
+  });
+
+  it("never takes the bot's own offer, nor an artist the line does not say", () => {
+    const c = checkCatchUp(out({ kind: { value: 'consultation', quote: 'רוצה שנקבע ייעוץ לפני' }, artist: { value: 'מאיה', quote } }), toConsult);
+    expect(c).toMatchObject({ kind: null, artist: null });
+  });
+
+  it('shows the reader who of the staff wrote each line', () => {
+    expect(buildCatchUpInput(toConsult, [], 'now', [])).toContain('4. צוות (רואי חיילי): הבנתי');
+  });
+
+  it('a "סבבה" to it starts the booking only when nothing is open', () => {
+    const c = checkCatchUp(out({ kind: { value: 'consultation', quote } }), toConsult);
+    const yes: Interpretation = { ...NOT_UNDERSTOOD, confidence: 'high', intent: 'confirm' };
+    expect(withCatchUp(yes, c, true)).toMatchObject({ intent: 'book', kind: 'consultation' });
+    expect(withCatchUp(yes, c)).toMatchObject({ intent: 'confirm', kind: null });
+  });
+});
+
 describe('withCatchUp', () => {
   const reading = (r: Partial<Interpretation>): Interpretation => ({
     ...NOT_UNDERSTOOD,
@@ -148,6 +189,8 @@ describe('withCatchUp', () => {
     ...r,
   });
   const caught = {
+    kind: null,
+    artist: null,
     description: 'גוקו',
     placement: 'רגל',
     size: null,

@@ -47,6 +47,27 @@ describe('pickFocus', () => {
   });
 });
 
+describe('the price of a tattoo (BC-180)', () => {
+  const price = (r: Partial<Interpretation> = {}) => read({ intent: 'ask_price', question: 'כמה יעלה', ...r });
+
+  it('opens a tattoo request, so the bot asks for the idea, with what was already said', () => {
+    expect(turn(null, price())).toEqual({ do: 'start_request', data: { kind: 'session' }, slotText: null });
+    expect(turn(null, price({ placement: 'יד קדמית', size: 'בינוני' }))).toMatchObject({ do: 'start_request', data: { kind: 'session', details: { placement: 'יד קדמית', size: 'בינוני' } } });
+    expect(turn(req('choosing_kind'), price())).toMatchObject({ do: 'request_event', event: 'kind_chosen', data: { kind: 'session' } });
+  });
+  it('asks for the missing details while they are collected, and takes the ones that came', () => {
+    expect(turn(req('collecting_details'), price())).toEqual({ do: 'reply', reply: 'price_first' });
+    expect(turn(req('collecting_details'), price({ description: 'ורד' }))).toMatchObject({ do: 'request_event', event: 'details_given', data: { details: { description: 'ורד' } } });
+    expect(turn(req('awaiting_estimate'), price())).toEqual({ do: 'reply', reply: 'waiting_for_artist' });
+  });
+  it('is answered as a question past the details, for a consultation, and with something booked', () => {
+    expect(turn(req('choosing_slot'), price())).toEqual({ do: 'reply', reply: 'answer' });
+    expect(turn(null, price({ kind: 'consultation' }))).toEqual({ do: 'reply', reply: 'answer' });
+    expect(turn(null, price(), { openProject: { id: 'p1' } })).toEqual({ do: 'reply', reply: 'answer' });
+    expect(turn({ entity: 'appointment', id: 'a1', state: 'confirmed' }, price())).toEqual({ do: 'reply', reply: 'answer' });
+  });
+});
+
 describe('decideTurn: nothing open', () => {
   it('starts a request on a booking intent and keeps what was already said', () => {
     expect(turn(null, read({ intent: 'book', kind: 'session', size: 10, slotText: 'שבוע הבא' }))).toEqual({

@@ -33,6 +33,17 @@ export function pendingCustomerText(
   return { text: texts.join('\n'), lastId: pending[pending.length - 1]!.id, ids: pending.map((m) => m.id), mediaIds, unheard, unreadable };
 }
 
+/**
+ * BC-180: what there is to read when staff give the conversation back and nothing is unanswered: the stretch since the
+ * last message a turn read, when staff wrote in it. The turn is logged on its last message, so it is read once.
+ */
+export function staffStretch(messages: readonly (PendingInput & { answered?: unknown })[], lastReadId: string | null): ReturnType<typeof pendingCustomerText> {
+  const stretch = messages.slice(messages.findIndex((m) => m.id === lastReadId) + 1);
+  if (!stretch.some((m) => m.senderType === 'staff' && !m.answered)) return null;
+  const mediaIds = stretch.filter((m) => m.direction === 'inbound' && MEDIA_TYPES.has(m.type)).map((m) => m.id);
+  return { text: '', lastId: stretch.at(-1)!.id, ids: [], mediaIds, unheard: 0, unreadable: [] };
+}
+
 /** Words whose day depends on when they were written. */
 const DAY_WORDS = /היום|מחר|שבוע|חודש|ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת|today|tomorrow|week|month|(?:mon|tues|wednes|thurs|fri|satur|sun)day/iu;
 

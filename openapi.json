@@ -3424,7 +3424,7 @@
     },
     "/v1/conversations/{id}/resume-bot": {
       "post": {
-        "description": "Optionally running a turn now (needs the 24-hour window open): the bot answers what the customer left unanswered, or asks its open question again.",
+        "description": "Optionally running a turn now (needs the 24-hour window open): the bot answers what the customer left unanswered, or goes on with the booking from what staff and the customer settled.",
         "operationId": "ConversationActionsController_resume",
         "parameters": [
           {

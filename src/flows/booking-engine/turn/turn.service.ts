@@ -27,7 +27,8 @@ import { TurnReads } from './reads.service.js';
 import { caughtAnything } from '../interpret/catch-up.rules.js';
 import { isBigPiece, mergeDetails, requestFacts, slotSaid, wantedHours, wantedStart, withoutConfirmation } from './request.rules.js';
 import { type CheckedSlot, SlotPick, type SlotCtx } from './slot-pick.service.js';
-import type { RequestData, TurnDecision, TurnResult } from './decision/decision.rules.js';
+import type { RequestData, TurnDecision, TurnInput, TurnResult } from './decision/decision.rules.js';
+import { decidePickUp } from './decision/pick-up.rules.js';
 import { decideTurn, pickFocus } from './turn.rules.js';
 import { HANDOFF_DETAILS, HANDOFF_REASON } from './handoff.rules.js';
 import { artistInText, type Language, languageOf } from './words.rules.js';
@@ -54,6 +55,26 @@ interface Ctx extends SlotCtx {
   mediaIds: string[];
   /** BC-084: the customer said yes to the time staff offered: taken without the bot's own approval step. */
   staffOffered?: boolean;
+  /** BC-180: that yes came before the request asked for a time. */
+  agreedSlot?: boolean;
+}
+
+interface TurnMessage {
+  conversationId: string;
+  messageId: string | null;
+  text: string;
+  /** The conversation before the new message, oldest first: what the interpreter reads the message against. */
+  history?: readonly ChatLine[];
+  now?: Date;
+  /** When the customer wrote: day words are read from it, though the turn may run later (B-18). */
+  saidAt?: Date;
+  /** The conversation's language; Hebrew unless the caller says. */
+  language?: Language;
+  /** Files (photos, documents) the customer sent with this turn, by message id. */
+  mediaIds?: string[];
+  superseded?: () => Promise<boolean>;
+  /** BC-084: the conversation since the bot's last turn, when staff wrote in it: read for what was settled meanwhile. */
+  sinceStaff?: readonly ChatLine[];
 }
 
 /**
@@ -82,23 +103,16 @@ export class TurnService {
     private readonly bookedChange: BookedChange,
   ) {}
 
-  async handle(input: {
-    conversationId: string;
-    messageId: string | null;
-    text: string;
-    /** The conversation before the new message, oldest first: what the interpreter reads the message against. */
-    history?: readonly ChatLine[];
-    now?: Date;
-    /** When the customer wrote: day words are read from it, though the turn may run later (B-18). */
-    saidAt?: Date;
-    /** The conversation's language; Hebrew unless the caller says. */
-    language?: Language;
-    /** Files (photos, documents) the customer sent with this turn, by message id. */
-    mediaIds?: string[];
-    superseded?: () => Promise<boolean>;
-    /** BC-084: the conversation since the bot's last turn, when staff wrote in it: read for what was settled meanwhile. */
-    sinceStaff?: readonly ChatLine[];
-  }): Promise<TurnResult> {
+  async handle(input: TurnMessage): Promise<TurnResult> {
+    return (await this.turn(input, false))!;
+  }
+
+  /** BC-180: given back by staff with no new message from the customer; null when nothing they settled moves the booking. */
+  pickUp(input: TurnMessage): Promise<TurnResult | null> {
+    return this.turn(input, true);
+  }
+
+  private async turn(input: TurnMessage, pickUp: boolean): Promise<TurnResult | null> {
     const mediaIds = input.mediaIds ?? [];
     const now = input.now ?? new Date();
     const conversation = await this.prisma.conversation.findUniqueOrThrow({
@@ -158,13 +172,14 @@ export class TurnService {
       },
       {
         skip: Boolean(quick || textless),
+        pickUp,
         ...(input.sinceStaff ? { sinceStaff: input.sinceStaff } : {}),
         dates: { artists, staffId: openRequest?.staffId ?? null, durationMinutes: slotMinutes(openRequest?.estimate), requestId: openRequest?.id, customerId: conversation.customerId },
       },
     );
     const wanted = reading?.intent === 'waitlist' ? wantedStart(reading.slotText, question?.wanted ?? null, openRequest?.proposedStart ?? null, now) : null;
     const lastDecision = lastTurn?.decision as { do?: string; reply?: string } | null;
-    const decided = decideTurn({
+    const read: TurnInput = {
       focus,
       appointments,
       question,
@@ -180,7 +195,8 @@ export class TurnService {
       deposit,
       formPending,
       openProject: focus ? null : await this.reads.openProject(conversation.customerId, now),
-      abandoned: focus ? null : await this.reads.abandoned(conversation.customerId, now),
+      // Staff said what is booked (BC-180): an earlier request that was dropped is not offered instead.
+      abandoned: focus || caught?.kind ? null : await this.reads.abandoned(conversation.customerId, now),
       studioCancelled: focus?.entity === 'booking_request' && (await this.reads.studioCancelledLately(conversation.customerId, now)),
       waitlist: waitlist && { id: waitlist.id },
       wanted,
@@ -191,7 +207,9 @@ export class TurnService {
       openRequests: await this.reads.openRequests(conversation.customerId),
       staffSpokeLast,
       agreedSlot,
-    });
+    };
+    const decided = pickUp ? decidePickUp(read, caught, openRequest?.kind ?? null) : decideTurn(read);
+    if (!decided) return null;
     // The time they asked for first is free now and this message moved nothing: it is offered again, checked, instead of the old list.
     const decision: TurnDecision =
       wantedFree && decided.do === 'reply' && openRequest && question?.wanted ? { do: 'check_slot', id: openRequest.id, text: null, start: question.wanted } : decided;
@@ -210,6 +228,7 @@ export class TurnService {
       offered: [],
       slot: null,
       slotNote: null,
+      agreedSlot,
       ...(wanted && reading ? { waitHours: wantedHours(reading.slotText, new Date(wanted)) } : {}),
     };
     // The slot is checked before the transaction: the calendar reads go through their own client.
@@ -275,7 +294,7 @@ export class TurnService {
     const row = await this.prisma.bookingRequest.findUnique({ where: { id: asking.id }, select: { details: true } });
     const { slotText: text } = bookingRequestDetailsSchema.parse(row?.details ?? {});
     if (!text) return null;
-    const again: TurnDecision = { do: 'check_slot', id: asking.id, text, start: null };
+    const again: TurnDecision = { do: 'check_slot', id: asking.id, text, start: null, ...(ctx.agreedSlot ? { agreed: true } : {}) };
     const slot = await this.pick.beforeRun(again, asking.id, ctx);
     // Not understood: the request just asks for a slot, as it would have. A full day keeps its note with the nearest days.
     if (!slot && !ctx.offered.length) return (ctx.slotNote = null);

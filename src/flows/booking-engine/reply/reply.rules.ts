@@ -43,6 +43,8 @@ export interface ReplyInput {
   inviteBooking?: boolean;
   /** Facts a free answer may use: the customer's next appointment, the price policy, an estimate given. */
   answerFacts?: string[];
+  /** BC-180: the customer asked what the tattoo would cost. */
+  priceAsked?: boolean;
   /** BC-087: after an answer to a question asked mid-booking, where the booking stands (its open question, what is missing). */
   resumeFlow?: string[] | null;
   /**
@@ -56,7 +58,7 @@ export interface ReplyInput {
   slotNote?: { kind: 'unclear'; said?: string } | { kind: 'which_day' } | { kind: 'part_full'; day: string } | { kind: 'day_full'; day: string | null; why?: string; lastDay?: string; note?: string | null } | null;
   /** B4: the slot offered is on a day the customer named before; their words, as a fact. */
   askedBefore?: string | null;
-  /** Given back to the bot with nothing unanswered (B-30): the open question is asked again. */
+  /** Given back to the bot with nothing unanswered (B-30): the open question is asked again, or what the booking waits for (`resumeFlow`). */
   pickUp?: boolean;
   /** The FAQ answer covers the customer's (first) question; unset means it does whenever there is one. */
   questionAnswered?: boolean;
@@ -155,10 +157,11 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   const sayArtists = () => {
     const only = input.question?.kind === 'choose_artist' && input.question.options.length === 1 ? input.question.options[0]! : null;
     if (only) say('introduce_artist', [`המקעקע: ${only.label.split(/:\s+(?=https?:)/u)[0]}`]);
-    else say('list_artists');
+    else say('list_artists', input.priceAsked ? ['הלקוח שאל כמה יעלה: אחרי שיבחר, המקעקע ייתן הערכת מחיר'] : []);
   };
   const fixed = (text: string, first = false) => parts.push({ kind: 'fixed', text, ...(first ? { first } : {}) });
   const r = input.request;
+  const missing = r?.missing.length ? [`חסר: ${r.missing.join(', ')}`] : [];
   const about = input.about ? [`התור: ${input.about}`] : [];
   // While a confirmed appointment is being moved it stands, so the customer never thinks they lost it.
   const stands = r?.moves?.stands ? [`התור הקיים ב${dayAndHour(r.moves.start)} נשאר עד שהמועד החדש נסגר`] : [];
@@ -168,7 +171,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (input.pickUp && input.question) {
     const slot = input.question.kind === 'confirm_slot' && r?.proposedStart ? [`המועד: ${slotLabel(r.proposedStart)}`] : [];
     say('pick_up', [`השאלה הפתוחה: ${OPEN_QUESTION[input.question.kind]}`, ...slot]);
-  }
+  } else if (input.pickUp && input.resumeFlow) say('resume_flow', input.resumeFlow);
   // D9: a customer writing in another language gets one fixed line they can read, and staff.
   if (d.do === 'handoff' && d.reason === 'language') {
     fixed(LANGUAGE_HANDOFF);
@@ -200,6 +203,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
       if (input.customerQuestion && !(input.questionAnswered ?? Boolean(input.faqAnswer))) say('answer_question', [`השאלה: ${input.customerQuestion}`, ...studio]);
       say('sign_form_first');
     } else if (d.reply === 'haggle') say('haggle', [...(input.customerQuestion ? [`מה הלקוח כתב: ${input.customerQuestion}`] : []), ...(input.answerFacts ?? [])]);
+    else if (d.reply === 'price_first') say('price_needs_details', missing);
     else if (d.reply === 'unknown_artist') say('unknown_artist', input.askedArtist ? [`השם שהלקוח כתב: ${input.askedArtist}`] : []);
     else say(REPLY_SAY[d.reply], d.reply === 'waitlist_place' && input.waitlist?.place ? [`מקום ברשימה: ${input.waitlist.place}`] : []);
   }
@@ -246,7 +250,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (effects.has('switch_to_consultation') && !effects.has('tell_consultation_needed')) say('suggest_consultation');
   if (effects.has('suggest_consultation')) say('suggest_consultation');
   if (effects.has('tell_sent_to_artist')) say('sent_to_artist', [...(r?.artistName ? [`המקעקע: ${r.artistName}`] : []), ...(r?.inspirationPictures ? ['התמונות שהלקוח שלח עוברות למקעקע, והוא יעריך לפיהן'] : [])]);
-  if (effects.has('ask_missing_details')) say('ask_missing_details', [...(r?.missing.length ? [`חסר: ${r.missing.join(', ')}`] : []), ...(r?.inspirationPictures ? ['הלקוח שלח תמונות השראה, אז כנראה יש לו רעיון ברור'] : [])]);
+  if (effects.has('ask_missing_details')) say(input.priceAsked ? 'price_needs_details' : 'ask_missing_details', [...missing, ...(r?.inspirationPictures ? ['הלקוח שלח תמונות השראה, אז כנראה יש לו רעיון ברור'] : [])]);
   // An artist named with the kind is taken in the same turn (BC-049): the list that came first is not said.
   const artistTaken = input.steps.some((s) => s.entity === 'booking_requests' && s.event === 'artist_chosen');
   if (effects.has('list_artists') && !artistTaken && !(d.do === 'ask' && d.kind === 'choose_artist')) sayArtists();
@@ -377,6 +381,7 @@ const REPLY_SAY: Record<Extract<TurnDecision, { do: 'reply' }>['reply'], SayWhat
   payment_noted: 'payment_noted',
   no_deposit_due: 'no_deposit_due',
   picture_first: 'picture_first',
+  price_first: 'price_needs_details',
   haggle: 'haggle',
   hold_on: 'hold_on',
   undo: 'undo',
