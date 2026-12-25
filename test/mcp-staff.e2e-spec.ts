@@ -116,7 +116,7 @@ describe('MCP staff access (e2e)', () => {
       });
       expect(t.whatsapp.sentText[0]!.body).toContain('800-1200 ₪');
       // The agent sees what the customer was told without another call.
-      expect(answer).toMatchObject({ done: true, conversationId: r.conversationId, recent: [{ body: expect.stringContaining('800-1200 ₪') }] });
+      expect(answer).toMatchObject({ done: true, conversationId: r.conversationId, recent: [{ body: expect.stringContaining('800-1200 ₪') }, { body: 'מתי נוח לך?' }] });
 
       expect(await refusal('give_estimate', { requestId: r.id, priceMin: 1, priceMax: 2, durationMinutes: 60 })).toBeTruthy();
     });

@@ -339,7 +339,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       const c = await confirmedIn(5 * 24);
       const day = c.appointment.startTime;
       await t.http().patch(`/v1/appointments/${c.appointment.id}`).set(bearer(owner)).send({ status: 'cancelled' }).expect(200);
-      expect(sent().at(-1)).toContain('הסטודיו נאלץ לבטל');
+      expect(sent().slice(-3).join('\n')).toContain('הסטודיו נאלץ לבטל');
       expect(await c.request()).toMatchObject({ state: 'choosing_slot', kind: 'consultation', staffId: owner.staff.id });
       const q = (await c.question())!;
       expect(q.kind).toBe('choose_slot');
@@ -794,7 +794,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       await t.http().patch(`/v1/appointments/${other.appointment.id}`).set(bearer(owner)).send({ status: 'cancelled' }).expect(200);
       expect((await entryOf(first.entry.id)).status).toBe('offered');
       // The offer to the first in line, and the studio's apology to whoever was cancelled (A20).
-      expect(t.whatsapp.sentText.map((m) => m.to).sort()).toEqual([first.customer.phone, other.customer.phone].sort());
+      expect(new Set(t.whatsapp.sentText.map((m) => m.to))).toEqual(new Set([first.customer.phone, other.customer.phone]));
     });
 
     it('W6: a refused offer leaves the list and passes to the next one', async () => {

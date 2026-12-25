@@ -20,7 +20,7 @@ import { ModelProvider } from '../../../integrations/anthropic/model-provider.cl
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { depositFor } from '../booking-engine.rules.js';
 import type { TurnResult } from '../turn/decision/decision.rules.js';
-import { claimsCancelled, GUARD_FALLBACK, type GuardVerdict, guardPhrasing, tidyPhrasing } from './guard.rules.js';
+import { claimsCancelled, GUARD_FALLBACK, type GuardVerdict, guardPhrasing, tidyMessages } from './guard.rules.js';
 import { PHRASER_PROMPT, TRANSLATOR_PROMPT } from '../prompts/prompts.loader.js';
 import type { Language } from '../turn/words.rules.js';
 import { lostInTranslation } from './translate.rules.js';
@@ -28,12 +28,15 @@ import { studioBase, studioContext, systemWithBase, todayLabel } from '../prompt
 import { buildPhraserInput, formatWorkHours, mergeWorkHours, phraserOutputSchema, type PhraserOutput, type PhraserTurn } from './phrasing.rules.js';
 import { LANGUAGE_HANDOFF, planReply, type ReplyInput } from './reply.rules.js';
 import { ALREADY_CANCELLED } from './facts/booked.rules.js';
+import { checkIncluded } from './wording/include.rules.js';
 import { CustomerFacts } from './facts/customer-facts.service.js';
 import { mismatchQuestion, withAvailability } from './availability.rules.js';
 import { alreadyParkedFacts, asksTheMoveItself, PARKED_ACK, parkable, parkedOf, type ParkedAsk, resumeFacts } from './parked.rules.js';
 import { ParkedQuestionsService } from '../../../domain/conversations/parked-questions/parked-questions.service.js';
 
 const PHRASER_TIMEOUT_MS = 15_000;
+/** Messages in one reply: each one counts against WhatsApp's free messages of the month. */
+const MOST_MESSAGES = 3;
 /** Intents whose `question` is the main thing of the message, answered by the decision itself, not as a side question. */
 const MAIN_QUESTION_INTENTS = new Set(['faq', 'question', 'status', 'haggle', 'medical', 'wants_human', 'about_bot', 'complaint']);
 /** Intents that ask for a change of an appointment: the question they come with is often the ask itself. */
@@ -48,8 +51,10 @@ type ComposeTurn = Pick<TurnResult, 'decision' | 'steps' | 'slot' | 'question' |
 type ComposeOptions = { fixedOnly?: boolean; firstReply?: boolean; previous?: string | null; conversationId?: string; history?: readonly PhraserTurn[]; pickUp?: boolean; language?: Language };
 
 export interface ComposedReply {
-  /** The message to the customer, or null when the turn has nothing to say. */
+  /** The whole reply as one text (a draft, a template, the turn's log), or null when the turn has nothing to say. */
   text: string | null;
+  /** The reply as it is sent: one WhatsApp message each, in order (BC-170). Joined, they are `text`. */
+  messages: string[];
   /** The model's text broke the output guard (X7) or the model failed: the conversation goes to staff. */
   needsStaff: boolean;
   /** Some of the text is the model's wording; a reply of studio texts and lists only is not (C8). */
@@ -71,7 +76,9 @@ const DAY_KEPT = 'שאלה על יום או שעה: היום שהלקוח ביק
  * Words of a phrased answer that promise to check with the studio, which only staff can keep. The phraser flags it
  * itself (`needsStaff`); this catches a promise it forgot to flag (B-08).
  */
-const WILL_CHECK = /אבדוק|אברר|אשאל|אחזור אלי|בודק (?:את (?:זה|זאת) )?עם|אעביר (?:את )?(?:זה|השאלה|לצוות|לסטודיו)|העברתי (?:את (?:זה|השאלה) )?לצוות|מעביר את (?:זה|השאלה)|יחזור אלי|יחזרו אלי|יענה לך|יענו לך/u;
+const WILL_CHECK = /אבדוק|אברר|אשאל|אחזור אלי|בודק (?:את (?:זה|זאת) )?עם|אעביר (?:את )?(?:זה|השאלה|לצוות|לסטודיו)|העברתי (?:את (?:זה|השאלה) )?לצוות|מעביר את (?:זה|השאלה)|יחזור אלי|יחזרו אלי|יענה לך|יענו לך|יכתבו לך|(?<!\p{L}|אתה )ו?(?:שואל|מברר)(?!\p{L})/u;
+
+const replyOf = (messages: string[]): Pick<ComposedReply, 'text' | 'messages'> => ({ messages, text: messages.join('\n\n') || null });
 
 /** Turns what a customer turn did into the bot's message: studio texts as written, the rest phrased and guarded. */
 @Injectable()
@@ -100,8 +107,9 @@ export class ResponderService {
     const reply = await this.composeHebrew(turn, customerName, opts, settings);
     if (opts.language !== 'en' || !reply.text) return reply;
     const english = await this.translate(reply.text, studioContext(settings.botContext), studioBase(new Date(), 'en'));
-    if (english) return { ...reply, text: english, phrased: true };
-    return { ...reply, text: LANGUAGE_HANDOFF, needsStaff: true, phrased: false };
+    if (!english) return { ...reply, ...replyOf([LANGUAGE_HANDOFF]), needsStaff: true, phrased: false };
+    const messages = english.split(/\n{2,}/u);
+    return { ...reply, ...replyOf(messages.length === reply.messages.length ? messages : [english]), phrased: true };
   }
 
   private async translate(hebrew: string, context: string | null, base: string): Promise<string | null> {
@@ -176,64 +184,70 @@ export class ResponderService {
       studioHours: await this.studioHours(),
     }), turn.probe, { faqAnswer: turn.faqAnswer, missing: request?.missing ?? [] });
     // With staff in control only studio texts go out; nothing is phrased in the bot's own words.
-    const parts = opts.fixedOnly ? planned.filter((p) => p.kind === 'fixed') : planned;
-    if (!parts.length) return { text: null, needsStaff: false, ...withTemplate };
-
-    const fixed = parts.flatMap((p) => (p.kind === 'fixed' ? [p.text] : []));
+    const parts = opts.fixedOnly ? planned.filter((p) => p.kind !== 'say') : planned;
+    const fixed = parts.flatMap((p) => (p.kind === 'say' ? [] : [p.text]));
     const says = parts.filter((p) => p.kind === 'say');
-    if (!says.length) return { text: fixed.join('\n\n'), needsStaff: false, ...withTemplate };
+    if (!says.length) return { ...replyOf([fixed.join('\n\n')].filter(Boolean)), needsStaff: false, ...withTemplate };
 
     const history = opts.history ?? [];
+    const list = parts.find((p) => p.kind === 'include');
     const booking = request?.known ?? (await this.openRequestFacts(turn, opts.conversationId ?? null, settings))?.known ?? [];
     const today = todayLabel(new Date());
     // What the studio gave may be said, its own context included (BC-120); what the customer wrote may be said back as a date, an hour or a size (BC-053).
-    const facts = [...says.flatMap((p) => p.facts), ...fixed, ...(customerName ? [customerName] : []), ...history.filter((h) => h.from !== 'customer').map((h) => h.text), today, ...booking, settings.botContext];
+    const facts = [...says.flatMap((p) => p.facts), ...fixed, ...(list?.include.days.flatMap((d) => d.times) ?? []), ...(customerName ? [customerName] : []), ...history.filter((h) => h.from !== 'customer').map((h) => h.text), today, ...booking, settings.botContext];
     const said = history.filter((h) => h.from === 'customer').map((h) => h.text);
     const prompt = buildPhraserInput(parts, { customerName, gender: reading?.gender ?? null, firstReply: opts.firstReply ?? false, history, booking });
     const [context, base] = [studioContext(settings.botContext), studioBase(new Date(), opts.language ?? 'he')];
     // Only the machines cancel: a text that says so without them would leave the customer with an appointment they think is gone.
     const cancelled = turn.steps.some((s) => s.effects.some((e) => CANCEL_EFFECTS.has(e))) || facts.some((f) => f.startsWith(ALREADY_CANCELLED));
+    const included = (text: string) => (list ? checkIncluded(text, list.include, said.at(-1)) : { missing: false, wrong: null });
     const guard = (text: string): GuardVerdict => {
       const claim = cancelled ? null : claimsCancelled(text);
-      return claim ? { ok: false, reason: 'cancelled', found: claim } : guardPhrasing(text, facts, said);
+      if (claim) return { ok: false, reason: 'cancelled', found: claim };
+      const { wrong } = included(text);
+      return wrong ? { ok: false, reason: 'slot', found: wrong } : guardPhrasing(text, facts, said);
     };
+    // The studio's own texts go out as written, one message before the model's and one after them.
+    const studioText = (first: boolean) => [parts.flatMap((p) => (p.kind === 'fixed' && Boolean(p.first) === first ? [p.text] : [])).join('\n\n')].filter(Boolean);
+    const [lead, after] = [studioText(true), studioText(false)];
     const attempt = async (input: string) => {
       const out = await this.phrase(input, context, base);
-      const text = out === null ? null : tidyPhrasing(out.message, opts.firstReply ?? false) || null;
-      return { out, text, verdict: text === null ? null : guard(text) };
+      const messages = out ? tidyMessages(out.messages, opts.firstReply ?? false, MOST_MESSAGES - lead.length - after.length) : [];
+      const phrased = messages.join('\n\n');
+      return { out, messages, phrased, verdict: phrased ? guard(phrased) : null };
     };
-    let { out, text: phrased, verdict } = await attempt(prompt);
+    let { out, messages, phrased, verdict } = await attempt(prompt);
     // One more try before the fallback: the model is told what it may not say (a number or a price not in the facts).
     if (verdict && !verdict.ok) {
       this.logger.warn(`phrasing blocked, retrying (${verdict.reason}: ${verdict.found})`);
-      ({ out, text: phrased, verdict } = await attempt(`${prompt}\n\nבניסיון הקודם כתבת "${verdict.found}", וזה לא מופיע בעובדות. כתוב שוב בלי זה.`));
+      ({ out, messages, phrased, verdict } = await attempt(`${prompt}\n\nבניסיון הקודם כתבת "${verdict.found}", וזה לא מופיע בעובדות. כתוב שוב בלי זה.`));
     }
     if (!verdict?.ok) {
       if (verdict) this.logger.warn(`phrasing blocked (${verdict.reason}: ${verdict.found})`);
-      return { text: GUARD_FALLBACK, needsStaff: true, ...withTemplate };
+      return { ...replyOf([GUARD_FALLBACK]), needsStaff: true, ...withTemplate };
     }
     // Root cause 4 of the live test: "I'll check with the studio" was said and nobody was told.
     const answered = says.some((p) => p.what === 'answer_question' || p.what === 'haggle');
     // A calendar question the calendar answered (BC-085), or kept for the slot stage, is never a promise to check.
     const calendarAnswered = (calendarAsked && !calendarChecked) || (Boolean(turn.probe) && !reading?.otherQuestion);
-    const promisedWords = answered && WILL_CHECK.test(phrased!);
+    const promisedWords = answered && WILL_CHECK.test(phrased);
     const customerAsked = [reading?.question, reading?.otherQuestion].flatMap((q) => (q?.trim() ? [q.trim()] : []));
     // What the engine did itself is no question for staff, however the model marked it; a health question always is.
     const handled = !answering && (d.do === 'appointment_event' || d.do === 'request_event' || d.do === 'check_slot' || d.do === 'proof' || d.do === 'join_waitlist' || d.do === 'waitlist_event' || d.do === 'ask');
     const marked = (out!.parked ?? []).filter((m) => !handled || m.topic === 'health');
     const marks = calendarAnswered ? [] : parkedOf(marked, { promisedWords, asked: customerAsked, park });
     const medical = marks.some((m) => m.topic === 'health');
-    const lead = parts.flatMap((p) => (p.kind === 'fixed' && p.first ? [p.text] : []));
-    const after = parts.flatMap((p) => (p.kind === 'fixed' && !p.first ? [p.text] : []));
+    // The list goes out as code writes it only when the model's sentence lost a choice.
+    if (list && included(phrased).missing) messages = [...messages, list.text];
     // BC-085: the calendars disagree, the one calendar question staff answer.
-    if (turn.probe?.kind === 'mismatch') return { text: [...lead, phrased, ...after].join('\n\n'), needsStaff: false, phrased: true, staffQuestion: mismatchQuestion(turn.probe), ...withTemplate };
+    if (turn.probe?.kind === 'mismatch') return { ...replyOf([...lead, ...messages, ...after]), needsStaff: false, phrased: true, staffQuestion: mismatchQuestion(turn.probe), ...withTemplate };
     // A medical question goes to a person whatever else is open: the customer hears that staff have it, nothing more.
-    if (medical) return { text: botTextsSchema.parse(settings.botTexts).staffHoldAck, needsStaff: false, phrased: false, staffQuestion: marks.find((m) => m.topic === 'health')!.question, medical: true, ...withTemplate };
+    if (medical) return { ...replyOf([botTextsSchema.parse(settings.botTexts).staffHoldAck]), needsStaff: false, phrased: false, staffQuestion: marks.find((m) => m.topic === 'health')!.question, medical: true, ...withTemplate };
     // Parking off: the promise is kept by staff taking the conversation (Roee, 2026-12-14).
-    if (marks.length && !park) return { text: [...lead, phrased, ...after].join('\n\n'), needsStaff: false, phrased: true, staffQuestion: marks.map((m) => m.question).join(' / '), ...withTemplate };
+    if (marks.length && !park) return { ...replyOf([...lead, ...messages, ...after]), needsStaff: false, phrased: true, staffQuestion: marks.map((m) => m.question).join(' / '), ...withTemplate };
     // The customer must hear that staff have the question: the fixed line when the phrasing forgot to say it.
     const ack = marks.length && !promisedWords ? [PARKED_ACK] : [];
-    return { text: [...lead, ...ack, phrased, ...after].join('\n\n'), needsStaff: false, phrased: true, ...(marks.length ? { parked: parkable(marks) } : {}), ...withTemplate };
+    return { ...replyOf([...lead, ...ack, ...messages, ...after]), needsStaff: false, phrased: true, ...(marks.length ? { parked: parkable(marks) } : {}), ...withTemplate };
   }
 
   private async phrase(prompt: string, context: string | null, base: string): Promise<PhraserOutput | null> {
@@ -247,7 +261,7 @@ export class ResponderService {
         providerOptions: { anthropic: { effort: 'low' } },
         abortSignal: AbortSignal.timeout(PHRASER_TIMEOUT_MS),
       });
-      return output.message.trim() ? output : null;
+      return output;
     } catch (error) {
       this.logger.warn(`phraser failed: ${String(error)}`);
       return null;

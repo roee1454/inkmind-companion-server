@@ -136,7 +136,7 @@ describe('Booking engine turns (e2e)', () => {
       await say(conv.id, 'ייעוץ');
       t.models.phrasings.push('מעולה! רואי עובד בכל יום 09:00-20:00. מתי נוח לך?');
       const first = await reply(await say(conv.id, 'כן'));
-      expect(first).toEqual({ text: 'מעולה! רואי עובד בכל יום 09:00-20:00. מתי נוח לך?', needsStaff: false, phrased: true });
+      expect(first).toEqual({ text: 'מעולה! רואי עובד בכל יום 09:00-20:00. מתי נוח לך?', messages: ['מעולה! רואי עובד בכל יום 09:00-20:00. מתי נוח לך?'], needsStaff: false, phrased: true });
 
       const slot = tenDaysAt10();
       read({ intent: 'propose_slot', slotText: modelSlot(slot.words) });
@@ -150,7 +150,7 @@ describe('Booking engine turns (e2e)', () => {
       read({ intent: 'book', kind: 'consultation' });
       // Blocked twice: the second try is told what it may not say, then the fallback goes out (BC-054).
       t.models.phrasings.push('יש לנו מקום ב־12.1, מתאים?', 'אז 12.1 מתאים?');
-      expect(await reply(await say(conv.id, 'ייעוץ'))).toEqual({ text: GUARD_FALLBACK, needsStaff: true });
+      expect(await reply(await say(conv.id, 'ייעוץ'))).toEqual({ text: GUARD_FALLBACK, messages: [GUARD_FALLBACK], needsStaff: true });
     });
 
     it('a blocked text gets one more try, and the second, clean one goes out', async () => {
@@ -183,7 +183,7 @@ describe('Booking engine turns (e2e)', () => {
       const { conversation: conv } = await conversation();
       await t.prisma.faq.create({ data: { question: 'אפשר לשלם באשראי?', answer: 'כן, אפשר לשלם באשראי בסטודיו.' } });
       read({ intent: 'faq', question: 'תשלום באשראי', faq: 1 });
-      expect(await reply(await say(conv.id, 'אפשר באשראי?'))).toEqual({ text: 'כן, אפשר לשלם באשראי בסטודיו.', needsStaff: false });
+      expect(await reply(await say(conv.id, 'אפשר באשראי?'))).toEqual({ text: 'כן, אפשר לשלם באשראי בסטודיו.', messages: ['כן, אפשר לשלם באשראי בסטודיו.'], needsStaff: false });
     });
   });
 });

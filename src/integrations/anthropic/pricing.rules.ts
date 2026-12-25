@@ -7,6 +7,7 @@ interface ModelPrice {
 }
 
 const PRICES: Record<string, ModelPrice> = {
+  'claude-sonnet-5-6': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 4 },
   'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 4 },
   'claude-haiku-5-5': {
     input: 0.1,

@@ -44,7 +44,7 @@ function setup(
   const log = { end: vi.fn(async () => undefined) };
   const turns = { handle: vi.fn(handle) };
   const responder = {
-    compose: vi.fn(async () => ({ text: 'תשובה', phrased: true })),
+    compose: vi.fn(async () => ({ text: 'תשובה', messages: ['תשובה'], phrased: true })),
   };
   const send = vi.fn(async () => ({ wamid: 'w.out' }));
   const runner = new EngineTurnRunner(

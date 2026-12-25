@@ -179,7 +179,7 @@ export class EngineTurnRunner {
       return restart();
     }
     // Never silent: a turn with nothing to say goes to staff with the fallback.
-    const reply = composed.text || turn.decision.do === 'handoff' ? composed : { ...composed, text: GUARD_FALLBACK, needsStaff: true };
+    const reply = composed.text || turn.decision.do === 'handoff' ? composed : { ...composed, text: GUARD_FALLBACK, messages: [GUARD_FALLBACK], needsStaff: true };
     // B-24: a cancel or move too close to the appointment is told "the studio will get back to you": staff take it.
     const closeCall = turn.steps.some((s) => s.entity === 'appointments' && s.effects.includes('hand_to_staff'));
     const handedOff = turn.decision.do === 'handoff' || reply.needsStaff || Boolean(reply.staffQuestion) || closeCall;
@@ -232,7 +232,7 @@ export class EngineTurnRunner {
       await this.prisma.$transaction((tx) => this.log.end(tx, turn.turnId, { outcome: 'silent', replyText: reply.text }));
       return { ran: true, delivery };
     }
-    await this.send(conversationId, conversation.customer.phone, reply.text);
+    for (const message of reply.messages) await this.send(conversationId, conversation.customer.phone, message);
     await this.prisma.$transaction((tx) => this.log.end(tx, turn.turnId, { outcome: handedOff ? 'handed_off' : 'sent', replyText: reply.text }));
     return { ran: true, delivery: 'send' };
   }
@@ -294,7 +294,7 @@ export class EngineTurnRunner {
     const reply = worded.value;
     if (!reply.text || reply.needsStaff) return { ran: false, reason: 'nothing_to_read' };
     if (delivery === 'draft' && reply.phrased) return { ran: false, reason: 'nothing_to_read' };
-    await this.send(conversationId, conversation.customer.phone, reply.text);
+    for (const message of reply.messages) await this.send(conversationId, conversation.customer.phone, message);
     return { ran: true, delivery: 'send' };
   }
 

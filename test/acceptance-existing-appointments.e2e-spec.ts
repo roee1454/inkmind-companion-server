@@ -143,7 +143,7 @@ describe('Acceptance: an appointment that already exists (e2e)', () => {
       await c.says('כן', null, { phrased: 'ביטלתי את התור של שירן.' });
       expect(await statusOf(hers.id)).toBe('cancelled');
       expect(await statusOf(mine.id)).toBe('confirmed');
-      expect(sentTo(c).at(-1)).toBe('ביטלתי את התור של שירן.');
+      expect(sentTo(c).at(-1)).toBe('ביטלתי את התור של שירן');
     });
 
     it('a yes in more words, read by the model with her name, still cancels hers and opens nothing for her (live round 2)', async () => {
@@ -216,7 +216,7 @@ describe('Acceptance: an appointment that already exists (e2e)', () => {
       const [move] = await requests(c);
       expect(move).toMatchObject({ replacesAppointmentId: a.id });
       await cancelInApp(a.id);
-      expect(sentTo(c).at(-1)).toContain('הסטודיו נאלץ לבטל');
+      expect(sentTo(c).slice(-3).join('\n')).toContain('הסטודיו נאלץ לבטל');
       expect(await requests(c)).toMatchObject([{ id: move!.id, state: 'choosing_slot', replacesAppointmentId: null }]);
       expect((await c.question())!.kind).toBe('choose_slot');
     });
@@ -226,8 +226,9 @@ describe('Acceptance: an appointment that already exists (e2e)', () => {
       const a = await book(c, at(5, 12));
       t.models.phrasings.push('אלה הזמנים הקרובים.');
       await cancelInApp(a.id);
-      const text = sentTo(c).at(-1)!;
+      const text = sentTo(c).join('\n');
       expect(text.indexOf('נאלץ לבטל')).toBeLessThan(text.indexOf('אלה הזמנים'));
+      expect(text).toContain('נאלץ לבטל');
     });
   });
 
@@ -321,7 +322,7 @@ describe('Acceptance: an appointment that already exists (e2e)', () => {
       const moved = await taken(old);
       await moveInApp(moved.id, { staffId: maya.id });
       expect(await entryOf(first.entry.id)).toMatchObject({ status: 'offered', offeredSlots: [old], offeredStaffId: owner.staff.id });
-      expect(lastPrompt()).toContain('האמן: רואי');
+      expect(lastPrompt()).toContain('המקעקע: רואי');
       const other = await customer(t, 'אחר');
       await other.says('ייעוץ אצל רואי', { intent: 'book', kind: 'consultation', artist: 'רואי' });
       await other.says('ב־13:00', { intent: 'propose_slot', slotText: slot(old) });

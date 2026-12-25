@@ -52,7 +52,7 @@ describe('planReply', () => {
     expect(free.map((p) => (p.kind === 'say' ? p.what : p.text))).toEqual(['answer_question', 'sign_form_first']);
   });
 
-  it('a taken slot is said by the model and the alternatives are listed by code', () => {
+  it('a taken slot is said by the model, with the alternatives it must hold (BC-170)', () => {
     const parts = planReply({
       ...base,
       decision: { do: 'check_slot', id: 'r1', text: 'x', start: null },
@@ -62,8 +62,14 @@ describe('planReply', () => {
     });
     expect(parts).toEqual([
       { kind: 'say', what: 'slot_taken', facts: ['המועד תפוס'] },
-      { kind: 'fixed', text: 'יש מקום ביום שני 22.12 ב־12:00' },
+      { kind: 'include', text: 'יש מקום ביום שני 22.12 ב־12:00', include: { lines: ['יום שני 22.12: 12:00'], days: [{ weekday: 'שני', date: '22.12', times: ['12:00'], required: ['12:00'] }], must: [] } },
     ]);
+  });
+
+  it('BC-170: thanks and "one moment" do not list the open choices again', () => {
+    const question = { kind: 'choose_slot' as const, target: null, options: [{ label: 'יום שני 22.12 ב־12:00', value: 'x' }], askedAt: 'x' };
+    expect(planReply({ ...base, decision: { do: 'reply', reply: 'hold_on' }, question })).toEqual([{ kind: 'say', what: 'hold_on', facts: [] }]);
+    expect(planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, faqAnswer: 'כן.', question })).toContainEqual({ kind: 'fixed', text: 'יש מקום ביום שני 22.12 ב־12:00' });
   });
 
   it('asks for the slot with the artist hours as the only facts', () => {
@@ -96,7 +102,7 @@ describe('planReply', () => {
     const one = { kind: 'choose_artist' as const, target: { entity: 'booking_request' as const, id: 'r1' }, options: [{ label: 'רואי: https://x.co/roee', value: 's1' }], askedAt: 'x' };
     expect(planReply({ ...base, decision: { do: 'ask', kind: 'choose_artist', targetId: 'r1' }, question: one })).toEqual([
       { kind: 'say', what: 'introduce_artist', facts: ['המקעקע: רואי'] },
-      { kind: 'fixed', text: 'העבודות של רואי: https://x.co/roee' },
+      { kind: 'include', text: 'העבודות של רואי: https://x.co/roee', include: { lines: ['רואי: https://x.co/roee'], days: [], must: ['https://x.co/roee'] } },
     ]);
     const moved = planReply({
       ...base,
