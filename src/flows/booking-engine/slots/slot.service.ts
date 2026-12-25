@@ -1,7 +1,7 @@
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { Injectable } from '@nestjs/common';
 import { AppointmentAvailabilityService } from '../../../domain/appointments/availability/availability.service.js';
-import { bookingEstimateSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
+import { slotMinutes } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { BookingRequestsService } from '../../../domain/booking-requests/booking-requests.service.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
@@ -169,8 +169,7 @@ export class SlotService {
     dayEnd.setDate(dayEnd.getDate() + 1);
     const holds = await this.requests.softHolds(input.staffId, dayStart, dayEnd, input.requestId, now);
     const held = holds.some((h) => {
-      const minutes = h.estimate === null ? 120 : bookingEstimateSchema.parse(h.estimate).durationMinutes;
-      return h.proposedStart !== null && overlaps(start, input.durationMinutes, h.proposedStart, minutes);
+      return h.proposedStart !== null && overlaps(start, input.durationMinutes, h.proposedStart, slotMinutes(h.estimate));
     });
     if (held) return true;
     // A slot offered to someone on the waitlist is theirs until they answer or the offer lapses (W3).

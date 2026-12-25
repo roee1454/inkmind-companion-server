@@ -37,21 +37,29 @@ describe('Booking engine cards (e2e)', () => {
     expect(body.cards).toMatchObject([{ kind: 'estimate', entityId: r.id, customerName: 'דנה', conversationId: r.conversationId, details: { placement: 'אמה' } }]);
 
     t.models.phrasings.push('מתי נוח לך?');
-    await decide('estimate', r.id, { action: 'estimate', estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180 } }, 204);
+    await decide('estimate', r.id, { action: 'estimate', estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, deposit: 200 } }, 204);
     expect(await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: r.id } })).toMatchObject({
       state: 'choosing_slot',
-      estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, sessions: 1 },
+      estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, deposit: 200, sessions: 1 },
     });
     // B-72: the estimate itself is a fixed text; only the question after it is phrased.
-    expect(t.whatsapp.sentText.map((m) => m.body)).toEqual([`${owner.staff.name} העריך: 800-1200 ₪ (טווח, לא מחיר סופי), וסשן של כ־3 שעות.`, 'מתי נוח לך?']);
+    expect(t.whatsapp.sentText.map((m) => m.body)).toEqual([`${owner.staff.name} העריך: 800-1200 ₪ (טווח, לא מחיר סופי), וסשן של כ־3 שעות. המקדמה היא 200 ₪, והיא יורדת מהמחיר הסופי.`, 'מתי נוח לך?']);
     await decide('estimate', r.id, { action: 'decline' }, 409);
+  });
+
+  it('BC-174: a price without a length or a deposit is refused, and nothing is said', async () => {
+    const r = await request({ state: 'awaiting_estimate' });
+    await decide('estimate', r.id, { action: 'estimate', estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180 } }, 400);
+    await decide('estimate', r.id, { action: 'estimate', estimate: { priceMin: 800, priceMax: 1200, deposit: 100 } }, 400);
+    await decide('estimate', r.id, { action: 'estimate', estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, deposit: 1300 } }, 400);
+    expect(t.whatsapp.sentText).toEqual([]);
   });
 
   it('B4: after the estimate, the day the customer named before is checked and its free hours offered, not asked again', async () => {
     const day = inDays(5);
     const r = await request({ state: 'awaiting_estimate', details: { description: 'ורד', placement: 'אמה', size: 8, slotText: ymd(day) } });
     t.models.phrasings.push('בדקתי את היום שביקשת, אלה השעות הפנויות בו');
-    await decide('estimate', r.id, { action: 'estimate', estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180 } }, 204);
+    await decide('estimate', r.id, { action: 'estimate', estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, deposit: 200 } }, 204);
     const conversation = await t.prisma.conversation.findUniqueOrThrow({ where: { id: r.conversationId! } });
     const question = conversation.botQuestion as { kind: string; options: { value: string }[] };
     expect(question.kind).toBe('choose_slot');
@@ -63,7 +71,7 @@ describe('Booking engine cards (e2e)', () => {
   it('B3: a saved day that has passed is said as passed, not moved a week on', async () => {
     const passed = inDays(-3);
     const r = await request({ state: 'awaiting_estimate', details: { description: 'ורד', placement: 'אמה', size: 8, slotText: ymd(passed) } });
-    await decide('estimate', r.id, { action: 'estimate', estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180 } }, 204);
+    await decide('estimate', r.id, { action: 'estimate', estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, deposit: 200 } }, 204);
     const conversation = await t.prisma.conversation.findUniqueOrThrow({ where: { id: r.conversationId! } });
     const options = (conversation.botQuestion as { options: { value: string }[] }).options.map((o) => new Date(o.value).toDateString());
     // A week after the passed day is in four days.
@@ -87,7 +95,7 @@ describe('Booking engine cards (e2e)', () => {
   });
 
   it('approving a slot holds it and sends the health form link', async () => {
-    const r = await request({ state: 'awaiting_staff', softHold: true, proposedStart: inDays(10), estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, sessions: 1 } });
+    const r = await request({ state: 'awaiting_staff', softHold: true, proposedStart: inDays(10), estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, deposit: 200, sessions: 1 } });
     await decide('approval', r.id, { action: 'approve' }, 204);
     const after = await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: r.id } });
     expect(after).toMatchObject({ state: 'approved', softHold: false });
@@ -98,7 +106,7 @@ describe('Booking engine cards (e2e)', () => {
   it('a rejection sends the reason; "other" needs the staff text', async () => {
     const r = await request({ state: 'awaiting_staff', softHold: true, proposedStart: inDays(10) });
     await decide('approval', r.id, { action: 'reject', reason: 'other' }, 400);
-    await decide('approval', r.id, { action: 'estimate', estimate: { priceMin: 1, priceMax: 2, durationMinutes: 60 } }, 400);
+    await decide('approval', r.id, { action: 'estimate', estimate: { priceMin: 1, priceMax: 2, durationMinutes: 60, deposit: 0 } }, 400);
     t.models.phrasings.push('מתי עוד נוח לך?');
     await decide('approval', r.id, { action: 'reject', reason: 'other', text: 'רואי בחופש באותו שבוע' }, 204);
     expect(await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: r.id } })).toMatchObject({ state: 'choosing_slot', proposedStart: null });
@@ -120,7 +128,7 @@ describe('Booking engine cards (e2e)', () => {
     await t.app.get(SettingsService).update({ botLevel: 'supervised' });
     const r = await request({ state: 'awaiting_estimate' });
     t.models.phrasings.push('רואי העריך 800-1200 ₪ ו־3 שעות. מתי נוח לך?');
-    await decide('estimate', r.id, { action: 'estimate', estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180 } }, 204);
+    await decide('estimate', r.id, { action: 'estimate', estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, deposit: 200 } }, 204);
     expect(t.whatsapp.sentText).toEqual([]);
     const draft = await t.prisma.botTurn.findFirst({ where: { conversationId: r.conversationId!, outcome: null } });
     expect(draft?.replyText).toContain('800-1200');
@@ -128,7 +136,7 @@ describe('Booking engine cards (e2e)', () => {
   it('BC-066: a decision gives a conversation staff held back to the bot, which goes on with the customer', async () => {
     const r = await request({ state: 'awaiting_estimate' }, { control: 'staff', status: 'escalated', isStaffCalled: true, staffCallReason: 'unhandled_query' });
     t.models.phrasings.push('מתי נוח לך?');
-    await decide('estimate', r.id, { action: 'estimate', estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180 } }, 204);
+    await decide('estimate', r.id, { action: 'estimate', estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, deposit: 200 } }, 204);
     expect(await t.prisma.conversation.findUniqueOrThrow({ where: { id: r.conversationId! } })).toMatchObject({
       control: 'bot',
       status: 'bot_active',
@@ -140,7 +148,7 @@ describe('Booking engine cards (e2e)', () => {
 
   it('BC-066: a paused conversation stays paused after a decision', async () => {
     const until = inDays(1);
-    const r = await request({ state: 'awaiting_staff', softHold: true, proposedStart: inDays(10), estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, sessions: 1 } }, { control: 'paused', pausedUntil: until });
+    const r = await request({ state: 'awaiting_staff', softHold: true, proposedStart: inDays(10), estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, deposit: 200, sessions: 1 } }, { control: 'paused', pausedUntil: until });
     await decide('approval', r.id, { action: 'approve' }, 204);
     expect(await t.prisma.conversation.findUniqueOrThrow({ where: { id: r.conversationId! } })).toMatchObject({ control: 'paused' });
     // BC-100: nothing is sent while it is paused; what the decision would have said waits for staff.
@@ -150,7 +158,7 @@ describe('Booking engine cards (e2e)', () => {
   });
 
   it('BC-100: a blocked customer gets nothing after a decision, and no draft waits', async () => {
-    const r = await request({ state: 'awaiting_staff', softHold: true, proposedStart: inDays(10), estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, sessions: 1 } }, { control: 'blocked' });
+    const r = await request({ state: 'awaiting_staff', softHold: true, proposedStart: inDays(10), estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, deposit: 200, sessions: 1 } }, { control: 'blocked' });
     await decide('approval', r.id, { action: 'approve' }, 204);
     expect(t.whatsapp.sentText).toEqual([]);
     expect(await t.prisma.botTurn.count({ where: { conversationId: r.conversationId! } })).toBe(0);

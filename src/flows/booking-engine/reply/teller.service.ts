@@ -16,6 +16,7 @@ import { questionAfter } from '../turn/question.rules.js';
 import type { TurnResult } from '../turn/decision/decision.rules.js';
 import { TurnReads } from '../turn/reads.service.js';
 import { ResponderService } from './responder.service.js';
+import { RichSender } from './rich/rich-sender.service.js';
 import type { TemplateMessage } from './template.rules.js';
 
 /** What a move outside a customer turn offers next. */
@@ -55,6 +56,7 @@ export class CustomerTeller {
     private readonly log: BotTurnLogService,
     private readonly reads: TurnReads,
     private readonly simulationRuns: SimulationRuns,
+    private readonly rich: RichSender,
   ) {}
 
   async tell(all: readonly EngineStep[], by: 'staff' | 'timer', customer?: string, extra: TellExtra = {}): Promise<void> {
@@ -100,8 +102,10 @@ export class CustomerTeller {
     // B-58: in the conversation's language, the template too.
     // BC-084: a staff decision's message is worded knowing the conversation (what staff and the customer already said).
     const history = by === 'staff' ? await this.reads.history(conversation.id) : [];
+    const windowClosed = conversation.whatsappWindowExpiresAt !== null && conversation.whatsappWindowExpiresAt < new Date();
+    const textOnly = windowClosed || level === 'supervised' || conversation.control === 'paused';
     const worded = await this.simulationRuns.pay(conversation.customer.phone, () =>
-      this.responder.compose(turn, conversation.customer.name || null, { fixedOnly: by === 'timer' && conversation.control !== 'bot', language: conversation.language, ...(history.length ? { history } : {}) }),
+      this.responder.compose(turn, conversation.customer.name || null, { conversationId: conversation.id, textOnly, fixedOnly: by === 'timer' && conversation.control !== 'bot', language: conversation.language, ...(history.length ? { history } : {}) }),
     );
     if (worded.over) return false;
     const reply = worded.value;
@@ -119,10 +123,10 @@ export class CustomerTeller {
       await this.keepDraft(conversation, by, reply.text);
       return true;
     }
-    const windowClosed = conversation.whatsappWindowExpiresAt !== null && conversation.whatsappWindowExpiresAt < new Date();
     if (by === 'timer' && windowClosed) return this.viaTemplate(conversation, reply.template ?? null, reply.text);
     try {
       for (const message of reply.messages) await this.messenger.sendText(conversation, message, { senderType: 'ai_bot' });
+      await this.rich.send(conversation.id, reply.rich);
       return true;
     } catch (error) {
       if (by === 'staff') throw error;

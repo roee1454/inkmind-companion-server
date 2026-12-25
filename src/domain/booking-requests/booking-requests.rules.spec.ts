@@ -17,7 +17,7 @@ describe('booking request JSON', () => {
   });
 
   it('an estimate range cannot be upside down', () => {
-    expect(bookingEstimateSchema.safeParse({ priceMin: 800, priceMax: 500, durationMinutes: 120 }).success).toBe(false);
-    expect(bookingEstimateSchema.parse({ priceMin: 500, priceMax: 800, durationMinutes: 120 }).sessions).toBe(1);
+    expect(bookingEstimateSchema.safeParse({ priceMin: 800, priceMax: 500, durationMinutes: 120, deposit: 200 }).success).toBe(false);
+    expect(bookingEstimateSchema.parse({ priceMin: 500, priceMax: 800, durationMinutes: 120, deposit: 200 }).sessions).toBe(1);
   });
 });

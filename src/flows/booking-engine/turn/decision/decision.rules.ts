@@ -1,3 +1,4 @@
+import type { FaqLocation } from '../../../../domain/faq/faq.dto.js';
 import type { AppointmentMachineEvent, AppointmentMachineState } from '../../../../domain/appointments/machine/machine.rules.js';
 import type { BookingRequestDetails } from '../../../../domain/booking-requests/booking-requests.rules.js';
 import type { BookingRequestMachineEvent, BookingRequestMachineState } from '../../../../domain/booking-requests/machine/machine.rules.js';
@@ -77,6 +78,9 @@ export type RequestData = {
   insistEstimate?: boolean;
 };
 
+/** What changes in a booked tattoo. */
+export type TattooChange = NonNullable<BotQuestion['change']>;
+
 export type TurnDecision =
   /** `participant`: the request is for that person (B-28); `alsoFor`: a second request opens for them, taken after this one. */
   | { do: 'start_request'; data: RequestData; slotText: string | null; participant?: string; alsoFor?: string }
@@ -91,8 +95,10 @@ export type TurnDecision =
   | { do: 'check_slot'; id: string; text: string | null; start: string | null; agreed?: boolean }
   /** `slotText`: the new time of a move, checked in the same turn. */
   | { do: 'appointment_event'; id: string; event: AppointmentMachineEvent; slotText?: string }
+  /** BC-175: the customer changes the tattoo of an appointment that is booked. `said`: their own words, for a change with no details in it. */
+  | ({ do: 'change_details'; id: string } & TattooChange)
   /** `slotText`: the new time already said, kept with the question until the move goes on. */
-  | { do: 'ask'; kind: BotQuestionKind; targetId: string | null; purpose?: 'cancel' | 'reschedule'; slotText?: string }
+  | { do: 'ask'; kind: BotQuestionKind; targetId: string | null; purpose?: 'cancel' | 'reschedule'; slotText?: string; change?: TattooChange }
   | { do: 'reply'; reply: Reply; appointmentId?: string; waitlistId?: string }
   /** Waits for a taken slot (R35, with the appointment they hold) or for a window like it (R36, W1). */
   | { do: 'join_waitlist'; start: string; artistId?: string }
@@ -120,6 +126,8 @@ export interface TurnInput {
   inspiredFollowUp?: boolean;
   /** The text of the turn is empty: only files came. */
   textless: boolean;
+  /** The message itself. */
+  text?: string;
   /** The deposit of the focused appointment, if any. */
   deposit: { id: string; state: string } | null;
   /** The focused appointment waits for its health form. */
@@ -158,6 +166,8 @@ export interface TurnResult {
   question: BotQuestion | null;
   /** The studio's own answer when the interpreter matched a FAQ entry; it goes out as written (X6). */
   faqAnswer: string | null;
+  /** BC-178: the place an answered FAQ entry sends as a pin. */
+  pin?: FaqLocation | null;
   reading: Interpretation | null;
   /** The customer named a slot that could not be offered: not understood, or a day with nothing free (never silent). */
   slotNote?: { kind: 'unclear'; said?: string } | { kind: 'which_day' } | { kind: 'part_full'; day: string } | { kind: 'day_full'; day: string | null; why?: string; lastDay?: string; note?: string | null } | null;

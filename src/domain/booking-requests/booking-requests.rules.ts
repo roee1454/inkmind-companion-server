@@ -27,16 +27,57 @@ export const bookingRequestDetailsSchema = z.object({
 });
 export type BookingRequestDetails = z.infer<typeof bookingRequestDetailsSchema>;
 
-export const bookingEstimateSchema = z
-  .object({
-    priceMin: z.number().int().nonnegative(),
-    priceMax: z.number().int().nonnegative(),
-    durationMinutes: z.number().int().positive(),
-    /** Sessions the artist expects; the bot books only the first. */
-    sessions: z.number().int().positive().default(1),
-  })
-  .refine((e) => e.priceMax >= e.priceMin, { message: 'priceMax below priceMin' });
+const terms = z.object({
+  durationMinutes: z.number().int().positive(),
+  /** BC-174: the deposit of this job, in whole currency units; 0 is the artist's "no deposit". */
+  deposit: z.number().int().nonnegative(),
+  /** Sessions the artist expects; the bot books only the first. */
+  sessions: z.number().int().positive().default(1),
+});
+const priceOrder = (e: { priceMin: number | null; priceMax: number | null }) => e.priceMin === null || e.priceMax === null || e.priceMax >= e.priceMin;
+
+/** What the artist answers an estimate card with: every job has a price, a length and a deposit of its own (BC-174). */
+export const artistEstimateSchema = terms
+  .extend({ priceMin: z.number().int().nonnegative(), priceMax: z.number().int().nonnegative() })
+  .refine(priceOrder, { message: 'priceMax below priceMin' })
+  .refine((e) => e.deposit <= e.priceMax, { message: 'deposit above priceMax' });
+export type ArtistEstimate = z.infer<typeof artistEstimateSchema>;
+
+/** The terms a request books by: the artist's estimate, or those of the appointment it follows, which may have no price. */
+export const bookingEstimateSchema = terms
+  .extend({ priceMin: z.number().int().nonnegative().nullable(), priceMax: z.number().int().nonnegative().nullable() })
+  .refine(priceOrder, { message: 'priceMax below priceMin' });
 export type BookingEstimate = z.infer<typeof bookingEstimateSchema>;
+
+/** A consultation is always this long. */
+export const CONSULTATION_MINUTES = 120;
+/** "Is Tuesday free?" before the artist has estimated is answered for a slot this long; nothing is booked by it (BC-085). */
+const PROBE_MINUTES = 120;
+
+/** How long a slot of the request must be. A tattoo reaches the slot stage only with an estimate (BC-174). */
+export function slotMinutes(estimate: unknown): number {
+  return estimate === null || estimate === undefined ? PROBE_MINUTES : bookingEstimateSchema.parse(estimate).durationMinutes;
+}
+
+/** BC-174: a moved or cancelled appointment is booked again on its own terms, as they are now. */
+export function termsOf(
+  a: { priceMin: number | null; priceMax: number | null; durationMinutes: number | null; deposit: { amount: number } | null },
+  sessions = 1,
+): BookingEstimate {
+  return {
+    priceMin: a.priceMin,
+    priceMax: a.priceMax ?? a.priceMin,
+    durationMinutes: a.durationMinutes ?? CONSULTATION_MINUTES,
+    deposit: a.deposit?.amount ?? 0,
+    sessions,
+  };
+}
+
+/** The tattoo in one line, as the artist reads it on the appointment. */
+export function describeTattoo(d: Pick<BookingRequestDetails, 'description' | 'placement' | 'size'>): string | null {
+  const size = typeof d.size === 'number' ? `${d.size} ס"מ` : d.size;
+  return [d.description, d.placement, size].filter(Boolean).join(', ') || null;
+}
 
 /** Description, placement and size are required before the artist is asked for an estimate. */
 /** Enough for the artist's estimate: all three, or a description once the customer insisted after the follow-up (B-44). */

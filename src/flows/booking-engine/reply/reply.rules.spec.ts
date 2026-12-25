@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BotTexts } from '../../../domain/settings/settings.rules.js';
-import { DEPOSIT_MOVES, durationWords, estimateText, planReply, type ReplyInput } from './reply.rules.js';
+import { DEPOSIT_MOVES, durationWords, estimateText, planReply, type ReplyInput, studioMessages } from './reply.rules.js';
 
 const texts = {
   slotConfirmation: 'רק מוודא: {kind} עם {artist}, יום {weekday} {date} בשעה {time}. מאשר/ת?',
@@ -114,8 +114,26 @@ describe('planReply', () => {
   });
 });
 
+describe('after "the appointment is set" (BC-177)', () => {
+  const confirmed = (kind: 'session' | 'consultation', over: Partial<BotTexts> = {}) =>
+    planReply({
+      ...base,
+      decision: { do: 'external' },
+      steps: [step(['send_booking_confirmed'])],
+      texts: { ...texts, bookingConfirmed: 'התור נקבע', arrivalInfo: 'הגעה', tattooPreparation: 'הכנה', ...over },
+      appointment: { kind, artistName: 'רואי', start: new Date(2026, 11, 22, 12, 0), formLink: null, deposit: null, paymentInstructions: null, hoursLeft: null },
+    });
+  it('a tattoo gets how to arrive and how to prepare as a message of its own, a consultation only the first', () => {
+    expect(studioMessages(confirmed('session'))).toEqual(['התור נקבע', 'הגעה\n\nהכנה']);
+    expect(studioMessages(confirmed('consultation'))).toEqual(['התור נקבע', 'הגעה']);
+  });
+  it('an emptied text is not sent', () => {
+    expect(studioMessages(confirmed('session', { arrivalInfo: ' ', tattooPreparation: '' }))).toEqual(['התור נקבע']);
+  });
+});
+
 describe('estimateText (B-72)', () => {
-  const e = { priceMin: 800, priceMax: 1200, durationMinutes: 180, sessions: 1 };
+  const e = { priceMin: 800, priceMax: 1200, durationMinutes: 180, sessions: 1, deposit: 0 };
   it('says the range, that it is not final, and the session length, the same way every time', () => {
     expect(estimateText(e, 'רואי')).toBe('רואי העריך: 800-1200 ₪ (טווח, לא מחיר סופי), וסשן של כ־3 שעות.');
   });
@@ -123,6 +141,9 @@ describe('estimateText (B-72)', () => {
     expect(estimateText({ ...e, sessions: 3, durationMinutes: 150 }, null)).toBe(
       'ההערכה: 800-1200 ₪ לכל העבודה (טווח, לא מחיר סופי), בערך 3 סשנים של כ־שעתיים וחצי כל אחד. עכשיו נקבע את הסשן הראשון.',
     );
+  });
+  it('BC-174: says the deposit of the job and that it comes off the price', () => {
+    expect(estimateText({ ...e, deposit: 200 }, 'רואי')).toBe('רואי העריך: 800-1200 ₪ (טווח, לא מחיר סופי), וסשן של כ־3 שעות. המקדמה היא 200 ₪, והיא יורדת מהמחיר הסופי.');
   });
   it('reads lengths as words', () => {
     expect([60, 90, 120, 45, 200].map(durationWords)).toEqual(['שעה', 'שעה וחצי', 'שעתיים', '45 דקות', '3 שעות ו־20 דקות']);

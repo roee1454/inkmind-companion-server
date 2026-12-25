@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
+import { bookingRequestDetailsSchema, slotMinutes } from '../../../domain/booking-requests/booking-requests.rules.js';
 import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { addDays, fromYmd, toYmd } from '../../../platform/common/time/date-utils.js';
 import { dayOptions, earliestOptions, hasPartOfDay, nextDays, readSlotWords, slotWordsLabel } from '../slots/slot.rules.js';
 import { type SlotCheck, SlotService } from '../slots/slot.service.js';
 import { WaitlistTurns } from '../waitlist/turns.service.js';
-import { dayLabel, slotMinutes } from './request.rules.js';
+import { dayLabel } from './request.rules.js';
 import type { TurnDecision, TurnResult } from './decision/decision.rules.js';
 
 /** How many days after a full day are looked in for the nearest free ones (B-38). */

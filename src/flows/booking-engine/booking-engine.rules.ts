@@ -13,11 +13,9 @@ export interface EngineStep {
   from: string;
   to: string;
   effects: readonly string[];
+  /** What staff are told about this step, when the notice of its effect is not enough. */
+  note?: string;
 }
-
-/** Waitlist effects said to that entry's customer alone, after commit (docs/bot-spec/05). */
-/** A slot with no estimate yet (a consultation) is checked as two hours, as the appointment will be booked. */
-export const DEFAULT_SLOT_MINUTES = 120;
 
 /**
  * B-14: two customers confirmed the same slot at once. The second hold finds the first one committed (holds of
@@ -36,6 +34,7 @@ export class TurnSupersededError extends Error {
   }
 }
 
+/** Waitlist effects said to that entry's customer alone, after commit (docs/bot-spec/05). */
 const WAITLIST_NOTICES = new Set(['send_offer', 'send_removed', 'send_expired']);
 
 export function isWaitlistNotice(step: EngineStep): boolean {
@@ -102,13 +101,10 @@ export function appointmentFacts(input: {
   };
 }
 
-/** The deposit a new appointment needs: none, or its amount and whether it waits for the form first. */
-export function depositFor(
-  kind: 'consultation' | 'session' | 'touch_up',
-  amounts: { depositConsultation: number | null; depositSession: number | null; depositTouchUp: number | null },
-  formNeeded: boolean,
-): { amount: number; state: 'awaiting_form' | 'required' } | null {
-  const amount = { consultation: amounts.depositConsultation, session: amounts.depositSession, touch_up: amounts.depositTouchUp }[kind];
-  if (amount === null) return null;
-  return { amount, state: formNeeded ? 'awaiting_form' : 'required' };
+/**
+ * BC-174: what the customer pays before the appointment, or null for nothing. A consultation has the studio's amount;
+ * a tattoo only its own, from the artist's estimate, and there is no amount to fall back to.
+ */
+export function depositAmountFor(kind: 'consultation' | 'session' | 'touch_up', estimate: { deposit: number } | null, consultation: number | null): number | null {
+  return (kind === 'consultation' ? consultation : estimate?.deposit) || null;
 }

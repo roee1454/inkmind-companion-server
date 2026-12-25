@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { bookingEstimateSchema, bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
+import { bookingRequestDetailsSchema, slotMinutes } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { EventBus } from '../../../platform/events/event-bus.service.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
@@ -40,7 +40,7 @@ export class SlotTakenListener implements OnModuleInit {
       where: { state: 'awaiting_staff', softHold: true, staffId: appt.staffId, customerId: { not: appt.customerId }, proposedStart: { gte: dayStart, lt: dayEnd } },
     });
     for (const r of waiting) {
-      const minutes = r.estimate === null ? 120 : bookingEstimateSchema.parse(r.estimate).durationMinutes;
+      const minutes = slotMinutes(r.estimate);
       if (!r.proposedStart || !overlaps(r.proposedStart, minutes, appt.startTime, appt.durationMinutes ?? 120)) continue;
       const wanted = r.proposedStart;
       const details = bookingRequestDetailsSchema.parse(r.details ?? {});

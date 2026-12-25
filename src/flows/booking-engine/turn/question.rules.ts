@@ -81,6 +81,7 @@ export function questionAfter(decision: TurnDecision, steps: readonly EngineStep
           options: ctx.targets.map((t) => ({ label: appointmentLabel(t), value: `appointment:${t.id}` })),
           ...(decision.purpose ? { purpose: decision.purpose } : {}),
           ...later,
+          ...(decision.change ? { change: decision.change } : {}),
         };
       case 'cancel_or_move':
         return {
@@ -114,6 +115,8 @@ export function questionAfter(decision: TurnDecision, steps: readonly EngineStep
   if (decision.do === 'join_waitlist' && ctx.previous?.kind === 'confirm_slot') return ctx.previous;
   // B-28: someone else to book for waits their turn; the open question still stands.
   if (decision.do === 'add_participant') return ctx.previous;
+  // A change to a booked tattoo answers nothing that was asked, unless it was asked about the change itself.
+  if (decision.do === 'change_details') return ctx.previous?.change ? null : ctx.previous;
   // Another person's request closed: the one being talked about goes on.
   if (decision.do === 'request_event' && decision.event === 'cancelled' && ctx.requestId !== decision.id) return ctx.previous;
   // An answer, "ask again" or "no such artist" moves nothing: the customer still owes the same answer (R9, R24, R38).

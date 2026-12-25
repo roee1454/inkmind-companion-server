@@ -37,6 +37,8 @@ export type SayWhat =
   | 'confirm_reschedule'
   | 'choose_target'
   | 'cancel_kept'
+  /** BC-175: a change to a booked tattoo went to its artist. */
+  | 'change_passed_on'
   | 'appointment_cancelled'
   | 'cancel_needs_staff'
   | 'reschedule_opened'
@@ -124,6 +126,7 @@ export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
   confirm_reschedule: 'לשאול אם להזיז את התור שבעובדות, עם היום והשעה.',
   choose_target: 'לשאול איזה מהתורים.',
   cancel_kept: 'התור נשאר כמו שהוא.',
+  change_passed_on: 'השינוי שהלקוח ביקש (בעובדות) עבר למקעקע, והתור נשאר באותו מועד. אם זה משנה את המחיר או את הזמן, תעדכן. לא לומר שהשינוי אושר.',
   appointment_cancelled: 'התור שבעובדות בוטל, ובשביל מי הוא היה אם כתוב.',
   cancel_needs_staff: 'התור קרוב, אז על זה מישהו מהסטודיו צריך לענות. יכתבו לו פה.',
   reschedule_opened: 'מחפשים מועד חדש. לשאול איזה יום. כתוב בעובדות שהתור הקיים נשאר: לומר את זה.',

@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { appointmentMachineState } from '../../../../domain/appointments/machine/machine.rules.js';
 import { bookingRequestMachine } from '../../../../domain/booking-requests/machine/machine.rules.js';
+import { botTextsSchema } from '../../../../domain/settings/settings.rules.js';
 import type { SettingsService } from '../../../../domain/settings/settings.service.js';
 import { PrismaService } from '../../../../platform/prisma/prisma.service.js';
-import { depositFor } from '../../booking-engine.rules.js';
+import { depositAmountFor } from '../../booking-engine.rules.js';
 import type { ReplyInput } from '../reply.rules.js';
 import { slotVars } from '../text.rules.js';
 import { ALREADY_CANCELLED, type BookedAppointment, bookedLine } from './booked.rules.js';
@@ -90,13 +91,15 @@ export class CustomerFacts {
     if (settings.healingPeriodDays) facts.push(`זמן החלמה משוער: ${settings.healingPeriodDays} ימים`);
     if (settings.touchUpPolicy === 'free_within_days' && settings.touchUpFreeDays) facts.push(`טאצ'אפ: בחינם עד ${settings.touchUpFreeDays} ימים אחרי הקעקוע`);
     if (settings.paymentInstructions?.trim()) facts.push(`איך משלמים מקדמה: ${settings.paymentInstructions.trim()}`);
+    const { arrivalInfo, tattooPreparation } = botTextsSchema.parse(settings.botTexts);
+    if (arrivalInfo.trim()) facts.push(`איך מגיעים: ${arrivalInfo.trim()}`);
+    if (tattooPreparation.trim()) facts.push(`הכנה לקעקוע: ${tattooPreparation.trim()}`);
     for (const f of await this.prisma.faq.findMany({ orderBy: { createdAt: 'asc' }, select: { question: true, answer: true } }))
       facts.push(`שאלה נפוצה: ${f.question} תשובת הסטודיו: ${f.answer}`);
     if (request?.estimate) facts.push(...estimateLines(request.estimate));
-    const session = depositFor('session', settings, false);
-    if (session) facts.push(`מקדמה לתור קעקוע: ${session.amount} ₪`);
-    const consultation = depositFor('consultation', settings, false);
-    facts.push(consultation ? `מקדמה לפגישת ייעוץ: ${consultation.amount} ₪` : 'פגישת ייעוץ: בלי מקדמה');
+    else facts.push('מקדמה לקעקוע: לכל עבודה סכום משלה, והמקעקע קובע אותו עם ההערכה');
+    const consultation = depositAmountFor('consultation', null, settings.depositConsultation);
+    facts.push(consultation ? `מקדמה לפגישת ייעוץ: ${consultation} ₪` : 'פגישת ייעוץ: בלי מקדמה');
     // F4, "what did we agree": the open request as it stands.
     if (request?.kind || request?.artistName || request?.proposedStart) {
       const v = request.proposedStart ? slotVars(request.proposedStart) : null;
@@ -111,6 +114,10 @@ export class CustomerFacts {
   }
 }
 
-function estimateLines(e: { priceMin: number; priceMax: number; durationMinutes: number }): string[] {
-  return [`הערכת המחיר שנתן המקעקע: ${e.priceMin}-${e.priceMax} ₪`, `משך משוער: ${e.durationMinutes} דקות`];
+function estimateLines(e: NonNullable<NonNullable<ReplyInput['request']>['estimate']>): string[] {
+  return [
+    ...(e.priceMin === null ? [] : [`הערכת המחיר שנתן המקעקע: ${e.priceMin}-${e.priceMax} ₪`]),
+    `משך משוער: ${e.durationMinutes} דקות`,
+    ...(e.deposit ? [`המקדמה לעבודה הזאת: ${e.deposit} ₪, והיא יורדת מהמחיר הסופי`] : []),
+  ];
 }

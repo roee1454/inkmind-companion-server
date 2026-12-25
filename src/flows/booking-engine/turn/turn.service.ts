@@ -1,7 +1,8 @@
 import { slotWordsLabel } from '../slots/slot.rules.js';
+import { faqLocationSchema } from '../../../domain/faq/faq.dto.js';
 import { Injectable } from '@nestjs/common';
 import { appointmentMachineState } from '../../../domain/appointments/machine/machine.rules.js';
-import { bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
+import { bookingRequestDetailsSchema, slotMinutes } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { BookingRequestsService } from '../../../domain/booking-requests/booking-requests.service.js';
 import { type BotQuestion, quickAnswer, readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { BotQuestionService } from '../../../domain/conversations/bot-question/bot-question.service.js';
@@ -14,6 +15,8 @@ import { requestSummary } from '../interpret/context.rules.js';
 import { type ChatLine, lastSpeaker, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
 import { TurnReader } from '../interpret/reader.service.js';
 import { type SlotCheck, SlotService } from '../slots/slot.service.js';
+import { BookedChange } from './booked/change.service.js';
+import { NextSession } from './booked/next-session.service.js';
 import { AvailabilityProbe } from '../slots/probe.service.js';
 import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { WaitlistTurns } from '../waitlist/turns.service.js';
@@ -22,7 +25,7 @@ import { ParticipantRequests } from './participants.service.js';
 import { questionAfter } from './question.rules.js';
 import { TurnReads } from './reads.service.js';
 import { caughtAnything } from '../interpret/catch-up.rules.js';
-import { isBigPiece, mergeDetails, requestFacts, slotSaid, wantedHours, wantedStart, withoutConfirmation, slotMinutes } from './request.rules.js';
+import { isBigPiece, mergeDetails, requestFacts, slotSaid, wantedHours, wantedStart, withoutConfirmation } from './request.rules.js';
 import { type CheckedSlot, SlotPick, type SlotCtx } from './slot-pick.service.js';
 import type { RequestData, TurnDecision, TurnResult } from './decision/decision.rules.js';
 import { decideTurn, pickFocus } from './turn.rules.js';
@@ -48,6 +51,7 @@ interface Ctx extends SlotCtx {
   waitHours?: { from: number; to: number };
   /** Pictures and files that came with this turn. */
   media: number;
+  mediaIds: string[];
   /** BC-084: the customer said yes to the time staff offered: taken without the bot's own approval step. */
   staffOffered?: boolean;
 }
@@ -74,6 +78,8 @@ export class TurnService {
     private readonly participants: ParticipantRequests,
     private readonly turnFiles: TurnFiles,
     private readonly probe: AvailabilityProbe,
+    private readonly nextSession: NextSession,
+    private readonly bookedChange: BookedChange,
   ) {}
 
   async handle(input: {
@@ -109,7 +115,7 @@ export class TurnService {
       this.prisma.staff.findMany({ where: { active: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, portfolioUrl: true } }),
       this.settings.get(),
       this.prisma.botTurn.findFirst({ where: { conversationId: input.conversationId }, orderBy: { createdAt: 'desc' }, select: { decision: true, interpretation: true } }),
-      this.prisma.faq.findMany({ orderBy: { createdAt: 'asc' }, select: { question: true, answer: true } }),
+      this.prisma.faq.findMany({ orderBy: { createdAt: 'asc' }, select: { question: true, answer: true, location: true } }),
     ]);
     // B-22: an artist who turned the open request down is not offered for it again.
     const declined = new Set(bookingRequestDetailsSchema.parse(openRequest?.details ?? {}).declinedArtists ?? []);
@@ -180,6 +186,7 @@ export class TurnService {
       wanted,
       replaces: openRequest?.replacesAppointmentId ?? null,
       foreign: languageOf(input.text) === 'other',
+      text: input.text.trim(),
       textArtist: artistInText(artists, input.text),
       openRequests: await this.reads.openRequests(conversation.customerId),
       staffSpokeLast,
@@ -195,6 +202,7 @@ export class TurnService {
       appointmentId: focus?.entity === 'appointment' ? focus.id : (appointments.find((a) => a.id === openRequest?.replacesAppointmentId)?.id ?? null),
       openRequestId: openRequest?.id ?? null,
       media: mediaIds.length,
+      mediaIds,
       artists,
       staffApproval: settings.staffApprovalBeforeHold,
       now,
@@ -250,8 +258,9 @@ export class TurnService {
     const asked = [reading?.faq, ...(reading?.otherFaqs ?? [])].filter((n): n is number => typeof n === 'number');
     const answers = [...new Set(asked)].map((n) => faqs[n - 1]?.answer).filter((a): a is string => Boolean(a));
     const faqAnswer = answers.length ? answers.join('\n\n') : null;
+    const pin = faqLocationSchema.nullable().parse(asked.map((n) => faqs[n - 1]?.location).find(Boolean) ?? null);
     const probe = await this.probe.after({ customerId: conversation.customerId, reading, decision, slotWork: Boolean(ctx.slot || ctx.slotNote || ctx.offered.length || later), artists, now });
-    return { turnId: result.turnId, decision, steps, slot: ctx.slot, question: result.next, faqAnswer, reading, slotNote: ctx.slotNote, ...(movedOn ? { movedOnTo: movedOn.participant } : {}),
+    return { turnId: result.turnId, decision, steps, slot: ctx.slot, question: result.next, faqAnswer, pin, reading, slotNote: ctx.slotNote, ...(movedOn ? { movedOnTo: movedOn.participant } : {}),
       ...(later && !(decision.do === 'appointment_event' && decision.slotText) ? { askedBefore: `הלקוח ביקש קודם: "${slotWordsLabel(later.said)}"` } : {}), probe, ...(caught && caughtAnything(caught) ? { caughtUp: caught } : {}) };
   }
 
@@ -314,7 +323,10 @@ export class TurnService {
         await this.participants.queue(tx, { customerId: ctx.customerId, conversationId: ctx.conversationId, participant: d.participant, data: d.data });
         return null;
       case 'start_next_session':
-        return this.startNextSession(tx, steps, d.projectId, ctx);
+        return this.nextSession.start(tx, steps, d.projectId, ctx);
+      case 'change_details':
+        await this.bookedChange.apply(tx, steps, { appointmentId: d.id, details: d.details, bigPiece: d.bigPiece, said: d.said, mediaIds: ctx.mediaIds });
+        return null;
       case 'resume_request':
         return this.resume(tx, steps, d.fromId, ctx);
       case 'join_waitlist':
@@ -375,34 +387,6 @@ export class TurnService {
     const request = await this.engine.startRequest(tx, steps, { customerId: ctx.customerId, conversationId: ctx.conversationId, details });
     // B-78: "any artist" comes back too.
     if (kind) await this.kindChosen(tx, steps, request.id, { kind, ...(from.staffId ? { artistId: from.staffId } : from.anyArtist ? { anyArtist: true } : {}) }, ctx);
-    return request.id;
-  }
-
-  /** R4: the artist, the quote and the length of the last session are known, so the request starts at the slot. */
-  private async startNextSession(tx: Tx, steps: EngineStep[], projectId: string, ctx: Ctx): Promise<string | null> {
-    const project = await tx.project.findUnique({
-      where: { id: projectId },
-      include: {
-        appointments: {
-          where: { kind: 'session', durationMinutes: { not: null }, status: { notIn: ['cancelled', 'no_show'] } },
-          orderBy: { startTime: 'desc' },
-          take: 1,
-          select: { durationMinutes: true },
-        },
-      },
-    });
-    if (!project?.primaryStaffId) return null;
-    const minutes = project.appointments[0]?.durationMinutes ?? null;
-    const request = await this.requests.startNextSession(tx, {
-      customerId: ctx.customerId,
-      conversationId: ctx.conversationId,
-      projectId,
-      staffId: project.primaryStaffId,
-      estimate: minutes
-        ? { priceMin: project.quoteMin ?? 0, priceMax: Math.max(project.quoteMax ?? 0, project.quoteMin ?? 0), durationMinutes: minutes, sessions: project.estimatedSessions ?? 1 }
-        : null,
-    });
-    steps.push({ entity: 'booking_requests', id: request.id, event: 'next_session', from: 'choosing_slot', to: 'choosing_slot', effects: ['ask_slot'] });
     return request.id;
   }
 

@@ -45,11 +45,11 @@ describe('Booking engine (e2e)', () => {
   });
 
   /** A request at confirming_slot, then the customer's yes; approval is off, so a hold is born. */
-  const approvedRequest = async (customer: { healthDeclarationSigned?: boolean; healthDeclarationDate?: Date } = {}) => {
+  const approvedRequest = async (customer: { healthDeclarationSigned?: boolean; healthDeclarationDate?: Date } = {}, deposit = 0) => {
     const c = await makeCustomer(t, customer);
     const start = new Date(Date.now() + 10 * 24 * 3_600_000);
     const request = await t.prisma.bookingRequest.create({
-      data: { customerId: c.id, kind: 'session', staffId: owner.staff.id, state: 'confirming_slot', proposedStart: start },
+      data: { customerId: c.id, kind: 'session', staffId: owner.staff.id, state: 'confirming_slot', proposedStart: start, estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 90, deposit, sessions: 1 } },
     });
     const { steps } = await engine.run((tx, s) => engine.bookingRequest(tx, s, request.id, 'slot_confirmed', facts(), 'customer'));
     const after = await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: request.id } });
@@ -57,12 +57,12 @@ describe('Booking engine (e2e)', () => {
   };
 
   it('an approved request holds the slot with the health form and the deposit it needs', async () => {
-    await t.app.get(SettingsService).update({ depositSession: 300 });
-    const { request, appointmentId, steps } = await approvedRequest();
+    const { request, appointmentId, steps } = await approvedRequest({}, 300);
     expect(request.state).toBe('approved');
     expect(request.version).toBe(1);
     const appointment = await t.prisma.appointment.findUniqueOrThrow({ where: { id: appointmentId } });
-    expect(appointment.status).toBe('pending');
+    // BC-174: the length and the deposit are the ones of this job's estimate.
+    expect(appointment).toMatchObject({ status: 'pending', durationMinutes: 90 });
     const form = await t.prisma.healthForm.findFirstOrThrow({ where: { appointmentId } });
     expect(form.state).toBe('sent');
     expect(form.token.length).toBeGreaterThan(20);
@@ -73,9 +73,15 @@ describe('Booking engine (e2e)', () => {
     expect(history).toEqual([expect.objectContaining({ from: 'confirming_slot', to: 'approved', event: 'slot_confirmed', outcome: 'APPLIED' })]);
   });
 
+  it('BC-174: a tattoo with no estimate is never held on a default', async () => {
+    const c = await makeCustomer(t);
+    const request = await t.prisma.bookingRequest.create({ data: { customerId: c.id, kind: 'session', staffId: owner.staff.id, state: 'confirming_slot', proposedStart: new Date(Date.now() + 10 * 24 * 3_600_000) } });
+    await expect(engine.run((tx, s) => engine.bookingRequest(tx, s, request.id, 'slot_confirmed', facts(), 'customer'))).rejects.toThrow();
+    expect(await t.prisma.appointment.count()).toBe(0);
+  });
+
   it('golden path: form signed, proof sent, staff verify, the appointment is confirmed', async () => {
-    await t.app.get(SettingsService).update({ depositSession: 300 });
-    const { appointmentId } = await approvedRequest();
+    const { appointmentId } = await approvedRequest({}, 300);
     const form = await t.prisma.healthForm.findFirstOrThrow({ where: { appointmentId } });
     await engine.run((tx, s) => engine.healthForm(tx, s, form.id, 'submitted', { flagged: false }, 'system'));
     const deposit = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId } });
@@ -95,8 +101,7 @@ describe('Booking engine (e2e)', () => {
   });
 
   it('A5: the hold timer does not expire a hold while staff review a proof', async () => {
-    await t.app.get(SettingsService).update({ depositSession: 300 });
-    const { appointmentId } = await approvedRequest({ healthDeclarationSigned: true, healthDeclarationDate: new Date() });
+    const { appointmentId } = await approvedRequest({ healthDeclarationSigned: true, healthDeclarationDate: new Date() }, 300);
     const deposit = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId } });
     await engine.run((tx, s) => engine.deposit(tx, s, deposit.id, 'proof_submitted', 'customer'));
     const { steps } = await engine.run((tx, s) => engine.appointment(tx, s, appointmentId, 'hold_timer_due', 'timer'));
@@ -104,8 +109,7 @@ describe('Booking engine (e2e)', () => {
   });
 
   it('an expired hold voids the unsigned form and the unpaid deposit', async () => {
-    await t.app.get(SettingsService).update({ depositSession: 300 });
-    const { appointmentId } = await approvedRequest();
+    const { appointmentId } = await approvedRequest({}, 300);
     await engine.run((tx, s) => engine.appointment(tx, s, appointmentId, 'hold_timer_due', 'timer'));
     const appointment = await t.prisma.appointment.findUniqueOrThrow({ where: { id: appointmentId } });
     expect(appointment).toMatchObject({ status: 'cancelled', cancelledBy: 'hold_expired' });
@@ -114,8 +118,7 @@ describe('Booking engine (e2e)', () => {
   });
 
   it('D7: the third rejected proof hands the conversation to staff', async () => {
-    await t.app.get(SettingsService).update({ depositSession: 300 });
-    const { appointmentId } = await approvedRequest({ healthDeclarationSigned: true, healthDeclarationDate: new Date() });
+    const { appointmentId } = await approvedRequest({ healthDeclarationSigned: true, healthDeclarationDate: new Date() }, 300);
     const { id } = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId } });
     const reject = () =>
       engine.run(async (tx, s) => {
@@ -172,8 +175,7 @@ describe('Booking engine (e2e)', () => {
     const H = 3_600_000;
 
     it('a new hold sets its reminders and expiry; the expiry fires after the hold hours', async () => {
-      await t.app.get(SettingsService).update({ depositSession: 300 });
-      const { appointmentId } = await approvedRequest();
+      const { appointmentId } = await approvedRequest({}, 300);
       expect(t.bookingTimers.of('hold_reminder_due')).toHaveLength(2);
       const [expiry] = t.bookingTimers.of('hold_timer_due');
       expect(expiry).toMatchObject({ entity: 'appointments', id: appointmentId, state: 'held', version: 0 });
@@ -191,8 +193,7 @@ describe('Booking engine (e2e)', () => {
     });
 
     it('A6: a hold timer that fires after the deposit was verified is stale', async () => {
-      await t.app.get(SettingsService).update({ depositSession: 300 });
-      const { appointmentId } = await approvedRequest({ healthDeclarationSigned: true, healthDeclarationDate: new Date() });
+      const { appointmentId } = await approvedRequest({ healthDeclarationSigned: true, healthDeclarationDate: new Date() }, 300);
       const [expiry] = t.bookingTimers.of('hold_timer_due');
       const { id } = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId } });
       await engine.run(async (tx, s) => {
@@ -204,8 +205,7 @@ describe('Booking engine (e2e)', () => {
     });
 
     it('D6: a rejected proof resumes the hold where it stopped', async () => {
-      await t.app.get(SettingsService).update({ depositSession: 300 });
-      const { appointmentId } = await approvedRequest({ healthDeclarationSigned: true, healthDeclarationDate: new Date() });
+      const { appointmentId } = await approvedRequest({ healthDeclarationSigned: true, healthDeclarationDate: new Date() }, 300);
       const { id } = await t.prisma.deposit.findUniqueOrThrow({ where: { appointmentId } });
       await engine.run((tx, s) => engine.deposit(tx, s, id, 'proof_submitted', 'customer'));
       expect(t.bookingTimers.of('review_timer_due')).toHaveLength(1);

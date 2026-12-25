@@ -29,6 +29,14 @@ export const botQuestionSchema = z.object({
   options: z.array(z.object({ label: z.string().min(1), value: z.string().min(1) })).max(9),
   /** For `choose_target`: what the customer asked to do to the one they pick. */
   purpose: z.enum(['cancel', 'reschedule']).optional(),
+  /** BC-175, for `choose_target`: the change to the tattoo that waits for which appointment it is about. */
+  change: z
+    .object({
+      details: z.object({ description: z.string(), placement: z.string(), size: z.union([z.number(), z.string()]) }).partial(),
+      bigPiece: z.boolean(),
+      said: z.string().nullable(),
+    })
+    .optional(),
   /** For a `choose_slot` list after a taken slot: the slot the customer asked for, for the waitlist (R35, R36). */
   wanted: z.iso.datetime().optional(),
   /** For a question about moving an appointment: the new time the customer already said, checked once they answer. */

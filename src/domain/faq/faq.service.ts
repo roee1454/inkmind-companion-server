@@ -1,13 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { domainError } from '../../platform/common/errors/domain-error.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
-import type { FaqDto, FaqInputDto } from './faq.dto.js';
+import { type Faq, Prisma } from '../../generated/prisma/client.js';
+import { type FaqDto, type FaqInputDto, faqLocationSchema } from './faq.dto.js';
 
-const toDto = (row: {
-  id: string;
-  question: string;
-  answer: string;
-}): FaqDto => ({ id: row.id, question: row.question, answer: row.answer });
+const toDto = (row: Faq): FaqDto => ({
+  id: row.id,
+  question: row.question,
+  answer: row.answer,
+  location: faqLocationSchema.nullable().parse(row.location),
+});
+const toRow = ({ location, ...text }: FaqInputDto) => ({
+  ...text,
+  ...(location === undefined ? {} : { location: location ?? Prisma.DbNull }),
+});
 const notFound = () => domainError('faq_not_found');
 
 /** The studio's frequently asked questions. The bot answers from these. */
@@ -23,13 +29,13 @@ export class FaqService {
   }
 
   async create(dto: FaqInputDto): Promise<FaqDto> {
-    return toDto(await this.prisma.faq.create({ data: dto }));
+    return toDto(await this.prisma.faq.create({ data: toRow(dto) }));
   }
 
   async update(id: string, dto: FaqInputDto): Promise<FaqDto> {
     const updated = await this.prisma.faq.updateManyAndReturn({
       where: { id },
-      data: dto,
+      data: toRow(dto),
     });
     if (updated.length === 0) throw notFound();
     return toDto(updated[0]!);

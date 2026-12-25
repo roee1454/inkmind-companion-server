@@ -21,6 +21,9 @@ export const botTextsSchema = z.object({
   holdReminder: z.string().min(1),
   holdExpired: z.string().min(1),
   appointmentReminder: z.string().min(1),
+  /** BC-177: sent after `bookingConfirmed`, how to get there with every appointment and how to prepare for a tattoo; empty sends none. */
+  arrivalInfo: z.string(),
+  tattooPreparation: z.string(),
   /** The studio cancelled the appointment (A20): an apology, before the nearest free slots. */
   studioCancelled: z.string().min(1),
   /** Sent with every handoff and when the customer writes before staff reacted (BC-088). */

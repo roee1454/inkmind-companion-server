@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { BookingRequest, Prisma } from '../../generated/prisma/client.js';
+import { type Appointment, type BookingRequest, Prisma } from '../../generated/prisma/client.js';
 import type { AppointmentKind, BookingRequestState } from '../../generated/prisma/enums.js';
 import type { MachineActor } from '../../platform/machines/machine.rules.js';
 import { nextVersion, runMachine } from '../../platform/machines/run-machine.js';
 import { PrismaService, type Tx } from '../../platform/prisma/prisma.service.js';
-import { type BookingEstimate, bookingEstimateSchema, type BookingRequestDetails, bookingRequestDetailsSchema } from './booking-requests.rules.js';
+import { type BookingEstimate, bookingEstimateSchema, type BookingRequestDetails, bookingRequestDetailsSchema, termsOf } from './booking-requests.rules.js';
 import {
   bookingRequestMachine,
   type BookingRequestMachineEvent,
@@ -16,6 +16,9 @@ const OPEN = { notIn: [...bookingRequestMachine.final] };
 const WAITS_FOR_STAFF = new Set<string>(['awaiting_estimate', 'awaiting_staff']);
 /** States in which a quiet hold keeps its time: before a slot is proposed (BC-085). */
 export const QUIET_HOLD_STATES = ['choosing_kind', 'choosing_artist', 'collecting_details', 'awaiting_estimate', 'choosing_slot'] as const;
+
+/** An appointment a request books again, at another time: its people, its project and its own terms. */
+type BookedAgain = Pick<Appointment, 'id' | 'customerId' | 'participant' | 'staffId' | 'kind' | 'projectId' | 'priceMin' | 'priceMax' | 'durationMinutes'>;
 
 /** The only writer of `booking_requests`. The machine runner moves `state`; this service owns the row. */
 @Injectable()
@@ -52,12 +55,13 @@ export class BookingRequestsService {
    */
   async startReplacement(
     tx: Tx,
-    appointment: { id: string; customerId: string; participant: string | null; staffId: string | null; kind: AppointmentKind; projectId: string | null },
+    appointment: BookedAgain,
     conversationId: string | null,
     /** A slot already settled (a waitlist offer taken, W4): the request starts at confirming it. */
     at?: Date,
   ) {
     const original = await tx.bookingRequest.findUnique({ where: { appointmentId: appointment.id } });
+    const estimate = await this.termsNow(tx, appointment, original);
     return tx.bookingRequest.create({
       data: {
         customerId: appointment.customerId,
@@ -68,7 +72,7 @@ export class BookingRequestsService {
         kind: appointment.kind,
         staffId: appointment.staffId,
         details: original?.details ?? undefined,
-        estimate: original?.estimate ?? undefined,
+        estimate,
         replacesAppointmentId: appointment.id,
         projectId: appointment.projectId,
       },
@@ -82,7 +86,7 @@ export class BookingRequestsService {
    */
   async startAfterStudioCancel(
     tx: Tx,
-    appointment: { id: string; customerId: string; participant: string | null; staffId: string | null; kind: AppointmentKind; projectId: string },
+    appointment: BookedAgain,
     conversationId: string,
   ): Promise<BookingRequest | null> {
     const open = await tx.bookingRequest.findFirst({ where: { customerId: appointment.customerId, participant: appointment.participant, state: OPEN } });
@@ -97,8 +101,41 @@ export class BookingRequestsService {
         kind: appointment.kind,
         staffId: appointment.staffId,
         details: original?.details ?? undefined,
-        estimate: original?.estimate ?? undefined,
+        estimate: await this.termsNow(tx, appointment, original),
         projectId: appointment.projectId,
+      },
+    });
+  }
+
+  /** The appointment's length, price and deposit as they are now: staff may have changed them since the estimate. */
+  private async termsNow(tx: Tx, appointment: BookedAgain, original: Pick<BookingRequest, 'estimate'> | null): Promise<BookingEstimate> {
+    const deposit = await tx.deposit.findUnique({ where: { appointmentId: appointment.id }, select: { amount: true } });
+    const sessions = original?.estimate ? bookingEstimateSchema.parse(original.estimate).sessions : 1;
+    return termsOf({ ...appointment, deposit }, sessions);
+  }
+
+  /** Staff changed an appointment the customer is moving: the new time is looked for by its terms as they are now. */
+  async followTerms(tx: Tx, appointment: BookedAgain): Promise<void> {
+    for (const open of await tx.bookingRequest.findMany({ where: { replacesAppointmentId: appointment.id, state: OPEN } }))
+      await tx.bookingRequest.update({ where: { id: open.id }, data: { estimate: await this.termsNow(tx, appointment, open) } });
+  }
+
+  /**
+   * A tattoo that would go straight to a slot, with no length and deposit of its own known (BC-174): the artist is asked
+   * for them first. `kept` is a time the customer already said yes to, kept quietly for them meanwhile (BC-085).
+   */
+  startAwaitingEstimate(
+    tx: Tx,
+    input: { customerId: string; conversationId: string; staffId: string | null; projectId?: string; details: BookingRequestDetails; kept?: { start: Date; staffId: string; until: Date } },
+  ) {
+    const { kept, details, ...rest } = input;
+    return tx.bookingRequest.create({
+      data: {
+        ...rest,
+        state: 'awaiting_estimate',
+        kind: 'session',
+        details: bookingRequestDetailsSchema.parse(details),
+        ...(kept ? { quietHoldStart: kept.start, quietHoldStaffId: kept.staffId, quietHoldUntil: kept.until } : {}),
       },
     });
   }
@@ -130,12 +167,10 @@ export class BookingRequestsService {
   /** R4: the next session of an open project, with its artist and what the last session took; it starts at choosing the slot. */
   startNextSession(
     tx: Tx,
-    input: { customerId: string; conversationId: string; projectId: string; staffId: string; estimate: BookingEstimate | null },
+    input: { customerId: string; conversationId: string; projectId: string; staffId: string; estimate: BookingEstimate },
   ) {
     const { estimate, ...rest } = input;
-    return tx.bookingRequest.create({
-      data: { ...rest, state: 'choosing_slot', kind: 'session', ...(estimate ? { estimate: bookingEstimateSchema.parse(estimate) } : {}) },
-    });
+    return tx.bookingRequest.create({ data: { ...rest, state: 'choosing_slot', kind: 'session', estimate: bookingEstimateSchema.parse(estimate) } });
   }
 
   /** R50: a new request with an abandoned one's choices (kind, artist, details, estimate, project); the slot is chosen again. */
@@ -187,6 +222,11 @@ export class BookingRequestsService {
         quietHoldUntil: hold?.until ?? null,
       },
     });
+  }
+
+  /** The details as they stand after a change to the tattoo, merged by the caller. */
+  async keepDetails(tx: Tx, id: string, details: BookingRequestDetails): Promise<void> {
+    await tx.bookingRequest.update({ where: { id }, data: { details: bookingRequestDetailsSchema.parse(details) } });
   }
 
   /** The new time said with "move my appointment", on the request that moves it: checked once it asks for a slot. */
@@ -245,7 +285,8 @@ export class BookingRequestsService {
             // The soft hold lives exactly as long as awaiting_staff: the machine sets it on entry and releases it on every exit.
             data: {
               ...data,
-              ...(effects.includes('switch_to_consultation') ? { kind: 'consultation' } : {}),
+              // The tattoo's terms are not the consultation's.
+              ...(effects.includes('switch_to_consultation') ? { kind: 'consultation', estimate: Prisma.DbNull } : {}),
               state: to,
               softHold: to === 'awaiting_staff',
               // BC-085: a quiet hold ends when a slot is proposed or the request closes.

@@ -55,8 +55,6 @@ const toDto = (row: Settings): CustomerBotSettings => ({
   parkedQuestionReminderHours: row.parkedQuestionReminderHours,
   parkedQuestionEscalateHours: row.parkedQuestionEscalateHours,
   depositConsultation: row.depositConsultation,
-  depositSession: row.depositSession,
-  depositTouchUp: row.depositTouchUp,
   botContext: row.botContext,
   botTexts: botTextsSchema.parse(row.botTexts),
 });

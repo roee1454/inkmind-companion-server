@@ -90,6 +90,22 @@ export interface SendMediaParams {
   voice?: boolean;
 }
 
+/** A location pin, opened in the customer's maps app. */
+export interface SendLocationParams {
+  to: string;
+  latitude: number;
+  longitude: number;
+  name: string;
+  address: string;
+}
+
+/** Cards to swipe through, each a picture and a link button (2 to 10 of them). */
+export interface SendCarouselParams {
+  to: string;
+  bodyText: string;
+  cards: { picture: string; text: string; button: string; url: string }[];
+}
+
 export type TemplateParameter =
   | { type: 'text'; text: string }
   | {
@@ -239,6 +255,31 @@ export function createWhatsAppClient(
         ...(params.replyToWamid
           ? { context: { message_id: params.replyToWamid } }
           : {}),
+      });
+    },
+
+    async sendLocation({ to, ...location }: SendLocationParams): Promise<SendResult> {
+      return postMessage({ recipient_type: 'individual', ...recipientOf(to), type: 'location', location });
+    },
+
+    async sendCarousel(params: SendCarouselParams): Promise<SendResult> {
+      return postMessage({
+        recipient_type: 'individual',
+        ...recipientOf(params.to),
+        type: 'interactive',
+        interactive: {
+          type: 'carousel',
+          body: { text: params.bodyText },
+          action: {
+            cards: params.cards.map((c, i) => ({
+              card_index: i,
+              type: 'cta_url',
+              header: { type: 'image', image: { link: c.picture } },
+              body: { text: c.text },
+              action: { name: 'cta_url', parameters: { display_text: c.button, url: c.url } },
+            })),
+          },
+        },
       });
     },
 

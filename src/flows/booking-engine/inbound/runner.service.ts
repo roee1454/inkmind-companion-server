@@ -13,6 +13,7 @@ import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { BookingEngineService } from '../booking-engine.service.js';
 import { GUARD_FALLBACK } from '../reply/guard.rules.js';
 import { ResponderService } from '../reply/responder.service.js';
+import { RichSender } from '../reply/rich/rich-sender.service.js';
 import { TurnSupersededError } from '../booking-engine.rules.js';
 import { TurnService } from '../turn/turn.service.js';
 import { toldLanguage } from '../turn/words.rules.js';
@@ -66,6 +67,7 @@ export class EngineTurnRunner {
     private readonly simulationRuns: SimulationRuns,
     private readonly blacklist: CustomerBlacklist,
     private readonly intake: CustomerIntakeService,
+    private readonly rich: RichSender,
   ) {}
 
   /** `pickUp`: given back by staff; with nothing unanswered the open question is asked again (B-30). */
@@ -170,7 +172,7 @@ export class EngineTurnRunner {
     }
     // BC-103: where the customer says they found the studio is kept for the analytics; a failure never costs the reply.
     if (turn.reading?.source) await this.intake.learnSource(conversation.customerId, turn.reading.source).catch((e: unknown) => this.logger.warn(`source not saved: ${String(e)}`));
-    const worded = await this.simulationRuns.pay(phone, () => this.responder.compose(turn, conversation.customer.name || null, { firstReply: lastBot === null, previous: lastBot, conversationId, history, language }));
+    const worded = await this.simulationRuns.pay(phone, () => this.responder.compose(turn, conversation.customer.name || null, { firstReply: lastBot === null, previous: lastBot, conversationId, history, language, textOnly: delivery === 'draft' }));
     if (worded.over) return over();
     const composed = worded.value;
     // Second gate: what the turn decided is saved and stays, the reply that ignores the new message is not sent (nor kept as a draft).
@@ -233,6 +235,7 @@ export class EngineTurnRunner {
       return { ran: true, delivery };
     }
     for (const message of reply.messages) await this.send(conversationId, conversation.customer.phone, message);
+    await this.rich.send(conversationId, reply.rich);
     await this.prisma.$transaction((tx) => this.log.end(tx, turn.turnId, { outcome: handedOff ? 'handed_off' : 'sent', replyText: reply.text }));
     return { ran: true, delivery: 'send' };
   }
@@ -289,12 +292,13 @@ export class EngineTurnRunner {
     const question = readBotQuestion(conversation.botQuestion);
     if (!question) return { ran: false, reason: 'nothing_to_read' };
     const turn = { decision: { do: 'external' as const }, steps: [], slot: null, question, faqAnswer: null, reading: null };
-    const worded = await this.simulationRuns.pay(conversation.customer.phone, () => this.responder.compose(turn, conversation.customer.name || null, { conversationId, pickUp: true, language }));
+    const worded = await this.simulationRuns.pay(conversation.customer.phone, () => this.responder.compose(turn, conversation.customer.name || null, { conversationId, pickUp: true, language, textOnly: delivery === 'draft' }));
     if (worded.over) return { ran: false, reason: 'simulation_over' };
     const reply = worded.value;
     if (!reply.text || reply.needsStaff) return { ran: false, reason: 'nothing_to_read' };
     if (delivery === 'draft' && reply.phrased) return { ran: false, reason: 'nothing_to_read' };
     for (const message of reply.messages) await this.send(conversationId, conversation.customer.phone, message);
+    await this.rich.send(conversationId, reply.rich);
     return { ran: true, delivery: 'send' };
   }
 
