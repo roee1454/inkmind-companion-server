@@ -57,9 +57,12 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-084 | After staff wrote to the customer, the bot reads what was settled meanwhile: a second model reading of that stretch (facts with quotes, kept only when the quotes are there), a yes answers staff and not the bot's stale question, a time staff offered and the customer accepted is taken without "just checking", a staff decision's message is worded knowing the conversation, staff get a notice of what the bot took | booking engine: `interpret/catch-up.*`, `interpret/reader.service.ts`, `prompts/catch-up.md`, `prompts/interpreter.md`, runner, turn, teller; one more model call after staff wrote | approved |
 | BC-086 | Studio setup steps in three stages: `GET /onboarding/setup` computes 12 steps (done, skipped, stage) on the server; skip and hide routes replace the checklist routes; stage 1 cannot be skipped and the card hides only once the bot is ready | `openapi.json` (routes, schemas), onboarding flow, two error codes | approved |
 | BC-090 | An AI app can be connected as staff: a token carries an access (`read` or `staff`) the member picks on the connect page, and with `staff` the MCP endpoint has a tool for what a staff member does in the app (price, consultation, approve a time, write to customers, book, projects); the connect page takes the ink look of the app | `access_tokens.access`, `oauth_codes.access` (default `read`), `POST /access-tokens`, `POST /oauth/authorize/approve`, `openapi.json`, MCP tools | approved |
+| BC-173 | The studio address setting is removed (reverts BC-164): the bot answers the address from the FAQ | `GET`/`PATCH /settings/studio`, `settings`, booking engine | approved |
+| BC-172 | Every installation starts with the studio's address among the FAQ | `faq` (one entry, migration) | approved |
+| BC-171 | Every installation starts with the studio's aftercare sheet as 12 FAQ entries; the four invented drafts are removed | `faq` (migration), interpreter prompt | approved |
 | BC-170 | The bot writes like a person: a new short guide and dry goals, the phraser at medium effort, one to three short messages, the choices inside the sentence | booking engine (phrasing, responder, runner, teller), effort of the phraser | approved |
 | BC-165 | A push to an iPhone plays the system sound | outbound push (FCM, iOS only) | approved |
-| BC-164 | The studio address is a setting, said with "התור נקבע" and to a customer who asks | `GET`/`PATCH /settings/studio`, `settings`, booking engine | approved |
+| BC-164 | The studio address is a setting, said with "התור נקבע" and to a customer who asks | `GET`/`PATCH /settings/studio`, `settings`, booking engine | removed by BC-173 |
 | BC-163 | A refused waitlist offer is answered: off the list, welcome to ask again | booking engine | approved |
 | BC-162 | "ב-13" is an hour when the day is already known, never the 13th of the month | interpreter prompt, `check_dates` | approved |
 | BC-161 | The hours said with the days are kept in the times offered, on each of the days named | booking engine | approved |
@@ -1647,6 +1650,7 @@ A no to an offered slot removed the entry and passed the slot on, but the turn h
 **Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
 
 ## BC-164: The studio address, said with "התור נקבע"
+**Removed by BC-173 (2026-12-25).**
 docs/bot-spec/02 asks for the address in the confirmed text; no setting held it, so only a studio that typed it into the text said it.
 - `Settings.address` (nullable, migration `20261223203000_studio_address`), read and written with the studio settings: `GET /v1/settings/studio` returns `address`, `PATCH` takes it (up to 200 characters; null or an empty text clears it).
 - "התור נקבע" fills `{address}` where the studio's text has it, else adds a last line "📍 <address>". With no address written nothing changes. The address is also a fact for a free answer ("where are you?").
@@ -1721,6 +1725,13 @@ The owner (2026-12-25) wants the studio's printed aftercare sheet in the bot by 
 ## BC-172: Every installation starts with the studio's address
 The owner (2026-12-25) asked for the address question among the default FAQ entries too.
 - Migration `20261225133500_faq_address_default` adds "מה הכתובת של הסטודיו?" with the studio's own answer. Where the question is already there nothing changes.
-- `Settings.address` (BC-164), the line under "התור נקבע", is a setting of its own and is not filled by this.
 - Tests: `test/faq.e2e-spec.ts`.
+**Status:** approved: asked for by the owner (2026-12-25).
+
+## BC-173: The studio address is not a setting
+BC-164 added `Settings.address` during the fixes of a live bot round, approved by the coordinator and not by the owner. The app's page for it ("פרטי הסטודיו") was reachable from no menu, so nobody could fill it in. The owner (2026-12-25) asked to delete it.
+- The column, the `address` field of `GET` and `PATCH /v1/settings/studio`, and the "📍" line under "התור נקבע" are gone (migration `20261225140000_drop_studio_address`). The confirmed text is what the studio wrote, as before BC-164.
+- A customer who asks where to come is answered from the FAQ (BC-172).
+- `openapi.json` changes. **Deploy the app first:** an app built between BC-164 and this change requires the field in the answer.
+- The app deletes the whole page. The studio's name, time zone, currency and logo stay in the server: messages, mail and dates use them.
 **Status:** approved: asked for by the owner (2026-12-25).

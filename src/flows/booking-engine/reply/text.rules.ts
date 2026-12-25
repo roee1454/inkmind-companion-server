@@ -112,20 +112,11 @@ export function reviewText(r: { studioName: string; googleReviewLink: string | n
 }
 
 /** The placeholders of the studio texts about an appointment. */
-export function appointmentVars(a: { kind: keyof typeof KIND_LABEL; start: Date; artistName: string | null; deposit: number | null; address?: string | null }): Record<string, string> {
+export function appointmentVars(a: { kind: keyof typeof KIND_LABEL; start: Date; artistName: string | null; deposit: number | null }): Record<string, string> {
   return {
     ...slotVars(a.start),
     kind: KIND_LABEL[a.kind],
     artist: a.artistName ?? '',
     ...(a.deposit === null ? {} : { deposit: `${a.deposit} ₪` }),
-    ...(a.address?.trim() ? { address: a.address.trim() } : {}),
   };
-}
-
-/**
- * BC-164: "התור נקבע" says where to come. The studio's address goes where its text has `{address}`, else on a
- * line of its own at the end; a studio with no address written says nothing.
- */
-export function withAddress(template: string, address: string | null | undefined): string {
-  return !address?.trim() || template.includes('{address}') ? template : `${template}\n📍 {address}`;
 }
