@@ -1716,4 +1716,11 @@ The owner (2026-12-25) wants the studio's printed aftercare sheet in the bot by 
 - The interpreter reads everyday care of a new tattoo as `faq` or `question`, and signs that something is wrong as `medical`, which goes to staff as before.
 - The `faq` setup step counts any entry, so it is done from the first day, as it was with the drafts.
 - Tests: `test/faq.e2e-spec.ts`.
-**Status:** asked for by the owner (2026-12-25); he decides on the texts at the merge.
+**Status:** approved by the owner (2026-12-25), with the sentence about a doctor, on a decision card.
+
+## BC-172: Every installation starts with the studio's address
+The owner (2026-12-25) asked for the address question among the default FAQ entries too.
+- Migration `20261225133500_faq_address_default` adds "מה הכתובת של הסטודיו?" with the studio's own answer. Where the question is already there nothing changes.
+- `Settings.address` (BC-164), the line under "התור נקבע", is a setting of its own and is not filled by this.
+- Tests: `test/faq.e2e-spec.ts`.
+**Status:** approved: asked for by the owner (2026-12-25).
