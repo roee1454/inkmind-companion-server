@@ -43,7 +43,7 @@ describe('Booking engine cards (e2e)', () => {
       estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, sessions: 1 },
     });
     // B-72: the estimate itself is a fixed text; only the question after it is phrased.
-    expect(t.whatsapp.sentText.map((m) => m.body)).toEqual([`${owner.staff.name} העריך: 800-1200 ₪ (טווח, לא מחיר סופי), וסשן של כ־3 שעות.\n\nמתי נוח לך?`]);
+    expect(t.whatsapp.sentText.map((m) => m.body)).toEqual([`${owner.staff.name} העריך: 800-1200 ₪ (טווח, לא מחיר סופי), וסשן של כ־3 שעות.`, 'מתי נוח לך?']);
     await decide('estimate', r.id, { action: 'decline' }, 409);
   });
 
@@ -134,7 +134,8 @@ describe('Booking engine cards (e2e)', () => {
       status: 'bot_active',
       isStaffCalled: false,
     });
-    expect(t.whatsapp.sentText).toHaveLength(1);
+    // The estimate as written, and the bot's own words after it.
+    expect(t.whatsapp.sentText).toHaveLength(2);
   });
 
   it('BC-066: a paused conversation stays paused after a decision', async () => {

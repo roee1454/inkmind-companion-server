@@ -122,7 +122,7 @@ export class CustomerTeller {
     const windowClosed = conversation.whatsappWindowExpiresAt !== null && conversation.whatsappWindowExpiresAt < new Date();
     if (by === 'timer' && windowClosed) return this.viaTemplate(conversation, reply.template ?? null, reply.text);
     try {
-      await this.messenger.sendText(conversation, reply.text, { senderType: 'ai_bot' });
+      for (const message of reply.messages) await this.messenger.sendText(conversation, message, { senderType: 'ai_bot' });
       return true;
     } catch (error) {
       if (by === 'staff') throw error;

@@ -65,15 +65,20 @@ export function renderOptions(q: BotQuestion | null): string | null {
 
 const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
 
-/** "בין 10:00 ל־12:00 או ב־16:00": three or more starts half an hour apart are said as a stretch. */
-export function timesSentence(times: readonly string[]): string {
+/** The times in order, starts half an hour apart together. */
+export function timeRuns(times: readonly string[]): string[][] {
   const runs: string[][] = [];
   for (const t of [...times].sort()) {
     const run = runs.at(-1);
     if (run && toMinutes(t) - toMinutes(run.at(-1)!) === 30) run.push(t);
     else runs.push([t]);
   }
-  const parts = runs.flatMap((r) => (r.length >= 3 ? [`בין ${r[0]} ל־${r.at(-1)}`] : r.map((t) => `ב־${t}`)));
+  return runs;
+}
+
+/** "בין 10:00 ל־12:00 או ב־16:00": three or more starts half an hour apart are said as a stretch. */
+export function timesSentence(times: readonly string[]): string {
+  const parts = timeRuns(times).flatMap((r) => (r.length >= 3 ? [`בין ${r[0]} ל־${r.at(-1)}`] : r.map((t) => `ב־${t}`)));
   return orList(parts);
 }
 

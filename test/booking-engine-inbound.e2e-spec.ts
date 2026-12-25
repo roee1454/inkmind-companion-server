@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { BotTurnScheduler } from '../src/domain/conversations/turns/registry.service.js';
 import { SettingsService } from '../src/domain/settings/settings.service.js';
+import { EngineTurnTrigger } from '../src/flows/booking-engine/inbound/engine-trigger.service.js';
 import { NOT_UNDERSTOOD } from '../src/flows/booking-engine/interpret/interpretation.rules.js';
 import { openAllWeek } from './helpers/dates.js';
 import { bearer, bootstrapOwner, createTestApp, resetDatabase, type SessionBody, type TestApp } from './helpers/test-app.js';
@@ -48,11 +49,12 @@ describe('Booking engine inbound (e2e)', () => {
     await t.http().post('/v1/webhooks/whatsapp').set('Content-Type', 'application/json').set('X-Hub-Signature-256', signature).send(raw).expect(200);
     return t.prisma.conversation.findFirstOrThrow();
   };
-  /** Fires the debounced turn now and waits for it (the engine runs it in the background). */
+  /** Runs the waiting turn now, to its very end: a turn still writing would collide with the next test's TRUNCATE. */
   const flush = async (conversationId: string) => {
-    t.app.get(BotTurnScheduler).cancelAndRunNow(conversationId, () => {});
-    for (let i = 0; i < 50 && !(await t.prisma.botTurn.count({ where: { conversationId, OR: [{ outcome: { not: null } }, { replyText: { not: null } }] } })); i++)
-      await new Promise((r) => setTimeout(r, 20));
+    const scheduler = t.app.get(BotTurnScheduler);
+    expect(scheduler.has(conversationId)).toBe(true);
+    scheduler.cancel(conversationId);
+    await t.app.get(EngineTurnTrigger).runNow(conversationId);
   };
   const read = (r: object) => t.models.interpretations.push({ ...NOT_UNDERSTOOD, confidence: 'high', ...r });
 
@@ -114,8 +116,7 @@ describe('Booking engine inbound (e2e)', () => {
   it('does not answer a conversation staff control', async () => {
     const first = await post('היי');
     await t.prisma.conversation.update({ where: { id: first.id }, data: { control: 'staff' } });
-    t.app.get(BotTurnScheduler).cancelAndRunNow(first.id, () => {});
-    await new Promise((r) => setTimeout(r, 100));
+    await flush(first.id);
     expect(await t.prisma.botTurn.count()).toBe(0);
     expect(t.whatsapp.sentText).toEqual([]);
   });

@@ -129,7 +129,7 @@ function allowed(t: Token, v: Values): boolean {
   }
 }
 
-export type GuardVerdict = { ok: true } | { ok: false; reason: 'number' | 'money' | 'cancelled'; found: string };
+export type GuardVerdict = { ok: true } | { ok: false; reason: 'number' | 'money' | 'cancelled' | 'slot'; found: string };
 
 /**
  * `facts` are what the studio gave (the goals' facts, the fixed texts, FAQ answers, the bot's earlier messages);
@@ -149,6 +149,9 @@ const CANCELLED_CLAIMS = [
   // "הייעוץ" and "הקעקוע" only as the thing cancelled itself: "ביטלתי את הבקשה לייעוץ" closes a request.
   /(?<!\p{L})ביטלתי(?: ל\p{L}+)? את ה(?:ייעוץ|קעקוע)(?!\p{L})/u,
   /(?<!\p{L})ה(?:ייעוץ|קעקוע)(?!\p{L})[^.!?\n]{0,40}(?<!\p{L})(?:בוטל(?:ה|ו)?|מבוטל(?:ת|ים)?)(?!\p{L})/u,
+  // The short way of saying it, with nothing named: "סבבה, ביטלתי".
+  /(?<!\p{L})ביטלתי(?: ל\p{L}+)?(?=\s*(?:[,.!?\n]|$))/u,
+  /(?:^|\n)(?:(?:סבבה|סגור|טוב|בסדר|אוקיי),? )?בוטל(?=\s*(?:[,.!?\n]|$))/u,
 ];
 
 /** Words that tell the customer an appointment was cancelled, or null. "לא ביטלתי" and "אם התור יבוטל" are not such a claim. */
@@ -167,16 +170,25 @@ export const GUARD_FALLBACK = 'רגע, אני מעביר את זה למישהו 
 const STUDIO_EMOJI = new Set(['✨', '🖤', '📍']);
 const PICTOGRAPH = /\p{Extended_Pictographic}\uFE0F?(?:\p{Emoji_Modifier})?/gu;
 
+/** Takes out every emoji `keep` refuses. One that stood between two sentences leaves a comma, so they don't run together. */
+function dropEmoji(text: string, keep: (emoji: string, at: number) => boolean): string {
+  return text
+    .replace(PICTOGRAPH, (e, at: number) => (keep(e.replace('\uFE0F', ''), at) ? e : '\uE001'))
+    .replace(/(?<=[\p{L}\d]) ?(?:\uE001 ?)+(?=\p{L})/gu, ', ')
+    .replace(/\uE001/gu, '');
+}
+
 /** The model's text with any other emoji taken out. */
 export function keepStudioEmoji(text: string): string {
-  return text
-    .replace(PICTOGRAPH, (e) => (STUDIO_EMOJI.has(e.replace('\uFE0F', '')) ? e : ''))
+  return dropEmoji(text, (e) => STUDIO_EMOJI.has(e))
     .replace(/ {2,}/g, ' ')
     .replace(/ +$/gm, '')
     .trim();
 }
 
 const W = (word: string) => new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, 'gu');
+
+const ofMyself = (word: string) => new RegExp(`(?<!\\p{L})(אני (?:גם |רק |כבר )?)${word}(?!\\p{L})`, 'gu');
 
 /**
  * Words a small model makes up or gets wrong, and slips out of the bot's one voice (Roee, 2026-12-14: one man,
@@ -195,9 +207,10 @@ const WORD_FIXES: readonly [RegExp, string][] = [
   [W('נעדכן'), 'אעדכן'],
   [W('נבדוק'), 'אבדוק'],
   [W('נשמח'), 'אשמח'],
-  [W('בודקת'), 'בודק'],
-  [W('מוודאת'), 'מוודא'],
-  [W('שמחה'), 'שמח'],
+  // Only what the bot says about itself: "כשאת בודקת" is the customer.
+  [ofMyself('בודקת'), '$1בודק'],
+  [ofMyself('מוודאת'), '$1מוודא'],
+  [ofMyself('שמחה'), '$1שמח'],
   // "מאשר/ת": the form that tells the customer a bot wrote it; the plain word reads as a person's.
   [/(\p{Script=Hebrew}+)\/(?:ת|י|ה|ית|מת|תי)(?!\p{L})/gu, '$1'],
 ];
@@ -224,22 +237,41 @@ export function hebrewOnly(text: string): string {
 }
 
 /**
- * The model's text in the studio's look: its words fixed, no emoji but one after the greeting of the first
- * reply, and light punctuation (one "!" at most, no "...", dashes or semicolons).
+ * One message of the model in the studio's look: its words fixed and light punctuation (one "!" at most, no "...",
+ * dashes or semicolons, and no full stop at the end, as people write on WhatsApp).
  */
-export function tidyPhrasing(text: string, firstReply: boolean): string {
+export function tidyPhrasing(text: string): string {
   let out = keepStudioEmoji(hebrewOnly(text));
-  let kept = 0;
-  out = out.replace(PICTOGRAPH, (e) => (firstReply && kept++ === 0 ? e : ''));
   for (const [from, to] of WORD_FIXES) out = out.replace(from, to);
   let bangs = 0;
   out = out
     .replace(/!+/gu, () => (bangs++ === 0 ? '!' : '.'))
     .replace(/\?{2,}/gu, '?')
     .replace(/\s*(?:\.{2,}|…)\s*(?=[^\s.…])/gu, ', ')
-    .replace(/\s*(?:\.{2,}|…)\s*$/u, '.')
+    .replace(/\s*(?:\.{2,}|…)\s*$/u, '')
     .replace(/\s+[—–]\s+/gu, ', ')
     .replace(/;/gu, ',')
-    .replace(/,\s*(\p{Extended_Pictographic})/gu, ' $1');
+    .replace(/,\s*(\p{Extended_Pictographic})/gu, ' $1')
+    .replace(/(?<![.\d])\.(?=\s*(?:\p{Extended_Pictographic}\uFE0F?\s*)?$)/u, '');
   return out.replace(/ {2,}/g, ' ').replace(/ +$/gm, '').trim();
+}
+
+/**
+ * The reply's messages, tidied, the empty ones dropped and those past `most` joined into the last one. Emoji are for the whole reply: ✨ once, when it opens the
+ * conversation, and otherwise at most a 🖤 that closes it.
+ */
+export function tidyMessages(messages: readonly string[], firstReply: boolean, most: number): string[] {
+  const tidy = messages.map(tidyPhrasing).filter(Boolean);
+  const kept = tidy.length > most ? [...tidy.slice(0, most - 1), tidy.slice(most - 1).join('\n')] : tidy;
+  let greeted = !firstReply;
+  return kept
+    .map((m, i) =>
+      dropEmoji(m, (e, at) => {
+        if (e === '✨' && !greeted) return (greeted = true);
+        return e === '🖤' && i === kept.length - 1 && at >= m.trimEnd().length - '🖤'.length;
+      })
+        .replace(/ {2,}/g, ' ')
+        .trim(),
+    )
+    .filter(Boolean);
 }

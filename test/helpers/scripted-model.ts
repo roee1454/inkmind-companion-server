@@ -5,9 +5,11 @@ import { payerMiddleware } from '../../src/integrations/anthropic/model-payer.cl
 /** The model as production wraps it where the simulation is on: whoever pays is asked before each call (BC-091). */
 const paid = (model: MockLanguageModelV4): LanguageModel => wrapLanguageModel({ model, middleware: payerMiddleware('claude-haiku-5-5') });
 
-/** The phraser answers JSON ({message, parked}); a test that scripts plain text means the message. */
+/** The phraser answers JSON ({messages, parked}); a test that scripts plain text means one message, and may script `message` for one. */
 function asPhraserJson(text: string): string {
-  return text.trim().startsWith('{') ? text : JSON.stringify({ message: text, parked: null });
+  if (!text.trim().startsWith('{')) return JSON.stringify({ messages: [text], parked: null });
+  const { message, ...out } = JSON.parse(text) as { message?: string };
+  return JSON.stringify(message === undefined ? out : { messages: [message], ...out });
 }
 
 /**
