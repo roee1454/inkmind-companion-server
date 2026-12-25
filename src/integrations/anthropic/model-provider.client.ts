@@ -2,7 +2,7 @@ import { createAnthropic } from '@ai-sdk/anthropic';
 import { wrapLanguageModel, type LanguageModel, type LanguageModelMiddleware } from 'ai';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { INTERPRETER_AI_MODEL, PHRASER_AI_MODEL, TRANSLATOR_AI_MODEL } from './defaults.js';
+import { INTERPRETER_AI_MODEL, PHRASER_AI_MODEL } from './defaults.js';
 import type { Env } from '../../platform/config/env.schema.js';
 import { payerMiddleware } from './model-payer.client.js';
 import { SpendCap } from './spend-cap.client.js';
@@ -37,7 +37,7 @@ export class ModelProvider {
 
   /** The model that puts a final Hebrew reply into English for a customer who writes English (B-58). */
   translator(): LanguageModel {
-    return this.instance(TRANSLATOR_AI_MODEL);
+    return this.instance(PHRASER_AI_MODEL);
   }
 
   instance(model: string): LanguageModel {
