@@ -5,94 +5,22 @@ import type { SlotCheck } from '../slots/slot.service.js';
 import type { TurnDecision } from '../turn/decision/decision.rules.js';
 import { OPEN_QUESTION, slotLabel } from '../turn/question.rules.js';
 import { dayAndHour } from './facts/booked.rules.js';
+import type { SayWhat } from './wording/goals.rules.js';
+import { type Include, includeOf } from './wording/include.rules.js';
 import { appointmentVars, fillText, KIND_LABEL, renderOptions, reviewText, slotVars, withAddress, yourWords } from './text.rules.js';
 
 // What the bot says after a turn (docs/bot-spec README): the machine decides what to say, the model only
 // phrases the `say` parts, and sensitive texts (the slot confirmation, booking confirmed, payment) go out
 // as the studio wrote them.
 
-/** Things the model may phrase, each with the facts it may use. */
-export type SayWhat =
-  | 'participant_queued'
-  | 'participant_next'
-  | 'greeting'
-  | 'offer_booking'
-  | 'ask_kind'
-  | 'ask_again'
-  | 'answer_question'
-  /** BC-087: after an answer to a question asked mid-booking, back to the booking: its open question or what is missing. */
-  | 'resume_flow'
-  /** BC-085: the calendar question asked before the slot stage, answered from the calendar. */
-  | 'availability_answer'
-  /** B-77: after an answer to someone with nothing open, a short offer to book. */
-  | 'invite_booking'
-  | 'still_checking'
-  | 'waiting_for_artist'
-  | 'unknown_artist'
-  | 'list_artists'
-  | 'introduce_artist'
-  | 'confirm_new_slot'
-  | 'ask_artist_return'
-  | 'ask_missing_details'
-  | 'suggest_consultation'
-  | 'sent_to_artist'
-  | 'ask_slot'
-  | 'offer_day_slots'
-  | 'slot_taken'
-  | 'slot_invalid'
-  | 'slot_unclear'
-  | 'day_full'
-  | 'part_full'
-  | 'ask_which_day'
-  | 'checking_with_staff'
-  | 'request_cancelled'
-  | 'confirm_cancel'
-  | 'confirm_reschedule'
-  | 'choose_target'
-  | 'cancel_kept'
-  | 'appointment_cancelled'
-  | 'cancel_needs_staff'
-  | 'reschedule_opened'
-  | 'handed_to_staff'
-  | 'consultation_needed'
-  | 'artist_declined'
-  | 'nudge'
-  | 'proof_received'
-  | 'proof_in_review'
-  | 'remind_to_sign'
-  | 'reference_saved'
-  | 'sign_form_first'
-  | 'form_not_received'
-  | 'form_by_other'
-  | 'cancel_or_move'
-  | 'offer_next_session'
-  | 'offer_resume'
-  | 'offer_next_session_healed'
-  | 'waitlist_joined'
-  | 'waitlist_place'
-  | 'waitlist_offer'
-  | 'waitlist_moved'
-  | 'waitlist_left'
-  | 'waitlist_declined'
-  | 'waitlist_removed'
-  | 'waitlist_expired'
-  | 'form_still_valid'
-  | 'form_in_review'
-  | 'about_bot'
-  | 'no_appointment'
-  | 'payment_noted'
-  | 'no_deposit_due'
-  | 'claim_received'
-  | 'picture_first'
-  | 'haggle'
-  | 'hold_on'
-  | 'undo'
-  | 'thanks'
-  | 'other_person'
-  | 'pick_up';
-
-/** A fixed text goes after the phrased part, unless `first` (a text the phrased question follows, such as the estimate). */
-export type ReplyPart = { kind: 'fixed'; text: string; first?: boolean } | { kind: 'say'; what: SayWhat; facts: string[] };
+/**
+ * A fixed text goes after the phrased part, unless `first` (a text the phrased question follows, such as the estimate).
+ * An `include` is a list the phrased part says in its own sentence; `text` is the list as code writes it, for when it did not.
+ */
+export type ReplyPart =
+  | { kind: 'fixed'; text: string; first?: boolean }
+  | { kind: 'say'; what: SayWhat; facts: string[] }
+  | { kind: 'include'; text: string; include: Include };
 
 export interface ReplyInput {
   decision: TurnDecision;
@@ -202,7 +130,7 @@ function dayFullFacts(note: Extract<NonNullable<ReplyInput['slotNote']>, { kind:
   return [
     ...(note.day ? [`היום: ${note.day}`] : []),
     ...(note.why ? [why[note.why] ?? why.full!] : []),
-    ...(alternatives ? ['המועדים הקרובים הפנויים מופיעים מיד אחרי'] : []),
+    ...(alternatives ? ['המועדים הקרובים הפנויים הם אלה שחייבים להופיע'] : []),
   ];
 }
 
@@ -211,8 +139,8 @@ const PROBLEM_FACT: Record<string, string> = {
   same_day: 'אי אפשר לקבוע לאותו יום, רק ממחר והלאה',
   beyond_horizon: 'המועד רחוק מדי, אפשר לקבוע עד כמה חודשים קדימה',
   closed: 'הסטודיו סגור במועד הזה',
-  outside_hours: 'זה מחוץ לשעות העבודה של האמן',
-  artist_unknown: 'לא מצאתי את האמן',
+  outside_hours: 'זה מחוץ לשעות העבודה של המקעקע',
+  artist_unknown: 'לא מצאתי את המקעקע',
   taken: 'המועד תפוס',
 };
 
@@ -281,13 +209,13 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     else if (d.kind === 'next_session')
       say('offer_next_session', [
         ...(input.project?.title ? [`הפרויקט: ${input.project.title}`] : []),
-        ...(input.project?.artistName ? [`האמן: ${input.project.artistName}`] : []),
+        ...(input.project?.artistName ? [`המקעקע: ${input.project.artistName}`] : []),
       ]);
     else if (d.kind === 'resume_request')
       say('offer_resume', [
         ...(input.resume?.kind ? [`סוג: ${input.resume.kind}`] : []),
         ...(input.resume?.description ? [`הקעקוע: ${input.resume.description}`] : []),
-        ...(input.resume?.artistName ? [`האמן: ${input.resume.artistName}`] : []),
+        ...(input.resume?.artistName ? [`המקעקע: ${input.resume.artistName}`] : []),
       ]);
     else if (d.kind === 'confirm_cancel') say(d.purpose === 'reschedule' ? 'confirm_reschedule' : 'confirm_cancel', about);
     else if (d.kind === 'confirm_slot' && r?.proposedStart) fixed(slotConfirmation(input.texts, r));
@@ -300,7 +228,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (effects.has('offer_next_session'))
     say('offer_next_session_healed', [
       ...(input.project?.title ? [`הפרויקט: ${input.project.title}`] : []),
-      ...(input.project?.artistName ? [`האמן: ${input.project.artistName}`] : []),
+      ...(input.project?.artistName ? [`המקעקע: ${input.project.artistName}`] : []),
     ]);
   // B-72: the estimate is a fixed text (docs/bot-spec/01 §4), never re-worded: the range, the session length, the sessions.
   if (effects.has('send_estimate') && r?.estimate) fixed(estimateText(r.estimate, r.artistName), true);
@@ -315,13 +243,13 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   // B-95: "needs a consultation" is said once, not also as a suggestion.
   if (effects.has('switch_to_consultation') && !effects.has('tell_consultation_needed')) say('suggest_consultation');
   if (effects.has('suggest_consultation')) say('suggest_consultation');
-  if (effects.has('tell_sent_to_artist')) say('sent_to_artist', [...(r?.artistName ? [`האמן: ${r.artistName}`] : []), ...(r?.inspirationPictures ? ['התמונות שהלקוח שלח עוברות למקעקע, והוא יעריך לפיהן'] : [])]);
+  if (effects.has('tell_sent_to_artist')) say('sent_to_artist', [...(r?.artistName ? [`המקעקע: ${r.artistName}`] : []), ...(r?.inspirationPictures ? ['התמונות שהלקוח שלח עוברות למקעקע, והוא יעריך לפיהן'] : [])]);
   if (effects.has('ask_missing_details')) say('ask_missing_details', [...(r?.missing.length ? [`חסר: ${r.missing.join(', ')}`] : []), ...(r?.inspirationPictures ? ['הלקוח שלח תמונות השראה, אז כנראה יש לו רעיון ברור'] : [])]);
   // An artist named with the kind is taken in the same turn (BC-049): the list that came first is not said.
   const artistTaken = input.steps.some((s) => s.entity === 'booking_requests' && s.event === 'artist_chosen');
   if (effects.has('list_artists') && !artistTaken && !(d.do === 'ask' && d.kind === 'choose_artist')) sayArtists();
   if (effects.has('ask_artist_return_ok'))
-    say('ask_artist_return', [...(r?.artistName ? [`האמן: ${r.artistName}`] : []), ...(r?.artistBackOn ? [`פנוי מ־${r.artistBackOn}`] : [])]);
+    say('ask_artist_return', [...(r?.artistName ? [`המקעקע: ${r.artistName}`] : []), ...(r?.artistBackOn ? [`פנוי מ־${r.artistBackOn}`] : [])]);
   const note = input.slotNote;
   const askedBefore = [...(input.askedBefore ? [input.askedBefore] : []), ...stands];
   if (input.slot && input.slot.check !== 'ok') {
@@ -362,7 +290,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     else if (input.question.kind === 'choose_artist') sayArtists();
   }
   const w = input.waitlist;
-  const wFacts = [...(w?.start ? [`המועד: ${slotLabel(w.start)}`] : []), ...(w?.artistName ? [`האמן: ${w.artistName}`] : [])];
+  const wFacts = [...(w?.start ? [`המועד: ${slotLabel(w.start)}`] : []), ...(w?.artistName ? [`המקעקע: ${w.artistName}`] : [])];
   if (d.do === 'join_waitlist') say('waitlist_joined', [...wFacts, ...(w?.place ? [`מקום ברשימה: ${w.place}`] : []), ...(w?.keeps ? [`התור הקיים ב${dayAndHour(w.keeps)} נשאר בינתיים`] : [])]);
   if (d.do === 'join_waitlist' && input.question?.kind === 'confirm_slot' && r?.proposedStart) {
     const v = slotVars(r.proposedStart);
@@ -405,8 +333,11 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     if (input.sideQuestion && !(input.questionAnswered ?? Boolean(input.faqAnswer))) say('answer_question', [`השאלה: ${input.sideQuestion}`, ...studio]);
     if (input.otherQuestion && input.sideQuestion) say('answer_question', [`השאלה: ${input.otherQuestion}`, ...studio]);
   }
-  const list = renderOptions(input.question);
-  if (list) fixed(list);
+  // Someone who said thanks or asked for a moment still sees the list above; it is not said again (BC-170).
+  const list = d.do === 'reply' && (d.reply === 'thanks' || d.reply === 'hold_on') ? null : renderOptions(input.question);
+  const include = parts.some((p) => p.kind === 'say') ? includeOf(input.question) : null;
+  if (list && include) parts.push({ kind: 'include', text: list, include });
+  else if (list) fixed(list);
   // A customer's message always gets an answer: a turn that found nothing to say asks again (never silent).
   if (!parts.length && d.do !== 'external') say('ask_again');
   return dedupe(parts);

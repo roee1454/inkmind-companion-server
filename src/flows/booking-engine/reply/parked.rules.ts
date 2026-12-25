@@ -8,7 +8,7 @@ import type { ReplyInput } from './reply.rules.js';
 // BC-087: a question the bot cannot answer is passed to staff, and the reply goes back to the booking.
 
 /** Said as written when the phraser passed a question on but its text does not tell the customer. */
-export const PARKED_ACK = 'את השאלה הזו העברתי לצוות הסטודיו, ומישהו יחזור אליך עליה כאן 🖤';
+export const PARKED_ACK = 'את זה אני שואל בסטודיו, יכתבו לך פה';
 
 /** "אפשר להזיז את התור?" asks for the move or the cancel itself, which the booking rules do; about its money it is a real question. */
 export function asksTheMoveItself(question: string): boolean {

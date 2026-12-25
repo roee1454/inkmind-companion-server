@@ -4,3 +4,5 @@
  */
 export const INTERPRETER_AI_MODEL = 'claude-haiku-5-5';
 export const PHRASER_AI_MODEL = 'claude-haiku-5-5';
+/** More effort than the other calls (low): in the owner's blind test of the bot's Hebrew it was picked most (BC-170). */
+export const PHRASER_EFFORT = 'medium';
