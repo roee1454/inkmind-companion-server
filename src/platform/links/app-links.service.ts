@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.schema.js';
 
 /**
- * Builds the links sent by mail. They are HTTPS links on the Companion host (`APP_URL`), which the
+ * Builds the links sent by mail and written to Google Calendar events. They are HTTPS links on the Companion host (`APP_URL`), which the
  * apps open as universal links (iOS) and app links (Android), and the web target handles otherwise.
  */
 @Injectable()
@@ -20,6 +20,11 @@ export class AppLinksService {
 
   invite(token: string): string {
     return `${this.base}/invite?token=${encodeURIComponent(token)}`;
+  }
+
+  /** The project's page: the details, the appointments, the payments and the customer in one place. */
+  project(projectId: string): string {
+    return `${this.base}/projects/${encodeURIComponent(projectId)}`;
   }
 
   /** Where the browser lands after the Google consent screen: the app's calendar settings, with the outcome. */

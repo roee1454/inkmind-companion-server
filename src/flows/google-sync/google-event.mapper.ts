@@ -14,13 +14,20 @@ export type SyncedAppointmentRow = Appointment & {
 
 export const FALLBACK_NAME = 'לקוח';
 
-/** What the artist sees in their calendar. */
-export function buildEventInput(a: SyncedAppointmentRow): CalendarEventInput {
+/**
+ * What the artist sees in their calendar. The link comes first, so it shows without opening the whole description, and
+ * is plain text: Google makes it tappable, and other calendar apps show HTML as it is written.
+ */
+export function buildEventInput(
+  a: SyncedAppointmentRow,
+  projectUrl: string,
+): CalendarEventInput {
   const name = a.customer.name || a.customerNameOverride || FALLBACK_NAME;
   const phone = a.customer.phone || a.customerPhoneOverride;
   const durationMinutes = a.durationMinutes || 120;
   const price = a.priceMax ?? a.priceMin;
   const lines = [
+    `לפרויקט באפליקציה: ${projectUrl}`,
     phone ? `טלפון: ${phone}` : null,
     a.tattooDescription ? `תיאור: ${a.tattooDescription}` : null,
     price != null ? `מחיר: ${price} ₪` : null,

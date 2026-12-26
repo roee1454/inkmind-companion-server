@@ -15,6 +15,12 @@ describe('AppLinksService', () => {
     );
   });
 
+  it('links to a project’s page', () => {
+    expect(links('https://a.test/').project('p1')).toBe(
+      'https://a.test/projects/p1',
+    );
+  });
+
   it('encodes the token', () => {
     expect(links('https://a.test').invite('a b&c')).toBe(
       'https://a.test/invite?token=a%20b%26c',
