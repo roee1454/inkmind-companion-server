@@ -25,7 +25,9 @@ export type AppointmentMachineEvent =
   | 'studio_cancelled'
   | 'health_form_rejected'
   | 'reminder_due'
+  | 'arrival_due'
   | 'end_passed'
+  | 'staff_marked_arrived'
   | 'staff_marked_completed'
   | 'staff_marked_no_show';
 
@@ -58,6 +60,8 @@ export type AppointmentMachineEffect =
   | 'offer_new_slots'
   | 'refund_deposit'
   | 'send_reminder'
+  | 'ask_staff_arrived'
+  | 'close_arrival_card'
   | 'ask_staff_to_mark'
   | 'apply_deposit'
   | 'schedule_follow_up';
@@ -108,6 +112,9 @@ export const appointmentMachine = defineMachine<
       replacement_confirmed: [{ to: 'moved', actors: system, effects: ['release_slot', 'transfer_deposit'] }],
       studio_cancelled: [{ to: 'cancelled_by_studio', actors: staff, effects: ['release_slot', 'send_studio_apology', 'offer_new_slots', 'settle_deposit_card'] }],
       reminder_due: [{ to: 'confirmed', actors: timer, effects: ['send_reminder'] }],
+      // BC-188: half an hour after the start with no word from the customer.
+      arrival_due: [{ to: 'confirmed', actors: timer, effects: ['ask_staff_arrived'] }],
+      staff_marked_arrived: [{ to: 'confirmed', actors: staff, effects: ['close_arrival_card'] }],
       end_passed: [{ to: 'confirmed', actors: timer, effects: ['ask_staff_to_mark'] }],
       staff_marked_completed: [{ to: 'completed', guard: (f) => f.closable, actors: staff, effects: ['apply_deposit', 'schedule_follow_up'] }],
       staff_marked_no_show: [{ to: 'no_show', actors: staff, effects: ['settle_deposit_card'] }],

@@ -49,7 +49,7 @@ const MOVE_INTENTS = new Set(['cancel', 'reschedule', 'change_slot', 'cant_come'
 /** Effects after which an appointment may be said to be cancelled. */
 const CANCEL_EFFECTS = new Set(['send_cancelled', 'send_studio_apology', 'send_hold_expired', 'reject_appointment']);
 /** Appointment effects that send the customer a studio text. */
-const APPOINTMENT_NOTICES = new Set(['send_studio_apology', 'send_booking_confirmed', 'send_hold_reminder', 'send_hold_expired', 'send_reminder']);
+const APPOINTMENT_NOTICES = new Set(['send_studio_apology', 'send_no_show', 'send_booking_confirmed', 'send_hold_reminder', 'send_hold_expired', 'send_reminder']);
 const MISSING_LABEL = { description: 'תיאור', placement: 'מיקום בגוף', size: 'גודל משוער' } as const;
 
 type ComposeTurn = Pick<TurnResult, 'decision' | 'steps' | 'slot' | 'question' | 'faqAnswer' | 'pin' | 'reading' | 'slotNote' | 'movedOnTo' | 'askedBefore' | 'probe'>;

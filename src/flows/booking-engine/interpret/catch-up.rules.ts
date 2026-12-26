@@ -62,7 +62,7 @@ export interface CaughtUp {
 }
 
 /** Comparable text: no punctuation, emoji or Hebrew maqaf, single spaces. */
-function plain(text: string): string {
+export function plain(text: string): string {
   return text
     .toLowerCase()
     .replace(/[\p{P}\p{S}]+/gu, ' ')

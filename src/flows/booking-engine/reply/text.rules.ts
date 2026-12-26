@@ -137,3 +137,10 @@ export function appointmentVars(a: { kind: keyof typeof KIND_LABEL; start: Date;
     ...(a.deposit === null ? {} : { deposit: `${a.deposit} ₪` }),
   };
 }
+
+/** BC-188: the customer did not come, said without a reproach. */
+export function noShowText(start: Date, now = new Date()): string {
+  const v = slotVars(start);
+  const day = start.toDateString() === now.toDateString() ? 'היום' : `ביום ${v.weekday} ${v.date}`;
+  return `לא הגעת לתור שלך ${day} ב־${v.time}. רוצה לקבוע מועד חדש?`;
+}

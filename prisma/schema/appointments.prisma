@@ -77,6 +77,11 @@ model Appointment {
   completedAt              DateTime?          @db.Timestamptz
   cancelledAt              DateTime?          @db.Timestamptz
   cancelledBy              CancelledBy?
+  /// BC-187: the last message read for lateness, and when the customer said they will be late to this start.
+  lateReadAt               DateTime?          @db.Timestamptz
+  lateNoticeAt             DateTime?          @db.Timestamptz
+  /// BC-188: when staff were asked whether the customer arrived; null once they answered.
+  arrivalAskedAt           DateTime?          @db.Timestamptz
   /// Optimistic lock of the machine runner.
   version                  Int                @default(0)
   createdAt                DateTime           @default(now()) @db.Timestamptz

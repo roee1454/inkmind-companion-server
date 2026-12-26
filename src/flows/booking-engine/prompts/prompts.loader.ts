@@ -12,6 +12,9 @@ export const INTERPRETER_PROMPT = read('interpreter.md');
 /** The catch-up reader's instructions: what was settled while staff answered (BC-084). */
 export const CATCH_UP_PROMPT = read('catch-up.md');
 
+/** The late reader's instructions: a customer who is late, and a new hour settled with staff (BC-187). */
+export const LATE_PROMPT = read('late.md');
+
 /** The phraser's instructions in Hebrew, with the examples every reply reads in place of `{{voice}}`. */
 export const PHRASER_PROMPT = read('phraser.md').replace('{{voice}}', read('voice.md'));
 

@@ -61,6 +61,23 @@ export class ScriptedModels {
       },
     }));
 
+  /** What the late reader answers (BC-187), one object per call, in order; nothing scripted is a customer who is on time. */
+  lates: object[] = [];
+  latePrompts: string[] = [];
+
+  late = (): LanguageModel =>
+    paid(new MockLanguageModelV4({
+      doGenerate: async (options) => {
+        this.latePrompts.push(JSON.stringify(options.prompt));
+        return {
+          content: [{ type: 'text' as const, text: JSON.stringify({ lateQuote: null, agreed: null, ...this.lates.shift() }) }],
+          finishReason: { unified: 'stop' as const, raw: undefined },
+          usage: this.usage(),
+          warnings: [],
+        };
+      },
+    }));
+
   /** What the booking engine's phraser writes, one text per call, in order. */
   phrasings: string[] = [];
   /** Asked to look again before a question goes to staff (BC-181), a model with nothing scripted stands by its words. */
@@ -111,6 +128,8 @@ export class ScriptedModels {
     this.interpreterPrompts = [];
     this.catchUps = [];
     this.catchUpPrompts = [];
+    this.lates = [];
+    this.latePrompts = [];
     this.phrasings = [];
     this.phraserPrompts = [];
     this.duringPhrase = null;

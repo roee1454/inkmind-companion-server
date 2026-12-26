@@ -24,11 +24,12 @@ const NOTICES: Record<string, StaffNotice> = {
   remind_staff: { title: 'תזכורת: החלטה מחכה', message: 'כרטיס החלטה עדיין מחכה לצוות.', type: 'warning', link: 'card' },
   open_proof_card: { title: 'אישור תשלום לבדיקה', message: 'לקוח שלח אישור תשלום מקדמה.', type: 'info', link: 'card' },
   open_review_card: { title: 'הצהרת בריאות לבדיקה', message: 'הצהרת בריאות עם תשובה שצריכה עין של הצוות.', type: 'warning', link: 'card' },
-  open_settlement_card: { title: 'מקדמה להסדרה', message: 'תור בוטל ויש מקדמה שצריך להחליט מה עושים בה.', type: 'warning', link: 'card' },
+  open_settlement_card: { title: 'מקדמה להסדרה', message: 'תור לא התקיים ויש מקדמה שצריך להחליט מה עושים בה.', type: 'warning', link: 'card' },
   notify_details_changed: { title: 'הלקוח ביקש שינוי בקעקוע', message: 'הלקוח שינה פרטים של קעקוע שכבר נקבע.', type: 'warning', link: 'conversation' },
   notify_staff: { title: 'שיחה צריכה צוות', message: 'הבוט העביר שיחה לצוות.', type: 'warning', link: 'conversation' },
   hand_to_staff: { title: 'שיחה צריכה צוות', message: 'הלקוח צריך מענה מהצוות.', type: 'warning', link: 'conversation' },
   push_staff_reminder: { title: 'תזכורת: שיחה מחכה', message: 'שיחה שהצוות לקח עדיין מחכה לתשובה.', type: 'warning', link: 'conversation' },
+  ask_staff_arrived: { title: 'הלקוח הגיע?', message: 'עברה חצי שעה מתחילת התור והלקוח לא כתב שהוא מאחר. אם הוא לא הגיע, הבוט יציע לו מועד חדש.', type: 'info', link: 'card' },
   ask_staff_to_mark: { title: 'לסמן תור', message: 'תור הסתיים: לסמן אם הושלם או שהלקוח לא הגיע.', type: 'info', link: 'cards' },
 };
 
