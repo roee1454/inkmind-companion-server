@@ -32,10 +32,11 @@ import { buildPhraserInput, formatWorkHours, mergeWorkHours, phraserOutputSchema
 import { LANGUAGE_HANDOFF, planReply, type ReplyInput, studioMessages } from './reply.rules.js';
 import { ALREADY_CANCELLED } from './facts/booked.rules.js';
 import { examplesFor } from './wording/examples.rules.js';
+import { welcomeText, withoutHello } from './wording/welcome.rules.js';
 import { checkIncluded } from './wording/include.rules.js';
 import { CustomerFacts } from './facts/customer-facts.service.js';
 import { mismatchQuestion, withAvailability } from './availability.rules.js';
-import { alreadyParkedFacts, asksTheMoveItself, lookAgain, parkable, PARKED_ACK, parkedOf, PRICE_LOOK_AGAIN, priceAnswer, resumeFacts, type ParkedAsk } from './parked.rules.js';
+import { alreadyParkedFacts, asksTheMoveItself, lookAgain, parkable, PARKED_ACK, parkedOf, PASSED_ON, PRICE_LOOK_AGAIN, priceAnswer, resumeFacts, type ParkedAsk, WILL_CHECK } from './parked.rules.js';
 import { ParkedQuestionsService } from '../../../domain/conversations/parked-questions/parked-questions.service.js';
 
 const PHRASER_TIMEOUT_MS = 15_000;
@@ -80,15 +81,6 @@ export interface ComposedReply {
 /** The answer to a calendar question asked before the request reached choosing a slot (G6). */
 const DAY_KEPT = 'שאלה על יום או שעה: היום שהלקוח ביקש נשמר עם הבקשה. השעות הפנויות בו נבדקות ביומן של המקעקע ומוצעות ללקוח אוטומטית ברגע שמגיעים לקביעת מועד (בקעקוע: אחרי שהמקעקע נותן הערכה של משך). זו התשובה, אין צורך לבדוק עם הסטודיו.';
 
-/**
- * Words of a phrased answer that promise to check with the studio, which only staff can keep. The phraser flags it
- * itself (`needsStaff`); this catches a promise it forgot to flag (B-08).
- */
-const WILL_CHECK = /אבדוק|אברר|אשאל|אחזור אלי|בודק (?:את (?:זה|זאת) )?(?:עם|מול)|אעביר (?:את )?(?:זה|השאלה|לצוות|לסטודיו)|העברתי (?:את (?:זה|השאלה) )?לצוות|מעביר את (?:זה|השאלה)|יחזור אלי|יחזרו אלי|יענה לך|יענו לך|יכתבו לך|(?<!\p{L}|אתה )ו?(?:שואל|מברר)(?!\p{L})/u;
-
-/** BC-184: "I'm telling Maya", said to a customer who writes that they are late: they were told, so `PARKED_ACK` is not added. */
-const PASSED_ON = /(?<!\p{L})(?:אומר ל(?!ך|כם|כן)\p{L}|מעביר )/u;
-
 const replyOf = (messages: string[]): Pick<ComposedReply, 'text' | 'messages'> => ({ messages, text: messages.join('\n\n') || null });
 
 /** Turns what a customer turn did into the bot's message: studio texts as written, the rest phrased and guarded. */
@@ -110,11 +102,22 @@ export class ResponderService {
   ) {}
 
   /**
+   * The reply. The first one of a conversation opens with the welcome, a message of its own (BC-185), except to a
+   * customer who opens with a complaint.
+   */
+  async compose(turn: ComposeTurn, customerName: string | null, opts: ComposeOptions = {}): Promise<ComposedReply> {
+    const welcome = opts.firstReply && !(turn.decision.do === 'handoff' && turn.decision.reason === 'complaint');
+    const reply = await this.composeReply(turn, customerName, { ...opts, firstReply: Boolean(welcome) });
+    if (!welcome || !reply.messages.length) return reply;
+    return { ...reply, ...replyOf([welcomeText(turn.reading?.gender ?? null, opts.language ?? 'he'), ...reply.messages]) };
+  }
+
+  /**
    * The reply, in the customer's language: composed and checked in Hebrew, then put into English for a customer
    * who writes English (B-58). English that lost a date, an hour, a price or a link is not sent: the customer gets
    * the fixed English line and staff answer.
    */
-  async compose(turn: ComposeTurn, customerName: string | null, opts: ComposeOptions = {}): Promise<ComposedReply> {
+  private async composeReply(turn: ComposeTurn, customerName: string | null, opts: ComposeOptions): Promise<ComposedReply> {
     const settings = await this.settings.get();
     const cards = opts.textOnly ? null : await this.cards.of(turn.question, opts.conversationId ?? null);
     const reply = await this.composeHebrew(cards ? { ...turn, question: withoutLinks(turn.question!) } : turn, customerName, opts, settings);
@@ -230,7 +233,9 @@ export class ResponderService {
     const [lead, after] = [studioMessages(parts, 'first'), studioMessages(parts, 'after')];
     const attempt = async (input: string) => {
       const out = await this.phrase(input, context, base);
-      const messages = out ? tidyMessages(out.messages, opts.firstReply ?? false, Math.max(1, MOST_MESSAGES - lead.length - after.length)) : [];
+      const room = Math.max(1, MOST_MESSAGES - (opts.firstReply ? 1 : 0) - lead.length - after.length);
+      const written = opts.firstReply ? withoutHello(out?.messages ?? []) : (out?.messages ?? []);
+      const messages = tidyMessages(written, room);
       const phrased = messages.join('\n\n');
       return { out, messages, phrased, verdict: phrased ? guard(phrased) : null };
     };

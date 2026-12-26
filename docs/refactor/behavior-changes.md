@@ -57,6 +57,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-084 | After staff wrote to the customer, the bot reads what was settled meanwhile: a second model reading of that stretch (facts with quotes, kept only when the quotes are there), a yes answers staff and not the bot's stale question, a time staff offered and the customer accepted is taken without "just checking", a staff decision's message is worded knowing the conversation, staff get a notice of what the bot took | booking engine: `interpret/catch-up.*`, `interpret/reader.service.ts`, `prompts/catch-up.md`, `prompts/interpreter.md`, runner, turn, teller; one more model call after staff wrote | approved |
 | BC-086 | Studio setup steps in three stages: `GET /onboarding/setup` computes 12 steps (done, skipped, stage) on the server; skip and hide routes replace the checklist routes; stage 1 cannot be skipped and the card hides only once the bot is ready | `openapi.json` (routes, schemas), onboarding flow, two error codes | approved |
 | BC-090 | An AI app can be connected as staff: a token carries an access (`read` or `staff`) the member picks on the connect page, and with `staff` the MCP endpoint has a tool for what a staff member does in the app (price, consultation, approve a time, write to customers, book, projects); the connect page takes the ink look of the app | `access_tokens.access`, `oauth_codes.access` (default `read`), `POST /access-tokens`, `POST /oauth/authorize/approve`, `openapi.json`, MCP tools | approved |
+| BC-185 | The first reply of every conversation opens with "ברוך הבא לINKMIND קעקועים" as a message of its own | booking engine (runner, reply, phraser prompt) | approved |
 | BC-184 | The bot's replies follow the owner's own examples, at least three for each of 26 situations, and each reply reads those of its own situation; a customer who writes that they are late is passed on to staff | booking engine (phraser prompt, examples, goals, parked questions) | approved |
 | BC-183 | Asking which artist sounds like a person: "יש לך העדפה, דור או רואי?", by first name and without "or whoever is free"; a price asked there, "it is expensive", an artist the studio does not have, and long stretches of free hours are said in the owner's words | booking engine (goals, include, examples) | approved |
 | BC-182 | The model that words the replies is Gemini 4 Hydrogen, in place of Claude Haiku; needs `GEMINI_API_KEY` | booking engine (phraser), model provider, env | approved |
@@ -1859,4 +1860,12 @@ The owner (2026-12-26): "אין לו דוגמאות קונקרטיות", and the
 - **"ב־11:00 תפוס, יש ברביעי ב־9:00"**, the way the examples say it, is no longer read as offering 11:00 on that day, which blocked the reply when 11:00 was free on another day.
 - Checked on the real model with 26 situations (2026-12-26).
 - Tests: `reply/wording/examples.rules.spec.ts`, `reply/wording/include.rules.spec.ts`, `reply/phrasing.rules.spec.ts`, `test/bot-examples.e2e-spec.ts`.
+**Status:** approved by the owner (2026-12-26).
+
+## BC-185: Every conversation opens with a welcome
+The owner (2026-12-26): "כל הודעת פתיחה שלו צריכה להתחיל ב'ברוך הבא לINKMIND קעקועים' ואז הודעת המשך".
+- **The welcome is a text of code** (`reply/wording/welcome.rules.ts`), sent as a message of its own before the reply, so it is always the same. "ברוכה הבאה" only for a customer whose own Hebrew says she is a woman; "Welcome to INKMIND Tattoos" in an English conversation.
+- **An opening** is the first reply in a conversation where nobody of the studio wrote yet: not the bot, not staff, not a template. A complaint is not welcomed.
+- **The model** is told that the welcome was sent and says no hello of its own; one it writes anyway is taken off. It writes at most two messages after the welcome (three in all, as before). ✨ is no longer used in replies.
+- Tests: `reply/wording/welcome.rules.spec.ts`, `test/bot-reply-messages.e2e-spec.ts`; the tests that read a first reply expect the welcome.
 **Status:** approved by the owner (2026-12-26).

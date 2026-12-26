@@ -67,7 +67,7 @@ describe('The ways of the studio (e2e)', () => {
       const c = await customer(t);
       await t.prisma.faq.create({ data: { question: 'מה הכתובת של הסטודיו?', answer: 'הדקל 30, שוהם.', location } });
       await c.says('איפה אתם?', { intent: 'faq', question: 'כתובת', faq: 1 }, { phrased: 'רוצה לקבוע?' });
-      expect(sent()[0]).toContain('הדקל 30');
+      expect(sent()[1]).toContain('הדקל 30');
       expect(t.whatsapp.sentLocations).toEqual([{ to: c.customer.phone, ...location }]);
       expect(await t.prisma.message.findFirstOrThrow({ where: { type: 'location' } })).toMatchObject({ direction: 'outbound', senderType: 'ai_bot', body: 'Ink Mind — הדקל 30, שוהם' });
     });

@@ -43,6 +43,6 @@ describe('the phraser input', () => {
   });
 
   it('addresses the customer by the gender they wrote in, never by the name', () => {
-    expect(buildPhraserInput([{ kind: 'say', what: 'greeting', facts: [] }], { customerName: 'נועה', gender: 'female', firstReply: true, history: [] })).toContain('שם: נועה\nאישה\nזו ההודעה הראשונה');
+    expect(buildPhraserInput([{ kind: 'say', what: 'greeting', facts: [] }], { customerName: 'נועה', gender: 'female', firstReply: true, history: [] })).toContain('שם: נועה\nאישה\nזו התשובה הראשונה');
   });
 });

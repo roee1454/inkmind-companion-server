@@ -47,7 +47,7 @@ export function buildPhraserInput(parts: readonly ReplyPart[], input: PhraserInp
     .map((p, i) => `<goal n="${i + 1}">\n${SAY_INSTRUCTIONS[p.what]}${p.facts.length ? `\n<facts>\n${p.facts.map(escapeText).join('\n')}\n</facts>` : ''}\n</goal>`)
     .join('\n');
   const who = input.gender === 'female' ? 'אישה' : input.gender === 'male' ? 'גבר' : 'לא ידוע אם אישה או גבר';
-  const opening = input.firstReply ? 'זו ההודעה הראשונה שלך בשיחה.' : 'השיחה כבר באמצע, בלי שלום.';
+  const opening = input.firstReply ? 'זו התשובה הראשונה בשיחה. "ברוך הבא לINKMIND קעקועים" כבר נשלח לפניה, אז בלי שלום: ישר לעניין.' : 'השיחה כבר באמצע, בלי שלום.';
   return [
     input.examples?.length ? `<examples>\n${input.examples.join('\n')}\n</examples>` : '',
     input.history.length ? `<conversation>\n${input.history.map((h) => `${sentAt(h.at)}${WHO[h.from]}: ${escapeText(h.text.slice(0, 400))}`).join('\n')}\n</conversation>` : '',

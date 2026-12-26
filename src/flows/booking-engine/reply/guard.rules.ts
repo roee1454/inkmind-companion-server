@@ -257,19 +257,15 @@ export function tidyPhrasing(text: string): string {
 }
 
 /**
- * The reply's messages, tidied, the empty ones dropped and those past `most` joined into the last one. Emoji are for the whole reply: ✨ once, when it opens the
- * conversation, and otherwise at most a 🖤 that closes it.
+ * The reply's messages, tidied, the empty ones dropped and those past `most` joined into the last one. Of the
+ * emoji only a 🖤 that closes the whole reply stays.
  */
-export function tidyMessages(messages: readonly string[], firstReply: boolean, most: number): string[] {
+export function tidyMessages(messages: readonly string[], most: number): string[] {
   const tidy = messages.map(tidyPhrasing).filter(Boolean);
   const kept = tidy.length > most ? [...tidy.slice(0, most - 1), tidy.slice(most - 1).join('\n')] : tidy;
-  let greeted = !firstReply;
   return kept
     .map((m, i) =>
-      dropEmoji(m, (e, at) => {
-        if (e === '✨' && !greeted) return (greeted = true);
-        return e === '🖤' && i === kept.length - 1 && at >= m.trimEnd().length - '🖤'.length;
-      })
+      dropEmoji(m, (e, at) => e === '🖤' && i === kept.length - 1 && at >= m.trimEnd().length - '🖤'.length)
         .replace(/ {2,}/g, ' ')
         .trim(),
     )
