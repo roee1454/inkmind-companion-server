@@ -196,6 +196,34 @@ describe('decideTurn: a booking request', () => {
   });
 });
 
+describe('decideTurn: "it is expensive" (BC-183)', () => {
+  const target = { entity: 'booking_request' as const, id: 'r1' };
+  const offered = (...values: string[]): BotQuestion => ({ kind: 'choose_slot', target, options: values.map((value) => ({ label: value, value })), askedAt });
+  const want = (slotText?: string): BotQuestion => ({ kind: 'want_slot', target, options: [], askedAt, ...(slotText ? { slotText } : {}) });
+  const haggle = read({ intent: 'haggle' });
+
+  it('asks whether to set an appointment once a slot is what is missing, and keeps the day talked about', () => {
+    expect(turn(req('choosing_slot'), haggle)).toEqual({ do: 'reply', reply: 'haggle', thenBook: {} });
+    expect(turn(req('choosing_slot'), haggle, { question: offered('2026-12-30T08:00:00.000Z', '2026-12-30T14:00:00.000Z') })).toEqual({ do: 'reply', reply: 'haggle', thenBook: { slotText: '2026-12-30' } });
+    expect(turn(req('choosing_slot'), haggle, { question: offered('2026-12-30T08:00:00.000Z', '2026-12-31T14:00:00.000Z') })).toMatchObject({ thenBook: {} });
+    expect(turn(req('choosing_slot'), haggle, { question: want('2026-12-30') })).toMatchObject({ thenBook: { slotText: '2026-12-30' } });
+  });
+
+  it('only explains while something else is waited for, or when a day came with it', () => {
+    for (const state of ['collecting_details', 'awaiting_estimate', 'confirming_slot', 'awaiting_staff'] as const) expect(turn(req(state), haggle)).toEqual({ do: 'reply', reply: 'haggle' });
+    expect(turn(req('choosing_slot'), read({ intent: 'haggle', slotText: '2026-12-30' }))).toEqual({ do: 'reply', reply: 'haggle' });
+    expect(turn(req('choosing_slot'), haggle, { replaces: 'a1' })).toEqual({ do: 'reply', reply: 'haggle' });
+  });
+
+  it('a yes goes on to the free times, and a no is let be', () => {
+    expect(answer(want('2026-12-30'), 'כן')).toEqual({ do: 'check_slot', id: 'r1', text: '2026-12-30', start: null });
+    expect(answer(want(), 'כן')).toEqual({ do: 'check_slot', id: 'r1', text: 'earliest', start: null });
+    expect(answer(want(), 'לא')).toEqual({ do: 'reply', reply: 'not_now' });
+    expect(turn(req('choosing_slot'), read({ intent: 'book' }), { question: want('2026-12-30') })).toMatchObject({ do: 'check_slot', text: '2026-12-30' });
+    expect(turn(req('choosing_slot'), read({ intent: 'confirm', slotText: '2026-12-31' }), { question: want('2026-12-30') })).toMatchObject({ do: 'check_slot', text: '2026-12-31' });
+  });
+});
+
 describe('decideTurn: answers to the open question', () => {
   const slots: BotQuestion = {
     kind: 'choose_slot',

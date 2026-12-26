@@ -6,7 +6,7 @@ import { addDays, fromYmd, toYmd } from '../../../platform/common/time/date-util
 import { dayOptions, earliestOptions, hasPartOfDay, nextDays, readSlotWords, slotWordsLabel } from '../slots/slot.rules.js';
 import { type SlotCheck, SlotService } from '../slots/slot.service.js';
 import { WaitlistTurns } from '../waitlist/turns.service.js';
-import { dayLabel } from './request.rules.js';
+import { dayLabel, offeredDay } from './request.rules.js';
 import type { TurnDecision, TurnResult } from './decision/decision.rules.js';
 
 /** How many days after a full day are looked in for the nearest free ones (B-38). */
@@ -166,13 +166,6 @@ export class SlotPick {
     const moved = request.proposedStart || !request.replacesAppointmentId ? null : await this.prisma.appointment.findUnique({ where: { id: request.replacesAppointmentId } });
     return request.proposedStart ?? moved?.startTime ?? null;
   }
-}
-
-/** The day of the slots the open question offered, when they are all on one day. */
-function offeredDay(q: BotQuestion | null): Date | null {
-  if (q?.kind !== 'choose_slot' || !q.options.length) return null;
-  const days = new Set(q.options.map((o) => toYmd(new Date(o.value))));
-  return days.size === 1 ? new Date(q.options[0]!.value) : null;
 }
 
 /** The last week up to the horizon's last day, for a customer who asked further ahead. */

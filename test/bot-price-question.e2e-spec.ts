@@ -43,4 +43,32 @@ describe('The price of a tattoo (BC-180, e2e)', () => {
     await c.says('כדור כדורגל', { intent: 'give_details', description: 'כדור כדורגל' }, { phrased: 'רואי המקעקע, מתאים?' });
     expect((await c.request())!.state).toBe('choosing_artist');
   });
+
+  it('BC-183: "it is expensive" is explained and asks only whether to set an appointment; the yes goes on to the free times', async () => {
+    const c = await customer(t);
+    await c.says('רוצה ייעוץ', { intent: 'book', kind: 'consultation' }, { phrased: 'איזה יום נוח לך?' });
+    const { id } = (await c.request())!;
+    await t.prisma.bookingRequest.update({ where: { id }, data: { kind: 'session', estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 60, deposit: 200, sessions: 1 } } });
+    const day = new Date(Date.now() + 9 * 86_400_000);
+    const ymd = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+    await c.says('מה יש ביום הזה?', { intent: 'propose_slot', slotText: ymd }, { phrased: 'יש כמה שעות' });
+    const offered = await c.question();
+    expect(offered).toMatchObject({ kind: 'choose_slot' });
+
+    const said = await c.says('וואו יקר', { intent: 'haggle', question: 'יקר' }, { phrased: 'זה לפי הגודל והזמן. מעניין אותך לקבוע מועד לפגישה?' });
+    // Nothing is added by code: no day and no hour.
+    expect(said.reply).toBe('זה לפי הגודל והזמן. מעניין אותך לקבוע מועד לפגישה?');
+    const prompt = t.models.phraserPrompts.at(-1)!;
+    expect(prompt).toContain('לשאול רק אם הוא מעוניין לקבוע מועד לפגישה');
+    expect(prompt).toContain('800');
+    // The guide names `<include>`; the turn itself carries none.
+    expect(JSON.stringify((JSON.parse(prompt) as { role: string; content: unknown }[]).filter((m) => m.role !== 'system'))).not.toContain('<include>');
+    expect(await c.question()).toMatchObject({ kind: 'want_slot', slotText: ymd });
+
+    // "לא" leaves the request open; a yes offers the day talked about before.
+    await c.says('לא', null, { phrased: 'סבבה, אני פה' });
+    expect(await c.request()).toMatchObject({ id, state: 'choosing_slot' });
+    await c.says('כן', null, { phrased: 'יש כמה שעות' });
+    expect((await c.question())!.options).toEqual(offered!.options);
+  });
 });

@@ -1,5 +1,5 @@
 import type { BotQuestion } from '../../../../domain/conversations/bot-question/bot-question.rules.js';
-import { timeRuns } from '../text.rules.js';
+import { isStretch, timeRuns } from '../text.rules.js';
 
 // BC-170: the choices of an open question (free slots, artists with their links, the customer's appointments) are
 // woven into the phrased sentence instead of glued under it. The model writes the sentence; this code checks that
@@ -37,10 +37,12 @@ function artists(options: BotQuestion['options']): Include {
   const people = options.filter((o) => o.value !== 'any').map((o) => o.label.split(LINK) as [string, string?]);
   const first = (name: string) => name.split(' ')[0]!;
   const alone = (name: string) => people.filter(([other]) => first(other) === first(name)).length === 1;
+  const short = (name: string) => (people.length > 1 && alone(name) ? first(name) : name);
+  // "Whoever is free" is no line (BC-183): the model reads the lines out, and a customer with no preference says so.
   return {
-    lines: [...people.map(([name, link]) => (link ? `${name}: ${link}` : name)), ...(options.some((o) => o.value === 'any') ? ['אפשר גם מי שפנוי'] : [])],
+    lines: people.map(([name, link]) => (link ? `${short(name)}: ${link}` : short(name))),
     days: [],
-    must: people.flatMap(([name, link]) => [...(people.length > 1 ? [alone(name) ? first(name) : name] : []), ...(link ? [link] : [])]),
+    must: people.flatMap(([name, link]) => [...(people.length > 1 ? [short(name)] : []), ...(link ? [link] : [])]),
   };
 }
 
@@ -53,10 +55,14 @@ function slots(labels: readonly string[], each: boolean): Include | null {
     byDay.set(date!, { ...day, times: [...day.times, time!] });
   }
   const days = [...byDay.values()].map((d) => ({ ...d, runs: timeRuns(d.times) }));
-  const stretch = (r: string[]) => (r.length >= 3 ? `${r[0]} עד ${r.at(-1)} כל חצי שעה` : r.join(', '));
+  const hours = (runs: string[][]) => {
+    const stretches = runs.filter(isStretch).map((r) => `${r[0]}-${r.at(-1)}`);
+    const single = runs.filter((r) => !isStretch(r)).flat().join(', ');
+    return stretches.length ? `בין השעות ${stretches.join(' ו־')}${single ? `, בנוסף גם ${single}` : ''}` : single;
+  };
   return {
-    lines: each ? [...labels] : days.map((d) => `יום ${d.weekday} ${d.date}${d.year}: ${d.runs.map(stretch).join(', ')}`),
-    days: days.map(({ weekday, date, times, runs }) => ({ weekday, date, times, required: runs.flatMap((r) => (r.length >= 3 ? [r[0]!, r.at(-1)!] : r)) })),
+    lines: each ? [...labels] : days.map((d) => `יום ${d.weekday} ${d.date}${d.year}: ${hours(d.runs)}`),
+    days: days.map(({ weekday, date, times, runs }) => ({ weekday, date, times, required: runs.flatMap((r) => (isStretch(r) ? [r[0]!, r.at(-1)!] : r)) })),
     must: parsed.flatMap((m) => (m![5] ? [m![5]] : [])),
   };
 }

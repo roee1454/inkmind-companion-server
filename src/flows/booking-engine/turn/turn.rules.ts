@@ -4,6 +4,8 @@ import type { Interpretation } from '../interpret/interpretation.rules.js';
 import { appointmentNamed, newSlotWords, samePerson } from './decision/appointment.rules.js';
 import type { Focus, FocusCandidates, RequestData, TurnDecision, TurnInput } from './decision/decision.rules.js';
 import { MOST_ASK_AGAIN } from './handoff.rules.js';
+import { offeredDay } from './request.rules.js';
+import { toYmd } from '../../../platform/common/time/date-utils.js';
 import { artistByName } from './words.rules.js';
 
 // docs/bot-spec README: the model only reads the message; these rules decide what the engine does with
@@ -145,7 +147,13 @@ export function decideTurn(input: TurnInput): TurnDecision {
   if (q && (pickedOption(input) || (!input.staffSpokeLast && (saidYes(input) || saidNo(input))))) return answerTo(input, q);
   const gated = f?.entity === 'appointment' && f.state === 'held' && input.formPending ? f.id : null;
   if (r.intent === 'status') return statusReply(input);
-  if (r.intent === 'haggle') return { do: 'reply', reply: 'haggle' };
+  // Roee 2026-12-26: "it is expensive" is explained, then only "would you like to set an appointment?", with no days. The
+  // day talked about before is kept for the yes. A day in the same message is answered as asked.
+  if (r.intent === 'haggle') {
+    const asks = f?.entity === 'booking_request' && f.state === 'choosing_slot' && !input.replaces && !r.slotText;
+    const day = asks ? offeredDay(q) : null;
+    return { do: 'reply', reply: 'haggle', ...(asks ? { thenBook: day ? { slotText: toYmd(day) } : {} } : {}) };
+  }
   if (r.intent === 'ask_price' && !gated) return priceAsked(input);
   if (r.intent === 'faq' || r.intent === 'question' || r.intent === 'ask_price')
     // Roee 2026-12-20: the question is answered and the missing health form asked for in the same message.
@@ -245,6 +253,9 @@ function answerTo(input: TurnInput, q: BotQuestion): TurnDecision {
       return value ? { do: 'request_event', id, event: 'artist_chosen', data: { ...alongArtist(input.reading), artistId: value } } : { do: 'reply', reply: 'ask_again' };
     case 'choose_slot':
       return value ? { do: 'check_slot', id, text: null, start: value } : { do: 'reply', reply: 'ask_again' };
+    case 'want_slot':
+      if (saidYes(input)) return { do: 'check_slot', id, text: input.reading.slotText ?? q.slotText ?? EARLIEST_WORDS, start: null };
+      return { do: 'reply', reply: saidNo(input) ? 'not_now' : 'ask_again' };
     case 'choose_target': {
       const [, picked] = (value ?? '').split(':');
       const targetId = picked ?? appointmentNamed(input.appointments, input.reading.participant, input.reading.slotText);
@@ -338,7 +349,9 @@ function forRequest(input: TurnInput, id: string, state: BookingRequestMachineSt
     case 'awaiting_estimate':
       return data.details || data.bigPiece ? ev('details_added', data) : { do: 'reply', reply: 'waiting_for_artist' };
     case 'choosing_slot': {
-      const text = r.slotText ?? (r.intent === 'ask_availability' || r.intent === 'book' ? EARLIEST_WORDS : null);
+      // "I would like to book" is also a yes to "would you like to set an appointment?".
+      const kept = r.intent === 'book' && input.question?.kind === 'want_slot' ? input.question.slotText : null;
+      const text = r.slotText ?? kept ?? (r.intent === 'ask_availability' || r.intent === 'book' ? EARLIEST_WORDS : null);
       return text ? { do: 'check_slot', id, text, start: null, ...(input.agreedSlot && r.slotText ? { agreed: true } : {}) } : { do: 'reply', reply: 'ask_again' };
     }
     case 'confirming_slot':
