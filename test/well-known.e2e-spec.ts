@@ -45,6 +45,9 @@ describe('Universal and app link files (e2e)', () => {
     expect(apple.body.applinks.details[0].components).toContainEqual({
       '/': '/invite',
     });
+    expect(apple.body.applinks.details[0].components).toContainEqual({
+      '/': '/projects/*',
+    });
     expect(apple.body.webcredentials).toEqual({
       apps: ['ABCDE12345.com.inkmind.app'],
     });

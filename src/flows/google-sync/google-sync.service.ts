@@ -5,6 +5,7 @@ import {
   buildEventInput,
   type SyncedAppointmentRow as Row,
 } from './google-event.mapper.js';
+import { AppLinksService } from '../../platform/links/app-links.service.js';
 import { EventBus } from '../../platform/events/event-bus.service.js';
 import { domainError } from '../../platform/common/errors/domain-error.js';
 import { AppointmentsService } from '../../domain/appointments/appointments.service.js';
@@ -41,6 +42,7 @@ export class GoogleSyncService implements OnModuleInit {
     private readonly notifications: NotificationsService,
     private readonly appointments: AppointmentsService,
     private readonly bus: EventBus,
+    private readonly links: AppLinksService,
   ) {}
 
   onModuleInit(): void {
@@ -102,7 +104,7 @@ export class GoogleSyncService implements OnModuleInit {
   }
 
   private async upsertEvent(a: Row, staffId: string): Promise<void> {
-    const input = buildEventInput(a);
+    const input = buildEventInput(a, this.links.project(a.projectId));
     try {
       const { accessToken, calendarId } =
         await this.credentials.accessToken(staffId);
