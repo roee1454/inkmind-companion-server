@@ -128,7 +128,8 @@ export class EngineTurnRunner {
       await this.send(conversationId, conversation.customer.phone, unreadableReply(pending.unreadable));
       return { ran: true, delivery: 'send' };
     }
-    const opening = !recent.some((m) => m.direction === 'outbound');
+    // BC-185: the welcome is said once in a conversation. A full window may hide an older reply, so it is no opening.
+    const opening = rows.length < RECENT_MESSAGES && !recent.some((m) => m.direction === 'outbound');
     const lastBot = [...recent].reverse().find((m) => m.direction === 'outbound' && m.senderType === 'ai_bot')?.body ?? null;
     const lines = recent
       .map((m) => ({ ...m, text: lineText(m) }))
