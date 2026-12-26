@@ -1810,3 +1810,13 @@ The owner (2026-12-25) about a conversation of that evening. The customer asked 
 - **Wording:** asking for the details starts with the idea and says the estimate follows; asking for a day says on which days and hours the artist works.
 - Tests: `interpret/catch-up.rules.spec.ts`, `turn/decision/pick-up.rules.spec.ts`, `turn/turn.rules.spec.ts`, `test/bot-staff-catch-up.e2e-spec.ts`, `test/bot-price-question.e2e-spec.ts`.
 **Status:** approved: asked for by the owner (2026-12-25).
+
+## BC-182: The bot's replies are worded by Gemini 3.8 Flash
+The owner (2026-12-26): move to Google's Gemini 3.8 Flash. It replaces Claude Haiku at medium effort (BC-170) as the phraser, the model that words what the customer reads.
+- `ModelProvider.phraser()` is `gemini-3.8-flash` through `@ai-sdk/google`, at the thinking level in `PHRASER_THINKING`. The guide, the goals, the output guard and the one retry are unchanged. The interpreter, the catch-up and the English translator stay on Haiku.
+- **New variable `GEMINI_API_KEY`.** Without it no reply can be worded and the conversation goes to staff, as with a missing `ANTHROPIC_API_KEY`. So it has to be set before this is deployed. Its Google project needs billing on: Google may use what is sent without billing to improve its products, and people may read it.
+- The spend ceiling and the budget of a simulation run count Gemini calls too, at the price of 2027-01-01 (1.50 dollars per million input tokens, 7.50 output), twice what Google charges until then.
+- The costs page does not show Google's cost; it still shows Claude, WhatsApp and Groq.
+- Gemini caches the start of the prompt by itself, so the instructions come first as before.
+- Tests: `integrations/anthropic/model-provider.client.spec.ts`, `pricing.rules.spec.ts`; `pnpm dev:flow` answers for Gemini with a local fake.
+**Status:** asked for by the owner (2026-12-26).

@@ -1,19 +1,21 @@
 import { createAnthropic } from '@ai-sdk/anthropic';
+import { createGoogle } from '@ai-sdk/google';
 import { wrapLanguageModel, type LanguageModel, type LanguageModelMiddleware } from 'ai';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { INTERPRETER_AI_MODEL, PHRASER_AI_MODEL } from './defaults.js';
+import { INTERPRETER_AI_MODEL, PHRASER_AI_MODEL, TRANSLATOR_AI_MODEL } from './defaults.js';
 import type { Env } from '../../platform/config/env.schema.js';
 import { payerMiddleware } from './model-payer.client.js';
 import { SpendCap } from './spend-cap.client.js';
 
 /**
  * The language models behind the customer bot. A class of its own so tests substitute scripted models and
- * never call Anthropic.
+ * never call Anthropic or Google.
  */
 @Injectable()
 export class ModelProvider {
-  private provider: ReturnType<typeof createAnthropic> | null = null;
+  private claude: ReturnType<typeof createAnthropic> | null = null;
+  private gemini: ReturnType<typeof createGoogle> | null = null;
 
   constructor(
     private readonly config: ConfigService<Env, true>,
@@ -37,16 +39,22 @@ export class ModelProvider {
 
   /** The model that puts a final Hebrew reply into English for a customer who writes English (B-58). */
   translator(): LanguageModel {
-    return this.instance(PHRASER_AI_MODEL);
+    return this.instance(TRANSLATOR_AI_MODEL);
   }
 
-  instance(model: string): LanguageModel {
-    this.provider ??= createAnthropic({
-      apiKey: this.config.get('ANTHROPIC_API_KEY', { infer: true }) ?? '',
-    });
-    const base = this.provider(model);
+  private instance(model: string): LanguageModel {
+    const base = model.startsWith('gemini-') ? this.google()(model) : this.anthropic()(model);
     const cap = this.cap.middleware(model);
     const middleware: LanguageModelMiddleware[] = [...(cap ? [cap] : []), ...(this.config.get('SIMULATION_TOKEN', { infer: true }) ? [payerMiddleware(model)] : [])];
     return middleware.length ? wrapLanguageModel({ model: base, middleware }) : base;
+  }
+
+  private anthropic(): ReturnType<typeof createAnthropic> {
+    return (this.claude ??= createAnthropic({ apiKey: this.config.get('ANTHROPIC_API_KEY', { infer: true }) ?? '' }));
+  }
+
+  private google(): ReturnType<typeof createGoogle> {
+    const baseURL = this.config.get('GEMINI_BASE_URL', { infer: true });
+    return (this.gemini ??= createGoogle({ apiKey: this.config.get('GEMINI_API_KEY', { infer: true }) ?? '', ...(baseURL ? { baseURL } : {}) }));
   }
 }

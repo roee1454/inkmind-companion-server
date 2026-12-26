@@ -1,7 +1,8 @@
-// Local stand-ins for the two vendors the server talks to, running inside the runner:
+// Local stand-ins for the vendors the server talks to, running inside the runner:
 //   - Meta's Graph API: records every outbound WhatsApp message (`whatsapp.sent`).
-//   - Anthropic's Messages API: answers from a script a scenario sets (`model.script(...)`).
-// The flow server is pointed at them (WHATSAPP_GRAPH_URL, ANTHROPIC_BASE_URL), so nothing leaves the machine.
+//   - The language models, Anthropic's Messages API and Google's Gemini API, on one address: both answer, in call order,
+//     from the one script a scenario sets (`model.script(...)`).
+// The flow server is pointed at them (WHATSAPP_GRAPH_URL, ANTHROPIC_BASE_URL, GEMINI_BASE_URL), so nothing leaves the machine.
 import { createServer } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -75,7 +76,7 @@ export async function startFakes({ graphPort, modelPort }) {
     return send(res, 404, { error: { message: `dev-flow fake Graph: no route ${req.method} ${url.pathname}`, code: 100 } });
   });
 
-  // ------------------------------------------------------------ Anthropic (Messages)
+  // ------------------------------------------------------------ Language models (Anthropic Messages, Gemini generateContent)
   const model = {
     /** Every request the server made: { system, messages, tools: [names], model }. */
     calls: [],
@@ -90,7 +91,19 @@ export async function startFakes({ graphPort, modelPort }) {
     },
   };
   let msgId = 0;
-  const anthropic = createServer(async (req, res) => {
+  const gemini = async (req, res, name) => {
+    const body = await readJson(req);
+    model.calls.push({ model: name, system: body.systemInstruction, messages: body.contents, tools: [] });
+    const step = model.queue.shift();
+    if (!step) return send(res, 400, { error: { code: 400, status: 'INVALID_ARGUMENT', message: 'dev-flow: the scenario scripted no model reply for this call' } });
+    return send(res, 200, {
+      candidates: [{ index: 0, content: { role: 'model', parts: [{ text: step.text }] }, finishReason: 'STOP' }],
+      usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, totalTokenCount: 15 },
+    });
+  };
+  const models = createServer(async (req, res) => {
+    const geminiModel = /\/models\/([^/:]+):generateContent$/.exec(req.url)?.[1];
+    if (req.method === 'POST' && geminiModel) return gemini(req, res, geminiModel);
     if (req.method !== 'POST' || !req.url.endsWith('/messages')) return send(res, 404, { type: 'error', error: { type: 'not_found_error', message: req.url } });
     const body = await readJson(req);
     model.calls.push({ model: body.model, system: body.system, messages: body.messages, tools: (body.tools ?? []).map((t) => t.name) });
@@ -113,12 +126,12 @@ export async function startFakes({ graphPort, modelPort }) {
   });
 
   await listen(graph, graphPort);
-  await listen(anthropic, modelPort);
+  await listen(models, modelPort);
   return {
     whatsapp,
     model,
     graphUrl: `http://127.0.0.1:${graphPort}`,
     modelUrl: `http://127.0.0.1:${modelPort}/v1`,
-    close: () => Promise.all([graph, anthropic].map((s) => new Promise((r) => (s.closeAllConnections?.(), s.close(r))))),
+    close: () => Promise.all([graph, models].map((s) => new Promise((r) => (s.closeAllConnections?.(), s.close(r))))),
   };
 }

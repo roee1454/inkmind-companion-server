@@ -25,6 +25,14 @@ describe('estimateCostUsd', () => {
   });
 });
 
+describe('gemini-3.8-flash', () => {
+  it('counts what Gemini read from its own cache at the cached price, and no price for the write', () => {
+    const u = { inputTokens: 1_000_000, cacheReadTokens: 600_000, cacheWriteTokens: undefined, outputTokens: 100_000 };
+    // 400k fresh * 1.5 + 600k * 0.15 + 100k * 7.5, per million
+    expect(estimateCostUsd('gemini-3.8-flash', u)).toBeCloseTo(0.6 + 0.09 + 0.75, 6);
+  });
+});
+
 describe('costForBudgetUsd', () => {
   it('prices an unlisted model at the Opus level instead of free', () => {
     const u = { inputTokens: 1_000_000, outputTokens: 1_000_000, cacheReadTokens: 0, cacheWriteTokens: 0 };

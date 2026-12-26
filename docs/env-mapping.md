@@ -18,6 +18,7 @@ The new side is `src/platform/config/env.schema.ts` (validated at boot). A varia
 | Variable | Phase | Old reader | Note |
 |---|---|---|---|
 | `ANTHROPIC_API_KEY` | P4 | AI engine, MCP assistant | |
+| `GEMINI_API_KEY` | new (BC-182) | none | Words the customer bot's replies. From a Google project with billing on |
 | `GROQ_API_KEY` | P4 | voice-note transcription | |
 | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_BUSINESS_ACCOUNT_ID`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | P4 | WhatsApp client and webhook | Meta calls one webhook URL, so the switch happens at cutover (P6) |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | P5 | Google Calendar | Old code also accepted `GOOGLE_CLIENT_ID/SECRET` aliases: dropped, one name only |
