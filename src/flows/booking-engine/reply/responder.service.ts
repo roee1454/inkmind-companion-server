@@ -286,7 +286,7 @@ export class ResponderService {
     try {
       const { output } = await generateText({
         model: this.models.phraser(),
-        // The instructions, the voice examples and the studio's context come first and are the same every turn, so Gemini caches them by itself.
+        // The instructions, the voice examples and the studio's context come first and are the same every turn, so a long enough prompt is cached by Gemini itself.
         system: systemWithBase(PHRASER_PROMPT, context, base),
         prompt,
         output: Output.object({ schema: phraserOutputSchema }),

@@ -18,7 +18,7 @@ describe('ModelProvider (BC-182)', () => {
 
   it('words replies on Gemini and reads and translates on Claude', () => {
     const p = provider();
-    expect(idOf(p.phraser())).toBe('gemini-3.8-flash');
+    expect(idOf(p.phraser())).toBe('gemini-4-hydrogen');
     for (const m of [p.interpreter(), p.catchUp(), p.translator()]) expect(idOf(m)).toMatch(/^claude-/);
   });
 
@@ -43,7 +43,7 @@ describe('ModelProvider (BC-182)', () => {
     expect(usage.outputTokens).toBe(12);
     expect(usage.inputTokenDetails.cacheReadTokens).toBe(60);
     const [url, init] = fetched.mock.calls[0];
-    expect(String(url)).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent');
+    expect(String(url)).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent');
     expect(new Headers(init?.headers).get('x-goog-api-key')).toBe('gemini-key');
     const body = JSON.parse(String(init?.body));
     expect(body.systemInstruction.parts.map((x: { text: string }) => x.text)).toEqual(['המדריך', 'היום']);
