@@ -1820,3 +1820,14 @@ The owner (2026-12-25): "it passes a question to the team on every small thing i
 - As before: a medical question, a complaint, a minor, an offensive message, a foreign language and a customer who asks for a person go to staff at once, and calendars that disagree are for staff.
 - Tests: `reply/parked.rules.spec.ts`, `turn/turn.rules.spec.ts`, `test/bot-second-look.e2e-spec.ts`, `test/booking-engine-turn.e2e-spec.ts`, `test/acceptance-request.e2e-spec.ts`.
 **Status:** approved by the owner (2026-12-26).
+
+## BC-182: The bot's replies are worded by Gemini 4 Hydrogen
+The owner (2026-12-26) asked to move to Google, and chose Gemini 4 Hydrogen over Gemini 3.8 Flash after both worded the same 49 situations at low thinking. Neither invented studio facts. Hydrogen took 2.6 seconds a reply (median) against 1.9, at about 0.75 cents a reply. It replaces Claude Haiku at medium effort (BC-170) as the phraser, the model that words what the customer reads.
+- `ModelProvider.phraser()` is `gemini-4-hydrogen` through `@ai-sdk/google`, at the thinking level in `PHRASER_THINKING`. The guide, the goals, the output guard and the one retry are unchanged. The interpreter, the catch-up and the English translator stay on Haiku.
+- **New variable `GEMINI_API_KEY`.** Without it no reply can be worded and the conversation goes to staff, as with a missing `ANTHROPIC_API_KEY`. So it has to be set before this is deployed. Its Google project needs billing on: Google may use what is sent without billing to improve its products, and people may read it.
+- The spend ceiling and the budget of a simulation run count Gemini calls too (1.50 dollars per million input tokens, 7.50 output, thinking included).
+- The costs page does not show Google's cost; it still shows Claude, WhatsApp and Groq.
+- Gemini caches the start of a prompt of 4,096 tokens or more by itself; the bot's prompts were about 3,200 in the check, so most calls are not cached. The instructions still come first.
+- When the credit of the Google project runs out no reply can be worded, and every conversation goes to staff.
+- Tests: `integrations/anthropic/model-provider.client.spec.ts`, `pricing.rules.spec.ts`; `pnpm dev:flow` answers for Gemini with a local fake.
+**Status:** asked for by the owner (2026-12-26).

@@ -18,7 +18,7 @@ import { botTextsSchema } from '../../../domain/settings/settings.rules.js';
 import { ProjectPolicyService } from '../../../domain/settings/project-policy/project-policy.service.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { parseWorkHours } from '../../../domain/staff/staff.rules.js';
-import { PHRASER_EFFORT } from '../../../integrations/anthropic/defaults.js';
+import { PHRASER_THINKING } from '../../../integrations/anthropic/defaults.js';
 import { ModelProvider } from '../../../integrations/anthropic/model-provider.client.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { depositAmountFor } from '../booking-engine.rules.js';
@@ -286,11 +286,11 @@ export class ResponderService {
     try {
       const { output } = await generateText({
         model: this.models.phraser(),
-        // The instructions, the voice examples and the studio's context are the same every turn: cached for an hour.
+        // The instructions, the voice examples and the studio's context come first and are the same every turn, so a long enough prompt is cached by Gemini itself.
         system: systemWithBase(PHRASER_PROMPT, context, base),
         prompt,
         output: Output.object({ schema: phraserOutputSchema }),
-        providerOptions: { anthropic: { effort: PHRASER_EFFORT } },
+        providerOptions: { google: { thinkingConfig: { thinkingLevel: PHRASER_THINKING } } },
         abortSignal: AbortSignal.timeout(PHRASER_TIMEOUT_MS),
       });
       return output;

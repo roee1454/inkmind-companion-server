@@ -25,6 +25,14 @@ describe('estimateCostUsd', () => {
   });
 });
 
+describe('gemini-4-hydrogen', () => {
+  it('counts what Gemini read from its own cache at the cached price', () => {
+    const u = { inputTokens: 1_000_000, cacheReadTokens: 600_000, cacheWriteTokens: undefined, outputTokens: 100_000 };
+    // 400k fresh * 1.5 + 600k * 0.075 + 100k * 7.5, per million
+    expect(estimateCostUsd('gemini-4-hydrogen', u)).toBeCloseTo(0.6 + 0.045 + 0.75, 6);
+  });
+});
+
 describe('costForBudgetUsd', () => {
   it('prices an unlisted model at the Opus level instead of free', () => {
     const u = { inputTokens: 1_000_000, outputTokens: 1_000_000, cacheReadTokens: 0, cacheWriteTokens: 0 };

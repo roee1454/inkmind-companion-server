@@ -1,4 +1,4 @@
-/** USD per million tokens. Cache writes are the one-hour kind the bot uses (twice the input price). */
+/** USD per million tokens. Claude's cache writes are the one-hour kind the bot uses (twice the input price). */
 interface ModelPrice {
   input: number;
   output: number;
@@ -14,6 +14,8 @@ const PRICES: Record<string, ModelPrice> = {
     cacheRead: 0.01,
     cacheWrite: 0.2,
   },
+  // Gemini caches by itself. From 2027-01-12 Google charges 1.25 times the input price for what it writes to the cache.
+  'gemini-4-hydrogen': { input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite: 1.875 },
 };
 
 export interface TokenUsage {
