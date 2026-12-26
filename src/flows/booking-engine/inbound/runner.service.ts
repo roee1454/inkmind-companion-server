@@ -128,6 +128,8 @@ export class EngineTurnRunner {
       await this.send(conversationId, conversation.customer.phone, unreadableReply(pending.unreadable));
       return { ran: true, delivery: 'send' };
     }
+    // BC-185: the welcome is said once in a conversation. A full window may hide an older reply, so it is no opening.
+    const opening = rows.length < RECENT_MESSAGES && !recent.some((m) => m.direction === 'outbound');
     const lastBot = [...recent].reverse().find((m) => m.direction === 'outbound' && m.senderType === 'ai_bot')?.body ?? null;
     const lines = recent
       .map((m) => ({ ...m, text: lineText(m) }))
@@ -179,7 +181,7 @@ export class EngineTurnRunner {
     }
     // BC-103: where the customer says they found the studio is kept for the analytics; a failure never costs the reply.
     if (turn.reading?.source) await this.intake.learnSource(conversation.customerId, turn.reading.source).catch((e: unknown) => this.logger.warn(`source not saved: ${String(e)}`));
-    const worded = await this.simulationRuns.pay(phone, () => this.responder.compose(turn, conversation.customer.name || null, { firstReply: lastBot === null, previous: lastBot, conversationId, history, language, textOnly: delivery === 'draft' }));
+    const worded = await this.simulationRuns.pay(phone, () => this.responder.compose(turn, conversation.customer.name || null, { firstReply: opening, previous: lastBot, conversationId, history, language, textOnly: delivery === 'draft' }));
     if (worded.over) return over();
     const composed = worded.value;
     // Second gate: what the turn decided is saved and stays, the reply that ignores the new message is not sent (nor kept as a draft).

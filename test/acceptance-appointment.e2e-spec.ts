@@ -898,11 +898,11 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
     it('C7: at level supervised a phrased reply is a draft and nothing goes out', async () => {
       await t.app.get(SettingsService).update({ botLevel: 'supervised' });
       const c = await customer(t);
-      const { reply } = await c.says('היי', { intent: 'greeting' }, { phrased: 'היי! איך אפשר לעזור?' });
-      expect(reply).toBe('היי! איך אפשר לעזור?');
+      const { reply } = await c.says('היי', { intent: 'greeting' }, { phrased: 'איך אפשר לעזור?' });
+      expect(reply).toBe('איך אפשר לעזור?');
       expect(t.whatsapp.sentText).toEqual([]);
       const { body } = await t.http().get(`/v1/conversations/${c.conversation.id}/bot-draft`).set(bearer(owner)).expect(200);
-      expect(body.draft).toMatchObject({ text: 'היי! איך אפשר לעזור?' });
+      expect(body.draft).toMatchObject({ text: 'ברוך הבא לINKMIND קעקועים\n\nאיך אפשר לעזור?' });
     });
 
     it('C9: at level off the bot does not answer', async () => {
@@ -951,7 +951,7 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       t.models.phrasings.push('בשמחה! מתי נוח לך?');
       await t.http().post(`/v1/conversations/${c.conversation.id}/resume-bot`).set(bearer(owner)).send({}).expect(200);
       expect((await conversationOf(c.conversation.id)).control).toBe('bot');
-      expect(sent()).toEqual(['בשמחה! מתי נוח לך?']);
+      expect(sent()).toEqual(['ברוך הבא לINKMIND קעקועים', 'בשמחה! מתי נוח לך?']);
     });
 
     it('C5: given back with everything answered, the bot stays silent', async () => {
@@ -999,8 +999,8 @@ describe('Acceptance: appointment, health form, deposit and control (e2e)', () =
       const d = inDays(10);
       const words = `${dm(d)} בשעה 10:00`;
       await c.says(words, { intent: 'propose_slot', slotText: modelSlot(words) });
-      expect(sent()).toHaveLength(1);
-      expect(sent()[0]).toContain('מתאים לך?');
+      // The draft before it was never sent, so this is what opens the conversation (BC-185).
+      expect(sent()).toEqual(['ברוך הבא לINKMIND קעקועים', expect.stringContaining('מתאים לך?')]);
     });
     describe('C11, B-60: pause until a time and block', () => {
       const pause = (id: string, until: Date) =>

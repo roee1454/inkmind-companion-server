@@ -68,18 +68,16 @@ describe('tidyPhrasing', () => {
 });
 
 describe('tidyMessages', () => {
-  it('keeps ✨ once in the first reply, and otherwise only a 🖤 that closes the reply', () => {
-    expect(tidyMessages(['היי ✨ מה הרעיון?'], true, 3)).toEqual(['היי ✨ מה הרעיון?']);
-    expect(tidyMessages(['היי ✨', 'מה הרעיון? ✨'], true, 3)).toEqual(['היי ✨', 'מה הרעיון?']);
-    expect(tidyMessages(['סבבה 🖤', 'נתראה 🖤'], false, 3)).toEqual(['סבבה', 'נתראה 🖤']);
-    expect(tidyMessages(['שואל בסטודיו ✨'], false, 3)).toEqual(['שואל בסטודיו']);
+  it('keeps only a 🖤 that closes the reply', () => {
+    expect(tidyMessages(['סבבה 🖤', 'נתראה 🖤'], 3)).toEqual(['סבבה', 'נתראה 🖤']);
+    expect(tidyMessages(['שואל בסטודיו ✨'], 3)).toEqual(['שואל בסטודיו']);
   });
   it('puts a comma where an emoji stood between two sentences', () => {
-    expect(tidyMessages(['קיבלתי 🖤 הצוות בודק'], false, 3)).toEqual(['קיבלתי, הצוות בודק']);
+    expect(tidyMessages(['קיבלתי 🖤 הצוות בודק'], 3)).toEqual(['קיבלתי, הצוות בודק']);
   });
   it('drops empty messages and joins those past the limit', () => {
-    expect(tidyMessages(['א', ' ', 'ב', 'ג', 'ד'], false, 3)).toEqual(['א', 'ב', 'ג\nד']);
-    expect(tidyMessages(['א', 'ב'], false, 1)).toEqual(['א\nב']);
+    expect(tidyMessages(['א', ' ', 'ב', 'ג', 'ד'], 3)).toEqual(['א', 'ב', 'ג\nד']);
+    expect(tidyMessages(['א', 'ב'], 1)).toEqual(['א\nב']);
   });
 });
 

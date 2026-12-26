@@ -11,6 +11,15 @@ import type { ReplyInput } from './reply.rules.js';
 export const PARKED_ACK = 'את זה אני שואל בסטודיו, יכתבו לך פה';
 
 /**
+ * Words of a phrased answer that promise to check with the studio, which only staff can keep. The phraser flags it
+ * itself (`needsStaff`); this catches a promise it forgot to flag (B-08).
+ */
+export const WILL_CHECK = /אבדוק|אברר|אשאל|אחזור אלי|בודק (?:את (?:זה|זאת) )?(?:עם|מול)|אעביר (?:את )?(?:זה|השאלה|לצוות|לסטודיו)|העברתי (?:את (?:זה|השאלה) )?לצוות|מעביר את (?:זה|השאלה)|יחזור אלי|יחזרו אלי|יענה לך|יענו לך|יכתבו לך|(?<!\p{L}|אתה )ו?(?:שואל|מברר)(?!\p{L})/u;
+
+/** BC-184: "I'm telling Maya", said to a customer who writes that they are late: they were told, so `PARKED_ACK` is not added. */
+export const PASSED_ON = /(?<!\p{L})(?:אומר ל(?!ך|כם|כן)\p{L}|מעביר )/u;
+
+/**
  * BC-181: said to the model before a question goes to staff, since they answer for it: most of what it passed on was
  * already in what it was given.
  */
@@ -19,6 +28,7 @@ export function lookAgain(questions: readonly string[]): string {
     `עוד לא שלחת. כתבת שאתה שואל בסטודיו${questions.length ? ` על: ${questions.join(' / ')}` : ''}. לפני שמטריחים את הצוות, תבדוק שוב:`,
     'התשובה כתובה ב־<facts>, ב־<studio_context> או ב־<booking>, או שזו שאלה כללית על קעקועים: תענה עליה, בלי לומר שאתה שואל או בודק, ו־parked הוא null.',
     'לא ברור מה הלקוח שואל: תשאל אותו למה הוא מתכוון, ו־parked הוא null.',
+    'הלקוח הודיע על משהו שהצוות צריך לדעת, כמו איחור: זה נשאר כמו שכתבת, גם ב־parked.',
     'שאלה על הסטודיו שהתשובה לה לא כתובה: תכתוב שוב שאתה שואל ושיכתבו לו פה, ותרשום אותה ב־parked. לא מנחשים.',
   ].join('\n');
 }

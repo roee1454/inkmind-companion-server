@@ -113,8 +113,12 @@ export interface IncludeVerdict {
   wrong: string | null;
 }
 
+/** "ב־11:00 תפוס" says no to an hour, so it is not one offered on the day beside it (BC-184). */
+const TURNED_DOWN = /(?<![\d:])(?:ב[־-]?)?\d{1,2}:\d{2}(?= (?:כבר )?(?:תפוס|לא פנוי)(?!\p{L}))/gu;
+
 /** Whether the phrased text holds every choice. `asked` is the customer's last message: a day they named needs no repeating. */
-export function checkIncluded(text: string, inc: Include, asked = ''): IncludeVerdict {
+export function checkIncluded(phrased: string, inc: Include, asked = ''): IncludeVerdict {
+  const text = phrased.replace(TURNED_DOWN, '');
   const links = inc.must.some((m) => !text.includes(m));
   if (inc.days.length <= 1) {
     const [day] = inc.days;

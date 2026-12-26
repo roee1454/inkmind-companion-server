@@ -23,8 +23,11 @@ export async function engineStudio(t: TestApp, settings: Record<string, unknown>
 export const addArtist = (t: TestApp, name: string, data: Record<string, unknown> = {}) =>
   t.prisma.staff.create({ data: { email: `${name}.${Date.now()}@studio.test`, role: 'staff', name, workHours: openAllWeek(), ...data } });
 
+/** What opens the first reply of every conversation (BC-185). */
+export const WELCOME = /^(?:ברוך הבא|ברוכה הבאה) לINKMIND קעקועים\n\n|^Welcome to INKMIND Tattoos\n\n/u;
+
 export interface Said {
-  /** What the customer got: the sent text at level free, the draft at supervised, null when the bot stayed silent. */
+  /** What the customer got: the sent text at level free, the draft at supervised, null when the bot stayed silent. The welcome of a first reply (BC-185) is left out. */
   reply: string | null;
   outcome: Awaited<ReturnType<EngineTurnRunner['run']>>;
 }
@@ -62,7 +65,7 @@ export async function customer(t: TestApp, name = 'דנה') {
     if (reads?.kind && !opts.keepArtistStep && (await request())?.state === 'choosing_artist' && (await t.prisma.staff.count({ where: { active: true } })) === 1)
       return says('כן', { intent: 'confirm' }, { ...(opts.at ? { at: opts.at } : {}), ...(opts.phrased ? { phrased: opts.phrased } : {}) });
     const turn = await t.prisma.botTurn.findFirst({ where: { conversationId: conversation.id }, orderBy: { createdAt: 'desc' } });
-    return { outcome, reply: outcome.ran ? (turn?.replyText ?? null) : null };
+    return { outcome, reply: outcome.ran ? (turn?.replyText?.replace(WELCOME, '') ?? null) : null };
   };
   const question = async () => (await t.prisma.conversation.findUniqueOrThrow({ where: { id: conversation.id } })).botQuestion as { kind: string; options: { label: string; value: string }[] } | null;
   return { customer: row, conversation, says, request, question };

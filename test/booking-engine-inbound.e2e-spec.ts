@@ -63,8 +63,8 @@ describe('Booking engine inbound (e2e)', () => {
     t.models.phrasings.push('בשמחה! מתי נוח לך?');
     const conv = await post('היי, רוצה ייעוץ');
     await flush(conv.id);
-    expect(t.whatsapp.sentText).toEqual([{ to: `+${PHONE}`, body: 'בשמחה! מתי נוח לך?' }]);
-    expect(await t.prisma.botTurn.findFirstOrThrow()).toMatchObject({ outcome: 'sent', replyText: 'בשמחה! מתי נוח לך?' });
+    expect(t.whatsapp.sentText).toEqual(['ברוך הבא לINKMIND קעקועים', 'בשמחה! מתי נוח לך?'].map((body) => ({ to: `+${PHONE}`, body })));
+    expect(await t.prisma.botTurn.findFirstOrThrow()).toMatchObject({ outcome: 'sent', replyText: 'ברוך הבא לINKMIND קעקועים\n\nבשמחה! מתי נוח לך?' });
     expect(await t.prisma.bookingRequest.count()).toBe(1);
   });
 
@@ -110,7 +110,7 @@ describe('Booking engine inbound (e2e)', () => {
     const conv = await post('היי, רוצה ייעוץ');
     await flush(conv.id);
     expect(t.whatsapp.sentText).toEqual([]);
-    expect(await t.prisma.botTurn.findFirstOrThrow()).toMatchObject({ outcome: null, replyText: 'בשמחה! מתי נוח לך?' });
+    expect(await t.prisma.botTurn.findFirstOrThrow()).toMatchObject({ outcome: null, replyText: 'ברוך הבא לINKMIND קעקועים\n\nבשמחה! מתי נוח לך?' });
   });
 
   it('does not answer a conversation staff control', async () => {
@@ -129,12 +129,12 @@ describe('Booking engine inbound (e2e)', () => {
     await flush(conv.id);
 
     const { body } = await t.http().get(`/v1/conversations/${conv.id}/bot-draft`).set(bearer(owner)).expect(200);
-    expect(body.draft).toMatchObject({ text: 'בשמחה! מתי נוח לך?' });
+    expect(body.draft).toMatchObject({ text: 'ברוך הבא לINKMIND קעקועים\n\nבשמחה! מתי נוח לך?' });
     await t.http().post(`/v1/conversations/${conv.id}/bot-draft/${body.draft.turnId}/send`).set(bearer(owner)).send({ text: 'היי! מתי נוח לך להגיע?' }).expect(201);
     expect(t.whatsapp.sentText.map((m) => m.body)).toEqual(['היי! מתי נוח לך להגיע?']);
     expect(await t.prisma.botTurn.findUniqueOrThrow({ where: { id: body.draft.turnId } })).toMatchObject({
       outcome: 'draft_edited',
-      replyText: 'בשמחה! מתי נוח לך?',
+      replyText: 'ברוך הבא לINKMIND קעקועים\n\nבשמחה! מתי נוח לך?',
       staffText: 'היי! מתי נוח לך להגיע?',
     });
     expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: conv.id } })).control).toBe('bot');
