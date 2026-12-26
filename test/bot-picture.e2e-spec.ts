@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { customer, engineStudio } from './helpers/acceptance.js';
+import { inDays } from './helpers/dates.js';
 import { bearer, createTestApp, resetDatabase, type SessionBody, type TestApp } from './helpers/test-app.js';
 
 /**
  * BC-189: a picture goes on with the booking. On 2026-12-26 a customer who asked for a Goku on the arm sent a picture and
  * "כזה": the bot said the artist would see it, asked nothing more, and staff never got a card.
  */
-describe('A picture in the middle of a booking (BC-189, e2e)', () => {
+describe('A picture in the middle of a booking (BC-189, BC-190, e2e)', () => {
   let t: TestApp;
   let owner: SessionBody;
 
@@ -71,5 +72,20 @@ describe('A picture in the middle of a booking (BC-189, e2e)', () => {
     await c.says('', null, { file: 'image', phrased: 'שמרתי, רואי יראה אותה' });
     expect(said()).toContain('רואי יראה אותה');
     expect((await cards())[0]!.details.references).toHaveLength(2);
+  });
+
+  it('BC-190: once the appointment is booked, the project shows the picture', async () => {
+    const c = await goku();
+    await c.says('כזה', like, { file: 'image', phrased: 'קיבלתי את התמונה, באיזה גודל בערך?' });
+    const { id } = (await c.request())!;
+    const start = inDays(10);
+    const estimate = { priceMin: 900, priceMax: 1500, durationMinutes: 240, deposit: 100, sessions: 1 };
+    await t.prisma.bookingRequest.update({ where: { id }, data: { kind: 'session', state: 'awaiting_staff', softHold: true, staffId: owner.staff.id, proposedStart: start, estimate } });
+    await t.http().post(`/v1/bot-cards/approval/${id}`).set(bearer(owner)).send({ decision: { action: 'approve' } }).expect(204);
+
+    const { projectId } = await t.prisma.appointment.findFirstOrThrow({ where: { customerId: c.customer.id } });
+    const { files } = (await t.http().get(`/v1/projects/${projectId}`).set(bearer(owner)).expect(200)).body;
+    expect(files.inspiration).toEqual([expect.objectContaining({ url: expect.stringContaining('messages/image-'), payment: null })]);
+    expect(files.receipts).toEqual([]);
   });
 });

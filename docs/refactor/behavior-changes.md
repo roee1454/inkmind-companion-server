@@ -58,6 +58,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-086 | Studio setup steps in three stages: `GET /onboarding/setup` computes 12 steps (done, skipped, stage) on the server; skip and hide routes replace the checklist routes; stage 1 cannot be skipped and the card hides only once the bot is ready | `openapi.json` (routes, schemas), onboarding flow, two error codes | approved |
 | BC-090 | An AI app can be connected as staff: a token carries an access (`read` or `staff`) the member picks on the connect page, and with `staff` the MCP endpoint has a tool for what a staff member does in the app (price, consultation, approve a time, write to customers, book, projects); the connect page takes the ink look of the app | `access_tokens.access`, `oauth_codes.access` (default `read`), `POST /access-tokens`, `POST /oauth/authorize/approve`, `openapi.json`, MCP tools | approved |
 | BC-191 | A Google Calendar event opens with a link to the appointment's project in the app; project links open the installed native apps | event description, `/.well-known/apple-app-site-association` | approved |
+| BC-190 | A project shows the pictures of the booking request that opened it | `ProjectDetailsDto.files.inspiration` (`domain/projects/files`) | approved |
 | BC-189 | A picture goes on with the booking: the bot asks for what is missing or goes back to its open question, and says an artist sees it only once one is settled; an answer dropped because the customer kept writing is given with the next one | booking engine | approved |
 | BC-188 | Half an hour into an appointment with no word of a delay staff are asked whether the customer came; "no" marks a no-show and the bot offers a new time | `appointments.arrivalAskedAt`, `/v1/bot-cards` (kind `arrival`, actions `arrived` and `no_show`), timer `arrival_due`, MCP tool `mark_arrival` | approved |
 | BC-187 | A later hour a late customer settled with staff moves the appointment | `appointments.lateReadAt`, `appointments.lateNoticeAt` | approved |
@@ -1907,6 +1908,13 @@ The owner (2026-12-26), on a live conversation: a customer asked for a Goku on t
 - A reply is dropped when the customer writes while it is being worded. What it decided stays; now a turn that only answered is read again with the new message, and a question about missing details that never went out counts as not asked. A dropped turn no longer counts as "not understood".
 - Tests: `test/bot-picture.e2e-spec.ts`, `inbound/runner.restart.spec.ts`, `turn/turn.rules.spec.ts`.
 **Status:** approved (a fix for what the owner reported on 2026-12-26; told to him in the thread before it was built).
+
+## BC-190: A project shows the pictures of the booking that opened it
+The owner (2026-12-26): "אין דרך אמיתית לראות היום תמונות השראה חוץ מללכת לשיחה עם הלקוח עצמו", on the project of a Goku tattoo whose picture he had seen on the estimate card.
+- BC-072 looked for requests by `projectId`, which only a move or a next session has. The request of a first booking opens its project with the appointment and holds just `appointmentId`, so its pictures never reached the project. Its test wrote `projectId` by hand and missed it.
+- `ProjectFilesService` now takes the requests of the project's appointments, and those not booked yet that name the project. Nothing is stored anew, so projects booked before this change show their pictures too. An appointment moved to another project takes its pictures along.
+- Tests: `test/bot-picture.e2e-spec.ts`, `test/projects.e2e-spec.ts`.
+**Status:** approved (asked for by the owner on 2026-12-26).
 
 ## BC-191: The Google Calendar event links to the project
 The owner (2026-12-26): "אפשר להוסיף לשורה ביומן גוגל כאשר נקבע תור חדש קישור עמוק לאפליקציה שיפתח את מסך הפרויקט המדובר שכל הנתונים יהיו לנציג מול העיניים".
