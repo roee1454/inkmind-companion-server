@@ -14,7 +14,7 @@ const ok = { missing: false, wrong: null };
 describe('includeOf (BC-170)', () => {
   it('gives the slots by day, a stretch of half hours by its ends', () => {
     const inc = slots(...['12:00', '12:30', '13:00', '16:00'].map((h) => `יום שלישי 22.12 ב־${h}`), 'יום רביעי 12.1.2027 ב־09:00');
-    expect(inc.lines).toEqual(['יום שלישי 22.12: בין 12:00 ל־13:00, 16:00', 'יום רביעי 12.1.2027: 09:00']);
+    expect(inc.lines).toEqual(['יום שלישי 22.12: בין השעות 12:00-13:00, בנוסף גם 16:00', 'יום רביעי 12.1.2027: 09:00']);
     expect(inc.days[0]!.required).toEqual(['12:00', '13:00', '16:00']);
   });
   it('gives the artists by first name with their links, and leaves out whoever is free (BC-183)', () => {

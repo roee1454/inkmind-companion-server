@@ -63,6 +63,17 @@ export function renderOptions(q: BotQuestion | null): string | null {
   }
 }
 
+/** A name the customer wrote is said back only when it looks like one: the text around it is sent as written. */
+const NAME = /^\p{L}[\p{L}'’\-]{1,14}(?: \p{L}[\p{L}'’\-]{1,14})?$/u;
+
+/** BC-183, the owner's words: no such artist, and who does work here with their links. */
+export function unknownArtistText(asked: string | null, q: BotQuestion): string {
+  const people = q.options.filter((o) => o.value !== 'any').map((o) => o.label);
+  const name = asked?.trim() ?? '';
+  const who = people.length > 1 ? 'הנה המקעקעים שכרגע עובדים אצלנו' : 'הנה מי שכרגע עובד אצלנו';
+  return [`אין לנו ${NAME.test(name) ? name : 'מקעקע בשם הזה'} בסטודיו, ${who}:`, ...people].join('\n');
+}
+
 const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
 
 /** The times in order, starts half an hour apart together. */
@@ -76,13 +87,19 @@ export function timeRuns(times: readonly string[]): string[][] {
   return runs;
 }
 
-/** "בין 10:00 ל־12:00 או ב־16:00": three or more starts half an hour apart are said as a stretch. */
+/** "בין השעות 10:00-12:00": three or more starts half an hour apart are said as a stretch. */
+export const isStretch = (run: readonly string[]): boolean => run.length >= 3;
+
+/** "בין השעות 10:00-12:00, בנוסף גם ב־16:00" (the owner's words, BC-183), or "ב־10:00 או ב־14:00" with no stretch. */
 export function timesSentence(times: readonly string[]): string {
-  const parts = timeRuns(times).flatMap((r) => (r.length >= 3 ? [`בין ${r[0]} ל־${r.at(-1)}`] : r.map((t) => `ב־${t}`)));
-  return orList(parts);
+  const runs = timeRuns(times);
+  const stretches = runs.filter(isStretch).map((r) => `${r[0]}-${r.at(-1)}`);
+  const single = runs.filter((r) => !isStretch(r)).flat().map((t) => `ב־${t}`);
+  if (!stretches.length) return orList(single);
+  return `בין השעות ${stretches.join(' ו־')}${single.length ? `, בנוסף גם ${orList(single)}` : ''}`;
 }
 
-/** "יש מקום ביום שלישי 22.12 בין 10:00 ל־12:00 או ב־16:00": times of the same day share the day. */
+/** "יש מקום ביום שלישי 22.12 בין השעות 10:00-12:00, בנוסף גם ב־16:00": times of the same day share the day. */
 function slotSentence(labels: readonly string[]): string {
   const byDay = new Map<string, string[]>();
   for (const label of labels) {

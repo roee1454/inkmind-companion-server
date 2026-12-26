@@ -199,7 +199,7 @@ export class ResponderService {
     // With staff in control only studio texts go out; nothing is phrased in the bot's own words.
     const parts = opts.fixedOnly ? planned.filter((p) => p.kind !== 'say') : planned;
     const fixed = parts.flatMap((p) => (p.kind === 'say' ? [] : [p.text]));
-    const asks = turn.question?.kind === 'choose_artist' && (parts.some((p) => p.kind === 'include') || fixed.includes(renderOptions(turn.question) ?? '')) ? { asksArtist: true } : {};
+    const asks = turn.question?.kind === 'choose_artist' && (parts.some((p) => p.kind === 'include') || fixed.includes(renderOptions(turn.question) ?? '') || (d.do === 'reply' && d.reply === 'unknown_artist')) ? { asksArtist: true } : {};
     const says = parts.filter((p) => p.kind === 'say');
     if (!says.length) return { ...replyOf(studioMessages(parts)), needsStaff: false, ...asks, ...withTemplate };
 

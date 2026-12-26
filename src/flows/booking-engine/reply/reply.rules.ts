@@ -9,7 +9,7 @@ import { OPEN_QUESTION, slotLabel } from '../turn/question.rules.js';
 import { dayAndHour } from './facts/booked.rules.js';
 import type { SayWhat } from './wording/goals.rules.js';
 import { type Include, includeOf } from './wording/include.rules.js';
-import { appointmentVars, fillText, KIND_LABEL, renderOptions, reviewText, slotVars, yourWords } from './text.rules.js';
+import { appointmentVars, fillText, KIND_LABEL, renderOptions, reviewText, slotVars, yourWords, unknownArtistText } from './text.rules.js';
 
 // What the bot says after a turn (docs/bot-spec README): the machine decides what to say, the model only
 // phrases the `say` parts, and sensitive texts (the slot confirmation, booking confirmed, payment) go out
@@ -204,6 +204,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
       say('sign_form_first');
     } else if (d.reply === 'haggle') say('haggle', [...(input.customerQuestion ? [`מה הלקוח כתב: ${input.customerQuestion}`] : []), ...(input.answerFacts ?? [])]);
     else if (d.reply === 'price_first') say('price_needs_details', missing);
+    else if (d.reply === 'unknown_artist' && input.question?.kind === 'choose_artist') fixed(unknownArtistText(input.askedArtist ?? null, input.question));
     else if (d.reply === 'unknown_artist') say('unknown_artist', input.askedArtist ? [`השם שהלקוח כתב: ${input.askedArtist}`] : []);
     else say(REPLY_SAY[d.reply], d.reply === 'waitlist_place' && input.waitlist?.place ? [`מקום ברשימה: ${input.waitlist.place}`] : []);
   }
@@ -344,8 +345,9 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     if (input.sideQuestion && !(input.questionAnswered ?? Boolean(input.faqAnswer))) say('answer_question', [`השאלה: ${input.sideQuestion}`, ...studio]);
     if (input.otherQuestion && input.sideQuestion) say('answer_question', [`השאלה: ${input.otherQuestion}`, ...studio]);
   }
-  // Someone who said thanks or asked for a moment still sees the list above; it is not said again (BC-170).
-  const list = d.do === 'reply' && (d.reply === 'thanks' || d.reply === 'hold_on') ? null : renderOptions(input.question);
+  // Someone who said thanks or asked for a moment still sees the list above; it is not said again (BC-170). "No such
+  // artist" holds the list itself (BC-183).
+  const list = d.do === 'reply' && (d.reply === 'thanks' || d.reply === 'hold_on' || (d.reply === 'unknown_artist' && input.question?.kind === 'choose_artist')) ? null : renderOptions(input.question);
   const include = parts.some((p) => p.kind === 'say') ? includeOf(input.question) : null;
   if (list && include) parts.push({ kind: 'include', text: list, include });
   else if (list) fixed(list);

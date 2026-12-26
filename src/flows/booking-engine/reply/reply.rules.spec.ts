@@ -72,6 +72,13 @@ describe('planReply', () => {
     expect(planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, faqAnswer: 'כן.', question })).toContainEqual({ kind: 'fixed', text: 'יש מקום ביום שני 22.12 ב־12:00' });
   });
 
+  it('BC-183: "no such artist" is the studio\'s own words with the list in them, once', () => {
+    const question = { kind: 'choose_artist' as const, target: null, options: [{ label: 'רואי: https://x.co/roee', value: 's1' }, { label: 'מאיה', value: 's2' }, { label: 'לא משנה לי', value: 'any' }], askedAt: 'x' };
+    expect(planReply({ ...base, decision: { do: 'reply', reply: 'unknown_artist' }, askedArtist: 'דניאל', question })).toEqual([
+      { kind: 'fixed', text: 'אין לנו דניאל בסטודיו, הנה המקעקעים שכרגע עובדים אצלנו:\nרואי: https://x.co/roee\nמאיה' },
+    ]);
+  });
+
   it('asks for the slot with the artist hours as the only facts', () => {
     expect(planReply({ ...base, decision: { do: 'start_request', data: { kind: 'consultation' }, slotText: null }, steps: [step(['ask_slot'])] })).toEqual([
       { kind: 'say', what: 'ask_slot', facts: ['הימים והשעות של רואי: ראשון–חמישי 10:00–19:00'] },
