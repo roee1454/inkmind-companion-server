@@ -32,6 +32,11 @@ export class ModelProvider {
     return this.instance(INTERPRETER_AI_MODEL);
   }
 
+  /** The model that reads, around an appointment's hour, whether the customer is late (BC-187). */
+  late(): LanguageModel {
+    return this.instance(INTERPRETER_AI_MODEL);
+  }
+
   /** The model that phrases the booking engine's replies from the facts it is given (flows/booking-engine/reply). */
   phraser(): LanguageModel {
     return this.instance(PHRASER_AI_MODEL);

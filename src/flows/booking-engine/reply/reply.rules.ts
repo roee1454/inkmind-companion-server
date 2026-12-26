@@ -9,7 +9,7 @@ import { OPEN_QUESTION, slotLabel } from '../turn/question.rules.js';
 import { dayAndHour } from './facts/booked.rules.js';
 import type { SayWhat } from './wording/goals.rules.js';
 import { type Include, includeOf } from './wording/include.rules.js';
-import { appointmentVars, fillText, KIND_LABEL, renderOptions, reviewText, slotVars, yourWords, unknownArtistText } from './text.rules.js';
+import { appointmentVars, noShowText, fillText, KIND_LABEL, renderOptions, reviewText, slotVars, yourWords, unknownArtistText } from './text.rules.js';
 
 // What the bot says after a turn (docs/bot-spec README): the machine decides what to say, the model only
 // phrases the `say` parts, and sensitive texts (the slot confirmation, booking confirmed, payment) go out
@@ -233,6 +233,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   // What the machines did, in the order a customer should hear it.
   // A20: the studio's apology comes first; the free slots it offers follow as a list.
   if (input.appointment && effects.has('send_studio_apology')) fixed(fillText(input.texts.studioCancelled, appointmentVars(input.appointment)), true);
+  if (input.appointment && effects.has('send_no_show')) fixed(noShowText(input.appointment.start), true);
   if (effects.has('send_review_request') && input.review) fixed(reviewText(input.review));
   if (effects.has('offer_next_session'))
     say('offer_next_session_healed', [
@@ -268,7 +269,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     say(taken ? 'slot_taken' : 'slot_invalid', [...facts, ...askedBefore]);
   } else if (note?.kind === 'day_full') say('day_full', [...dayFullFacts(note, input.question?.kind === 'choose_slot'), ...askedBefore]);
   else if (note?.kind === 'part_full') say('part_full', [`היום: ${note.day}`, ...askedBefore]);
-  else if (input.question?.kind === 'choose_slot' && !input.slot && d.do !== 'reply') say('offer_day_slots', [...askedBefore, ...(effects.has('send_studio_apology') ? ['הסטודיו ביטל את התור וכבר התנצל על זה, עכשיו רק מציעים מועד אחר'] : [])]);
+  else if (input.question?.kind === 'choose_slot' && !input.slot && d.do !== 'reply') say('offer_day_slots', [...askedBefore, ...(effects.has('send_studio_apology') ? ['הסטודיו ביטל את התור וכבר התנצל על זה, עכשיו רק מציעים מועד אחר'] : []), ...(effects.has('send_no_show') ? ['הלקוח לא הגיע לתור וכבר כתבנו לו על זה ושאלנו אם לקבוע מועד חדש, עכשיו רק מציעים מועדים'] : [])]);
   else if (note?.kind === 'unclear') say('slot_unclear', note.said ? [`התאריך ${note.said} לא קיים`] : []);
   else if (note?.kind === 'which_day') say('ask_which_day');
   // B-95: a rejection reason already asks for another time.
@@ -317,8 +318,8 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   if (effects.has('remind_to_sign')) say('remind_to_sign');
   if (effects.has('tell_customer_staff_will_call')) say('form_in_review');
   const a = input.appointment;
-  if (a && effects.has('send_studio_apology')) {
-    // Said first, above; nothing is still missing from a cancelled appointment.
+  if (a && (effects.has('send_studio_apology') || effects.has('send_no_show'))) {
+    // Said first, above; nothing is still missing from an appointment that is over.
   } else if (a && effects.has('send_hold_expired')) fixed(fillText(input.texts.holdExpired, appointmentVars(a)));
   else if (a && effects.has('send_booking_confirmed')) {
     fixed(fillText(input.texts.bookingConfirmed, appointmentVars(a)));

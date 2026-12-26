@@ -1,6 +1,8 @@
 import { HealthFormListener } from './inbound/form-listener.service.js';
 import { SlotTakenListener } from './staff/slot-taken.service.js';
 import { StaffAppMovesListener } from './staff/app-moves.service.js';
+import { LateArrivals } from './arrival/late.service.js';
+import { NewTimeOffers } from './arrival/new-time.service.js';
 import { WaitlistTurns } from './waitlist/turns.service.js';
 import { WaitlistOffers } from './waitlist/offers.service.js';
 import { WaitlistRemovalController } from './waitlist/removal.controller.js';
@@ -76,7 +78,7 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
     WaitlistModule,
     WhatsAppModule,
   ],
-  providers: [HealthFormListener, SlotTakenListener, StaffAppMovesListener, BookingEngineService, InterpreterService, CatchUpService, TurnReader, DateCheckService, SlotService, TurnService, TurnReads, SlotPick, AvailabilityProbe, TurnFiles, ParticipantRequests, NextSession, BookedChange, CustomerFacts, ArtistCards, RichSender, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, WaitlistRemoval, WaitlistRemovalTools, EngineTurnRunner, EngineTurnTrigger, EngineTranscriber, EngineEscalations, StaffHoldAck, BotCardsService, CardFiles, DecisionCardTools, SlotTools, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker, StaffSimulation, StaffSimulationTools, SimulationTokenGuard],
+  providers: [HealthFormListener, SlotTakenListener, StaffAppMovesListener, NewTimeOffers, LateArrivals, BookingEngineService, InterpreterService, CatchUpService, TurnReader, DateCheckService, SlotService, TurnService, TurnReads, SlotPick, AvailabilityProbe, TurnFiles, ParticipantRequests, NextSession, BookedChange, CustomerFacts, ArtistCards, RichSender, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, WaitlistRemoval, WaitlistRemovalTools, EngineTurnRunner, EngineTurnTrigger, EngineTranscriber, EngineEscalations, StaffHoldAck, BotCardsService, CardFiles, DecisionCardTools, SlotTools, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker, StaffSimulation, StaffSimulationTools, SimulationTokenGuard],
   exports: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, EngineTurnRunner],
 })
 export class BookingEngineModule {}

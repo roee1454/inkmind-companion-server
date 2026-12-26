@@ -161,7 +161,7 @@ export class BookingEngineService {
         return;
       case 'appointments':
         if (AFTER_COMPLETION_EVENTS.includes(job.event)) await this.afterCompletion(tx, steps, job.id, job.event);
-        else await this.appointment(tx, steps, job.id, job.event as AppointmentMachineEvent, 'timer');
+        else await this.appointment(tx, steps, job.id, job.event as AppointmentMachineEvent, 'timer', job.event === 'arrival_due' ? { arrivalAskedAt: new Date() } : {});
         return;
       case 'deposits':
         await this.deposit(tx, steps, job.id, job.event as DepositMachineEvent, 'timer');

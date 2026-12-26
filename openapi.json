@@ -1600,7 +1600,8 @@
                 "approval",
                 "proof",
                 "health_form",
-                "settlement"
+                "settlement",
+                "arrival"
               ],
               "type": "string"
             }
@@ -10697,6 +10698,34 @@
                 "required": [
                   "action"
                 ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "arrived"
+                    ]
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "no_show"
+                    ]
+                  }
+                },
+                "required": [
+                  "action"
+                ]
               }
             ]
           }
@@ -10720,7 +10749,8 @@
                     "approval",
                     "proof",
                     "health_form",
-                    "settlement"
+                    "settlement",
+                    "arrival"
                   ]
                 },
                 "entityId": {

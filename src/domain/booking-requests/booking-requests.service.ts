@@ -80,11 +80,11 @@ export class BookingRequestsService {
   }
 
   /**
-   * A20: the studio cancelled; a new time is offered with what the customer and the artist had settled. It
-   * replaces nothing: the cancelled appointment's deposit stays with staff. One person has one open request, so a move
+   * The studio cancelled (A20) or the customer did not come (BC-188); a new time is offered with what the customer and
+   * the artist had settled. It replaces nothing: that appointment's deposit stays with staff. One person has one open request, so a move
    * of this very appointment goes on as a new booking, and with a request open for something else none is started (null).
    */
-  async startAfterStudioCancel(
+  async startAgain(
     tx: Tx,
     appointment: BookedAgain,
     conversationId: string,

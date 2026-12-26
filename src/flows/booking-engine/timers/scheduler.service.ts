@@ -46,6 +46,15 @@ export class TimerScheduler {
     }
   }
 
+  /**
+   * At boot: the timers of the confirmed appointments ahead, so one confirmed before a timer existed (BC-188) has it
+   * too. A timer already waiting is kept, not doubled.
+   */
+  async setConfirmed(now = new Date()): Promise<void> {
+    const ahead = await this.prisma.appointment.findMany({ where: { status: 'confirmed', startTime: { gt: now } }, select: { id: true } });
+    await this.afterCommit(ahead.map(({ id }) => ({ entity: 'appointments', id, event: 'boot', from: 'held', to: 'confirmed', effects: [] })), now);
+  }
+
   /** Schedules one timer for the target's current version, unless the target already left the timer's state. */
   async set(spec: TimerSpec, now = new Date(), scheduledAt = now): Promise<void> {
     const current = await this.current(spec.entity, spec.id);
@@ -89,7 +98,9 @@ export class TimerScheduler {
     if (job.entity !== 'appointments') return false;
     // B-85: while a proof or a flagged form waits for staff the hold clock is stopped: no "hours left" to remind of.
     if (job.event === 'hold_reminder_due') return (await this.holdDeadline(job.id)) === null;
-    const a = await this.prisma.appointment.findUnique({ where: { id: job.id }, select: { startTime: true, durationMinutes: true } });
+    const a = await this.prisma.appointment.findUnique({ where: { id: job.id }, select: { startTime: true, durationMinutes: true, lateNoticeAt: true } });
+    // BC-188: a customer who said they are late is expected later: nobody is asked whether they came.
+    if (job.event === 'arrival_due' && a?.lateNoticeAt) return true;
     return a !== null && outdatedTimer(job, a);
   }
 

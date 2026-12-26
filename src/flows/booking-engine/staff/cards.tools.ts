@@ -42,7 +42,7 @@ export class DecisionCardTools implements McpToolSet, OnModuleInit {
       {
         name: 'list_decision_cards',
         description:
-          'What waits for a staff decision, oldest first. `estimate`: a tattoo to price (give_estimate, send_to_consultation, decline_request). `approval`: a time to approve (approve_booking, propose_booking_time, reject_booking_time). `proof`: a deposit receipt (decide_deposit_proof). `health_form`: a declaration with an answer that needs a look (decide_health_form). `settlement`: the deposit of a cancelled appointment (settle_deposit). `details` hold what the customer described; look at their pictures with view_card_pictures.',
+          'What waits for a staff decision, oldest first. `estimate`: a tattoo to price (give_estimate, send_to_consultation, decline_request). `approval`: a time to approve (approve_booking, propose_booking_time, reject_booking_time). `proof`: a deposit receipt (decide_deposit_proof). `health_form`: a declaration with an answer that needs a look (decide_health_form). `settlement`: the deposit of an appointment that did not take place (settle_deposit). `arrival`: half an hour into an appointment, whether the customer came (mark_arrival). `details` hold what the customer described; look at their pictures with view_card_pictures.',
         input: {},
         effect: 'read',
       },
@@ -170,11 +170,23 @@ export class DecisionCardTools implements McpToolSet, OnModuleInit {
       {
         name: 'settle_deposit',
         description:
-          'Decide what happens to the deposit of a cancelled appointment (`settlement` card): `refund` it, keep it (`forfeit`), or keep it as `credit` for the next appointment. This records the decision; it moves no money and says nothing to the customer.',
+          'Decide what happens to the deposit of an appointment that did not take place (`settlement` card): `refund` it, keep it (`forfeit`), or keep it as `credit` for the next appointment. This records the decision; it moves no money and says nothing to the customer.',
         input: { depositId: card('settlement'), decision: z.enum(['refund', 'forfeit', 'credit']) },
         effect: 'write',
       },
       ({ depositId, decision }) => decide('settlement', depositId, { action: decision }),
+    );
+    defineTool(
+      server,
+      actor,
+      {
+        name: 'mark_arrival',
+        description:
+          'Answer an `arrival` card: whether the customer came to the appointment that began half an hour ago. `no_show` marks the appointment and the bot offers the customer a new time at once; ask the artist when you do not know.',
+        input: { appointmentId: card('arrival'), answer: z.enum(['arrived', 'no_show']) },
+        effect: 'customer',
+      },
+      ({ appointmentId, answer }) => decide('arrival', appointmentId, { action: answer }),
     );
   }
 }

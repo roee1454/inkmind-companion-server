@@ -57,6 +57,8 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-084 | After staff wrote to the customer, the bot reads what was settled meanwhile: a second model reading of that stretch (facts with quotes, kept only when the quotes are there), a yes answers staff and not the bot's stale question, a time staff offered and the customer accepted is taken without "just checking", a staff decision's message is worded knowing the conversation, staff get a notice of what the bot took | booking engine: `interpret/catch-up.*`, `interpret/reader.service.ts`, `prompts/catch-up.md`, `prompts/interpreter.md`, runner, turn, teller; one more model call after staff wrote | approved |
 | BC-086 | Studio setup steps in three stages: `GET /onboarding/setup` computes 12 steps (done, skipped, stage) on the server; skip and hide routes replace the checklist routes; stage 1 cannot be skipped and the card hides only once the bot is ready | `openapi.json` (routes, schemas), onboarding flow, two error codes | approved |
 | BC-090 | An AI app can be connected as staff: a token carries an access (`read` or `staff`) the member picks on the connect page, and with `staff` the MCP endpoint has a tool for what a staff member does in the app (price, consultation, approve a time, write to customers, book, projects); the connect page takes the ink look of the app | `access_tokens.access`, `oauth_codes.access` (default `read`), `POST /access-tokens`, `POST /oauth/authorize/approve`, `openapi.json`, MCP tools | approved |
+| BC-188 | Half an hour into an appointment with no word of a delay staff are asked whether the customer came; "no" marks a no-show and the bot offers a new time | `appointments.arrivalAskedAt`, `/v1/bot-cards` (kind `arrival`, actions `arrived` and `no_show`), timer `arrival_due`, MCP tool `mark_arrival` | approved |
+| BC-187 | A later hour a late customer settled with staff moves the appointment | `appointments.lateReadAt`, `appointments.lateNoticeAt` | approved |
 | BC-186 | Every installation starts with two more FAQ entries: a companion may come, and card or installments are possible at the studio | `faq` (two entries, migration) | approved |
 | BC-185 | The first reply of every conversation opens with "ברוך הבא לINKMIND קעקועים" as a message of its own | booking engine (runner, reply, phraser prompt) | approved |
 | BC-184 | The bot's replies follow the owner's own examples, at least three for each of 26 situations, and each reply reads those of its own situation; a customer who writes that they are late is passed on to staff | booking engine (phraser prompt, examples, goals, parked questions) | approved |
@@ -1874,4 +1876,22 @@ The owner (2026-12-26): "כל הודעת פתיחה שלו צריכה להתחי
 ## BC-186: A companion, and card or installments
 The owner (2026-12-26): "כן מלווה אפשר. כן אפשר לשלם באשראי או בתשלומים במקום". Two FAQ entries, added by migration and skipped where the studio already has the question, so the bot answers by itself instead of asking staff. "בסטודיו" is in the payment answer because the deposit is still paid ahead, as the payment text says. The example of a question without an answer that was about installments is now about music.
 - Tests: `test/faq.e2e-spec.ts`.
+**Status:** approved by the owner (2026-12-26).
+
+## BC-187: A later hour settled with staff moves the appointment
+The owner (2026-12-26) asked whether, when a customer says they are late and settles it with a representative, the bot updates the appointment by the delay. It did not: staff had to move it in the app.
+- From a day before a confirmed appointment until three hours after its start, each message of its conversation (whoever controls it, five seconds after the last one) is read by a model of its own for two things: the customer saying they are late, and a later hour the same day that one side said and the other agreed to. The bot's words count for neither.
+- Code keeps only quotes that are in the lines, with the yes after the hour and from the other side. The appointment moves with its length; Google Calendar, the reminders and the timers follow; staff get "התור הוזז בגלל איחור".
+- An hour that runs into the artist's next appointment moves nothing, and staff are told to decide.
+- An agreement is carried out once: staff who put the hour back are not overruled by the old words.
+- Tests: `arrival/late.rules.spec.ts`, `test/bot-late-arrival.e2e-spec.ts`.
+**Status:** approved by the owner (2026-12-26).
+
+## BC-188: A customer who did not come is offered a new time
+The owner (2026-12-26): "איחור של חצי שעה ומעלה שלא עדכנו עליו מראש מסמן שהלקוח לא הגיע והבוט יציע פגישה חדשה", and then, asked how the bot knows: "הצוות מאשר בלחיצה".
+- Thirty minutes after the start of a confirmed appointment, unless the customer said they are late, staff get a notice and a card "הגיע / לא הגיע". The card leaves the list when it is answered, when the appointment is closed or moved, or after a day.
+- "לא הגיע" marks the appointment. The customer is told they missed it and is offered the artist's nearest free times from the next day on, as after a cancellation by the studio (A20). The same happens when staff mark it in the calendar. Said once for an appointment, and never for one that began more than 24 hours ago.
+- The deposit still waits for staff's decision, and the new appointment asks for its own.
+- At boot the timers of the confirmed appointments ahead are set again, so those confirmed before this change have the question too.
+- Tests: `test/bot-late-arrival.e2e-spec.ts`, `timers/timer.rules.spec.ts`.
 **Status:** approved by the owner (2026-12-26).

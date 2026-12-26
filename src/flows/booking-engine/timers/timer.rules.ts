@@ -75,23 +75,29 @@ export interface TimerContext {
 const H = 3_600_000;
 const REMINDER_DAYS_BEFORE = [3, 1];
 const REMINDER_HOUR = 10;
+/** BC-188: this long after the start, with no word from the customer, staff are asked whether they came. */
+const ARRIVAL_GRACE_MINUTES = 30;
 /** A27: staff are told two hours after the end that the appointment was not marked (docs/bot-spec/02). */
 const END_GRACE_HOURS = 2;
 
 /** The times of a confirmed appointment's timers, from its start: what they are now, after any edit. */
-export function confirmedTimes(a: { startTime: Date; durationMinutes: number | null }): { reminder_due: Date[]; end_passed: Date[] } {
+export function confirmedTimes(a: { startTime: Date; durationMinutes: number | null }): { reminder_due: Date[]; arrival_due: Date[]; end_passed: Date[] } {
   const reminders = REMINDER_DAYS_BEFORE.map((days) => {
     const reminder = new Date(a.startTime);
     reminder.setDate(reminder.getDate() - days);
     reminder.setHours(REMINDER_HOUR, 0, 0, 0);
     return reminder;
   });
-  return { reminder_due: reminders, end_passed: [new Date(a.startTime.getTime() + (a.durationMinutes ?? 120) * 60_000 + END_GRACE_HOURS * H)] };
+  return {
+    reminder_due: reminders,
+    arrival_due: [new Date(a.startTime.getTime() + ARRIVAL_GRACE_MINUTES * 60_000)],
+    end_passed: [new Date(a.startTime.getTime() + (a.durationMinutes ?? 120) * 60_000 + END_GRACE_HOURS * H)],
+  };
 }
 
 /** A confirmed appointment's timer set for a start that has since moved (staff edited it in the app). */
 export function outdatedTimer(job: { event: string; at: string }, a: { startTime: Date; durationMinutes: number | null }): boolean {
-  if (job.event !== 'reminder_due' && job.event !== 'end_passed') return false;
+  if (job.event !== 'reminder_due' && job.event !== 'arrival_due' && job.event !== 'end_passed') return false;
   const at = new Date(job.at).getTime();
   return !confirmedTimes(a)[job.event].some((d) => d.getTime() === at);
 }
@@ -131,6 +137,8 @@ export function timersFor(step: StepForTimers, ctx: TimerContext): TimerSpec[] {
         // A10, A11: three days and one day before, at 10:00 studio time; a reminder already past is not set.
         const times = confirmedTimes(a);
         for (const reminder of times.reminder_due) if (reminder > now) out.push(t('reminder_due', reminder));
+        // An edit after the hour does not ask again.
+        if (times.arrival_due[0]! > now) out.push(t('arrival_due', times.arrival_due[0]!));
         out.push(t('end_passed', times.end_passed[0]!));
       }
       break;

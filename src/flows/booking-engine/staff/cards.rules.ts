@@ -3,9 +3,9 @@ import { artistEstimateSchema } from '../../../domain/booking-requests/booking-r
 
 // Decision cards (docs/bot-spec, stage 6): a card is not stored, it is an entity waiting for staff.
 // A request waiting for an estimate or for approval, a payment proof, a flagged health form, and a deposit of
-// a cancelled appointment to settle (B-65).
+// an appointment that did not take place to settle (B-65), and an appointment whose customer may not have come (BC-188).
 
-export const CARD_KINDS = ['estimate', 'approval', 'proof', 'health_form', 'settlement'] as const;
+export const CARD_KINDS = ['estimate', 'approval', 'proof', 'health_form', 'settlement', 'arrival'] as const;
 export type CardKind = (typeof CARD_KINDS)[number];
 
 export const REJECTION_REASONS = {
@@ -32,6 +32,8 @@ export const cardActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('refund') }),
   z.object({ action: z.literal('forfeit') }),
   z.object({ action: z.literal('credit') }),
+  z.object({ action: z.literal('arrived') }),
+  z.object({ action: z.literal('no_show') }),
 ]);
 export type CardAction = z.infer<typeof cardActionSchema>;
 
@@ -42,6 +44,7 @@ export const CARD_ACTIONS: Record<CardKind, readonly CardAction['action'][]> = {
   proof: ['verify', 'reject', 'unrelated'],
   health_form: ['approve', 'reject', 'will_talk'],
   settlement: ['refund', 'forfeit', 'credit'],
+  arrival: ['arrived', 'no_show'],
 };
 
 /** The text the customer hears for a rejected slot: a fixed reason, or the staff's own words for "other". */

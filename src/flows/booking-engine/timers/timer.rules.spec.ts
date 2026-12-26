@@ -34,7 +34,7 @@ describe('timers', () => {
     ]);
   });
 
-  it('A10, A27: a confirmed appointment gets reminders 3 days and 1 day before at 10:00, and two hours after its end', () => {
+  it('A10, A27: a confirmed appointment gets reminders 3 days and 1 day before at 10:00, a check half an hour after its start and two hours after its end', () => {
     const start = new Date(2027, 0, 20, 15, 0);
     const timers = timersFor(step('appointments', 'held', 'confirmed'), {
       ...ctx,
@@ -44,6 +44,7 @@ describe('timers', () => {
     expect(timers.map((x) => [x.event, x.at])).toEqual([
       ['reminder_due', new Date(2027, 0, 17, 10, 0)],
       ['reminder_due', new Date(2027, 0, 19, 10, 0)],
+      ['arrival_due', new Date(2027, 0, 20, 15, 30)],
       ['end_passed', new Date(2027, 0, 20, 18, 0)],
     ]);
   });

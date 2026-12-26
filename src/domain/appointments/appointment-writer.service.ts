@@ -177,6 +177,10 @@ export class AppointmentWriter {
         ...(artistChanged && before.googleEventId
           ? { googleEventId: null, googleSyncStatus: null }
           : {}),
+        // Being late, and the question whether they arrived, are about the start it had.
+        ...(isReschedule(before.startTime, merged.startTime)
+          ? { lateNoticeAt: null, arrivalAskedAt: null }
+          : {}),
       },
     });
 

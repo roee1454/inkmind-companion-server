@@ -2,7 +2,7 @@
  * What the lifecycle has already sent, recorded so nothing goes out twice: per appointment
  * (appointments.lifecycle_sent) or per project (projects.lifecycle_sent).
  */
-export type LifecycleTrigger = 'reminder_3d' | 'reminder_1d' | 'healing_check';
+export type LifecycleTrigger = 'reminder_3d' | 'reminder_1d' | 'healing_check' | 'no_show_offer';
 export type ProjectLifecycleTrigger = 'feedback' | 'consultation_followup';
 
 export function triggerSent(lifecycleSent: unknown, trigger: string): boolean {

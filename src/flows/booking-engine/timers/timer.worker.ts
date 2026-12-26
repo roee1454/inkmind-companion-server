@@ -5,6 +5,7 @@ import type { Env } from '../../../platform/config/env.schema.js';
 import { EventBus } from '../../../platform/events/event-bus.service.js';
 import { BookingEngineService } from '../booking-engine.service.js';
 import { CustomerTeller } from '../reply/teller.service.js';
+import { TimerScheduler } from './scheduler.service.js';
 import { BOOKING_TIMER_QUEUE, BookingTimerQueue } from './timer.queue.js';
 import type { TimerJob } from './timer.rules.js';
 
@@ -20,10 +21,12 @@ export class BookingTimerWorker implements OnApplicationBootstrap, OnModuleDestr
     private readonly engine: BookingEngineService,
     private readonly teller: CustomerTeller,
     private readonly bus: EventBus,
+    private readonly scheduler: TimerScheduler,
   ) {}
 
   onApplicationBootstrap(): void {
     if (this.config.get('NODE_ENV', { infer: true }) === 'test') return;
+    this.scheduler.setConfirmed().catch((error: unknown) => this.logger.error('timers of confirmed appointments not set', error));
     this.worker = new Worker<TimerJob>(BOOKING_TIMER_QUEUE, (job) => this.process(job), {
       connection: this.queue.createConnection(),
       concurrency: 2,
