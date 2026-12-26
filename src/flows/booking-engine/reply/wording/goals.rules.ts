@@ -85,14 +85,17 @@ export type SayWhat =
   | 'other_person'
   | 'pick_up';
 
+/** The owner's own answer to "אשמח לפרטים" (BC-184). */
+const ASKED_FOR_INFO = ' הלקוח ביקש פרטים: לומר לו מה אפשר לקבוע, במקום לשאול. פגישה להתאמת סקיצה, בתשלום מקדמה על הקעקוע, או ישר תור לקעקוע אם יש לו סקיצה מוכנה עם גדלים.';
+
 /**
  * What each `say` part has to get across, in Hebrew like the rest of the phraser's prompt (prompts/phraser.md).
  * Dry content, never a tone and never wording (BC-170): "answer warmly" makes the model please the customer, and a
  * ready sentence is copied almost word for word.
  */
 export const SAY_INSTRUCTIONS: Record<SayWhat, string> = {
-  greeting: 'לומר שלום ולשאול מה צריך.',
-  offer_booking: 'לשאול אם לקבוע: ישר תור לקעקוע, או ייעוץ קודם?',
+  greeting: `לומר שלום ולשאול מה צריך.${ASKED_FOR_INFO}`,
+  offer_booking: `לשאול אם לקבוע: ישר תור לקעקוע, או ייעוץ קודם?${ASKED_FOR_INFO}`,
   ask_kind: 'לשאול: ישר תור לקעקוע, או ייעוץ קודם?',
   ask_again: 'לא בטוח שהבנת. לשאול שאלה אחת ממוקדת על מה שמחכים לו לפי השיחה, ולא "אפשר לנסח שוב". כבר שאלת ועדיין לא ברור: לשאול אחרת, עם שתי אפשרויות קצרות לבחור מהן. לא לומר שאתה שואל בסטודיו. ההודעה דווקא ברורה, והיא בדיחה או עדכון (מאחר, כבר למטה): לענות עליה במקום לשאול.',
   invite_booking: 'בסוף, בכמה מילים, להציע לקבוע ייעוץ או קעקוע.',

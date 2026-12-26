@@ -51,6 +51,12 @@ describe('checkIncluded', () => {
     expect(checkIncluded('שלישי 29.12 ב־9:00 או רביעי ב־10:00', two)).toEqual(ok);
     expect(checkIncluded('יש ב־9:00 בשלישי או ב־10:00 ברביעי', two)).toEqual(ok);
   });
+  it('reads an hour that is said to be taken as no offer (BC-184)', () => {
+    expect(checkIncluded('ב־9:00 תפוס, יש בשלישי 29.12 ב־9:00 או רביעי 30.12 ב־10:00', two)).toEqual(ok);
+    expect(checkIncluded('שלישי ב־10:00 תפוס, יש בשלישי ב־9:00 או רביעי ב־10:00', two)).toEqual(ok);
+    expect(checkIncluded('שלישי ב־9:00 תפוס, יש רביעי ב־10:00', two)).toMatchObject({ missing: true });
+  });
+
   it('refuses hours put on the wrong day', () => {
     expect(checkIncluded('שלישי ב־10:00 או רביעי ב־9:00', two)).toMatchObject({ wrong: 'שלישי ב־10:00' });
     expect(checkIncluded('שלישי או רביעי ב־9:00', two)).toEqual({ missing: true, wrong: 'רביעי ב־9:00' });

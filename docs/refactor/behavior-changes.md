@@ -1855,5 +1855,8 @@ The owner (2026-12-26): "אין לו דוגמאות קונקרטיות", and the
 - **The guide** says what to take from an example (the tone, the length, the way to say it) and what not (names, days, prices, a question or a promise that is not among the goals). "אצלנו" is now allowed, as in the owner's sentences.
 - **An artist's name** in the examples is never one of the studio's.
 - **"I am late", "I am already downstairs"**: the examples answer "אומר למאיה", so it has to be true. The guide marks it for staff like a question the bot cannot answer, and the line "את זה אני שואל בסטודיו" is not added to it. A message that is clear but asks nothing (a joke, an update) is answered instead of being asked about.
-- Tests: `reply/wording/examples.rules.spec.ts`, `reply/phrasing.rules.spec.ts`, `test/bot-examples.e2e-spec.ts`.
+- **"אשמח לפרטים"** is answered with what can be booked (a meeting to fit a sketch, with a deposit, or a tattoo appointment for a ready sketch), in the owner's words, instead of "what would you like?".
+- **"ב־11:00 תפוס, יש ברביעי ב־9:00"**, the way the examples say it, is no longer read as offering 11:00 on that day, which blocked the reply when 11:00 was free on another day.
+- Checked on the real model with 26 situations (2026-12-26).
+- Tests: `reply/wording/examples.rules.spec.ts`, `reply/wording/include.rules.spec.ts`, `reply/phrasing.rules.spec.ts`, `test/bot-examples.e2e-spec.ts`.
 **Status:** approved by the owner (2026-12-26).
