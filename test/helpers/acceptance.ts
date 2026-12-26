@@ -50,7 +50,7 @@ export async function customer(t: TestApp, name = 'דנה') {
     await makeMessage(t, conversation.id, {
       body: text || null,
       timestamp: opts.at ?? new Date(),
-      ...(opts.file ? { type: opts.file, mediaKey: `media/${opts.file}-${Date.now()}` } : {}),
+      ...(opts.file ? { type: opts.file, mediaKey: `messages/${opts.file}-${Date.now()}` } : {}),
     });
     if (reads) t.models.interpretations.push({ ...NOT_UNDERSTOOD, confidence: 'high', ...reads });
     if (opts.phrased) t.models.phrasings.push(opts.phrased);

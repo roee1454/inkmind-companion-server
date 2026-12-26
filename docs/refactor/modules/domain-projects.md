@@ -71,3 +71,4 @@ projects/      module, service, controller, dto, read.service, access.rules, lif
 ```
 - BC-072 (2026-12-16): `files/` gathers the customer's files of a project (inspiration pictures of its requests and appointments, receipts of its ledger) for `GET /projects/{id}`.
 - BC-131: `ProjectsService.assignArtist` is the one write of `primaryStaffId` after the project opened; the staff-actions flow calls it when a project, or an appointment with its project, goes to another artist.
+- BC-190 (2026-12-26): a booking request is found through its appointment; `BookingRequest.projectId` is set only for a move or a next session, so never look a project's requests up by it alone.
