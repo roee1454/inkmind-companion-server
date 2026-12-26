@@ -172,6 +172,19 @@ describe('FAQ (e2e)', () => {
       expect(await list()).toMatchObject([{ location: null }]);
     });
 
+    it('adds the companion and payment answers once, and leaves the studio\'s own (BC-186)', async () => {
+      await create('אפשר לבוא עם מלווה?', 'רק אחד.');
+      await run('20261226131000_faq_companion_payment');
+      await run('20261226131000_faq_companion_payment');
+      expect(await list()).toMatchObject([
+        { question: 'אפשר לבוא עם מלווה?', answer: 'רק אחד.' },
+        {
+          question: 'אפשר לשלם באשראי או בתשלומים?',
+          answer: 'כן, בסטודיו אפשר לשלם באשראי או בתשלומים.',
+        },
+      ]);
+    });
+
     it('adds the studio address once, and leaves an address the studio already has (BC-172)', async () => {
       await run('20261225133500_faq_address_default');
       await run('20261225133500_faq_address_default');
