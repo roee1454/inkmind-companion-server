@@ -14,14 +14,16 @@ const ok = { missing: false, wrong: null };
 describe('includeOf (BC-170)', () => {
   it('gives the slots by day, a stretch of half hours by its ends', () => {
     const inc = slots(...['12:00', '12:30', '13:00', '16:00'].map((h) => `יום שלישי 22.12 ב־${h}`), 'יום רביעי 12.1.2027 ב־09:00');
-    expect(inc.lines).toEqual(['יום שלישי 22.12: 12:00 עד 13:00 כל חצי שעה, 16:00', 'יום רביעי 12.1.2027: 09:00']);
+    expect(inc.lines).toEqual(['יום שלישי 22.12: בין 12:00 ל־13:00, 16:00', 'יום רביעי 12.1.2027: 09:00']);
     expect(inc.days[0]!.required).toEqual(['12:00', '13:00', '16:00']);
   });
-  it('gives the artists with their links, and whoever is free', () => {
+  it('gives the artists by first name with their links, and leaves out whoever is free (BC-183)', () => {
     const inc = includeOf(question('choose_artist', ['מאיה כהן: https://x.co/maya', 'דור לוי'], true))!;
-    expect(inc.lines).toEqual(['מאיה כהן: https://x.co/maya', 'דור לוי', 'אפשר גם מי שפנוי']);
+    expect(inc.lines).toEqual(['מאיה: https://x.co/maya', 'דור']);
     expect(inc.must).toEqual(['מאיה', 'https://x.co/maya', 'דור']);
-    expect(includeOf(question('choose_artist', ['דור לוי', 'דור כהן']))!.must).toEqual(['דור לוי', 'דור כהן']);
+    const same = includeOf(question('choose_artist', ['דור לוי', 'דור כהן']))!;
+    expect(same.lines).toEqual(['דור לוי', 'דור כהן']);
+    expect(same.must).toEqual(['דור לוי', 'דור כהן']);
   });
   it('leaves other questions and a label it cannot read to the list written by code', () => {
     expect(includeOf(question('choose_kind', ['ייעוץ']))).toBeNull();

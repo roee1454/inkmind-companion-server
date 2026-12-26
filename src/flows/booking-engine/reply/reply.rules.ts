@@ -157,7 +157,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   const sayArtists = () => {
     const only = input.question?.kind === 'choose_artist' && input.question.options.length === 1 ? input.question.options[0]! : null;
     if (only) say('introduce_artist', [`המקעקע: ${only.label.split(/:\s+(?=https?:)/u)[0]}`]);
-    else say('list_artists', input.priceAsked ? ['הלקוח שאל כמה יעלה: אחרי שיבחר, המקעקע ייתן הערכת מחיר'] : []);
+    else say('list_artists', input.priceAsked ? ['הלקוח שאל כמה יעלה: זה תלוי בגודל ובעיצוב, והמקעקע ייתן לו הערכה'] : []);
   };
   const fixed = (text: string, first = false) => parts.push({ kind: 'fixed', text, ...(first ? { first } : {}) });
   const r = input.request;

@@ -21,7 +21,7 @@ export function appointmentLabel(a: { start: Date; participant?: string | null }
 /** The open question of each kind, as a fact for the phraser when the bot asks it again. */
 export const OPEN_QUESTION: Record<BotQuestion['kind'], string> = {
   choose_kind: 'פגישת ייעוץ או ישר לקעקוע',
-  choose_artist: 'אצל איזה מקעקע',
+  choose_artist: 'יש לך העדפה בין המקעקעים',
   choose_slot: 'איזה מהמועדים מתאים',
   choose_target: 'על איזה תור מדובר',
   confirm_slot: 'האם לאשר את המועד',

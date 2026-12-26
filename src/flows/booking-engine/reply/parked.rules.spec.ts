@@ -17,7 +17,7 @@ const question = (kind: BotQuestion['kind']): BotQuestion => ({ kind, target: { 
 
 describe('resumeFacts', () => {
   it('goes back to the open question, with the slot when it waits for a yes', () => {
-    expect(resumeFacts(question('choose_artist'), request)).toEqual(['השאלה הפתוחה: אצל איזה מקעקע']);
+    expect(resumeFacts(question('choose_artist'), request)).toEqual(['השאלה הפתוחה: יש לך העדפה בין המקעקעים']);
     expect(resumeFacts(question('confirm_slot'), request)).toEqual(['השאלה הפתוחה: האם לאשר את המועד', expect.stringContaining('המועד: ')]);
   });
 
