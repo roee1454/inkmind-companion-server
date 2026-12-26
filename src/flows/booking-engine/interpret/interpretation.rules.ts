@@ -61,7 +61,7 @@ export type Intent = (typeof INTENTS)[number];
 
 export const interpretationSchema = z.object({
   intent: z.enum(INTENTS),
-  /** Low makes the engine ask again; two low in a row hand the conversation to staff (X9). */
+  /** Low makes the engine ask again; three low in a row hand the conversation to staff (X9). */
   confidence: z.enum(['high', 'low']),
   kind: z.enum(['consultation', 'session']).nullable(),
   /** The artist's name as written, or null. */

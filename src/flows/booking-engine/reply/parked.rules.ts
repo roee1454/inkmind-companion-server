@@ -10,6 +10,30 @@ import type { ReplyInput } from './reply.rules.js';
 /** Said as written when the phraser passed a question on but its text does not tell the customer. */
 export const PARKED_ACK = 'את זה אני שואל בסטודיו, יכתבו לך פה';
 
+/**
+ * BC-181: said to the model before a question goes to staff, since they answer for it: most of what it passed on was
+ * already in what it was given.
+ */
+export function lookAgain(questions: readonly string[]): string {
+  return [
+    `עוד לא שלחת. כתבת שאתה שואל בסטודיו${questions.length ? ` על: ${questions.join(' / ')}` : ''}. לפני שמטריחים את הצוות, תבדוק שוב:`,
+    'התשובה כתובה ב־<facts>, ב־<studio_context> או ב־<booking>, או שזו שאלה כללית על קעקועים: תענה עליה, בלי לומר שאתה שואל או בודק, ו־parked הוא null.',
+    'לא ברור מה הלקוח שואל: תשאל אותו למה הוא מתכוון, ו־parked הוא null.',
+    'שאלה על הסטודיו שהתשובה לה לא כתובה: תכתוב שוב שאתה שואל ושיכתבו לו פה, ותרשום אותה ב־parked. לא מנחשים.',
+  ].join('\n');
+}
+
+/** BC-181: the same for a price, which is never a question for staff. */
+export const PRICE_LOOK_AGAIN =
+  'עוד לא שלחת. כתבת שאתה שואל או בודק מחיר, ומחיר לא שואלים בסטודיו. תכתוב שוב בלי זה: המקעקע נותן הערכה אחרי שהוא רואה מה, איפה ובאיזה גודל, ואם חסר משהו מאלה, תבקש אותו. parked הוא null.';
+
+/** BC-181: the price answer in code's words, when the model promised to check twice. */
+export function priceAnswer(request: ReplyInput['request']): string {
+  if (request?.estimate && request.estimate.priceMin !== null) return `ההערכה של המקעקע היא ${request.estimate.priceMin}-${request.estimate.priceMax} ₪`;
+  const missing = !request || request.missing.includes('תיאור') ? ' מה הרעיון?' : request.missing.length ? ` חסר לי רק: ${request.missing.join(', ')}` : '';
+  return `המחיר תלוי בקעקוע, והמקעקע נותן הערכה אחרי שהוא רואה מה, איפה ובאיזה גודל.${missing}`;
+}
+
 /** "אפשר להזיז את התור?" asks for the move or the cancel itself, which the booking rules do; about its money it is a real question. */
 export function asksTheMoveItself(question: string): boolean {
   return /^(?:האם )?(?:אפשר|ניתן|יש אפשרות|אני יכולה?|אוכל|בקשה|רוצה)?\s*(?:בבקשה )?(?:להזיז|לבטל|לשנות|לדחות|להקדים|להחליף|להעביר|הזזת|ביטול|שינוי|דחיית|הקדמת)(?!\p{L})/u.test(question.trim()) && !/מקדמ|כסף|תשלום|לשלם|עולה|עלות|קנס|החזר|מחיר/u.test(question);

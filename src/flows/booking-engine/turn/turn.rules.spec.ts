@@ -4,6 +4,7 @@ import { quickAnswer } from '../../../domain/conversations/bot-question/bot-ques
 import { type Interpretation, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
 import type { Focus, TurnInput } from './decision/decision.rules.js';
 import { decideTurn, pickFocus } from './turn.rules.js';
+import { unclearStreak } from './handoff.rules.js';
 import { artistInText, languageOf, toldLanguage } from './words.rules.js';
 
 const read = (r: Partial<Interpretation>): Interpretation => ({ ...NOT_UNDERSTOOD, confidence: 'high', ...r });
@@ -141,9 +142,19 @@ describe('decideTurn: safety from the live test (BC-051)', () => {
 });
 
 describe('decideTurn: unclear (X9)', () => {
-  it('asks again once, then hands to staff', () => {
+  it('asks again twice, then hands to staff', () => {
     expect(turn(req('choosing_slot'), NOT_UNDERSTOOD)).toEqual({ do: 'reply', reply: 'ask_again' });
-    expect(turn(req('choosing_slot'), NOT_UNDERSTOOD, { unclearStreak: 1 })).toEqual({ do: 'handoff', reason: 'unclear' });
+    expect(turn(req('choosing_slot'), NOT_UNDERSTOOD, { unclearStreak: 1 })).toEqual({ do: 'reply', reply: 'ask_again' });
+    expect(turn(req('choosing_slot'), NOT_UNDERSTOOD, { unclearStreak: 2 })).toEqual({ do: 'handoff', reason: 'unclear' });
+  });
+  it('counts only the unclear turns since the last one it understood', () => {
+    const askedAgain = { decision: { do: 'reply', reply: 'ask_again' }, interpretation: null };
+    const low = { decision: { do: 'reply', reply: 'answer' }, interpretation: { confidence: 'low' } };
+    const clear = { decision: { do: 'reply', reply: 'answer' }, interpretation: { confidence: 'high' } };
+    expect(unclearStreak([])).toBe(0);
+    expect(unclearStreak([askedAgain, low])).toBe(2);
+    expect(unclearStreak([askedAgain, clear])).toBe(1);
+    expect(unclearStreak([clear, askedAgain])).toBe(0);
   });
   it('hands medical questions and requests for a person straight to staff', () => {
     expect(turn(req('choosing_slot'), read({ intent: 'medical' }))).toEqual({ do: 'handoff', reason: 'medical' });

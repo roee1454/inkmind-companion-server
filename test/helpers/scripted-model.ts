@@ -63,6 +63,8 @@ export class ScriptedModels {
 
   /** What the booking engine's phraser writes, one text per call, in order. */
   phrasings: string[] = [];
+  /** Asked to look again before a question goes to staff (BC-181), a model with nothing scripted stands by its words. */
+  private lastPhrasing = 'בסדר';
   /** What the phraser was asked to say, one prompt per call, as text (the facts it may use are in it). */
   phraserPrompts: string[] = [];
   /** Runs while the phraser "thinks": what happens in the world in the middle of a turn. */
@@ -71,10 +73,11 @@ export class ScriptedModels {
   phraser = (): LanguageModel =>
     paid(new MockLanguageModelV4({
       doGenerate: async (options) => {
-        this.phraserPrompts.push(JSON.stringify(options.prompt));
+        const prompt = JSON.stringify(options.prompt);
+        this.phraserPrompts.push(prompt);
         if (this.duringPhrase) await this.duringPhrase();
         return {
-        content: [{ type: 'text' as const, text: asPhraserJson(this.phrasings.shift() ?? 'בסדר') }],
+        content: [{ type: 'text' as const, text: asPhraserJson((this.lastPhrasing = this.phrasings.shift() ?? (prompt.includes('עוד לא שלחת') ? this.lastPhrasing : 'בסדר'))) }],
         finishReason: { unified: 'stop' as const, raw: undefined },
         usage: this.usage(),
         warnings: [],

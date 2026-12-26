@@ -107,12 +107,14 @@ describe('Booking engine turns (e2e)', () => {
     expect(request.proposedStart?.toISOString()).toBe(second);
   });
 
-  it('asks again once when unsure, then hands the conversation to staff (X9)', async () => {
+  it('asks again twice when unsure, then hands the conversation to staff (X9)', async () => {
     const { conversation: conv } = await conversation();
     read({ intent: 'other', confidence: 'low' });
     expect((await say(conv.id, 'אממ')).decision).toEqual({ do: 'reply', reply: 'ask_again' });
     read({ intent: 'other', confidence: 'low' });
-    expect((await say(conv.id, 'נו')).decision).toEqual({ do: 'handoff', reason: 'unclear' });
+    expect((await say(conv.id, 'נו')).decision).toEqual({ do: 'reply', reply: 'ask_again' });
+    read({ intent: 'other', confidence: 'low' });
+    expect((await say(conv.id, 'טוב נו')).decision).toEqual({ do: 'handoff', reason: 'unclear' });
     expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: conv.id } })).control).toBe('staff');
     expect(await t.prisma.notification.findFirstOrThrow()).toMatchObject({ title: 'שיחה צריכה צוות', link: `/conversations/${conv.id}` });
   });
