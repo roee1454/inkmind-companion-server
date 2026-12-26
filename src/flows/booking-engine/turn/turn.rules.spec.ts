@@ -294,8 +294,9 @@ describe('decideTurn: appointments', () => {
     it('D1, D3: any file while the deposit is open is a possible proof, whatever the text', () => {
       expect(turn(held, read({ intent: 'greeting' }), { media: 1, deposit: { id: 'd1', state: 'awaiting_form' } })).toEqual({ do: 'proof', depositId: 'd1' });
     });
-    it('R17: a photo alone with no deposit open is kept as a reference', () => {
-      expect(turn(req('collecting_details'), NOT_UNDERSTOOD, { media: 1, textless: true })).toEqual({ do: 'reply', reply: 'reference_saved' });
+    it('R17, BC-189: a photo alone with no deposit open is kept as a reference, and while details are collected it goes on with them', () => {
+      expect(turn(req('choosing_artist'), NOT_UNDERSTOOD, { media: 1, textless: true })).toEqual({ do: 'reply', reply: 'reference_saved' });
+      expect(turn(req('collecting_details'), NOT_UNDERSTOOD, { media: 1, textless: true })).toEqual({ do: 'request_event', id: 'r1', event: 'details_given', data: {}, picture: true });
     });
     it('D4: "did it go through?" while a proof is checked is never a yes', () => {
       expect(turn(held, read({ intent: 'paid' }), { deposit: { id: 'd1', state: 'proof_received' } })).toEqual({ do: 'reply', reply: 'proof_in_review' });

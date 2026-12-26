@@ -94,7 +94,8 @@ export type TurnDecision =
   | { do: 'start_next_session'; projectId: string }
   /** R50: a new request that starts from the choices of an abandoned one. */
   | { do: 'resume_request'; fromId: string }
-  | { do: 'request_event'; id: string; event: BookingRequestMachineEvent; data: RequestData; slotText?: string; agreed?: boolean }
+  /** `picture`: the customer sent a picture with nothing else to act on, and hears that it was kept (BC-189). */
+  | { do: 'request_event'; id: string; event: BookingRequestMachineEvent; data: RequestData; slotText?: string; agreed?: boolean; picture?: boolean }
   /** In choosing_slot: the code checks the slot, then sends `slot_proposed` with its verdict. `agreed`: see TurnInput. */
   | { do: 'check_slot'; id: string; text: string | null; start: string | null; agreed?: boolean }
   /** `slotText`: the new time of a move, checked in the same turn. */

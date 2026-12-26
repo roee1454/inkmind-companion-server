@@ -229,6 +229,12 @@ export class BookingRequestsService {
     await tx.bookingRequest.update({ where: { id }, data: { details: bookingRequestDetailsSchema.parse(details) } });
   }
 
+  /** The customer never got the question about the missing details: it counts as not asked. */
+  async followUpUnsaid(tx: Tx, id: string): Promise<void> {
+    const { details } = await tx.bookingRequest.findUniqueOrThrow({ where: { id }, select: { details: true } });
+    await this.keepDetails(tx, id, { ...bookingRequestDetailsSchema.parse(details ?? {}), followUpAsked: false });
+  }
+
   /** The new time said with "move my appointment", on the request that moves it: checked once it asks for a slot. */
   async keepSlotWords(tx: Tx, id: string, slotText: string): Promise<void> {
     const { details } = await tx.bookingRequest.findUniqueOrThrow({ where: { id }, select: { details: true } });

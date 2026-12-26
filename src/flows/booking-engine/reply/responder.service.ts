@@ -161,7 +161,7 @@ export class ResponderService {
     const d = turn.decision;
     const pureAnswer = d.do === 'reply' && d.reply === 'answer';
     // A question asked mid-booking moves nothing, so its request is the conversation's open one (BC-087).
-    const resuming = (park && pureAnswer) || (Boolean(opts.pickUp) && !turn.question);
+    const resuming = (park && pureAnswer) || (d.do === 'reply' && d.reply === 'reference_saved') || (Boolean(opts.pickUp) && !turn.question);
     const request = (await this.requestFacts(turn, settings)) ?? (resuming || (d.do === 'reply' && d.reply === 'price_first') ? await this.openRequestFacts(turn, opts.conversationId ?? null, settings) : null);
     const reading = turn.reading;
     const asked = reading?.question && !MAIN_QUESTION_INTENTS.has(reading.intent) && !(MOVE_INTENTS.has(reading.intent) && asksTheMoveItself(reading.question)) ? reading.question : null;
