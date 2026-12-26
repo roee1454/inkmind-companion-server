@@ -100,6 +100,8 @@ export function decideTurn(input: TurnInput): TurnDecision {
   if (input.media > 0 && (input.textless || r.confidence === 'low' || r.intent === 'other' || r.intent === 'greeting')) {
     // BC-175: a picture for the only tattoo booked is a new sketch for its artist.
     if (f?.entity === 'appointment' && input.appointments.length === 1) return { do: 'change_details', id: f.id, details: {}, bigPiece: false, said: input.text || null };
+    // BC-189: while the details are collected a picture is an answer: the bot asks for what is missing, or goes on to the artist.
+    if (f?.entity === 'booking_request' && f.state === 'collecting_details') return { do: 'request_event', id: f.id, event: 'details_given', data: withArtist(dataOf(r), r, input.artists), picture: true };
     return { do: 'reply', reply: f ? 'reference_saved' : 'picture_first' };
   }
   // A bare answer to the open question ("2", "כן") is read without the model.

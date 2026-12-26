@@ -57,6 +57,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-084 | After staff wrote to the customer, the bot reads what was settled meanwhile: a second model reading of that stretch (facts with quotes, kept only when the quotes are there), a yes answers staff and not the bot's stale question, a time staff offered and the customer accepted is taken without "just checking", a staff decision's message is worded knowing the conversation, staff get a notice of what the bot took | booking engine: `interpret/catch-up.*`, `interpret/reader.service.ts`, `prompts/catch-up.md`, `prompts/interpreter.md`, runner, turn, teller; one more model call after staff wrote | approved |
 | BC-086 | Studio setup steps in three stages: `GET /onboarding/setup` computes 12 steps (done, skipped, stage) on the server; skip and hide routes replace the checklist routes; stage 1 cannot be skipped and the card hides only once the bot is ready | `openapi.json` (routes, schemas), onboarding flow, two error codes | approved |
 | BC-090 | An AI app can be connected as staff: a token carries an access (`read` or `staff`) the member picks on the connect page, and with `staff` the MCP endpoint has a tool for what a staff member does in the app (price, consultation, approve a time, write to customers, book, projects); the connect page takes the ink look of the app | `access_tokens.access`, `oauth_codes.access` (default `read`), `POST /access-tokens`, `POST /oauth/authorize/approve`, `openapi.json`, MCP tools | approved |
+| BC-189 | A picture goes on with the booking: the bot asks for what is missing or goes back to its open question, and says an artist sees it only once one is settled; an answer dropped because the customer kept writing is given with the next one | booking engine | approved |
 | BC-188 | Half an hour into an appointment with no word of a delay staff are asked whether the customer came; "no" marks a no-show and the bot offers a new time | `appointments.arrivalAskedAt`, `/v1/bot-cards` (kind `arrival`, actions `arrived` and `no_show`), timer `arrival_due`, MCP tool `mark_arrival` | approved |
 | BC-187 | A later hour a late customer settled with staff moves the appointment | `appointments.lateReadAt`, `appointments.lateNoticeAt` | approved |
 | BC-186 | Every installation starts with two more FAQ entries: a companion may come, and card or installments are possible at the studio | `faq` (two entries, migration) | approved |
@@ -1895,3 +1896,13 @@ The owner (2026-12-26): "איחור של חצי שעה ומעלה שלא עדכ�
 - At boot the timers of the confirmed appointments ahead are set again, so those confirmed before this change have the question too.
 - Tests: `test/bot-late-arrival.e2e-spec.ts`, `timers/timer.rules.spec.ts`.
 **Status:** approved by the owner (2026-12-26).
+
+## BC-189: A picture goes on with the booking
+The owner (2026-12-26), on a live conversation: a customer asked for a Goku on the arm and sent a picture with "כזה". The bot answered "אחלה, שמרתי את התמונה והמקעקע יראה אותה" and nothing else. No artist had been chosen, no size was asked, and staff got no card.
+- While the details are collected, a picture with no words to act on is an answer: the bot says it was kept and asks for what is missing. After that one question it goes on to the artist, as decided on 2026-12-18.
+- With another question open the bot says the picture was kept and goes back to the question. While the artist estimates it only says so.
+- "The artist will see it" is said only with an artist settled.
+- "כזה" read as "by the picture" does not replace the idea already given.
+- A reply is dropped when the customer writes while it is being worded. What it decided stays; now a turn that only answered is read again with the new message, and a question about missing details that never went out counts as not asked. A dropped turn no longer counts as "not understood".
+- Tests: `test/bot-picture.e2e-spec.ts`, `inbound/runner.restart.spec.ts`, `turn/turn.rules.spec.ts`.
+**Status:** approved (a fix for what the owner reported on 2026-12-26; told to him in the thread before it was built).

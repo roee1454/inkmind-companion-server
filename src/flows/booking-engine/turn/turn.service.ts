@@ -112,6 +112,11 @@ export class TurnService {
     return this.turn(input, true);
   }
 
+  /** BC-189: the reply that asked for the missing details was never sent, so the one question about them is still to be asked. */
+  unsaid(tx: Tx, requestId: string): Promise<void> {
+    return this.requests.followUpUnsaid(tx, requestId);
+  }
+
   private async turn(input: TurnMessage, pickUp: boolean): Promise<TurnResult | null> {
     const mediaIds = input.mediaIds ?? [];
     const now = input.now ?? new Date();
@@ -128,7 +133,7 @@ export class TurnService {
       }),
       this.prisma.staff.findMany({ where: { active: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, portfolioUrl: true } }),
       this.settings.get(),
-      this.prisma.botTurn.findMany({ where: { conversationId: input.conversationId }, orderBy: { createdAt: 'desc' }, take: MOST_ASK_AGAIN, select: { decision: true, interpretation: true } }),
+      this.prisma.botTurn.findMany({ where: { conversationId: input.conversationId, OR: [{ outcome: null }, { outcome: { not: 'superseded' } }] }, orderBy: { createdAt: 'desc' }, take: MOST_ASK_AGAIN, select: { decision: true, interpretation: true } }),
       this.prisma.faq.findMany({ orderBy: { createdAt: 'asc' }, select: { question: true, answer: true, location: true } }),
     ]);
     // B-22: an artist who turned the open request down is not offered for it again.

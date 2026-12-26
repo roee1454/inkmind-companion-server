@@ -71,7 +71,7 @@ export class EngineTurnRunner {
   ) {}
 
   /** `pickUp`: given back by staff; with nothing unanswered the bot goes on from what they settled (BC-180), or asks its open question again (B-30). */
-  async run(conversationId: string, now = new Date(), opts: { pickUp?: boolean; onStart?: () => Promise<void>; restarts?: number } = {}): Promise<RunOutcome> {
+  async run(conversationId: string, now = new Date(), opts: { pickUp?: boolean; onStart?: () => Promise<void>; restarts?: number; unanswered?: string[] } = {}): Promise<RunOutcome> {
     const restarts = opts.restarts ?? 0;
     const [conversation, settings] = await Promise.all([
       this.prisma.conversation.findUniqueOrThrow({
@@ -107,7 +107,7 @@ export class EngineTurnRunner {
     // A voice note reads as its transcript (BC-070).
     const recent = rows.filter((m) => !isStaffNote(m.whatsappMessageId)).map((m) => ({ ...m, body: readableBody(m) })).reverse();
     // The latest message a turn read, by its place in the conversation (B-15).
-    const read = await this.prisma.botTurn.findMany({ where: { conversationId, messageId: { in: recent.map((m) => m.id) } }, select: { messageId: true } });
+    const read = await this.prisma.botTurn.findMany({ where: { conversationId, messageId: { in: recent.map((m) => m.id) }, id: { notIn: opts.unanswered ?? [] } }, select: { messageId: true } });
     const readIds = new Set(read.map((r) => r.messageId));
     const lastReadId = recent.findLast((m) => readIds.has(m.id))?.id ?? null;
     const unanswered = pendingCustomerText(recent, lastReadId);
@@ -159,7 +159,7 @@ export class EngineTurnRunner {
     const readUntil = recent.find((m) => m.id === pending.lastId)?.createdAt ?? now;
     const canRestart = restarts < MAX_TURN_RESTARTS;
     const newerMessage = () => this.hasNewerMessage(conversationId, pending.ids, readUntil);
-    const restart = () => this.run(conversationId, new Date(), { ...opts, restarts: restarts + 1 });
+    const restart = (unanswered: string[] = []) => this.run(conversationId, new Date(), { ...opts, restarts: restarts + 1, unanswered: [...(opts.unanswered ?? []), ...unanswered] });
     // BC-091: a simulated customer is answered only while a test run is open; after a stop the bot says nothing more.
     const { phone } = conversation.customer;
     const over = async (): Promise<RunOutcome> => {
@@ -186,8 +186,13 @@ export class EngineTurnRunner {
     const composed = worded.value;
     // Second gate: what the turn decided is saved and stays, the reply that ignores the new message is not sent (nor kept as a draft).
     if (canRestart && (await newerMessage())) {
-      await this.prisma.$transaction((tx) => this.log.end(tx, turn.turnId, { outcome: 'superseded', replyText: composed.text ?? null }));
-      return restart();
+      await this.prisma.$transaction(async (tx) => {
+        await this.log.end(tx, turn.turnId, { outcome: 'superseded', replyText: composed.text ?? null });
+        for (const s of turn.steps) if (s.effects.includes('ask_missing_details')) await this.turns.unsaid(tx, s.id);
+      });
+      // BC-189: a turn that only answered moved nothing, so its message is read again with the new one and still gets its answer.
+      const onlyAnswered = turn.decision.do === 'reply' && !turn.steps.length && !pending.mediaIds.length;
+      return restart(onlyAnswered ? [turn.turnId] : []);
     }
     // Never silent: a turn with nothing to say goes to staff with the fallback.
     const reply = composed.text || turn.decision.do === 'handoff' ? composed : { ...composed, text: GUARD_FALLBACK, messages: [GUARD_FALLBACK], needsStaff: true };

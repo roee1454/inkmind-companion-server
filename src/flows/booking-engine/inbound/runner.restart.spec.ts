@@ -42,7 +42,7 @@ function setup(
     $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn({})),
   };
   const log = { end: vi.fn(async () => undefined) };
-  const turns = { handle: vi.fn(handle) };
+  const turns = { handle: vi.fn(handle), unsaid: vi.fn(async () => undefined) };
   const responder = {
     compose: vi.fn(async () => ({ text: 'תשובה', messages: ['תשובה'], phrased: true })),
   };
@@ -71,7 +71,7 @@ function setup(
     { learnSource: async () => undefined } as never,
     { send: async () => undefined } as never,
   );
-  return { runner, turns, responder, log, send };
+  return { runner, turns, responder, log, send, readTurns: prisma.botTurn.findMany };
 }
 const done = {
   turnId: 't1',
@@ -107,6 +107,21 @@ describe('a message that arrives while the bot answers', () => {
       replyText: 'תשובה',
     });
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('BC-189: a dropped answer leaves its message unread, so it is answered with the new one', async () => {
+    const { runner, readTurns } = setup([[{ type: 'text', body: 'ועוד דבר' }], []], async () => done);
+    await runner.run('c1', at(5));
+    expect(readTurns).toHaveBeenNthCalledWith(1, expect.objectContaining({ where: expect.objectContaining({ id: { notIn: [] } }) }));
+    expect(readTurns).toHaveBeenNthCalledWith(2, expect.objectContaining({ where: expect.objectContaining({ id: { notIn: ['t1'] } }) }));
+  });
+
+  it('BC-189: a dropped turn that moved the booking stays read, and the question it never asked counts as not asked', async () => {
+    const asked = { ...done, decision: { do: 'request_event' }, steps: [{ entity: 'booking_requests', id: 'r1', effects: ['ask_missing_details'] }] };
+    const { runner, turns, readTurns } = setup([[{ type: 'image', body: '' }], []], async () => asked);
+    await runner.run('c1', at(5));
+    expect(turns.unsaid).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'r1');
+    expect(readTurns).toHaveBeenNthCalledWith(2, expect.objectContaining({ where: expect.objectContaining({ id: { notIn: [] } }) }));
   });
 
   it('a bare thank-you does not drop the reply', async () => {

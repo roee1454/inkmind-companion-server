@@ -148,6 +148,13 @@ const PROBLEM_FACT: Record<string, string> = {
   taken: 'המועד תפוס',
 };
 
+/** Who sees the picture: an artist only once one is settled (BC-189). */
+function pictureFacts(r: ReplyInput['request']): string[] {
+  if (!r) return [];
+  if (r.artistName) return [`${r.artistName} יראה אותה`];
+  return r.state === 'awaiting_estimate' ? ['המקעקע יראה אותה'] : ['עוד לא נבחר מקעקע'];
+}
+
 export function planReply(input: ReplyInput): ReplyPart[] {
   const parts: ReplyPart[] = [];
   // B-28: a request for someone else says so in every phrased part, so the bot never talks as if it were the customer's.
@@ -205,6 +212,10 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     } else if (d.reply === 'haggle') {
       say('haggle', [...(input.customerQuestion ? [`מה הלקוח כתב: ${input.customerQuestion}`] : []), ...(input.answerFacts ?? [])]);
       if (d.thenBook || (input.inviteBooking && !input.question)) say('ask_to_book');
+    } else if (d.reply === 'reference_saved') {
+      say('reference_saved', pictureFacts(r));
+      // While the artist prepares the estimate that is all there is to say; otherwise the booking goes on (BC-189).
+      if (input.resumeFlow && r?.state !== 'awaiting_estimate') say('resume_flow', input.resumeFlow);
     } else if (d.reply === 'price_first') say('price_needs_details', missing);
     else if (d.reply === 'unknown_artist' && input.question?.kind === 'choose_artist') fixed(unknownArtistText(input.askedArtist ?? null, input.question));
     else if (d.reply === 'unknown_artist') say('unknown_artist', input.askedArtist ? [`השם שהלקוח כתב: ${input.askedArtist}`] : []);
@@ -229,6 +240,8 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     else if (d.kind === 'confirm_cancel') say(d.purpose === 'reschedule' ? 'confirm_reschedule' : 'confirm_cancel', about);
     else if (d.kind === 'confirm_slot' && r?.proposedStart) fixed(slotConfirmation(input.texts, r));
   }
+
+  if (d.do === 'request_event' && d.picture) say('reference_saved', pictureFacts(r));
 
   // What the machines did, in the order a customer should hear it.
   // A20: the studio's apology comes first; the free slots it offers follow as a list.

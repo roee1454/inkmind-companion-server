@@ -13,6 +13,9 @@ import type { RequestData } from './decision/decision.rules.js';
 /** Over this many centimetres a piece goes to a consultation (docs/bot-spec/01, state 3). */
 const BIG_PIECE_CM = 20;
 
+/** The description the interpreter gives words that only point at a picture (prompts/interpreter.md). */
+const BY_PICTURE = 'לפי התמונה';
+
 /** The stored details with what the customer just added; what was said once is not asked again. */
 export function mergeDetails(stored: unknown, patch: RequestData['details'] & { bigPiece?: boolean; insistEstimate?: boolean }, opts: { append?: boolean } = {}): BookingRequestDetails {
   const current = bookingRequestDetailsSchema.parse(stored ?? {});
@@ -20,7 +23,9 @@ export function mergeDetails(stored: unknown, patch: RequestData['details'] & { 
   // B-21: "וגם שם של אמא שלי מתחת" while the artist prepares the estimate adds to the piece; it does not replace it.
   const before = current.description;
   const added = patch?.description;
-  if (opts.append && before && added && !added.includes(before) && !before.includes(added)) merged.description = `${before}; ${added}`;
+  // BC-189: "כזה" with a picture is read as "by the picture", which says less than the idea already given.
+  if (before && added === BY_PICTURE) merged.description = before;
+  if (opts.append && before && added && added !== BY_PICTURE && !added.includes(before) && !before.includes(added)) merged.description = `${before}; ${added}`;
   return merged;
 }
 
