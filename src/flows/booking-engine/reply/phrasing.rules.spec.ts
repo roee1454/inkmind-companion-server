@@ -35,6 +35,13 @@ describe('the phraser input', () => {
     );
   });
 
+  it('shows the examples it was given before the conversation, and no block without any (BC-184)', () => {
+    const base = { customerName: null, gender: null, firstReply: false, history: [{ from: 'customer' as const, text: 'היי' }] };
+    const input = buildPhraserInput([{ kind: 'say', what: 'greeting', facts: [] }], { ...base, examples: ['<chat>\nאתה: היי\n</chat>'] });
+    expect(input.startsWith('<examples>\n<chat>\nאתה: היי\n</chat>\n</examples>\n\n<conversation>')).toBe(true);
+    expect(buildPhraserInput([{ kind: 'say', what: 'thanks', facts: [] }], { ...base, examples: [] })).not.toContain('<examples>');
+  });
+
   it('addresses the customer by the gender they wrote in, never by the name', () => {
     expect(buildPhraserInput([{ kind: 'say', what: 'greeting', facts: [] }], { customerName: 'נועה', gender: 'female', firstReply: true, history: [] })).toContain('שם: נועה\nאישה\nזו ההודעה הראשונה');
   });

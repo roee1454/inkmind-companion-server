@@ -24,13 +24,14 @@ import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { depositAmountFor } from '../booking-engine.rules.js';
 import type { TurnResult } from '../turn/decision/decision.rules.js';
 import { claimsCancelled, GUARD_FALLBACK, type GuardVerdict, guardPhrasing, tidyMessages } from './guard.rules.js';
-import { PHRASER_PROMPT, TRANSLATOR_PROMPT } from '../prompts/prompts.loader.js';
+import { PHRASER_EXAMPLES, PHRASER_PROMPT, TRANSLATOR_PROMPT } from '../prompts/prompts.loader.js';
 import type { Language } from '../turn/words.rules.js';
 import { lostInTranslation } from './translate.rules.js';
 import { studioBase, studioContext, systemWithBase, todayLabel } from '../prompts/base.rules.js';
 import { buildPhraserInput, formatWorkHours, mergeWorkHours, phraserOutputSchema, type PhraserOutput, type PhraserTurn } from './phrasing.rules.js';
 import { LANGUAGE_HANDOFF, planReply, type ReplyInput, studioMessages } from './reply.rules.js';
 import { ALREADY_CANCELLED } from './facts/booked.rules.js';
+import { examplesFor } from './wording/examples.rules.js';
 import { checkIncluded } from './wording/include.rules.js';
 import { CustomerFacts } from './facts/customer-facts.service.js';
 import { mismatchQuestion, withAvailability } from './availability.rules.js';
@@ -84,6 +85,9 @@ const DAY_KEPT = 'שאלה על יום או שעה: היום שהלקוח ביק
  * itself (`needsStaff`); this catches a promise it forgot to flag (B-08).
  */
 const WILL_CHECK = /אבדוק|אברר|אשאל|אחזור אלי|בודק (?:את (?:זה|זאת) )?(?:עם|מול)|אעביר (?:את )?(?:זה|השאלה|לצוות|לסטודיו)|העברתי (?:את (?:זה|השאלה) )?לצוות|מעביר את (?:זה|השאלה)|יחזור אלי|יחזרו אלי|יענה לך|יענו לך|יכתבו לך|(?<!\p{L}|אתה )ו?(?:שואל|מברר)(?!\p{L})/u;
+
+/** BC-184: "I'm telling Maya", said to a customer who writes that they are late: they were told, so `PARKED_ACK` is not added. */
+const PASSED_ON = /(?<!\p{L})(?:אומר ל(?!ך|כם|כן)\p{L}|מעביר )/u;
 
 const replyOf = (messages: string[]): Pick<ComposedReply, 'text' | 'messages'> => ({ messages, text: messages.join('\n\n') || null });
 
@@ -211,7 +215,7 @@ export class ResponderService {
     // What the studio gave may be said, its own context included (BC-120); what the customer wrote may be said back as a date, an hour or a size (BC-053).
     const facts = [...says.flatMap((p) => p.facts), ...fixed, ...(list?.include.days.flatMap((d) => d.times) ?? []), ...(customerName ? [customerName] : []), ...history.filter((h) => h.from !== 'customer').map((h) => h.text), today, ...booking, settings.botContext];
     const said = history.filter((h) => h.from === 'customer').map((h) => h.text);
-    const prompt = buildPhraserInput(parts, { customerName, gender: reading?.gender ?? null, firstReply: opts.firstReply ?? false, history, booking });
+    const prompt = buildPhraserInput(parts, { customerName, gender: reading?.gender ?? null, firstReply: opts.firstReply ?? false, history, booking, examples: examplesFor(says.map((p) => p.what), PHRASER_EXAMPLES) });
     const [context, base] = [studioContext(settings.botContext), studioBase(new Date(), opts.language ?? 'he')];
     // Only the machines cancel: a text that says so without them would leave the customer with an appointment they think is gone.
     const cancelled = turn.steps.some((s) => s.effects.some((e) => CANCEL_EFFECTS.has(e))) || facts.some((f) => f.startsWith(ALREADY_CANCELLED));
@@ -278,7 +282,7 @@ export class ResponderService {
     // Parking off: the promise is kept by staff taking the conversation (Roee, 2026-12-14).
     if (marks.length && !park) return { ...replyOf([...lead, ...messages, ...after]), needsStaff: false, phrased: true, staffQuestion: marks.map((m) => m.question).join(' / '), ...asks, ...withTemplate };
     // The customer must hear that staff have the question: the fixed line when the phrasing forgot to say it.
-    const ack = marks.length && !promisedWords ? [PARKED_ACK] : [];
+    const ack = marks.length && !promisedWords && !PASSED_ON.test(phrased) ? [PARKED_ACK] : [];
     return { ...replyOf([...lead, ...ack, ...messages, ...after]), needsStaff: false, phrased: true, ...asks, ...(marks.length ? { parked: parkable(marks) } : {}), ...withTemplate };
   }
 
