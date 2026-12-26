@@ -34,7 +34,8 @@ export class ProjectFilesService {
   ): Promise<ProjectFilesDto> {
     const appointmentIds = appointments.map((a) => a.id);
     const [requests, payments, tagged] = await Promise.all([
-      this.prisma.bookingRequest.findMany({ where: { projectId }, orderBy: { createdAt: 'asc' }, select: { details: true } }),
+      // A request that opened the project holds only its appointment (BC-190); one that is not booked yet names the project itself.
+      this.prisma.bookingRequest.findMany({ where: { OR: [{ appointmentId: { in: appointmentIds } }, { projectId, appointmentId: null }] }, orderBy: { createdAt: 'asc' }, select: { details: true } }),
       this.prisma.payment.findMany({
         where: { projectId, receiptUrl: { not: null }, status: { not: 'voided' } },
         orderBy: { createdAt: 'asc' },
