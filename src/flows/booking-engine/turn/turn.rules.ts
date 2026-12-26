@@ -3,10 +3,11 @@ import type { BotQuestion } from '../../../domain/conversations/bot-question/bot
 import type { Interpretation } from '../interpret/interpretation.rules.js';
 import { appointmentNamed, newSlotWords, samePerson } from './decision/appointment.rules.js';
 import type { Focus, FocusCandidates, RequestData, TurnDecision, TurnInput } from './decision/decision.rules.js';
+import { MOST_ASK_AGAIN } from './handoff.rules.js';
 import { artistByName } from './words.rules.js';
 
 // docs/bot-spec README: the model only reads the message; these rules decide what the engine does with
-// it. Every action targets one entity by id (rule 3); anything unclear is asked again, and a second
+// it. Every action targets one entity by id (rule 3); anything unclear is asked again, and a third
 // unclear reading in a row goes to staff (X9).
 
 /** What the conversation is about now: the open request, else a held appointment, else the next confirmed one. */
@@ -117,7 +118,7 @@ export function decideTurn(input: TurnInput): TurnDecision {
   // B-11: "low" is only a signal. A reading with something to act on goes on; only an empty one is asked again.
   const namesArtist = f?.entity === 'booking_request' && f.state === 'choosing_artist' && Boolean(input.textArtist);
   if (r.confidence === 'low' && !actionable(r) && !namesArtist && !(input.inspiredFollowUp && f?.entity === 'booking_request' && f.state === 'collecting_details') && !['faq', 'question', 'ask_price', 'greeting', 'thanks', 'hold_on', 'status'].includes(r.intent))
-    return input.unclearStreak >= 1 ? { do: 'handoff', reason: 'unclear' } : { do: 'reply', reply: 'ask_again' };
+    return input.unclearStreak >= MOST_ASK_AGAIN ? { do: 'handoff', reason: 'unclear' } : { do: 'reply', reply: 'ask_again' };
 
   // Conversation moves that change nothing (B-79, B-80).
   if (r.intent === 'hold_on') return { do: 'reply', reply: 'hold_on' };

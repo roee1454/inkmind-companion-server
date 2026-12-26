@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
-import { alreadyParkedFacts, asksTheMoveItself, parkable, parkedOf, resumeFacts } from './parked.rules.js';
+import { alreadyParkedFacts, asksTheMoveItself, parkable, parkedOf, priceAnswer, resumeFacts } from './parked.rules.js';
 import type { ReplyInput } from './reply.rules.js';
 
 const request: NonNullable<ReplyInput['request']> = {
@@ -27,6 +27,16 @@ describe('resumeFacts', () => {
     expect(resumeFacts(null, { ...request, state: 'awaiting_estimate' })![0]).toContain('רואי');
     expect(resumeFacts(null, { ...request, state: 'awaiting_staff' })).toHaveLength(1);
     expect(resumeFacts(null, null)).toBeNull();
+  });
+});
+
+describe('priceAnswer (BC-181)', () => {
+  it('states the estimate when there is one, and otherwise asks for what an estimate needs', () => {
+    expect(priceAnswer(null)).toContain('מה הרעיון?');
+    expect(priceAnswer({ ...request, missing: ['תיאור', 'גודל משוער'] })).toContain('מה הרעיון?');
+    expect(priceAnswer({ ...request, missing: ['גודל משוער'] })).toMatch(/חסר לי רק: גודל משוער$/u);
+    expect(priceAnswer(request)).toMatch(/ובאיזה גודל\.$/u);
+    expect(priceAnswer({ ...request, estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, deposit: null } as never })).toBe('ההערכה של המקעקע היא 800-1200 ₪');
   });
 });
 

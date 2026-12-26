@@ -30,7 +30,7 @@ import { type CheckedSlot, SlotPick, type SlotCtx } from './slot-pick.service.js
 import type { RequestData, TurnDecision, TurnInput, TurnResult } from './decision/decision.rules.js';
 import { decidePickUp } from './decision/pick-up.rules.js';
 import { decideTurn, pickFocus } from './turn.rules.js';
-import { HANDOFF_DETAILS, HANDOFF_REASON } from './handoff.rules.js';
+import { HANDOFF_DETAILS, HANDOFF_REASON, MOST_ASK_AGAIN, unclearStreak } from './handoff.rules.js';
 import { artistInText, type Language, languageOf } from './words.rules.js';
 
 const LIVE = ['pending', 'confirmed'] as const;
@@ -119,7 +119,7 @@ export class TurnService {
       where: { id: input.conversationId },
       select: { id: true, customerId: true, botQuestion: true, customer: { select: { name: true } } },
     });
-    const [openRequest, appointmentRows, allArtists, settings, lastTurn, faqs] = await Promise.all([
+    const [openRequest, appointmentRows, allArtists, settings, lastTurns, faqs] = await Promise.all([
       this.requests.openFor(conversation.customerId),
       this.prisma.appointment.findMany({
         where: { customerId: conversation.customerId, status: { in: [...LIVE] }, startTime: { gte: now } },
@@ -128,7 +128,7 @@ export class TurnService {
       }),
       this.prisma.staff.findMany({ where: { active: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, portfolioUrl: true } }),
       this.settings.get(),
-      this.prisma.botTurn.findFirst({ where: { conversationId: input.conversationId }, orderBy: { createdAt: 'desc' }, select: { decision: true, interpretation: true } }),
+      this.prisma.botTurn.findMany({ where: { conversationId: input.conversationId }, orderBy: { createdAt: 'desc' }, take: MOST_ASK_AGAIN, select: { decision: true, interpretation: true } }),
       this.prisma.faq.findMany({ orderBy: { createdAt: 'asc' }, select: { question: true, answer: true, location: true } }),
     ]);
     // B-22: an artist who turned the open request down is not offered for it again.
@@ -178,7 +178,6 @@ export class TurnService {
       },
     );
     const wanted = reading?.intent === 'waitlist' ? wantedStart(reading.slotText, question?.wanted ?? null, openRequest?.proposedStart ?? null, now) : null;
-    const lastDecision = lastTurn?.decision as { do?: string; reply?: string } | null;
     const read: TurnInput = {
       focus,
       appointments,
@@ -186,8 +185,7 @@ export class TurnService {
       quick,
       // A bare answer is read against the open question first; the reading is not looked at.
       reading: reading ?? NOT_UNDERSTOOD,
-      // B-81: the last turn was unclear whether it was asked again or the reading was empty and low.
-      unclearStreak: (lastDecision?.do === 'reply' && lastDecision.reply === 'ask_again') || (lastTurn?.interpretation as { confidence?: string } | null)?.confidence === 'low' ? 1 : 0,
+      unclearStreak: unclearStreak(lastTurns),
       artists,
       media: mediaIds.length,
       inspiredFollowUp: bookingRequestDetailsSchema.parse(openRequest?.details ?? {}).followUpAsked && bookingRequestDetailsSchema.parse(openRequest?.details ?? {}).references.length + mediaIds.length > 0,

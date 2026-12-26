@@ -34,7 +34,7 @@ import { ALREADY_CANCELLED } from './facts/booked.rules.js';
 import { checkIncluded } from './wording/include.rules.js';
 import { CustomerFacts } from './facts/customer-facts.service.js';
 import { mismatchQuestion, withAvailability } from './availability.rules.js';
-import { alreadyParkedFacts, asksTheMoveItself, PARKED_ACK, parkable, parkedOf, type ParkedAsk, resumeFacts } from './parked.rules.js';
+import { alreadyParkedFacts, asksTheMoveItself, lookAgain, parkable, PARKED_ACK, parkedOf, PRICE_LOOK_AGAIN, priceAnswer, resumeFacts, type ParkedAsk } from './parked.rules.js';
 import { ParkedQuestionsService } from '../../../domain/conversations/parked-questions/parked-questions.service.js';
 
 const PHRASER_TIMEOUT_MS = 15_000;
@@ -83,7 +83,7 @@ const DAY_KEPT = 'שאלה על יום או שעה: היום שהלקוח ביק
  * Words of a phrased answer that promise to check with the studio, which only staff can keep. The phraser flags it
  * itself (`needsStaff`); this catches a promise it forgot to flag (B-08).
  */
-const WILL_CHECK = /אבדוק|אברר|אשאל|אחזור אלי|בודק (?:את (?:זה|זאת) )?עם|אעביר (?:את )?(?:זה|השאלה|לצוות|לסטודיו)|העברתי (?:את (?:זה|השאלה) )?לצוות|מעביר את (?:זה|השאלה)|יחזור אלי|יחזרו אלי|יענה לך|יענו לך|יכתבו לך|(?<!\p{L}|אתה )ו?(?:שואל|מברר)(?!\p{L})/u;
+const WILL_CHECK = /אבדוק|אברר|אשאל|אחזור אלי|בודק (?:את (?:זה|זאת) )?(?:עם|מול)|אעביר (?:את )?(?:זה|השאלה|לצוות|לסטודיו)|העברתי (?:את (?:זה|השאלה) )?לצוות|מעביר את (?:זה|השאלה)|יחזור אלי|יחזרו אלי|יענה לך|יענו לך|יכתבו לך|(?<!\p{L}|אתה )ו?(?:שואל|מברר)(?!\p{L})/u;
 
 const replyOf = (messages: string[]): Pick<ComposedReply, 'text' | 'messages'> => ({ messages, text: messages.join('\n\n') || null });
 
@@ -205,7 +205,8 @@ export class ResponderService {
 
     const history = opts.history ?? [];
     const list = parts.find((p) => p.kind === 'include');
-    const booking = request?.known ?? (await this.openRequestFacts(turn, opts.conversationId ?? null, settings))?.known ?? [];
+    const open = request ?? (await this.openRequestFacts(turn, opts.conversationId ?? null, settings));
+    const booking = open?.known ?? [];
     const today = todayLabel(new Date());
     // What the studio gave may be said, its own context included (BC-120); what the customer wrote may be said back as a date, an hour or a size (BC-053).
     const facts = [...says.flatMap((p) => p.facts), ...fixed, ...(list?.include.days.flatMap((d) => d.times) ?? []), ...(customerName ? [customerName] : []), ...history.filter((h) => h.from !== 'customer').map((h) => h.text), today, ...booking, settings.botContext];
@@ -243,12 +244,30 @@ export class ResponderService {
     const answered = says.some((p) => p.what === 'answer_question' || p.what === 'haggle');
     // A calendar question the calendar answered (BC-085), or kept for the slot stage, is never a promise to check.
     const calendarAnswered = (calendarAsked && !calendarChecked) || (Boolean(turn.probe) && !reading?.otherQuestion);
-    const promisedWords = answered && WILL_CHECK.test(phrased);
     const customerAsked = [reading?.question, reading?.otherQuestion].flatMap((q) => (q?.trim() ? [q.trim()] : []));
     // What the engine did itself is no question for staff, however the model marked it; a health question always is.
     const handled = !answering && (d.do === 'appointment_event' || d.do === 'request_event' || d.do === 'check_slot' || d.do === 'proof' || d.do === 'join_waitlist' || d.do === 'waitlist_event' || d.do === 'change_details' || d.do === 'ask');
-    const marked = (out!.parked ?? []).filter((m) => !handled || m.topic === 'health');
-    const marks = calendarAnswered ? [] : parkedOf(marked, { promisedWords, asked: customerAsked, park });
+    // BC-181: a price alone is never for staff. Once the artist has the request, "I'm asking them" is simply true.
+    const priceOnly = reading?.intent === 'ask_price' && !reading.otherQuestion;
+    const artistHasIt = open?.state === 'awaiting_estimate' || says.some((p) => p.what === 'sent_to_artist');
+    const forStaff = () => {
+      const promisedWords = answered && WILL_CHECK.test(phrased);
+      const marked = (out!.parked ?? []).filter((m) => (!handled && !priceOnly) || m.topic === 'health');
+      return {
+        promisedWords,
+        marks: calendarAnswered ? [] : parkedOf(marked, { promisedWords: promisedWords && !priceOnly, asked: customerAsked, park }),
+        price: priceOnly && !artistHasIt && WILL_CHECK.test(phrased),
+      };
+    };
+    let staff = forStaff();
+    // BC-181: before anything goes to staff the model looks again, since the answer is often in what it was given.
+    if (staff.price || (staff.marks.length && !staff.marks.some((m) => m.topic === 'health') && turn.probe?.kind !== 'mismatch')) {
+      const again = await attempt(`${prompt}\n\n${staff.price ? PRICE_LOOK_AGAIN : lookAgain(staff.marks.map((m) => m.question))}`);
+      if (again.verdict?.ok) ({ out, messages, phrased } = again);
+      staff = forStaff();
+      if (staff.price) [messages, phrased] = [[priceAnswer(open)], priceAnswer(open)];
+    }
+    const { marks, promisedWords } = staff;
     const medical = marks.some((m) => m.topic === 'health');
     // The list goes out as code writes it only when the model's sentence lost a choice.
     if (list && included(phrased).missing) messages = [...messages, list.text];
