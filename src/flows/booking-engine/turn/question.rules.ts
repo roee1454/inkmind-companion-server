@@ -23,6 +23,7 @@ export const OPEN_QUESTION: Record<BotQuestion['kind'], string> = {
   choose_kind: 'פגישת ייעוץ או ישר לקעקוע',
   choose_artist: 'יש לך העדפה בין המקעקעים',
   choose_slot: 'איזה מהמועדים מתאים',
+  want_slot: 'האם לקבוע מועד לפגישה',
   choose_target: 'על איזה תור מדובר',
   confirm_slot: 'האם לאשר את המועד',
   confirm_cancel: 'האם לבטל את התור',
@@ -119,6 +120,8 @@ export function questionAfter(decision: TurnDecision, steps: readonly EngineStep
   if (decision.do === 'change_details') return ctx.previous?.change ? null : ctx.previous;
   // Another person's request closed: the one being talked about goes on.
   if (decision.do === 'request_event' && decision.event === 'cancelled' && ctx.requestId !== decision.id) return ctx.previous;
+  if (decision.do === 'reply' && decision.thenBook)
+    return { ...base, kind: 'want_slot', target: onRequest, options: [], ...decision.thenBook, ...(ctx.previous?.wanted ? { wanted: ctx.previous.wanted } : {}) };
   // An answer, "ask again" or "no such artist" moves nothing: the customer still owes the same answer (R9, R24, R38).
   if (decision.do === 'reply' && steps.length === 0) return ctx.previous;
   // A reminder or nudge leaves every entity where it was: the open question still stands.

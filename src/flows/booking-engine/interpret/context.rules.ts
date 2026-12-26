@@ -31,6 +31,8 @@ export function waitingFor(question: BotQuestion | null, focus: Focus): string {
           : 'the bot asked which artist they want (options below)';
       case 'choose_slot':
         return 'the bot offered free times and asked which suits them (options below)';
+      case 'want_slot':
+        return 'the bot explained the price and asked whether they would like to set an appointment (a yes/no question)';
       case 'choose_target':
         return 'the bot asked which of their appointments they mean (options below)';
       case 'confirm_slot':

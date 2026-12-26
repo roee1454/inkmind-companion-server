@@ -5,6 +5,8 @@ export const BOT_QUESTION_KINDS = [
   'choose_kind',
   'choose_artist',
   'choose_slot',
+  /** After "it is expensive": would they like to set an appointment? No day is named (BC-183). */
+  'want_slot',
   'choose_target',
   'confirm_slot',
   'confirm_cancel',
@@ -37,9 +39,9 @@ export const botQuestionSchema = z.object({
       said: z.string().nullable(),
     })
     .optional(),
-  /** For a `choose_slot` list after a taken slot: the slot the customer asked for, for the waitlist (R35, R36). */
+  /** For a `choose_slot` list after a taken slot, and a `want_slot` that came after it: the slot the customer asked for, for the waitlist (R35, R36). */
   wanted: z.iso.datetime().optional(),
-  /** For a question about moving an appointment: the new time the customer already said, checked once they answer. */
+  /** The time already talked about, checked once they answer: the new one of a move, or the day offered before a `want_slot`. */
   slotText: z.string().optional(),
   askedAt: z.iso.datetime(),
 });

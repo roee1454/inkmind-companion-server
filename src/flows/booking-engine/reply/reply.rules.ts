@@ -202,8 +202,10 @@ export function planReply(input: ReplyInput): ReplyPart[] {
       if (input.faqAnswer) fixed(input.faqAnswer, true);
       if (input.customerQuestion && !(input.questionAnswered ?? Boolean(input.faqAnswer))) say('answer_question', [`השאלה: ${input.customerQuestion}`, ...studio]);
       say('sign_form_first');
-    } else if (d.reply === 'haggle') say('haggle', [...(input.customerQuestion ? [`מה הלקוח כתב: ${input.customerQuestion}`] : []), ...(input.answerFacts ?? [])]);
-    else if (d.reply === 'price_first') say('price_needs_details', missing);
+    } else if (d.reply === 'haggle') {
+      say('haggle', [...(input.customerQuestion ? [`מה הלקוח כתב: ${input.customerQuestion}`] : []), ...(input.answerFacts ?? [])]);
+      if (d.thenBook || (input.inviteBooking && !input.question)) say('ask_to_book');
+    } else if (d.reply === 'price_first') say('price_needs_details', missing);
     else if (d.reply === 'unknown_artist' && input.question?.kind === 'choose_artist') fixed(unknownArtistText(input.askedArtist ?? null, input.question));
     else if (d.reply === 'unknown_artist') say('unknown_artist', input.askedArtist ? [`השם שהלקוח כתב: ${input.askedArtist}`] : []);
     else say(REPLY_SAY[d.reply], d.reply === 'waitlist_place' && input.waitlist?.place ? [`מקום ברשימה: ${input.waitlist.place}`] : []);
@@ -386,6 +388,7 @@ const REPLY_SAY: Record<Extract<TurnDecision, { do: 'reply' }>['reply'], SayWhat
   price_first: 'price_needs_details',
   haggle: 'haggle',
   hold_on: 'hold_on',
+  not_now: 'not_now',
   undo: 'undo',
   thanks: 'thanks',
 };

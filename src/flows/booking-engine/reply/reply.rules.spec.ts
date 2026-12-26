@@ -72,6 +72,14 @@ describe('planReply', () => {
     expect(planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, faqAnswer: 'כן.', question })).toContainEqual({ kind: 'fixed', text: 'יש מקום ביום שני 22.12 ב־12:00' });
   });
 
+  it('BC-183: "it is expensive" is explained, then only whether to set an appointment, with no times', () => {
+    const question = { kind: 'want_slot' as const, target: null, options: [], askedAt: 'x' };
+    const said = (extra: Partial<ReplyInput>) => planReply({ ...base, decision: { do: 'reply', reply: 'haggle' }, ...extra }).map((p) => (p.kind === 'say' ? p.what : p.kind));
+    expect(said({ decision: { do: 'reply', reply: 'haggle', thenBook: {} }, question })).toEqual(['haggle', 'ask_to_book']);
+    expect(said({ inviteBooking: true })).toEqual(['haggle', 'ask_to_book']);
+    expect(said({})).toEqual(['haggle']);
+  });
+
   it('BC-183: "no such artist" is the studio\'s own words with the list in them, once', () => {
     const question = { kind: 'choose_artist' as const, target: null, options: [{ label: 'רואי: https://x.co/roee', value: 's1' }, { label: 'מאיה', value: 's2' }, { label: 'לא משנה לי', value: 'any' }], askedAt: 'x' };
     expect(planReply({ ...base, decision: { do: 'reply', reply: 'unknown_artist' }, askedArtist: 'דניאל', question })).toEqual([

@@ -62,6 +62,8 @@ export type Reply =
   | 'haggle'
   /** "רגע אני בודקת": no pressure, the open question stays open (B-79). */
   | 'hold_on'
+  /** No to "would you like to set an appointment?": the request stays open, and nothing more is asked (BC-183). */
+  | 'not_now'
   /** "לא לא טעות": nothing changed (B-80). */
   | 'undo'
   /** Thanks with nothing else: a short warm answer, never a handoff. */
@@ -101,7 +103,8 @@ export type TurnDecision =
   | ({ do: 'change_details'; id: string } & TattooChange)
   /** `slotText`: the new time already said, kept with the question until the move goes on. */
   | { do: 'ask'; kind: BotQuestionKind; targetId: string | null; purpose?: 'cancel' | 'reschedule'; slotText?: string; change?: TattooChange }
-  | { do: 'reply'; reply: Reply; appointmentId?: string; waitlistId?: string }
+  /** `thenBook`: the reply ends by asking whether to set an appointment; `slotText` is the day offered before it. */
+  | { do: 'reply'; reply: Reply; appointmentId?: string; waitlistId?: string; thenBook?: { slotText?: string } }
   /** Waits for a taken slot (R35, with the appointment they hold) or for a window like it (R36, W1). */
   | { do: 'join_waitlist'; start: string; artistId?: string }
   | { do: 'waitlist_event'; id: string; event: 'accepted' | 'declined' | 'left' }

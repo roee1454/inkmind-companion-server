@@ -186,7 +186,7 @@ export class ResponderService {
       answerFacts: answering ? [...(calendarAsked && !calendarChecked ? [DAY_KEPT] : []), ...already, ...(await this.facts.forAnswer(opts.conversationId ?? null, request, settings))] : [],
       resumeFlow: resuming ? resumeFacts(turn.question, request) : null,
       priceAsked: reading?.intent === 'ask_price',
-      inviteBooking: d.do === 'reply' && d.reply === 'answer' && !request && !turn.question && (await this.facts.nothingOpen(opts.conversationId ?? null)),
+      inviteBooking: d.do === 'reply' && (d.reply === 'answer' || d.reply === 'haggle') && !request && !turn.question && (await this.facts.nothingOpen(opts.conversationId ?? null)),
       project: await this.projectFacts(turn),
       resume: await this.resumeFacts(turn),
       review,

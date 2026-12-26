@@ -3,6 +3,8 @@ import {
   bookingRequestDetailsSchema,
   detailsComplete,
 } from '../../../domain/booking-requests/booking-requests.rules.js';
+import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
+import { fromYmd, toYmd } from '../../../platform/common/time/date-utils.js';
 import type { BookingRequestMachineFacts } from '../../../domain/booking-requests/machine/machine.rules.js';
 import { slotVars } from '../reply/text.rules.js';
 import { partHours, readSlotWords } from '../slots/slot.rules.js';
@@ -20,6 +22,14 @@ export function mergeDetails(stored: unknown, patch: RequestData['details'] & { 
   const added = patch?.description;
   if (opts.append && before && added && !added.includes(before) && !before.includes(added)) merged.description = `${before}; ${added}`;
   return merged;
+}
+
+/** The one day the open question is about: of the slots it offered, or kept with "would you like an appointment?". */
+export function offeredDay(q: BotQuestion | null): Date | null {
+  if (q?.kind === 'want_slot') return q.slotText ? fromYmd(q.slotText) : null;
+  if (q?.kind !== 'choose_slot' || !q.options.length) return null;
+  const days = new Set(q.options.map((o) => toYmd(new Date(o.value))));
+  return days.size === 1 ? new Date(q.options[0]!.value) : null;
 }
 
 /** The day or hour words a decision carries, with when they were said: they are read from then (B3). */
