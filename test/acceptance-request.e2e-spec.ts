@@ -200,10 +200,12 @@ describe('Acceptance: general and booking request (e2e)', () => {
       expect(row).toMatchObject({ status: 'escalated', isStaffCalled: true, staffCallReason: 'customer_asked_for_human' });
     });
 
-    it('X9: two unsure readings in a row hand the conversation to staff', async () => {
+    it('X9: three unsure readings in a row hand the conversation to staff', async () => {
       const c = await customer(t);
       await c.says('אממ', { intent: 'other', confidence: 'low' });
       await c.says('נו', { intent: 'other', confidence: 'low' });
+      expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).control).toBe('bot');
+      await c.says('טוב נו', { intent: 'other', confidence: 'low' });
       expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: c.conversation.id } })).control).toBe('staff');
     });
 
