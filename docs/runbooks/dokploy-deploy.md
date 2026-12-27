@@ -57,9 +57,42 @@ Generate secrets per environment and never copy them between environments (`open
 
 ## Backups
 
-Dokploy has no backup destination yet. Create one (an S3 bucket, ideally at the storage provider, separate from the file buckets) and
-schedule a daily Postgres backup for production. It is a snapshot per schedule, not point-in-time: changes since the last dump are lost
-on a restore. Files in the bucket are already off the VPS; turn on the provider's versioning if deletions need to be recoverable.
+Two different things have to survive the loss of the server, and each has its own backup in Dokploy. Both go to an S3 destination that
+is **not** on the server, in a bucket separate from the file buckets. The files themselves are already off the VPS; turn on the
+provider's versioning if deletions need to be recoverable.
+
+| What                                                                                      | Where in Dokploy                          | Schedule |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------- | -------- |
+| Environment variables of every service, domains, projects, Dokploy's own settings         | Settings, Web Server, **Backups**         | daily    |
+| The studio's data (Postgres)                                                              | the Postgres service, **Backups**         | daily    |
+
+They depend on each other: Google tokens in the studio's database are encrypted with `ENCRYPTION_KEY`, which lives only in the
+environment variables. A data backup without the variables brings back a studio whose artists all have to connect Google again.
+
+### Set up (once)
+
+1. Create a private bucket (for example `inkmind-server-backups` on Cloudflare R2) and an access key limited to that bucket, read and write.
+2. In Dokploy, add an S3 destination with it and turn on **Encrypt backups** (Dokploy 0.31.8 or later). Generate the key and save it in a
+   password manager **before** the first backup. Dokploy keeps the key in its own database, so the only other copy would be inside the
+   backup that it locks. The key of a destination cannot be changed later.
+3. Settings, Web Server, Backups: add a daily backup (`0 3 * * *`) to that destination, keep the latest 30.
+4. Run it once by hand and check that a file ending in `.zip.bin` appears in the bucket. A name without `.bin` means the backup is
+   **not** encrypted and holds every secret in the clear.
+
+Changing a variable is not a backup: after an important change, run the backup by hand instead of waiting for the night. Never put
+values in this repository, which is public.
+
+### Restore
+
+- **One value was lost or overwritten:** download the latest file from the bucket and decrypt it with rclone (the command is in the
+  [Dokploy docs](https://docs.dokploy.com/docs/core/actions#encryption)). The zip holds a dump of Dokploy's database, with the variables in the
+  `env` columns. Copy the value back in the Dokploy screen and redeploy. Do not use the Restore button for this: it replaces **all** of
+  Dokploy.
+- **The server is gone:** install Dokploy on a new server, add the same S3 destination with **the same encryption key**, then Settings,
+  Web Server, Backups, **Restore**. Then update the server IP in Dokploy and the DNS records, restore the Postgres backups, and deploy.
+
+Backups are a snapshot per schedule, not point-in-time: changes since the last one are lost on a restore. Test a restore of a single value
+every few months.
 
 ## First production start
 
