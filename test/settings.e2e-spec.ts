@@ -329,3 +329,50 @@ describe('Settings (e2e)', () => {
     });
   });
 });
+
+describe('A studio whose deployment says how it is paid (e2e, BC-195)', () => {
+  const said = 'ביט למספר 050-0000000, או העברה בנקאית';
+  let t: TestApp;
+  let owner: SessionBody;
+
+  beforeAll(async () => {
+    process.env.STUDIO_PAYMENT_INSTRUCTIONS = ` ${said} `;
+    t = await createTestApp();
+  });
+  beforeEach(async () => {
+    await resetDatabase(t);
+    owner = await bootstrapOwner(t);
+  });
+  afterAll(async () => {
+    delete process.env.STUDIO_PAYMENT_INSTRUCTIONS;
+    await t.close();
+  });
+
+  const policy = async () =>
+    (await t.http().get('/v1/settings/policy').set(bearer(owner)).expect(200))
+      .body as { paymentInstructions: string | null };
+
+  it('starts with that text, and the setup step is done', async () => {
+    expect((await policy()).paymentInstructions).toBe(said);
+    const setup = await t
+      .http()
+      .get('/v1/onboarding/setup')
+      .set(bearer(owner))
+      .expect(200);
+    expect(
+      setup.body.steps.find((s: { id: string }) => s.id === 'payment'),
+    ).toMatchObject({ done: true });
+  });
+
+  it('keeps what the studio wrote or emptied afterwards', async () => {
+    for (const paymentInstructions of ['מזומן בסטודיו', null]) {
+      await t
+        .http()
+        .patch('/v1/settings/policy')
+        .set(bearer(owner))
+        .send({ paymentInstructions })
+        .expect(200);
+      expect((await policy()).paymentInstructions).toBe(paymentInstructions);
+    }
+  });
+});
