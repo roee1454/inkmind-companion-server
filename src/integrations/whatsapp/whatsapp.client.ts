@@ -99,6 +99,13 @@ export interface SendLocationParams {
   address: string;
 }
 
+/** An emoji on one message; an empty one takes the reaction back. */
+export interface SendReactionParams {
+  to: string;
+  messageId: string;
+  emoji: string;
+}
+
 /** Cards to swipe through, each a picture and a link button (2 to 10 of them). */
 export interface SendCarouselParams {
   to: string;
@@ -260,6 +267,15 @@ export function createWhatsAppClient(
 
     async sendLocation({ to, ...location }: SendLocationParams): Promise<SendResult> {
       return postMessage({ recipient_type: 'individual', ...recipientOf(to), type: 'location', location });
+    },
+
+    async sendReaction(params: SendReactionParams): Promise<SendResult> {
+      return postMessage({
+        recipient_type: 'individual',
+        ...recipientOf(params.to),
+        type: 'reaction',
+        reaction: { message_id: params.messageId, emoji: params.emoji },
+      });
     },
 
     async sendCarousel(params: SendCarouselParams): Promise<SendResult> {

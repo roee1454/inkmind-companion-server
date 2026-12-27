@@ -5,6 +5,8 @@ import { botLevelOverrideSchema, conversationLanguageSchema } from '../../../dom
 import { ConversationControlService } from '../../../domain/conversations/control/control.service.js';
 import { messagesQuerySchema } from '../../../domain/conversations/conversations.dto.js';
 import { ConversationsService } from '../../../domain/conversations/conversations.service.js';
+import { conversationMarksSchema } from '../../../domain/conversations/marks/marks.dto.js';
+import { ConversationMarksService } from '../../../domain/conversations/marks/marks.service.js';
 import { MessagesService } from '../../../domain/conversations/messages/messages.service.js';
 import { ProjectReadService } from '../../../domain/projects/project-read.service.js';
 import { domainError } from '../../../platform/common/errors/domain-error.js';
@@ -20,6 +22,7 @@ export class ConversationsTools implements McpToolSet {
   constructor(
     private readonly conversations: ConversationsService,
     private readonly control: ConversationControlService,
+    private readonly marks: ConversationMarksService,
     private readonly messages: MessagesService,
     private readonly projects: ProjectReadService,
     private readonly storage: ObjectStorage,
@@ -64,6 +67,18 @@ export class ConversationsTools implements McpToolSet {
       actor,
       { name: 'mark_conversation_seen', description: 'Mark a conversation read for the whole team, so its unseen count clears.', input: { conversationId }, effect: 'write' },
       ({ conversationId: id }) => this.conversations.markSeen(id),
+    );
+    defineTool(
+      server,
+      actor,
+      {
+        name: 'mark_conversation',
+        description:
+          'Keep a conversation the way staff do in the inbox: `unread` and `archived` are for the whole team, `pinned` (up to 3) and `muted` for you. An archived conversation comes back when the customer or staff write.',
+        input: { conversationId, ...conversationMarksSchema.shape },
+        effect: 'write',
+      },
+      ({ conversationId: id, ...marks }) => this.marks.set(id, actor.id, marks),
     );
     defineTool(
       server,

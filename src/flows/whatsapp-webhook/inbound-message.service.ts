@@ -80,16 +80,17 @@ export class InboundMessageService {
   private async ingest(event: InboundMessageEvent): Promise<void> {
     // The album's announcement says nothing: its pictures arrive as image messages of their own.
     if (isAlbumAnnouncement(event.message)) return;
-    const reaction = event.message.type === 'reaction';
-    // A reaction taken back carries no emoji: there is nothing to show.
-    if (reaction && !event.message.body) return;
+    // BC-198: it shows on the message it points at. It opens no reply window, tells nobody and starts no turn (B-94), and
+    // one that points at a message we never stored has nowhere to show. Taken back, it carries no emoji.
+    if (event.message.type === 'reaction') {
+      if (event.message.replyToWamid) await this.messages.setReaction(event.message.replyToWamid, 'customer', event.message.body || null);
+      return;
+    }
 
     // A user who hides the number behind a username is known only by a BSUID, and is reached at it (BC-076).
     const phone = event.from ? normalizePhoneNumber(event.from) : null;
     const address = phone ?? event.userId;
     if (!address) return;
-    // A reaction from someone we never talked to points at nothing of ours.
-    if (reaction && !(await this.intake.find(phone, event.userId))) return;
     const now = new Date();
     const timestamp = unixSecondsToDate(event.timestamp);
     const windowExpiresAt = windowExpiry(now, timestamp);
@@ -142,15 +143,11 @@ export class InboundMessageService {
       replyToWamid: event.message.replyToWamid,
       platformKind: event.message.platformKind,
       forwarded: event.message.forwarded,
-      // A reaction is seen where it points to; it adds nothing unread (BC-078).
-      ...(reaction ? { seen: true } : {}),
       errorDetail,
       ...media,
       mediaCategory,
     });
     if (!created) return;
-    // Kept so staff see it, but a reaction never opens the reply window, notifies anyone or starts a turn (B-94).
-    if (reaction) return;
 
     // The player's copy is made off the webhook's path; the app swaps it in when it is ready (BC-070).
     if (message.type === 'audio' && message.mediaKey) void this.voiceNotes.prepare(message.id);

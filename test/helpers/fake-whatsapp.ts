@@ -1,6 +1,6 @@
 import { domainError } from '../../src/platform/common/errors/domain-error.js';
 import type { NewTemplate, TemplateManagementClient } from '../../src/integrations/whatsapp/template-management.client.js';
-import type { SendCarouselParams, SendLocationParams, WhatsAppClient } from '../../src/integrations/whatsapp/whatsapp.client.js';
+import type { SendCarouselParams, SendLocationParams, SendReactionParams, WhatsAppClient } from '../../src/integrations/whatsapp/whatsapp.client.js';
 import type { MetaMessageTemplate } from '../../src/integrations/whatsapp/whatsapp.types.js';
 
 /** WhatsApp without the network: records what would be sent and serves canned media. */
@@ -27,6 +27,7 @@ export class FakeWhatsAppGateway {
   sentMedia: { to: string; type: string; mediaId?: string; caption?: string; filename?: string; voice?: boolean }[] = [];
   sentLocations: SendLocationParams[] = [];
   sentCarousels: SendCarouselParams[] = [];
+  sentReactions: SendReactionParams[] = [];
   /** Thrown by a carousel only, as when Meta does not take one of its pictures. */
   refuseCarouselWith: Error | null = null;
   templates: unknown[] = [];
@@ -87,6 +88,11 @@ export class FakeWhatsAppGateway {
         if (this.failSendWith) throw this.failSendWith;
         this.sentLocations.push(params);
         return { wamid: `wamid.LOC${++this.counter}` };
+      },
+      sendReaction: async (params: SendReactionParams) => {
+        if (this.failSendWith) throw this.failSendWith;
+        this.sentReactions.push(params);
+        return { wamid: `wamid.REACT${++this.counter}` };
       },
       sendCarousel: async (params: SendCarouselParams) => {
         if (this.failSendWith ?? this.refuseCarouselWith) throw (this.failSendWith ?? this.refuseCarouselWith)!;
@@ -150,6 +156,7 @@ export class FakeWhatsAppGateway {
     this.sentMedia = [];
     this.sentLocations = [];
     this.sentCarousels = [];
+    this.sentReactions = [];
     this.refuseCarouselWith = null;
     this.templates = [];
     this.phoneInfo = { displayPhoneNumber: '+972 50-123-4567', verifiedName: 'Inkmind' };

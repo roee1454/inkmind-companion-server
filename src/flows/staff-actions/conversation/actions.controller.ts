@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -22,6 +23,7 @@ import {
   ConnectionStatusDto,
   OkDto,
   PauseBotDto,
+  ReactionDto,
   ResumeBotDto,
   SendAttachmentDto,
   SendMessageDto,
@@ -32,6 +34,7 @@ import {
   TemplatesDto,
 } from './actions.dto.js';
 import { ConversationActionsService, type UploadedFile as Upload } from './actions.service.js';
+import { ReactionService } from './reaction.service.js';
 import { TemplateActionsService } from '../templates/template-actions.service.js';
 
 const OK: OkDto = { ok: true };
@@ -46,6 +49,7 @@ export class ConversationActionsController {
     private readonly actions: ConversationActionsService,
     private readonly media: MediaCategoryService,
     private readonly templates: TemplateActionsService,
+    private readonly reactions: ReactionService,
   ) {}
 
   @Post('start-with-template')
@@ -209,6 +213,18 @@ export class ConversationActionsController {
   ): Promise<OkDto> {
     await this.media.setMediaCategory(messageId, dto.category);
     return OK;
+  }
+
+  @Put('messages/:messageId/reaction')
+  @ApiOperation({
+    summary: 'React to a message with an emoji, or take the reaction back (BC-198)',
+    description:
+      'The customer sees it on the message. It leaves the conversation as it is: the bot goes on answering. 409 `whatsapp_window_closed` after 24 hours without a customer message, `message_not_reactable` for a message older than 30 days or one that never reached the customer.',
+  })
+  @ApiProblems(400, 409, 502)
+  @ZodResponse({ status: 200, type: MessageDto })
+  react(@Param('messageId') messageId: string, @Body() dto: ReactionDto) {
+    return this.reactions.react(messageId, dto.emoji);
   }
 }
 

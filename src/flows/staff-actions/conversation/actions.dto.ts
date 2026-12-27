@@ -41,6 +41,18 @@ export const setMediaCategorySchema = z.object({
   category: z.enum(MediaCategory).nullable(),
 });
 
+/** Exactly one emoji as phones send it: a skin tone or a joined family is still one. TypeScript's target is below the `v` flag. */
+const ONE_EMOJI = new RegExp('^\\p{RGI_Emoji}$', 'v');
+
+export const reactionSchema = z.object({
+  /** One emoji, or null to take the studio's reaction back (BC-198). */
+  emoji: z
+    .string()
+    .max(32)
+    .refine((text) => ONE_EMOJI.test(text), { message: 'יש לבחור אימוג׳י אחד' })
+    .nullable(),
+});
+
 export const sendTemplateSchema = z.object({
   templateName: z.string().min(1),
   languageCode: z.string().default('he'),
@@ -112,6 +124,7 @@ export class SendAttachmentDto extends createZodDto(sendAttachmentSchema) {}
 export class ResumeBotDto extends createZodDto(resumeBotSchema) {}
 export class PauseBotDto extends createZodDto(pauseBotSchema) {}
 export class SetMediaCategoryDto extends createZodDto(setMediaCategorySchema) {}
+export class ReactionDto extends createZodDto(reactionSchema) {}
 export class SendTemplateDto extends createZodDto(sendTemplateSchema) {}
 export class StartWithTemplateDto extends createZodDto(
   startWithTemplateSchema,

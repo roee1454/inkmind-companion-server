@@ -44,6 +44,8 @@ export const ERRORS = {
     status: 409,
     message: 'הלקוח חסום. יש לבטל את החסימה קודם.',
   },
+  pin_limit_reached: { status: 409, message: 'אפשר להצמיד עד 3 שיחות. בטלו הצמדה אחת ונסו שוב.' },
+  message_not_reactable: { status: 409, message: 'אי אפשר להגיב להודעה הזו: היא לא הגיעה ללקוח.' },
   cost_month_in_future: { status: 400, message: 'החודש הזה עוד לא התחיל.' },
   pause_in_past: { status: 400, message: 'זמן סיום ההשהיה צריך להיות בעתיד.' },
   parked_question_not_found: { status: 404, message: 'השאלה לא נמצאה.' },

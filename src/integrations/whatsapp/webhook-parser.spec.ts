@@ -44,8 +44,15 @@ describe('parseWebhookPayload: platform cases (BC-076..BC-078)', () => {
 
   it('reads the studio phone app’s echoes and the account changes', () => {
     expect(parseWebhookPayload(wrap({ message_echoes: [{ from: '1', to: '972501234567', id: 'wamid.e', timestamp: '2', type: 'image', image: { id: 'm', caption: 'סקיצה' } }] }, 'smb_message_echoes'))).toEqual([
-      { kind: 'echo', phoneNumberId: 'PN1', wamid: 'wamid.e', to: '972501234567', timestamp: '2', type: 'image', body: 'סקיצה' },
+      { kind: 'echo', phoneNumberId: 'PN1', wamid: 'wamid.e', to: '972501234567', timestamp: '2', type: 'image', body: 'סקיצה', reactsToWamid: null },
     ]);
+    // BC-198: an emoji given in the phone app names the message it is on.
+    expect(parseWebhookPayload(wrap({ message_echoes: [{ from: '1', to: '972501234567', id: 'wamid.r', timestamp: '3', type: 'reaction', reaction: { message_id: 'wamid.e', emoji: '🖤' } }] }, 'smb_message_echoes'))[0]).toMatchObject({
+      kind: 'echo',
+      type: 'reaction',
+      body: '🖤',
+      reactsToWamid: 'wamid.e',
+    });
     expect(parseWebhookPayload(wrap({ event: 'PAUSED', message_template_name: 'hold_reminder', reason: 'LOW_QUALITY' }, 'message_template_status_update'))[0]).toMatchObject({
       kind: 'account',
       field: 'message_template_status_update',

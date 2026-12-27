@@ -37,13 +37,22 @@ export class NotificationAudienceService {
     return active.map((s) => s.id);
   }
 
-  /** The staff a push of this notification goes to: active, with notifications on, and reached at their level. */
+  /**
+   * The staff a push of this notification goes to: active, with notifications on, and reached at their level. A customer's
+   * message does not ring for a member who muted the conversation (BC-197); what the bot asks of staff still does.
+   */
   async pushRecipients(notification: {
     kind: NotificationKind;
     concerns: readonly string[];
+    link?: string | null;
   }): Promise<string[]> {
+    const conversationId = notification.kind === 'whatsapp_message' && notification.link ? conversationIdOf(notification.link) : null;
     const staff = await this.prisma.staff.findMany({
-      where: { active: true, notificationsEnabled: true },
+      where: {
+        active: true,
+        notificationsEnabled: true,
+        ...(conversationId ? { conversationPrefs: { none: { conversationId, mutedAt: { not: null } } } } : {}),
+      },
       select: { id: true, role: true, notificationLevel: true },
     });
     return staff
@@ -70,6 +79,15 @@ export class NotificationAudienceService {
       level: row.notificationLevel,
       enabled: row.notificationsEnabled,
     };
+  }
+
+  /** The conversations the member muted. */
+  async mutedBy(staffId: string): Promise<string[]> {
+    const rows = await this.prisma.conversationPreference.findMany({
+      where: { staffId, mutedAt: { not: null } },
+      select: { conversationId: true },
+    });
+    return rows.map((r) => r.conversationId);
   }
 
   private async customerOf(link?: string | null): Promise<string | null> {

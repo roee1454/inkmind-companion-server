@@ -58,6 +58,8 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-086 | Studio setup steps in three stages: `GET /onboarding/setup` computes 12 steps (done, skipped, stage) on the server; skip and hide routes replace the checklist routes; stage 1 cannot be skipped and the card hides only once the bot is ready | `openapi.json` (routes, schemas), onboarding flow, two error codes | approved |
 | BC-089 | An amount in a worded reply must be one the studio gave as an amount; a size, a length or what was written in the chat never becomes a price | booking engine (output guard, responder) | requested |
 | BC-090 | An AI app can be connected as staff: a token carries an access (`read` or `staff`) the member picks on the connect page, and with `staff` the MCP endpoint has a tool for what a staff member does in the app (price, consultation, approve a time, write to customers, book, projects); the connect page takes the ink look of the app | `access_tokens.access`, `oauth_codes.access` (default `read`), `POST /access-tokens`, `POST /oauth/authorize/approve`, `openapi.json`, MCP tools | approved |
+| BC-198 | Staff react to a message with an emoji and the bot goes on; what either side reacted with shows on the message, and a reply carries what it quotes | `PUT /conversations/messages/{messageId}/reaction`, `MessageDto` (`customerReaction`, `studioReaction`, `quoted`), schema (two columns on `messages`), webhook, WhatsApp client, MCP tool, one error code | approved |
+| BC-197 | Staff mark a conversation unread, archive it, pin it and mute it | `PATCH /conversations/{id}/marks`, `ConversationDto` (`archivedAt`, `markedUnread`, `pinnedBy`, `mutedBy`), schema (`conversation_preferences`, two columns on `conversations`), push audience, MCP tool, one error code | approved |
 | BC-196 | The costs page counts what the bot's language models cost (Google's Gemini, and what still runs on Claude) after every call, instead of reading Anthropic's cost report | schema (`model_usage`, `settings.costBudgetBot`), `GET /costs/monthly` (provider `google` in place of `claude`), `PUT /costs/settings` (`botBudget` in place of `claudeBudget`), env `ANTHROPIC_ADMIN_KEY` removed, `openapi.json` | approved |
 | BC-195 | A new studio starts with the payment instructions of its deployment | env `STUDIO_PAYMENT_INSTRUCTIONS`, `settings.paymentInstructions` (creation only) | approved |
 | BC-194 | "The appointment is set" is followed by the location pin, without the customer asking | booking engine (reply) | approved |
@@ -1985,3 +1987,22 @@ The owner (2026-12-27), a day after the bot's replies moved to Gemini (BC-182): 
 - **The API:** the provider `claude` is now `google`, and the setting `claudeBudget` is `botBudget` (the saved value stays). The app and the server go out together.
 - Tests: `test/costs.e2e-spec.ts`, `domain/costs/cards/cards.rules.spec.ts`, `integrations/anthropic/model-meter.client.spec.ts`.
 **Status:** approved (asked for by the owner on 2026-12-27).
+
+## BC-197: Unread, archive, pin and mute
+The owner (2026-12-27) asked for the gestures of WhatsApp on the rows of the inbox, chose the design, and with it the list of what the server lacked for them.
+- **One route,** `PATCH /conversations/{id}/marks`, changes only what is sent and answers with the row. Unread and archived are the studio's, like `seen`; pinned and muted are the caller's own, kept in `conversation_preferences`. Every row carries `pinnedBy` and `mutedBy` as staff ids, so the live stream sends all the apps the same row.
+- **Unread** is a mark (`markedUnread`), not a message set back to unseen: `unreadCount` keeps counting what nobody saw. `POST /seen` takes it off.
+- **Archived** leaves the inbox for everyone. A message of the customer or of staff brings it back, and so does a call of the bot to staff. The bot's own messages (a reminder) do not, and a blocked customer stays where they were put. `ConversationStatus.closed`, which nothing ever set, is not used for it.
+- **Pinned:** up to 3 for each member (409 `pin_limit_reached`), as in WhatsApp. An archived conversation keeps its pin and takes no place meanwhile.
+- **Muted:** the customer's messages do not ring for that member, by push or on a device that raises its own alerts. What the bot asks of staff in that conversation still rings, and the notifications list still shows everything.
+- Tests: `test/conversation-marks.e2e-spec.ts`.
+**Status:** approved (the owner chose the design on 2026-12-27; the details of what brings a conversation back and what a mute leaves on are ours, told to the owner with the pull request).
+
+## BC-198: Reactions and quotes
+Part of the same design: pulling a message to answer it with a quote, and an emoji on a message.
+- **`PUT /conversations/messages/{messageId}/reaction`** sends one emoji, or takes it back with null. WhatsApp keeps one reaction for the business number, whoever of the staff chose it. It answers nothing: the bot keeps the conversation, and the row stays where it was in the inbox. Refused before sending after the 24 hours, for a message older than 30 days (Meta's limit), and for one that never reached the customer (409 `message_not_reactable`).
+- **A customer's reaction** was kept as a message of its own (BC-078), a second one stood beside the first, and one taken back stayed. It is now `customerReaction` on the message it points at, as it is now. One that points at a message we never stored is dropped. The migration moves the last reaction of each message; the old rows stay in the table and are not listed.
+- **From the WhatsApp Business app** a reaction is `studioReaction` too. It was stored as a staff message "[reaction]" that took the conversation from the bot.
+- **`quoted`** on a message is what it answers (who, what kind, the text), so the quote shows also when that message is on an earlier page. `replyToWamid` was there and stays.
+- Tests: `test/message-reactions.e2e-spec.ts`, `test/whatsapp-platform-cases.e2e-spec.ts`.
+**Status:** approved (the owner chose the design on 2026-12-27).

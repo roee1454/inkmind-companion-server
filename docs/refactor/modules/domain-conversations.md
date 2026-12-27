@@ -2,7 +2,7 @@
 
 > The inbox, the thread, the single message writer, and the whole conversation state machine (state, advance, reconciler, drift).
 
-**Owns:** `Conversation`, `Message`  
+**Owns:** `Conversation`, `ConversationPreference`, `Message`  
 **Built from:** `modules/conversations` + `modules/conversation-state` + `bot/turn-cancellation.ts` + `ai/engine/staff-instruction.ts`
 
 ## Today
@@ -75,6 +75,7 @@ conversations/        module, service, controller, dto, preview.rules
   control/            control.service (the only writer of `control`, through the control machine)
   bot-question/       bot-question.rules, bot-question.service (the only writer of `botQuestion`)
   turn-log/           turn-log.rules, turn-log.service (the only writer of `bot_turns`, BC-035)
+  marks/              marks.controller, marks.service, marks.dto (unread, archive, pin, mute, BC-197)
 ```
 
 - BC-038: `PUT /v1/conversations/{id}/bot-level` (`control/control.controller.ts`); `ConversationControlService.setBotLevel` is the only writer of `botLevelOverride`.
@@ -82,3 +83,7 @@ conversations/        module, service, controller, dto, preview.rules
 - BC-056: the old state machine is gone with the old bot: `state/` (state service, advance, reconciler, drift, after-cancellation), `conversation-facts.loader`, `TurnRegistry` (the engine's turn lock replaces it), and the columns `state`, `tattooInfo`, `pendingAction`, `lastProcessedMessageId`, `bookingSessionStartedAt`. What a conversation is doing is `control` and the engine's machines. The inbox list carries `draftWaiting` (a supervised draft waits for staff, B-88). `staff-attention` keeps only the staff-call details and the staff-note prefix.
 
 - BC-070: `messages/voice-notes.service.ts` makes a voice note's playable copy, length and waveform (ffmpeg), encodes staff recordings for WhatsApp and transcribes for the bot into `transcript`, which the API never returns. `SpeechToText` is provided here.
+
+- BC-197: `marks/` is what staff do to an inbox row. `ConversationMarksService` writes `markedUnread`, `archivedAt` and the member's `conversation_preferences`. What brings a conversation back from the archive sits where it happens: `MessagesService.record` (the customer or staff wrote) and `escalate` (the bot called staff). A trigger of its own logs a change of the preferences as a change of the conversation.
+
+- BC-198: a reaction is a column of the message it points at (`MessagesService.setReaction`), never a message. Rows of type `reaction` are from before it.

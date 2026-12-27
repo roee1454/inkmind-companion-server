@@ -3,11 +3,12 @@ import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { z } from 'zod';
 import { McpToolRegistry } from '../../../platform/mcp/mcp-tool-registry.service.js';
 import { defineTool, type McpActor, type McpToolSet } from '../../../platform/mcp/registration.tools.js';
-import { pauseBotSchema, resumeBotSchema, sendMessageSchema, setMediaCategorySchema } from './actions.dto.js';
+import { pauseBotSchema, reactionSchema, resumeBotSchema, sendMessageSchema, setMediaCategorySchema } from './actions.dto.js';
 import { ConversationActionsService } from './actions.service.js';
 import { sendBotDraftSchema } from './draft.dto.js';
 import { BotDraftService } from './draft.service.js';
 import { MediaCategoryService } from './media-category.service.js';
+import { ReactionService } from './reaction.service.js';
 
 const conversationId = z.string().min(1).describe('The conversation (list_conversations).');
 const done = { ok: true };
@@ -19,6 +20,7 @@ export class ConversationActionTools implements McpToolSet, OnModuleInit {
     private readonly actions: ConversationActionsService,
     private readonly drafts: BotDraftService,
     private readonly media: MediaCategoryService,
+    private readonly reactions: ReactionService,
     private readonly registry: McpToolRegistry,
   ) {}
 
@@ -111,6 +113,17 @@ export class ConversationActionTools implements McpToolSet, OnModuleInit {
         await this.media.setMediaCategory(messageId, category);
         return done;
       },
+    );
+    defineTool(
+      server,
+      actor,
+      {
+        name: 'react_to_message',
+        description: "React to a message with one emoji, or take the studio's reaction back with null. The customer sees it; the bot keeps the conversation. Needs the 24-hour window open.",
+        input: { messageId: z.string().min(1), ...reactionSchema.shape },
+        effect: 'customer',
+      },
+      ({ messageId, emoji }) => this.reactions.react(messageId, emoji),
     );
     defineTool(
       server,

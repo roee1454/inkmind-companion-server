@@ -2384,6 +2384,103 @@
         ]
       }
     },
+    "/v1/conversations/messages/{messageId}/reaction": {
+      "put": {
+        "description": "The customer sees it on the message. It leaves the conversation as it is: the bot goes on answering. 409 `whatsapp_window_closed` after 24 hours without a customer message, `message_not_reactable` for a message older than 30 days or one that never reached the customer.",
+        "operationId": "ConversationActionsController_react",
+        "parameters": [
+          {
+            "name": "messageId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReactionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "An external service (WhatsApp, Google, ...) refused or failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "React to a message with an emoji, or take the reaction back (BC-198)",
+        "tags": [
+          "conversation-actions"
+        ]
+      }
+    },
     "/v1/conversations/start-with-template": {
       "post": {
         "description": "An existing customer or a phone number (a customer is created when there is none). The way to write first, outside the 24-hour window.",
@@ -3095,6 +3192,93 @@
           }
         ],
         "summary": "Set the language the bot writes to this customer in (Hebrew or English); a later customer message in the other language changes it again",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/v1/conversations/{id}/marks": {
+      "patch": {
+        "description": "Unread and archived are shared by the studio; pinned and muted are the caller’s own. An archived conversation comes back by itself when the customer or staff write in it, or the bot calls staff.",
+        "operationId": "ConversationMarksController_set",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationMarksDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mark a conversation unread, archive it, pin it or mute it (BC-197)",
         "tags": [
           "conversations"
         ]
@@ -11388,6 +11572,27 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "archivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "nullable": true
+          },
+          "markedUnread": {
+            "type": "boolean"
+          },
+          "pinnedBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mutedBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -11411,7 +11616,11 @@
           "botLevelOverride",
           "language",
           "draftWaiting",
-          "openParkedQuestions"
+          "openParkedQuestions",
+          "archivedAt",
+          "markedUnread",
+          "pinnedBy",
+          "mutedBy"
         ],
         "additionalProperties": false
       },
@@ -11445,6 +11654,26 @@
           "language"
         ],
         "additionalProperties": false
+      },
+      "ConversationMarksDto": {
+        "type": "object",
+        "properties": {
+          "unread": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "muted": {
+            "type": "boolean"
+          }
+        }
       },
       "CostSettingsDto": {
         "type": "object",
@@ -13547,6 +13776,62 @@
             "type": "string",
             "nullable": true
           },
+          "quoted": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "senderType": {
+                "type": "string",
+                "enum": [
+                  "customer",
+                  "ai_bot",
+                  "staff"
+                ]
+              },
+              "senderStaffName": {
+                "type": "string",
+                "nullable": true
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "image",
+                  "audio",
+                  "document",
+                  "template",
+                  "interactive",
+                  "video",
+                  "location",
+                  "sticker",
+                  "contacts",
+                  "reaction"
+                ]
+              },
+              "body": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "senderType",
+              "senderStaffName",
+              "type",
+              "body"
+            ],
+            "additionalProperties": false,
+            "nullable": true
+          },
+          "customerReaction": {
+            "type": "string",
+            "nullable": true
+          },
+          "studioReaction": {
+            "type": "string",
+            "nullable": true
+          },
           "errorDetail": {
             "type": "string",
             "nullable": true
@@ -13598,6 +13883,9 @@
           "status",
           "timestamp",
           "replyToWamid",
+          "quoted",
+          "customerReaction",
+          "studioReaction",
           "errorDetail",
           "seen",
           "mediaCategory",
@@ -13739,6 +14027,62 @@
                   "type": "string",
                   "nullable": true
                 },
+                "quoted": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "senderType": {
+                      "type": "string",
+                      "enum": [
+                        "customer",
+                        "ai_bot",
+                        "staff"
+                      ]
+                    },
+                    "senderStaffName": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "text",
+                        "image",
+                        "audio",
+                        "document",
+                        "template",
+                        "interactive",
+                        "video",
+                        "location",
+                        "sticker",
+                        "contacts",
+                        "reaction"
+                      ]
+                    },
+                    "body": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "senderType",
+                    "senderStaffName",
+                    "type",
+                    "body"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                },
+                "customerReaction": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "studioReaction": {
+                  "type": "string",
+                  "nullable": true
+                },
                 "errorDetail": {
                   "type": "string",
                   "nullable": true
@@ -13790,6 +14134,9 @@
                 "status",
                 "timestamp",
                 "replyToWamid",
+                "quoted",
+                "customerReaction",
+                "studioReaction",
                 "errorDetail",
                 "seen",
                 "mediaCategory",
@@ -14760,6 +15107,8 @@
               "consultation_not_closable",
               "conversation_not_found",
               "conversation_blocked",
+              "pin_limit_reached",
+              "message_not_reactable",
               "cost_month_in_future",
               "pause_in_past",
               "parked_question_not_found",
@@ -16169,6 +16518,19 @@
         ],
         "additionalProperties": false
       },
+      "ReactionDto": {
+        "type": "object",
+        "properties": {
+          "emoji": {
+            "type": "string",
+            "maxLength": 32,
+            "nullable": true
+          }
+        },
+        "required": [
+          "emoji"
+        ]
+      },
       "RefreshDto": {
         "type": "object",
         "properties": {
@@ -16870,6 +17232,62 @@
                 "type": "string",
                 "nullable": true
               },
+              "quoted": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "senderType": {
+                    "type": "string",
+                    "enum": [
+                      "customer",
+                      "ai_bot",
+                      "staff"
+                    ]
+                  },
+                  "senderStaffName": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "image",
+                      "audio",
+                      "document",
+                      "template",
+                      "interactive",
+                      "video",
+                      "location",
+                      "sticker",
+                      "contacts",
+                      "reaction"
+                    ]
+                  },
+                  "body": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "senderType",
+                  "senderStaffName",
+                  "type",
+                  "body"
+                ],
+                "additionalProperties": false,
+                "nullable": true
+              },
+              "customerReaction": {
+                "type": "string",
+                "nullable": true
+              },
+              "studioReaction": {
+                "type": "string",
+                "nullable": true
+              },
               "errorDetail": {
                 "type": "string",
                 "nullable": true
@@ -16921,6 +17339,9 @@
               "status",
               "timestamp",
               "replyToWamid",
+              "quoted",
+              "customerReaction",
+              "studioReaction",
               "errorDetail",
               "seen",
               "mediaCategory",

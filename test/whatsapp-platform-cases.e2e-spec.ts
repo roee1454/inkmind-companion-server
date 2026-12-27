@@ -6,7 +6,7 @@ import { EDIT_UNSEEN, FLOOD_TURNS, QUOTED_MARK } from '../src/flows/booking-engi
 import { NOT_UNDERSTOOD } from '../src/flows/booking-engine/interpret/interpretation.rules.js';
 import { GUARD_FALLBACK } from '../src/flows/booking-engine/reply/guard.rules.js';
 import { openAllWeek } from './helpers/dates.js';
-import { makeConversation, makeCustomer } from './helpers/factories.js';
+import { makeConversation, makeCustomer, makeMessage } from './helpers/factories.js';
 import { bootstrapOwner, createTestApp, resetDatabase, type SessionBody, type TestApp } from './helpers/test-app.js';
 
 const APP_SECRET = 'app-secret-test';
@@ -105,14 +105,23 @@ describe('WhatsApp platform cases (e2e)', () => {
   });
 
   describe('what was written', () => {
-    it('B-94, BC-078: a reaction on a known conversation is kept, seen, tells nobody and starts no turn', async () => {
+    it('B-94, BC-198: a customer’s reaction shows on the message it points at, tells nobody and starts no turn', async () => {
       await post(text('היי'));
       const conv = await conversation();
+      const ours = await makeMessage(t, conv.id, { direction: 'outbound', senderType: 'staff', body: 'מתאים?' });
       await t.prisma.notification.deleteMany();
-      await post(message({ type: 'reaction', reaction: { message_id: 'wamid.X', emoji: '👍' } }));
-      expect(await t.prisma.message.findFirstOrThrow({ where: { type: 'reaction' } })).toMatchObject({ body: '👍', seen: true, replyToWamid: 'wamid.X' });
+      const reaction = (emoji: string, target = ours.whatsappMessageId) => post(message({ type: 'reaction', reaction: { message_id: target, emoji } }));
+      const shown = async () => (await t.prisma.message.findUniqueOrThrow({ where: { id: ours.id } })).customerReaction;
+      await reaction('👍');
+      expect(await shown()).toBe('👍');
+      await reaction('❤️');
+      expect(await shown()).toBe('❤️');
+      await reaction('');
+      expect(await shown()).toBeNull();
+      await reaction('👍', 'wamid.never-stored');
+      expect(await t.prisma.message.count()).toBe(2);
       expect(await t.prisma.notification.count()).toBe(0);
-      expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: conv.id } })).lastMessagePreview).toBe('היי');
+      expect(await t.prisma.conversation.findUniqueOrThrow({ where: { id: conv.id } })).toMatchObject({ lastMessagePreview: 'היי', lastMessageAt: conv.lastMessageAt });
     });
 
     it('BC-077: an edit is never read to the model as the customer’s words: the bot asks for the new text', async () => {
@@ -234,6 +243,15 @@ describe('WhatsApp platform cases (e2e)', () => {
       await post(envelope({ message_echoes: [{ from: '972000000000', to: PHONE, id: 'wamid.echo', timestamp: nowS(), type: 'text', text: { body: 'היי, כאן דנה מהסטודיו' } }] }, 'smb_message_echoes'));
       expect(await t.prisma.message.findFirstOrThrow({ where: { whatsappMessageId: 'wamid.echo' } })).toMatchObject({ direction: 'outbound', senderType: 'staff', body: 'היי, כאן דנה מהסטודיו' });
       expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: conv.id } })).control).toBe('staff');
+    });
+
+    it('BC-198: a reaction the studio gave from the WhatsApp Business app shows on the message, and the bot goes on', async () => {
+      await post(text('היי'));
+      const conv = await conversation();
+      const theirs = await t.prisma.message.findFirstOrThrow({ where: { conversationId: conv.id } });
+      await post(envelope({ message_echoes: [{ from: '972000000000', to: PHONE, id: 'wamid.echo.r', timestamp: nowS(), type: 'reaction', reaction: { message_id: theirs.whatsappMessageId, emoji: '🙏' } }] }, 'smb_message_echoes'));
+      expect(await t.prisma.message.findMany()).toMatchObject([{ id: theirs.id, studioReaction: '🙏' }]);
+      expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: conv.id } })).control).toBe('bot');
     });
 
     it('BC-078: a paused template is logged and staff are told; an approved one is only logged', async () => {
