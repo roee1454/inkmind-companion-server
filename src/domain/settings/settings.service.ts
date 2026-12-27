@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { Prisma, Settings } from '../../generated/prisma/client.js';
+import type { Env } from '../../platform/config/env.schema.js';
 import { isUniqueViolation } from '../../platform/prisma/prisma-errors.js';
 import {
   PrismaService,
@@ -14,7 +16,10 @@ import { SETTINGS_DEFAULTS } from './settings.rules.js';
  */
 @Injectable()
 export class SettingsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService<Env, true>,
+  ) {}
 
   async get(): Promise<Settings> {
     // `findFirst`, not `findUnique`: Prisma batches `findUnique` calls made in the same tick into one query
@@ -24,7 +29,15 @@ export class SettingsService {
     });
     if (existing) return existing;
     try {
-      return await this.prisma.settings.create({ data: SETTINGS_DEFAULTS });
+      return await this.prisma.settings.create({
+        data: {
+          ...SETTINGS_DEFAULTS,
+          paymentInstructions:
+            this.config
+              .get('STUDIO_PAYMENT_INSTRUCTIONS', { infer: true })
+              ?.trim() || null,
+        },
+      });
     } catch (error) {
       // Two first reads at once: the loser finds the winner's row.
       if (isUniqueViolation(error))

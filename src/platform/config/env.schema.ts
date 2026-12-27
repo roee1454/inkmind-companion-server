@@ -124,6 +124,9 @@ export const envSchema = z
     GOOGLE_AUTH_REDIRECT_URI: z.url().optional(),
     /** The address whose first Google sign-in creates the studio's owner, read only while no staff exists. */
     OWNER_EMAIL: z.string().trim().toLowerCase().pipe(z.email()).optional(),
+    /** How customers pay the deposit, for a new studio's settings. Read once, when the settings are created; from then
+     *  on the studio edits it in the app. Kept out of the repository because it holds a phone number and a bank account. */
+    STUDIO_PAYMENT_INSTRUCTIONS: z.string().trim().max(2000).optional(),
 
     SMTP_HOST: z.string().optional(),
     SMTP_PORT: z.coerce.number().int().positive().default(587),

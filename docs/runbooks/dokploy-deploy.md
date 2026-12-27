@@ -51,6 +51,7 @@ Generate secrets per environment and never copy them between environments (`open
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`           | from the storage provider; `S3_FORCE_PATH_STYLE=true` unless the provider needs otherwise; no `S3_PUBLIC_ENDPOINT`                                                                                                       |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_ADDRESS`     | the shared mail server; password with **no quotes**                                                                                                                                                                      |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI` | redirect URI `https://<domain>/v1/google-calendar/oauth/callback`, registered in Google Cloud Console for each environment                                                                                               |
+| `STUDIO_PAYMENT_INSTRUCTIONS`                                                       | how customers pay the deposit (Bit, PayBox, bank transfer), one line with no period at the end. Read once, when a new studio's settings are created: set it before the first start. Later changes are made in the app |
 | `WHATSAPP_*`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`                 | **production only.** A WhatsApp webhook points at one URL, and a development server with the real credentials would answer real customers. Leave them unset in development (the bot is off until the studio turns it on) |
 
 `NODE_ENV=production` requires the SMTP variables and refuses `MAIL_OUTBOX_DIR`; sign-in codes are mailed, so without mail nobody can sign in.
@@ -64,5 +65,5 @@ on a restore. Files in the bucket are already off the VPS; turn on the provider'
 ## First production start
 
 Production starts empty. The first sign-in is the setup screen: the owner signs in with the Google account named in `OWNER_EMAIL`
-(`/v1/auth/google/*`), so the Google OAuth client and `GOOGLE_AUTH_REDIRECT_URI` must be set before anything else works. `scripts/migrate-from-pocketbase` (migration plan §10) does not exist
+(`/v1/auth/google/*`), so the Google OAuth client and `GOOGLE_AUTH_REDIRECT_URI` must be set before anything else works. Set `STUDIO_PAYMENT_INSTRUCTIONS` before it too: the studio starts with it. `scripts/migrate-from-pocketbase` (migration plan §10) does not exist
 yet; existing studio data cannot be moved until it does.
