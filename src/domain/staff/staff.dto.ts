@@ -3,6 +3,12 @@ import { z } from 'zod';
 
 export const staffRoleSchema = z.enum(['owner', 'admin', 'staff']);
 
+/**
+ * What a member is told about (BC-110): `mine` only what concerns them, `system` every system notification and the
+ * WhatsApp messages of their own customers, `everything` every customer's WhatsApp message too.
+ */
+export const notificationLevelSchema = z.enum(['mine', 'system', 'everything']);
+
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'שעה בפורמט HH:MM');
 
 export const workWindowSchema = z
@@ -33,6 +39,9 @@ export const staffSchema = z.object({
   inviteExpiresAt: z.iso.datetime().nullable(),
   /** True once the member signed in with Google; their account is then pinned (an admin can release it). */
   googleLinked: z.boolean(),
+  /** False: no push reaches any of the member's devices. */
+  notificationsEnabled: z.boolean(),
+  notificationLevel: notificationLevelSchema,
   createdAt: z.iso.datetime(),
 });
 
@@ -75,6 +84,9 @@ export const updateStaffSchema = z.object({
     .array(workWindowSchema)
     .min(1, 'חובה להגדיר לפחות יום עבודה אחד פעיל')
     .optional(),
+  /** The member's own choice; an admin may set it for them. */
+  notificationsEnabled: z.boolean().optional(),
+  notificationLevel: notificationLevelSchema.optional(),
 });
 
 export class StaffDto extends createZodDto(staffSchema) {}

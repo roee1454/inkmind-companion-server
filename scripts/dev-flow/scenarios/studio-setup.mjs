@@ -104,8 +104,8 @@ export default defineScenario({
     },
 
     'a later setup step can be skipped; stage 1 steps cannot (BC-086)': async ({ ok, fails, assert }) => {
-      await ok('POST', '/onboarding/setup/steps/review_link/skip', { body: {} }, [200, 201, 204]);
-      assert.equal((await ok('GET', '/onboarding/setup')).steps.find((s) => s.id === 'review_link').dismissed, true);
+      await ok('POST', '/onboarding/setup/steps/health_form/skip', { body: {} }, [200, 201, 204]);
+      assert.equal((await ok('GET', '/onboarding/setup')).steps.find((s) => s.id === 'health_form').dismissed, true);
       await fails('POST', '/onboarding/setup/steps/google_calendar/skip', { body: {} }, 400);
     },
   },

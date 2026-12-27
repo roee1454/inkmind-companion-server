@@ -36,6 +36,10 @@ export interface DepositMachineFacts {
   readonly rejections: number;
   /** Review reminders since the proof came in, before this one: the customer hears "being checked" once (B-66). */
   readonly reviewReminders?: number;
+  /** The appointment's health form is not signed yet, so the deposit's turn has not come. */
+  readonly formPending?: boolean;
+  /** The customer was already told how much to pay and how. A proof sent before the form was signed comes first. */
+  readonly detailsSent?: boolean;
 }
 
 export type DepositMachineEffect =
@@ -56,6 +60,7 @@ export type DepositMachineEffect =
 
 const staff = ['staff'] as const;
 const system = ['system'] as const;
+const pending = (f: DepositMachineFacts) => f.formPending === true;
 const proof = { to: 'proof_received', actors: ['customer'], effects: ['pause_hold', 'open_proof_card', 'ack_proof'] } as const;
 
 export const depositMachine = defineMachine<DepositMachineState, DepositMachineEvent, DepositMachineFacts, DepositMachineEffect>({
@@ -77,11 +82,18 @@ export const depositMachine = defineMachine<DepositMachineState, DepositMachineE
       proof_submitted: [{ to: 'proof_received', actors: ['customer'], effects: ['attach_proof', 'ack_proof'] }],
       // B-64: the hold clock runs again; when the requirements are met the appointment is confirmed and it goes stale.
       staff_verified: [{ to: 'verified', actors: staff, effects: ['resume_hold', 'check_appointment_requirements'] }],
+      // A proof that did not count puts the deposit back where it was: before the form it waits its turn, so signing asks for it.
       staff_rejected: [
+        { to: 'awaiting_form', guard: (f) => f.rejections >= 2 && pending(f), actors: staff, effects: ['resume_hold', 'send_rejection_reason', 'hand_to_staff'] },
+        { to: 'awaiting_form', guard: pending, actors: staff, effects: ['resume_hold', 'send_rejection_reason'] },
         { to: 'required', guard: (f) => f.rejections >= 2, actors: staff, effects: ['resume_hold', 'send_rejection_reason', 'hand_to_staff'] },
+        { to: 'required', guard: (f) => f.detailsSent === false, actors: staff, effects: ['resume_hold', 'send_rejection_reason', 'send_payment_details'] },
         { to: 'required', actors: staff, effects: ['resume_hold', 'send_rejection_reason'] },
       ],
-      staff_marked_unrelated: [{ to: 'required', actors: staff, effects: ['resume_hold', 'keep_file_as_reference'] }],
+      staff_marked_unrelated: [
+        { to: 'awaiting_form', guard: pending, actors: staff, effects: ['resume_hold', 'keep_file_as_reference'] },
+        { to: 'required', actors: staff, effects: ['resume_hold', 'keep_file_as_reference', 'send_payment_details'] },
+      ],
       review_timer_due: [
         { to: 'proof_received', guard: (f) => (f.reviewReminders ?? 0) >= 1, actors: ['timer'], effects: ['remind_staff'] },
         { to: 'proof_received', actors: ['timer'], effects: ['remind_staff', 'tell_customer_in_review'] },

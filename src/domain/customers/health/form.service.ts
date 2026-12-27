@@ -24,9 +24,12 @@ export class HealthFormService {
     return this.prisma.healthForm.findUnique({ where: { token }, include: { appointment: { select: { participant: true } } } });
   }
 
-  /** A move to another time carries a form still open (sent, or flagged and in review) to the new appointment (B-03). */
-  async carryOpen(tx: Tx, fromAppointmentId: string, toAppointmentId: string): Promise<boolean> {
-    const r = await tx.healthForm.updateMany({ where: { appointmentId: fromAppointmentId, state: { in: ['sent', 'staff_review'] } }, data: { appointmentId: toAppointmentId } });
+  /**
+   * A move to another time carries a form still open (sent, or flagged and in review) to the new appointment (B-03). The
+   * signed form of someone the customer booked for goes too: it is kept on their appointment only (B-28).
+   */
+  async carry(tx: Tx, fromAppointmentId: string, toAppointmentId: string, forParticipant: boolean): Promise<boolean> {
+    const r = await tx.healthForm.updateMany({ where: { appointmentId: fromAppointmentId, state: { in: ['sent', 'staff_review', ...(forParticipant ? (['signed'] as const) : [])] } }, data: { appointmentId: toAppointmentId } });
     return r.count > 0;
   }
 

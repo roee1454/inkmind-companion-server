@@ -269,6 +269,8 @@ export interface MetaMessageTemplate {
   category: string;
   language: string;
   components: MetaTemplateComponent[];
+  /** Why Meta refused it (`INVALID_FORMAT`, `PROMOTIONAL`...); `NONE` or missing otherwise. */
+  rejected_reason?: string;
 }
 
 export interface UIMetaTemplate {

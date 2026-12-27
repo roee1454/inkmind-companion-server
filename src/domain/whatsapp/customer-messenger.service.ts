@@ -13,6 +13,8 @@ import {
 } from '../../integrations/whatsapp/whatsapp.client.js';
 import { type MediaColumns, MessagesService } from '../conversations/messages/messages.service.js';
 import { templateParam } from './customer-text.rules.js';
+import { TEMPLATE_CATALOG } from './templates/catalog.rules.js';
+import { TemplateWordings } from './templates/wordings.service.js';
 import { WhatsAppGateway } from './whatsapp.gateway.service.js';
 
 export type ConversationWithCustomer = Conversation & { customer: Customer };
@@ -24,6 +26,7 @@ export class CustomerMessenger {
     private readonly prisma: PrismaService,
     private readonly gateway: WhatsAppGateway,
     private readonly messages: MessagesService,
+    private readonly wordings: TemplateWordings,
   ) {}
 
   async load(conversationId: string): Promise<ConversationWithCustomer> {
@@ -102,9 +105,31 @@ export class CustomerMessenger {
     return this.store(conversation.id, wamid, body, 'text', options);
   }
 
+  /** Sends a location pin and stores it as an inbound one reads: the name and the address. */
+  async sendLocation(
+    conversation: ConversationWithCustomer,
+    location: { latitude: number; longitude: number; name: string; address: string },
+    options: { senderType: SenderType },
+  ): Promise<Message> {
+    const { wamid } = await this.gateway.client().sendLocation({ to: this.phoneOf(conversation), ...location });
+    return this.store(conversation.id, wamid, `${location.name} — ${location.address}`, 'location', options);
+  }
+
+  /** Sends cards to swipe through and stores `shownAs`, what staff see in the conversation. */
+  async sendCarousel(
+    conversation: ConversationWithCustomer,
+    carousel: { text: string; cards: { picture: string; text: string; button: string; url: string }[] },
+    shownAs: string,
+    options: { senderType: SenderType },
+  ): Promise<Message> {
+    const { wamid } = await this.gateway.client().sendCarousel({ to: this.phoneOf(conversation), bodyText: carousel.text, cards: carousel.cards });
+    return this.store(conversation.id, wamid, shownAs, 'interactive', options);
+  }
+
   /**
    * Sends an approved Meta template (the only way to reach a customer once the 24-hour window closed) and
-   * stores `shownAs`, the text staff see in the conversation.
+   * stores `shownAs`, the text staff see in the conversation. When the studio's own wording of the template is in
+   * use (BC-101), that wording is sent, and stored as the customer reads it.
    */
   async sendTemplate(
     conversation: ConversationWithCustomer,
@@ -113,18 +138,26 @@ export class CustomerMessenger {
     options: { senderType: SenderType },
   ): Promise<Message> {
     const client = this.gateway.client();
+    const send = await this.wordings.resolve(template.name, template.language, template.params);
     let wamid: string;
     try {
       ({ wamid } = await client.sendTemplate({
         to: this.phoneOf(conversation),
-        templateName: template.name,
+        templateName: send.name,
         languageCode: template.language ?? 'he',
-        components: template.params.length ? [{ type: 'body', parameters: template.params.map((text) => ({ type: 'text', text: templateParam(text) })) }] : [],
+        components: send.params.length ? [{ type: 'body', parameters: send.params.map((text) => ({ type: 'text', text: templateParam(text) })) }] : [],
       }));
     } catch (error) {
       throw this.failure(error, 'שליחת התבנית נכשלה.', 'שליחת התבנית נכשלה');
     }
-    return this.store(conversation.id, wamid, shownAs, 'template', options);
+    return this.store(conversation.id, wamid, send.body ?? shownAs, 'template', options);
+  }
+
+  /** Whether Meta approved the template (the original, or the studio's wording of it) in the language; a failed look counts as no. */
+  async hasApprovedTemplate(name: string, language: string): Promise<boolean> {
+    const send = await this.wordings.resolve(name, language, TEMPLATE_CATALOG[name]?.variables.map((v) => v.key) ?? []);
+    const approved = await this.gateway.client().getApprovedTemplates().catch(() => []);
+    return approved.some((t) => t.name === send.name && t.language === language);
   }
 
   async store(

@@ -1,3 +1,4 @@
+import { type BlacklistMark, blacklistWarning } from '../../../domain/customers/blacklist/blacklist.rules.js';
 import type { EngineStep } from '../booking-engine.rules.js';
 
 // Which machine effects tell the team (docs/bot-spec): a new card, a reminder about one, or a
@@ -23,10 +24,12 @@ const NOTICES: Record<string, StaffNotice> = {
   remind_staff: { title: 'תזכורת: החלטה מחכה', message: 'כרטיס החלטה עדיין מחכה לצוות.', type: 'warning', link: 'card' },
   open_proof_card: { title: 'אישור תשלום לבדיקה', message: 'לקוח שלח אישור תשלום מקדמה.', type: 'info', link: 'card' },
   open_review_card: { title: 'הצהרת בריאות לבדיקה', message: 'הצהרת בריאות עם תשובה שצריכה עין של הצוות.', type: 'warning', link: 'card' },
-  open_settlement_card: { title: 'מקדמה להסדרה', message: 'תור בוטל ויש מקדמה שצריך להחליט מה עושים בה.', type: 'warning', link: 'card' },
+  open_settlement_card: { title: 'מקדמה להסדרה', message: 'תור לא התקיים ויש מקדמה שצריך להחליט מה עושים בה.', type: 'warning', link: 'card' },
+  notify_details_changed: { title: 'הלקוח ביקש שינוי בקעקוע', message: 'הלקוח שינה פרטים של קעקוע שכבר נקבע.', type: 'warning', link: 'conversation' },
   notify_staff: { title: 'שיחה צריכה צוות', message: 'הבוט העביר שיחה לצוות.', type: 'warning', link: 'conversation' },
   hand_to_staff: { title: 'שיחה צריכה צוות', message: 'הלקוח צריך מענה מהצוות.', type: 'warning', link: 'conversation' },
   push_staff_reminder: { title: 'תזכורת: שיחה מחכה', message: 'שיחה שהצוות לקח עדיין מחכה לתשובה.', type: 'warning', link: 'conversation' },
+  ask_staff_arrived: { title: 'הלקוח הגיע?', message: 'עברה חצי שעה מתחילת התור והלקוח לא כתב שהוא מאחר. אם הוא לא הגיע, הבוט יציע לו מועד חדש.', type: 'info', link: 'card' },
   ask_staff_to_mark: { title: 'לסמן תור', message: 'תור הסתיים: לסמן אם הושלם או שהלקוח לא הגיע.', type: 'info', link: 'cards' },
 };
 
@@ -39,9 +42,14 @@ export function staffNoticesFor(steps: readonly EngineStep[]): { notice: StaffNo
       const notice = NOTICES[effect];
       if (!notice || seen.has(effect)) continue;
       seen.add(effect);
-      out.push({ notice, step });
+      out.push({ notice: step.note ? { ...notice, message: step.note } : notice, step });
     }
   return out;
+}
+
+/** BC-102: a notice about a customer on the studio's blacklist ends with the mark. */
+export function withBlacklistWarning(message: string, mark: BlacklistMark | null): string {
+  return mark ? `${message} שימו לב: ${blacklistWarning(mark)}.` : message;
 }
 
 /** What a parked question's notice reads (BC-087): who asked, what, and how long WhatsApp still lets staff answer. */

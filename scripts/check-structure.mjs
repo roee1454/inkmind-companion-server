@@ -41,11 +41,13 @@ const OWNERS = {
   HealthForm: 'domain/customers',
   Deposit: 'domain/payments',
   WhatsappErrorLog: 'domain/whatsapp',
+  TemplateWording: 'domain/whatsapp',
   StateTransition: 'platform/history',
   OutboxEvent: 'platform/outbox',
   DeletionLog: 'platform/history',
   ChangeLog: 'platform/live',
   CostSnapshot: 'domain/costs',
+  SimulationRun: 'domain/costs',
 };
 
 // Rule 12. A new suffix is an edit to the rulebook first. Checked in domain/ and flows/ (the modules); platform/ and

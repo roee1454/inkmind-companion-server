@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BotDraftService } from '../src/flows/staff-actions/conversation/draft.service.js';
 import { BookingEngineService } from '../src/flows/booking-engine/booking-engine.service.js';
+import { PARKED_ACK } from '../src/flows/booking-engine/reply/parked.rules.js';
 import { StaffHoldAck } from '../src/flows/booking-engine/inbound/hold-ack.service.js';
 import { SettingsService } from '../src/domain/settings/settings.service.js';
 import { customer, engineStudio } from './helpers/acceptance.js';
@@ -51,7 +52,7 @@ describe('Bot parks a question and keeps booking (BC-087, e2e)', () => {
     expect(turn.outcome).toBe('sent');
     expect(await t.prisma.notification.findFirstOrThrow({ where: { title: 'שאלה של לקוח מחכה לתשובה' } })).toMatchObject({ link: `/conversations/${c.conversation.id}` });
     // The phraser was told to go back to the booking: what the request still misses.
-    expect(t.models.phraserPrompts.at(-1)).toContain('לחזור בטבעיות להזמנה');
+    expect(t.models.phraserPrompts.at(-1)).toContain('לחזור להזמנה');
     expect(t.models.phraserPrompts.at(-1)).toContain('חסר:');
     expect(t.bookingTimers.of('reminder_due').filter((j) => j.entity === 'parked_questions')).toHaveLength(1);
   });
@@ -59,7 +60,7 @@ describe('Bot parks a question and keeps booking (BC-087, e2e)', () => {
   it('a text that forgot to tell the customer gets the fixed line; the same topic again is counted on the open question', async () => {
     const c = await midBooking();
     const first = await c.says('יש חניה?', { intent: 'question', question: 'יש חניה?' }, { phrased: parkedReply('מה הרעיון לקעקוע?', { question: 'חניה', topic: 'parking' }) });
-    expect(first.reply).toContain('העברתי לצוות הסטודיו');
+    expect(first.reply).toContain(PARKED_ACK);
     await c.says('ומה עם חניה?', { intent: 'question', question: 'ומה עם חניה?' }, { phrased: parkedReply('זה עדיין אצל הצוות. מה הרעיון?', { question: 'חניה', topic: 'parking' }) });
     const rows = await t.prisma.parkedQuestion.findMany({ where: { conversationId: c.conversation.id } });
     expect(rows).toHaveLength(1);

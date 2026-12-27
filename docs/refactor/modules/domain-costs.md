@@ -2,7 +2,7 @@
 
 > What the system costs each month: Claude, WhatsApp and Groq, against the studio's budgets (BC-074).
 
-**Owns:** `CostSnapshot`  
+**Owns:** `CostSnapshot`, `SimulationRun`  
 **Writes through others:** the five cost settings, through `SettingsService.update`.  
 **Reads:** `Message` (voice notes Groq transcribed), the WhatsApp credentials (`WhatsAppConfig`).
 
@@ -16,6 +16,7 @@ domain/costs/
   costs.service.ts        assembles a month; refreshes stale figures
   costs.rules.ts          calendar, staleness, provider reports to lines, conversion, budget and forecast
   cards/cards.rules.ts    one card per provider (Claude, WhatsApp, Groq)
+  simulation-runs/        the budget and the stop of live tests (BC-091): who pays for a simulated customer's model calls
   sync/sync.service.ts    fetches Anthropic and Meta, keeps the last figures in cost_snapshots
 ```
 
@@ -25,3 +26,4 @@ The vendor calls are `integrations/anthropic/cost-report.client.ts` and `integra
 
 - Built with BC-074. The spec's hourly job became a refresh on read (see the BC).
 - The dollar rate is taken from the Bank of Israel by default (Roee, 2026-12-17); the saved rate is the fallback.
+- `SimulationRuns.pay(phone, work)` (BC-091) wraps every place the engine calls the model (`EngineTurnRunner`, `CustomerTeller`). A new place that calls it must be wrapped too: a call with no payer is logged as a warning and is not limited. The payer travels with the work (`integrations/anthropic/model-payer.client.ts`).

@@ -8,9 +8,18 @@ export const ERRORS = {
   access_token_not_found: { status: 404, message: 'הטוקן לא נמצא.' },
   account_inactive: { status: 401, message: 'החשבון אינו פעיל.' },
   appointment_not_found: { status: 404, message: 'התור לא נמצא.' },
+  artist_not_available: {
+    status: 409,
+    message: 'המקעקע לא פנוי בזמן הזה.',
+  },
+  artist_unchanged: { status: 409, message: 'זה כבר המקעקע של התור.' },
   attachment_too_large: {
     status: 413,
     message: 'הקובץ גדול מדי לשליחה בוואטסאפ (עד 25MB).',
+  },
+  blacklist_note_required: {
+    status: 400,
+    message: 'כשהסיבה היא "סיבה אחרת" צריך לכתוב מה קרה.',
   },
   closure_not_found: { status: 404, message: 'יום הסגירה לא נמצא.' },
   completion_requires_final_price: {
@@ -40,6 +49,8 @@ export const ERRORS = {
   parked_question_not_found: { status: 404, message: 'השאלה לא נמצאה.' },
   parked_question_not_open: { status: 409, message: 'כבר ענו על השאלה הזו.' },
   parked_answer_message_invalid: { status: 400, message: 'ההודעה שנבחרה אינה הודעת צוות בשיחה הזו.' },
+  simulation_run_open: { status: 409, message: 'כבר יש ריצת בדיקה פתוחה. עצרו אותה לפני שפותחים חדשה.' },
+  simulation_run_required: { status: 409, message: 'אין ריצת בדיקה פתוחה: לא נפתחה, נעצרה או שהתקציב שלה נגמר.' },
   bot_settings_invalid: { status: 400, message: 'הגדרות הבוט אינן תקינות.' },
   bot_card_not_open: { status: 409, message: 'הכרטיס כבר טופל.' },
   bot_card_action_invalid: {
@@ -53,6 +64,15 @@ export const ERRORS = {
   conversation_without_phone: {
     status: 409,
     message: 'לתור הזה אין לקוח עם מספר טלפון תקין.',
+  },
+  customer_has_no_conversation: {
+    status: 409,
+    message: 'ללקוח אין שיחת וואטסאפ. אפשר לשלוח הערכה אחרי שנפתחת שיחה.',
+  },
+  customer_has_open_request: {
+    status: 409,
+    message:
+      'הבוט כבר באמצע קביעת תור עם הלקוח. אם הבקשה מחכה לכם, היא במסך "החלטות".',
   },
   customer_not_found: { status: 404, message: 'הלקוח לא נמצא.' },
   customer_or_phone_required: {
@@ -154,6 +174,10 @@ export const ERRORS = {
     message:
       'לפרויקט יש תור עתידי פעיל. יש לבטל אותו לפני שמסמנים את הפרויקט כאבוד.',
   },
+  project_has_session: {
+    status: 409,
+    message: 'בפרויקט כבר יש סשן, אז אין מה לשלוח הערכה חדשה.',
+  },
   project_is_lost: {
     status: 409,
     message: 'הפרויקט מסומן כאבוד. יש לפתוח אותו מחדש קודם.',
@@ -186,6 +210,7 @@ export const ERRORS = {
   refresh_invalid: { status: 401, message: 'ההתחברות פגה. יש להתחבר מחדש.' },
   session_already_closed: { status: 409, message: 'הסשן כבר נסגר.' },
   session_cancelled: { status: 409, message: 'אי אפשר לסגור סשן שבוטל.' },
+  staff_inactive: { status: 409, message: 'איש הצוות אינו פעיל.' },
   staff_not_found: { status: 404, message: 'איש הצוות לא נמצא.' },
   status_change_not_allowed: {
     status: 409,
@@ -202,12 +227,26 @@ export const ERRORS = {
     status: 415,
     message: 'ניתן להעלות תמונות PNG, JPEG או WebP בלבד.',
   },
+  template_not_found: { status: 404, message: 'התבנית לא קיימת.' },
+  template_submit_failed: { status: 502, message: 'מטא לא קיבלה את הנוסח.' },
+  template_wording_invalid: { status: 400, message: 'הנוסח לא עומד בכללים של מטא.' },
+  template_wording_not_approved: {
+    status: 409,
+    message: 'אפשר להשתמש רק בנוסח שמטא אישרה כהודעת שירות.',
+  },
+  template_wording_not_found: { status: 404, message: 'הנוסח לא נמצא.' },
+  template_wording_waiting: {
+    status: 409,
+    message: 'נוסח אחר של התבנית הזאת כבר מחכה לאישור של מטא. אפשר לבטל אותו או לחכות לתשובה.',
+  },
   validation_failed: { status: 400, message: 'הנתונים שנשלחו אינם תקינים.' },
   voice_note_too_large: { status: 413, message: 'ההקלטה ארוכה מדי (עד 16MB).' },
   voice_note_unreadable: {
     status: 415,
     message: 'לא הצלחתי לקרוא את ההקלטה. כדאי להקליט שוב.',
   },
+  waitlist_entry_not_found: { status: 404, message: 'הרשומה ברשימת ההמתנה לא נמצאה.' },
+  waitlist_entry_not_waiting: { status: 409, message: 'הלקוח כבר לא ברשימת ההמתנה.' },
   whatsapp_connection_failed: {
     status: 502,
     message: 'בדיקת החיבור לוואטסאפ נכשלה.',

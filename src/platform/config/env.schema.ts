@@ -100,6 +100,11 @@ export const envSchema = z
 
     /** The customer bot. Without a key an AI turn fails and staff is told. */
     ANTHROPIC_API_KEY: z.string().optional(),
+    /** The customer bot's wording (Google Gemini, BC-182). Without a key no reply can be worded and staff is told. The key's
+     *  Google project must have billing on: without it Google may use customers' messages to improve its products. */
+    GEMINI_API_KEY: z.string().optional(),
+    /** Base URL of the Gemini API; unset means Google's. Only `pnpm dev:flow` sets it, to a local fake. */
+    GEMINI_BASE_URL: z.url().optional(),
     /** The costs page's Claude figures (BC-074): an Admin key (`sk-ant-admin01-...`) of the Anthropic Console organization.
      *  Without it the page says Claude is not connected. */
     ANTHROPIC_ADMIN_KEY: z.string().optional(),

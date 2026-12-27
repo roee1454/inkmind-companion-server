@@ -42,7 +42,7 @@ Imports that break the order once files sit where this spec places them. Each on
 
 ## Behavior changes
 
-BC-005, BC-006, BC-018, BC-019
+BC-005, BC-006, BC-018, BC-019, BC-110
 
 ## Done, and what differs from the plan above
 
@@ -50,6 +50,7 @@ BC-005, BC-006, BC-018, BC-019
 - `GoogleCalendarApi` stays a plain class in `integrations/google-calendar`; `GoogleCalendarApiModule` provides it once for `staff` and the sync module.
 - `staff` no longer imports `auth`: `staffRoleSchema` is in `staff.dto`, and the token revocation is the BC-006 events `staff.deactivated` and `staff.password-set`. The methods `auth` calls are `createOwner`, `rehashPassword`, `setPasswordHash`, `claimInvite`.
 - The `DeletionLog` write goes through `recordDeletion` in `platform/history` (see BC-005), not through the data-deletion flow.
+- BC-110: `notificationLevel` and `notificationsEnabled` are part of the member (`staffSchema`, `updateStaffSchema`); what they mean is decided in `notifications/audience`.
 - `staff.service.ts` is 349 lines after the new owner methods: over the 300 warning, under the 500 limit. Split it by the responsibilities it already has (members, avatars, invites) when the file is next opened.
 
 ## Layout

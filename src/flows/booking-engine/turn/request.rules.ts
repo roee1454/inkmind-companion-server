@@ -1,17 +1,20 @@
 import {
-  bookingEstimateSchema,
   type BookingRequestDetails,
   bookingRequestDetailsSchema,
   detailsComplete,
 } from '../../../domain/booking-requests/booking-requests.rules.js';
+import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
+import { fromYmd, toYmd } from '../../../platform/common/time/date-utils.js';
 import type { BookingRequestMachineFacts } from '../../../domain/booking-requests/machine/machine.rules.js';
 import { slotVars } from '../reply/text.rules.js';
 import { partHours, readSlotWords } from '../slots/slot.rules.js';
-import type { RequestData } from './turn.rules.js';
-import { DEFAULT_SLOT_MINUTES } from '../booking-engine.rules.js';
+import type { RequestData } from './decision/decision.rules.js';
 
 /** Over this many centimetres a piece goes to a consultation (docs/bot-spec/01, state 3). */
 const BIG_PIECE_CM = 20;
+
+/** The description the interpreter gives words that only point at a picture (prompts/interpreter.md). */
+const BY_PICTURE = 'לפי התמונה';
 
 /** The stored details with what the customer just added; what was said once is not asked again. */
 export function mergeDetails(stored: unknown, patch: RequestData['details'] & { bigPiece?: boolean; insistEstimate?: boolean }, opts: { append?: boolean } = {}): BookingRequestDetails {
@@ -20,19 +23,25 @@ export function mergeDetails(stored: unknown, patch: RequestData['details'] & { 
   // B-21: "וגם שם של אמא שלי מתחת" while the artist prepares the estimate adds to the piece; it does not replace it.
   const before = current.description;
   const added = patch?.description;
-  if (opts.append && before && added && !added.includes(before) && !before.includes(added)) merged.description = `${before}; ${added}`;
+  // BC-189: "כזה" with a picture is read as "by the picture", which says less than the idea already given.
+  if (before && added === BY_PICTURE) merged.description = before;
+  if (opts.append && before && added && added !== BY_PICTURE && !added.includes(before) && !before.includes(added)) merged.description = `${before}; ${added}`;
   return merged;
 }
 
+/** The one day the open question is about: of the slots it offered, or kept with "would you like an appointment?". */
+export function offeredDay(q: BotQuestion | null): Date | null {
+  if (q?.kind === 'want_slot') return q.slotText ? fromYmd(q.slotText) : null;
+  if (q?.kind !== 'choose_slot' || !q.options.length) return null;
+  const days = new Set(q.options.map((o) => toYmd(new Date(o.value))));
+  return days.size === 1 ? new Date(q.options[0]!.value) : null;
+}
+
 /** The day or hour words a decision carries, with when they were said: they are read from then (B3). */
-export const slotSaid = (text: string | undefined, at: Date) => (text ? { slotText: text, slotSaidAt: at.toISOString() } : {});
+export const slotSaid = (text: string | undefined) => (text ? { slotText: text } : {});
 
 export function isBigPiece(details: BookingRequestDetails, saidBig: boolean): boolean {
   return saidBig || details.bigPiece === true || (typeof details.size === 'number' && details.size > BIG_PIECE_CM);
-}
-
-export function slotMinutes(estimate: unknown): number {
-  return estimate === null || estimate === undefined ? DEFAULT_SLOT_MINUTES : bookingEstimateSchema.parse(estimate).durationMinutes;
 }
 
 export function requestFacts(input: {
@@ -66,15 +75,15 @@ export function requestFacts(input: {
  */
 export function wantedStart(slotText: string | null, askedFor: string | null, proposed: Date | null, now: Date): string | null {
   const reference = askedFor ? new Date(askedFor) : proposed;
-  const words = slotText ? readSlotWords(slotText, now, reference) : null;
+  const words = slotText ? readSlotWords(slotText, reference) : null;
   const start = words?.kind === 'exact' ? words.start : null;
   if (start && !sameDay(start, now) && start > now) return start.toISOString();
   return askedFor;
 }
 
 /** B-70: the hours the customer said with the waitlist ask ("ברביעי בערב"), kept as the entry's window. */
-export function wantedHours(slotText: string | null, anchor: Date | null, now: Date): { from: number; to: number } | undefined {
-  const words = slotText ? readSlotWords(slotText, now, anchor) : null;
+export function wantedHours(slotText: string | null, anchor: Date | null): { from: number; to: number } | undefined {
+  const words = slotText ? readSlotWords(slotText, anchor) : null;
   return words?.kind === 'day' ? partHours(words.timeOfDay, words.fromHour) : undefined;
 }
 

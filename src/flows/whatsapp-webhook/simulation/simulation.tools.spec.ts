@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { WhatsAppConfig } from '../../../domain/whatsapp/whatsapp-config.service.js';
-import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
+import type { McpActor } from '../../../platform/mcp/registration.tools.js';
 import { McpToolRegistry } from '../../../platform/mcp/mcp-tool-registry.service.js';
 import type { SimulationService } from './simulation.service.js';
 import { SimulationTools } from './simulation.tools.js';
@@ -10,8 +10,8 @@ type Handler = (args: object) => Promise<{
   content: { text: string }[];
 }>;
 
-const owner: AuthUser = { id: 's1', role: 'owner', name: 'R', email: 'r@x' };
-const artist: AuthUser = { ...owner, role: 'staff' };
+const owner: McpActor = { access: 'read', id: 's1', role: 'owner', name: 'R', email: 'r@x' };
+const artist: McpActor = { ...owner, role: 'staff' };
 
 function setup(enabled: boolean) {
   const send = vi.fn(async () => ({ replies: [], timedOut: false }));

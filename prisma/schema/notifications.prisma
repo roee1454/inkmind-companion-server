@@ -20,6 +20,9 @@ model Notification {
   kind      NotificationKind @default(system)
   read      Boolean          @default(false)
   link      String?
+  /// BC-110: the active staff it concerns, set when it is created (the artists of the customer's open matters, or the
+  /// ones its cause named). Empty when it concerns nobody in particular. Ids without a foreign key: a row outlives a member.
+  concerns  String[]         @default([])
   createdAt DateTime         @default(now()) @db.Timestamptz
   updatedAt DateTime         @updatedAt @db.Timestamptz
 

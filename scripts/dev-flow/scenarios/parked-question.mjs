@@ -17,7 +17,7 @@ export default defineScenario({
       whatsapp.clear();
       const [reading] = fixtures.engineTurn({ intent: 'question', question: 'יש חניה ליד הסטודיו?' }, '');
       model.script(reading, {
-        text: JSON.stringify({ message: 'את זה אני בודק עם הצוות, ומישהו יחזור אליך כאן. בינתיים, איפה על היד?', parked: [{ question: 'האם יש חניה ליד הסטודיו', topic: 'parking' }] }),
+        text: JSON.stringify({ messages: ['את זה אני בודק עם הצוות, ומישהו יחזור אליך כאן. בינתיים, איפה על היד?'], parked: [{ question: 'האם יש חניה ליד הסטודיו', topic: 'parking' }] }),
       });
       await customerWrites({ from: state.leadPhone, text: 'יש חניה ליד הסטודיו?' });
       const sent = await waitFor('the bot reply on WhatsApp', () => whatsapp.sent.length > 0 && whatsapp.sent, { timeoutMs: 40_000 });

@@ -248,8 +248,9 @@ describe('Settings (e2e)', () => {
 
   describe('project policy', () => {
     it('starts with nothing decided', async () => {
-      const body = (await get('project-policy').expect(200)).body;
+      const { easyReviewLink, ...body } = (await get('project-policy').expect(200)).body;
       expect(Object.values(body).every((v) => v === null)).toBe(true);
+      expect(easyReviewLink).toContain('easy.co.il');
     });
 
     it('needs the length of a free touch-up window and keeps other decisions on a partial update', async () => {
@@ -303,7 +304,8 @@ describe('Settings (e2e)', () => {
       };
       const service = t.app.get(ProjectPolicyService);
       await get('project-policy');
-      expect(await service.resolved()).toEqual(DEFAULT_PROJECT_POLICY);
+      // BC-176: the review link is there from the start.
+      expect(await service.resolved()).toEqual({ ...DEFAULT_PROJECT_POLICY, easyReviewLink: expect.stringContaining('easy.co.il') });
 
       expect((await patch('project-policy', decided).expect(200)).body).toEqual(
         decided,

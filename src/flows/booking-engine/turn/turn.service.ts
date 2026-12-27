@@ -1,7 +1,8 @@
+import { slotWordsLabel } from '../slots/slot.rules.js';
+import { faqLocationSchema } from '../../../domain/faq/faq.dto.js';
 import { Injectable } from '@nestjs/common';
 import { appointmentMachineState } from '../../../domain/appointments/machine/machine.rules.js';
-import { bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
-import { groundedFaq } from '../../../domain/faq/faq-retrieval.rules.js';
+import { bookingRequestDetailsSchema, slotMinutes } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { BookingRequestsService } from '../../../domain/booking-requests/booking-requests.service.js';
 import { type BotQuestion, quickAnswer, readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { BotQuestionService } from '../../../domain/conversations/bot-question/bot-question.service.js';
@@ -14,6 +15,8 @@ import { requestSummary } from '../interpret/context.rules.js';
 import { type ChatLine, lastSpeaker, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
 import { TurnReader } from '../interpret/reader.service.js';
 import { type SlotCheck, SlotService } from '../slots/slot.service.js';
+import { BookedChange } from './booked/change.service.js';
+import { NextSession } from './booked/next-session.service.js';
 import { AvailabilityProbe } from '../slots/probe.service.js';
 import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { WaitlistTurns } from '../waitlist/turns.service.js';
@@ -24,12 +27,14 @@ import { TurnReads } from './reads.service.js';
 import { caughtAnything } from '../interpret/catch-up.rules.js';
 import { isBigPiece, mergeDetails, requestFacts, slotSaid, wantedHours, wantedStart, withoutConfirmation } from './request.rules.js';
 import { type CheckedSlot, SlotPick, type SlotCtx } from './slot-pick.service.js';
-import { decideTurn, pickFocus, type RequestData, type TurnDecision, type TurnResult } from './turn.rules.js';
-import { HANDOFF_DETAILS, HANDOFF_REASON } from './handoff.rules.js';
-import { artistInText, languageOf } from './words.rules.js';
+import type { RequestData, TurnDecision, TurnInput, TurnResult } from './decision/decision.rules.js';
+import { decidePickUp } from './decision/pick-up.rules.js';
+import { decideTurn, pickFocus } from './turn.rules.js';
+import { HANDOFF_DETAILS, HANDOFF_REASON, MOST_ASK_AGAIN, unclearStreak } from './handoff.rules.js';
+import { artistInText, type Language, languageOf } from './words.rules.js';
 
 const LIVE = ['pending', 'confirmed'] as const;
-export type { TurnResult } from './turn.rules.js';
+export type { TurnResult } from './decision/decision.rules.js';
 
 /** Waitlist offers and endings are told to their own customer after commit (OffersService), never in this turn's reply (B-02). */
 const ownSteps = (steps: EngineStep[]) => steps.filter((s) => !isWaitlistNotice(s));
@@ -47,8 +52,29 @@ interface Ctx extends SlotCtx {
   waitHours?: { from: number; to: number };
   /** Pictures and files that came with this turn. */
   media: number;
+  mediaIds: string[];
   /** BC-084: the customer said yes to the time staff offered: taken without the bot's own approval step. */
   staffOffered?: boolean;
+  /** BC-180: that yes came before the request asked for a time. */
+  agreedSlot?: boolean;
+}
+
+interface TurnMessage {
+  conversationId: string;
+  messageId: string | null;
+  text: string;
+  /** The conversation before the new message, oldest first: what the interpreter reads the message against. */
+  history?: readonly ChatLine[];
+  now?: Date;
+  /** When the customer wrote: day words are read from it, though the turn may run later (B-18). */
+  saidAt?: Date;
+  /** The conversation's language; Hebrew unless the caller says. */
+  language?: Language;
+  /** Files (photos, documents) the customer sent with this turn, by message id. */
+  mediaIds?: string[];
+  superseded?: () => Promise<boolean>;
+  /** BC-084: the conversation since the bot's last turn, when staff wrote in it: read for what was settled meanwhile. */
+  sinceStaff?: readonly ChatLine[];
 }
 
 /**
@@ -73,45 +99,47 @@ export class TurnService {
     private readonly participants: ParticipantRequests,
     private readonly turnFiles: TurnFiles,
     private readonly probe: AvailabilityProbe,
+    private readonly nextSession: NextSession,
+    private readonly bookedChange: BookedChange,
   ) {}
 
-  async handle(input: {
-    conversationId: string;
-    messageId: string | null;
-    text: string;
-    /** The conversation before the new message, oldest first: what the interpreter reads the message against. */
-    history?: readonly ChatLine[];
-    now?: Date;
-    /** When the customer wrote: day words are read from it, though the turn may run later (B-18). */
-    saidAt?: Date;
-    /** Files (photos, documents) the customer sent with this turn, by message id. */
-    mediaIds?: string[];
-    superseded?: () => Promise<boolean>;
-    /** BC-084: the conversation since the bot's last turn, when staff wrote in it: read for what was settled meanwhile. */
-    sinceStaff?: readonly ChatLine[];
-  }): Promise<TurnResult> {
+  async handle(input: TurnMessage): Promise<TurnResult> {
+    return (await this.turn(input, false))!;
+  }
+
+  /** BC-180: given back by staff with no new message from the customer; null when nothing they settled moves the booking. */
+  pickUp(input: TurnMessage): Promise<TurnResult | null> {
+    return this.turn(input, true);
+  }
+
+  /** BC-189: the reply that asked for the missing details was never sent, so the one question about them is still to be asked. */
+  unsaid(tx: Tx, requestId: string): Promise<void> {
+    return this.requests.followUpUnsaid(tx, requestId);
+  }
+
+  private async turn(input: TurnMessage, pickUp: boolean): Promise<TurnResult | null> {
     const mediaIds = input.mediaIds ?? [];
     const now = input.now ?? new Date();
     const conversation = await this.prisma.conversation.findUniqueOrThrow({
       where: { id: input.conversationId },
       select: { id: true, customerId: true, botQuestion: true, customer: { select: { name: true } } },
     });
-    const [openRequest, appointmentRows, allArtists, settings, lastTurn, faqs] = await Promise.all([
+    const [openRequest, appointmentRows, allArtists, settings, lastTurns, faqs] = await Promise.all([
       this.requests.openFor(conversation.customerId),
       this.prisma.appointment.findMany({
         where: { customerId: conversation.customerId, status: { in: [...LIVE] }, startTime: { gte: now } },
         orderBy: { startTime: 'asc' },
-        select: { id: true, status: true, cancelledBy: true, startTime: true, kind: true, staffId: true },
+        select: { id: true, status: true, cancelledBy: true, startTime: true, kind: true, staffId: true, participant: true },
       }),
       this.prisma.staff.findMany({ where: { active: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, portfolioUrl: true } }),
       this.settings.get(),
-      this.prisma.botTurn.findFirst({ where: { conversationId: input.conversationId }, orderBy: { createdAt: 'desc' }, select: { decision: true, interpretation: true } }),
-      this.prisma.faq.findMany({ orderBy: { createdAt: 'asc' }, select: { question: true, answer: true } }),
+      this.prisma.botTurn.findMany({ where: { conversationId: input.conversationId, OR: [{ outcome: null }, { outcome: { not: 'superseded' } }] }, orderBy: { createdAt: 'desc' }, take: MOST_ASK_AGAIN, select: { decision: true, interpretation: true } }),
+      this.prisma.faq.findMany({ orderBy: { createdAt: 'asc' }, select: { question: true, answer: true, location: true } }),
     ]);
     // B-22: an artist who turned the open request down is not offered for it again.
     const declined = new Set(bookingRequestDetailsSchema.parse(openRequest?.details ?? {}).declinedArtists ?? []);
     const artists = allArtists.filter((a) => !declined.has(a.id));
-    const appointments = appointmentRows.map((a) => ({ id: a.id, state: appointmentMachineState(a), start: a.startTime }));
+    const appointments = appointmentRows.map((a) => ({ id: a.id, state: appointmentMachineState(a), start: a.startTime, participant: a.participant }));
     const focus = pickFocus({ openRequest: openRequest && { id: openRequest.id, state: openRequest.state }, appointments });
     const stored = readBotQuestion(conversation.botQuestion);
     // A question about a request that is no longer the open one (closed, or reset by staff) is not answered against.
@@ -137,28 +165,32 @@ export class TurnService {
     const { reading, caught, agreedSlot } = await this.reader.read(
       input.text,
       {
-        now, question, focus,
+        // Read as of when the customer wrote (B-18), which the bot may answer later.
+        now: input.saidAt ?? now, language: input.language ?? 'he', studioContext: settings.botContext, question, focus,
         request: requestSummary(openRequest, nameOf(openRequest?.staffId ?? null)),
-        appointments: appointmentRows.map((a) => ({ start: a.startTime, state: appointmentMachineState(a), kind: a.kind, artistName: nameOf(a.staffId) })),
+        appointments: appointmentRows.map((a) => ({ start: a.startTime, state: appointmentMachineState(a), kind: a.kind, artistName: nameOf(a.staffId), participant: a.participant })),
         status: { deposit, formPending, waitlist: waitlist && { status: waitlist.status, wantedStart: waitlist.wantedStart } },
         artists: artists.map((a) => a.name),
         faqs: faqs.map((f) => f.question),
         history: input.history ?? [],
         attachments: mediaIds.length,
       },
-      { skip: Boolean(quick || textless), ...(input.sinceStaff ? { sinceStaff: input.sinceStaff } : {}) },
+      {
+        skip: Boolean(quick || textless),
+        pickUp,
+        ...(input.sinceStaff ? { sinceStaff: input.sinceStaff } : {}),
+        dates: { artists, staffId: openRequest?.staffId ?? null, durationMinutes: slotMinutes(openRequest?.estimate), requestId: openRequest?.id, customerId: conversation.customerId },
+      },
     );
     const wanted = reading?.intent === 'waitlist' ? wantedStart(reading.slotText, question?.wanted ?? null, openRequest?.proposedStart ?? null, now) : null;
-    const lastDecision = lastTurn?.decision as { do?: string; reply?: string } | null;
-    const decided = decideTurn({
+    const read: TurnInput = {
       focus,
       appointments,
       question,
       quick,
       // A bare answer is read against the open question first; the reading is not looked at.
       reading: reading ?? NOT_UNDERSTOOD,
-      // B-81: the last turn was unclear whether it was asked again or the reading was empty and low.
-      unclearStreak: (lastDecision?.do === 'reply' && lastDecision.reply === 'ask_again') || (lastTurn?.interpretation as { confidence?: string } | null)?.confidence === 'low' ? 1 : 0,
+      unclearStreak: unclearStreak(lastTurns),
       artists,
       media: mediaIds.length,
       inspiredFollowUp: bookingRequestDetailsSchema.parse(openRequest?.details ?? {}).followUpAsked && bookingRequestDetailsSchema.parse(openRequest?.details ?? {}).references.length + mediaIds.length > 0,
@@ -166,17 +198,21 @@ export class TurnService {
       deposit,
       formPending,
       openProject: focus ? null : await this.reads.openProject(conversation.customerId, now),
-      abandoned: focus ? null : await this.reads.abandoned(conversation.customerId, now),
+      // Staff said what is booked (BC-180): an earlier request that was dropped is not offered instead.
+      abandoned: focus || caught?.kind ? null : await this.reads.abandoned(conversation.customerId, now),
       studioCancelled: focus?.entity === 'booking_request' && (await this.reads.studioCancelledLately(conversation.customerId, now)),
       waitlist: waitlist && { id: waitlist.id },
       wanted,
       replaces: openRequest?.replacesAppointmentId ?? null,
       foreign: languageOf(input.text) === 'other',
+      text: input.text.trim(),
       textArtist: artistInText(artists, input.text),
-      participants: await this.reads.openParticipants(conversation.customerId),
+      openRequests: await this.reads.openRequests(conversation.customerId),
       staffSpokeLast,
       agreedSlot,
-    });
+    };
+    const decided = pickUp ? decidePickUp(read, caught, openRequest?.kind ?? null) : decideTurn(read);
+    if (!decided) return null;
     // The time they asked for first is free now and this message moved nothing: it is offered again, checked, instead of the old list.
     const decision: TurnDecision =
       wantedFree && decided.do === 'reply' && openRequest && question?.wanted ? { do: 'check_slot', id: openRequest.id, text: null, start: question.wanted } : decided;
@@ -184,18 +220,19 @@ export class TurnService {
     const ctx: Ctx = {
       conversationId: input.conversationId,
       customerId: conversation.customerId,
-      appointmentId: focus?.entity === 'appointment' ? focus.id : null,
+      appointmentId: focus?.entity === 'appointment' ? focus.id : (appointments.find((a) => a.id === openRequest?.replacesAppointmentId)?.id ?? null),
       openRequestId: openRequest?.id ?? null,
       media: mediaIds.length,
+      mediaIds,
       artists,
       staffApproval: settings.staffApprovalBeforeHold,
       now,
-      saidAt: input.saidAt ?? now,
       question,
       offered: [],
       slot: null,
       slotNote: null,
-      ...(wanted && reading ? { waitHours: wantedHours(reading.slotText, new Date(wanted), now) } : {}),
+      agreedSlot,
+      ...(wanted && reading ? { waitHours: wantedHours(reading.slotText, new Date(wanted)) } : {}),
     };
     // The slot is checked before the transaction: the calendar reads go through their own client.
     let preSlot = await this.pick.beforeRun(decision, openRequest?.id ?? null, ctx);
@@ -240,15 +277,13 @@ export class TurnService {
     // B-28: the request of this turn went to staff, and someone else's waits its turn: the bot moves on to it.
     const movedOn = await this.participants.moveOn({ conversationId: input.conversationId, customerId: conversation.customerId, question: result.next, artists, now });
     if (movedOn) result.next = movedOn.question;
-    // BC-089: an FAQ entry answers only when its words cover the question (retrieval score); else the question is parked.
-    const named = [reading?.faq, ...(reading?.otherFaqs ?? [])].filter((n): n is number => typeof n === 'number');
-    const grounded = groundedFaq([...new Set(named)], [input.text, reading?.question ?? ''], faqs, { questionIntent: reading?.intent === 'faq' || reading?.intent === 'question' });
-    const answers = grounded.map((n) => faqs[n - 1]?.answer).filter((a): a is string => Boolean(a));
+    const asked = [reading?.faq, ...(reading?.otherFaqs ?? [])].filter((n): n is number => typeof n === 'number');
+    const answers = [...new Set(asked)].map((n) => faqs[n - 1]?.answer).filter((a): a is string => Boolean(a));
     const faqAnswer = answers.length ? answers.join('\n\n') : null;
-    const groundedReading = reading && { ...reading, faq: grounded[0] ?? null, otherFaqs: grounded.slice(1) };
-    const probe = await this.probe.after({ customerId: conversation.customerId, reading, decision, slotWork: Boolean(ctx.slot || ctx.slotNote || ctx.offered.length || later), artists, now, saidAt: ctx.saidAt });
-    return { turnId: result.turnId, decision, steps, slot: ctx.slot, question: result.next, faqAnswer, reading: groundedReading, slotNote: ctx.slotNote, ...(movedOn ? { movedOnTo: movedOn.participant } : {}),
-      ...(later ? { askedBefore: `הלקוח ביקש קודם: "${later.said}"` } : {}), probe, ...(caught && caughtAnything(caught) ? { caughtUp: caught } : {}) };
+    const pin = faqLocationSchema.nullable().parse(asked.map((n) => faqs[n - 1]?.location).find(Boolean) ?? null);
+    const probe = await this.probe.after({ customerId: conversation.customerId, reading, decision, slotWork: Boolean(ctx.slot || ctx.slotNote || ctx.offered.length || later), artists, now });
+    return { turnId: result.turnId, decision, steps, slot: ctx.slot, question: result.next, faqAnswer, pin, reading, slotNote: ctx.slotNote, ...(movedOn ? { movedOnTo: movedOn.participant } : {}),
+      ...(later && !(decision.do === 'appointment_event' && decision.slotText) ? { askedBefore: `הלקוח ביקש קודם: "${slotWordsLabel(later.said)}"` } : {}), probe, ...(caught && caughtAnything(caught) ? { caughtUp: caught } : {}) };
   }
 
   /**
@@ -260,12 +295,10 @@ export class TurnService {
     const asking = steps.find((s) => s.entity === 'booking_requests' && s.effects.includes('ask_slot'));
     if (!asking) return null;
     const row = await this.prisma.bookingRequest.findUnique({ where: { id: asking.id }, select: { details: true } });
-    const { slotText: text, slotSaidAt } = bookingRequestDetailsSchema.parse(row?.details ?? {});
+    const { slotText: text } = bookingRequestDetailsSchema.parse(row?.details ?? {});
     if (!text) return null;
-    const again: TurnDecision = { do: 'check_slot', id: asking.id, text, start: null };
-    // B3: "שלישי הקרוב" is the Tuesday after the day it was said, not after today.
-    const [turnSaidAt, saidAt] = [ctx.saidAt, slotSaidAt ? new Date(slotSaidAt) : ctx.saidAt];
-    const slot = await this.pick.beforeRun(again, asking.id, Object.assign(ctx, { saidAt })).finally(() => (ctx.saidAt = turnSaidAt));
+    const again: TurnDecision = { do: 'check_slot', id: asking.id, text, start: null, ...(ctx.agreedSlot ? { agreed: true } : {}) };
+    const slot = await this.pick.beforeRun(again, asking.id, ctx);
     // Not understood: the request just asks for a slot, as it would have. A full day keeps its note with the nearest days.
     if (!slot && !ctx.offered.length) return (ctx.slotNote = null);
     const { result, steps: more } = await this.engine.run(async (tx, more) => {
@@ -295,7 +328,7 @@ export class TurnService {
   ): Promise<string | null> {
     switch (d.do) {
       case 'start_request': {
-        const said = { ...d.data.details, ...slotSaid(d.data.slotText, ctx.saidAt), ...(d.data.bigPiece ? { bigPiece: true } : {}) };
+        const said = { ...d.data.details, ...slotSaid(d.data.slotText), ...(d.data.bigPiece ? { bigPiece: true } : {}) };
         const request = await this.engine.startRequest(tx, steps, {
           customerId: ctx.customerId,
           conversationId: ctx.conversationId,
@@ -312,11 +345,14 @@ export class TurnService {
         await this.participants.queue(tx, { customerId: ctx.customerId, conversationId: ctx.conversationId, participant: d.participant, data: d.data });
         return null;
       case 'start_next_session':
-        return this.startNextSession(tx, steps, d.projectId, ctx);
+        return this.nextSession.start(tx, steps, d.projectId, ctx);
+      case 'change_details':
+        await this.bookedChange.apply(tx, steps, { appointmentId: d.id, details: d.details, bigPiece: d.bigPiece, said: d.said, mediaIds: ctx.mediaIds });
+        return null;
       case 'resume_request':
         return this.resume(tx, steps, d.fromId, ctx);
       case 'join_waitlist':
-        await this.waitlistTurns.join(tx, steps, { customerId: ctx.customerId, start: new Date(d.start), appointmentId: ctx.appointmentId, openRequestId: ctx.openRequestId, now: ctx.now, hours: ctx.waitHours });
+        await this.waitlistTurns.join(tx, steps, { customerId: ctx.customerId, start: new Date(d.start), appointmentId: ctx.appointmentId, openRequestId: ctx.openRequestId, artistId: d.artistId, now: ctx.now, hours: ctx.waitHours });
         return null;
       case 'waitlist_event': {
         // A taken offer whose slot went meanwhile stays offered; its timer passes it on (W7).
@@ -339,6 +375,8 @@ export class TurnService {
         return null;
       case 'appointment_event': {
         const r = await this.engine.appointment(tx, steps, d.id, d.event, 'customer');
+        const move = d.slotText && steps.find((s) => s.entity === 'booking_requests' && s.event === 'reopened');
+        if (move) await this.requests.keepSlotWords(tx, move.id, d.slotText!);
         // B3: the appointment being moved is cancelled, so the move request closes with it.
         if (d.event === 'cancel_confirmed' && r.ok && r.to === 'cancelled_by_customer' && ctx.openRequestId) {
           const open = await tx.bookingRequest.findUnique({ where: { id: ctx.openRequestId }, select: { replacesAppointmentId: true } });
@@ -371,34 +409,6 @@ export class TurnService {
     const request = await this.engine.startRequest(tx, steps, { customerId: ctx.customerId, conversationId: ctx.conversationId, details });
     // B-78: "any artist" comes back too.
     if (kind) await this.kindChosen(tx, steps, request.id, { kind, ...(from.staffId ? { artistId: from.staffId } : from.anyArtist ? { anyArtist: true } : {}) }, ctx);
-    return request.id;
-  }
-
-  /** R4: the artist, the quote and the length of the last session are known, so the request starts at the slot. */
-  private async startNextSession(tx: Tx, steps: EngineStep[], projectId: string, ctx: Ctx): Promise<string | null> {
-    const project = await tx.project.findUnique({
-      where: { id: projectId },
-      include: {
-        appointments: {
-          where: { kind: 'session', durationMinutes: { not: null }, status: { notIn: ['cancelled', 'no_show'] } },
-          orderBy: { startTime: 'desc' },
-          take: 1,
-          select: { durationMinutes: true },
-        },
-      },
-    });
-    if (!project?.primaryStaffId) return null;
-    const minutes = project.appointments[0]?.durationMinutes ?? null;
-    const request = await this.requests.startNextSession(tx, {
-      customerId: ctx.customerId,
-      conversationId: ctx.conversationId,
-      projectId,
-      staffId: project.primaryStaffId,
-      estimate: minutes
-        ? { priceMin: project.quoteMin ?? 0, priceMax: Math.max(project.quoteMax ?? 0, project.quoteMin ?? 0), durationMinutes: minutes, sessions: project.estimatedSessions ?? 1 }
-        : null,
-    });
-    steps.push({ entity: 'booking_requests', id: request.id, event: 'next_session', from: 'choosing_slot', to: 'choosing_slot', effects: ['ask_slot'] });
     return request.id;
   }
 
@@ -443,11 +453,11 @@ export class TurnService {
     const row = await tx.bookingRequest.findUniqueOrThrow({ where: { id } });
     const merged = mergeDetails(
       row.details,
-      { ...data.details, ...slotSaid(data.slotText, ctx.saidAt), ...(data.bigPiece ? { bigPiece: true } : {}), ...(data.insistEstimate ? { insistEstimate: true } : {}) },
+      { ...data.details, ...slotSaid(data.slotText), ...(data.bigPiece ? { bigPiece: true } : {}), ...(data.insistEstimate ? { insistEstimate: true } : {}) },
       { append: event === 'details_added' },
     );
     // A proposed slot answers what was said earlier: it is not checked again.
-    const { slotText: _used, slotSaidAt: _when, ...withoutSlot } = merged;
+    const { slotText: _used, ...withoutSlot } = merged;
     const details = event === 'slot_proposed' ? withoutSlot : merged;
     const detailsChanged = Boolean(data.details || data.slotText || data.bigPiece) || (event === 'slot_proposed' && _used !== undefined);
     // An answer with no new details: asked once more, then a consultation is suggested (R14).

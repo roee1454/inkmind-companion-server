@@ -1,5 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { BLACKLIST_NOTE_MAX, BLACKLIST_REASONS } from './blacklist/blacklist.rules.js';
 
 export const lifecycleSchema = z.enum([
   'lead',
@@ -14,6 +15,22 @@ export const healthAnswersSchema = z.record(
   z.string(),
   z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.string())]),
 );
+
+export const blacklistReasonSchema = z.enum(BLACKLIST_REASONS);
+
+/** BC-102: why and since when a customer is on the studio's blacklist. They are still served; this is a warning for staff. */
+export const customerBlacklistSchema = z.object({
+  /** `no_show` did not come to an appointment, `abusive` cursed or insulted, `unpleasant` was unpleasant to deal with, `other` is said in the note. */
+  reason: blacklistReasonSchema,
+  /** What happened, in the studio's words (or the customer's own words when the bot marked them). */
+  note: z.string().nullable(),
+  since: z.iso.datetime(),
+  /** `bot`: the bot marked the customer after an abusive message. */
+  by: z.enum(['staff', 'bot']),
+  /** The member who marked them; null for the bot and for a member who was since removed. */
+  staffId: z.string().nullable(),
+  staffName: z.string().nullable(),
+});
 
 export const customerSchema = z.object({
   id: z.string(),
@@ -33,6 +50,8 @@ export const customerSchema = z.object({
   allergies: z.string().nullable(),
   medicalNotes: z.string().nullable(),
   healthDeclarationAnswers: healthAnswersSchema.nullable(),
+  /** Null when the customer is not on the blacklist. */
+  blacklist: customerBlacklistSchema.nullable(),
 });
 
 export const customerListSchema = z.object({
@@ -48,6 +67,8 @@ export const customersQuerySchema = z.object({
   sort: z.enum(['recent', 'name']).default('recent'),
   /** Only customers changed after this moment, for syncing a local copy. */
   updatedSince: z.iso.datetime().optional(),
+  /** `true`: only customers on the blacklist, the last one marked first. `false`: only the others. */
+  blacklisted: z.enum(['true', 'false']).optional(),
   limit: z.coerce.number().int().min(1).max(500).default(100),
   cursor: z.string().optional(),
 });
@@ -75,7 +96,14 @@ export const updateCustomerSchema = z.object({
   ...fields,
 });
 
+export const blacklistCustomerSchema = z.object({
+  reason: blacklistReasonSchema,
+  /** Required when the reason is `other`; empty text clears it. */
+  note: z.string().trim().max(BLACKLIST_NOTE_MAX).nullable().optional(),
+});
+
 export class CustomerDto extends createZodDto(customerSchema) {}
+export class BlacklistCustomerDto extends createZodDto(blacklistCustomerSchema) {}
 export class CustomerListDto extends createZodDto(customerListSchema) {}
 export class CustomersQueryDto extends createZodDto(customersQuerySchema) {}
 export class CreateCustomerDto extends createZodDto(createCustomerSchema) {}

@@ -1,3 +1,4 @@
+import { SimulationRuns } from '../../../domain/costs/simulation-runs/simulation-runs.service.js';
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { BotQuestionService } from '../../../domain/conversations/bot-question/bot-question.service.js';
 import { type BotQuestion, readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
@@ -12,9 +13,10 @@ import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { type EngineStep, isWaitlistNotice } from '../booking-engine.rules.js';
 import type { SlotCheck } from '../slots/slot.rules.js';
 import { questionAfter } from '../turn/question.rules.js';
-import type { TurnResult } from '../turn/turn.rules.js';
+import type { TurnResult } from '../turn/decision/decision.rules.js';
 import { TurnReads } from '../turn/reads.service.js';
 import { ResponderService } from './responder.service.js';
+import { RichSender } from './rich/rich-sender.service.js';
 import type { TemplateMessage } from './template.rules.js';
 
 /** What a move outside a customer turn offers next. */
@@ -34,9 +36,10 @@ const isWindowClosed = (error: unknown) =>
 
 /**
  * Tells the customer what a move they did not make means for them: a staff decision on a card, or a timer
- * (reminders, a nudge, an expired hold). A staff decision is always said. A timer is said unless the bot
- * is off or the conversation is paused or blocked; while staff control the conversation only studio texts
- * go out (C6), never a phrased one.
+ * (reminders, a nudge, an expired hold). A staff decision is said also when the bot is off or staff control the
+ * conversation; while it is paused the message waits for staff as a draft, and a blocked customer gets nothing. A
+ * timer is said unless the bot is off or the conversation is paused or blocked; while staff control the conversation
+ * only studio texts go out (C6), never a phrased one.
  */
 @Injectable()
 export class CustomerTeller {
@@ -52,6 +55,8 @@ export class CustomerTeller {
     private readonly control: ConversationControlService,
     private readonly log: BotTurnLogService,
     private readonly reads: TurnReads,
+    private readonly simulationRuns: SimulationRuns,
+    private readonly rich: RichSender,
   ) {}
 
   async tell(all: readonly EngineStep[], by: 'staff' | 'timer', customer?: string, extra: TellExtra = {}): Promise<void> {
@@ -74,7 +79,8 @@ export class CustomerTeller {
     if (!conversation) return false;
     const settings = await this.settings.get();
     const level = conversation.botLevelOverride ?? settings.botLevel;
-    if (by === 'timer' && (level === 'off' || conversation.control === 'paused' || conversation.control === 'blocked')) return false;
+    if (conversation.control === 'blocked') return false;
+    if (by === 'timer' && (level === 'off' || conversation.control === 'paused')) return false;
 
     const requestId = steps.find((s) => s.entity === 'booking_requests')?.id ?? null;
     // B-22: an artist who turned the request down is not listed for it again.
@@ -96,20 +102,33 @@ export class CustomerTeller {
     // B-58: in the conversation's language, the template too.
     // BC-084: a staff decision's message is worded knowing the conversation (what staff and the customer already said).
     const history = by === 'staff' ? await this.reads.history(conversation.id) : [];
-    const reply = await this.responder.compose(turn, conversation.customer.name || null, { fixedOnly: by === 'timer' && conversation.control !== 'bot', language: conversation.language, ...(history.length ? { history } : {}) });
+    const windowClosed = conversation.whatsappWindowExpiresAt !== null && conversation.whatsappWindowExpiresAt < new Date();
+    const textOnly = windowClosed || level === 'supervised' || conversation.control === 'paused';
+    const worded = await this.simulationRuns.pay(conversation.customer.phone, () =>
+      this.responder.compose(turn, conversation.customer.name || null, { conversationId: conversation.id, textOnly, fixedOnly: by === 'timer' && conversation.control !== 'bot', language: conversation.language, ...(history.length ? { history } : {}) }),
+    );
+    if (worded.over) return false;
+    const reply = worded.value;
     await this.prisma.$transaction((tx) => this.questions.set(tx, conversation.id, question));
     if (!reply.text) return false;
     // B-32: the wording was blocked and the fallback goes out: staff take the conversation and are told.
     if (reply.needsStaff && conversation.control === 'bot') await this.handToStaff(conversation);
+    // C11: nothing goes out while the conversation is paused; staff see what their decision would have said and may send it.
+    if (conversation.control === 'paused') {
+      await this.keepDraft(conversation, by, reply.text);
+      return true;
+    }
     // B-29: at the supervised level the bot's own wording waits for staff, a timer's or a card's like a turn's.
     if (level === 'supervised' && conversation.control === 'bot' && reply.phrased && !reply.needsStaff) {
       await this.keepDraft(conversation, by, reply.text);
       return true;
     }
-    const windowClosed = conversation.whatsappWindowExpiresAt !== null && conversation.whatsappWindowExpiresAt < new Date();
     if (by === 'timer' && windowClosed) return this.viaTemplate(conversation, reply.template ?? null, reply.text);
+    // BC-192: a staff decision has its template too. When that does not go out, the send below fails and staff see why.
+    if (windowClosed && reply.template && (await this.sentAsTemplate(conversation, reply.template, reply.text))) return true;
     try {
-      await this.messenger.sendText(conversation, reply.text, { senderType: 'ai_bot' });
+      for (const message of reply.messages) await this.messenger.sendText(conversation, message, { senderType: 'ai_bot' });
+      await this.rich.send(conversation.id, reply.rich);
       return true;
     } catch (error) {
       if (by === 'staff') throw error;
@@ -133,20 +152,13 @@ export class CustomerTeller {
       await this.log.draft(tx, id, text);
     });
     await this.notifications
-      .create({ title: 'טיוטה של הבוט מחכה לאישור', message: `הודעה ל${conversation.customer.name || 'לקוח'} מחכה שתשלחו, תערכו או תמחקו.`, type: 'info', link: conversationLink(conversation.id) })
+      .create({ title: 'טיוטה של הבוט מחכה לאישור', message: `${conversation.control === 'paused' ? 'השיחה מושהית. ההודעה' : 'הודעה'} ל${conversation.customer.name || 'לקוח'} מחכה שתשלחו, תערכו או תמחקו.`, type: 'info', link: conversationLink(conversation.id) })
       .catch(() => null);
   }
 
   /** A timer message after the 24-hour window: its approved template, or staff are told it did not go out. The move stands either way. */
   private async viaTemplate(conversation: ConversationWithCustomer, template: TemplateMessage | null, text: string): Promise<boolean> {
-    if (template) {
-      try {
-        await this.messenger.sendTemplate(conversation, template, text, { senderType: 'ai_bot' });
-        return true;
-      } catch (error) {
-        this.logger.warn(`conv=${conversation.id} template ${template.name} failed: ${String(error)}`);
-      }
-    }
+    if (template && (await this.sentAsTemplate(conversation, template, text))) return true;
     await this.notifications
       .create({
         title: 'הודעה ללקוח לא נשלחה',
@@ -156,6 +168,16 @@ export class CustomerTeller {
       })
       .catch(() => null);
     return false;
+  }
+
+  private async sentAsTemplate(conversation: ConversationWithCustomer, template: TemplateMessage, text: string): Promise<boolean> {
+    try {
+      await this.messenger.sendTemplate(conversation, template, text, { senderType: 'ai_bot' });
+      return true;
+    } catch (error) {
+      this.logger.warn(`conv=${conversation.id} template ${template.name} failed: ${String(error)}`);
+      return false;
+    }
   }
 
   /** A24: after healing the bot asks whether to book the project's next session; yes or no reads like R4. */

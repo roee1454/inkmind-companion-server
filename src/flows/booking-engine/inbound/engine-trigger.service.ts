@@ -80,7 +80,7 @@ export class EngineTurnTrigger implements OnModuleInit, OnApplicationBootstrap, 
 
   onModuleInit(): void {
     this.bus.on('message.received', (message) => this.onMessage(message));
-    // C4, C5: given back to the bot, it answers what the customer left unanswered, else stays silent.
+    // C4, C5: given back to the bot, it answers what the customer left unanswered, or goes on from what staff settled (BC-180).
     this.bus.on('bot.turn-requested', ({ conversationId }) => this.runNow(conversationId, { pickUp: true }));
   }
 
@@ -115,7 +115,7 @@ export class EngineTurnTrigger implements OnModuleInit, OnApplicationBootstrap, 
         TURN_TIMEOUT_MS,
       );
       if (!outcome.ran && outcome.reason === 'outside_hours')
-        this.scheduler.schedule(conversationId, outcome.at.getTime() - Date.now(), () => void this.runNow(conversationId));
+        this.scheduler.schedule(conversationId, outcome.at.getTime() - Date.now(), () => void this.runNow(conversationId, opts));
     } catch (error) {
       this.logger.error(`engine turn failed conv=${conversationId}`, error);
       await this.runner.fail(conversationId);

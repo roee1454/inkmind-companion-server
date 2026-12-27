@@ -6,6 +6,7 @@ import { isUniqueViolation } from '../../../platform/prisma/prisma-errors.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import type { RawReferral } from '../../../integrations/whatsapp/whatsapp.types.js';
 import { detectCustomerSource } from './attribution.rules.js';
+import { isPlaceholderSource, type SaidSource } from './source.rules.js';
 
 /** What a customer's first and later WhatsApp messages tell us about them. */
 @Injectable()
@@ -16,6 +17,8 @@ export class CustomerIntakeService {
    * The customer who wrote, created on their first message. Found by phone, or by WhatsApp's user id (BSUID) when the
    * user hides the number behind a username: such a customer is reached at the BSUID until the number is learned
    * (BC-076). A name and a source are filled in only while the record has none (or only the generic ones).
+   * BC-103: the words of a message name a source only in the first one (the text a tracked link opens with); a later
+   * "יש לכם אינסטגרם?" is not where the customer came from. What they say later is the interpreter's to read (`learnSource`).
    */
   async findOrCreate(input: {
     /** E.164 with a leading `+`; null for a user known only by a BSUID. */
@@ -30,23 +33,16 @@ export class CustomerIntakeService {
     const address = phone ?? userId;
     if (!address) throw new Error('a WhatsApp sender has neither a phone number nor a user id');
     const cleanName = sanitizeClientName(input.name);
+    const existing = await this.find(phone, userId);
     const { source } = detectCustomerSource({
       referral: input.referral,
-      text: { body: input.body },
+      text: { body: existing ? undefined : input.body },
     });
-    const existing = await this.find(phone, userId);
     if (existing) {
       const data: { name?: string; source?: string; whatsappUserId?: string; phone?: string; whatsappChatId?: string } = {};
       if (cleanName && !existing.name?.trim()) data.name = cleanName;
       // Fill the source only while it is unassigned or generic.
-      if (
-        source !== 'unknown' &&
-        (!existing.source ||
-          existing.source === 'unknown' ||
-          existing.source === 'whatsapp')
-      ) {
-        data.source = source;
-      }
+      if (source !== 'unknown' && isPlaceholderSource(existing.source)) data.source = source;
       if (userId && !existing.whatsappUserId) data.whatsappUserId = userId;
       // The number of a customer known only by a BSUID is now known: it becomes the address.
       if (phone && existing.phone !== phone && existing.phone === existing.whatsappUserId) Object.assign(data, { phone, whatsappChatId: phone });
@@ -118,6 +114,13 @@ export class CustomerIntakeService {
         data: { name },
       });
     return existing;
+  }
+
+  /** BC-103: how the customer says they found the studio, kept unless a source is already known. */
+  async learnSource(customerId: string, said: SaidSource): Promise<void> {
+    const customer = await this.prisma.customer.findUnique({ where: { id: customerId }, select: { source: true } });
+    if (!customer || !isPlaceholderSource(customer.source)) return;
+    await this.prisma.customer.update({ where: { id: customerId }, data: { source: said } });
   }
 
   /** A name the customer introduced themselves with, unless it is a staff member's. Returns the name now on the record. */

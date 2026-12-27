@@ -6,6 +6,7 @@ import {
   extractSourceFromSurveyAnswer,
 } from './attribution.rules.js';
 import type { RawReferral } from '../../../integrations/whatsapp/whatsapp.types.js';
+import { isPlaceholderSource, SOURCE_LINK_TEXTS } from './source.rules.js';
 
 describe('Analytics Attribution Engine', () => {
   describe('detectSourceFromText', () => {
@@ -51,6 +52,18 @@ describe('Analytics Attribution Engine', () => {
         'walk-in',
       );
       expect(detectSourceFromText('נכנסתי סתם ככה')).toBe('walk-in');
+    });
+
+    it('BC-103: a friend or the studio in passing is no source', () => {
+      expect(detectSourceFromText('אפשר לבוא עם חברה?')).toBe('unknown');
+      expect(detectSourceFromText('חבר שלי גם רוצה קעקוע')).toBe('unknown');
+      expect(detectSourceFromText('אתם בסטודיו ביום שישי?')).toBe('unknown');
+      expect(detectSourceFromText('חברה שלי המליצה עליכם')).toBe('referral');
+      expect(detectSourceFromText('ראיתי את השלט שלכם')).toBe('walk-in');
+    });
+
+    it('BC-103: reads the source back from the opening words of every tracked link', () => {
+      for (const [source, text] of Object.entries(SOURCE_LINK_TEXTS)) expect(detectSourceFromText(text)).toBe(source);
     });
 
     it('returns unknown when text contains no attribution clues', () => {
@@ -136,6 +149,13 @@ describe('Analytics Attribution Engine', () => {
     });
   });
 
+  describe('isPlaceholderSource', () => {
+    it('is true only while nobody knows the source', () => {
+      for (const s of [null, undefined, '', ' ', 'unknown', 'whatsapp', 'google_form']) expect(isPlaceholderSource(s)).toBe(true);
+      for (const s of ['instagram', 'referral', 'כנס']) expect(isPlaceholderSource(s)).toBe(false);
+    });
+  });
+
   describe('Health Declaration / Intake Form attribution questions', () => {
     it('identifies source attribution survey questions', () => {
       expect(isSurveySourceQuestion('איך הגעת אלינו?')).toBe(true);
@@ -153,6 +173,8 @@ describe('Analytics Attribution Engine', () => {
       expect(extractSourceFromSurveyAnswer('ראיתי בטיק טוק')).toBe('tiktok');
       expect(extractSourceFromSurveyAnswer(['חברה', 'המלצה'])).toBe('referral');
       expect(extractSourceFromSurveyAnswer(null)).toBe('unknown');
+      expect(extractSourceFromSurveyAnswer('מחבר')).toBe('referral');
+      expect(extractSourceFromSurveyAnswer('ראיתי את השלט')).toBe('walk-in');
       expect(extractSourceFromSurveyAnswer('')).toBe('unknown');
     });
   });

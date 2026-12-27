@@ -147,12 +147,15 @@ describe('Database invariants (e2e)', () => {
     ).rejects.toThrow();
   });
 
-  it('a deposit per kind is none or above zero, and the default bot texts are complete', async () => {
+  it('the consultation deposit is none or above zero, and the default bot texts are complete', async () => {
     const row = await t.prisma.settings.create({ data: SETTINGS_DEFAULTS });
     expect(botTextsSchema.safeParse(row.botTexts).success).toBe(true);
     const set = (data: object) => t.prisma.settings.update({ where: { id: row.id }, data });
-    await expect(set({ depositSession: 0 })).rejects.toThrow();
-    await set({ depositSession: 300, depositConsultation: null });
+    // BC-176: every installation starts with the studio's review links.
+    expect(row).toMatchObject({ googleReviewLink: expect.stringContaining('share.google'), easyReviewLink: expect.stringContaining('easy.co.il') });
+    await expect(set({ depositConsultation: 0 })).rejects.toThrow();
+    await set({ depositConsultation: 300 });
+    await set({ depositConsultation: null });
   });
 
   it('a customer has at most one open booking request', async () => {
@@ -185,6 +188,20 @@ describe('Database invariants (e2e)', () => {
     await expect(t.prisma.bookingRequest.create({ data: { customerId: c.id, participant: null } })).rejects.toThrow();
   });
 
+  it('BC-091: one open simulation run, no budget above $5, an ended run has its time', async () => {
+    const start = (budgetMicroUsd: number) => t.prisma.simulationRun.create({ data: { budgetMicroUsd } });
+    await expect(start(5_000_001)).rejects.toThrow();
+    await expect(start(0)).rejects.toThrow();
+    const run = await start(5_000_000);
+    await expect(start(1_000_000)).rejects.toThrow();
+    const set = (data: object) => t.prisma.simulationRun.update({ where: { id: run.id }, data });
+    // NULL end: refused.
+    await expect(set({ state: 'stopped' })).rejects.toThrow();
+    await expect(set({ endedAt: new Date() })).rejects.toThrow();
+    await set({ state: 'spent', endedAt: new Date() });
+    await start(1_000_000);
+  });
+
   it('BC-087: one open parked question per topic in a conversation; an answered one has its answer; reminder before escalation', async () => {
     const c = await customer();
     const conversation = await t.prisma.conversation.create({ data: { customerId: c.id } });
@@ -210,6 +227,36 @@ describe('Database invariants (e2e)', () => {
     await hours({ parkedQuestionReminderHours: 1, parkedQuestionEscalateHours: 3 });
   });
 
+  it('BC-102: the blacklist fields of a customer are set together and cleared together', async () => {
+    const c = await customer();
+    const staff = await t.prisma.staff.create({ data: { email: 'a@studio.test', role: 'staff', name: 'מאיה' } });
+    const set = (data: object) => t.prisma.customer.update({ where: { id: c.id }, data });
+    const now = new Date();
+    // Not on the list: every field is NULL, and a lone field is refused.
+    await expect(set({ blacklistReason: 'no_show' })).rejects.toThrow();
+    await expect(set({ blacklistNote: 'לא הגיע' })).rejects.toThrow();
+    await expect(set({ blacklistSource: 'staff' })).rejects.toThrow();
+    await expect(set({ blacklistedByStaffId: staff.id })).rejects.toThrow();
+    await expect(set({ blacklistedAt: now })).rejects.toThrow();
+    await expect(set({ blacklistedAt: now, blacklistReason: 'no_show' })).rejects.toThrow();
+    await expect(set({ blacklistedAt: now, blacklistSource: 'staff' })).rejects.toThrow();
+    // "Another reason" needs its note, and an empty one is no note.
+    await expect(set({ blacklistedAt: now, blacklistReason: 'other', blacklistSource: 'staff' })).rejects.toThrow();
+    await expect(set({ blacklistedAt: now, blacklistReason: 'other', blacklistSource: 'staff', blacklistNote: '  ' })).rejects.toThrow();
+    // The bot's mark names no staff member.
+    await expect(set({ blacklistedAt: now, blacklistReason: 'abusive', blacklistSource: 'bot', blacklistedByStaffId: staff.id })).rejects.toThrow();
+
+    await set({ blacklistedAt: now, blacklistReason: 'abusive', blacklistSource: 'bot', blacklistNote: null });
+    await set({ blacklistReason: 'other', blacklistSource: 'staff', blacklistNote: 'לא שילם', blacklistedByStaffId: staff.id });
+    // Half cleared is refused; all of it is not.
+    await expect(set({ blacklistedAt: null })).rejects.toThrow();
+    await expect(set({ blacklistedAt: null, blacklistReason: null, blacklistSource: null })).rejects.toThrow();
+    // A staff member who is deleted leaves the mark standing.
+    await t.prisma.staff.delete({ where: { id: staff.id } });
+    expect(await t.prisma.customer.findUniqueOrThrow({ where: { id: c.id } })).toMatchObject({ blacklistReason: 'other', blacklistSource: 'staff', blacklistedByStaffId: null });
+    await set({ blacklistedAt: null, blacklistReason: null, blacklistSource: null, blacklistNote: null, blacklistedByStaffId: null });
+  });
+
   it('a deposit has an amount above zero and never negative rejections', async () => {
     const c = await customer();
     const projectId = await projectOf(c.id);
@@ -221,5 +268,30 @@ describe('Database invariants (e2e)', () => {
     await expect(deposit(0)).rejects.toThrow();
     await expect(deposit(200, -1)).rejects.toThrow();
     await deposit(200);
+  });
+
+  it('BC-101: one wording of a template and language is in use, one waits, and only an approved service wording is ever in use', async () => {
+    let n = 0;
+    const wording = (data: object = {}) =>
+      t.prisma.templateWording.create({
+        data: { templateKey: 'hold_reminder', language: 'he', body: 'x', variables: [], metaName: `hold_reminder_w${++n}`, metaStatus: 'APPROVED', category: 'UTILITY', ...data },
+      });
+    await wording({ inUse: true });
+    await expect(wording({ inUse: true })).rejects.toThrow();
+    await wording({ inUse: true, language: 'en' });
+    await wording();
+
+    await wording({ metaStatus: 'PENDING' });
+    await expect(wording({ metaStatus: 'PENDING' })).rejects.toThrow();
+    await expect(wording({ metaStatus: 'IN_APPEAL' })).rejects.toThrow();
+    await wording({ metaStatus: 'PENDING', templateKey: 'booking_nudge' });
+
+    const other = { templateKey: 'review_request', inUse: true };
+    await expect(wording({ ...other, metaStatus: 'PENDING' })).rejects.toThrow();
+    await expect(wording({ ...other, metaStatus: 'REJECTED' })).rejects.toThrow();
+    await expect(wording({ ...other, category: 'MARKETING' })).rejects.toThrow();
+    const used = await wording(other);
+    await expect(t.prisma.templateWording.update({ where: { id: used.id }, data: { category: 'MARKETING' } })).rejects.toThrow();
+    await t.prisma.templateWording.update({ where: { id: used.id }, data: { category: 'MARKETING', inUse: false } });
   });
 });

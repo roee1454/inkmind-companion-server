@@ -26,6 +26,14 @@ export const notificationsQuerySchema = z.object({
   kind: z.enum(NotificationKind).optional(),
   limit: z.coerce.number().int().min(1).max(500).default(100),
   cursor: z.string().optional(),
+  /**
+   * For a device that raises its own alerts from this list (the Android app has no push service): nothing comes back
+   * while the member's notifications are off.
+   */
+  alerting: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
 });
 
 export const unreadCountQuerySchema = z.object({

@@ -11,6 +11,11 @@ import type {
 } from '../../generated/prisma/enums.js';
 import { EventsService } from '../../platform/events/events.service.js';
 import { PrismaService } from '../../platform/prisma/prisma.service.js';
+import { reachesFilter } from './audience/audience.rules.js';
+import {
+  NotificationAudienceService,
+  type NotificationSubject,
+} from './audience/audience.service.js';
 import { PushService } from './push.service.js';
 import type {
   NotificationDto,
@@ -18,7 +23,11 @@ import type {
   NotificationSelectorDto,
   NotificationsQueryDto,
 } from './notifications.dto.js';
-import { conversationLink, whatsAppPushTitle } from './notifications.rules.js';
+import {
+  conversationLink,
+  WHATSAPP_PUSH_TITLE,
+  whatsAppPushBody,
+} from './notifications.rules.js';
 
 export interface NewNotification {
   title: string;
@@ -26,6 +35,8 @@ export interface NewNotification {
   type: NotificationType;
   /** An app route, e.g. `/settings/customer-bot`. */
   link?: string;
+  /** Whose matter it is, where the link is not a conversation's (BC-110). */
+  about?: NotificationSubject;
 }
 
 const toDto = (row: Notification): NotificationDto => ({
@@ -40,9 +51,9 @@ const toDto = (row: Notification): NotificationDto => ({
 });
 
 /**
- * In-app notifications shared by the whole team (a notification is read for everyone, as before),
- * with a push to every registered device when one is created. Creating one never fails the action
- * that caused it.
+ * In-app notifications shared by the team: one row for everyone, read for everyone. Each staff member lists, counts,
+ * reads and deletes only the ones that reach them at the level they chose, and the push goes to the same people
+ * (BC-110). Creating one never fails the action that caused it.
  */
 @Injectable()
 export class NotificationsService {
@@ -52,10 +63,11 @@ export class NotificationsService {
     private readonly prisma: PrismaService,
     private readonly events: EventsService,
     private readonly push: PushService,
+    private readonly audience: NotificationAudienceService,
   ) {}
 
   /** A system notification (bot switched, rejected state move, ...). */
-  async create(input: NewNotification): Promise<void> {
+  async create({ about, ...input }: NewNotification): Promise<void> {
     await this.createAndPush(
       { ...input, kind: 'system' },
       {
@@ -63,6 +75,7 @@ export class NotificationsService {
         body: input.message,
         url: input.link ?? '/notifications',
       },
+      about,
     );
   }
 
@@ -82,19 +95,26 @@ export class NotificationsService {
         link,
       },
       {
-        title: whatsAppPushTitle(input.sender),
-        body: input.preview,
+        title: WHATSAPP_PUSH_TITLE,
+        body: whatsAppPushBody(input.sender, input.preview),
         url: link,
       },
     );
   }
 
-  async list(query: NotificationsQueryDto): Promise<NotificationListDto> {
+  async list(
+    query: NotificationsQueryDto,
+    staffId: string,
+  ): Promise<NotificationListDto> {
     const after = query.cursor ? decodeCursor(query.cursor) : null;
     if (query.cursor && !after) throw domainError('invalid_cursor');
+    const reader = await this.audience.reader(staffId);
+    if (query.alerting && !reader.enabled)
+      return { items: [], nextCursor: null };
     const rows = await this.prisma.notification.findMany({
       where: {
         AND: [
+          reachesFilter(reader),
           query.kind ? { kind: query.kind } : {},
           after
             ? {
@@ -120,31 +140,48 @@ export class NotificationsService {
     };
   }
 
-  unreadCount(kind?: NotificationKind): Promise<number> {
+  async unreadCount(staffId: string, kind?: NotificationKind): Promise<number> {
     return this.prisma.notification.count({
-      where: { read: false, ...(kind ? { kind } : {}) },
+      where: {
+        AND: [
+          await this.reaching(staffId),
+          { read: false, ...(kind ? { kind } : {}) },
+        ],
+      },
     });
   }
 
-  async markRead(selector: NotificationSelectorDto): Promise<number> {
+  /** Reads what the selector names among the notifications that reach the member: "all" never reads what another member alone sees. */
+  async markRead(
+    selector: NotificationSelectorDto,
+    staffId: string,
+  ): Promise<number> {
     const { count } = await this.prisma.notification.updateMany({
-      where: { read: false, ...this.where(selector) },
+      where: {
+        AND: [
+          await this.reaching(staffId),
+          { read: false, ...this.where(selector) },
+        ],
+      },
       data: { read: true },
     });
     if (count > 0) this.events.emit({ type: 'notification.changed' });
     return count;
   }
 
-  async remove(selector: NotificationSelectorDto): Promise<number> {
+  async remove(
+    selector: NotificationSelectorDto,
+    staffId: string,
+  ): Promise<number> {
     const { count } = await this.prisma.notification.deleteMany({
-      where: this.where(selector),
+      where: { AND: [await this.reaching(staffId), this.where(selector)] },
     });
     if (count > 0) this.events.emit({ type: 'notification.changed' });
     return count;
   }
 
-  async removeOne(id: string): Promise<void> {
-    if ((await this.remove({ ids: [id] })) === 0)
+  async removeOne(id: string, staffId: string): Promise<void> {
+    if ((await this.remove({ ids: [id] }, staffId)) === 0)
       throw domainError('notification_not_found');
   }
 
@@ -162,6 +199,12 @@ export class NotificationsService {
     return count;
   }
 
+  private async reaching(
+    staffId: string,
+  ): Promise<Prisma.NotificationWhereInput> {
+    return reachesFilter(await this.audience.reader(staffId));
+  }
+
   private where(
     selector: NotificationSelectorDto,
   ): Prisma.NotificationWhereInput {
@@ -173,14 +216,21 @@ export class NotificationsService {
   private async createAndPush(
     data: Prisma.NotificationUncheckedCreateInput,
     payload: { title: string; body: string; url: string },
+    about?: NotificationSubject,
   ): Promise<void> {
     try {
-      const row = await this.prisma.notification.create({ data });
+      const concerns = await this.audience.concerns({ link: data.link, about });
+      const row = await this.prisma.notification.create({
+        data: { ...data, concerns },
+      });
       this.events.emit({
         type: 'notification.created',
         notificationId: row.id,
       });
-      void this.push.broadcast(payload);
+      void this.push.broadcast(
+        payload,
+        await this.audience.pushRecipients(row),
+      );
     } catch (error) {
       this.logger.warn(
         `Creating notification failed: ${error instanceof Error ? error.message : String(error)}`,

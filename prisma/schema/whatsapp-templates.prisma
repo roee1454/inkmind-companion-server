@@ -1,0 +1,33 @@
+// WhatsApp message templates: the wordings the studio asked Meta to approve in place of an original template.
+
+/// A wording of a template that staff wrote in the app and sent to Meta for approval (BC-101). On Meta it is a
+/// template of its own (`metaName`), so the wording in use keeps going out while this one waits, and a refusal
+/// changes nothing for customers.
+model TemplateWording {
+  id             String    @id @default(cuid(2))
+  /// The template it rewords, by the name of the original on Meta (`hold_reminder`).
+  templateKey    String
+  language       String
+  /// The text as staff wrote it, with `{name}` variables.
+  body           String
+  /// The variables in the order Meta numbers them (`{{1}}`, `{{2}}`): a send passes their values in this order.
+  variables      Json
+  metaName       String    @unique
+  metaId         String?
+  /// As Meta last reported it: PENDING, APPROVED, REJECTED, PAUSED, DISABLED and so on.
+  metaStatus     String
+  /// What Meta filed it under. Only a UTILITY wording is ever sent.
+  category       String
+  rejectedReason String?
+  /// The wording the server sends for this template and language, in place of the original.
+  inUse          Boolean   @default(false)
+  submittedById  String?
+  submittedAt    DateTime  @default(now()) @db.Timestamptz
+  decidedAt      DateTime? @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @db.Timestamptz
+
+  submittedBy Staff? @relation(fields: [submittedById], references: [id], onDelete: SetNull)
+
+  @@index([templateKey, language])
+  @@map("template_wordings")
+}

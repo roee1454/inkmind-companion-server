@@ -341,6 +341,17 @@ export class ProjectsService {
     });
   }
 
+  /**
+   * The project goes on with another artist, who then manages it and gets its next sessions. Inside the
+   * caller's transaction: its open appointments move in the same step.
+   */
+  async assignArtist(tx: Tx, id: string, staffId: string): Promise<void> {
+    await tx.project.update({
+      where: { id },
+      data: { primaryStaffId: staffId },
+    });
+  }
+
   /** The project, or 404 / 403 when the caller may not manage it. */
   async loadManaged(id: string, actor: AuthUser): Promise<Project> {
     const project = await this.prisma.project.findUnique({ where: { id } });

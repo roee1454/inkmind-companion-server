@@ -5,7 +5,7 @@ export default defineScenario({
   name: 'customers',
   needs: ['studio-setup'],
   order: 20,
-  describe: 'three customers from different sources, search, VIP, duplicate phone',
+  describe: 'three customers from different sources, search, VIP, duplicate phone, the blacklist',
   steps: {
     'three customers are created': async ({ ok, assert, state, fixtures }) => {
       state.customers = {};
@@ -33,6 +33,18 @@ export default defineScenario({
       assert.equal(c.email, 'dana@example.test');
       assert.equal(c.allergies, 'לטקס');
       assert.equal((await ok('GET', `/customers/${state.customers.yossi}`)).isVip, true);
+    },
+
+    'a customer goes on the blacklist, shows in the list, and comes off': async ({ ok, fails, assert, state }) => {
+      const id = state.customers.maya;
+      await fails('PUT', `/customers/${id}/blacklist`, { body: { reason: 'other' } }, 400);
+      const marked = await ok('PUT', `/customers/${id}/blacklist`, { body: { reason: 'no_show', note: 'לא הגיעה פעמיים' } });
+      assert.equal(marked.blacklist.reason, 'no_show');
+      assert.equal(marked.blacklist.by, 'staff');
+      const listed = await ok('GET', '/customers?blacklisted=true');
+      assert.deepEqual(listed.items.map((c) => c.id), [id]);
+      assert.equal((await ok('DELETE', `/customers/${id}/blacklist`)).blacklist, null);
+      assert.equal((await ok('GET', '/customers?blacklisted=true')).items.length, 0);
     },
   },
 });

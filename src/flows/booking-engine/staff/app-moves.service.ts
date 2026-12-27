@@ -1,14 +1,15 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { AppointmentsService } from '../../../domain/appointments/appointments.service.js';
 import type { AppointmentMachineState } from '../../../domain/appointments/machine/machine.rules.js';
 import { BookingRequestsService } from '../../../domain/booking-requests/booking-requests.service.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
+import { triggerSent } from '../../../domain/projects/lifecycle-trigger.rules.js';
 import { type AppEvents, EventBus } from '../../../platform/events/event-bus.service.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { BookingEngineService } from '../booking-engine.service.js';
 import { CustomerTeller } from '../reply/teller.service.js';
-import { SlotService } from '../slots/slot.service.js';
+import { NewTimeOffers } from '../arrival/new-time.service.js';
 import { TimerScheduler } from '../timers/scheduler.service.js';
-import { slotMinutes } from '../turn/request.rules.js';
 import { WaitlistOffers } from '../waitlist/offers.service.js';
 
 /** Where a status staff set in the app leaves the appointment, as the machines see it. */
@@ -17,7 +18,7 @@ const ENDED: Partial<Record<string, AppointmentMachineState>> = { cancelled: 'ca
 /**
  * Staff cancel, close and mark no-shows in the app, outside the engine. The deposit and the health form
  * still hear it (D9: a verified deposit waits to be settled; D10: applied on completion), a freed slot
- * is offered to the waitlist, and a conversation staff took gets its reminder timer.
+ * is offered to the waitlist, a customer who lost their appointment or missed it is offered a new time, and a conversation staff took gets its reminder timer.
  */
 @Injectable()
 export class StaffAppMovesListener implements OnModuleInit {
@@ -29,13 +30,16 @@ export class StaffAppMovesListener implements OnModuleInit {
     private readonly offers: WaitlistOffers,
     private readonly timers: TimerScheduler,
     private readonly requests: BookingRequestsService,
-    private readonly slots: SlotService,
+    private readonly newTimes: NewTimeOffers,
+    private readonly appointments: AppointmentsService,
     private readonly teller: CustomerTeller,
   ) {}
 
   onModuleInit(): void {
     this.bus.on('appointment.changed', ({ appointmentId }) => this.onChanged(appointmentId));
+    this.bus.on('appointment.confirmed-by-staff', (confirmed) => this.onConfirmed(confirmed));
     this.bus.on('appointment.slot-freed', (freed) => this.onFreed(freed));
+    this.bus.on('appointment.artist-changed', (moved) => this.onArtistChanged(moved));
     this.bus.on('conversation.control-moved', (moved) => this.onControl(moved));
   }
 
@@ -45,7 +49,8 @@ export class StaffAppMovesListener implements OnModuleInit {
   }
 
   async onChanged(appointmentId: string): Promise<void> {
-    const a = await this.prisma.appointment.findUnique({ where: { id: appointmentId }, select: { status: true } });
+    const a = await this.prisma.appointment.findUnique({ where: { id: appointmentId } });
+    if (a) await this.prisma.$transaction((tx) => this.requests.followTerms(tx, a));
     // An appointment staff confirmed or moved in the app gets the engine's reminders for its time, as the old
     // lifecycle reminders did for every confirmed appointment (a timer for an old time goes stale).
     if (a?.status === 'confirmed') {
@@ -59,38 +64,30 @@ export class StaffAppMovesListener implements OnModuleInit {
       // The after-session timers (A23, A24) start from this step; their times come from the row, so a later edit sets the same ones.
       if (to === 'completed') steps.push({ entity: 'appointments', id: appointmentId, event: 'completed_in_app', from: 'confirmed', to: 'completed', effects: [] });
     });
+    if (to === 'no_show') await this.newTimes.afterNoShow(appointmentId);
+  }
+
+  /**
+   * BC-192: staff booked the appointment or confirmed one that waited, and the customer hears it as after a booking of
+   * the bot. Said once for an appointment, and again only when it comes back from a cancellation the customer was told of.
+   */
+  async onConfirmed({ appointmentId, from }: AppEvents['appointment.confirmed-by-staff'], now = new Date()): Promise<void> {
+    const a = await this.prisma.appointment.findUnique({ where: { id: appointmentId } });
+    if (a?.status !== 'confirmed' || a.startTime <= now) return;
+    if (from !== 'cancelled' && triggerSent(a.lifecycleSent, 'booking_confirmed')) return;
+    await this.appointments.recordLifecycleSent(a.id, 'booking_confirmed', now);
+    await this.teller.tell([{ entity: 'appointments', id: a.id, event: 'booked_in_app', from: 'confirmed', to: 'confirmed', effects: ['send_booking_confirmed'] }], 'timer', a.customerId);
+  }
+
+  /** BC-130: staff handed the appointment to another artist, so a customer's open request to move it offers that artist's times. */
+  async onArtistChanged(moved: AppEvents['appointment.artist-changed']): Promise<void> {
+    if (moved.to) await this.requests.followArtist({ appointmentId: moved.appointmentId }, moved.from, moved.to);
   }
 
   async onFreed(freed: AppEvents['appointment.slot-freed']): Promise<void> {
     await this.engine.run((tx, steps) =>
       this.offers.slotFreed(tx, steps, freed.appointmentId, new Date(), { staffId: freed.staffId, start: freed.startTime, durationMinutes: freed.durationMinutes }),
     );
-    await this.studioCancelled(freed);
-  }
-
-  /**
-   * A20: staff cancelled for the studio. The customer hears the studio's apology with the artist's nearest
-   * free slots after that day, and a request opens at choosing the slot. Sent like a timer message, so a
-   * closed 24-hour window tells staff instead.
-   */
-  private async studioCancelled(freed: AppEvents['appointment.slot-freed']): Promise<void> {
-    const a = await this.prisma.appointment.findUnique({ where: { id: freed.appointmentId }, include: { customer: { select: { conversation: { select: { id: true } } } } } });
-    const conversationId = a?.customer.conversation?.id;
-    if (!a || a.status !== 'cancelled' || a.cancelledBy !== 'studio' || !conversationId) return;
-    const { result: request, steps } = await this.engine.run(async (tx, steps) => {
-      steps.push({ entity: 'appointments', id: a.id, event: 'studio_cancelled', from: 'confirmed', to: 'cancelled_by_studio', effects: ['send_studio_apology', 'offer_new_slots'] });
-      const r = await this.requests.startAfterStudioCancel(tx, a, conversationId);
-      steps.push({ entity: 'booking_requests', id: r.id, event: 'created', from: r.state, to: r.state, effects: [] });
-      return r;
-    });
-    let offered: Date[] = [];
-    if (freed.staffId) {
-      const dayAfter = new Date(freed.startTime);
-      dayAfter.setDate(dayAfter.getDate() + 1);
-      dayAfter.setHours(0, 0, 0, 0);
-      const minutes = slotMinutes(request.estimate);
-      offered = await this.slots.alternatives({ staffId: freed.staffId, start: dayAfter, durationMinutes: minutes, requestId: request.id, customerId: a.customerId }, new Date());
-    }
-    await this.teller.tell(steps, 'timer', a.customerId, { offered });
+    await this.newTimes.afterStudioCancel(freed.appointmentId, freed);
   }
 }

@@ -14,6 +14,7 @@ import {
   completionNeedsPrice,
   isReschedule,
   statusStamps,
+  vacatesSlot,
 } from './appointment.rules.js';
 import { type Attribution } from '../../platform/history/attribution.js';
 import type { MachineActor } from '../../platform/machines/machine.rules.js';
@@ -165,11 +166,28 @@ export class AppointmentWriter {
       current: before,
       cancelledBy: options.cancelledBy,
     });
+    const artistChanged = merged.staffId !== before.staffId;
     const after = await tx.appointment.update({
       where: { id },
-      data: { ...changes, projectId, ...stamps },
+      data: {
+        ...changes,
+        projectId,
+        ...stamps,
+        // The event lives in the previous artist's calendar; the next sync makes one in the new artist's.
+        ...(artistChanged && before.googleEventId
+          ? { googleEventId: null, googleSyncStatus: null }
+          : {}),
+        // Being late, and the question whether they arrived, are about the start it had.
+        ...(isReschedule(before.startTime, merged.startTime)
+          ? { lateNoticeAt: null, arrivalAskedAt: null }
+          : {}),
+      },
     });
 
+    if (artistChanged) {
+      await this.enqueueGoogleEventDeletion(tx, before);
+      await this.logArtistChange(tx, before, after, attribution);
+    }
     if (isReschedule(before.startTime, after.startTime))
       await this.logReschedule(tx, before, after, attribution);
     if (before.status !== after.status)
@@ -209,8 +227,8 @@ export class AppointmentWriter {
   }
 
   /**
-   * The appointment row is gone by the time the worker runs, so everything the Google delete needs
-   * is snapshotted into the payload now.
+   * By the time the worker runs the appointment row is gone, or names another artist, so everything
+   * the Google delete needs is snapshotted into the payload now.
    */
   private async enqueueGoogleEventDeletion(
     tx: Tx,
@@ -263,7 +281,37 @@ export class AppointmentWriter {
     return this.bus.publish('appointment.changed', { appointmentId });
   }
 
-  /** The slot a cancelled appointment held (`before` is the row before the cancel) is free again. */
+  /** For the caller to run after staff's own write committed: a confirmation is news for the customer (BC-192). */
+  async announceConfirmedByStaff(
+    before: Appointment | null,
+    after: Appointment,
+  ): Promise<void> {
+    if (after.status !== 'confirmed' || before?.status === 'confirmed') return;
+    await this.bus.publish('appointment.confirmed-by-staff', {
+      appointmentId: after.id,
+      from: before?.status ?? null,
+    });
+  }
+
+  /** For the caller to run after its commit when the write may have moved the appointment to another time or artist. */
+  async announceVacated(before: Appointment, after: Appointment): Promise<void> {
+    if (vacatesSlot(before, after)) await this.announceFreed(before);
+  }
+
+  /** For the caller to run after its commit when the write changed the appointment's artist. */
+  async announceArtistChanged(
+    before: Appointment,
+    after: Appointment,
+  ): Promise<void> {
+    if (before.staffId === after.staffId) return;
+    await this.bus.publish('appointment.artist-changed', {
+      appointmentId: after.id,
+      from: before.staffId,
+      to: after.staffId,
+    });
+  }
+
+  /** The slot an appointment held (`before` is the row before the cancel or the move) is free again. */
   announceFreed(before: Appointment): Promise<void> {
     return this.bus.publish('appointment.slot-freed', {
       appointmentId: before.id,
@@ -287,6 +335,26 @@ export class AppointmentWriter {
       to,
       actor: attribution.actor,
       reason: attribution.reason || null,
+    });
+  }
+
+  /** Like a reschedule, a change of artist is an event, not a status: the log keeps who had it and who has it now. */
+  private logArtistChange(
+    tx: Tx,
+    before: Appointment,
+    after: Appointment,
+    attribution: Attribution,
+  ) {
+    return recordTransition(tx, {
+      entity: 'appointments',
+      entityId: after.id,
+      from: before.status,
+      to: after.status,
+      actor: attribution.actor,
+      reason: attribution.reason
+        ? `artist_changed:${attribution.reason}`
+        : 'artist_changed',
+      meta: { from_staff: before.staffId, to_staff: after.staffId },
     });
   }
 

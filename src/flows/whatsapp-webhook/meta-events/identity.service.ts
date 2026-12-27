@@ -38,6 +38,7 @@ export class IdentityChangeService {
         ...identityNotice({ customer: customer.name || previous, next, conflict: conflict ? conflict.name || conflict.phone : null }),
         type: conflict ? 'warning' : 'info',
         ...(conversation ? { link: conversationLink(conversation.id) } : {}),
+        about: { customerId: customer.id },
       })
       .catch((error: unknown) => this.logger.warn(`number change notice failed: ${String(error)}`));
   }

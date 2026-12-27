@@ -106,6 +106,28 @@ export function statusStamps(input: {
   return stamps;
 }
 
+const HOLDS_SLOT: ReadonlySet<AppointmentStatus> = new Set(['pending', 'confirmed']);
+
+/** The slot an appointment holds, as far as the waitlist cares. */
+interface HeldSlot {
+  status: AppointmentStatus;
+  staffId: string | null;
+  startTime: Date;
+  durationMinutes: number | null;
+}
+
+/**
+ * Whether an edit to an appointment that still stands left the slot it held free again (docs/bot-spec/05,
+ * "שינוי מועד"): another artist, or a time that shares no minute with the old one. A shift that still covers
+ * part of the old slot frees nothing that a booking of that length could take.
+ */
+export function vacatesSlot(before: HeldSlot, after: HeldSlot): boolean {
+  if (!HOLDS_SLOT.has(before.status) || !HOLDS_SLOT.has(after.status)) return false;
+  if (before.staffId !== after.staffId) return true;
+  const end = (a: HeldSlot) => a.startTime.getTime() + (a.durationMinutes || 120) * 60_000;
+  return after.startTime.getTime() >= end(before) || end(after) <= before.startTime.getTime();
+}
+
 /** Whether a moved start time is a reschedule worth logging. */
 export const isReschedule = (before: Date, after: Date): boolean =>
   before.getTime() !== after.getTime();

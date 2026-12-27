@@ -231,6 +231,9 @@ describe('Google Calendar (e2e)', () => {
       expect(row.googleSyncStatus).toBe('synced');
       const event = t.google.events.get(row.googleEventId!)!;
       expect(event.input.title).toBe('דנה — תור קעקוע');
+      expect(event.input.description?.split('\n')[0]).toBe(
+        `לפרויקט באפליקציה: http://localhost:3000/projects/${a.projectId}`,
+      );
       expect(event.input.description).toMatch(/טלפון: \+972/);
       expect(event.input.description).toContain('תיאור: ורד');
       expect(event.input.description).toContain('מחיר: 1200 ₪');
@@ -265,6 +268,7 @@ describe('Google Calendar (e2e)', () => {
       expect((await reload(noStaff.id)).googleEventId).toBeNull();
       const sent = t.google.events.get((await reload(free.id)).googleEventId!)!;
       expect(sent.input.title).toContain('פגישת סקיצה / ייעוץ');
+      expect(sent.input.description).toContain(`/projects/${free.projectId}`);
       expect(t.google.events.size).toBe(1);
     });
 

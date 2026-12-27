@@ -1,4 +1,18 @@
-// Customers: contact details and the health declaration kept on the customer.
+// Customers: contact details, the health declaration kept on the customer, and the studio's blacklist.
+
+/// Why the studio put a customer on its blacklist (BC-102).
+enum BlacklistReason {
+  no_show
+  abusive
+  unpleasant
+  other
+}
+
+/// Who put the customer on the blacklist: a staff member, or the bot after an abusive message.
+enum BlacklistSource {
+  staff
+  bot
+}
 
 model Customer {
   id                       String    @id @default(cuid(2))
@@ -19,8 +33,18 @@ model Customer {
   healthDeclarationAnswers Json?
   allergies                String?
   medicalNotes             String?
+  /// BC-102: on the studio's blacklist since then; null when not on it. The customer is still answered and booked:
+  /// the mark is a warning staff see wherever the customer shows. The four fields below are set and cleared with it.
+  blacklistedAt            DateTime?        @db.Timestamptz
+  blacklistReason          BlacklistReason?
+  /// What happened, in the studio's words. Required when the reason is `other`.
+  blacklistNote            String?
+  blacklistSource          BlacklistSource?
+  blacklistedByStaffId     String?
   createdAt                DateTime  @default(now()) @db.Timestamptz
   updatedAt                DateTime  @updatedAt @db.Timestamptz
+
+  blacklistedByStaff Staff? @relation("CustomerBlacklistedBy", fields: [blacklistedByStaffId], references: [id], onDelete: SetNull)
 
   conversation    Conversation?
   appointments    Appointment[]
@@ -30,6 +54,7 @@ model Customer {
   parkedQuestions ParkedQuestion[]
   healthForms     HealthForm[]
 
+  @@index([blacklistedAt])
   @@map("customers")
 }
 

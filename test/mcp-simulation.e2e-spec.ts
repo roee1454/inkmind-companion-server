@@ -51,6 +51,9 @@ describe('MCP simulation tools (e2e)', () => {
         'simulate_staff_card_action',
         'simulate_health_form_filed',
         'simulate_add_artist',
+        'start_simulation_run',
+        'stop_simulation_run',
+        'get_simulation_run',
       ]),
     );
   });

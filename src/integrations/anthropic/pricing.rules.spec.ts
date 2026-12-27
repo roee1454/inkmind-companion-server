@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { costForBudgetUsd, estimateCostUsd } from './pricing.rules.js';
+import { costForBudgetUsd, estimateCostUsd, mostUsd } from './pricing.rules.js';
 
 describe('estimateCostUsd', () => {
   it('prices fresh, cached and written input apart, and the output', () => {
@@ -25,10 +25,28 @@ describe('estimateCostUsd', () => {
   });
 });
 
+describe('gemini-4-hydrogen', () => {
+  it('counts what Gemini read from its own cache at the cached price', () => {
+    const u = { inputTokens: 1_000_000, cacheReadTokens: 600_000, cacheWriteTokens: undefined, outputTokens: 100_000 };
+    // 400k fresh * 1.5 + 600k * 0.075 + 100k * 7.5, per million
+    expect(estimateCostUsd('gemini-4-hydrogen', u)).toBeCloseTo(0.6 + 0.045 + 0.75, 6);
+  });
+});
+
 describe('costForBudgetUsd', () => {
   it('prices an unlisted model at the Opus level instead of free', () => {
     const u = { inputTokens: 1_000_000, outputTokens: 1_000_000, cacheReadTokens: 0, cacheWriteTokens: 0 };
     expect(costForBudgetUsd('claude-something-new', u)).toBeCloseTo(30, 6);
     expect(costForBudgetUsd('claude-haiku-5-5', u)).toBeCloseTo(0.6, 6);
+  });
+});
+
+describe('mostUsd', () => {
+  it('is more than any call with that prompt can cost', () => {
+    const prompt = 'שלום, אפשר לקבוע תור לקעקוע?'.repeat(200);
+    const bytes = Buffer.byteLength(prompt);
+    const dearest = costForBudgetUsd('claude-haiku-5-5', { inputTokens: prompt.length, cacheReadTokens: 0, cacheWriteTokens: prompt.length, outputTokens: 4_000 });
+    expect(mostUsd('claude-haiku-5-5', bytes)).toBeGreaterThan(dearest);
+    expect(mostUsd('claude-haiku-5-5', bytes)).toBeLessThan(0.02);
   });
 });

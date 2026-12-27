@@ -1,17 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { bookingRequestDetailsSchema } from '../../../domain/booking-requests/booking-requests.rules.js';
+import { bookingRequestDetailsSchema, slotMinutes } from '../../../domain/booking-requests/booking-requests.rules.js';
 import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { addDays, fromYmd, toYmd } from '../../../platform/common/time/date-utils.js';
-import { EARLIEST, earliestOptions, hasPartOfDay, inWeekOf, nextDays, preferPartOfDay, readSlotWords, withSameHour } from '../slots/slot.rules.js';
+import { dayOptions, earliestOptions, hasPartOfDay, nextDays, readSlotWords, slotWordsLabel } from '../slots/slot.rules.js';
 import { type SlotCheck, SlotService } from '../slots/slot.service.js';
-import { saysSameDay } from '../../../domain/booking-requests/datetime/time-extraction.rules.js';
 import { WaitlistTurns } from '../waitlist/turns.service.js';
-import { dayLabel, slotMinutes } from './request.rules.js';
-import type { TurnDecision, TurnResult } from './turn.rules.js';
+import { dayLabel, offeredDay } from './request.rules.js';
+import type { TurnDecision, TurnResult } from './decision/decision.rules.js';
 
-/** At most this many starts of a named day are offered. */
-const MAX_DAY_OPTIONS = 6;
 /** How many days after a full day are looked in for the nearest free ones (B-38). */
 const AFTER_FULL_DAYS = 14;
 
@@ -35,7 +32,6 @@ export interface SlotCtx {
   artists: { id: string }[];
   now: Date;
   /** When the customer wrote it: what day "מחר" is (B-18). */
-  saidAt: Date;
   /** The question open before the turn: slots it offered on one day make that the day talked about. */
   question: BotQuestion | null;
   offered: Date[];
@@ -84,11 +80,11 @@ export class SlotPick {
    */
   async savedOffer(requestId: string, ctx: { artists: { id: string }[]; customerId: string; now: Date }): Promise<SavedOffer | null> {
     const row = await this.prisma.bookingRequest.findUnique({ where: { id: requestId }, select: { details: true } });
-    const { slotText, slotSaidAt } = bookingRequestDetailsSchema.parse(row?.details ?? {});
+    const { slotText } = bookingRequestDetailsSchema.parse(row?.details ?? {});
     if (!slotText) return null;
-    const slotCtx: SlotCtx = { ...ctx, saidAt: slotSaidAt ? new Date(slotSaidAt) : ctx.now, question: null, offered: [], slotNote: null };
+    const slotCtx: SlotCtx = { ...ctx, question: null, offered: [], slotNote: null };
     const slot = await this.beforeRun({ do: 'check_slot', id: requestId, text: slotText, start: null }, requestId, slotCtx);
-    const asked = `הלקוח ביקש קודם: "${slotText}"`;
+    const asked = `הלקוח ביקש קודם: "${slotWordsLabel(slotText)}"`;
     if (slot?.check.check === 'ok') return { offered: [slot.start], slotNote: null, asked };
     if (slot) return { lost: { check: slot.check, wanted: slot.start }, slotNote: null, asked };
     if (!slotCtx.offered.length) return null;
@@ -113,18 +109,18 @@ export class SlotPick {
 
     const said = decision.do === 'check_slot' ? decision.text : decision.do === 'request_event' ? (decision.slotText ?? null) : null;
     const reference = said ? await this.reference(request) : null;
-    const text = said ? withSameHour(said, reference) : null;
+    const text = said;
     const start = decision.do === 'check_slot' && decision.start ? new Date(decision.start) : null;
     if (start) return check(start);
     if (!text) return null;
     const earliest = async (dates: string[]) => earliestOptions(await this.slots.freeOnDaysAmong(staffIds, { ...base, dates }));
-    if (EARLIEST.test(text)) {
+    const anchor = offeredDay(ctx.question) ?? reference;
+    const words = readSlotWords(text, anchor);
+    if (words.kind === 'earliest') {
       ctx.offered = await earliest(nextDays(ctx.now));
       ctx.slotNote = ctx.offered.length ? null : { kind: 'day_full', day: null };
       return null;
     }
-    const anchor = saysSameDay(text) ? reference : (offeredDay(ctx.question) ?? reference);
-    const words = inWeekOf(readSlotWords(text, ctx.saidAt, anchor), text, reference, ctx.now);
     switch (words.kind) {
       case 'exact':
         return check(words.start);
@@ -141,11 +137,9 @@ export class SlotPick {
       case 'choices': {
         const dates = words.kind === 'day' ? [words.date] : words.dates;
         const free = await this.slots.freeOnDaysAmong(staffIds, { ...base, dates });
-        const part = words.kind === 'day' ? words.timeOfDay : undefined;
-        const fromHour = words.kind === 'day' ? words.fromHour : undefined;
-        ctx.offered = preferPartOfDay(free, part, fromHour).slice(0, MAX_DAY_OPTIONS).sort((a, b) => a.getTime() - b.getTime());
+        ctx.offered = dayOptions(free, words.timeOfDay, words.fromHour);
         // "שישי בערב" with only the morning free says so, never swaps the evening for the morning quietly (B-38).
-        if (ctx.offered.length && !hasPartOfDay(free, part, fromHour) && words.kind === 'day') ctx.slotNote = { kind: 'part_full', day: dayLabel(words.date) };
+        if (ctx.offered.length && !hasPartOfDay(free, words.timeOfDay, words.fromHour)) ctx.slotNote = { kind: 'part_full', day: dates.map(dayLabel).join(', ') };
         if (ctx.offered.length) return null;
         // Nothing that day: why, and the nearest free days after it (B-38, B-39, B-40).
         const why = await this.slots.whyNoneOn(staffIds, dates[0]!, ctx.now);
@@ -172,13 +166,6 @@ export class SlotPick {
     const moved = request.proposedStart || !request.replacesAppointmentId ? null : await this.prisma.appointment.findUnique({ where: { id: request.replacesAppointmentId } });
     return request.proposedStart ?? moved?.startTime ?? null;
   }
-}
-
-/** The day of the slots the open question offered, when they are all on one day. */
-function offeredDay(q: BotQuestion | null): Date | null {
-  if (q?.kind !== 'choose_slot' || !q.options.length) return null;
-  const days = new Set(q.options.map((o) => toYmd(new Date(o.value))));
-  return days.size === 1 ? new Date(q.options[0]!.value) : null;
 }
 
 /** The last week up to the horizon's last day, for a customer who asked further ahead. */

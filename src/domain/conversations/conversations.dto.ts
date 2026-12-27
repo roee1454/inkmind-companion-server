@@ -16,6 +16,8 @@ export const conversationSchema = z.object({
   customerName: z.string(),
   customerPhone: z.string(),
   customerSource: z.string().nullable(),
+  /** BC-102: the customer is on the studio's blacklist; their card (`/customers/{id}`) says why. They are still answered. */
+  customerBlacklisted: z.boolean(),
   status: z.enum(ConversationStatus),
   staffCallReason: z.string().nullable(),
   /** Why the bot called staff, for the reason sheet; null when it gave no explanation. */

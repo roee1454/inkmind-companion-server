@@ -2,6 +2,7 @@ import { EventsService } from '../src/platform/events/events.service.js';
 import type { DomainEvent } from '../src/platform/events/domain-event.js';
 import { NotificationsService } from '../src/domain/notifications/notifications.service.js';
 import {
+  addMember,
   bearer,
   bootstrapOwner,
   createTestApp,
@@ -256,7 +257,24 @@ describe('Notifications and devices (e2e)', () => {
       });
     });
 
-    it('pushes a WhatsApp message with the sender in the title and the conversation as the link', async () => {
+    it('sends nothing to the devices of a deactivated member, and sends again once they are active', async () => {
+      const noa = await addMember(t, owner, { name: 'Noa Artist', email: 'noa@studio.test' });
+      await registerWebDevice(owner, 'https://push.test/owner');
+      await registerWebDevice(noa, 'https://push.test/noa');
+      const notify = async () => {
+        await service().create({ title: 'כרטיס חדש', message: 'מחכה להחלטה', type: 'info' });
+        await settle();
+      };
+      const endpoints = () => t.webPush.sent.map((p) => p.target.endpoint).sort();
+      await t.prisma.staff.update({ where: { id: noa.staff.id }, data: { active: false } });
+      await notify();
+      expect(endpoints()).toEqual(['https://push.test/owner']);
+      await t.prisma.staff.update({ where: { id: noa.staff.id }, data: { active: true } });
+      await notify();
+      expect(endpoints()).toEqual(['https://push.test/noa', 'https://push.test/owner', 'https://push.test/owner']);
+    });
+
+    it('pushes a WhatsApp message with the sender before the text and the conversation as the link', async () => {
       await registerWebDevice(owner, 'https://push.test/one');
       await service().createWhatsAppMessage({
         sender: 'נועה',
@@ -265,8 +283,8 @@ describe('Notifications and devices (e2e)', () => {
       });
       await settle();
       expect(t.webPush.sent[0]!.payload).toEqual({
-        title: 'הודעה חדשה: נועה',
-        body: 'שלום',
+        title: 'INKMIND',
+        body: '\u200Fנועה: שלום',
         url: '/conversations/c9',
       });
     });

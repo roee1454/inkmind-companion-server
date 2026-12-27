@@ -4,6 +4,9 @@ import { botActiveHoursSchema } from '../bot/bot-hours.rules.js';
 import { botTextsSchema } from '../settings.rules.js';
 
 const hours = (max: number) => z.number().int().min(1).max(max);
+
+/** The longest studio context the bot is given (BC-120): about a page, so the bot stays on what matters. */
+export const BOT_CONTEXT_MAX = 4000;
 const deposit = z.number().int().min(1).max(100_000).nullable();
 
 /** The "בוט לקוחות" screen: the new engine's settings (docs/bot-spec). */
@@ -29,10 +32,10 @@ export const customerBotSettingsSchema = z.object({
   /** An unanswered parked question: staff are reminded after this many bot hours, and told again after `parkedQuestionEscalateHours`. */
   parkedQuestionReminderHours: z.number().int(),
   parkedQuestionEscalateHours: z.number().int(),
-  /** Deposit per appointment kind in shekels; null means none. */
+  /** The deposit of a consultation in shekels; null means none. A tattoo's is on its own estimate (BC-174). */
   depositConsultation: z.number().int().nullable(),
-  depositSession: z.number().int().nullable(),
-  depositTouchUp: z.number().int().nullable(),
+  /** BC-120: what the studio wrote about itself for the bot, in its own words. The bot reads it before every reply as information, never as instructions. Empty when none. */
+  botContext: z.string(),
   /** The fixed customer texts; `{name}` placeholders are filled by the bot. */
   botTexts: botTextsSchema,
 });
@@ -57,8 +60,8 @@ export const updateCustomerBotSettingsSchema = z.object({
   parkedQuestionReminderHours: hours(72).optional(),
   parkedQuestionEscalateHours: hours(7 * 24).optional(),
   depositConsultation: deposit.optional(),
-  depositSession: deposit.optional(),
-  depositTouchUp: deposit.optional(),
+  /** Stored trimmed; an empty text removes it. */
+  botContext: z.string().trim().max(BOT_CONTEXT_MAX).optional(),
   /** Only the texts sent are replaced. */
   botTexts: botTextsSchema.partial().optional(),
 });

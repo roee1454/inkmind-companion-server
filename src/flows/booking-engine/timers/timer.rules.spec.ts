@@ -34,7 +34,7 @@ describe('timers', () => {
     ]);
   });
 
-  it('A10, A27: a confirmed appointment gets reminders 3 days and 1 day before at 10:00, and two hours after its end', () => {
+  it('A10, A27: a confirmed appointment gets reminders 3 days and 1 day before at 10:00, a check half an hour after its start and two hours after its end', () => {
     const start = new Date(2027, 0, 20, 15, 0);
     const timers = timersFor(step('appointments', 'held', 'confirmed'), {
       ...ctx,
@@ -44,6 +44,7 @@ describe('timers', () => {
     expect(timers.map((x) => [x.event, x.at])).toEqual([
       ['reminder_due', new Date(2027, 0, 17, 10, 0)],
       ['reminder_due', new Date(2027, 0, 19, 10, 0)],
+      ['arrival_due', new Date(2027, 0, 20, 15, 30)],
       ['end_passed', new Date(2027, 0, 20, 18, 0)],
     ]);
   });
@@ -120,5 +121,14 @@ describe('timerJobId', () => {
     const id = timerJobId({ entity: 'booking_requests', id: 'abc', event: 'hold_expired', version: 3, at: '2026-12-14T18:00:00.000Z' });
     expect(id).not.toContain(':');
     expect(id).toBe('booking_requests-abc-hold_expired-3-1797271200000');
+  });
+});
+
+describe('the end of a waitlist entry (W10, BC-105)', () => {
+  const expiry = (extra: Partial<TimerContext>) => timersFor(step('waitlist', '', 'waiting', 'created'), { ...ctx, waitlistCreatedAt: now, ...extra }).map((x) => [x.event, (x.at.getTime() - now.getTime()) / H]);
+  it('is the expiry days, or the wanted time when that is sooner', () => {
+    expect(expiry({ waitlistWantedStart: new Date(now.getTime() + 100 * H) })).toEqual([['expiry_due', 100]]);
+    expect(expiry({ waitlistWantedStart: new Date(now.getTime() + 2000 * H) })).toEqual([['expiry_due', 720]]);
+    expect(expiry({ waitlistWantedStart: new Date(now.getTime() + 2000 * H), waitlistHasAppointment: true })).toEqual([['expiry_due', 2000]]);
   });
 });

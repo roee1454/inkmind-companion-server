@@ -1,3 +1,4 @@
+import { toYmd } from '../../../platform/common/time/date-utils.js';
 import type { SlotCheck } from './slot.rules.js';
 
 // The calendar question asked before the slot stage (BC-085, Roee 2026-12-20): "are you free Tuesday?" is answered
@@ -60,24 +61,9 @@ export function freeWindows(starts: readonly Date[], minutes: number): FreeWindo
   return out;
 }
 
-/** "14" said after "Tuesday?": the day said before with this hour, as words the date resolver reads back ("23.12 ב-14:00"). */
+/** An hour said after a day: the day said before with this hour, as a `slotText`. */
 export function onDay(start: Date): string {
   const hh = String(start.getHours()).padStart(2, '0');
   const mm = String(start.getMinutes()).padStart(2, '0');
-  return `${start.getDate()}.${start.getMonth() + 1} ב-${hh}:${mm}`;
-}
-
-const BARE_HOUR = /^\s*(?:ב\s*-?\s*|בשעה\s+|ל\s*-?\s*)?(\d{1,2})(?::(\d{2}))?\s*[?.!]?\s*$/u;
-
-/**
- * "ב-14", "בשעה 2", "16:30" said alone right after a day: an hour of that day. The date resolver does not read a bare
- * number, since alone it could be a day of the month; an hour up to 8 is the afternoon ("ב-2" is 14:00).
- */
-export function bareHour(text: string): { hours: number; minutes: number } | null {
-  const m = BARE_HOUR.exec(text);
-  if (!m) return null;
-  const h = Number(m[1]);
-  const minutes = Number(m[2] ?? 0);
-  if (h > 23 || minutes > 59) return null;
-  return { hours: h <= 8 ? h + 12 : h, minutes };
+  return `${toYmd(start)} ${hh}:${mm}`;
 }

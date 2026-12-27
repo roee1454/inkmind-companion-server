@@ -144,6 +144,8 @@ export function serverEnv({ db, port, graphUrl, modelUrl, mailDir }) {
     HEALTH_DECLARATION_WEBHOOK_SECRET: SECRETS.healthSecret,
     ANTHROPIC_API_KEY: 'flow-model-key',
     ANTHROPIC_BASE_URL: modelUrl,
+    GEMINI_API_KEY: 'flow-model-key',
+    GEMINI_BASE_URL: modelUrl,
     // Mail the server sends (invites) is written here as JSON files instead of going out.
     MAIL_OUTBOX_DIR: mailDir,
   });

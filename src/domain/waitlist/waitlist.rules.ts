@@ -28,6 +28,8 @@ export function windowAround(start: Date, hours?: { from: number; to: number }):
   };
 }
 
+const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+
 export interface WaitlistCandidate {
   id: string;
   customerId: string;
@@ -49,7 +51,7 @@ export interface FreedSlot {
 
 /**
  * Where this entry would be offered inside the freed slot, or null when it does not fit: an entry with an
- * appointment takes only its wanted slot, with the same artist; one without takes a start in its window.
+ * appointment takes only its wanted slot, with the same artist; one without takes a start in its window, on the day it asked for.
  * A slot is offered to an entry once at most (W7). Times are read in the studio timezone.
  */
 export function offerStart(e: WaitlistCandidate, slot: FreedSlot, now: Date): Date | null {
@@ -67,7 +69,7 @@ export function offerStart(e: WaitlistCandidate, slot: FreedSlot, now: Date): Da
     return e.wantedStart >= slot.start && wantedEnd <= slotEnd ? e.wantedStart : null;
   }
   const w = waitlistWindowSchema.safeParse(e.window);
-  if (!w.success) return null;
+  if (!w.success || (e.wantedStart && !sameDay(e.wantedStart, slot.start))) return null;
   const m = slot.start.getHours() * 60 + slot.start.getMinutes();
   return w.data.days.includes(slot.start.getDay()) && m >= minutesOf(w.data.from) && m <= minutesOf(w.data.to) ? slot.start : null;
 }
@@ -91,6 +93,7 @@ function competes(a: LineEntry, b: LineEntry): boolean {
   const x = wants(a);
   const y = wants(b);
   if (!x || !y) return true;
+  if (a.wantedStart && b.wantedStart && !sameDay(a.wantedStart, b.wantedStart)) return false;
   const spread = WINDOW_SPREAD_HOURS * 60;
   const ofDay = (d: Date) => d.getHours() * 60 + d.getMinutes();
   if ('at' in x && 'at' in y) return Math.abs(x.at.getTime() - y.at.getTime()) < spread * 60_000;

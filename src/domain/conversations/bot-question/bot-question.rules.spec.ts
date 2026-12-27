@@ -42,6 +42,8 @@ describe('quickAnswer', () => {
   it('reads a bare yes or no to a yes-or-no question', () => {
     expect(quickAnswer(cancel, 'כן')).toEqual({ kind: 'yes' });
     expect(quickAnswer(cancel, 'סבבה!')).toEqual({ kind: 'yes' });
+    for (const yes of ['כן נכון', 'כן, מתאים', 'כן תודה', 'נכון, בבקשה']) expect(quickAnswer(cancel, yes), yes).toEqual({ kind: 'yes' });
+    for (const other of ['מתאים', 'תודה', 'כן נכון אבל רק אחרי החג', 'כן וגם לשירן']) expect(quickAnswer(cancel, other), other).toBeNull();
     expect(quickAnswer(cancel, 'לא תודה')).toEqual({ kind: 'no' });
     expect(quickAnswer(cancel, 'כן אבל רק אם אפשר לקבוע מחדש')).toBeNull();
     expect(quickAnswer(cancel, '2')).toBeNull();

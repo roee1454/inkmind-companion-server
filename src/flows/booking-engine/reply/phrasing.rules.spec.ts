@@ -25,10 +25,24 @@ describe('the phraser input', () => {
     expect(input).toContain('אתה: בטח, באיזו שעה?');
     expect(input).toContain('<facts>\nהמועד תפוס\n</facts>');
     expect(input).toContain('<appended>\nיום רביעי 23.12 ב־12:00\n</appended>');
-    expect(input).toContain('פנייה: לא ידוע');
+    expect(input).toContain('לא ידוע אם אישה או גבר');
+  });
+
+  it('gives the choices the sentence must hold, a link as it is', () => {
+    const include = { lines: ['מאיה: https://x.co/a?b=1&c=2'], days: [], must: [] };
+    expect(buildPhraserInput([{ kind: 'say', what: 'list_artists', facts: [] }, { kind: 'include', text: 'x', include }], { customerName: null, gender: null, firstReply: false, history: [] })).toContain(
+      '<include>\nמאיה: https://x.co/a?b=1&c=2\n</include>',
+    );
+  });
+
+  it('shows the examples it was given before the conversation, and no block without any (BC-184)', () => {
+    const base = { customerName: null, gender: null, firstReply: false, history: [{ from: 'customer' as const, text: 'היי' }] };
+    const input = buildPhraserInput([{ kind: 'say', what: 'greeting', facts: [] }], { ...base, examples: ['<chat>\nאתה: היי\n</chat>'] });
+    expect(input.startsWith('<examples>\n<chat>\nאתה: היי\n</chat>\n</examples>\n\n<conversation>')).toBe(true);
+    expect(buildPhraserInput([{ kind: 'say', what: 'thanks', facts: [] }], { ...base, examples: [] })).not.toContain('<examples>');
   });
 
   it('addresses the customer by the gender they wrote in, never by the name', () => {
-    expect(buildPhraserInput([{ kind: 'say', what: 'greeting', facts: [] }], { customerName: 'נועה', gender: 'female', firstReply: true, history: [] })).toContain('פנייה: אישה');
+    expect(buildPhraserInput([{ kind: 'say', what: 'greeting', facts: [] }], { customerName: 'נועה', gender: 'female', firstReply: true, history: [] })).toContain('שם: נועה\nאישה\nזו התשובה הראשונה');
   });
 });

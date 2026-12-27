@@ -25,6 +25,7 @@ import { StudioSettingsService } from './studio/studio-settings.service.js';
   ],
   exports: [
     SettingsService,
+    CustomerBotSettingsService,
     StudioSettingsService,
     ProjectPolicyService,
     PolicyService,

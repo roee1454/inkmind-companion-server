@@ -10,3 +10,4 @@ overrides:
   cross-spawn: '>=7.1.1'
   effect@3: '>=3.22.1 <4'
   semver@7: '>=7.8.6'
+  mysql2@3: '>=3.25.0 <4'

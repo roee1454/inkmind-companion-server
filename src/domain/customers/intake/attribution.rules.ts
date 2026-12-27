@@ -92,11 +92,12 @@ export function detectSourceFromText(text: string): CustomerSource {
   if (/האתר|באתר|אתר אינטרנט|website|\bweb\b/i.test(normalized)) {
     return 'website';
   }
-  if (/המלצה|חבר|חברה|המליץ|המליצה|מפה לאוזן/i.test(normalized)) {
+  // BC-103: "חבר" alone is no recommendation ("אבוא עם חברה").
+  if (/המלצה|המליץ|המליצה|המליצו|מפה לאוזן/i.test(normalized)) {
     return 'referral';
   }
   if (
-    /כרטיס ביקור|שלט|עברתי ברחוב|עברתי ליד|נכנסתי סתם|בסטודיו|ווק.?אין|walk.?in/i.test(
+    /כרטיס ביקור|השלט|עברתי ברחוב|עברתי ליד|נכנסתי סתם|ווק.?אין|walk.?in/i.test(
       normalized,
     )
   ) {
@@ -136,5 +137,9 @@ export function extractSourceFromSurveyAnswer(
     ? rawAnswer.join(' ')
     : String(rawAnswer);
   const source = detectSourceFromText(val);
-  return source;
+  if (source !== 'unknown') return source;
+  // The question already asked how they found the studio, so here a friend or the studio itself is the answer.
+  if (/חבר|חברה/.test(val)) return 'referral';
+  if (/שלט|בסטודיו/.test(val)) return 'walk-in';
+  return 'unknown';
 }

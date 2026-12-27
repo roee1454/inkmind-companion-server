@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BotTexts } from '../../../domain/settings/settings.rules.js';
-import { durationWords, estimateText, planReply, type ReplyInput } from './reply.rules.js';
+import { DEPOSIT_MOVES, durationWords, estimateText, planReply, type ReplyInput, studioMessages } from './reply.rules.js';
 
 const texts = {
   slotConfirmation: 'רק מוודא: {kind} עם {artist}, יום {weekday} {date} בשעה {time}. מאשר/ת?',
@@ -52,7 +52,7 @@ describe('planReply', () => {
     expect(free.map((p) => (p.kind === 'say' ? p.what : p.text))).toEqual(['answer_question', 'sign_form_first']);
   });
 
-  it('a taken slot is said by the model and the alternatives are listed by code', () => {
+  it('a taken slot is said by the model, with the alternatives it must hold (BC-170)', () => {
     const parts = planReply({
       ...base,
       decision: { do: 'check_slot', id: 'r1', text: 'x', start: null },
@@ -62,7 +62,28 @@ describe('planReply', () => {
     });
     expect(parts).toEqual([
       { kind: 'say', what: 'slot_taken', facts: ['המועד תפוס'] },
-      { kind: 'fixed', text: 'יש מקום ביום שני 22.12 ב־12:00' },
+      { kind: 'include', text: 'יש מקום ביום שני 22.12 ב־12:00', include: { lines: ['יום שני 22.12: 12:00'], days: [{ weekday: 'שני', date: '22.12', times: ['12:00'], required: ['12:00'] }], must: [] } },
+    ]);
+  });
+
+  it('BC-170: thanks and "one moment" do not list the open choices again', () => {
+    const question = { kind: 'choose_slot' as const, target: null, options: [{ label: 'יום שני 22.12 ב־12:00', value: 'x' }], askedAt: 'x' };
+    expect(planReply({ ...base, decision: { do: 'reply', reply: 'hold_on' }, question })).toEqual([{ kind: 'say', what: 'hold_on', facts: [] }]);
+    expect(planReply({ ...base, decision: { do: 'reply', reply: 'answer' }, faqAnswer: 'כן.', question })).toContainEqual({ kind: 'fixed', text: 'יש מקום ביום שני 22.12 ב־12:00' });
+  });
+
+  it('BC-183: "it is expensive" is explained, then only whether to set an appointment, with no times', () => {
+    const question = { kind: 'want_slot' as const, target: null, options: [], askedAt: 'x' };
+    const said = (extra: Partial<ReplyInput>) => planReply({ ...base, decision: { do: 'reply', reply: 'haggle' }, ...extra }).map((p) => (p.kind === 'say' ? p.what : p.kind));
+    expect(said({ decision: { do: 'reply', reply: 'haggle', thenBook: {} }, question })).toEqual(['haggle', 'ask_to_book']);
+    expect(said({ inviteBooking: true })).toEqual(['haggle', 'ask_to_book']);
+    expect(said({})).toEqual(['haggle']);
+  });
+
+  it('BC-183: "no such artist" is the studio\'s own words with the list in them, once', () => {
+    const question = { kind: 'choose_artist' as const, target: null, options: [{ label: 'רואי: https://x.co/roee', value: 's1' }, { label: 'מאיה', value: 's2' }, { label: 'לא משנה לי', value: 'any' }], askedAt: 'x' };
+    expect(planReply({ ...base, decision: { do: 'reply', reply: 'unknown_artist' }, askedArtist: 'דניאל', question })).toEqual([
+      { kind: 'fixed', text: 'אין לנו דניאל בסטודיו, הנה המקעקעים שכרגע עובדים אצלנו:\nרואי: https://x.co/roee\nמאיה' },
     ]);
   });
 
@@ -96,7 +117,7 @@ describe('planReply', () => {
     const one = { kind: 'choose_artist' as const, target: { entity: 'booking_request' as const, id: 'r1' }, options: [{ label: 'רואי: https://x.co/roee', value: 's1' }], askedAt: 'x' };
     expect(planReply({ ...base, decision: { do: 'ask', kind: 'choose_artist', targetId: 'r1' }, question: one })).toEqual([
       { kind: 'say', what: 'introduce_artist', facts: ['המקעקע: רואי'] },
-      { kind: 'fixed', text: 'העבודות של רואי: https://x.co/roee' },
+      { kind: 'include', text: 'העבודות של רואי: https://x.co/roee', include: { lines: ['רואי: https://x.co/roee'], days: [], must: ['https://x.co/roee'] } },
     ]);
     const moved = planReply({
       ...base,
@@ -108,8 +129,26 @@ describe('planReply', () => {
   });
 });
 
+describe('after "the appointment is set" (BC-177)', () => {
+  const confirmed = (kind: 'session' | 'consultation', over: Partial<BotTexts> = {}) =>
+    planReply({
+      ...base,
+      decision: { do: 'external' },
+      steps: [step(['send_booking_confirmed'])],
+      texts: { ...texts, bookingConfirmed: 'התור נקבע', arrivalInfo: 'הגעה', tattooPreparation: 'הכנה', ...over },
+      appointment: { kind, artistName: 'רואי', start: new Date(2026, 11, 22, 12, 0), formLink: null, deposit: null, paymentInstructions: null, hoursLeft: null },
+    });
+  it('a tattoo gets how to arrive and how to prepare as a message of its own, a consultation only the first', () => {
+    expect(studioMessages(confirmed('session'))).toEqual(['התור נקבע', 'הגעה\n\nהכנה']);
+    expect(studioMessages(confirmed('consultation'))).toEqual(['התור נקבע', 'הגעה']);
+  });
+  it('an emptied text is not sent', () => {
+    expect(studioMessages(confirmed('session', { arrivalInfo: ' ', tattooPreparation: '' }))).toEqual(['התור נקבע']);
+  });
+});
+
 describe('estimateText (B-72)', () => {
-  const e = { priceMin: 800, priceMax: 1200, durationMinutes: 180, sessions: 1 };
+  const e = { priceMin: 800, priceMax: 1200, durationMinutes: 180, sessions: 1, deposit: 0 };
   it('says the range, that it is not final, and the session length, the same way every time', () => {
     expect(estimateText(e, 'רואי')).toBe('רואי העריך: 800-1200 ₪ (טווח, לא מחיר סופי), וסשן של כ־3 שעות.');
   });
@@ -117,6 +156,9 @@ describe('estimateText (B-72)', () => {
     expect(estimateText({ ...e, sessions: 3, durationMinutes: 150 }, null)).toBe(
       'ההערכה: 800-1200 ₪ לכל העבודה (טווח, לא מחיר סופי), בערך 3 סשנים של כ־שעתיים וחצי כל אחד. עכשיו נקבע את הסשן הראשון.',
     );
+  });
+  it('BC-174: says the deposit of the job and that it comes off the price', () => {
+    expect(estimateText({ ...e, deposit: 200 }, 'רואי')).toBe('רואי העריך: 800-1200 ₪ (טווח, לא מחיר סופי), וסשן של כ־3 שעות. המקדמה היא 200 ₪, והיא יורדת מהמחיר הסופי.');
   });
   it('reads lengths as words', () => {
     expect([60, 90, 120, 45, 200].map(durationWords)).toEqual(['שעה', 'שעה וחצי', 'שעתיים', '45 דקות', '3 שעות ו־20 דקות']);
@@ -126,5 +168,24 @@ describe('estimateText (B-72)', () => {
     const question = { kind: 'choose_slot' as const, target: { entity: 'booking_request' as const, id: 'r1' }, options: [{ label: 'שלישי 22.12 ב־12:00', value: '2026-12-22T10:00:00.000Z' }], askedAt: '' };
     const parts = planReply({ ...base, decision: { do: 'external' }, steps: [step(['send_estimate', 'ask_slot'])], question, askedBefore: 'הלקוח ביקש קודם: "שלישי הקרוב"' });
     expect(parts).toContainEqual({ kind: 'say', what: 'offer_day_slots', facts: ['הלקוח ביקש קודם: "שלישי הקרוב"'] });
+  });
+});
+
+describe('planReply: a move of an appointment (BC-106)', () => {
+  const start = new Date(2026, 11, 20, 12, 0);
+  const confirm = (depositSent: boolean, stands: boolean) =>
+    planReply({ ...base, request: { ...request, deposit: depositSent ? null : 200, moves: { start, stands, depositSent } }, decision: { do: 'check_slot', id: 'r1', text: 'x', start: null }, steps: [step(['send_slot_confirmation'])] })[0] as { text: string };
+
+  it('says what stays meanwhile, and a deposit already sent moves instead of being asked for', () => {
+    expect(confirm(true, true).text).toContain('עד שהמועד החדש נסגר, התור שלך ביום ראשון 20.12');
+    expect(confirm(true, true).text).toContain(DEPOSIT_MOVES);
+    expect(confirm(true, true).text).not.toContain('תתבקש מקדמה');
+    expect(confirm(false, false).text).toContain('תתבקש מקדמה של 200 ₪');
+    expect(confirm(false, false).text).not.toContain('נשאר');
+  });
+
+  it('BC-107: a closed request names the appointments that stand', () => {
+    const parts = planReply({ ...base, decision: { do: 'request_event', id: 'r1', event: 'cancelled', data: {} }, standing: ['תור בשביל שירן'] });
+    expect(parts).toContainEqual({ kind: 'say', what: 'request_cancelled', facts: ['נשאר כמו שהוא, לא בוטל: תור בשביל שירן'] });
   });
 });

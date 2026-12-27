@@ -34,7 +34,11 @@ export class DepositService {
     actorId?: string,
   ) {
     const row = await tx.deposit.findUniqueOrThrow({ where: { id } });
-    const facts: DepositMachineFacts = { rejections: row.rejections, ...(event === 'review_timer_due' ? { reviewReminders: await this.reviewReminders(tx, id) } : {}) };
+    const facts: DepositMachineFacts = {
+      rejections: row.rejections,
+      ...(event === 'review_timer_due' ? { reviewReminders: await this.reviewReminders(tx, id) } : {}),
+      ...(event === 'staff_rejected' || event === 'staff_marked_unrelated' ? await this.askedSoFar(tx, row) : {}),
+    };
     return runMachine(tx, {
       def: depositMachine,
       entity: 'deposits',
@@ -58,6 +62,13 @@ export class DepositService {
         return r.count === 1;
       },
     });
+  }
+
+  /** Whether the form still comes first, and whether the customer was ever asked for the money (it was in `required`). */
+  private async askedSoFar(tx: Tx, row: { id: string; appointmentId: string }): Promise<Pick<DepositMachineFacts, 'formPending' | 'detailsSent'>> {
+    const formPending = (await tx.healthForm.count({ where: { appointmentId: row.appointmentId, state: { in: ['sent', 'staff_review'] } } })) > 0;
+    const asked = await tx.stateTransition.count({ where: { entity: 'deposits', entityId: row.id, outcome: 'APPLIED', OR: [{ from: 'required' }, { to: 'required' }] } });
+    return { formPending, detailsSent: asked > 0 };
   }
 
   private async reviewReminders(tx: Tx, id: string): Promise<number> {

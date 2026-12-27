@@ -10,6 +10,8 @@ enum StateEntity {
   deposits
   waitlist
   parked_questions
+  /// BC-102: a customer put on the blacklist or taken off it.
+  customers
 }
 
 enum TransitionOutcome {

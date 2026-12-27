@@ -53,3 +53,13 @@ views/                views.module
   leads/              leads.controller, leads.dto, leads.service
   project-chip/       project-chip.controller
 ```
+
+## Analytics of inquiries (BC-103)
+
+`analytics/` is back as a new view, not the parked one: `analytics.controller`, `analytics.dto`, `analytics.service`, `analytics.rules` (the sums and the period), `inquiry.rules` (what one inquiry reached and where it stopped). It reads `customers`, `booking_requests`, `appointments`, `state_transitions` and `staff`, and asks the WhatsApp gateway for the studio's number to build the tracked links. It writes nothing.
+
+```
+views/                views.module
+  analytics/          analytics.controller, analytics.dto, analytics.service, analytics.rules, inquiry.rules
+  project-chip/       project-chip.controller
+```

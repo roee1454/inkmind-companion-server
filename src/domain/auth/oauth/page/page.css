@@ -1,0 +1,89 @@
+/* The app's sign-in look (lib/theme/palette.dart, app_colors.dart, app_tokens.dart), light and dark. */
+@font-face { font-family: Heebo; src: url(/v1/oauth/fonts/heebo.ttf); font-weight: 100 900; font-display: swap }
+@font-face { font-family: "Secular One"; src: url(/v1/oauth/fonts/secular-one.ttf); font-display: swap }
+:root {
+  --ink: #0a1f4d; --ink-paint: #6fbef4; --logo: #ffffff; --logo-paint: #1273d1;
+  --canvas: #f5f8fc; --surface: #ffffff; --subtle: #ebf0f7; --border: #dce3ee; --border-strong: #94a1b8;
+  --text: #141b29; --text2: #4f5d75; --link: #0d5aa8;
+  --primary: #0a1f4d; --primary-pressed: #12306b; --on-primary: #ffffff;
+  --accent-bg: #d3ecfc; --danger: #c62f3e; --danger-bg: #fbe0e2; --success: #1e7a4b;
+  --google: #ffffff; --google-border: #747775; --google-text: #1f1f1f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #12306b; --ink-paint: #1273d1; --logo: #dce7f7; --logo-paint: #1273d1;
+    --canvas: #0b1220; --surface: #121b2e; --subtle: #1a2640; --border: #25324f; --border-strong: #4a5e8c;
+    --text: #f5f8fc; --text2: #bfc9d9; --link: #6fbef4;
+    --primary: #dce7f7; --primary-pressed: #b9cdee; --on-primary: #0a1f4d;
+    --accent-bg: #0b2b4d; --danger: #f28b93; --danger-bg: #43121a; --success: #6fd3a0;
+    --google: #131314; --google-border: #8e918f; --google-text: #e3e3e3;
+  }
+}
+* { box-sizing: border-box }
+html { background: var(--canvas); -webkit-text-size-adjust: 100% }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; position: relative; overflow-x: hidden; color: var(--text); font: 16px/1.5 Heebo, system-ui, sans-serif }
+#canvas { position: absolute; top: 0; left: 0; width: 100%; pointer-events: none }
+/* The ink takes whatever height the words and the buttons do not need. */
+#ink { flex: 1; min-height: 190px; display: flex; padding: calc(env(safe-area-inset-top) + 24px) 0 12px }
+/* Where the logo may be: the script draws it in the middle, as large as fits. */
+#mark { flex: 1 }
+main { position: relative; width: 100%; max-width: 428px; margin: 0 auto; padding: 64px 24px calc(env(safe-area-inset-bottom) + 24px); text-align: center }
+@media (min-width: 1024px) { main { padding-top: 92px; padding-bottom: 48px } }
+h1, h2, button, .button, .option b { font-family: "Secular One", Heebo, sans-serif; font-weight: 400 }
+/* Between the long drips, which hang near the sides. */
+h1 { margin: 0 16px 8px; font-size: 24px; line-height: 1.33; text-wrap: balance; overflow-wrap: anywhere; outline: none }
+@media (min-width: 1024px) { h1 { font-size: 32px; line-height: 1.25 } }
+p { margin: 0; color: var(--text2) }
+#lead { margin: 0 16px; text-wrap: balance }
+p:empty { display: none }
+.fine { font-size: 14px; line-height: 1.43; margin-top: 16px }
+#error { color: var(--danger); font-size: 14px; margin-top: 12px }
+button, .button { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 48px; margin-top: 12px; padding: 0 24px; font-size: 16px; line-height: 1.25; border-radius: 12px; border: 0; background: var(--primary); color: var(--on-primary); cursor: pointer; text-decoration: none; transition: transform .12s, background-color .12s, opacity .12s }
+button:active, .button:active { transform: scale(.98); background: var(--primary-pressed) }
+button:focus-visible, .button:focus-visible, .option:focus-within:has(:focus-visible) { outline: 3px solid var(--link); outline-offset: 2px }
+button:disabled { opacity: .6; cursor: default }
+button.quiet, button.quiet:active { background: transparent; color: var(--primary) }
+button.google, button.google:active { background: var(--google); color: var(--google-text); border: 1px solid var(--google-border) }
+#body > :first-child { margin-top: 24px }
+.who { display: flex; align-items: center; gap: 12px; padding: 10px 12px; text-align: start; background: var(--surface); border: 1px solid var(--border); border-radius: 12px }
+.who .avatar { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-bg); color: var(--primary); font: 16px "Secular One", Heebo, sans-serif }
+.who div { flex: 1; min-width: 0; line-height: 1.35 }
+.who strong { display: block; font-weight: 600 }
+.who small { display: block; color: var(--text2); font-size: 13px; overflow: hidden; text-overflow: ellipsis }
+.who button { width: auto; min-height: 40px; margin: 0; padding: 0 8px; font-size: 14px; color: var(--link) }
+fieldset { margin: 12px 0 0; padding: 0; border: 0; min-width: 0; text-align: start }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.option { background: var(--surface); border-radius: 16px; box-shadow: inset 0 0 0 1px var(--border); transition: box-shadow .15s }
+.option + .option { margin-top: 12px }
+.option:has(:checked) { box-shadow: inset 0 0 0 2px var(--primary) }
+.option label { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer }
+.option input { appearance: none; flex: none; width: 24px; height: 24px; margin: 0; border-radius: 50%; border: 2px solid var(--border-strong); outline: none; display: grid; place-items: center }
+.option input::before { content: ""; width: 12px; height: 12px; background: var(--primary); border-radius: 46% 54% 58% 42% / 52% 44% 56% 48%; transform: scale(0); transition: transform .25s cubic-bezier(.3, 1.6, .5, 1) }
+.option input:checked { border-color: var(--primary) }
+.option input:checked::before { transform: scale(1) }
+.option b { display: block; font-size: 18px; line-height: 1.33 }
+.option small { display: block; font-size: 14px; line-height: 1.43; color: var(--text2) }
+/* What the choice means opens under it once it is chosen. */
+.more { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .25s ease-out }
+.more ul { overflow: hidden; visibility: hidden; margin: 0; padding: 0 16px; list-style: none }
+.option:has(:checked) .more { grid-template-rows: 1fr }
+.option:has(:checked) ul { visibility: visible; padding-bottom: 14px }
+.more li { display: flex; gap: 8px; padding-top: 8px; font-size: 15px; line-height: 1.4 }
+.more svg { flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--success) }
+.more .no svg { color: var(--danger) }
+#status { width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 50%; display: grid; place-items: center; background: var(--danger-bg); color: var(--danger) }
+#status svg { width: 30px; height: 30px }
+#status:empty { display: none }
+.squiggle { width: 72px; color: var(--primary) }
+.squiggle path { stroke-dasharray: 30 70; animation: run 1.1s linear infinite }
+@keyframes run { to { stroke-dashoffset: -100 } }
+main > * { animation: in .3s ease-out }
+@keyframes in { from { opacity: 0; transform: translateY(6px) } }
+/* Connected: the ink ran down over the whole page. */
+.poured #ink { min-height: 40vh }
+.poured main, .poured p { color: #ffffff }
+/* The words come once the ink behind them has. */
+.poured main > * { animation: in .3s .4s ease-out backwards }
+.poured .button { background: #ffffff; color: #0a1f4d }
+.poured #status { background: transparent; color: var(--logo); box-shadow: inset 0 0 0 2px var(--logo) }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important } }

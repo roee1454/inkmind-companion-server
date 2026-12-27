@@ -1,13 +1,33 @@
 import { notificationSelectorSchema } from './notifications.dto.js';
-import { conversationLink, whatsAppPushTitle } from './notifications.rules.js';
+import {
+  conversationIdOf,
+  conversationLink,
+  MAX_PUSH_BODY,
+  whatsAppPushBody,
+} from './notifications.rules.js';
 
 describe('notification links and titles', () => {
   it('links to the conversation route of the app', () => {
     expect(conversationLink('abc')).toBe('/conversations/abc');
   });
 
-  it('titles a WhatsApp push with the sender, as before', () => {
-    expect(whatsAppPushTitle('נועה')).toBe('הודעה חדשה: נועה');
+  it('reads the conversation back from its link, and from no other route', () => {
+    expect(conversationIdOf(conversationLink('abc'))).toBe('abc');
+    for (const link of ['/conversations', '/calendar', '/conversations/abc/files'])
+      expect(conversationIdOf(link)).toBeNull();
+  });
+
+  it('puts the sender before the message in a WhatsApp push', () => {
+    expect(whatsAppPushBody('נועה', 'היי\nמה נשמע')).toBe(
+      '\u200Fנועה: היי מה נשמע',
+    );
+  });
+
+  it('cuts a long message without splitting an emoji', () => {
+    const body = whatsAppPushBody('a', '🖤'.repeat(MAX_PUSH_BODY));
+    expect(body.length).toBeLessThanOrEqual(MAX_PUSH_BODY);
+    expect(body.endsWith('🖤…')).toBe(true);
+    expect(Buffer.byteLength(body)).toBeLessThan(3100);
   });
 });
 

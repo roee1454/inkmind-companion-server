@@ -6,6 +6,11 @@ import { FaqModule } from '../../domain/faq/faq.module.js';
 import { ProjectsModule } from '../../domain/projects/projects.module.js';
 import { SettingsModule } from '../../domain/settings/settings.module.js';
 import { WhatsAppModule } from '../../domain/whatsapp/whatsapp.module.js';
+import { BookingRequestsModule } from '../../domain/booking-requests/booking-requests.module.js';
+import { NotificationsModule } from '../../domain/notifications/notifications.module.js';
+import { AppointmentArtistController, ProjectArtistController } from './artist-move/artist-move.controller.js';
+import { ArtistMoveService } from './artist-move/artist-move.service.js';
+import { ArtistMoveTools } from './artist-move/artist-move.tools.js';
 import { MediaCategoryService } from './conversation/media-category.service.js';
 import {
   ConversationActionsController,
@@ -19,14 +24,19 @@ import { VoiceNotesController } from './voice-notes/voice-notes.controller.js';
 import { StaffVoiceNotes } from './voice-notes/voice-notes.service.js';
 import { ParkedQuestionsController } from './parked-questions/parked-questions.controller.js';
 import { ParkedQuestionActions } from './parked-questions/parked-questions.service.js';
-import { ParkedQuestionSimulationTools } from './parked-questions/parked-questions.tools.js';
+import { ParkedQuestionTools } from './parked-questions/parked-questions.tools.js';
+import { ParkedQuestionSimulationTools } from './parked-questions/simulation.tools.js';
+import { ConversationActionTools } from './conversation/actions.tools.js';
+import { TemplateTools } from './templates/templates.tools.js';
 
 @Module({
   imports: [
     AppointmentsModule,
+    BookingRequestsModule,
     ConversationsModule,
     CustomersModule,
     FaqModule,
+    NotificationsModule,
     ProjectsModule,
     SettingsModule,
     WhatsAppModule,
@@ -37,6 +47,8 @@ import { ParkedQuestionSimulationTools } from './parked-questions/parked-questio
     BotDraftController,
     VoiceNotesController,
     ParkedQuestionsController,
+    AppointmentArtistController,
+    ProjectArtistController,
   ],
   providers: [
     ConversationActionsService,
@@ -45,7 +57,12 @@ import { ParkedQuestionSimulationTools } from './parked-questions/parked-questio
     TemplateActionsService,
     StaffVoiceNotes,
     ParkedQuestionActions,
+    ParkedQuestionTools,
     ParkedQuestionSimulationTools,
+    ConversationActionTools,
+    TemplateTools,
+    ArtistMoveService,
+    ArtistMoveTools,
   ],
 })
 export class StaffActionsModule {}

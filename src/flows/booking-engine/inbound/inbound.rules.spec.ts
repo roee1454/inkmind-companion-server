@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deliveryFor, EDIT_UNSEEN, isAcknowledgement, lineText, pendingCustomerText, QUOTED_MARK, quotedLine, readableBody, UNREADABLE_MESSAGE, unreadableReply, windowClosesFirst, windowHandoff, holdAckDue } from './inbound.rules.js';
+import { deliveryFor, EDIT_UNSEEN, isAcknowledgement, lineText, pendingCustomerText, QUOTED_MARK, quotedLine, readableBody, UNREADABLE_MESSAGE, unreadableReply, windowClosesFirst, windowHandoff, holdAckDue, saidAtOf } from './inbound.rules.js';
 
 const m = (id: string, direction: 'inbound' | 'outbound', body: string | null, type = 'text') => ({ id, direction, type, body });
 
@@ -133,5 +133,20 @@ describe('holdAckDue (BC-088)', () => {
     expect(holdAckDue({ ...due, inBotHours: false })).toBe(false);
     expect(holdAckDue({ ...due, level: 'off' })).toBe(false);
     expect(holdAckDue({ ...due, control: 'paused' })).toBe(false);
+  });
+});
+
+describe('saidAtOf (B-18)', () => {
+  const at = (id: string, body: string, day: number) => ({ id, body, timestamp: new Date(2026, 11, day, 20, 0) });
+
+  it('reads day words as of the last waiting message that names a day', () => {
+    const waiting = [at('1', 'היי', 25), at('2', 'אפשר מחר?', 26), at('3', 'תודה', 27)];
+    expect(saidAtOf(waiting, ['1', '2', '3'])).toEqual(waiting[1]!.timestamp);
+  });
+
+  it('falls back to the first waiting message, and to nothing when none waits', () => {
+    const waiting = [at('1', 'היי', 25), at('2', 'ורד קטן', 26)];
+    expect(saidAtOf(waiting, ['1', '2'])).toEqual(waiting[0]!.timestamp);
+    expect(saidAtOf(waiting, [])).toBeNull();
   });
 });

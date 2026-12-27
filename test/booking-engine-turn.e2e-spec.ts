@@ -1,9 +1,10 @@
+import { dayMonth } from '../src/flows/booking-engine/reply/text.rules.js';
 import { SettingsService } from '../src/domain/settings/settings.service.js';
 import { NOT_UNDERSTOOD } from '../src/flows/booking-engine/interpret/interpretation.rules.js';
 import { GUARD_FALLBACK } from '../src/flows/booking-engine/reply/guard.rules.js';
 import { ResponderService } from '../src/flows/booking-engine/reply/responder.service.js';
 import { TurnService } from '../src/flows/booking-engine/turn/turn.service.js';
-import { inDays, openAllWeek } from './helpers/dates.js';
+import { inDays, openAllWeek, modelSlot, ymd } from './helpers/dates.js';
 import { makeAppointment, makeConversation, makeCustomer } from './helpers/factories.js';
 import { bootstrapOwner, createTestApp, resetDatabase, type SessionBody, type TestApp } from './helpers/test-app.js';
 
@@ -38,6 +39,19 @@ describe('Booking engine turns (e2e)', () => {
     return { words: `${d.getDate()}.${d.getMonth() + 1} בשעה 10:00`, start: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 10, 0) };
   };
 
+  it('BC-103: keeps the style the customer names on the request, for the analytics', async () => {
+    const { conversation: conv } = await conversation();
+    read({ intent: 'book', kind: 'session', description: 'ורד', style: 'fine_line' });
+    await say(conv.id, 'רוצה לעשות ורד בקו דק');
+    let request = await t.prisma.bookingRequest.findFirstOrThrow({ where: { conversationId: conv.id } });
+    expect(request.details).toMatchObject({ description: 'ורד', style: 'fine_line' });
+    // A later message that names no style does not erase it.
+    read({ intent: 'give_details', placement: 'קרסול' });
+    await say(conv.id, 'על הקרסול');
+    request = await t.prisma.bookingRequest.findUniqueOrThrow({ where: { id: request.id } });
+    expect(request.details).toMatchObject({ placement: 'קרסול', style: 'fine_line' });
+  });
+
   it('books a consultation: kind, slot, a bare yes, then staff approval with a soft hold', async () => {
     const { conversation: conv } = await conversation();
     read({ intent: 'book', kind: 'consultation' });
@@ -51,7 +65,7 @@ describe('Booking engine turns (e2e)', () => {
     expect(request).toMatchObject({ state: 'choosing_slot', staffId: owner.staff.id });
 
     const slot = tenDaysAt10();
-    read({ intent: 'propose_slot', slotText: slot.words });
+    read({ intent: 'propose_slot', slotText: modelSlot(slot.words) });
     const second = await say(conv.id, slot.words);
     expect(second.slot?.check).toBe('ok');
     expect(second.question).toMatchObject({ kind: 'confirm_slot' });
@@ -79,7 +93,7 @@ describe('Booking engine turns (e2e)', () => {
     read({ intent: 'book', kind: 'consultation' });
     await say(conv.id, 'ייעוץ בבקשה');
     await say(conv.id, 'כן');
-    read({ intent: 'propose_slot', slotText: slot.words });
+    read({ intent: 'propose_slot', slotText: modelSlot(slot.words) });
     const taken = await say(conv.id, slot.words);
     expect(taken.slot?.check).toBe('taken');
     expect(taken.question?.kind).toBe('choose_slot');
@@ -93,12 +107,14 @@ describe('Booking engine turns (e2e)', () => {
     expect(request.proposedStart?.toISOString()).toBe(second);
   });
 
-  it('asks again once when unsure, then hands the conversation to staff (X9)', async () => {
+  it('asks again twice when unsure, then hands the conversation to staff (X9)', async () => {
     const { conversation: conv } = await conversation();
     read({ intent: 'other', confidence: 'low' });
     expect((await say(conv.id, 'אממ')).decision).toEqual({ do: 'reply', reply: 'ask_again' });
     read({ intent: 'other', confidence: 'low' });
-    expect((await say(conv.id, 'נו')).decision).toEqual({ do: 'handoff', reason: 'unclear' });
+    expect((await say(conv.id, 'נו')).decision).toEqual({ do: 'reply', reply: 'ask_again' });
+    read({ intent: 'other', confidence: 'low' });
+    expect((await say(conv.id, 'טוב נו')).decision).toEqual({ do: 'handoff', reason: 'unclear' });
     expect((await t.prisma.conversation.findUniqueOrThrow({ where: { id: conv.id } })).control).toBe('staff');
     expect(await t.prisma.notification.findFirstOrThrow()).toMatchObject({ title: 'שיחה צריכה צוות', link: `/conversations/${conv.id}` });
   });
@@ -122,12 +138,12 @@ describe('Booking engine turns (e2e)', () => {
       await say(conv.id, 'ייעוץ');
       t.models.phrasings.push('מעולה! רואי עובד בכל יום 09:00-20:00. מתי נוח לך?');
       const first = await reply(await say(conv.id, 'כן'));
-      expect(first).toEqual({ text: 'מעולה! רואי עובד בכל יום 09:00-20:00. מתי נוח לך?', needsStaff: false, phrased: true });
+      expect(first).toEqual({ text: 'מעולה! רואי עובד בכל יום 09:00-20:00. מתי נוח לך?', messages: ['מעולה! רואי עובד בכל יום 09:00-20:00. מתי נוח לך?'], needsStaff: false, phrased: true });
 
       const slot = tenDaysAt10();
-      read({ intent: 'propose_slot', slotText: slot.words });
+      read({ intent: 'propose_slot', slotText: modelSlot(slot.words) });
       const second = await reply(await say(conv.id, slot.words));
-      expect(second.text).toContain(`${slot.start.getDate()}.${slot.start.getMonth() + 1} בשעה 10:00`);
+      expect(second.text).toContain(`${dayMonth(slot.start)} בשעה 10:00`);
       expect(second.text).not.toContain('{');
     });
 
@@ -136,7 +152,7 @@ describe('Booking engine turns (e2e)', () => {
       read({ intent: 'book', kind: 'consultation' });
       // Blocked twice: the second try is told what it may not say, then the fallback goes out (BC-054).
       t.models.phrasings.push('יש לנו מקום ב־12.1, מתאים?', 'אז 12.1 מתאים?');
-      expect(await reply(await say(conv.id, 'ייעוץ'))).toEqual({ text: GUARD_FALLBACK, needsStaff: true });
+      expect(await reply(await say(conv.id, 'ייעוץ'))).toEqual({ text: GUARD_FALLBACK, messages: [GUARD_FALLBACK], needsStaff: true });
     });
 
     it('a blocked text gets one more try, and the second, clean one goes out', async () => {
@@ -150,7 +166,9 @@ describe('Booking engine turns (e2e)', () => {
       const { conversation: conv } = await conversation();
       read({ intent: 'book', kind: 'session' });
       await say(conv.id, 'אשמח לעשות קעקוע');
-      read({ intent: 'confirm', slotText: 'שלישי הקרוב', question: 'האם רואי פנוי בשלישי הקרוב' });
+      const tuesday = inDays(1);
+      while (tuesday.getDay() !== 2) tuesday.setDate(tuesday.getDate() + 1);
+      read({ intent: 'confirm', slotText: ymd(tuesday), question: 'האם רואי פנוי בשלישי הקרוב' });
       t.models.phrasings.push(JSON.stringify({ message: 'מעולה. את שלישי אבדוק כשנגיע לקביעה. מה הרעיון?', parked: [{ question: 'האם רואי פנוי בשלישי', topic: 'other' }] }));
       const turn = await say(conv.id, 'נראה טוב\nזמינים בשלישי הקרוב?');
       const out = await reply(turn);
@@ -160,14 +178,14 @@ describe('Booking engine turns (e2e)', () => {
       expect(turn.probe).toMatchObject({ kind: 'day_open' });
       expect(t.models.phraserPrompts.at(-1)).toContain('לשאול באיזו שעה נוח לו');
       const request = await t.prisma.bookingRequest.findFirstOrThrow({ where: { conversationId: conv.id } });
-      expect(request).toMatchObject({ state: 'collecting_details', details: { slotText: 'שלישי הקרוב', slotSaidAt: expect.any(String) } });
+      expect(request).toMatchObject({ state: 'collecting_details', details: { slotText: ymd(tuesday) } });
     });
 
     it('answers from the FAQ as written (X6)', async () => {
       const { conversation: conv } = await conversation();
       await t.prisma.faq.create({ data: { question: 'אפשר לשלם באשראי?', answer: 'כן, אפשר לשלם באשראי בסטודיו.' } });
       read({ intent: 'faq', question: 'תשלום באשראי', faq: 1 });
-      expect(await reply(await say(conv.id, 'אפשר באשראי?'))).toEqual({ text: 'כן, אפשר לשלם באשראי בסטודיו.', needsStaff: false });
+      expect(await reply(await say(conv.id, 'אפשר באשראי?'))).toEqual({ text: 'כן, אפשר לשלם באשראי בסטודיו.', messages: ['כן, אפשר לשלם באשראי בסטודיו.'], needsStaff: false });
     });
   });
 });

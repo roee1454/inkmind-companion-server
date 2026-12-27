@@ -25,6 +25,7 @@ export default defineConfig({
       PUBLIC_API_URL: 'https://api.test.example',
       DEV_TOOLS_ENABLED: 'true',
       ANTHROPIC_API_KEY: '',
+      GEMINI_API_KEY: '',
       GROQ_API_KEY: '',
     },
     // e2e tests share one Postgres, so files run one after another.

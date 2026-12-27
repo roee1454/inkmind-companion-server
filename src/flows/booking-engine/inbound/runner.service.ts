@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { SimulationRuns } from '../../../domain/costs/simulation-runs/simulation-runs.service.js';
 import { BotTurnLogService } from '../../../domain/conversations/turn-log/turn-log.service.js';
 import { MessagesService } from '../../../domain/conversations/messages/messages.service.js';
+import { CustomerBlacklist } from '../../../domain/customers/blacklist/blacklist.service.js';
 import { conversationLink } from '../../../domain/notifications/notifications.rules.js';
 import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
 import { botSchedule, nextBotTime } from '../../../domain/settings/bot/bot-hours.rules.js';
@@ -11,15 +13,17 @@ import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { BookingEngineService } from '../booking-engine.service.js';
 import { GUARD_FALLBACK } from '../reply/guard.rules.js';
 import { ResponderService } from '../reply/responder.service.js';
+import { RichSender } from '../reply/rich/rich-sender.service.js';
 import { TurnSupersededError } from '../booking-engine.rules.js';
-import { TurnService } from '../turn/turn.service.js';
+import { type TurnResult, TurnService } from '../turn/turn.service.js';
 import { toldLanguage } from '../turn/words.rules.js';
 import { ConversationControlService } from '../../../domain/conversations/control/control.service.js';
 import type { BotLanguage } from '../../../generated/prisma/enums.js';
-import { deliveryFor, isAcknowledgement, lineText, MAX_TURN_RESTARTS, pendingCustomerText, quotedLine, readableBody, unreadableReply, windowClosesFirst } from './inbound.rules.js';
+import { deliveryFor, isAcknowledgement, lineText, MAX_TURN_RESTARTS, pendingCustomerText, saidAtOf, staffStretch, quotedLine, readableBody, unreadableReply, windowClosesFirst } from './inbound.rules.js';
 import { EngineEscalations } from './escalation.service.js';
 import { readBotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { EngineTranscriber } from './transcriber.service.js';
+import { CustomerIntakeService } from '../../../domain/customers/intake/intake.service.js';
 import { caughtSummary } from '../interpret/catch-up.rules.js';
 import { bookingRequestMachine } from '../../../domain/booking-requests/machine/machine.rules.js';
 import { HANDOFF_DETAILS, HANDOFF_REASON } from '../turn/handoff.rules.js';
@@ -37,7 +41,7 @@ const HISTORY_MESSAGES = 12;
 /** BC-087: how a staff answer to a parked question reads to the bot: an aside, not staff taking the conversation. */
 const ANSWER_MARK = '(תשובת הצוות לשאלה שהבוט העביר אליהם)';
 
-export type RunOutcome = { ran: false; reason: 'not_bot' | 'nothing_to_read' | 'window_closed' | 'flood' } | { ran: false; reason: 'outside_hours'; at: Date } | { ran: true; delivery: 'send' | 'draft' };
+export type RunOutcome = { ran: false; reason: 'not_bot' | 'nothing_to_read' | 'window_closed' | 'flood' | 'simulation_over' } | { ran: false; reason: 'outside_hours'; at: Date } | { ran: true; delivery: 'send' | 'draft' };
 
 /**
  * A customer turn end to end: who answers, the bot's hours, the
@@ -60,10 +64,14 @@ export class EngineTurnRunner {
     private readonly transcriber: EngineTranscriber,
     private readonly control: ConversationControlService,
     private readonly escalations: EngineEscalations,
+    private readonly simulationRuns: SimulationRuns,
+    private readonly blacklist: CustomerBlacklist,
+    private readonly intake: CustomerIntakeService,
+    private readonly rich: RichSender,
   ) {}
 
-  /** `pickUp`: given back by staff; with nothing unanswered the open question is asked again (B-30). */
-  async run(conversationId: string, now = new Date(), opts: { pickUp?: boolean; onStart?: () => Promise<void>; restarts?: number } = {}): Promise<RunOutcome> {
+  /** `pickUp`: given back by staff; with nothing unanswered the bot goes on from what they settled (BC-180), or asks its open question again (B-30). */
+  async run(conversationId: string, now = new Date(), opts: { pickUp?: boolean; onStart?: () => Promise<void>; restarts?: number; unanswered?: string[] } = {}): Promise<RunOutcome> {
     const restarts = opts.restarts ?? 0;
     const [conversation, settings] = await Promise.all([
       this.prisma.conversation.findUniqueOrThrow({
@@ -93,15 +101,18 @@ export class EngineTurnRunner {
       where: { conversationId },
       orderBy: [{ createdAt: 'desc' }, { timestamp: 'desc' }],
       take: RECENT_MESSAGES,
-      select: { id: true, direction: true, type: true, body: true, transcript: true, senderType: true, whatsappMessageId: true, timestamp: true, createdAt: true, platformKind: true, forwarded: true, replyToWamid: true, answered: { select: { id: true } } },
+      select: { id: true, direction: true, type: true, body: true, transcript: true, senderType: true, whatsappMessageId: true, timestamp: true, createdAt: true, platformKind: true, forwarded: true, replyToWamid: true, answered: { select: { id: true } }, senderStaff: { select: { name: true } } },
     });
     // Staff notes are not part of the conversation the bot reads.
     // A voice note reads as its transcript (BC-070).
     const recent = rows.filter((m) => !isStaffNote(m.whatsappMessageId)).map((m) => ({ ...m, body: readableBody(m) })).reverse();
     // The latest message a turn read, by its place in the conversation (B-15).
-    const read = await this.prisma.botTurn.findMany({ where: { conversationId, messageId: { in: recent.map((m) => m.id) } }, select: { messageId: true } });
+    const read = await this.prisma.botTurn.findMany({ where: { conversationId, messageId: { in: recent.map((m) => m.id) }, id: { notIn: opts.unanswered ?? [] } }, select: { messageId: true } });
     const readIds = new Set(read.map((r) => r.messageId));
-    const pending = pendingCustomerText(recent, recent.findLast((m) => readIds.has(m.id))?.id ?? null);
+    const lastReadId = recent.findLast((m) => readIds.has(m.id))?.id ?? null;
+    const unanswered = pendingCustomerText(recent, lastReadId);
+    const settled = unanswered || !opts.pickUp ? null : staffStretch(recent, lastReadId);
+    const pending = unanswered ?? settled;
     if (!pending) return opts.pickUp ? this.pickUp(conversationId, conversation, delivery, conversation.language) : { ran: false, reason: 'nothing_to_read' };
     // B-58: the conversation's language follows the customer's messages (staff can set it too).
     const told = pending.text ? toldLanguage([pending.text]) : null;
@@ -113,10 +124,12 @@ export class EngineTurnRunner {
       return { ran: true, delivery: 'send' };
     }
     // BC-077: only what WhatsApp does not let the bot read (an edit, a poll): it asks for words.
-    if (!pending.text && !pending.mediaIds.length && !pending.unheard) {
+    if (!settled && !pending.text && !pending.mediaIds.length && !pending.unheard) {
       await this.send(conversationId, conversation.customer.phone, unreadableReply(pending.unreadable));
       return { ran: true, delivery: 'send' };
     }
+    // BC-185: the welcome is said once in a conversation. A full window may hide an older reply, so it is no opening.
+    const opening = rows.length < RECENT_MESSAGES && !recent.some((m) => m.direction === 'outbound');
     const lastBot = [...recent].reverse().find((m) => m.direction === 'outbound' && m.senderType === 'ai_bot')?.body ?? null;
     const lines = recent
       .map((m) => ({ ...m, text: lineText(m) }))
@@ -125,13 +138,13 @@ export class EngineTurnRunner {
         const from = m.direction === 'inbound' ? ('customer' as const) : m.senderType === 'ai_bot' ? ('bot' as const) : ('staff' as const);
         // BC-087: staff answered a question the bot passed on; the bot stays in charge and reads it as such.
         const aside = from === 'staff' && Boolean(m.answered);
-        return { id: m.id, from, text: aside ? `${ANSWER_MARK} ${m.text}` : m.text, ...(aside ? { aside } : {}) };
+        return { id: m.id, from, at: m.timestamp, text: aside ? `${ANSWER_MARK} ${m.text}` : m.text, ...(aside ? { aside } : {}), ...(m.senderStaff ? { staffName: m.senderStaff.name } : {}) };
       });
     // The interpreter reads the conversation before the new message; the phraser reads it with the message.
     const earlier = lines.filter((l) => !pending.ids.includes(l.id)).slice(-HISTORY_MESSAGES);
     // BC-078: a reply that quotes an older message is read against it, not against the bot's last line.
     const quoted = quotedLine(recent, pending.ids, earlier);
-    const line = ({ from, text, ...l }: { from: 'customer' | 'bot' | 'staff'; text: string; aside?: boolean }) => ({ from, text, ...(l.aside ? { aside: true } : {}) });
+    const line = ({ from, text, ...l }: { from: 'customer' | 'bot' | 'staff'; text: string; at?: Date; aside?: boolean; staffName?: string }) => ({ from, text, ...(l.at ? { at: l.at } : {}), ...(l.aside ? { aside: true } : {}), ...(l.staffName ? { staffName: l.staffName } : {}) });
     const before = [...earlier, ...(quoted ? [quoted] : [])].map(line);
     const history = lines.slice(-HISTORY_MESSAGES).map(line);
     // BC-084: staff wrote since the last message a bot turn read: that stretch of the conversation is read for what it settled.
@@ -140,28 +153,49 @@ export class EngineTurnRunner {
     const sinceStaff = since.some((l) => l.from === 'staff' && !l.aside) ? { sinceStaff: since } : {};
 
     // B-18: "מחר" written at night is the day after the night, though the bot answers in the morning (Meta's time of sending).
-    const saidAt = recent.find((m) => m.id === pending.ids[0])?.timestamp ?? now;
+    const saidAt = saidAtOf(recent, pending.ids) ?? now;
     // A message that arrives while the turn runs restarts it (at most MAX_TURN_RESTARTS times per burst), so the bot never answers
     // from stale context: before anything is saved the turn just starts over; once saved, only the reply is thrown away.
     const readUntil = recent.find((m) => m.id === pending.lastId)?.createdAt ?? now;
     const canRestart = restarts < MAX_TURN_RESTARTS;
     const newerMessage = () => this.hasNewerMessage(conversationId, pending.ids, readUntil);
-    const restart = () => this.run(conversationId, new Date(), { ...opts, restarts: restarts + 1 });
-    let turn: Awaited<ReturnType<TurnService['handle']>>;
+    const restart = (unanswered: string[] = []) => this.run(conversationId, new Date(), { ...opts, restarts: restarts + 1, unanswered: [...(opts.unanswered ?? []), ...unanswered] });
+    // BC-091: a simulated customer is answered only while a test run is open; after a stop the bot says nothing more.
+    const { phone } = conversation.customer;
+    const over = async (): Promise<RunOutcome> => {
+      await this.prisma.$transaction((tx) => this.log.endUnfinished(tx, conversationId));
+      return { ran: false, reason: 'simulation_over' };
+    };
+    let turn: TurnResult;
     try {
-      turn = await this.turns.handle({ conversationId, messageId: pending.lastId, text: pending.text, history: before, now, saidAt, mediaIds: pending.mediaIds, ...sinceStaff, ...(canRestart ? { superseded: newerMessage } : {}) });
+      const handled = await this.simulationRuns.pay(phone, () => {
+        const message = { conversationId, messageId: pending.lastId, text: pending.text, history: before, now, saidAt, language, mediaIds: pending.mediaIds, ...sinceStaff, ...(canRestart ? { superseded: newerMessage } : {}) };
+        return settled ? this.turns.pickUp(message) : this.turns.handle(message);
+      });
+      if (handled.over) return over();
+      if (!handled.value) return this.pickUp(conversationId, conversation, delivery, conversation.language);
+      turn = handled.value;
     } catch (error) {
       if (error instanceof TurnSupersededError) return restart();
       throw error;
     }
-    const composed = await this.responder.compose(turn, conversation.customer.name || null, { firstReply: lastBot === null, previous: lastBot, conversationId, history, language });
+    // BC-103: where the customer says they found the studio is kept for the analytics; a failure never costs the reply.
+    if (turn.reading?.source) await this.intake.learnSource(conversation.customerId, turn.reading.source).catch((e: unknown) => this.logger.warn(`source not saved: ${String(e)}`));
+    const worded = await this.simulationRuns.pay(phone, () => this.responder.compose(turn, conversation.customer.name || null, { firstReply: opening, previous: lastBot, conversationId, history, language, textOnly: delivery === 'draft' }));
+    if (worded.over) return over();
+    const composed = worded.value;
     // Second gate: what the turn decided is saved and stays, the reply that ignores the new message is not sent (nor kept as a draft).
     if (canRestart && (await newerMessage())) {
-      await this.prisma.$transaction((tx) => this.log.end(tx, turn.turnId, { outcome: 'superseded', replyText: composed.text ?? null }));
-      return restart();
+      await this.prisma.$transaction(async (tx) => {
+        await this.log.end(tx, turn.turnId, { outcome: 'superseded', replyText: composed.text ?? null });
+        for (const s of turn.steps) if (s.effects.includes('ask_missing_details')) await this.turns.unsaid(tx, s.id);
+      });
+      // BC-189: a turn that only answered moved nothing, so its message is read again with the new one and still gets its answer.
+      const onlyAnswered = turn.decision.do === 'reply' && !turn.steps.length && !pending.mediaIds.length;
+      return restart(onlyAnswered ? [turn.turnId] : []);
     }
     // Never silent: a turn with nothing to say goes to staff with the fallback.
-    const reply = composed.text || turn.decision.do === 'handoff' ? composed : { ...composed, text: GUARD_FALLBACK, needsStaff: true };
+    const reply = composed.text || turn.decision.do === 'handoff' ? composed : { ...composed, text: GUARD_FALLBACK, messages: [GUARD_FALLBACK], needsStaff: true };
     // B-24: a cancel or move too close to the appointment is told "the studio will get back to you": staff take it.
     const closeCall = turn.steps.some((s) => s.entity === 'appointments' && s.effects.includes('hand_to_staff'));
     const handedOff = turn.decision.do === 'handoff' || reply.needsStaff || Boolean(reply.staffQuestion) || closeCall;
@@ -171,6 +205,8 @@ export class EngineTurnRunner {
         .create({ title: 'ביטול או הזזה קרוב לתור', message: `${conversation.customer.name || 'לקוח'} ביקש לבטל או להזיז תור קרוב. הבוט אמר שהסטודיו יחזור אליו.`, type: 'warning', link: conversationLink(conversationId) })
         .catch((e: unknown) => this.logger.warn(`close-call notice failed: ${String(e)}`));
     }
+    // BC-102: an abusive message puts the customer on the studio's blacklist; staff are told and can take the mark off.
+    if (turn.decision.do === 'handoff' && turn.decision.reason === 'offensive') await this.blacklist.markByBot(conversation.customerId, pending.text);
     // "I'll check and get back to you" is a promise only staff can keep: they take the conversation (Roee, 2026-12-14),
     // unless the question is parked for them while the bot carries on (BC-087). A medical question always goes to a person.
     if (reply.staffQuestion) await this.handToStaff(conversationId, conversation.customer.name, reply.staffQuestion, reply.medical ?? false);
@@ -212,7 +248,8 @@ export class EngineTurnRunner {
       await this.prisma.$transaction((tx) => this.log.end(tx, turn.turnId, { outcome: 'silent', replyText: reply.text }));
       return { ran: true, delivery };
     }
-    await this.send(conversationId, conversation.customer.phone, reply.text);
+    for (const message of reply.messages) await this.send(conversationId, conversation.customer.phone, message);
+    await this.rich.send(conversationId, reply.rich);
     await this.prisma.$transaction((tx) => this.log.end(tx, turn.turnId, { outcome: handedOff ? 'handed_off' : 'sent', replyText: reply.text }));
     return { ran: true, delivery: 'send' };
   }
@@ -267,12 +304,19 @@ export class EngineTurnRunner {
     language: BotLanguage,
   ): Promise<RunOutcome> {
     const question = readBotQuestion(conversation.botQuestion);
-    if (!question) return { ran: false, reason: 'nothing_to_read' };
     const turn = { decision: { do: 'external' as const }, steps: [], slot: null, question, faqAnswer: null, reading: null };
-    const reply = await this.responder.compose(turn, conversation.customer.name || null, { conversationId, pickUp: true, language });
-    if (!reply.text || reply.needsStaff) return { ran: false, reason: 'nothing_to_read' };
-    if (delivery === 'draft' && reply.phrased) return { ran: false, reason: 'nothing_to_read' };
-    await this.send(conversationId, conversation.customer.phone, reply.text);
+    const worded = await this.simulationRuns.pay(conversation.customer.phone, () => this.responder.compose(turn, conversation.customer.name || null, { conversationId, pickUp: true, language, textOnly: delivery === 'draft' }));
+    if (worded.over) return { ran: false, reason: 'simulation_over' };
+    const reply = worded.value;
+    // BC-180: staff asked the bot to go on; when it writes nothing they are told, never left waiting for it.
+    if (!reply.text || reply.needsStaff || (delivery === 'draft' && reply.phrased)) {
+      await this.notifications
+        .create({ title: 'הבוט לא כתב ללקוח', message: `השיחה עם ${conversation.customer.name || 'לקוח'} חזרה לבוט, אבל אין לו מה להמשיך בה כרגע. הוא יענה כשהלקוח יכתוב, ואפשר גם לכתוב ללקוח מה הצעד הבא.`, type: 'info', link: conversationLink(conversationId) })
+        .catch((e: unknown) => this.logger.warn(`silent hand-back notice failed: ${String(e)}`));
+      return { ran: false, reason: 'nothing_to_read' };
+    }
+    for (const message of reply.messages) await this.send(conversationId, conversation.customer.phone, message);
+    await this.rich.send(conversationId, reply.rich);
     return { ran: true, delivery: 'send' };
   }
 

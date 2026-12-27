@@ -55,8 +55,53 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-080 | One Google step and no studio-name step: a sign-in whose calendar was granted before asks Google once more with the consent screen for a refresh token; the studio is named INKMIND Tattoos; onboarding's step 1 is the member's name | `google-signin.service.ts` callback, `SETTINGS_DEFAULTS.studioName`, migration naming an unnamed studio, `GET /v1/onboarding/gaps` step 1 | approved |
 | BC-081 | The emailed sign-in code is switched off: its four routes are removed and the AI-app connect page signs in with Google; the code stays, with a restore guide | `POST /auth/code`, `/auth/code/verify`, `/auth/bootstrap/code`, `/auth/bootstrap`, `GET /oauth/authorize/return`, `returnTo: oauth` of `/auth/google/start`, `openapi.json` | approved |
 | BC-084 | After staff wrote to the customer, the bot reads what was settled meanwhile: a second model reading of that stretch (facts with quotes, kept only when the quotes are there), a yes answers staff and not the bot's stale question, a time staff offered and the customer accepted is taken without "just checking", a staff decision's message is worded knowing the conversation, staff get a notice of what the bot took | booking engine: `interpret/catch-up.*`, `interpret/reader.service.ts`, `prompts/catch-up.md`, `prompts/interpreter.md`, runner, turn, teller; one more model call after staff wrote | approved |
-| BC-089 | FAQ answers come from a knowledge base by retrieval score; an amount in a phrased reply must be the artist's estimate or a deposit | booking engine (`turn.service`, `guard.rules`, `responder.service`), `domain/faq/faq-retrieval.rules.ts` | requested |
 | BC-086 | Studio setup steps in three stages: `GET /onboarding/setup` computes 12 steps (done, skipped, stage) on the server; skip and hide routes replace the checklist routes; stage 1 cannot be skipped and the card hides only once the bot is ready | `openapi.json` (routes, schemas), onboarding flow, two error codes | approved |
+| BC-089 | An amount in a worded reply must be one the studio gave as an amount; a size, a length or what was written in the chat never becomes a price | booking engine (output guard, responder) | requested |
+| BC-090 | An AI app can be connected as staff: a token carries an access (`read` or `staff`) the member picks on the connect page, and with `staff` the MCP endpoint has a tool for what a staff member does in the app (price, consultation, approve a time, write to customers, book, projects); the connect page takes the ink look of the app | `access_tokens.access`, `oauth_codes.access` (default `read`), `POST /access-tokens`, `POST /oauth/authorize/approve`, `openapi.json`, MCP tools | approved |
+| BC-194 | "The appointment is set" is followed by the location pin, without the customer asking | booking engine (reply) | approved |
+| BC-193 | After a consultation staff send the estimate from the project; the bot finds a time in the same project, with what was paid at the consultation counted in the deposit | `POST /projects/{id}/estimate`, `booking_requests.estimate.depositPaid`, booking request machine (`cancelled` by staff before an estimate), template `tattoo_estimate` | approved |
+| BC-192 | The customer is told that an appointment is booked also when staff book or confirm it, and after WhatsApp's 24 hours by the template `appointment_booked` | `TEMPLATE_CATALOG`, event `appointment.confirmed-by-staff`, `appointments.lifecycleSent` | approved |
+| BC-191 | A Google Calendar event opens with a link to the appointment's project in the app; project links open the installed native apps | event description, `/.well-known/apple-app-site-association` | approved |
+| BC-190 | A project shows the pictures of the booking request that opened it | `ProjectDetailsDto.files.inspiration` (`domain/projects/files`) | approved |
+| BC-189 | A picture goes on with the booking: the bot asks for what is missing or goes back to its open question, and says an artist sees it only once one is settled; an answer dropped because the customer kept writing is given with the next one | booking engine | approved |
+| BC-188 | Half an hour into an appointment with no word of a delay staff are asked whether the customer came; "no" marks a no-show and the bot offers a new time | `appointments.arrivalAskedAt`, `/v1/bot-cards` (kind `arrival`, actions `arrived` and `no_show`), timer `arrival_due`, MCP tool `mark_arrival` | approved |
+| BC-187 | A later hour a late customer settled with staff moves the appointment | `appointments.lateReadAt`, `appointments.lateNoticeAt` | approved |
+| BC-186 | Every installation starts with two more FAQ entries: a companion may come, and card or installments are possible at the studio | `faq` (two entries, migration) | approved |
+| BC-185 | The first reply of every conversation opens with "ברוך הבא לINKMIND קעקועים" as a message of its own | booking engine (runner, reply, phraser prompt) | approved |
+| BC-184 | The bot's replies follow the owner's own examples, at least three for each of 26 situations, and each reply reads those of its own situation; a customer who writes that they are late is passed on to staff | booking engine (phraser prompt, examples, goals, parked questions) | approved |
+| BC-183 | Asking which artist sounds like a person: "יש לך העדפה, דור או רואי?", by first name and without "or whoever is free"; a price asked there, "it is expensive", an artist the studio does not have, and long stretches of free hours are said in the owner's words | booking engine (goals, include, examples) | approved |
+| BC-182 | The model that words the replies is Gemini 4 Hydrogen, in place of Claude Haiku; needs `GEMINI_API_KEY` | booking engine (phraser), model provider, env | approved |
+| BC-181 | The bot passes less to staff: before a question goes to them it looks again at what it was given, a price is never passed on, and an unclear message is asked about twice (was once) before staff take the conversation | booking engine (turn, reply, prompts) | approved |
+| BC-180 | Given back after staff wrote last, the bot goes on from what staff and the customer settled ("אקבע לך ייעוץ אצלי" opens the consultation), and staff are told when it writes nothing; "how much?" asks the customer to describe the tattoo instead of being passed to staff | booking engine (runner, catch-up, turn, wording, prompts) | approved |
+| BC-179 | The artists of "who would you like?" go out as WhatsApp cards to swipe, each with a picture and a link to the work | booking engine (reply), WhatsApp client | approved |
+| BC-178 | A FAQ entry can carry a place; the answer to "what is the address?" is followed by a location pin | `faq.location`, `GET /faq`, booking engine (reply), WhatsApp client | approved |
+| BC-177 | "The appointment is set" is followed by how to arrive and, for a tattoo, how to prepare; two texts the studio edits or empties | `botTexts` (two keys), `GET`/`PATCH /settings/customer-bot` | approved |
+| BC-176 | Every installation starts with the studio's Google and Easy review links | `settings` (defaults, migration), setup checklist | approved |
+| BC-175 | A change of size, place or sketch after booking updates the appointment and its artist, and opens no request | booking engine (turn, interpreter prompt), notifications | approved |
+| BC-174 | The length and the deposit of a tattoo come only from the artist's estimate | estimate card and `give_estimate` (`deposit` required), `depositSession` and `depositTouchUp` removed, `create_appointment` | approved |
+| BC-173 | The studio address setting is removed (reverts BC-164): the bot answers the address from the FAQ | `GET`/`PATCH /settings/studio`, `settings`, booking engine | approved |
+| BC-172 | Every installation starts with the studio's address among the FAQ | `faq` (one entry, migration) | approved |
+| BC-171 | Every installation starts with the studio's aftercare sheet as 12 FAQ entries; the four invented drafts are removed | `faq` (migration), interpreter prompt | approved |
+| BC-170 | The bot writes like a person: a new short guide and dry goals, the phraser at medium effort, one to three short messages, the choices inside the sentence | booking engine (phrasing, responder, runner, teller), effort of the phraser | approved |
+| BC-165 | A push to an iPhone plays the system sound | outbound push (FCM, iOS only) | approved |
+| BC-164 | The studio address is a setting, said with "התור נקבע" and to a customer who asks | `GET`/`PATCH /settings/studio`, `settings`, booking engine | removed by BC-173 |
+| BC-163 | A refused waitlist offer is answered: off the list, welcome to ask again | booking engine | approved |
+| BC-162 | "ב-13" is an hour when the day is already known, never the 13th of the month | interpreter prompt, `check_dates` | approved |
+| BC-161 | The hours said with the days are kept in the times offered, on each of the days named | booking engine | approved |
+| BC-160 | A slot staff vacate by moving an appointment to another time or artist is offered to the waitlist | `domain/appointments`, `waitlist_entries` | approved |
+| BC-131 | Staff hand an appointment or a whole project to another artist in one step, with a switch that tells the customer | routes `POST /appointments/{id}/artist`, `POST /projects/{id}/artist`, MCP tools `move_appointment_to_artist`, `move_project_to_artist`, `openapi.json` | approved |
+| BC-130 | An appointment's change of artist is checked against the new artist's calendar, leaves the previous artist's Google calendar, is logged, and the notice names both artists | `PATCH /appointments/{id}`, MCP `update_appointment`, error codes `artist_not_available`, `artist_unchanged`, `staff_inactive`, event `appointment.artist-changed` | approved |
+| BC-110 | Each staff member chooses what they are told about (only theirs, every system notification, or WhatsApp messages too) and turns notifications on and off | schema (two columns on `staff`, one on `notifications`), `GET /notifications` (a query flag), staff responses, `domain/notifications/audience` | approved |
+| BC-108 | The studio cancels while the customer has another request open: the apology is always sent and the open request goes on | `flows/booking-engine/staff`, `booking-requests` | approved |
+| BC-107 | The bot says an appointment was cancelled only when one was, and "cancel only hers" is about her appointment | booking engine, interpreter prompt | approved |
+| BC-106 | A move to a time already said is checked at once, with one yes, and a deposit already sent is not asked for again | booking engine | approved |
+| BC-105 | The waitlist keeps the date asked for, the artist named and the appointment being moved | `domain/waitlist`, booking engine | approved |
+| BC-104 | A companion's appointment shows no health data of the customer | appointment responses (values only) | approved |
+| BC-100 | A staff decision sends nothing to a blocked customer, and is kept as a draft while the conversation is paused | booking engine | approved |
+| BC-099 | A picture turned down before the health form is signed does not end the deposit | deposit machine | approved |
+| BC-098 | A deactivated staff member gets no push notifications | `PushService` | approved |
+| BC-101 | Staff write a new wording of a WhatsApp template in the app and send it to Meta for approval; it replaces the wording in use only once Meta approves it as a service message | schema (one table), four routes (`/whatsapp/template-wordings`), `GET /whatsapp/templates` (two fields), every template send, webhook, lifecycle tick, MCP tools, errors | approved (2026-12-23) |
+| BC-091 | A round of live tests is a run with a hard budget (up to $5) and a stop; the bot answers simulated (`+999`) customers only while one is open | table `simulation_runs`, `/simulation/run`, MCP tools `start_simulation_run`, `stop_simulation_run`, `get_simulation_run`, error codes `simulation_run_open`, `simulation_run_required` | approved |
 | BC-054 | Tone check fixes: the customer's own words may be said back, one retry before the fallback, a friendlier fallback, gender-neutral wording, free openers, an artist named in the text, "I paid" to staff | new engine (responder, guard, phrasing, turn rules, runner) | approved |
 | BC-053 | The phraser reads the conversation and writes everyday Israeli Hebrew; "I'll check" hands the conversation to staff | new engine (phrasing, responder, runner, reply rules) | approved |
 | BC-052 | Live test, several artists: another artist while confirming or waiting for staff, "the earliest you have", artist names spelled another way | new engine, booking request machine | approved |
@@ -1409,10 +1454,514 @@ Requested by the owner (2026-12-20, project chat 15:50Z: "שישלח את זה �
 - **While staff hold the conversation** after the bot handed it over, a customer message before anyone from staff wrote gets it again, at most once an hour, only in the bot's hours, never when staff took the conversation themselves or the bot is off (`StaffHoldAck`, `holdAckDue`).
 **Status:** approved; requested by the owner (2026-12-20).
 
-## BC-089: The FAQ answers by score, and an invented price cannot go out
-Requested by the owner (2026-12-20, project chat 22:42Z: FAQ answers should come from a knowledge base by score, and the code should block an amount that is not the artist's estimate or a deposit).
-- **Retrieval** (`domain/faq/faq-retrieval.rules.ts`): each FAQ entry gets a score for the customer's question (the share of its words, rarer words weighing more, that the entry's question and answer hold; Hebrew prefixes, final letters and vowel letters are ignored, then trigram similarity). The entry the interpreter names is used only when its score is at least `FAQ_MIN_SCORE` (0.5); an entry it did not name is taken only for a question when it scores at least `FAQ_SURE_SCORE` (0.8). Below that the question is not answered from the FAQ: `reading.faq` is null, so the phraser takes the parked-question path (BC-087, or the old handoff with the setting off) and never answers from its own knowledge. No embeddings, so no new key or cost; the interpreter still sees the numbered FAQ questions.
-- **No FAQ dump in the phraser's facts** (`answerFacts`): FAQ answers reach the customer only as written, through the score.
-- **Amounts** (`guard.rules.ts`, X7): an amount (a number with ₪/שקל, after a price word such as מחיר, מקדמה, עולה, or the first number of a range) is allowed only when a fact states it as an amount: the artist's estimate and the configured deposits are the facts that do. A bare number in the facts (a size, a duration) no longer licenses a price, and what staff or the customer wrote in the chat is never a source of amounts (the bot's own earlier messages are). A blocked text is retried once, then the fallback goes out and the conversation needs staff, as before.
-- **Not changed:** an FAQ answer the studio wrote goes out as written even if it holds an amount; it is the studio's own text.
+## BC-089: An invented price cannot go out
+Asked for by the owner (2026-12-20): block in code an amount that is not the artist's estimate or a deposit. The output guard (X7) already refused a number that was not in the facts, but any bare number there passed as a price: with "גודל: 20" in the facts, "הקעקוע עולה 20 ₪" went out.
+- **A bare number is not a price.** An amount passes only when a fact states it as an amount: the artist's estimate (both ends of the range), the deposits, and what the studio itself wrote (FAQ, its own context, the fixed texts).
+- **What was written in the chat is no source of amounts**, neither the customer's lines (as before) nor staff's. The bot's own earlier messages are, since each passed this check. Dates, hours and sizes may still be said back.
+- **More ways of naming a price are read as one:** after a price word with no currency sign ("זה יעלה 700", "המקדמה היא 300"), and the first number of a range ("500-900 ₪").
+- As before, a blocked reply is worded once more, and then the fallback goes out and staff are told.
+- **Not done: FAQ answers by a retrieval score.** Tried and dropped: a word score with a threshold turned down the right entry in 13 of 16 everyday questions on the seeded FAQ ("אפשר להביא חברה?" shares no word with "אפשר לבוא עם מלווה?"). The interpreter keeps naming the entry, and the answer goes out as the studio wrote it.
+- Tests: `reply/guard.rules.spec.ts`.
 **Status:** requested by the owner (2026-12-20).
+
+## BC-090: An assistant connected as staff
+Requested by the owner (2026-12-22, project thread: "תן לו יכולות להיות פשוט נציג צוות באפליקציה עם כל היכולות של נציג צוות").
+- **Access.** `AccessToken.access` and `OAuthCode.access` are `read` or `staff`. Everything that exists stays `read`, and so does a request that names no access: acting for a member is always chosen. The client cannot ask for an access; the member picks it on the connect page, where nothing is chosen in advance, or in the app when making a token.
+- **Tools.** With `staff` the MCP endpoint has a tool for every route a non-admin member has, through the same services, so the machines, the single writers and the errors are the app's. A `read` token does not see them (`defineTool`). Managing the studio (settings, staff, closures, FAQ, costs), signing in, devices and file uploads have no tool. `test/helpers/staff-parity.ts` lists every route with its tool or the reason, and the e2e test fails on a route that is in neither list.
+- **What a client is told.** Each tool says if it only reads, reaches the customer (`openWorldHint`) or destroys something, so the client can ask first. Every call that acts is logged with the tool and the member.
+- **Simulation.** `simulate_staff_card_action` answers cards of simulated (+999) customers only; the real tools answer any card.
+- **Connect page.** `oauth/page/` in the look of the app's sign-in screens: living ink, light and dark, still when less motion is asked for.
+**Status:** approved; requested by the owner (2026-12-22).
+
+## BC-091: A round of live tests has a hard budget and a stop
+The owner's standing rule (2026-12-14): at most $5 for a round of live tests, with a stop that works, after a round used up the credit and kept going when asked to stop. `MODEL_BUDGET_USD` (BC-045) is one total for everything: it has no rounds and no stop, and when it is reached the bot goes quiet for real customers too.
+- **A run.** `simulation_runs` (`SimulationRuns`, `domain/costs/simulation-runs`): `open`, then `spent` or `stopped`. At most one is open, and a budget above $5 is refused by the request and by the database.
+- **Only while a run is open** does the bot answer simulated (`+999`) customers. Without one `POST /simulation/messages`, a simulated card action and a simulated health form answer 409 `simulation_run_required`; turns, timers and staff actions about a simulated customer say nothing. This holds only where `SIMULATION_TOKEN` is set. Real customers never touch a run.
+- **Paid before it is made.** Each model call for a simulated customer first sets aside the most it can cost, in one conditional update, so calls made at the same moment cannot pass the budget together; after the call the real cost takes its place. A call that failed or was cut counts in full. A call that does not fit ends the run. So a run ends slightly under its budget, never over it, as long as a call writes under 8,000 tokens (they are cut after 15 seconds).
+- **The stop holds in the middle of a turn:** no further call is made, and an answer already being written is not sent. A call that already left is paid.
+- **Use.** MCP tools `start_simulation_run`, `stop_simulation_run`, `get_simulation_run` (owners and admins, where the simulation is on), and `POST /simulation/run`, `GET /simulation/run`, `POST /simulation/run/stop` with the simulation token. `POST /simulation/messages` also returns the run.
+- **Not covered:** what the assistants that play the customer and the staff cost on their own accounts, and starting run after run: each is up to $5, so a new one needs the owner's word (the tool says so, and is marked so that clients ask first).
+- Tests: `test/simulation-run.e2e-spec.ts`, `test/db-invariants.e2e-spec.ts`, `model-payer.client.spec.ts`, `pricing.rules.spec.ts`.
+**Status:** approved; the owner's standing rule (2026-12-14), offered in the thread of BC-090.
+
+## BC-092: The push for a customer's message names the studio in its title
+Requested by the owner (2026-12-23, project thread: "כותרת: INKMIND, הודעה: שם לקוח: תוכן ההודעה עד כמה שאפשר").
+- The title is `INKMIND` (was `הודעה חדשה: <name>`); the body is `<name>: <message>` on one line, cut at 1000 characters so a long message still fits a push.
+- The notifications screen is unchanged. Other notifications keep their own title and body. iOS adds its own "from INKMIND" line under the title of a home-screen web app; a site cannot remove it.
+**Status:** approved; requested by the owner (2026-12-23).
+
+## BC-093: The bot knows today's date and reads day words as of when they were written
+Requested by the owner (2026-12-23, project thread: "להביא גם לבוט שלנו את התאריך של היום ולוודא שהמנוע שלנו גם מחשב לפי התאריך הזה").
+- Every model call (interpreter, catch-up, phraser, translator) gets, beside its instructions, `<studio>`: today's weekday and date and the conversation's language. The phraser may say the date; the guard accepts its numbers. (Asked 2026-12-23: "להשתיל ברמת הבסיס את התאריך של היום והשפה שמדברים בה".)
+- The interpreter's `<now>`, the catch-up reading and a waitlist's wanted time are computed as of when the customer wrote (B-18), as slot words already were, not as of when the turn runs.
+- When several messages wait, that time is the last one that names a day (was: the first).
+- "אחרי ה-10 בינואר" is no longer read as "after 10:00" plus the whole of January.
+**Status:** approved; requested by the owner (2026-12-23).
+
+## BC-094: The model reads which days the customer means, the code checks them
+The owner showed the Claude app reading "אחרי ה10 בינואר" correctly and the bot not (2026-12-23).
+- The interpreter also gives `slotFrom` and `slotTo`, the first and last day the words mean, looked up in a 60-day `<calendar>`.
+- The code checks them: real dates, from the day of writing up to a year ahead, at most two months long, and a single day agrees with a weekday or day of the month the words name.
+- Where the code reads the same days, the customer's words stand, exact hour included. Where it reads nothing or other days, the model's dates are used without an exact hour: the bot shows them with their free hours and the customer picks, so nothing is booked on the model's word alone.
+- The code alone reads: a time relative to the one talked about, "the earliest", holidays, separate days, a date that does not exist, an hour with no day.
+**Status:** approved; by the owner (2026-12-23).
+
+## BC-095: The model checks its days against the calendar and corrects them
+The owner asked for the loop the Claude app has: the model works out the date, the engine checks it, and on a refusal says why so the model tries again (2026-12-23).
+- Before giving `slotFrom` and `slotTo`, the interpreter calls `check_dates`, a read-only tool: it refuses days that are not real, past, over a year ahead, backwards, over two months long, or not the weekday or day of the month the words name, and says which.
+- For days that pass it returns their weekdays, the free days among the first 14, and why a single day has nothing free.
+- At most two checks, then the model must answer. A message with no date costs no extra call; one with a date costs a second model round trip.
+- The tool books and holds nothing. What the customer is told and what is booked still come from the engine, and BC-094's checks run again on the final answer.
+**Status:** approved; requested by the owner (2026-12-23).
+
+## BC-096: Only the model reads dates; the code checks them
+The owner asked for the model to work out the date and the engine to check it, and for the other date and calendar logic of the bot to be deleted (2026-12-23). It replaces BC-094's two readers.
+- The Hebrew date reader (`domain/booking-requests/datetime`) is deleted, with its words for relative times ("שעה אחרי", "באותו יום", "באותה שעה", a bare weekday against a proposed time) and for "the earliest".
+- `slotText` is now the model's answer in one fixed form (`2026-12-31 14:00`, `2027-01-11..2027-01-31 evening`, `2026-12-27|2026-12-29`, `14:00`, `earliest`). The code parses it, refuses dates that do not exist, and checks the calendar as before.
+- `check_dates` takes that value with the weekday and day of month the customer named, and returns the free days and times.
+- The catch-up reader after staff wrote gives the same form. It no longer compares its time with the quoted words; the quotes must still be in the conversation.
+- `details.slotSaidAt` is gone. A request saved before this with Hebrew words in `slotText` is read as unclear and the customer is asked again.
+- The staff's `find_free_slots` tool is not part of the bot and is unchanged.
+**Status:** approved; requested by the owner (2026-12-23).
+
+## BC-097: The booking's state for the reply writer, and a time on every line
+The owner asked for both (2026-12-23).
+- The phraser gets `<booking>`: what is known, missing and proposed, read after the turn, as background behind its goals.
+- Every line of the conversation the models read starts with when it was sent ("[23.12 14:05]").
+**Status:** approved; requested by the owner (2026-12-23).
+
+## BC-098: A deactivated staff member gets no push
+Raised by the owner (2026-12-23, project thread: "אם אבירן מושבת כפרופיל הוא יקבל התראות?"): the devices of a deactivated member stayed registered and got every push, with customers' names and words.
+- A push goes only to devices of active staff. The devices stay registered, so a member who is activated again gets pushes at once.
+- Tests: `test/notifications.e2e-spec.ts`.
+**Status:** approved; asked about by the owner (2026-12-23).
+
+## BC-102: The studio's blacklist
+Requested by the owner (2026-12-23, project chat: "לקוחות מושחרים: לקוחות שעשו קטע לא נעים לסטודיו, הבריזו, קיללו, היו לא נעימים. שזו תהיה רשימה שגם נציג וגם הבוט יכולים לגשת אליה. לקוח מושחר יקבל שירות אבל הוא יהיה מסומן בסימן אזהרה רציני והסטודיו יוכל להתייחס לזה איך שירצה").
+- **The mark.** `customers.blacklistedAt`, `blacklistReason` (`no_show`, `abusive`, `unpleasant`, `other`), `blacklistNote`, `blacklistSource` (`staff`, `bot`) and `blacklistedByStaffId`: set together and cleared together (CHECK), and `other` needs a note. One writer, `CustomerBlacklist` (`domain/customers/blacklist`). Every change leaves a row in `state_transitions` (new entity `customers`), so who cleared a mark is kept.
+- **Not a block.** A blacklisted customer is answered and booked as before, by the bot too. Blocking (B-60) stays the action that stops answering. The models are never given the mark, so the bot cannot say it to the customer or change its tone.
+- **Routes.** `PUT /v1/customers/{id}/blacklist` `{reason, note?}` marks, or changes the reason and the note of a customer already marked (who marked and when stay). `DELETE /v1/customers/{id}/blacklist` clears. `GET /v1/customers?blacklisted=true` is the list, the last customer marked first. Any member may mark and clear a customer they may see. `CustomerDto.blacklist`, `ConversationDto.customerBlacklisted`, `BotCardDto.customerBlacklist`.
+- **The bot reads the list.** A staff notice about a card or a handoff of a blacklisted customer ends with the mark ("שימו לב: לקוח מושחר (הברזה מתור)") and is a warning. When a blacklisted customer writes after a day of silence, or for the first time, staff get "לקוח מושחר כתב לסטודיו" once; never about a blocked customer.
+- **The bot adds to the list.** A message the interpreter reads as `offensive` hands the conversation to staff as before, and now also marks the customer: `abusive`, source `bot`, the customer's words quoted in the note. Staff are told and can clear the mark. A customer already on the list stays as marked. The interpreter's `offensive` now names curses and insults aimed at the studio, beside a hateful design or message.
+- **Assistants (MCP).** `blacklist_customer` and `remove_customer_from_blacklist`; `list_customers` takes `blacklisted`. The staff instructions say to tell the person about the mark before deciding a card of that customer.
+- **Live.** A changed customer sends their conversation's inbox row too (the name and the mark are on it).
+- **Not done.** No-show does not mark a customer by itself: the app offers it when staff mark one. A deleted customer takes the mark with them, so the same number writing again starts clean.
+- Tests: `domain/customers/blacklist/blacklist.rules.spec.ts`, `test/customer-blacklist.e2e-spec.ts`, `test/db-invariants.e2e-spec.ts`, `test/live-stream.e2e-spec.ts`, `test/mcp-staff.e2e-spec.ts` (parity).
+**Status:** approved; requested by the owner (2026-12-23).
+
+The live round of 2026-12-23 found eight severe faults. The owner got them as a list with an offer to fix them; the project's coordinator asked for the fix the same day. BC-099, BC-100 and BC-104 to BC-108 are those fixes, and merging them is the owner's approval.
+
+## BC-099: A picture turned down before the health form is signed does not end the deposit
+A picture sent before the form was signed moved the deposit to staff; "not a payment" left it `required`, and the payment details were never sent.
+- While the form is pending, a rejected or unrelated proof goes back to `awaiting_form`; signing the form then sends the payment details as usual.
+- With the form signed, "not a payment" sends the payment details, and a rejection does too when the customer never got them.
+- Tests: `machine.rules.spec.ts`, D8 and D11 in `test/acceptance-appointment.e2e-spec.ts`.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-100: Staff decisions send nothing to a blocked or paused customer
+A decision on a card wrote to the customer whatever the conversation's state.
+- Blocked: nothing is sent. Paused: the message is kept as a draft in the conversation and staff are notified. Timers stay silent, as before.
+- Tests: `test/booking-engine-cards.e2e-spec.ts`.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-130: An appointment's change of artist
+Asked by the owner (2026-12-23, project chat: "להעביר פגישה למקעקע אחר זה קיים במערכת? הmcp יכול לעשות את זה גם?"). `PATCH /appointments/{id}` and the MCP tool `update_appointment` took a new `staffId` and only wrote it: nothing checked the new artist's calendar (the app checked on its side, an assistant did not), the Google event stayed in the previous artist's calendar, where the bot then read it as a personal event that blocks the hour, the notice said only "התור של X עודכן", and nothing was logged.
+- **The new artist's calendar.** A new `staffId` on an open appointment (`pending` or `confirmed`) that is still ahead is checked with `AppointmentAvailabilityService.checkAvailability`, at the appointment's time or at the `startTime` sent in the same request: working hours, closures, appointments, time blocks and the artist's personal Google events. A clash answers 409 `artist_not_available` with the reason in Hebrew; `allowException: true` moves it anyway and marks the appointment an exception. An appointment that ended, or one already an exception, is not checked. A member who is not active answers 409 `staff_inactive` (unknown stays 404 `staff_not_found`). A change of time alone is not checked by the server, as before.
+- **Google.** The writer queues `gcal_delete_event` for the previous artist's calendar and clears the appointment's event id and sync status in the same transaction, so the push that follows makes a new event in the new artist's calendar. The old event is gone when the outbox runs (every minute).
+- **Notice.** Title "תור עבר למקעקע אחר", with the customer, the day, the hour and both artists.
+- **Log.** A history row of the appointment with reason `artist_changed:<reason>` and both staff ids in `meta`.
+- **The customer's own move request.** An open request that replaces this appointment and stood with the previous artist goes on with the new one, without its quiet hold (new event `appointment.artist-changed`, heard by the booking engine).
+- The hour the previous artist gets back is offered to the waitlist, as is a time staff move the appointment away from (BC-160).
+- Tests: `test/artist-move.e2e-spec.ts`, `domain/appointments/artist-change/artist-change.rules.spec.ts`.
+**Status:** approved; asked for by the owner (2026-12-23). The owner decides at the merge.
+
+## BC-131: Staff hand an appointment or a project to another artist
+Asked by the owner (2026-12-23, same message, and in the thread: "האם אפשר גם להזיז פרויקטים בין מקעקעים?"). A project's artist (`Project.primaryStaffId`) was set when the project opened and could not be changed anywhere; the bot books the next session with that artist, and an artist who is not an admin manages only their own projects. The customer was told nothing by either move.
+- **`POST /v1/appointments/{id}/artist`** `{staffId, startTime?, allowException?, moveProject?, notifyCustomer?}`: the appointment goes to the artist under the rules of BC-130 (a new time may come in the same step). `moveProject` also makes them the project's artist, when the caller may manage the project (checked before anything moves). Answers `{appointment, projectMoved, customerTold}`; the same artist is 409 `artist_unchanged`.
+- **`POST /v1/projects/{id}/artist`** `{staffId, moveAppointments? (default true), allowException?, notifyCustomer?}`: the project's artist changes and, with `moveAppointments`, so does every open appointment of the project that is still ahead. All of them or none: when the new artist is not free for one, the answer is 409 `artist_not_available` listing each clash, and `allowException` moves them all, marking only the clashing ones. An artist who is not an admin moves only their own project, and of its appointments only their own or unassigned ones. One notice for the team ("פרויקט עבר למקעקע אחר"). Answers `{project, movedAppointmentIds, customerTold}`.
+- **The bot follows.** An open booking request of the project that stood with the previous artist goes on with the new one, without its quiet hold, so the next session is offered in the new artist's calendar.
+- **Telling the customer** (owner's pick, 2026-12-23: a switch in each move, off unless set). With `notifyCustomer` the customer gets one short WhatsApp text in the conversation's language, sent as the bot, naming the new artist (and the new time when it changed). `customerTold` says what happened: `sent`, `not_asked`, `window_closed` (the 24 hours are over and there is no approved template for this), `no_conversation`, `blocked`, `failed`. The move stands in every case.
+- **Assistants (MCP).** `move_appointment_to_artist` and `move_project_to_artist`, the same inputs and answers; `update_appointment` says when to use them.
+- **Not done.** A project keeps no log of its artists (the appointments' rows carry it). Moving one appointment with its project leaves the project's other appointments with their artist: the project route moves them.
+- Tests: `test/artist-move.e2e-spec.ts`, `flows/staff-actions/artist-move/artist-move.rules.spec.ts`, `test/mcp-staff.e2e-spec.ts` (parity).
+**Status:** approved; asked for by the owner (2026-12-23), who picked the switch for the customer's message. The owner decides at the merge.
+
+## BC-104: A companion's appointment shows no health data of the customer
+The appointment of someone the customer booked for fell back to the customer's own declaration, medical notes and allergies.
+- An appointment with a `participant` shows only what was filed for it; the fields are null until then.
+- Tests: `test/acceptance-participants.e2e-spec.ts`.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-105: The waitlist keeps the date, the artist and the appointment
+Changes BC-042: an entry without an appointment matched the same weekday of any week.
+- Only a slot on the day the customer asked for is offered, and only entries for that day count in the place in line.
+- An artist named when joining is kept on the entry.
+- Joining while moving an appointment puts the entry on that appointment and closes the move, so taking the offer moves it and never leaves two. When the move already has a slot being confirmed, the entry follows the appointment it becomes.
+- An entry ends at the time it waits for when that is sooner than `waitlistExpiryDays`.
+- Tests: `waitlist.rules.spec.ts`, `timer.rules.spec.ts`, W10, W12 and W13.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-106: Moving an appointment to a time already said
+"אפשר להזיז לחמישי ב־14:00?" was asked about first, lost the time, and asked again for a deposit already paid.
+- The new time is checked in the same turn and its confirmation is the only yes asked. An hour alone is on the appointment's own day; with no new time the bot asks first, as before. With several appointments the time is kept until the customer says which.
+- The confirmation says that the appointment stands meanwhile. A deposit already sent moves and is not asked for; with one still in review the customer hears that the new time is kept and what is being checked.
+- A companion's appointment keeps its `participant` and signed form. A move or cancel asked as a question is not parked for staff.
+- Tests: `test/acceptance-existing-appointments.e2e-spec.ts`, `appointment.rules.spec.ts`, `turn.rules.spec.ts`.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-107: The bot says an appointment was cancelled only when one was
+"Cancel only Shiran's" opened a request for her or closed the open one, while the text said "ביטלתי את התור".
+- Cancelling or moving something of a named person is about their appointment, else their own open request; when neither is clear the bot asks which. Lists and questions name whose appointment it is.
+- A closed request is told with the appointments that stand. A phrased text that says an appointment was cancelled is refused by the guard unless one was, this turn or lately.
+- After the second live check (2026-12-23): a yes in a few words ("כן נכון", "כן, מתאים") is read without the model; an answer to a question about an appointment never opens a booking for the person it names; with no appointment of the person named the bot asks which one is meant, never the customer's own; the guard also knows "ביטלתי את הייעוץ".
+- Tests: `test/acceptance-existing-appointments.e2e-spec.ts`, `guard.rules.spec.ts`, `turn.rules.spec.ts`.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-108: The studio cancels while the customer has another request open
+The new request could not open beside the other, the turn failed and the customer was told nothing.
+- The apology is always sent, before the bot's own words. An open request about something else goes on unchanged, and staff are notified to offer another time.
+- An open request that was moving this very appointment goes on as a new booking, with times offered.
+- Tests: `test/acceptance-existing-appointments.e2e-spec.ts`.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-103: Analytics of inquiries: sources, how far they get, where they stop, artists and styles
+Requested by the owner (2026-12-23, project thread: an analytics screen for which channels bring the most inquiries, which sources convert best, how many inquiries become a quote and an actual appointment, where customers stop, which artists and styles get more inquiries).
+- **Routes.** `GET /analytics?period=30d|90d|365d` and `GET /analytics/source-links`, owners and admins only (`domain/views/analytics`). MCP tools `get_analytics` and `get_source_links`, offered to owners and admins. The reports parked by BC-022 stay parked; this is a new view on the new engine's tables.
+- **An inquiry** is a customer created in the period, followed to where they stand today. Test customers of the simulation (`+999`) are left out and counted in `simulatedExcluded`; `includeSimulated=true` counts them.
+- **How far.** `asked` (a booking request, or an appointment staff made), `quoted` (the artist's estimate, or a price on an appointment), `reserved` (a held slot), `booked` (an appointment that was confirmed, whatever happened later). Each is counted on its own: a consultation is booked with no estimate.
+- **Where they stop.** One place per inquiry with no confirmed appointment: before asking to book, choosing the kind or the artist, describing the tattoo, choosing a slot, left while waiting for the studio, a hold that ran out, cancelled before confirming. A dropped request stopped at the state its log says it was dropped from. Open requests that wait for the estimate or for staff's approval are `waiting_studio`; anything touched in the last 3 days, and a pending hold, is `in_progress`.
+- **Sources** are the customer's `source` (unchanged column); a placeholder is `unknown`, a value staff typed that is not a known one is `other`. `bestSource` is named only among known sources with at least 5 inquiries: with fewer, one customer would decide it.
+- **Artists** count the inquiries that reached an artist (the request's, else the appointment's; "any artist" is its own row). **Styles** count the inquiries that asked to book.
+- **New data, no schema change.** The interpreter also reads `style` (one of a fixed list, kept on the request's `details`) and `source` (how the customer says they found the studio, kept on the customer unless a source is already known). Neither is guessed: a subject alone is no style, and asking about the studio's Instagram is no source.
+- **Source from words, tightened.** The words of a message name a source only in a customer's first message (was: every message until one matched). "חבר" or "חברה" alone is no longer a recommendation, and "בסטודיו" or "שלט" alone is no longer a walk-in; as an answer to the health form's "how did you hear about us" they still are. A Meta ad or post referral is read as before.
+- **Tracked links.** `GET /analytics/source-links` gives a `wa.me` link per place the studio advertises, each opening with Hebrew words the source is read back from ("היי, הגעתי מהאינסטגרם"). The number is read from Meta; without it the texts are returned with no link.
+- Tests: `test/analytics.e2e-spec.ts`, `inquiry.rules.spec.ts`, `analytics.rules.spec.ts`, `attribution.rules.spec.ts`, `test/booking-engine-inbound.e2e-spec.ts`, `test/booking-engine-turn.e2e-spec.ts`.
+
+## BC-101: The studio's own wording of a template, sent to Meta from the app
+Asked for by the owner (2026-12-23, project chat: when he does not like one of the fixed templates he wants to ask for approval of a new wording in the app). Until now a template's text could only be changed by hand on Meta or with the JSON file of the runbook.
+- **A wording** is a text staff write for one template of the catalog in one language (`he`, `en`), with the template's variables as `{name}`, `{day}`. It is stored in `template_wordings` and sent to Meta as a template of its own (`<template>_w<8 hex>`, UTILITY), so the template customers get now is not edited and keeps going out while Meta reviews the new one.
+- **Before it is sent** the server checks the rules Meta applies by machine and answers 400 `template_wording_invalid` with the rule in Hebrew: a variable the template does not have, a wording that starts or ends with a variable, two variables with no word between them, fewer than 2x+1 words for x variables, more than 1024 characters. One wording of a template and language waits at a time (409 `template_wording_waiting`, held by a unique index).
+- **Meta's answer** reaches the server three ways that end in one place (`WordingReview.apply`): the `message_template_status_update` and `template_category_update` webhooks, the list read when the page is opened, and the lifecycle tick while a wording waits. An approved wording that waited goes into use by itself and replaces the one before it; a refused one changes nothing and keeps Meta's reason; one Meta files as MARKETING is never used (the owner's rule: service templates only); one in use that Meta pauses, disables or deletes gives its place back to the original. Each of these tells staff with a notification that links to the template's page.
+- **Sending.** `TemplateWordings.resolve` is asked by the three places that send a template (the bot's `CustomerMessenger.sendTemplate`, the staff send and the lifecycle dispatcher): a send by the template's name goes out under the wording's name, with the values in the wording's own order, and the stored message is the text the customer read. A wording that needs a value the send does not have goes out as the original.
+- **Routes** (tag `whatsapp`): `GET /whatsapp/template-wordings` (every member), `POST /whatsapp/template-wordings`, `PUT /whatsapp/template-wordings/in-use` (an approved wording, or `null` for the original) and `DELETE /whatsapp/template-wordings/{id}` (also deletes it on Meta), the last three for owners and admins. `GET /whatsapp/templates` lists the wording in use in place of its original, and each template there gains `key` (the catalog name) and `custom`.
+- **MCP:** `list_template_wordings` for every assistant; `submit_template_wording`, `use_template_wording` and `withdraw_template_wording` for the assistant of an owner or an admin.
+- **Errors:** `template_not_found` 404, `template_wording_not_found` 404, `template_wording_invalid` 400, `template_wording_waiting` 409, `template_wording_not_approved` 409, `template_submit_failed` 502.
+- **Database:** partial unique indexes for one wording in use and one waiting per template and language; a CHECK that a wording in use is APPROVED and UTILITY; live changes as entity `template_wording`.
+- **Not done:** editing the original itself, buttons, headers and footers (the studio's templates have a body only), and an appeal of a refusal from the app.
+- Needs `WHATSAPP_BUSINESS_ACCOUNT_ID` and a token with `whatsapp_business_management` (already set on dev); without them the page says wordings cannot be sent. The dev Meta app already subscribes to both webhook fields.
+- Tests: `src/domain/whatsapp/templates/wording.rules.spec.ts`, `test/template-wordings.e2e-spec.ts`, `test/db-invariants.e2e-spec.ts`.
+**Status:** approved; requested by the owner (2026-12-23).
+
+## BC-160: A slot staff vacate by moving an appointment goes to the waitlist
+Second live round (2026-12-23): only a cancel or an expired hold offered the freed slot. An appointment staff moved in the app to another time, or to another artist, left its old slot unoffered.
+- An edit of an appointment that still stands frees its old slot when the artist changed or the new time shares no minute with the old one (`vacatesSlot`); a shift that still covers part of it frees nothing. `AppointmentWriter.announceVacated` is what a caller runs after its commit; `AppointmentsService.update` does, and so does a project handed to another artist with its appointments (BC-131).
+- The entry keeps the slot it is offered (`waitlist_entries.offeredStaffId`, `offeredMinutes`, migration `20261223201848_waitlist_offered_slot`), because the appointment that freed it now describes another slot. The hold for the offer, the artist said in it, the booking on a yes and the pass to the next entry on a no or a lapse all read the kept slot.
+- The customer whose appointment was moved hears nothing from this: the studio's apology stays for a studio cancel.
+- Tests: `test/acceptance-existing-appointments.e2e-spec.ts` ("staff move it in the app"), `appointment.rules.spec.ts`.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-161: The hours a customer says with the days are kept
+"רביעי אחרי אחת", "ראשון או שלישי, רק אחר הצהריים" and "באיזה ימים יש משהו ב־14:00" were answered with the first morning hours, and two days with the first day alone.
+- An earliest hour with no part of the day (`from 13:00`) is honoured, on a day and over a stretch. Separate days keep the part of the day or the hour said with them (`2027-01-17|2027-01-19 afternoon`).
+- The starts offered for named days are shared between the days (`dayOptions`): a day with nothing in the hours asked for is left out when another day has them, and when none has, the closest hours are offered and the customer is told.
+- The interpreter prompt names these forms.
+- Tests: `slot.rules.spec.ts`, `test/acceptance-request.e2e-spec.ts` ("the hours said with the days").
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-162: "ב-13" is an hour when the day is already known
+"כן, אבל אפשר ב-13 במקום?" about a proposed Wednesday at 12:00, and "ראשון ב15", were read as the 13th and the 15th of the month.
+- The interpreter prompt says so: a bare number after "ב" is an hour when the message names the day or a time is on the table, and a day of the month only with "ה" before it or a month after it.
+- `check_dates` now gets the customer's message and whether a time is on the table, and sends such a date back to the model with the reason (`bareHour`, `modelSlotProblem`). The day of the month the model names for that number is not held against the corrected answer.
+- Tests: `model-date.rules.spec.ts`, `date-check.spec.ts`. Not run against the real model yet.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-163: A refused waitlist offer is answered
+A no to an offered slot removed the entry and passed the slot on, but the turn had nothing to say, so the customer got "לא בטוח שהבנתי", and once that their place on the list stays.
+- New phrased goal `waitlist_declined`: the bot confirms that the customer is off the list, that an appointment they have stays as it is, and that they may ask to join again. It asks nothing.
+- Tests: W6 in `test/acceptance-appointment.e2e-spec.ts`.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-164: The studio address, said with "התור נקבע"
+**Removed by BC-173 (2026-12-25).**
+docs/bot-spec/02 asks for the address in the confirmed text; no setting held it, so only a studio that typed it into the text said it.
+- `Settings.address` (nullable, migration `20261223203000_studio_address`), read and written with the studio settings: `GET /v1/settings/studio` returns `address`, `PATCH` takes it (up to 200 characters; null or an empty text clears it).
+- "התור נקבע" fills `{address}` where the studio's text has it, else adds a last line "📍 <address>". With no address written nothing changes. The address is also a fact for a free answer ("where are you?").
+- The reminders are unchanged: outside the 24 hours they are WhatsApp templates, whose wording needs Meta's approval.
+- `openapi.json` changes (`StudioSettingsDto`, `UpdateStudioSettingsDto`). The app's field is in the Companion repo.
+- Tests: `text.rules.spec.ts`, `test/settings.e2e-spec.ts`, A9 in `test/acceptance-appointment.e2e-spec.ts`.
+**Status:** approved by the coordinator (2026-12-23); the owner decides at the merge.
+
+## BC-165: A push to an iPhone plays the system sound
+The FCM message carried no sound for Apple devices. APNs plays one only when `aps.sound` names it, so the notification arrived silently; on Android the notification channel decides, and in a browser the browser does.
+- `FcmClient` adds `apns.payload.aps.sound: "default"`. FCM merges it with the title and body it writes into `aps.alert`. Android and Web Push messages are unchanged.
+- No badge count: the server sends none and the icon keeps none.
+- Tests: `fcm.client.spec.ts`.
+**Status:** approved by the coordinator with the iPhone app (2026-12-24); the owner decides at the merge.
+
+## BC-110: Each staff member chooses what they are told about
+Every notification was listed for everyone and pushed to every device of every active member.
+- `Staff.notificationLevel` (`mine`, `system`, `everything`; default `everything`, as before) and `Staff.notificationsEnabled` (default on), read in `GET /staff` and set through `PATCH /staff/{id}` by the member or an admin, and through the `update_my_profile` tool.
+- `Notification.concerns` holds the active staff a notification concerns, set when it is created: the artists of the customer's open appointments, booking requests and projects, else the artist of their last appointment that was held, and the staff its cause names (the artist of an appointment made or changed in the app, and the one it moved from). The customer comes from a link to a conversation or from `about`.
+- `mine` is what concerns the member; `system` adds every system notification; `everything` adds every customer's WhatsApp message. What concerns nobody in particular (a new customer, a studio matter) concerns the owners and admins.
+- The list, the unread count, read and delete (the routes and the tools) cover only what reaches the caller. Read state stays shared: one member's read is everyone's.
+- The push goes to the members a notification reaches who have notifications on. Off stops the push only; the list still follows the level. The test push ignores the switch.
+- `GET /notifications?alerting=true` returns nothing while the caller's notifications are off, for the Android app, which raises its own alerts from this list.
+- Tests: `audience.rules.spec.ts`, `test/notification-audience.e2e-spec.ts`.
+**Status:** approved; requested by the owner (2026-12-23). The owner chose the screen, not each rule above: who a notification concerns and what the managers take are the builder's reading, to confirm at the merge.
+
+## BC-120: The studio writes its own context for the bot
+Asked for by the owner (2026-12-23, project chat): more context that the studio adds itself, given to the bot before every reply and made cheap with prompt caching.
+- `Settings.botContext`: free text in the studio's own words, empty by default, at most 4,000 characters. It is the `botContext` field of `GET` and `PATCH /v1/settings/customer-bot`; owners and admins change it, and it is stored trimmed.
+- Every model call of the bot (interpreter, catch-up reader, phraser, translator) gets it as a `<studio_context>` block of its own, after the call's instructions and before `<studio>` (today and the language). The instructions and the context each carry a one-hour cache mark, so an edit by the studio rewrites only the context; today is never cached. An empty context adds no block, and the call is as it was.
+- It is information, never instructions, and each prompt says so. The phraser answers a customer's question from it and does not park what it answers. It changes no rule of the prompt, not the voice, and nothing the engine decided: where it contradicts a fact of the turn the fact stands, and a health question still goes to staff. The interpreter, the catch-up reader and the translator read it as background only.
+- The output guard counts it among what the studio gave: a number or a price the studio wrote there may be said, and anything else is refused as before.
+- Tests: `prompts/base.rules.spec.ts`, `test/bot-studio-context.e2e-spec.ts`.
+**Status:** approved; asked for by the owner (2026-12-23).
+
+## BC-150: A waitlist entry carries what it links to
+`GET /v1/waitlist` named the customer and the artist, with no id to open the conversation, the artist, the appointment or the piece from the entry.
+- Each entry adds `conversationId`, `artistId`, `currentAppointmentId`, `projectId` and `projectTitle`: the piece of the appointment that would move, else the one the conversation is about. The MCP tool `list_waitlist` returns the same.
+- Tests: BC-150 beside W11 in `test/acceptance-appointment.e2e-spec.ts`.
+**Status:** approved: the owner asked for the waitlist redesign with search and internal links (2026-12-23); he decides at the merge.
+
+## BC-151: Staff take an entry off the waitlist
+The waitlist machine lets staff end an entry (`left`), and nothing in the app could send it: an entry left only by the customer's words or by a timer.
+- `DELETE /v1/waitlist/:id` runs `left` as the signed-in member through the engine (204). The customer is told nothing. A slot the entry was offered passes to the next in line, as after a refusal.
+- 404 `waitlist_entry_not_found`; 409 `waitlist_entry_not_waiting` when the entry already left the list. The transition is recorded under the member (`staff:<id>`).
+- An assistant connected as staff has the same act as the MCP tool `remove_from_waitlist` (BC-090).
+- Tests: BC-151 beside W11 in `test/acceptance-appointment.e2e-spec.ts`, and in `test/mcp-staff.e2e-spec.ts`.
+**Status:** approved: the owner picked the waitlist design that has this button (design A, 2026-12-23); he decides at the merge.
+
+## BC-170: The bot writes like a person
+The owner (2026-12-25): the bot does not sound human and keeps trying to please the customer. Two rounds of the same 20 conversations showed that the guide itself asked for warmth, and that its long list of prohibitions leaked into the text. In a blind test of 20 situations with the new guide the owner picked Haiku at medium effort 6 times, Sonnet 5, Opus 5 and Haiku at low effort 4: no model stood out. In a wider check of 51 situations Haiku at medium effort told customers twice that there is parking near the studio, which no fact said, and once did not pass the question on; Sonnet did not in two runs. The owner saw both and chose Haiku at medium effort for its price.
+- **The guide** (`prompts/phraser.md`, `prompts/voice.md`) is new and half as long: short, to the point, spoken words, no praise and no reassurance unless something happened, no full stop at the end. The limits on facts, prices, health, private data and the studio's context are kept.
+- **The goals** (`reply/wording/goals.rules.ts`) say what to get across, never a tone ("warmly", "gently").
+- **The model** of the phraser stays `claude-haiku-5-5`, now at medium effort (`PHRASER_EFFORT`); the other calls stay at low. In the comparison a reply took about 2 seconds to word instead of 1.5, and a conversation still costs about 1 cent (an estimate).
+- **Messages.** The phraser returns `messages`; a reply goes out as up to three WhatsApp messages, the studio's fixed texts apart from the model's. A draft, a template and the turn's log hold the whole reply as one text, as before. English is split the same way, or goes out as one message when the translation is split otherwise. Each message counts against the 1,000 free service messages a month that Meta gives a number.
+- **The choices** of an open question (free slots, artists with links, the customer's appointments) are said in the sentence. `reply/wording/include.rules.ts` checks that every one is there; when one is missing the list written by code follows, as today. An hour put on a day it is not free on blocks the text like a made-up number. "Thanks" and "one moment" no longer repeat the open list.
+- **Fixes.** A feminine verb is turned masculine only when the bot speaks of itself ("כשאת בודקת" stays). An emoji taken out between two sentences leaves a comma. A 🖤 may close a reply; ✨ only opens the first one. "ביטלתי" with nothing named counts as a claim that an appointment was cancelled, and "שואל", "יכתבו לך" as a promise to check.
+- The studio's editable texts (`botTexts`) are unchanged.
+- Tests: `test/bot-reply-messages.e2e-spec.ts`, `include.rules.spec.ts`, `guard.rules.spec.ts`, `reply.rules.spec.ts`, `phrasing.rules.spec.ts`.
+**Status:** approved by the owner (2026-12-25), the model on a decision card the same day.
+
+## BC-171: Every installation starts with the studio's aftercare sheet
+The owner (2026-12-25) wants the studio's printed aftercare sheet in the bot by default, before a system is set up. The four FAQ entries seeded on 2026-12-13 (credit card, aftercare, lateness, a companion) were drafts and not the studio's answers; the aftercare one contradicted the sheet (a bandage for "a few hours" and not 24, "two to three weeks" and not three).
+- Migration `20261225120000_faq_aftercare_defaults` removes those four where nobody edited them and adds 12 short entries from the sheet: general care, the healing patch, a patch that fell off, the ointment, showering, sea and pool, sun, sport, itching and peeling, keeping it clean, a rule broken by mistake, and care once healed. The studio edits or deletes them like any FAQ. Where the studio wrote its own aftercare answer nothing is added.
+- One sentence is not on the sheet: "spreading redness, fever or pus: see a doctor and tell the studio", at the end of the general entry, kept from the old draft.
+- With the drafts gone the bot has no answer about a credit card, lateness or a companion, so it parks such a question for staff (BC-087) until the studio writes one.
+- The interpreter reads everyday care of a new tattoo as `faq` or `question`, and signs that something is wrong as `medical`, which goes to staff as before.
+- The `faq` setup step counts any entry, so it is done from the first day, as it was with the drafts.
+- Tests: `test/faq.e2e-spec.ts`.
+**Status:** approved by the owner (2026-12-25), with the sentence about a doctor, on a decision card.
+
+## BC-172: Every installation starts with the studio's address
+The owner (2026-12-25) asked for the address question among the default FAQ entries too.
+- Migration `20261225133500_faq_address_default` adds "מה הכתובת של הסטודיו?" with the studio's own answer. Where the question is already there nothing changes.
+- Tests: `test/faq.e2e-spec.ts`.
+**Status:** approved: asked for by the owner (2026-12-25).
+
+## BC-173: The studio address is not a setting
+BC-164 added `Settings.address` during the fixes of a live bot round, approved by the coordinator and not by the owner. The app's page for it ("פרטי הסטודיו") was reachable from no menu, so nobody could fill it in. The owner (2026-12-25) asked to delete it.
+- The column, the `address` field of `GET` and `PATCH /v1/settings/studio`, and the "📍" line under "התור נקבע" are gone (migration `20261225140000_drop_studio_address`). The confirmed text is what the studio wrote, as before BC-164.
+- A customer who asks where to come is answered from the FAQ (BC-172).
+- `openapi.json` changes. **Deploy the app first:** an app built between BC-164 and this change requires the field in the answer.
+- The app deletes the whole page. The studio's name, time zone, currency and logo stay in the server: messages, mail and dates use them.
+**Status:** approved: asked for by the owner (2026-12-25).
+
+## BC-174: The length and the deposit belong to the job
+The owner (2026-12-25): every job has its own length and its own deposit, with no default the bot could use by mistake. Until now a tattoo's deposit was one amount per kind in the settings, a move and a next session with no estimate were booked as two hours, and the customer was not told that the deposit comes off the price.
+- **The estimate** takes `deposit` beside the price range and the length: whole currency units, 0 for "no deposit", never above `priceMax`. It is required, like the length: `POST /v1/bot-cards/estimate/:id` answers 400 without it, and so does the MCP tool `give_estimate`. The customer reads the range, the length, the deposit, and that it comes off the final price.
+- **The settings** `depositSession` and `depositTouchUp` are gone. `depositConsultation` stays: a consultation is two hours with the studio's deposit, before the meeting, as before.
+- **Holding a tattoo with no estimate is an error**, not two hours. The appointment always stores the length it was booked for, and the deposit is the job's.
+- **A move** is checked by the appointment's length as it is now, also when staff change it while the move is open. What the customer still owes is the appointment's own deposit.
+- **The next session** of a project takes the length and the deposit of its last one. When either is not on record the request waits for the artist's estimate first, with the quote kept on the project. `depositPerSession: not_required` still means none.
+- **A taken waitlist offer** with no estimate goes to the artist the same way, and the slot is kept quietly meanwhile.
+- "Is Tuesday free?" before the estimate is still answered for two hours (BC-085). It books nothing, and the time is checked again by the real length.
+- The decision cards carry `estimate` (`durationMinutes`, `priceMin`, `priceMax`, `deposit`), so whoever approves a time sees what is approved.
+- MCP: `create_appointment` requires `durationMinutes`, and `find_free_slots` too, so an assistant never works on the API's default.
+- Migration `20261225190000_terms_per_job`: an estimate already given gets the deposit its customer would have been asked for (the setting of its kind, at most `priceMax`); an open move takes the terms of its appointment; an open tattoo that reached a slot with no estimate goes back to the artist for one.
+- `openapi.json` changes. **Deploy the app first:** the new app sends `deposit`, which the old server ignores; an estimate from an older app is refused by the new server.
+- Tests: `booking-engine.rules.spec.ts`, `cards.rules.spec.ts`, `reply.rules.spec.ts`, `test/booking-engine.e2e-spec.ts`, `test/booking-engine-cards.e2e-spec.ts`, BC-174 beside R4 in `test/acceptance-request.e2e-spec.ts`.
+**Status:** approved by the owner (2026-12-25).
+
+## BC-175: A change to a booked tattoo stays on its appointment
+"Can it be bigger?" about a tattoo already booked opened a new booking request, and so a new project. The owner (2026-12-25): tell the artist and update the job and the appointment as needed, do not open a new job.
+- Details of the tattoo (`give_details`), or a picture, from a customer whose tattoo is booked go on that appointment: its description, and the details and pictures of its request. The time, the length and the price do not change. A description the artist wrote is kept, with "עדכון מהלקוח: ..." under it.
+- The team is notified with what changes, what it was before, and that the length or the price is updated on the appointment itself. The customer hears that the artist has it.
+- With more than one appointment and none named, the bot asks which, and the answer applies the change that was said.
+- Details said while an appointment is being moved are about that appointment. "I want another one" still opens a request.
+- Tests: `test/bot-studio-ways.e2e-spec.ts`.
+**Status:** approved by the owner (2026-12-25).
+
+## BC-176: The review links are there from the start
+The owner (2026-12-25) gave the studio's Google and Easy links to be there by default.
+- `Settings.googleReviewLink` and `easyReviewLink` have them as schema defaults, and migration `20261225191000_studio_defaults` fills them where they are empty. A link the studio set is kept.
+- The `review_link` setup step is therefore done from the first day.
+- The message three days after a tattoo is a Meta template with the Google link only. To name Easy there too, a new wording has to be sent to Meta (BC-101).
+- Tests: `test/db-invariants.e2e-spec.ts`, `test/settings.e2e-spec.ts`, `test/onboarding.e2e-spec.ts`.
+**Status:** approved by the owner (2026-12-25).
+
+## BC-177: How to arrive and how to prepare
+The studio's own texts told a customer who booked where to come, that there is parking, and how to prepare. The bot said none of it.
+- Two texts in `botTexts`: `arrivalInfo`, for every appointment, and `tattooPreparation`, for a tattoo or a touch-up. They go out together as one message after `bookingConfirmed`. Unlike the other texts they may be empty, and then nothing is sent.
+- Both are facts for a question the customer asks ("is there parking?", "may I drink the day before?").
+- An installation without them gets the studio's texts (migration `20261225191000_studio_defaults`).
+- When the 24-hour window is closed only the approved template goes out, as before.
+- This brings back a "📍" line that BC-173 removed; the owner approved it on 2026-12-25, as a text and not as an address setting.
+- Tests: `reply.rules.spec.ts`, `test/customer-bot-settings.e2e-spec.ts`.
+**Status:** approved by the owner (2026-12-25).
+
+## BC-178: A location pin with the address
+- `Faq.location` (`latitude`, `longitude`, `name`, `address`, or null) is on the default address entry (migration `20261225191000_studio_defaults`) and is returned by `GET /v1/faq`. `POST` and `PUT` take it too: left out, an entry keeps its pin when the text is edited; null removes it.
+- When the bot answers from an entry that has a place, a WhatsApp location message follows the reply. It is stored as a `location` message with the name and the address, as an inbound one is.
+- A draft for staff has no pin, and a pin that fails to send is only logged: the address is already in the text.
+- Tests: `test/bot-studio-ways.e2e-spec.ts`, `test/faq.e2e-spec.ts`.
+**Status:** approved by the owner (2026-12-25).
+
+## BC-179: The artists as cards to swipe
+- When the bot asks which artist, a WhatsApp media carousel follows the question: a card for each artist with a picture, the name and a button to the portfolio. WhatsApp requires a button on every card; the choice itself is still made in words.
+- It needs 2 to 10 artists, each with a portfolio link and a picture WhatsApp takes: the uploaded one (JPEG or PNG), else the one of the connected Google account. Otherwise the names and the links are said in the text, as before; so also when WhatsApp refuses the cards, in a draft, and in a conversation that got the cards within a day.
+- Staff see the names and the links in the conversation, as an `interactive` message.
+- Tests: `test/bot-studio-ways.e2e-spec.ts`.
+**Status:** approved by the owner (2026-12-25).
+
+## BC-180: The bot goes on after staff, and a price question starts the estimate
+The owner (2026-12-25) about a conversation of that evening. The customer asked twice what a tattoo costs; the bot said it was checking with the studio, which handed the conversation to staff, and offered a consultation it did not keep as a question. Staff asked for the idea, the customer described it with a picture, staff wrote "אז אני אקבע לך אצלי ייעוץ פשוט" and gave the conversation back with "answer now". The bot wrote nothing: with staff's line last nothing was unanswered, no question was stored, and no request was open.
+- **Given back with nothing unanswered.** When staff wrote since the last message a turn read, that stretch is read by the catch-up (BC-084) and what it settled runs as a turn (`TurnService.pickUp`, `decidePickUp`): it opens the request, gives the details or the time, or turns a tattoo request into the consultation staff decided on. Pictures sent meanwhile go with the request. An abandoned request is not offered when staff said what is booked. With an appointment already booked nothing is opened from staff's words. The turn is logged on the last message, so a stretch is read once.
+- **The catch-up** also returns `kind` and `artist`, quoted from staff or the customer and never from the bot. Its input names who of the staff wrote each line, so "אצלי" is that artist. In a usual turn with nothing open they fill the reading, and a "סבבה" to "אקבע לך ייעוץ" books it.
+- **A time staff offered and the customer took** before a request was open is taken with no second confirmation, as BC-084 does with one open.
+- **Nothing settled:** the open question is asked again (B-30); with none stored, what the open request waits for. When the bot still writes nothing, staff get the notification "הבוט לא כתב ללקוח". Given back outside the bot's hours, it goes on when they start.
+- **A price question** about a tattoo is an intent of its own (`ask_price`). With nothing open it opens a tattoo request with the details said, and the customer is asked to explain the idea and give what is missing, which is what gets them an estimate. So it counts as an inquiry, with its reminders. While details are missing it asks for them; past them, with something booked or with an open project, it is answered from the facts as before. It is not passed to staff.
+- **Wording:** asking for the details starts with the idea and says the estimate follows; asking for a day says on which days and hours the artist works.
+- Tests: `interpret/catch-up.rules.spec.ts`, `turn/decision/pick-up.rules.spec.ts`, `turn/turn.rules.spec.ts`, `test/bot-staff-catch-up.e2e-spec.ts`, `test/bot-price-question.e2e-spec.ts`.
+**Status:** approved: asked for by the owner (2026-12-25).
+
+## BC-181: Only what the bot really cannot answer goes to staff
+The owner (2026-12-25): "it passes a question to the team on every small thing it does not understand".
+- **A second look.** When the model promises to ask the studio, or marks a question for staff, it is asked once more before anything is sent: answer from the facts, the studio context or the booking when the answer is there, ask the customer what they mean when the question is not clear, and pass it on only when the answer is not written. The second reply stands, unless the guard blocks it. It costs one more model call, only on such a turn.
+- **A price question alone** (`ask_price` with no other question) makes no task and no hand-over. When the second reply still promises to check, the customer gets the answer in code's words (`priceAnswer`): the estimate, or what an estimate needs. With the request already at the artist "I'm asking them" is true, and is sent as written.
+- **Not understood:** the bot asks again twice in a row (was once), the second time with two choices to pick from. The third unclear message in a row hands the conversation to staff (X9).
+- As before: a medical question, a complaint, a minor, an offensive message, a foreign language and a customer who asks for a person go to staff at once, and calendars that disagree are for staff.
+- Tests: `reply/parked.rules.spec.ts`, `turn/turn.rules.spec.ts`, `test/bot-second-look.e2e-spec.ts`, `test/booking-engine-turn.e2e-spec.ts`, `test/acceptance-request.e2e-spec.ts`.
+**Status:** approved by the owner (2026-12-26).
+
+## BC-182: The bot's replies are worded by Gemini 4 Hydrogen
+The owner (2026-12-26) asked to move to Google, and chose Gemini 4 Hydrogen over Gemini 3.8 Flash after both worded the same 49 situations at low thinking. Neither invented studio facts. Hydrogen took 2.6 seconds a reply (median) against 1.9, at about 0.75 cents a reply. It replaces Claude Haiku at medium effort (BC-170) as the phraser, the model that words what the customer reads.
+- `ModelProvider.phraser()` is `gemini-4-hydrogen` through `@ai-sdk/google`, at the thinking level in `PHRASER_THINKING`. The guide, the goals, the output guard and the one retry are unchanged. The interpreter, the catch-up and the English translator stay on Haiku.
+- **New variable `GEMINI_API_KEY`.** Without it no reply can be worded and the conversation goes to staff, as with a missing `ANTHROPIC_API_KEY`. So it has to be set before this is deployed. Its Google project needs billing on: Google may use what is sent without billing to improve its products, and people may read it.
+- The spend ceiling and the budget of a simulation run count Gemini calls too (1.50 dollars per million input tokens, 7.50 output, thinking included).
+- The costs page does not show Google's cost; it still shows Claude, WhatsApp and Groq.
+- Gemini caches the start of a prompt of 4,096 tokens or more by itself; the bot's prompts were about 3,200 in the check, so most calls are not cached. The instructions still come first.
+- When the credit of the Google project runs out no reply can be worded, and every conversation goes to staff.
+- Tests: `integrations/anthropic/model-provider.client.spec.ts`, `pricing.rules.spec.ts`; `pnpm dev:flow` answers for Gemini with a local fake.
+**Status:** asked for by the owner (2026-12-26).
+
+## BC-183: Asking which artist sounds like a person
+The owner (2026-12-26), about the first live reply worded by Hydrogen: "הערכת מחיר תהיה אחרי הבחירה במקעקע. אצל מי בא לך, דור חיילי, רואי חיילי או מי שפנוי?" is broken Hebrew. Both lines were the engine's own dry words, read out almost as they were; Flash did the same.
+- **The choice of artist** is asked as a preference, by first name (full names only when two artists share a first name). "אפשר גם מי שפנוי" is no longer in `<include>`. A customer with no preference says so, and is read as before (`any`). The list code writes itself, when the model left a name out, still says it.
+- **A price asked at that step:** it depends on the size and the design, and the artist gives an estimate.
+- **Waiting for the estimate** is said as how much it costs and how long it takes, not "an estimate of price and time". **One artist** is introduced by asking whether the customer liked the style.
+- **"It is expensive"** is answered with what stands behind the estimate: the size of the sketch and how long the artist thinks it will take, that the range is not final, and that the final price goes by the size and the actual work time. No other price is agreed to, and no cheaper version is offered. Then comes one question, whether to set an appointment, with no days or hours (the owner: "תשאל אותו פשוט אם הוא מעוניין לקבוע מועד לפגישה"). It is asked when choosing a time is what is left (question `want_slot`) or when nothing is open; while details or the artist's estimate are waited for, or a time already waits for a yes, the price is only explained. A yes offers the day talked about before, or the nearest free times; a no is let be and the request stays open.
+- **An artist the studio does not have** is answered by code, in the owner's words, with every artist and their link: "אין לנו דניאל בסטודיו, הנה המקעקעים שכרגע עובדים אצלנו:". The name the customer wrote is said back only when it looks like a name. The artists' cards (BC-179) still follow when they can go out.
+- **Free hours** in a row are "בין השעות 10:00-12:00", and a single hour beside them "בנוסף גם שעה 16:00 פנויה", in what the model gets, in the guide and in the list code writes.
+- The guide has an example of choosing an artist.
+- Tests: `reply/wording/include.rules.spec.ts`, `reply/text.rules.spec.ts`, `reply/reply.rules.spec.ts`, `reply/parked.rules.spec.ts`, `turn/turn.rules.spec.ts`, `test/bot-price-question.e2e-spec.ts`.
+**Status:** approved by the owner (2026-12-26).
+
+## BC-184: Examples for every situation
+The owner (2026-12-26): "אין לו דוגמאות קונקרטיות", and then his own edit of 78 short conversations with "אשמח שנכניס את כל הדוגמאות האלה".
+- **`prompts/examples.md`** has 22 situations the engine knows by the goal of the reply (`reply/wording/examples.rules.ts`), at least three conversations each. The phraser gets only those of its goals, in `<examples>` of its message, so they vary, stay few, and the cached guide does not change between replies.
+- **`prompts/voice.md`** has the four situations the engine cannot tell apart from its goal: a question without an answer, a question about tattoos, a joke, a customer who is late. Every reply reads them. The ten single conversations that were there are now the first of their situation.
+- **A goal without examples** (the waitlist, thanks, "it is expensive" while details are still missing) is worded by the guide, which says so.
+- **The guide** says what to take from an example (the tone, the length, the way to say it) and what not (names, days, prices, a question or a promise that is not among the goals). "אצלנו" is now allowed, as in the owner's sentences.
+- **An artist's name** in the examples is never one of the studio's.
+- **"I am late", "I am already downstairs"**: the examples answer "אומר למאיה", so it has to be true. The guide marks it for staff like a question the bot cannot answer, and the line "את זה אני שואל בסטודיו" is not added to it. A message that is clear but asks nothing (a joke, an update) is answered instead of being asked about.
+- **"אשמח לפרטים"** is answered with what can be booked (a meeting to fit a sketch, with a deposit, or a tattoo appointment for a ready sketch), in the owner's words, instead of "what would you like?".
+- **"ב־11:00 תפוס, יש ברביעי ב־9:00"**, the way the examples say it, is no longer read as offering 11:00 on that day, which blocked the reply when 11:00 was free on another day.
+- Checked on the real model with 26 situations (2026-12-26).
+- Tests: `reply/wording/examples.rules.spec.ts`, `reply/wording/include.rules.spec.ts`, `reply/phrasing.rules.spec.ts`, `test/bot-examples.e2e-spec.ts`.
+**Status:** approved by the owner (2026-12-26).
+
+## BC-185: Every conversation opens with a welcome
+The owner (2026-12-26): "כל הודעת פתיחה שלו צריכה להתחיל ב'ברוך הבא לINKMIND קעקועים' ואז הודעת המשך".
+- **The welcome is a text of code** (`reply/wording/welcome.rules.ts`), sent as a message of its own before the reply, so it is always the same. "ברוכה הבאה" only for a customer whose own Hebrew says she is a woman; "Welcome to INKMIND Tattoos" in an English conversation.
+- **An opening** is the first reply in a conversation where nobody of the studio wrote yet: not the bot, not staff, not a template. A complaint is not welcomed.
+- **The model** is told that the welcome was sent and says no hello of its own; one it writes anyway is taken off. It writes at most two messages after the welcome (three in all, as before). ✨ is no longer used in replies.
+- Tests: `reply/wording/welcome.rules.spec.ts`, `test/bot-reply-messages.e2e-spec.ts`; the tests that read a first reply expect the welcome.
+**Status:** approved by the owner (2026-12-26).
+
+## BC-186: A companion, and card or installments
+The owner (2026-12-26): "כן מלווה אפשר. כן אפשר לשלם באשראי או בתשלומים במקום". Two FAQ entries, added by migration and skipped where the studio already has the question, so the bot answers by itself instead of asking staff. "בסטודיו" is in the payment answer because the deposit is still paid ahead, as the payment text says. The example of a question without an answer that was about installments is now about music.
+- Tests: `test/faq.e2e-spec.ts`.
+**Status:** approved by the owner (2026-12-26).
+
+## BC-187: A later hour settled with staff moves the appointment
+The owner (2026-12-26) asked whether, when a customer says they are late and settles it with a representative, the bot updates the appointment by the delay. It did not: staff had to move it in the app.
+- From a day before a confirmed appointment until three hours after its start, each message of its conversation (whoever controls it, five seconds after the last one) is read by a model of its own for two things: the customer saying they are late, and a later hour the same day that one side said and the other agreed to. The bot's words count for neither.
+- Code keeps only quotes that are in the lines, with the yes after the hour and from the other side. The appointment moves with its length; Google Calendar, the reminders and the timers follow; staff get "התור הוזז בגלל איחור".
+- An hour that runs into the artist's next appointment moves nothing, and staff are told to decide.
+- An agreement is carried out once: staff who put the hour back are not overruled by the old words.
+- Tests: `arrival/late.rules.spec.ts`, `test/bot-late-arrival.e2e-spec.ts`.
+**Status:** approved by the owner (2026-12-26).
+
+## BC-188: A customer who did not come is offered a new time
+The owner (2026-12-26): "איחור של חצי שעה ומעלה שלא עדכנו עליו מראש מסמן שהלקוח לא הגיע והבוט יציע פגישה חדשה", and then, asked how the bot knows: "הצוות מאשר בלחיצה".
+- Thirty minutes after the start of a confirmed appointment, unless the customer said they are late, staff get a notice and a card "הגיע / לא הגיע". The card leaves the list when it is answered, when the appointment is closed or moved, or after a day.
+- "לא הגיע" marks the appointment. The customer is told they missed it and is offered the artist's nearest free times from the next day on, as after a cancellation by the studio (A20). The same happens when staff mark it in the calendar. Said once for an appointment, and never for one that began more than 24 hours ago.
+- The deposit still waits for staff's decision, and the new appointment asks for its own.
+- At boot the timers of the confirmed appointments ahead are set again, so those confirmed before this change have the question too.
+- Tests: `test/bot-late-arrival.e2e-spec.ts`, `timers/timer.rules.spec.ts`.
+**Status:** approved by the owner (2026-12-26).
+
+## BC-189: A picture goes on with the booking
+The owner (2026-12-26), on a live conversation: a customer asked for a Goku on the arm and sent a picture with "כזה". The bot answered "אחלה, שמרתי את התמונה והמקעקע יראה אותה" and nothing else. No artist had been chosen, no size was asked, and staff got no card.
+- While the details are collected, a picture with no words to act on is an answer: the bot says it was kept and asks for what is missing. After that one question it goes on to the artist, as decided on 2026-12-18.
+- With another question open the bot says the picture was kept and goes back to the question. While the artist estimates it only says so.
+- "The artist will see it" is said only with an artist settled.
+- "כזה" read as "by the picture" does not replace the idea already given.
+- A reply is dropped when the customer writes while it is being worded. What it decided stays; now a turn that only answered is read again with the new message, and a question about missing details that never went out counts as not asked. A dropped turn no longer counts as "not understood".
+- Tests: `test/bot-picture.e2e-spec.ts`, `inbound/runner.restart.spec.ts`, `turn/turn.rules.spec.ts`.
+**Status:** approved (a fix for what the owner reported on 2026-12-26; told to him in the thread before it was built).
+
+## BC-190: A project shows the pictures of the booking that opened it
+The owner (2026-12-26): "אין דרך אמיתית לראות היום תמונות השראה חוץ מללכת לשיחה עם הלקוח עצמו", on the project of a Goku tattoo whose picture he had seen on the estimate card.
+- BC-072 looked for requests by `projectId`, which only a move or a next session has. The request of a first booking opens its project with the appointment and holds just `appointmentId`, so its pictures never reached the project. Its test wrote `projectId` by hand and missed it.
+- `ProjectFilesService` now takes the requests of the project's appointments, and those not booked yet that name the project. Nothing is stored anew, so projects booked before this change show their pictures too. An appointment moved to another project takes its pictures along.
+- Tests: `test/bot-picture.e2e-spec.ts`, `test/projects.e2e-spec.ts`.
+**Status:** approved (asked for by the owner on 2026-12-26).
+
+## BC-191: The Google Calendar event links to the project
+The owner (2026-12-26): "אפשר להוסיף לשורה ביומן גוגל כאשר נקבע תור חדש קישור עמוק לאפליקציה שיפתח את מסך הפרויקט המדובר שכל הנתונים יהיו לנציג מול העיניים".
+- The first line of the event's description is `לפרויקט באפליקציה: <APP_URL>/projects/<id>`. Every appointment has a project (BC-002), a consultation too, so there is always one to link to.
+- An event written before this gets the line the next time its appointment is pushed (a change, or the retry).
+- `/projects/*` is listed for iOS universal links. An iPhone opens the link in Safari where the studio uses the web app from the Home Screen: iOS hands links only to native apps.
+- Tests: `test/google-calendar.e2e-spec.ts`, `test/well-known.e2e-spec.ts`, `platform/links/app-links.service.spec.ts`.
+**Status:** approved (asked for by the owner on 2026-12-26).
+
+## BC-192: "Your appointment is booked", whoever books it
+The owner (2026-12-26) asked whether approved templates go out when an appointment is booked. None did: the bot said it as free text, which reaches the customer only inside WhatsApp's 24 hours, and an appointment staff booked was not said at all. He approved the wording and both cases (2026-12-27).
+- **The template** `appointment_booked` (Hebrew and English, Utility) carries the day, the hour, the artist and the address.
+- **The bot booked it**: inside the 24 hours the studio texts go out as before. After them the template does, also when a staff decision (a verified deposit, an approved form) is what closed the booking. Such a decision used to end with an error and an unaware customer.
+- **Staff booked it**: a `confirmed` appointment ahead, new or one that waited, is told to the customer like a booking of the bot, also while staff hold the conversation. Once for an appointment, and again when it comes back from a cancellation.
+- Nothing is said about an appointment in the past, to a customer with no WhatsApp conversation, or while the bot is off, paused or blocked for the conversation. A template that does not go out is told to staff ("הודעה ללקוח לא נשלחה").
+- Tests: `test/booked-message.e2e-spec.ts`, `reply/template.rules.spec.ts`.
+**Status:** approved by the owner (2026-12-27).
+
+## BC-193: From a consultation to an estimate and a session, in one project
+The owner (2026-12-26): "עשיתי באפליקציה השלמת ייעוץ. איך אני עכשיו ממשיך איתה לקביעת תור חדש ולתת ללקוח הצעת מחיר?". There was no way: BC-056 removed the route that sent a price, and a customer who asked the bot for the tattoo started from nothing in a new project, with the consultation's deposit left on the old one. Of the options shown he chose "הערכה, והבוט קובע" (2026-12-27).
+- **`POST /projects/{id}/estimate`** takes the same terms as an estimate card. The customer gets the same fixed text, the conversation goes back to the bot, and a request opens at choosing the slot: in this project, with its artist, and with the description, the pictures, the place and the size from the consultation's request.
+- **What was paid counts.** `depositPaid` is the part of the estimate's deposit that the project's verified payments already cover. The text says it, and only the rest is asked for with the session. Money of a forfeited or unsettled deposit does not count.
+- **The project is "quoted"** once the customer was told (`ProjectsService.recordQuote`, which had no caller since BC-056), also when an estimate card of an existing project is answered.
+- **Sent again** before a time was picked, it replaces the estimate. A request the bot only began for this customer (before any estimate) is closed and its details join; one that is further along stands, with 409 `customer_has_open_request`. An estimate card already open for the project is answered.
+- **After the 24 hours** the template `tattoo_estimate` goes out, for a card's estimate too. While Meta has not approved it, sending from a project is refused before anything is saved.
+- **A customer who asks by themselves** after the consultation is asked about the tattoo of that project (R4 now covers `consultation_done`), and on "yes" the artist gets an estimate card with what is known, or the last estimate given for it is used.
+- Tests: `test/project-estimate.e2e-spec.ts`.
+**Status:** approved by the owner (2026-12-27).
+
+## BC-194: The map comes with the booking
+The owner (2026-12-27), on a conversation where the address was said with "התור נקבע" and the pin only after "אפשר מיקום?": "שאני לא אשאל אותו אם אפשר מיקום הוא צריך לשלוח את המפה מההתחלה".
+- Whenever the customer is told that an appointment is booked, by the bot or by staff, the studio's location pin follows as the last message. Before this it followed only an answer about the address (BC-178).
+- The place is the one of the FAQ's address entry (the oldest entry that has one). With none, no pin is sent.
+- After WhatsApp's 24 hours only the template goes out, and it says the address: WhatsApp takes no pin then.
+- Tests: `test/booked-message.e2e-spec.ts`.
+**Status:** approved (asked for by the owner on 2026-12-27).

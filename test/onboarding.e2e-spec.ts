@@ -111,7 +111,8 @@ describe('Onboarding (e2e)', () => {
           .filter((s) => s.dismissed)
           .map((s) => s.id)
           .sort(),
-      ).toEqual(['closures', 'faq', 'review_link', 'team']);
+        // BC-176: the review link is set from the start, so there is nothing to skip.
+      ).toEqual(['closures', 'faq', 'team']);
       expect(
         (
           await call('post', '/onboarding/setup/steps/not-a-thing/skip').expect(

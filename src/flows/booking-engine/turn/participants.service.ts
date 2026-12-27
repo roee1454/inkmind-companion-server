@@ -6,7 +6,7 @@ import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.
 import { TimerScheduler } from '../timers/scheduler.service.js';
 import { mergeDetails } from './request.rules.js';
 import { questionAfter } from './question.rules.js';
-import type { RequestData } from './turn.rules.js';
+import type { RequestData } from './decision/decision.rules.js';
 
 /** Open states in which a request waits for the customer to start it: nothing was asked about it yet. */
 const NOT_STARTED = new Set<string>(['choosing_kind', 'choosing_artist']);

@@ -70,7 +70,7 @@ describe('WhatsApp platform cases (e2e)', () => {
       const conv = await conversation();
       expect(conv.customer).toMatchObject({ phone: BSUID, whatsappUserId: BSUID, name: 'Jane' });
       await flush(conv.id);
-      expect(t.whatsapp.sentText).toEqual([{ to: BSUID, body: 'בשמחה! מתי נוח לך?' }]);
+      expect(t.whatsapp.sentText).toEqual(['ברוך הבא לINKMIND קעקועים', 'בשמחה! מתי נוח לך?'].map((body) => ({ to: BSUID, body })));
 
       await post(message({ type: 'text', text: { body: 'זה המספר שלי' }, from_user_id: BSUID }, { profile: { name: 'Jane' }, wa_id: PHONE, user_id: BSUID }));
       expect(await t.prisma.customer.count()).toBe(1);

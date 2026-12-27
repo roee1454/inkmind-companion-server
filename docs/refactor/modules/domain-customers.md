@@ -47,6 +47,7 @@ BC-004, BC-005
 
 - `customer-overview.*` moved to `views` with `customer-overview.controller.ts` (`GET /customers/:id/overview`, tag `customers`, operation id pinned; BC-004). `validity.ts` is `health-declaration.rules.ts`, `customer-source.ts` is `customer-source.rules.ts`.
 - The 11 writes into `Customer` from the flows are not converted yet; each moves with its flow (step 6), as for `Conversation`.
+- BC-102: `blacklist/` holds the studio's blacklist: `CustomerBlacklist` is the one writer of the five blacklist fields (staff mark and clear through the customer routes, the bot marks after an abusive message), and tells staff when a marked customer returns.
 
 ## Layout
 
@@ -57,4 +58,5 @@ customers/       module, service, controller, dto, customers.rules
   intake/        intake.service, source.rules, attribution.rules
   lifecycle/     lifecycle.service, lifecycle.rules
   health/        health.service, health-declaration.rules
+  blacklist/     blacklist.service, blacklist.rules
 ```

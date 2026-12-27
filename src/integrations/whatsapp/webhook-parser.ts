@@ -21,6 +21,7 @@ type RawContact = { profile?: { name?: string; username?: string }; wa_id?: stri
 /** The payload keys that say what happened in an account, template or quality change. */
 const ACCOUNT_DETAIL_KEYS = [
   'event',
+  'message_template_id',
   'message_template_name',
   'message_template_language',
   'reason',

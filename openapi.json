@@ -176,6 +176,138 @@
         ]
       }
     },
+    "/v1/analytics": {
+      "get": {
+        "operationId": "AnalyticsController_inquiries",
+        "parameters": [
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "30d",
+              "type": "string",
+              "enum": [
+                "30d",
+                "90d",
+                "365d"
+              ]
+            }
+          },
+          {
+            "name": "includeSimulated",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "false",
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Inquiries of a period by source, how far they got, where they stopped, and by artist and style",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/v1/analytics/source-links": {
+      "get": {
+        "operationId": "AnalyticsController_sourceLinks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceLinksDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A WhatsApp link per place the studio advertises, so each place gets its own count",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
     "/v1/appointments": {
       "get": {
         "operationId": "AppointmentsController_list",
@@ -471,6 +603,103 @@
           }
         ],
         "summary": "Edit, move or change the status of an appointment",
+        "tags": [
+          "appointments"
+        ]
+      }
+    },
+    "/v1/appointments/{id}/artist": {
+      "post": {
+        "description": "BC-131. Its Google event leaves the previous artist's calendar and the team is notified with both names. `moveProject` gives the artist the project too; `notifyCustomer` sends the customer a short message, and `customerTold` in the answer says whether it reached them. 409 `artist_not_available` says why the artist is not free then (send `allowException` to move it anyway), `artist_unchanged` when it is already theirs, `staff_inactive` for a member who left. 403 for an artist moving what is not theirs.",
+        "operationId": "AppointmentArtistController_move",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveAppointmentToArtistDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentMovedToArtistDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Hand an appointment to another artist",
         "tags": [
           "appointments"
         ]
@@ -1371,7 +1600,8 @@
                 "approval",
                 "proof",
                 "health_form",
-                "settlement"
+                "settlement",
+                "arrival"
               ],
               "type": "string"
             }
@@ -3195,7 +3425,7 @@
     },
     "/v1/conversations/{id}/resume-bot": {
       "post": {
-        "description": "Optionally running a turn now (needs the 24-hour window open): the bot answers what the customer left unanswered, or asks its open question again.",
+        "description": "Optionally running a turn now (needs the 24-hour window open): the bot answers what the customer left unanswered, or goes on with the booking from what staff and the customer settled.",
         "operationId": "ConversationActionsController_resume",
         "parameters": [
           {
@@ -3902,6 +4132,18 @@
             }
           },
           {
+            "name": "blacklisted",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -4161,6 +4403,137 @@
             "bearer": []
           }
         ],
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/v1/customers/{id}/blacklist": {
+      "put": {
+        "description": "A warning for staff: the customer is still answered and booked, and the mark shows wherever they do. Blocking a customer (`/conversations/{id}/block`) is the action that stops answering them.",
+        "operationId": "CustomersController_blacklist",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlacklistCustomerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Put the customer on the studio's blacklist, or change why they are on it (BC-102)",
+        "tags": [
+          "customers"
+        ]
+      },
+      "delete": {
+        "operationId": "CustomersController_unblacklist",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take the customer off the blacklist (BC-102)",
         "tags": [
           "customers"
         ]
@@ -5009,11 +5382,24 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "alerting",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "false",
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Newest first",
+            "description": "Newest first: the notifications that reach the caller at the level they chose (`notificationLevel` of their staff record)",
             "content": {
               "application/json": {
                 "schema": {
@@ -5104,7 +5490,7 @@
             "bearer": []
           }
         ],
-        "summary": "Delete: some by id, all of one kind, or everything (`{\"all\": true}`). Exactly one selector is required.",
+        "summary": "Delete: some by id, all of one kind, or everything (`{\"all\": true}`), among the notifications that reach the caller. Exactly one selector is required.",
         "tags": [
           "notifications"
         ]
@@ -5161,7 +5547,7 @@
             "bearer": []
           }
         ],
-        "summary": "Mark read: some by id, all of one kind, or everything (`{\"all\": true}`). Exactly one selector is required.",
+        "summary": "Mark read: some by id, all of one kind, or everything (`{\"all\": true}`), among the notifications that reach the caller. Exactly one selector is required.",
         "tags": [
           "notifications"
         ]
@@ -6169,6 +6555,103 @@
         ]
       }
     },
+    "/v1/projects/{id}/artist": {
+      "post": {
+        "description": "BC-131. The artist manages the project from now on and the bot books its next sessions with them. Unless `moveAppointments` is false, its pending and confirmed appointments that are still ahead go with it, all or none. 409 `artist_not_available` says why the artist is not free then (send `allowException` to move it anyway), `artist_unchanged` when it is already theirs, `staff_inactive` for a member who left. 403 for an artist moving what is not theirs.",
+        "operationId": "ProjectArtistController_move",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveProjectToArtistDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectMovedToArtistDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Hand a project to another artist, with its open appointments",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
     "/v1/projects/{id}/complete": {
       "post": {
         "operationId": "ProjectsController_complete",
@@ -6240,6 +6723,93 @@
           }
         ],
         "summary": "Mark the project completed by hand (closing its last session does this too)",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/v1/projects/{id}/estimate": {
+      "post": {
+        "description": "For a project with no session yet, usually after its consultation. What was already paid counts in the deposit. Sent again before the customer picks a time, it replaces the estimate. 409 `whatsapp_window_closed` when 24 hours passed and the template is not approved; nothing is saved then.",
+        "operationId": "ProjectsController_sendEstimate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendEstimateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send the customer the estimate of the tattoo, and let the bot find a time",
         "tags": [
           "projects"
         ]
@@ -8054,6 +8624,63 @@
         ]
       }
     },
+    "/v1/waitlist/{id}": {
+      "delete": {
+        "description": "Nothing is sent to the customer. A slot the entry was offered passes to the next in line. 409 `waitlist_entry_not_waiting` when the entry already left the list.",
+        "operationId": "WaitlistController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take an entry off the waitlist",
+        "tags": [
+          "waitlist"
+        ]
+      }
+    },
     "/v1/webhooks/health-declaration": {
       "get": {
         "operationId": "HealthDeclarationWebhookController_ping",
@@ -8253,6 +8880,301 @@
         ]
       }
     },
+    "/v1/whatsapp/template-wordings": {
+      "get": {
+        "description": "Reads Meta first, so a wording Meta answered since the last look is already moved. 502 `whatsapp_connection_failed` when Meta cannot be reached.",
+        "operationId": "TemplateWordingsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateWordingsDto_Output"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "An external service (WhatsApp, Google, ...) refused or failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Every template with its original on Meta and the wordings sent for it",
+        "tags": [
+          "whatsapp"
+        ]
+      },
+      "post": {
+        "description": "The body uses `{key}` variables of that template. It is checked against the rules Meta applies by machine (400 `template_wording_invalid`, with the rule in the message) and sent as a UTILITY template of its own. What customers get does not change until Meta approves it; then it is used in place of the wording before it. One wording of a template and language waits at a time (409 `template_wording_waiting`).",
+        "operationId": "TemplateWordingsController_submit",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitWordingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateWordingDto_Output"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "An external service (WhatsApp, Google, ...) refused or failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send a new wording of a template to Meta for approval",
+        "tags": [
+          "whatsapp"
+        ]
+      }
+    },
+    "/v1/whatsapp/template-wordings/in-use": {
+      "put": {
+        "description": "409 `template_wording_not_approved` for a wording Meta has not approved as a service message.",
+        "operationId": "TemplateWordingsController_use",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UseWordingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Choose what customers get for a template: an approved wording, or the original",
+        "tags": [
+          "whatsapp"
+        ]
+      }
+    },
+    "/v1/whatsapp/template-wordings/{id}": {
+      "delete": {
+        "description": "One that waits is taken back; one that was in use gives its place to the original.",
+        "operationId": "TemplateWordingsController_withdraw",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "An external service (WhatsApp, Google, ...) refused or failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a wording, here and on Meta",
+        "tags": [
+          "whatsapp"
+        ]
+      }
+    },
     "/v1/whatsapp/templates": {
       "get": {
         "operationId": "WhatsAppStaffController_list",
@@ -8390,6 +9312,13 @@
           "prefix": {
             "type": "string"
           },
+          "access": {
+            "type": "string",
+            "enum": [
+              "read",
+              "staff"
+            ]
+          },
           "expiresAt": {
             "type": "string",
             "format": "date-time",
@@ -8418,6 +9347,7 @@
           "id",
           "name",
           "prefix",
+          "access",
           "expiresAt",
           "lastUsedAt",
           "revokedAt",
@@ -8639,6 +9569,265 @@
         },
         "required": [
           "affected"
+        ],
+        "additionalProperties": false
+      },
+      "AnalyticsDto_Output": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "to": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "days": {
+                "type": "integer",
+                "exclusiveMinimum": true,
+                "maximum": 9007199254740991,
+                "minimum": 0
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "days"
+            ],
+            "additionalProperties": false
+          },
+          "inquiries": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "simulatedExcluded": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "journey": {
+            "type": "object",
+            "properties": {
+              "asked": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "quoted": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "reserved": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "booked": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "asked",
+              "quoted",
+              "reserved",
+              "booked"
+            ],
+            "additionalProperties": false
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "instagram",
+                    "tiktok",
+                    "facebook",
+                    "google",
+                    "website",
+                    "referral",
+                    "walk-in",
+                    "other",
+                    "unknown"
+                  ]
+                },
+                "inquiries": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "booked": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "source",
+                "inquiries",
+                "booked"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "bestSource": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string",
+                "enum": [
+                  "instagram",
+                  "tiktok",
+                  "facebook",
+                  "google",
+                  "website",
+                  "referral",
+                  "walk-in",
+                  "other",
+                  "unknown"
+                ]
+              },
+              "inquiries": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "booked": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "source",
+              "inquiries",
+              "booked"
+            ],
+            "additionalProperties": false,
+            "nullable": true
+          },
+          "stops": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "stop": {
+                  "type": "string",
+                  "enum": [
+                    "no_request",
+                    "choosing",
+                    "details",
+                    "choosing_slot",
+                    "left_waiting",
+                    "hold",
+                    "cancelled",
+                    "waiting_studio",
+                    "in_progress"
+                  ]
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "stop",
+                "count"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "artists": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "staffId": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "name": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "inquiries": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "booked": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "staffId",
+                "name",
+                "inquiries",
+                "booked"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "styles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "style": {
+                  "type": "string",
+                  "enum": [
+                    "fine_line",
+                    "lettering",
+                    "realism",
+                    "traditional",
+                    "blackwork",
+                    "geometric",
+                    "watercolor",
+                    "anime",
+                    "japanese",
+                    "other",
+                    "unspecified"
+                  ]
+                },
+                "inquiries": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "style",
+                "inquiries"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "period",
+          "inquiries",
+          "simulatedExcluded",
+          "journey",
+          "sources",
+          "bestSource",
+          "stops",
+          "artists",
+          "styles"
         ],
         "additionalProperties": false
       },
@@ -8960,6 +10149,319 @@
         ],
         "additionalProperties": false
       },
+      "AppointmentMovedToArtistDto_Output": {
+        "type": "object",
+        "properties": {
+          "appointment": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "projectId": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "consultation",
+                  "session",
+                  "touch_up"
+                ]
+              },
+              "projectPosition": {
+                "type": "object",
+                "properties": {
+                  "sessionNumber": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "nullable": true
+                  },
+                  "sessionCount": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "hasConsultation": {
+                    "type": "boolean"
+                  },
+                  "appointmentCount": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "sessionNumber",
+                  "sessionCount",
+                  "hasConsultation",
+                  "appointmentCount"
+                ],
+                "additionalProperties": false,
+                "nullable": true
+              },
+              "projectBalance": {
+                "type": "object",
+                "properties": {
+                  "billed": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "paid": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "refunded": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "due": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "credit": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "billed",
+                  "paid",
+                  "refunded",
+                  "due",
+                  "credit"
+                ],
+                "additionalProperties": false,
+                "nullable": true
+              },
+              "customerId": {
+                "type": "string"
+              },
+              "chatId": {
+                "type": "string",
+                "nullable": true
+              },
+              "staffId": {
+                "type": "string",
+                "nullable": true
+              },
+              "startTime": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "durationMinutes": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "confirmed",
+                  "cancelled",
+                  "completed",
+                  "no_show"
+                ]
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "leadName": {
+                "type": "string",
+                "nullable": true
+              },
+              "participant": {
+                "type": "string",
+                "nullable": true
+              },
+              "leadPhone": {
+                "type": "string",
+                "nullable": true
+              },
+              "staffName": {
+                "type": "string",
+                "nullable": true
+              },
+              "style": {
+                "type": "string",
+                "nullable": true
+              },
+              "priceMin": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "nullable": true
+              },
+              "priceMax": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "nullable": true
+              },
+              "finalPrice": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "nullable": true
+              },
+              "chargeWaived": {
+                "type": "boolean"
+              },
+              "depositAmount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "nullable": true
+              },
+              "hasDeposit": {
+                "type": "boolean"
+              },
+              "slotConfirmed": {
+                "type": "boolean"
+              },
+              "notes": {
+                "type": "string",
+                "nullable": true
+              },
+              "isException": {
+                "type": "boolean"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "ai_bot",
+                  "staff_manual",
+                  null
+                ],
+                "nullable": true
+              },
+              "referenceImages": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "paymentReceiptUrl": {
+                "type": "string",
+                "nullable": true
+              },
+              "healthDeclarationSigned": {
+                "type": "boolean"
+              },
+              "healthDeclarationDate": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "nullable": true
+              },
+              "healthDeclarationFileUrl": {
+                "type": "string",
+                "nullable": true
+              },
+              "medicalNotes": {
+                "type": "string",
+                "nullable": true
+              },
+              "healthDeclarationAnswers": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {},
+                "nullable": true
+              },
+              "allergies": {
+                "type": "string",
+                "nullable": true
+              },
+              "googleSyncStatus": {
+                "type": "string",
+                "enum": [
+                  "synced",
+                  "pending",
+                  "push_failed",
+                  null
+                ],
+                "nullable": true
+              },
+              "googleEventId": {
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "required": [
+              "id",
+              "projectId",
+              "kind",
+              "projectPosition",
+              "projectBalance",
+              "customerId",
+              "chatId",
+              "staffId",
+              "startTime",
+              "durationMinutes",
+              "status",
+              "createdAt",
+              "leadName",
+              "participant",
+              "leadPhone",
+              "staffName",
+              "style",
+              "priceMin",
+              "priceMax",
+              "finalPrice",
+              "chargeWaived",
+              "depositAmount",
+              "hasDeposit",
+              "slotConfirmed",
+              "notes",
+              "isException",
+              "source",
+              "referenceImages",
+              "paymentReceiptUrl",
+              "healthDeclarationSigned",
+              "healthDeclarationDate",
+              "healthDeclarationFileUrl",
+              "medicalNotes",
+              "healthDeclarationAnswers",
+              "allergies",
+              "googleSyncStatus",
+              "googleEventId"
+            ],
+            "additionalProperties": false
+          },
+          "projectMoved": {
+            "type": "boolean"
+          },
+          "customerTold": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "not_asked",
+              "window_closed",
+              "no_conversation",
+              "blocked",
+              "failed"
+            ]
+          }
+        },
+        "required": [
+          "appointment",
+          "projectMoved",
+          "customerTold"
+        ],
+        "additionalProperties": false
+      },
       "ApproveDto": {
         "type": "object",
         "properties": {
@@ -8987,6 +10489,14 @@
           "state": {
             "type": "string",
             "maxLength": 2000
+          },
+          "access": {
+            "default": "read",
+            "type": "string",
+            "enum": [
+              "read",
+              "staff"
+            ]
           }
         },
         "required": [
@@ -9007,6 +10517,28 @@
           "redirectUrl"
         ],
         "additionalProperties": false
+      },
+      "BlacklistCustomerDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "no_show",
+              "abusive",
+              "unpleasant",
+              "other"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "nullable": true
+          }
+        },
+        "required": [
+          "reason"
+        ]
       },
       "BootstrapStatusDto_Output": {
         "type": "object",
@@ -9037,6 +10569,24 @@
                   "estimate": {
                     "type": "object",
                     "properties": {
+                      "durationMinutes": {
+                        "type": "integer",
+                        "exclusiveMinimum": true,
+                        "maximum": 9007199254740991,
+                        "minimum": 0
+                      },
+                      "deposit": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "sessions": {
+                        "default": 1,
+                        "type": "integer",
+                        "exclusiveMinimum": true,
+                        "maximum": 9007199254740991,
+                        "minimum": 0
+                      },
                       "priceMin": {
                         "type": "integer",
                         "minimum": 0,
@@ -9046,25 +10596,13 @@
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 9007199254740991
-                      },
-                      "durationMinutes": {
-                        "type": "integer",
-                        "exclusiveMinimum": true,
-                        "maximum": 9007199254740991,
-                        "minimum": 0
-                      },
-                      "sessions": {
-                        "default": 1,
-                        "type": "integer",
-                        "exclusiveMinimum": true,
-                        "maximum": 9007199254740991,
-                        "minimum": 0
                       }
                     },
                     "required": [
+                      "durationMinutes",
+                      "deposit",
                       "priceMin",
-                      "priceMax",
-                      "durationMinutes"
+                      "priceMax"
                     ]
                   }
                 },
@@ -9247,6 +10785,34 @@
                 "required": [
                   "action"
                 ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "arrived"
+                    ]
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "no_show"
+                    ]
+                  }
+                },
+                "required": [
+                  "action"
+                ]
               }
             ]
           }
@@ -9270,7 +10836,8 @@
                     "approval",
                     "proof",
                     "health_form",
-                    "settlement"
+                    "settlement",
+                    "arrival"
                   ]
                 },
                 "entityId": {
@@ -9285,6 +10852,30 @@
                 },
                 "customerName": {
                   "type": "string",
+                  "nullable": true
+                },
+                "customerBlacklist": {
+                  "type": "object",
+                  "properties": {
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "no_show",
+                        "abusive",
+                        "unpleasant",
+                        "other"
+                      ]
+                    },
+                    "note": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "reason",
+                    "note"
+                  ],
+                  "additionalProperties": false,
                   "nullable": true
                 },
                 "participant": {
@@ -9347,6 +10938,21 @@
                         }
                       ]
                     },
+                    "style": {
+                      "type": "string",
+                      "enum": [
+                        "fine_line",
+                        "lettering",
+                        "realism",
+                        "traditional",
+                        "blackwork",
+                        "geometric",
+                        "watercolor",
+                        "anime",
+                        "japanese",
+                        "other"
+                      ]
+                    },
                     "references": {
                       "default": [],
                       "type": "array",
@@ -9365,11 +10971,6 @@
                       "type": "string",
                       "minLength": 1
                     },
-                    "slotSaidAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                    },
                     "insistEstimate": {
                       "type": "boolean"
                     },
@@ -9383,6 +10984,41 @@
                   "required": [
                     "references",
                     "followUpAsked"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                },
+                "estimate": {
+                  "type": "object",
+                  "properties": {
+                    "durationMinutes": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "priceMin": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "nullable": true
+                    },
+                    "priceMax": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "nullable": true
+                    },
+                    "deposit": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "durationMinutes",
+                    "priceMin",
+                    "priceMax",
+                    "deposit"
                   ],
                   "additionalProperties": false,
                   "nullable": true
@@ -9454,6 +11090,7 @@
                 "customerId",
                 "conversationId",
                 "customerName",
+                "customerBlacklist",
                 "participant",
                 "since",
                 "actions",
@@ -9461,6 +11098,7 @@
                 "artistName",
                 "start",
                 "details",
+                "estimate",
                 "amount",
                 "receiptUrl",
                 "referenceImages",
@@ -9652,6 +11290,9 @@
             "type": "string",
             "nullable": true
           },
+          "customerBlacklisted": {
+            "type": "boolean"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -9755,6 +11396,7 @@
           "customerName",
           "customerPhone",
           "customerSource",
+          "customerBlacklisted",
           "status",
           "staffCallReason",
           "staffCallDetails",
@@ -10258,6 +11900,14 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 365
+          },
+          "access": {
+            "default": "read",
+            "type": "string",
+            "enum": [
+              "read",
+              "staff"
+            ]
           }
         },
         "required": [
@@ -10619,6 +12269,17 @@
               "googleLinked": {
                 "type": "boolean"
               },
+              "notificationsEnabled": {
+                "type": "boolean"
+              },
+              "notificationLevel": {
+                "type": "string",
+                "enum": [
+                  "mine",
+                  "system",
+                  "everything"
+                ]
+              },
               "createdAt": {
                 "type": "string",
                 "format": "date-time",
@@ -10639,6 +12300,8 @@
               "invitePending",
               "inviteExpiresAt",
               "googleLinked",
+              "notificationsEnabled",
+              "notificationLevel",
               "createdAt"
             ],
             "additionalProperties": false
@@ -10691,6 +12354,13 @@
           "prefix": {
             "type": "string"
           },
+          "access": {
+            "type": "string",
+            "enum": [
+              "read",
+              "staff"
+            ]
+          },
           "expiresAt": {
             "type": "string",
             "format": "date-time",
@@ -10722,6 +12392,7 @@
           "id",
           "name",
           "prefix",
+          "access",
           "expiresAt",
           "lastUsedAt",
           "revokedAt",
@@ -10845,17 +12516,8 @@
             "maximum": 9007199254740991,
             "nullable": true
           },
-          "depositSession": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991,
-            "nullable": true
-          },
-          "depositTouchUp": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991,
-            "nullable": true
+          "botContext": {
+            "type": "string"
           },
           "botTexts": {
             "type": "object",
@@ -10892,6 +12554,12 @@
                 "type": "string",
                 "minLength": 1
               },
+              "arrivalInfo": {
+                "type": "string"
+              },
+              "tattooPreparation": {
+                "type": "string"
+              },
               "studioCancelled": {
                 "type": "string",
                 "minLength": 1
@@ -10910,6 +12578,8 @@
               "holdReminder",
               "holdExpired",
               "appointmentReminder",
+              "arrivalInfo",
+              "tattooPreparation",
               "studioCancelled",
               "staffHoldAck"
             ],
@@ -10934,8 +12604,7 @@
           "parkedQuestionReminderHours",
           "parkedQuestionEscalateHours",
           "depositConsultation",
-          "depositSession",
-          "depositTouchUp",
+          "botContext",
           "botTexts"
         ],
         "additionalProperties": false
@@ -11035,6 +12704,54 @@
               "nullable": true
             },
             "nullable": true
+          },
+          "blacklist": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "no_show",
+                  "abusive",
+                  "unpleasant",
+                  "other"
+                ]
+              },
+              "note": {
+                "type": "string",
+                "nullable": true
+              },
+              "since": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "by": {
+                "type": "string",
+                "enum": [
+                  "staff",
+                  "bot"
+                ]
+              },
+              "staffId": {
+                "type": "string",
+                "nullable": true
+              },
+              "staffName": {
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "required": [
+              "reason",
+              "note",
+              "since",
+              "by",
+              "staffId",
+              "staffName"
+            ],
+            "additionalProperties": false,
+            "nullable": true
           }
         },
         "required": [
@@ -11053,7 +12770,8 @@
           "healthDeclarationUrl",
           "allergies",
           "medicalNotes",
-          "healthDeclarationAnswers"
+          "healthDeclarationAnswers",
+          "blacklist"
         ],
         "additionalProperties": false
       },
@@ -11157,6 +12875,54 @@
                     "nullable": true
                   },
                   "nullable": true
+                },
+                "blacklist": {
+                  "type": "object",
+                  "properties": {
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "no_show",
+                        "abusive",
+                        "unpleasant",
+                        "other"
+                      ]
+                    },
+                    "note": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "since": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "by": {
+                      "type": "string",
+                      "enum": [
+                        "staff",
+                        "bot"
+                      ]
+                    },
+                    "staffId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "staffName": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "reason",
+                    "note",
+                    "since",
+                    "by",
+                    "staffId",
+                    "staffName"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
                 }
               },
               "required": [
@@ -11175,7 +12941,8 @@
                 "healthDeclarationUrl",
                 "allergies",
                 "medicalNotes",
-                "healthDeclarationAnswers"
+                "healthDeclarationAnswers",
+                "blacklist"
               ],
               "additionalProperties": false
             }
@@ -11272,12 +13039,44 @@
           },
           "answer": {
             "type": "string"
+          },
+          "location": {
+            "type": "object",
+            "properties": {
+              "latitude": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "address": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "latitude",
+              "longitude",
+              "name",
+              "address"
+            ],
+            "additionalProperties": false,
+            "nullable": true
           }
         },
         "required": [
           "id",
           "question",
-          "answer"
+          "answer",
+          "location"
         ],
         "additionalProperties": false
       },
@@ -11293,6 +13092,36 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 5000
+          },
+          "location": {
+            "type": "object",
+            "properties": {
+              "latitude": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "address": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "latitude",
+              "longitude",
+              "name",
+              "address"
+            ],
+            "nullable": true
           }
         },
         "required": [
@@ -11981,6 +13810,59 @@
           "hasMore"
         ],
         "additionalProperties": false
+      },
+      "MoveAppointmentToArtistDto": {
+        "type": "object",
+        "properties": {
+          "staffId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "allowException": {
+            "default": false,
+            "type": "boolean"
+          },
+          "notifyCustomer": {
+            "default": false,
+            "type": "boolean"
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "moveProject": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "staffId"
+        ]
+      },
+      "MoveProjectToArtistDto": {
+        "type": "object",
+        "properties": {
+          "staffId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "allowException": {
+            "default": false,
+            "type": "boolean"
+          },
+          "notifyCustomer": {
+            "default": false,
+            "type": "boolean"
+          },
+          "moveAppointments": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "staffId"
+        ]
       },
       "MovedAppointmentDto_Output": {
         "type": "object",
@@ -12867,7 +14749,10 @@
               "access_token_not_found",
               "account_inactive",
               "appointment_not_found",
+              "artist_not_available",
+              "artist_unchanged",
               "attachment_too_large",
+              "blacklist_note_required",
               "closure_not_found",
               "completion_requires_final_price",
               "code_invalid",
@@ -12880,11 +14765,15 @@
               "parked_question_not_found",
               "parked_question_not_open",
               "parked_answer_message_invalid",
+              "simulation_run_open",
+              "simulation_run_required",
               "bot_settings_invalid",
               "bot_card_not_open",
               "bot_card_action_invalid",
               "bot_draft_not_pending",
               "conversation_without_phone",
+              "customer_has_no_conversation",
+              "customer_has_open_request",
               "customer_not_found",
               "customer_or_phone_required",
               "deposit_amount_required",
@@ -12924,6 +14813,7 @@
               "project_already_open",
               "project_customer_mismatch",
               "project_has_active_appointments",
+              "project_has_session",
               "project_is_lost",
               "project_not_found",
               "quote_range_invalid",
@@ -12935,6 +14825,7 @@
               "refresh_invalid",
               "session_already_closed",
               "session_cancelled",
+              "staff_inactive",
               "staff_not_found",
               "status_change_not_allowed",
               "time_block_not_found",
@@ -12942,9 +14833,17 @@
               "touch_up_days_required",
               "unauthorized",
               "unsupported_image",
+              "template_not_found",
+              "template_submit_failed",
+              "template_wording_invalid",
+              "template_wording_not_approved",
+              "template_wording_not_found",
+              "template_wording_waiting",
               "validation_failed",
               "voice_note_too_large",
               "voice_note_unreadable",
+              "waitlist_entry_not_found",
+              "waitlist_entry_not_waiting",
               "whatsapp_connection_failed",
               "whatsapp_not_configured",
               "whatsapp_send_failed",
@@ -13669,6 +15568,510 @@
         ],
         "additionalProperties": false
       },
+      "ProjectMovedToArtistDto_Output": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "stage": {
+                "type": "string",
+                "enum": [
+                  "inquiry",
+                  "consultation_scheduled",
+                  "consultation_done",
+                  "quoted",
+                  "booked",
+                  "in_progress",
+                  "completed",
+                  "lost"
+                ]
+              },
+              "stageChangedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "nullable": true
+              },
+              "lostReason": {
+                "type": "string",
+                "enum": [
+                  "price",
+                  "no_response",
+                  "chose_other_studio",
+                  "customer_cancelled",
+                  "no_show",
+                  "other",
+                  null
+                ],
+                "nullable": true
+              },
+              "lostNote": {
+                "type": "string",
+                "nullable": true
+              },
+              "quoteMin": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "nullable": true
+              },
+              "quoteMax": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "nullable": true
+              },
+              "estimatedSessions": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "nullable": true
+              },
+              "customer": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "phone": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "phone"
+                ],
+                "additionalProperties": false
+              },
+              "canManage": {
+                "type": "boolean"
+              },
+              "timeline": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "consultation",
+                        "session",
+                        "touch_up"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "confirmed",
+                        "cancelled",
+                        "completed",
+                        "no_show"
+                      ]
+                    },
+                    "startTime": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "projectPosition": {
+                      "type": "object",
+                      "properties": {
+                        "sessionNumber": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "nullable": true
+                        },
+                        "sessionCount": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "hasConsultation": {
+                          "type": "boolean"
+                        },
+                        "appointmentCount": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "sessionNumber",
+                        "sessionCount",
+                        "hasConsultation",
+                        "appointmentCount"
+                      ],
+                      "additionalProperties": false,
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "status",
+                    "startTime",
+                    "projectPosition"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "otherProjects": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "inquiry",
+                        "consultation_scheduled",
+                        "consultation_done",
+                        "quoted",
+                        "booked",
+                        "in_progress",
+                        "completed",
+                        "lost"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "stage"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "attachable": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "consultation",
+                        "session",
+                        "touch_up"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "confirmed",
+                        "cancelled",
+                        "completed",
+                        "no_show"
+                      ]
+                    },
+                    "startTime": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "projectTitle": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "status",
+                    "startTime",
+                    "projectTitle"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "primaryStaffId": {
+                "type": "string",
+                "nullable": true
+              },
+              "reschedules": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "appointmentId": {
+                      "type": "string"
+                    },
+                    "fromStart": {
+                      "type": "string"
+                    },
+                    "toStart": {
+                      "type": "string"
+                    },
+                    "actor": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "appointmentId",
+                    "fromStart",
+                    "toStart",
+                    "actor",
+                    "at"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "files": {
+                "type": "object",
+                "properties": {
+                  "inspiration": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "downloadUrl": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "mime": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "width": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "nullable": true
+                        },
+                        "height": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "nullable": true
+                        },
+                        "receivedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                          "nullable": true
+                        },
+                        "payment": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "deposit",
+                                "payment",
+                                "refund"
+                              ]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "pending_verification",
+                                "verified",
+                                "rejected",
+                                "voided"
+                              ]
+                            },
+                            "amount": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "status",
+                            "amount"
+                          ],
+                          "additionalProperties": false,
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "url",
+                        "downloadUrl",
+                        "name",
+                        "mime",
+                        "width",
+                        "height",
+                        "receivedAt",
+                        "payment"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "receipts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        },
+                        "downloadUrl": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "mime": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "width": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "nullable": true
+                        },
+                        "height": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "nullable": true
+                        },
+                        "receivedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                          "nullable": true
+                        },
+                        "payment": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "deposit",
+                                "payment",
+                                "refund"
+                              ]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "pending_verification",
+                                "verified",
+                                "rejected",
+                                "voided"
+                              ]
+                            },
+                            "amount": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "status",
+                            "amount"
+                          ],
+                          "additionalProperties": false,
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "url",
+                        "downloadUrl",
+                        "name",
+                        "mime",
+                        "width",
+                        "height",
+                        "receivedAt",
+                        "payment"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "inspiration",
+                  "receipts"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "stage",
+              "stageChangedAt",
+              "lostReason",
+              "lostNote",
+              "quoteMin",
+              "quoteMax",
+              "estimatedSessions",
+              "customer",
+              "canManage",
+              "timeline",
+              "otherProjects",
+              "attachable",
+              "primaryStaffId",
+              "reschedules",
+              "files"
+            ],
+            "additionalProperties": false
+          },
+          "movedAppointmentIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "customerTold": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "not_asked",
+              "window_closed",
+              "no_conversation",
+              "blocked",
+              "failed"
+            ]
+          }
+        },
+        "required": [
+          "project",
+          "movedAppointmentIds",
+          "customerTold"
+        ],
+        "additionalProperties": false
+      },
       "ProjectPolicySettingsDto_Output": {
         "type": "object",
         "properties": {
@@ -13858,6 +16261,45 @@
             "maxLength": 4096
           }
         }
+      },
+      "SendEstimateDto": {
+        "type": "object",
+        "properties": {
+          "durationMinutes": {
+            "type": "integer",
+            "exclusiveMinimum": true,
+            "maximum": 9007199254740991,
+            "minimum": 0
+          },
+          "deposit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "sessions": {
+            "default": 1,
+            "type": "integer",
+            "exclusiveMinimum": true,
+            "maximum": 9007199254740991,
+            "minimum": 0
+          },
+          "priceMin": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "priceMax": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "durationMinutes",
+          "deposit",
+          "priceMin",
+          "priceMax"
+        ]
       },
       "SendMessageDto": {
         "type": "object",
@@ -14088,6 +16530,56 @@
         ],
         "additionalProperties": false
       },
+      "SourceLinksDto_Output": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "instagram",
+                    "tiktok",
+                    "facebook",
+                    "google",
+                    "website",
+                    "referral",
+                    "walk-in",
+                    "other",
+                    "unknown"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri",
+                  "nullable": true
+                }
+              },
+              "required": [
+                "source",
+                "text",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "phone",
+          "links"
+        ],
+        "additionalProperties": false
+      },
       "StaffDto_Output": {
         "type": "object",
         "properties": {
@@ -14166,6 +16658,17 @@
           "googleLinked": {
             "type": "boolean"
           },
+          "notificationsEnabled": {
+            "type": "boolean"
+          },
+          "notificationLevel": {
+            "type": "string",
+            "enum": [
+              "mine",
+              "system",
+              "everything"
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -14186,6 +16689,8 @@
           "invitePending",
           "inviteExpiresAt",
           "googleLinked",
+          "notificationsEnabled",
+          "notificationLevel",
           "createdAt"
         ],
         "additionalProperties": false
@@ -14462,6 +16967,295 @@
         ],
         "additionalProperties": false
       },
+      "SubmitWordingDto": {
+        "type": "object",
+        "properties": {
+          "templateKey": {
+            "type": "string",
+            "minLength": 1
+          },
+          "language": {
+            "default": "he",
+            "type": "string",
+            "enum": [
+              "he",
+              "en"
+            ]
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "templateKey",
+          "body"
+        ]
+      },
+      "TemplateWordingDto_Output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "templateKey": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "he",
+              "en"
+            ]
+          },
+          "body": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "approved",
+              "marketing",
+              "rejected",
+              "stopped"
+            ]
+          },
+          "inUse": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "nullable": true
+          },
+          "submittedByName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "templateKey",
+          "language",
+          "body",
+          "state",
+          "inUse",
+          "reason",
+          "submittedAt",
+          "decidedAt",
+          "submittedByName"
+        ],
+        "additionalProperties": false
+      },
+      "TemplateWordingsDto_Output": {
+        "type": "object",
+        "properties": {
+          "canSubmit": {
+            "type": "boolean"
+          },
+          "templates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "step": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "nullable": true
+                },
+                "variables": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "example": {
+                        "type": "object",
+                        "properties": {
+                          "he": {
+                            "type": "string"
+                          },
+                          "en": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "he",
+                          "en"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "label",
+                      "example"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "languages": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "language": {
+                        "type": "string",
+                        "enum": [
+                          "he",
+                          "en"
+                        ]
+                      },
+                      "original": {
+                        "type": "object",
+                        "properties": {
+                          "body": {
+                            "type": "string"
+                          },
+                          "approved": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "body",
+                          "approved"
+                        ],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "sent": {
+                        "type": "string",
+                        "enum": [
+                          "original",
+                          "wording",
+                          "none"
+                        ]
+                      },
+                      "wordings": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "templateKey": {
+                              "type": "string"
+                            },
+                            "language": {
+                              "type": "string",
+                              "enum": [
+                                "he",
+                                "en"
+                              ]
+                            },
+                            "body": {
+                              "type": "string"
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "waiting",
+                                "approved",
+                                "marketing",
+                                "rejected",
+                                "stopped"
+                              ]
+                            },
+                            "inUse": {
+                              "type": "boolean"
+                            },
+                            "reason": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "submittedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "decidedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                              "nullable": true
+                            },
+                            "submittedByName": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "templateKey",
+                            "language",
+                            "body",
+                            "state",
+                            "inUse",
+                            "reason",
+                            "submittedAt",
+                            "decidedAt",
+                            "submittedByName"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "language",
+                      "original",
+                      "sent",
+                      "wordings"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "description",
+                "step",
+                "variables",
+                "languages"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "canSubmit",
+          "templates"
+        ],
+        "additionalProperties": false
+      },
       "TemplatesDto_Output": {
         "type": "object",
         "properties": {
@@ -14475,6 +17269,12 @@
                 },
                 "name": {
                   "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "custom": {
+                  "type": "boolean"
                 },
                 "displayName": {
                   "type": "string"
@@ -14532,6 +17332,8 @@
               "required": [
                 "id",
                 "name",
+                "key",
+                "custom",
                 "displayName",
                 "description",
                 "language",
@@ -14985,17 +17787,9 @@
             "maximum": 100000,
             "nullable": true
           },
-          "depositSession": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 100000,
-            "nullable": true
-          },
-          "depositTouchUp": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 100000,
-            "nullable": true
+          "botContext": {
+            "type": "string",
+            "maxLength": 4000
           },
           "botTexts": {
             "type": "object",
@@ -15031,6 +17825,12 @@
               "appointmentReminder": {
                 "type": "string",
                 "minLength": 1
+              },
+              "arrivalInfo": {
+                "type": "string"
+              },
+              "tattooPreparation": {
+                "type": "string"
               },
               "studioCancelled": {
                 "type": "string",
@@ -15348,6 +18148,17 @@
                 "endTime"
               ]
             }
+          },
+          "notificationsEnabled": {
+            "type": "boolean"
+          },
+          "notificationLevel": {
+            "type": "string",
+            "enum": [
+              "mine",
+              "system",
+              "everything"
+            ]
           }
         }
       },
@@ -15361,6 +18172,32 @@
         },
         "required": [
           "studioName"
+        ]
+      },
+      "UseWordingDto": {
+        "type": "object",
+        "properties": {
+          "templateKey": {
+            "type": "string",
+            "minLength": 1
+          },
+          "language": {
+            "default": "he",
+            "type": "string",
+            "enum": [
+              "he",
+              "en"
+            ]
+          },
+          "wordingId": {
+            "type": "string",
+            "minLength": 1,
+            "nullable": true
+          }
+        },
+        "required": [
+          "templateKey",
+          "wordingId"
         ]
       },
       "VapidKeyDto_Output": {
@@ -15398,6 +18235,10 @@
                   "type": "string",
                   "nullable": true
                 },
+                "conversationId": {
+                  "type": "string",
+                  "nullable": true
+                },
                 "status": {
                   "type": "string",
                   "enum": [
@@ -15410,6 +18251,10 @@
                   "exclusiveMinimum": true,
                   "maximum": 9007199254740991,
                   "minimum": 0
+                },
+                "artistId": {
+                  "type": "string",
+                  "nullable": true
                 },
                 "artistName": {
                   "type": "string",
@@ -15450,10 +18295,22 @@
                   "additionalProperties": false,
                   "nullable": true
                 },
+                "currentAppointmentId": {
+                  "type": "string",
+                  "nullable": true
+                },
                 "currentAppointmentStart": {
                   "type": "string",
                   "format": "date-time",
                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                  "nullable": true
+                },
+                "projectId": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "projectTitle": {
+                  "type": "string",
                   "nullable": true
                 },
                 "offeredStart": {
@@ -15473,12 +18330,17 @@
                 "customerId",
                 "customerName",
                 "customerPhone",
+                "conversationId",
                 "status",
                 "place",
+                "artistId",
                 "artistName",
                 "wantedStart",
                 "window",
+                "currentAppointmentId",
                 "currentAppointmentStart",
+                "projectId",
+                "projectTitle",
                 "offeredStart",
                 "joinedAt"
               ],

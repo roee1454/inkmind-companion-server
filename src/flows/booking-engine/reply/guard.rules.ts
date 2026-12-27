@@ -5,8 +5,11 @@
 
 const MONEY_WORDS = /₪|ש"ח|ש״ח|שקל|מקדמה של|מחיר של/u;
 const MONEY_AFTER = /^\s?(?:₪|ש"ח|ש״ח|שקל|שח\b)/u;
-const MONEY_BEFORE = /(?:₪|(?:מחיר|מקדמה|עלות|תשלום|סכום)(?:\sשל)?|(?:עולה|יעלה|תעלה|עולים|יעלו|עלה)(?:\sבערך|\sכ[־-]?)?)\s?$/u;
-// BC-089: the first number of "800-1200 ₪" or "800 עד 1,200 ₪" is a price too.
+const MONEY_BEFORE = /(?:₪|מחיר של|מקדמה של)\s?$/u;
+// "עולה 800", "המקדמה היא 300": a price with no currency sign, unless a unit follows ("מקדמה 24 שעות לפני").
+const PRICE_WORD_BEFORE = /(?<!\p{L})[הושבל]{0,2}(?:מחיר|מקדמה|עלות|תשלום|סכום|עולה|יעלה|תעלה|עולים|יעלו)(?: (?:הוא|היא|של|בערך|בסביבות|סביב|עד))?[ :]{1,2}(?:כ[־-]?)?$/u;
+const UNIT_AFTER = /^\s?(?:ימים|יום|שבוע|חודש|תשלומים|ס"מ|ס״מ|סמ|אנשים)/u;
+// The first number of "800-1200 ₪" or "800 עד 1,200 ₪" is a price too.
 const MONEY_RANGE_AFTER = /^\s?(?:[-–־]|עד)\s?\d[\d,]*\s?(?:₪|ש"ח|ש״ח|שקל|שח\b)/u;
 const HOUR_BEFORE = /(?:ב[־-]|בשעה\s|משעה\s|עד\s|מ[־-])$/u;
 const HOURS_AFTER = /^\s?(?:שעות|שעה)/u;
@@ -30,7 +33,7 @@ function tokens(text: string): Token[] {
   for (const m of text.matchAll(TOKEN)) {
     const raw = m[0];
     const at = m.index;
-    const before = text.slice(Math.max(0, at - 14), at);
+    const before = text.slice(Math.max(0, at - 28), at);
     const after = text.slice(at + raw.length, at + raw.length + 6);
     if (raw.includes(':')) {
       const [h, mm] = raw.split(':').map(Number) as [number, number];
@@ -51,6 +54,7 @@ function tokens(text: string): Token[] {
     else if (MONEY_AFTER.test(after) || MONEY_RANGE_AFTER.test(text.slice(at + raw.length, at + raw.length + 24)) || MONEY_BEFORE.test(before)) out.push({ raw, kind: 'money', key: n });
     else if (HOURS_AFTER.test(after)) out.push({ raw, kind: 'minutes', key: n * 60 });
     else if (MINUTES_AFTER.test(after)) out.push({ raw, kind: 'minutes', key: n });
+    else if (PRICE_WORD_BEFORE.test(before) && !UNIT_AFTER.test(after)) out.push({ raw, kind: 'money', key: n });
     else if (HOUR_BEFORE.test(before) && n <= 23) out.push({ raw, kind: 'hour', key: n });
     else out.push({ raw, kind: 'num', key: n });
   }
@@ -134,7 +138,7 @@ function allowed(t: Token, v: Values): boolean {
   }
 }
 
-export type GuardVerdict = { ok: true } | { ok: false; reason: 'number' | 'money'; found: string };
+export type GuardVerdict = { ok: true } | { ok: false; reason: 'number' | 'money' | 'cancelled' | 'slot'; found: string };
 
 /**
  * `facts` are what the studio gave (the goals' facts, the fixed texts, the bot's earlier messages);
@@ -150,6 +154,26 @@ export function guardPhrasing(text: string, facts: readonly string[], said: read
   return { ok: true };
 }
 
+const CANCELLED_CLAIMS = [
+  /(?<!\p{L})(?:ביטלתי|בוטל(?:ה|ו)?)(?!\p{L})[^.!?\n]{0,20}(?<!\p{L})(?:ה|ל|ב)?(?:תור(?:ים)?|פגיש(?:ה|ת)|סשן)(?!\p{L})/u,
+  /(?<!\p{L})(?:ה|ש?ה)?(?:תור(?:ים)?|פגיש(?:ה|ת)|סשן)(?!\p{L})[^.!?\n]{0,40}(?<!\p{L})(?:בוטל(?:ה|ו)?|מבוטל(?:ת|ים)?)(?!\p{L})/u,
+  // "הייעוץ" and "הקעקוע" only as the thing cancelled itself: "ביטלתי את הבקשה לייעוץ" closes a request.
+  /(?<!\p{L})ביטלתי(?: ל\p{L}+)? את ה(?:ייעוץ|קעקוע)(?!\p{L})/u,
+  /(?<!\p{L})ה(?:ייעוץ|קעקוע)(?!\p{L})[^.!?\n]{0,40}(?<!\p{L})(?:בוטל(?:ה|ו)?|מבוטל(?:ת|ים)?)(?!\p{L})/u,
+  // The short way of saying it, with nothing named: "סבבה, ביטלתי".
+  /(?<!\p{L})ביטלתי(?: ל\p{L}+)?(?=\s*(?:[,.!?\n]|$))/u,
+  /(?:^|\n)(?:(?:סבבה|סגור|טוב|בסדר|אוקיי),? )?בוטל(?=\s*(?:[,.!?\n]|$))/u,
+];
+
+/** Words that tell the customer an appointment was cancelled, or null. "לא ביטלתי" and "אם התור יבוטל" are not such a claim. */
+export function claimsCancelled(text: string): string | null {
+  for (const re of CANCELLED_CLAIMS) {
+    const m = re.exec(text);
+    if (m && !/(?<!\p{L})(?:לא|אם|עוד לא)(?!\p{L})/u.test(`${text.slice(Math.max(0, m.index - 6), m.index)}${m[0]}`)) return m[0];
+  }
+  return null;
+}
+
 /** What goes out instead of a blocked text; the conversation is marked for staff (X7). */
 export const GUARD_FALLBACK = 'רגע, אני מעביר את זה למישהו מהסטודיו שיחזור אליך פה 🖤';
 
@@ -157,16 +181,25 @@ export const GUARD_FALLBACK = 'רגע, אני מעביר את זה למישהו 
 const STUDIO_EMOJI = new Set(['✨', '🖤', '📍']);
 const PICTOGRAPH = /\p{Extended_Pictographic}\uFE0F?(?:\p{Emoji_Modifier})?/gu;
 
+/** Takes out every emoji `keep` refuses. One that stood between two sentences leaves a comma, so they don't run together. */
+function dropEmoji(text: string, keep: (emoji: string, at: number) => boolean): string {
+  return text
+    .replace(PICTOGRAPH, (e, at: number) => (keep(e.replace('\uFE0F', ''), at) ? e : '\uE001'))
+    .replace(/(?<=[\p{L}\d]) ?(?:\uE001 ?)+(?=\p{L})/gu, ', ')
+    .replace(/\uE001/gu, '');
+}
+
 /** The model's text with any other emoji taken out. */
 export function keepStudioEmoji(text: string): string {
-  return text
-    .replace(PICTOGRAPH, (e) => (STUDIO_EMOJI.has(e.replace('\uFE0F', '')) ? e : ''))
+  return dropEmoji(text, (e) => STUDIO_EMOJI.has(e))
     .replace(/ {2,}/g, ' ')
     .replace(/ +$/gm, '')
     .trim();
 }
 
 const W = (word: string) => new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, 'gu');
+
+const ofMyself = (word: string) => new RegExp(`(?<!\\p{L})(אני (?:גם |רק |כבר )?)${word}(?!\\p{L})`, 'gu');
 
 /**
  * Words a small model makes up or gets wrong, and slips out of the bot's one voice (Roee, 2026-12-14: one man,
@@ -185,9 +218,10 @@ const WORD_FIXES: readonly [RegExp, string][] = [
   [W('נעדכן'), 'אעדכן'],
   [W('נבדוק'), 'אבדוק'],
   [W('נשמח'), 'אשמח'],
-  [W('בודקת'), 'בודק'],
-  [W('מוודאת'), 'מוודא'],
-  [W('שמחה'), 'שמח'],
+  // Only what the bot says about itself: "כשאת בודקת" is the customer.
+  [ofMyself('בודקת'), '$1בודק'],
+  [ofMyself('מוודאת'), '$1מוודא'],
+  [ofMyself('שמחה'), '$1שמח'],
   // "מאשר/ת": the form that tells the customer a bot wrote it; the plain word reads as a person's.
   [/(\p{Script=Hebrew}+)\/(?:ת|י|ה|ית|מת|תי)(?!\p{L})/gu, '$1'],
 ];
@@ -214,22 +248,37 @@ export function hebrewOnly(text: string): string {
 }
 
 /**
- * The model's text in the studio's look: its words fixed, no emoji but one after the greeting of the first
- * reply, and light punctuation (one "!" at most, no "...", dashes or semicolons).
+ * One message of the model in the studio's look: its words fixed and light punctuation (one "!" at most, no "...",
+ * dashes or semicolons, and no full stop at the end, as people write on WhatsApp).
  */
-export function tidyPhrasing(text: string, firstReply: boolean): string {
+export function tidyPhrasing(text: string): string {
   let out = keepStudioEmoji(hebrewOnly(text));
-  let kept = 0;
-  out = out.replace(PICTOGRAPH, (e) => (firstReply && kept++ === 0 ? e : ''));
   for (const [from, to] of WORD_FIXES) out = out.replace(from, to);
   let bangs = 0;
   out = out
     .replace(/!+/gu, () => (bangs++ === 0 ? '!' : '.'))
     .replace(/\?{2,}/gu, '?')
     .replace(/\s*(?:\.{2,}|…)\s*(?=[^\s.…])/gu, ', ')
-    .replace(/\s*(?:\.{2,}|…)\s*$/u, '.')
+    .replace(/\s*(?:\.{2,}|…)\s*$/u, '')
     .replace(/\s+[—–]\s+/gu, ', ')
     .replace(/;/gu, ',')
-    .replace(/,\s*(\p{Extended_Pictographic})/gu, ' $1');
+    .replace(/,\s*(\p{Extended_Pictographic})/gu, ' $1')
+    .replace(/(?<![.\d])\.(?=\s*(?:\p{Extended_Pictographic}\uFE0F?\s*)?$)/u, '');
   return out.replace(/ {2,}/g, ' ').replace(/ +$/gm, '').trim();
+}
+
+/**
+ * The reply's messages, tidied, the empty ones dropped and those past `most` joined into the last one. Of the
+ * emoji only a 🖤 that closes the whole reply stays.
+ */
+export function tidyMessages(messages: readonly string[], most: number): string[] {
+  const tidy = messages.map(tidyPhrasing).filter(Boolean);
+  const kept = tidy.length > most ? [...tidy.slice(0, most - 1), tidy.slice(most - 1).join('\n')] : tidy;
+  return kept
+    .map((m, i) =>
+      dropEmoji(m, (e, at) => e === '🖤' && i === kept.length - 1 && at >= m.trimEnd().length - '🖤'.length)
+        .replace(/ {2,}/g, ' ')
+        .trim(),
+    )
+    .filter(Boolean);
 }

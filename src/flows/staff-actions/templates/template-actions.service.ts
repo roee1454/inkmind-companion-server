@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { z } from 'zod';
 import type { AuthUser } from '../../../platform/common/auth/auth-user.js';
 import { domainError } from '../../../platform/common/errors/domain-error.js';
 import { toCanonicalE164Phone } from '../../../platform/common/phone/phone.js';
@@ -21,12 +22,11 @@ import {
   CustomerMessenger,
   type ConversationWithCustomer,
 } from '../../../domain/whatsapp/customer-messenger.service.js';
-import {
-  ENGINE_TEMPLATE_NAMES,
-  TEMPLATE_CATALOG,
-  parseTemplateParameters,
-  shouldExcludeTemplate,
-} from './templates.rules.js';
+import { ENGINE_TEMPLATE_NAMES, TEMPLATE_CATALOG } from '../../../domain/whatsapp/templates/catalog.rules.js';
+import { TemplateWordings } from '../../../domain/whatsapp/templates/wordings.service.js';
+import { sendableTemplates } from './templates.rules.js';
+
+const variablesSchema = z.array(z.string());
 
 /** WhatsApp message templates: list, send, and open a conversation with one. */
 @Injectable()
@@ -39,39 +39,15 @@ export class TemplateActionsService {
     private readonly messenger: CustomerMessenger,
     private readonly conversations: ConversationsService,
     private readonly intake: CustomerIntakeService,
+    private readonly wordings: TemplateWordings,
   ) {}
 
   async listTemplates(): Promise<TemplatesDto> {
     if (!this.gateway.isConfigured()) return this.answer([]);
     try {
-      const templates = (await this.gateway.client().getApprovedTemplates())
-        .filter(
-          (tpl) =>
-            !shouldExcludeTemplate({ name: tpl.name, language: tpl.language }),
-        )
-        .map((tpl) => {
-          const body = tpl.components?.find((c) => c.type === 'BODY');
-          const bodyText = body?.text || '';
-          const known = TEMPLATE_CATALOG[tpl.name];
-          return {
-            id: tpl.id || tpl.name,
-            name: tpl.name,
-            displayName: known?.label || tpl.name.replace(/_/g, ' '),
-            description:
-              known?.description || `תבנית מאושרת Meta (${tpl.category})`,
-            language: tpl.language,
-            category: tpl.category,
-            status: tpl.status,
-            step: known?.step ?? null,
-            bodyText,
-            params: parseTemplateParameters(
-              tpl.name,
-              bodyText,
-              body?.example?.body_text?.[0],
-            ),
-          };
-        });
-      return this.answer(templates);
+      const approved = await this.gateway.client().getApprovedTemplates();
+      const wordings = (await this.wordings.all()).map((w) => ({ ...w, variables: variablesSchema.parse(w.variables) }));
+      return this.answer(sendableTemplates(approved, wordings));
     } catch (error) {
       this.logger.warn(`failed to fetch templates from Meta: ${String(error)}`);
       return this.answer([]);
@@ -79,8 +55,8 @@ export class TemplateActionsService {
   }
 
   /**
-   * `templates` are what Meta approved (one per name and language). `catalog` is every template the bot sends, once, with
-   * its name, step and the languages Meta approved it in, so a screen can show one that is still missing.
+   * `templates` are what staff may send now (one text per template and language). `catalog` is every template the bot
+   * sends, once, with its name, step and the languages it is approved in, so a screen can show one that is still missing.
    */
   private answer(templates: TemplatesDto['templates']): TemplatesDto {
     return {
@@ -95,7 +71,7 @@ export class TemplateActionsService {
           step: info.step,
           approvedLanguages: templates
             .filter(
-              (t) => t.name === name && t.status.toUpperCase() === 'APPROVED',
+              (t) => t.key === name && t.status.toUpperCase() === 'APPROVED',
             )
             .map((t) => t.language),
         };
@@ -177,12 +153,14 @@ export class TemplateActionsService {
   ) {
     const to = this.messenger.phoneOf(conversation);
     const client = this.gateway.client();
+    // A template asked for by its catalog name goes out in the studio's own wording when one is in use (BC-101).
+    const send = await this.wordings.resolve(dto.templateName, dto.languageCode, dto.parameters);
     const components: TemplateComponent[] | undefined =
-      dto.parameters.length > 0
+      send.params.length > 0
         ? [
             {
               type: 'body',
-              parameters: dto.parameters.map((text) => ({
+              parameters: send.params.map((text) => ({
                 type: 'text' as const,
                 text,
               })),
@@ -193,7 +171,7 @@ export class TemplateActionsService {
     try {
       ({ wamid } = await client.sendTemplate({
         to,
-        templateName: dto.templateName,
+        templateName: send.name,
         languageCode: dto.languageCode,
         components,
       }));
@@ -206,6 +184,7 @@ export class TemplateActionsService {
       );
     }
     const body =
+      send.body ||
       dto.renderedBody?.trim() ||
       `[תבנית: ${dto.templateName}] ${dto.parameters.join(' | ')}`.trim();
     const message: Message = await this.messenger.store(

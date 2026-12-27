@@ -11,8 +11,8 @@ import {
 } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
-import type { AuthUser } from '../../platform/common/auth/auth-user.js';
 import { Public } from '../../platform/common/auth/public.decorator.js';
+import type { McpActor } from '../../platform/mcp/registration.tools.js';
 import { McpServerService } from './mcp-server.service.js';
 import { McpTokenGuard } from './mcp-token.guard.js';
 
@@ -30,7 +30,7 @@ export class McpController {
   @Post()
   @HttpCode(200)
   async handle(
-    @Req() request: Request & { user: AuthUser },
+    @Req() request: Request & { user: McpActor },
     @Res() response: Response,
   ): Promise<void> {
     const server = this.servers.create(request.user);

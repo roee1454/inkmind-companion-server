@@ -32,6 +32,8 @@ export class WhatsAppApiError extends Error {
     readonly code: number | null,
     readonly title: string | null,
     readonly httpStatus: number,
+    /** Meta's own explanation for a person (`error_user_msg`), where it gives one: a refused template has it. */
+    readonly userMessage: string | null = null,
   ) {
     super(message);
     this.name = 'WhatsAppApiError';
@@ -49,10 +51,11 @@ interface GraphErrorEnvelope {
     type?: string;
     code?: number;
     error_subcode?: number;
+    error_user_msg?: string;
   };
 }
 
-async function throwGraphError(res: Response): Promise<never> {
+export async function throwGraphError(res: Response): Promise<never> {
   let body: GraphErrorEnvelope = {};
   try {
     body = (await res.json()) as GraphErrorEnvelope;
@@ -65,6 +68,7 @@ async function throwGraphError(res: Response): Promise<never> {
     err?.code ?? null,
     err?.type ?? null,
     res.status,
+    err?.error_user_msg ?? null,
   );
 }
 
@@ -84,6 +88,22 @@ export interface SendMediaParams {
   replyToWamid?: string;
   /** Audio only: shown as a voice note (play button, waveform). Needs Ogg Opus, mono. */
   voice?: boolean;
+}
+
+/** A location pin, opened in the customer's maps app. */
+export interface SendLocationParams {
+  to: string;
+  latitude: number;
+  longitude: number;
+  name: string;
+  address: string;
+}
+
+/** Cards to swipe through, each a picture and a link button (2 to 10 of them). */
+export interface SendCarouselParams {
+  to: string;
+  bodyText: string;
+  cards: { picture: string; text: string; button: string; url: string }[];
 }
 
 export type TemplateParameter =
@@ -235,6 +255,31 @@ export function createWhatsAppClient(
         ...(params.replyToWamid
           ? { context: { message_id: params.replyToWamid } }
           : {}),
+      });
+    },
+
+    async sendLocation({ to, ...location }: SendLocationParams): Promise<SendResult> {
+      return postMessage({ recipient_type: 'individual', ...recipientOf(to), type: 'location', location });
+    },
+
+    async sendCarousel(params: SendCarouselParams): Promise<SendResult> {
+      return postMessage({
+        recipient_type: 'individual',
+        ...recipientOf(params.to),
+        type: 'interactive',
+        interactive: {
+          type: 'carousel',
+          body: { text: params.bodyText },
+          action: {
+            cards: params.cards.map((c, i) => ({
+              card_index: i,
+              type: 'cta_url',
+              header: { type: 'image', image: { link: c.picture } },
+              body: { text: c.text },
+              action: { name: 'cta_url', parameters: { display_text: c.button, url: c.url } },
+            })),
+          },
+        },
       });
     },
 

@@ -22,3 +22,16 @@ export const HANDOFF_DETAILS = {
   language: 'הלקוח כתב בשפה שהבוט לא עונה בה.',
   other_person: 'מי שכותב אומר שהוא לא הלקוח או שהוא מדבר בשם מישהו אחר.',
 } as const satisfies Record<keyof typeof HANDOFF_REASON, string>;
+
+/** Messages in a row the bot asks about when it did not understand; the next unclear one goes to staff (X9, BC-181). */
+export const MOST_ASK_AGAIN = 2;
+
+/** How many of the last turns, newest first, were unclear in a row: asked again, or read with low confidence (B-81). */
+export function unclearStreak(turns: readonly { decision: unknown; interpretation: unknown }[]): number {
+  const understood = turns.findIndex((t) => {
+    const decision = t.decision as { do?: string; reply?: string } | null;
+    const askedAgain = decision?.do === 'reply' && decision.reply === 'ask_again';
+    return !askedAgain && (t.interpretation as { confidence?: string } | null)?.confidence !== 'low';
+  });
+  return understood === -1 ? turns.length : understood;
+}

@@ -10,6 +10,7 @@ import {
 import { ConversationsService } from '../../../domain/conversations/conversations.service.js';
 import { MessagesService } from '../../../domain/conversations/messages/messages.service.js';
 import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
+import { TemplateWordings } from '../../../domain/whatsapp/templates/wordings.service.js';
 import { WhatsAppErrorLog } from '../../../domain/whatsapp/whatsapp-error-log.service.js';
 import { WhatsAppGateway } from '../../../domain/whatsapp/whatsapp.gateway.service.js';
 
@@ -33,6 +34,7 @@ export class LifecycleMessageDispatcher {
     private readonly conversations: ConversationsService,
     private readonly notifications: NotificationsService,
     private readonly errors: WhatsAppErrorLog,
+    private readonly wordings: TemplateWordings,
   ) {}
 
   /** True when the message went out (or there is no WhatsApp to send through); false when it should be retried. */
@@ -44,6 +46,7 @@ export class LifecycleMessageDispatcher {
     }
     let wamid = `lifecycle_${triggerName}_${Date.now()}`;
     let type: 'text' | 'template' = 'text';
+    let sentBody = messageBody;
 
     if (this.gateway.isConfigured()) {
       const client = this.gateway.client();
@@ -59,7 +62,8 @@ export class LifecycleMessageDispatcher {
           // The 24-hour window is closed: only an approved template can reach the customer.
           const sent = await this.sendTemplate(params, client);
           if (!sent) return false;
-          wamid = sent;
+          wamid = sent.wamid;
+          sentBody = sent.body ?? messageBody;
           type = 'template';
         } else if (
           error instanceof WhatsAppApiError &&
@@ -81,14 +85,15 @@ export class LifecycleMessageDispatcher {
         `no WhatsApp credentials; would send to ${customer.phone}: ${messageBody.slice(0, 60)}`,
       );
     }
-    await this.record(customer.id, wamid, type, messageBody);
+    await this.record(customer.id, wamid, type, sentBody);
     return true;
   }
 
+  /** The template's id on WhatsApp, with the text the customer read when the studio's own wording went out (BC-101). */
   private async sendTemplate(
     params: DispatchParams,
     client: ReturnType<WhatsAppGateway['client']>,
-  ): Promise<string | null> {
+  ): Promise<{ wamid: string; body: string | null } | null> {
     const { customer, templateName, triggerName } = params;
     const who = customer.name || customer.phone || '';
     if (!templateName) {
@@ -97,25 +102,34 @@ export class LifecycleMessageDispatcher {
         `WhatsApp 24h window closed for ${customer.phone} and no template configured for ${triggerName}.`,
       );
       await this.notify(
+        customer.id,
         'שליחת תזכורת נחסמה',
         `חלון 24 שעות סגור עבור ${who} ואין תבנית מוגדרת עבור ${triggerName}.`,
       );
       return null;
     }
     try {
+      const values = (params.templateComponents ?? []).flatMap((c) =>
+        c.type === 'body' ? c.parameters.flatMap((p) => (p.type === 'text' ? [p.text] : [])) : [],
+      );
+      const send = await this.wordings.resolve(templateName, 'he', values);
       const res = await client.sendTemplate({
         to: customer.phone as string,
-        templateName,
+        templateName: send.name,
         languageCode: 'he',
-        components: params.templateComponents ?? [],
+        components:
+          send.name === templateName
+            ? (params.templateComponents ?? [])
+            : [{ type: 'body', parameters: send.params.map((text) => ({ type: 'text', text })) }],
       });
-      return res.wamid || `lifecycle_${triggerName}_${Date.now()}`;
+      return { wamid: res.wamid || `lifecycle_${triggerName}_${Date.now()}`, body: send.body };
     } catch (error) {
       await this.errors.log(
         'webhook_processing',
         `Lifecycle template send failed for ${customer.phone} (${templateName}): ${error instanceof Error ? error.message : String(error)}`,
       );
       await this.notify(
+        customer.id,
         'שליחת תזכורת בוואטסאפ נכשלה',
         `לא ניתן לשלוח תזכורת אוטומטית ללקוח ${who} (חלון 24 שעות נסגר ותבנית נכשלה).`,
       );
@@ -123,9 +137,15 @@ export class LifecycleMessageDispatcher {
     }
   }
 
-  private notify(title: string, message: string) {
+  private notify(customerId: string, title: string, message: string) {
     return this.notifications
-      .create({ title, message, type: 'warning', link: '/conversations' })
+      .create({
+        title,
+        message,
+        type: 'warning',
+        link: '/conversations',
+        about: { customerId },
+      })
       .catch(() => null);
   }
 

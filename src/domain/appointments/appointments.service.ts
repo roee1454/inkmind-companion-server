@@ -36,6 +36,7 @@ import {
   AppointmentWriter,
   type AppointmentChanges,
 } from './appointment-writer.service.js';
+import { ArtistChangeService } from './artist-change/artist-change.service.js';
 import type {
   AppointmentDto,
   AppointmentsQueryDto,
@@ -60,6 +61,7 @@ export class AppointmentsService {
     private readonly settings: SettingsService,
     private readonly waitlist: WaitlistService,
     private readonly projects: ProjectsService,
+    private readonly artistChange: ArtistChangeService,
   ) {}
 
   /**
@@ -289,12 +291,14 @@ export class AppointmentsService {
       ),
     );
     await this.writer.announceChanged(created.id);
+    await this.writer.announceConfirmedByStaff(null, created);
     const { timezone } = await this.settings.get();
     await this.notifications.create({
       title: 'נקבע תור חדש',
       message: `נקבע תור עבור ${customer.name || dto.leadName || 'לקוח'} לתאריך ${formatStudioDate(startTime, timezone)} בשעה ${formatStudioTime(startTime, timezone)}`,
       type: 'success',
       link: '/calendar',
+      about: { customerId: created.customerId, staffIds: [created.staffId] },
     });
     this.changed(created.id, created.customerId);
     return this.get(created.id);
@@ -321,7 +325,16 @@ export class AppointmentsService {
         `לא ניתן לשנות תור מ"${STATUS_LABELS[current.status]}" ל"${STATUS_LABELS[dto.status]}". תור שהתקיים לא מבוטל (זה החזר כספי), ותור שבוטל לא מסומן כמתקיים — אפשר להחזיר אותו לסטטוס ממתין או מאושר.`,
       );
 
-    await this.assertStaffExists(dto.staffId);
+    if (dto.staffId && dto.staffId !== current.staffId)
+      await this.artistChange.assertCanTake(
+        {
+          status: dto.status ?? current.status,
+          startTime: dto.startTime ? new Date(dto.startTime) : current.startTime,
+          durationMinutes: dto.durationMinutes ?? current.durationMinutes,
+          isException: dto.allowException ?? current.isException,
+        },
+        dto.staffId,
+      );
     const { before, after } = await this.prisma.$transaction((tx) =>
       this.writer.update(
         tx,
@@ -336,16 +349,28 @@ export class AppointmentsService {
       // The customer's own "move me earlier" request is moot once the booking is cancelled.
       await this.waitlist.cancelWatchingFor(id);
       await this.writer.announceFreed(before);
-    }
+    } else await this.writer.announceVacated(before, after);
+    await this.writer.announceArtistChanged(before, after);
     await this.writer.announceChanged(id);
+    await this.writer.announceConfirmedByStaff(before, after);
+    const customerName = await this.nameOf(after.customerId);
     await this.notifications.create({
-      title: 'עדכון תור',
-      message:
-        dto.status && dto.status !== before.status
-          ? `הסטטוס של ${await this.nameOf(after.customerId)} שונה ל"${STATUS_LABELS[dto.status]}".`
-          : `התור של ${await this.nameOf(after.customerId)} עודכן.`,
+      ...(before.staffId !== after.staffId
+        ? await this.artistChange.notice(before, after, customerName)
+        : {
+            title: 'עדכון תור',
+            message:
+              dto.status && dto.status !== before.status
+                ? `הסטטוס של ${customerName} שונה ל"${STATUS_LABELS[dto.status]}".`
+                : `התור של ${customerName} עודכן.`,
+          }),
       type: dto.status === 'cancelled' ? 'warning' : 'info',
       link: '/calendar',
+      // Moved between artists: the one who gave it up hears of it too.
+      about: {
+        customerId: after.customerId,
+        staffIds: [before.staffId, after.staffId],
+      },
     });
     this.changed(id, after.customerId);
     return this.get(id);

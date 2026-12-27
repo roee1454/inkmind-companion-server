@@ -8,8 +8,8 @@ import type { ChatLine } from '../interpret/interpretation.rules.js';
 const LIVE = ['pending', 'confirmed'] as const;
 /** The lines the phraser reads with a message a staff decision caused. */
 const HISTORY_LINES = 12;
-/** Project stages that wait for a (next) session to be booked (R4). */
-const AWAITING_SESSION = ['quoted', 'in_progress'] as const;
+/** Project stages that wait for a (next) session to be booked (R4). BC-193: after its consultation a project waits for the first. */
+const AWAITING_SESSION = ['consultation_done', 'quoted', 'in_progress'] as const;
 /** A20: for this many days after the studio cancelled, a customer who does not want another time goes to staff. */
 const STUDIO_CANCEL_DAYS = 14;
 /** R50: an abandoned request is offered again for this many days. */
@@ -36,10 +36,9 @@ export class TurnReads {
     });
   }
 
-  /** B-28: who the customer's open requests are for (null: the customer). */
-  async openParticipants(customerId: string): Promise<(string | null)[]> {
-    const open = await this.prisma.bookingRequest.findMany({ where: { customerId, state: { notIn: ['approved', 'cancelled', 'abandoned'] } }, select: { participant: true } });
-    return open.map((r) => r.participant);
+  /** B-28: the customer's open requests and who each is for (null: the customer). */
+  openRequests(customerId: string): Promise<{ id: string; participant: string | null }[]> {
+    return this.prisma.bookingRequest.findMany({ where: { customerId, state: { notIn: ['approved', 'cancelled', 'abandoned'] } }, select: { id: true, participant: true } });
   }
 
   /** R50: the customer's last request, when it was abandoned within RESUME_DAYS and had choices worth keeping. */
@@ -82,12 +81,12 @@ export class TurnReads {
       where: { conversationId },
       orderBy: [{ createdAt: 'desc' }, { timestamp: 'desc' }],
       take,
-      select: { direction: true, type: true, body: true, transcript: true, senderType: true, whatsappMessageId: true, platformKind: true, forwarded: true },
+      select: { direction: true, type: true, body: true, transcript: true, senderType: true, whatsappMessageId: true, platformKind: true, forwarded: true, timestamp: true },
     });
     return rows
       .filter((m) => !isStaffNote(m.whatsappMessageId))
       .reverse()
-      .map((m) => ({ from: m.direction === 'inbound' ? ('customer' as const) : m.senderType === 'ai_bot' ? ('bot' as const) : ('staff' as const), text: lineText({ ...m, body: readableBody(m) }) }))
+      .map((m) => ({ from: m.direction === 'inbound' ? ('customer' as const) : m.senderType === 'ai_bot' ? ('bot' as const) : ('staff' as const), at: m.timestamp, text: lineText({ ...m, body: readableBody(m) }) }))
       .filter((l) => l.text);
   }
 

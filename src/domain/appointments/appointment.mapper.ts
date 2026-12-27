@@ -90,6 +90,8 @@ export function toAppointmentDto(
   context: ProjectContext,
 ): AppointmentDto {
   const customer = a.customer;
+  // B-28: someone the customer booked for has a declaration and a health record of their own, never the customer's.
+  const own = a.participant ? null : customer;
   return {
     id: a.id,
     projectId: a.projectId,
@@ -123,18 +125,17 @@ export function toAppointmentDto(
       : [],
     paymentReceiptUrl: a.paymentReceiptUrl,
     healthDeclarationSigned:
-      a.healthDeclarationSigned || customer.healthDeclarationSigned,
+      a.healthDeclarationSigned || (own?.healthDeclarationSigned ?? false),
     healthDeclarationDate:
-      (
-        a.healthDeclarationDate ?? customer.healthDeclarationDate
-      )?.toISOString() ?? null,
+      (a.healthDeclarationDate ?? own?.healthDeclarationDate)?.toISOString() ??
+      null,
     healthDeclarationFileUrl:
-      a.healthDeclarationUrl ?? customer.healthDeclarationUrl,
-    medicalNotes: customer.medicalNotes,
+      a.healthDeclarationUrl ?? own?.healthDeclarationUrl ?? null,
+    medicalNotes: own?.medicalNotes ?? null,
     healthDeclarationAnswers: asRecord(
-      a.healthDeclarationAnswers ?? customer.healthDeclarationAnswers,
+      a.healthDeclarationAnswers ?? own?.healthDeclarationAnswers,
     ),
-    allergies: customer.allergies,
+    allergies: own?.allergies ?? null,
     googleSyncStatus: a.googleSyncStatus,
     googleEventId: a.googleEventId,
   };

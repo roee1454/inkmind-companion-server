@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appointmentFacts, depositFor, reactionsToAppointment, requirementsMet } from './booking-engine.rules.js';
+import { appointmentFacts, depositAmountFor, reactionsToAppointment, requirementsMet } from './booking-engine.rules.js';
 
 const base = {
   healthForm: null,
@@ -42,10 +42,11 @@ describe('booking engine reactions', () => {
     expect(reactionsToAppointment('confirmed')).toEqual({ deposit: null, healthForm: null });
   });
 
-  it('a deposit per kind waits for the form when one is needed', () => {
-    const amounts = { depositConsultation: null, depositSession: 300, depositTouchUp: null };
-    expect(depositFor('consultation', amounts, true)).toBeNull();
-    expect(depositFor('session', amounts, true)).toEqual({ amount: 300, state: 'awaiting_form' });
-    expect(depositFor('session', amounts, false)).toEqual({ amount: 300, state: 'required' });
+  it('BC-174: a tattoo has only the deposit of its own estimate, a consultation the studio amount', () => {
+    expect(depositAmountFor('consultation', null, 100)).toBe(100);
+    expect(depositAmountFor('consultation', null, null)).toBeNull();
+    expect(depositAmountFor('session', { deposit: 200 }, 100)).toBe(200);
+    expect(depositAmountFor('session', { deposit: 0 }, 100)).toBeNull();
+    expect(depositAmountFor('session', null, 100)).toBeNull();
   });
 });

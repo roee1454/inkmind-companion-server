@@ -10,6 +10,7 @@ import type { Customer } from '../../generated/prisma/client.js';
 import { ConversationsService } from '../../domain/conversations/conversations.service.js';
 import { type MediaColumns, MessagesService } from '../../domain/conversations/messages/messages.service.js';
 import { VoiceNotesService } from '../../domain/conversations/messages/voice-notes.service.js';
+import { CustomerBlacklist } from '../../domain/customers/blacklist/blacklist.service.js';
 import { CustomerIntakeService } from '../../domain/customers/intake/intake.service.js';
 import { NotificationsService } from '../../domain/notifications/notifications.service.js';
 import { SettingsService } from '../../domain/settings/settings.service.js';
@@ -58,6 +59,7 @@ export class InboundMessageService {
     private readonly echoes: PhoneAppEchoService,
     private readonly identity: IdentityChangeService,
     private readonly account: AccountChangeService,
+    private readonly blacklist: CustomerBlacklist,
   ) {}
 
   async process(event: WhatsAppInboundEvent): Promise<void> {
@@ -181,6 +183,10 @@ export class InboundMessageService {
         .catch((error) =>
           this.logger.warn(`notification creation failed: ${String(error)}`),
         );
+
+    // BC-102: a customer on the blacklist is back after a day of silence: staff are told who is writing.
+    if (conversation.control !== 'blocked')
+      await this.blacklist.tellStaffOnReturn(customer, { id: message.id, conversationId: conversation.id, at: timestamp });
 
     // The engine answers only a conversation it controls (B-61: the old routing no longer flips the status after a day).
     await this.bus.publish('message.received', {

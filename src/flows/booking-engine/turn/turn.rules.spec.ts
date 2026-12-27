@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { quickAnswer } from '../../../domain/conversations/bot-question/bot-question.rules.js';
 import { type Interpretation, NOT_UNDERSTOOD } from '../interpret/interpretation.rules.js';
-import { decideTurn, type Focus, pickFocus, type TurnInput } from './turn.rules.js';
+import type { Focus, TurnInput } from './decision/decision.rules.js';
+import { decideTurn, pickFocus } from './turn.rules.js';
+import { unclearStreak } from './handoff.rules.js';
 import { artistInText, languageOf, toldLanguage } from './words.rules.js';
 
 const read = (r: Partial<Interpretation>): Interpretation => ({ ...NOT_UNDERSTOOD, confidence: 'high', ...r });
@@ -43,6 +45,27 @@ describe('pickFocus', () => {
     expect(pickFocus({ openRequest: null, appointments: appts })).toMatchObject({ id: 'a2' });
     expect(pickFocus({ openRequest: null, appointments: [appts[0]!] })).toMatchObject({ id: 'a1' });
     expect(pickFocus({ openRequest: null, appointments: [] })).toBeNull();
+  });
+});
+
+describe('the price of a tattoo (BC-180)', () => {
+  const price = (r: Partial<Interpretation> = {}) => read({ intent: 'ask_price', question: 'כמה יעלה', ...r });
+
+  it('opens a tattoo request, so the bot asks for the idea, with what was already said', () => {
+    expect(turn(null, price())).toEqual({ do: 'start_request', data: { kind: 'session' }, slotText: null });
+    expect(turn(null, price({ placement: 'יד קדמית', size: 'בינוני' }))).toMatchObject({ do: 'start_request', data: { kind: 'session', details: { placement: 'יד קדמית', size: 'בינוני' } } });
+    expect(turn(req('choosing_kind'), price())).toMatchObject({ do: 'request_event', event: 'kind_chosen', data: { kind: 'session' } });
+  });
+  it('asks for the missing details while they are collected, and takes the ones that came', () => {
+    expect(turn(req('collecting_details'), price())).toEqual({ do: 'reply', reply: 'price_first' });
+    expect(turn(req('collecting_details'), price({ description: 'ורד' }))).toMatchObject({ do: 'request_event', event: 'details_given', data: { details: { description: 'ורד' } } });
+    expect(turn(req('awaiting_estimate'), price())).toEqual({ do: 'reply', reply: 'waiting_for_artist' });
+  });
+  it('is answered as a question past the details, for a consultation, and with something booked', () => {
+    expect(turn(req('choosing_slot'), price())).toEqual({ do: 'reply', reply: 'answer' });
+    expect(turn(null, price({ kind: 'consultation' }))).toEqual({ do: 'reply', reply: 'answer' });
+    expect(turn(null, price(), { openProject: { id: 'p1' } })).toEqual({ do: 'reply', reply: 'answer' });
+    expect(turn({ entity: 'appointment', id: 'a1', state: 'confirmed' }, price())).toEqual({ do: 'reply', reply: 'answer' });
   });
 });
 
@@ -119,9 +142,19 @@ describe('decideTurn: safety from the live test (BC-051)', () => {
 });
 
 describe('decideTurn: unclear (X9)', () => {
-  it('asks again once, then hands to staff', () => {
+  it('asks again twice, then hands to staff', () => {
     expect(turn(req('choosing_slot'), NOT_UNDERSTOOD)).toEqual({ do: 'reply', reply: 'ask_again' });
-    expect(turn(req('choosing_slot'), NOT_UNDERSTOOD, { unclearStreak: 1 })).toEqual({ do: 'handoff', reason: 'unclear' });
+    expect(turn(req('choosing_slot'), NOT_UNDERSTOOD, { unclearStreak: 1 })).toEqual({ do: 'reply', reply: 'ask_again' });
+    expect(turn(req('choosing_slot'), NOT_UNDERSTOOD, { unclearStreak: 2 })).toEqual({ do: 'handoff', reason: 'unclear' });
+  });
+  it('counts only the unclear turns since the last one it understood', () => {
+    const askedAgain = { decision: { do: 'reply', reply: 'ask_again' }, interpretation: null };
+    const low = { decision: { do: 'reply', reply: 'answer' }, interpretation: { confidence: 'low' } };
+    const clear = { decision: { do: 'reply', reply: 'answer' }, interpretation: { confidence: 'high' } };
+    expect(unclearStreak([])).toBe(0);
+    expect(unclearStreak([askedAgain, low])).toBe(2);
+    expect(unclearStreak([askedAgain, clear])).toBe(1);
+    expect(unclearStreak([clear, askedAgain])).toBe(0);
   });
   it('hands medical questions and requests for a person straight to staff', () => {
     expect(turn(req('choosing_slot'), read({ intent: 'medical' }))).toEqual({ do: 'handoff', reason: 'medical' });
@@ -160,6 +193,34 @@ describe('decideTurn: a booking request', () => {
     expect(turn(req('choosing_slot'), read({ intent: 'cancel' }))).toMatchObject({ event: 'cancelled' });
     expect(turn(req('collecting_details'), read({ intent: 'accept_consultation' }))).toMatchObject({ event: 'consultation_accepted' });
     expect(turn(req('choosing_slot'), read({ intent: 'other_artist' }))).toMatchObject({ event: 'other_artist_requested' });
+  });
+});
+
+describe('decideTurn: "it is expensive" (BC-183)', () => {
+  const target = { entity: 'booking_request' as const, id: 'r1' };
+  const offered = (...values: string[]): BotQuestion => ({ kind: 'choose_slot', target, options: values.map((value) => ({ label: value, value })), askedAt });
+  const want = (slotText?: string): BotQuestion => ({ kind: 'want_slot', target, options: [], askedAt, ...(slotText ? { slotText } : {}) });
+  const haggle = read({ intent: 'haggle' });
+
+  it('asks whether to set an appointment once a slot is what is missing, and keeps the day talked about', () => {
+    expect(turn(req('choosing_slot'), haggle)).toEqual({ do: 'reply', reply: 'haggle', thenBook: {} });
+    expect(turn(req('choosing_slot'), haggle, { question: offered('2026-12-30T08:00:00.000Z', '2026-12-30T14:00:00.000Z') })).toEqual({ do: 'reply', reply: 'haggle', thenBook: { slotText: '2026-12-30' } });
+    expect(turn(req('choosing_slot'), haggle, { question: offered('2026-12-30T08:00:00.000Z', '2026-12-31T14:00:00.000Z') })).toMatchObject({ thenBook: {} });
+    expect(turn(req('choosing_slot'), haggle, { question: want('2026-12-30') })).toMatchObject({ thenBook: { slotText: '2026-12-30' } });
+  });
+
+  it('only explains while something else is waited for, or when a day came with it', () => {
+    for (const state of ['collecting_details', 'awaiting_estimate', 'confirming_slot', 'awaiting_staff'] as const) expect(turn(req(state), haggle)).toEqual({ do: 'reply', reply: 'haggle' });
+    expect(turn(req('choosing_slot'), read({ intent: 'haggle', slotText: '2026-12-30' }))).toEqual({ do: 'reply', reply: 'haggle' });
+    expect(turn(req('choosing_slot'), haggle, { replaces: 'a1' })).toEqual({ do: 'reply', reply: 'haggle' });
+  });
+
+  it('a yes goes on to the free times, and a no is let be', () => {
+    expect(answer(want('2026-12-30'), 'כן')).toEqual({ do: 'check_slot', id: 'r1', text: '2026-12-30', start: null });
+    expect(answer(want(), 'כן')).toEqual({ do: 'check_slot', id: 'r1', text: 'earliest', start: null });
+    expect(answer(want(), 'לא')).toEqual({ do: 'reply', reply: 'not_now' });
+    expect(turn(req('choosing_slot'), read({ intent: 'book' }), { question: want('2026-12-30') })).toMatchObject({ do: 'check_slot', text: '2026-12-30' });
+    expect(turn(req('choosing_slot'), read({ intent: 'confirm', slotText: '2026-12-31' }), { question: want('2026-12-30') })).toMatchObject({ do: 'check_slot', text: '2026-12-31' });
   });
 });
 
@@ -233,8 +294,9 @@ describe('decideTurn: appointments', () => {
     it('D1, D3: any file while the deposit is open is a possible proof, whatever the text', () => {
       expect(turn(held, read({ intent: 'greeting' }), { media: 1, deposit: { id: 'd1', state: 'awaiting_form' } })).toEqual({ do: 'proof', depositId: 'd1' });
     });
-    it('R17: a photo alone with no deposit open is kept as a reference', () => {
-      expect(turn(req('collecting_details'), NOT_UNDERSTOOD, { media: 1, textless: true })).toEqual({ do: 'reply', reply: 'reference_saved' });
+    it('R17, BC-189: a photo alone with no deposit open is kept as a reference, and while details are collected it goes on with them', () => {
+      expect(turn(req('choosing_artist'), NOT_UNDERSTOOD, { media: 1, textless: true })).toEqual({ do: 'reply', reply: 'reference_saved' });
+      expect(turn(req('collecting_details'), NOT_UNDERSTOOD, { media: 1, textless: true })).toEqual({ do: 'request_event', id: 'r1', event: 'details_given', data: {}, picture: true });
     });
     it('D4: "did it go through?" while a proof is checked is never a yes', () => {
       expect(turn(held, read({ intent: 'paid' }), { deposit: { id: 'd1', state: 'proof_received' } })).toEqual({ do: 'reply', reply: 'proof_in_review' });
@@ -342,5 +404,41 @@ describe('decideTurn: after staff wrote (BC-084)', () => {
       slotText: 'רביעי ב־12:00',
       agreed: true,
     });
+  });
+});
+
+describe('decideTurn: moving and cancelling an appointment that exists (BC-106, BC-107)', () => {
+  const start = new Date(2026, 11, 25, 10, 0);
+  const mine = { id: 'a1', state: 'confirmed' as const, start, participant: null };
+  const hers = { id: 'a2', state: 'confirmed' as const, start: new Date(2026, 11, 25, 13, 0), participant: 'חברה שלי שירן' };
+  const appt: Focus = { entity: 'appointment', id: 'a1', state: 'confirmed' };
+
+  it('a move with its new time goes on at once; with none it asks first', () => {
+    expect(turn(appt, read({ intent: 'reschedule', slotText: '2026-12-27 14:00' }), { appointments: [mine] })).toEqual({ do: 'appointment_event', id: 'a1', event: 'reschedule_requested', slotText: '2026-12-27 14:00' });
+    expect(turn(appt, read({ intent: 'reschedule', slotText: '14:00' }), { appointments: [mine] })).toMatchObject({ slotText: '2026-12-25 14:00' });
+    expect(turn(appt, read({ intent: 'reschedule', slotText: '2026-12-25' }), { appointments: [mine] })).toEqual({ do: 'ask', kind: 'confirm_cancel', targetId: 'a1', purpose: 'reschedule' });
+  });
+
+  it('of two appointments, "only hers" is hers, and a new time stays with the question of which one', () => {
+    const both = { appointments: [mine, hers] };
+    expect(turn(appt, read({ intent: 'cancel', participant: 'שירן' }), both)).toEqual({ do: 'ask', kind: 'confirm_cancel', targetId: 'a2', purpose: 'cancel' });
+    expect(turn(appt, read({ intent: 'reschedule', slotText: '2026-12-27 14:00' }), both)).toEqual({ do: 'ask', kind: 'choose_target', targetId: null, purpose: 'reschedule', slotText: '2026-12-27 14:00' });
+    const q: BotQuestion = { kind: 'choose_target', target: null, options: [{ value: 'appointment:a1', label: 'x' }, { value: 'appointment:a2', label: 'y' }], askedAt, purpose: 'reschedule', slotText: '2026-12-27 14:00' };
+    expect(answer(q, '2', both)).toEqual({ do: 'appointment_event', id: 'a2', event: 'reschedule_requested', slotText: '2026-12-27 14:00' });
+  });
+
+  it('a yes that names her again answers the question about her appointment, and books nothing for her', () => {
+    const q: BotQuestion = { kind: 'confirm_cancel', target: { entity: 'appointment', id: 'a2' }, options: [], askedAt, purpose: 'cancel' };
+    const said = { focus: appt, appointments: [mine, hers], question: q, quick: null, unclearStreak: 0, artists, ...noFiles };
+    expect(decideTurn({ ...said, reading: read({ intent: 'confirm', participant: 'שירן' }) })).toEqual({ do: 'appointment_event', id: 'a2', event: 'cancel_confirmed' });
+    expect(decideTurn({ ...said, reading: read({ intent: 'decline', participant: 'שירן' }) })).toEqual({ do: 'reply', reply: 'cancel_kept' });
+    // With no appointment of hers, a cancel for her is never about the customer's own.
+    expect(turn(appt, read({ intent: 'cancel', participant: 'שירן' }), { appointments: [mine] })).toEqual({ do: 'ask', kind: 'choose_target', targetId: null, purpose: 'cancel' });
+  });
+
+  it('while a request is open, cancelling for a person closes their request, or asks which appointment is meant', () => {
+    const openRequests = [{ id: 'r1', participant: null }, { id: 'r2', participant: 'שירן' }];
+    expect(turn(req('choosing_slot'), read({ intent: 'cancel', participant: 'שירן' }), { openRequests })).toEqual({ do: 'request_event', id: 'r2', event: 'cancelled', data: {} });
+    expect(turn(req('choosing_slot'), read({ intent: 'cancel', participant: 'נועה' }), { openRequests, appointments: [mine] })).toMatchObject({ do: 'ask', kind: 'choose_target', purpose: 'cancel' });
   });
 });

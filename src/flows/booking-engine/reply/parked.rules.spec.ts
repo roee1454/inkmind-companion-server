@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BotQuestion } from '../../../domain/conversations/bot-question/bot-question.rules.js';
-import { alreadyParkedFacts, parkable, parkedOf, resumeFacts } from './parked.rules.js';
+import { alreadyParkedFacts, asksTheMoveItself, parkable, parkedOf, priceAnswer, resumeFacts } from './parked.rules.js';
 import type { ReplyInput } from './reply.rules.js';
 
 const request: NonNullable<ReplyInput['request']> = {
@@ -17,7 +17,7 @@ const question = (kind: BotQuestion['kind']): BotQuestion => ({ kind, target: { 
 
 describe('resumeFacts', () => {
   it('goes back to the open question, with the slot when it waits for a yes', () => {
-    expect(resumeFacts(question('choose_artist'), request)).toEqual(['השאלה הפתוחה: אצל איזה מקעקע']);
+    expect(resumeFacts(question('choose_artist'), request)).toEqual(['השאלה הפתוחה: יש לך העדפה בין המקעקעים']);
     expect(resumeFacts(question('confirm_slot'), request)).toEqual(['השאלה הפתוחה: האם לאשר את המועד', expect.stringContaining('המועד: ')]);
   });
 
@@ -27,6 +27,16 @@ describe('resumeFacts', () => {
     expect(resumeFacts(null, { ...request, state: 'awaiting_estimate' })![0]).toContain('רואי');
     expect(resumeFacts(null, { ...request, state: 'awaiting_staff' })).toHaveLength(1);
     expect(resumeFacts(null, null)).toBeNull();
+  });
+});
+
+describe('priceAnswer (BC-181)', () => {
+  it('states the estimate when there is one, and otherwise asks for what an estimate needs', () => {
+    expect(priceAnswer(null)).toContain('מה הרעיון?');
+    expect(priceAnswer({ ...request, missing: ['תיאור', 'גודל משוער'] })).toContain('מה הרעיון?');
+    expect(priceAnswer({ ...request, missing: ['גודל משוער'] })).toMatch(/חסר לי רק: גודל משוער$/u);
+    expect(priceAnswer(request)).toMatch(/ובאיזה גודל\.$/u);
+    expect(priceAnswer({ ...request, estimate: { priceMin: 800, priceMax: 1200, durationMinutes: 180, deposit: null } as never })).toBe('ההערכה של המקעקע היא 800-1200 ₪');
   });
 });
 
@@ -61,5 +71,12 @@ describe('parkable and alreadyParkedFacts', () => {
 
   it('tells the phraser what is already with the team', () => {
     expect(alreadyParkedFacts([{ question: 'יש חניה?' }])).toEqual(['כבר העברת לצוות ועוד אין תשובה: יש חניה?']);
+  });
+});
+
+describe('asksTheMoveItself (BC-106)', () => {
+  it('is the move or cancel asked as a question, not a question about it', () => {
+    for (const q of ['אפשר להזיז את התור', 'אפשר לבטל?', 'האם ניתן לשנות את המועד', 'להקדים את התור', 'ביטול התור']) expect(asksTheMoveItself(q), q).toBe(true);
+    for (const q of ['מה קורה עם המקדמה אם אני מבטל', 'אפשר לבטל ולקבל את הכסף', 'יש חניה', 'אפשר להביא חבר']) expect(asksTheMoveItself(q), q).toBe(false);
   });
 });

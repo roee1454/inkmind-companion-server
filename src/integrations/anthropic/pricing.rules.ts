@@ -1,4 +1,4 @@
-/** USD per million tokens. Cache writes are the one-hour kind the bot uses (twice the input price). */
+/** USD per million tokens. Claude's cache writes are the one-hour kind the bot uses (twice the input price). */
 interface ModelPrice {
   input: number;
   output: number;
@@ -14,6 +14,8 @@ const PRICES: Record<string, ModelPrice> = {
     cacheRead: 0.01,
     cacheWrite: 0.2,
   },
+  // Gemini caches by itself. From 2027-01-12 Google charges 1.25 times the input price for what it writes to the cache.
+  'gemini-4-hydrogen': { input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite: 1.875 },
 };
 
 export interface TokenUsage {
@@ -42,6 +44,14 @@ export function estimateCostUsd(model: string, u: TokenUsage): number | null {
 
 /** The price assumed for a model with no listed price when a budget is counted: Opus-level, so the ceiling errs early. */
 const UNKNOWN_MODEL_PRICE: ModelPrice = { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 10 };
+
+/** More than any of the bot's calls writes: they run at low or medium effort and are cut after 15 seconds. */
+const MOST_OUTPUT_TOKENS = 8_000;
+
+/** The most a call can cost, before it is made: no token is shorter than a byte, and all of them are written to the cache. */
+export function mostUsd(model: string, promptBytes: number): number {
+  return costForBudgetUsd(model, { inputTokens: promptBytes, cacheReadTokens: 0, cacheWriteTokens: promptBytes, outputTokens: MOST_OUTPUT_TOKENS });
+}
 
 /** What a call cost, never null: an unlisted model is priced high (for the spend ceiling). */
 export function costForBudgetUsd(model: string, u: TokenUsage): number {

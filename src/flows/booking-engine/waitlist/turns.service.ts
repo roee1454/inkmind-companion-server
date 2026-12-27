@@ -1,15 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { appointmentMachineState } from '../../../domain/appointments/machine/machine.rules.js';
+import { bookingRequestDetailsSchema, CONSULTATION_MINUTES } from '../../../domain/booking-requests/booking-requests.rules.js';
 import { BookingRequestsService } from '../../../domain/booking-requests/booking-requests.service.js';
 import { offeredAt, windowAround } from '../../../domain/waitlist/waitlist.rules.js';
 import { WaitlistService } from '../../../domain/waitlist/waitlist.service.js';
 import { PrismaService, type Tx } from '../../../platform/prisma/prisma.service.js';
 import { TIMER_FACTS, type EngineStep } from '../booking-engine.rules.js';
 import { BookingEngineService } from '../booking-engine.service.js';
+import { onDay, quietHoldUntil } from '../slots/probe.rules.js';
 import type { SlotCheck } from '../slots/slot.service.js';
 import { SlotService } from '../slots/slot.service.js';
 
-const DEFAULT_MINUTES = 120;
 /** A request with a slot it is confirming or waiting on: joining the list for another slot keeps it (R35). */
 const KEEPS_SLOT = new Set(['confirming_slot', 'awaiting_staff']);
 
@@ -26,24 +27,26 @@ export class WaitlistTurns {
 
   /**
    * With a held or confirmed appointment the entry is on the wanted slot only and keeps the appointment
-   * (R35); so it does while the customer is confirming another slot, and the request stays (C2 of the live
+   * (R35), also when they were moving it: a request still looking for a time closes, one with a slot goes on. So it does while the customer is confirming another slot, and the request stays (C2 of the live
    * test), the entry following the appointment it becomes. Without either it waits for a window around the
-   * wanted slot, and the open request is closed so a taken offer can open a new one (R36).
+   * wanted slot, and the open request is closed so a taken offer can open a new one (R36). `artistId`: the artist they
+   * named with the wish, else the request's.
    */
   async join(
     tx: Tx,
     steps: EngineStep[],
-    input: { customerId: string; start: Date; appointmentId: string | null; openRequestId: string | null; now: Date; hours?: { from: number; to: number } },
+    input: { customerId: string; start: Date; appointmentId: string | null; openRequestId: string | null; artistId?: string; now: Date; hours?: { from: number; to: number } },
   ): Promise<void> {
     const appointment = input.appointmentId ? await tx.appointment.findUnique({ where: { id: input.appointmentId } }) : null;
     const request = input.openRequestId ? await tx.bookingRequest.findUnique({ where: { id: input.openRequestId } }) : null;
-    const keepsRequest = !appointment && request?.proposedStart && KEEPS_SLOT.has(request.state);
+    const keepsRequest = request?.proposedStart && KEEPS_SLOT.has(request.state);
+    const preferredStaffId = input.artistId ?? request?.staffId ?? null;
     const entry = appointment
       ? await this.waitlists.join(tx, { customerId: input.customerId, preferredStaffId: appointment.staffId, currentAppointmentId: appointment.id, wantedStart: input.start })
       : keepsRequest
-        ? await this.waitlists.join(tx, { customerId: input.customerId, preferredStaffId: request.staffId, wantedStart: input.start })
-        : await this.waitlists.join(tx, { customerId: input.customerId, preferredStaffId: request?.staffId ?? null, wantedStart: input.start, window: windowAround(input.start, input.hours) });
-    if (!appointment && request && !keepsRequest) await this.engine.bookingRequest(tx, steps, request.id, 'cancelled', TIMER_FACTS, 'customer');
+        ? await this.waitlists.join(tx, { customerId: input.customerId, preferredStaffId, wantedStart: input.start })
+        : await this.waitlists.join(tx, { customerId: input.customerId, preferredStaffId, wantedStart: input.start, window: windowAround(input.start, input.hours) });
+    if (request && !keepsRequest && (!appointment || request.replacesAppointmentId === appointment.id)) await this.engine.bookingRequest(tx, steps, request.id, 'cancelled', TIMER_FACTS, 'customer');
     steps.push({ entity: 'waitlist', id: entry.id, event: 'created', from: 'waiting', to: 'waiting', effects: [] });
   }
 
@@ -51,9 +54,9 @@ export class WaitlistTurns {
   async checkOffer(entryId: string, customerId: string, now: Date): Promise<{ start: Date; check: SlotCheck } | null> {
     const e = await this.prisma.waitlistEntry.findUnique({ where: { id: entryId }, include: { offeredAppointment: true, currentAppointment: true } });
     const start = e && offeredAt(e);
-    const staffId = e?.offeredAppointment?.staffId;
+    const staffId = e?.offeredStaffId ?? e?.offeredAppointment?.staffId;
     if (!e || !start || !staffId) return null;
-    const minutes = e.currentAppointment?.durationMinutes ?? e.offeredAppointment?.durationMinutes ?? DEFAULT_MINUTES;
+    const minutes = e.currentAppointment?.durationMinutes ?? e.offeredMinutes ?? e.offeredAppointment?.durationMinutes ?? CONSULTATION_MINUTES;
     return { start, check: await this.slots.check({ staffId, start, durationMinutes: minutes, customerId, now }) };
   }
 
@@ -72,11 +75,21 @@ export class WaitlistTurns {
       return request.id;
     }
     const last = await tx.bookingRequest.findFirst({ where: { customerId: e.customerId }, orderBy: { createdAt: 'desc' } });
+    const kind = last?.kind ?? 'consultation';
+    const staffId = e.offeredStaffId ?? e.offeredAppointment?.staffId ?? last?.staffId ?? null;
+    if (kind !== 'consultation' && !last?.estimate) {
+      // BC-174: nobody said yet how long this tattoo takes, so the time is kept while the artist estimates it.
+      const details = { ...bookingRequestDetailsSchema.parse(last?.details ?? {}), slotText: onDay(start) };
+      const kept = staffId ? { start, staffId, until: quietHoldUntil(start, new Date()) } : undefined;
+      const waiting = await this.requests.startAwaitingEstimate(tx, { customerId: e.customerId, conversationId, staffId, details, ...(kept ? { kept } : {}) });
+      steps.push({ entity: 'booking_requests', id: waiting.id, event: 'created', from: 'awaiting_estimate', to: 'awaiting_estimate', effects: ['open_estimate_card', 'tell_sent_to_artist'] });
+      return waiting.id;
+    }
     const request = await this.requests.startAtSlot(tx, {
       customerId: e.customerId,
       conversationId,
-      kind: last?.kind ?? 'consultation',
-      staffId: e.offeredAppointment?.staffId ?? last?.staffId ?? null,
+      kind,
+      staffId,
       details: last?.details ?? null,
       estimate: last?.estimate ?? null,
       proposedStart: start,

@@ -72,7 +72,12 @@ export const templatesSchema = z.object({
   templates: z.array(
     z.object({
       id: z.string(),
+      /** The name to send it by. */
       name: z.string(),
+      /** The template of the catalog it is a wording of (BC-101); its own name for any other template. */
+      key: z.string(),
+      /** The studio's own wording, approved by Meta and sent in place of the original. */
+      custom: z.boolean(),
       displayName: z.string(),
       description: z.string(),
       language: z.string(),

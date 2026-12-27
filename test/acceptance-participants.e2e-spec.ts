@@ -112,6 +112,18 @@ describe('Acceptance: booking for someone else (e2e)', () => {
       expect(await t.prisma.customer.findUniqueOrThrow({ where: { id: c.customer.id } })).toMatchObject({ healthDeclarationSigned: false, healthDeclarationAnswers: null, medicalNotes: null });
     });
 
+    it("BC-104: his appointment shows his declaration only, never the customer's or their medical notes", async () => {
+      const { c, form } = await heldForSon();
+      await t.prisma.customer.update({
+        where: { id: c.customer.id },
+        data: { healthDeclarationSigned: true, healthDeclarationDate: new Date(), healthDeclarationUrl: 'https://forms.example.com/hers', healthDeclarationAnswers: { a: 'b' }, medicalNotes: 'אסטמה', allergies: 'לטקס' },
+      });
+      const his = async () => (await t.http().get(`/v1/appointments/${form.appointmentId}`).set(bearer(owner)).expect(200)).body;
+      expect(await his()).toMatchObject({ participant: 'הבן שלי', healthDeclarationSigned: false, healthDeclarationDate: null, healthDeclarationFileUrl: null, healthDeclarationAnswers: null, medicalNotes: null, allergies: null });
+      await fileForm(c.customer.phone, form.token);
+      expect(await his()).toMatchObject({ healthDeclarationSigned: true, healthDeclarationAnswers: expect.objectContaining({ 'שם מלא': 'יואב כהן' }), medicalNotes: null });
+    });
+
     it('filled from his own phone without a token: staff are told, nothing is signed in his name', async () => {
       const { form } = await heldForSon();
       await fileForm('+972508887777', null);
