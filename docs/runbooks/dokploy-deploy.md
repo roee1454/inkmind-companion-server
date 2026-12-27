@@ -57,9 +57,41 @@ Generate secrets per environment and never copy them between environments (`open
 
 ## Backups
 
-Dokploy has no backup destination yet. Create one (an S3 bucket, ideally at the storage provider, separate from the file buckets) and
-schedule a daily Postgres backup for production. It is a snapshot per schedule, not point-in-time: changes since the last dump are lost
-on a restore. Files in the bucket are already off the VPS; turn on the provider's versioning if deletions need to be recoverable.
+State on 2026-12-27 (Dokploy 0.31.4): Dokploy itself has **no backup jobs**, and its only S3 destination is the RustFS on the same server,
+which would be lost together with it. Backed up today: the environment variables only.
+
+| What                                                       | Backup                                                                                         |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Environment variables of every service, Dokploy's settings | Daily, encrypted, to the owner's computer (below)                                              |
+| The studio's data (Postgres)                               | **None yet.** Needs a destination outside the server, then a daily backup on the Postgres service |
+| Files (RustFS volume)                                      | **None yet.** Same destination, as a Dokploy volume backup                                     |
+
+The variables and the data depend on each other: Google tokens in the studio's database are encrypted with `ENCRYPTION_KEY`, which lives
+only in the variables. A data backup without them brings back a studio whose artists all have to connect Google again.
+
+### Environment variables
+
+`~/.config/inkmind/env-backup/backup.sh` on the owner's computer reads the saved variables and the Dokploy database over SSH, encrypts them
+in memory (GPG, AES-256) and compares the encrypted file with the server. A systemd user timer runs it daily, or at the next start if the
+computer was off. It only reads from the server.
+
+- The key is `~/.config/inkmind/env-backup-key/env-backup.key`. Keep a copy in a password manager: without it no backup opens.
+- After an important change to the variables, run it by hand: `systemctl --user start inkmind-env-backup`.
+- `README.md` next to the backups has the commands to read one variable or restore everything. To bring back a single value, read it from the
+  backup, paste it into Dokploy and redeploy.
+- Never put values in this repository, which is public.
+
+### Moving to Dokploy's own backups
+
+With an S3 bucket outside the server, Dokploy can back itself up without the computer (Settings, Web Server, Backups). Two things to know:
+
+- Dokploy encrypts variables in its database with a key derived from the Docker secret `dokploy_auth_secret`. Its web server backup adds that key
+  to the zip by default (`includeEncryptionKey`), which is what lets a new server read the variables, and also means that **an unencrypted
+  backup exposes every secret** to whoever can read the bucket.
+- So upgrade to 0.31.8 or later first and turn on **Encrypt backups** on the destination. Save that destination's key outside Dokploy: its only
+  other copy is inside the backup that it locks. A file name ending in `.zip.bin` is encrypted, `.zip` is not.
+
+A full restore on a new server has not been tested. Backups are a snapshot per schedule: changes since the last one are lost.
 
 ## First production start
 
