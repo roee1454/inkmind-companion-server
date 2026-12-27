@@ -124,6 +124,8 @@ export class CustomerTeller {
       return true;
     }
     if (by === 'timer' && windowClosed) return this.viaTemplate(conversation, reply.template ?? null, reply.text);
+    // BC-192: a staff decision has its template too. When that does not go out, the send below fails and staff see why.
+    if (windowClosed && reply.template && (await this.sentAsTemplate(conversation, reply.template, reply.text))) return true;
     try {
       for (const message of reply.messages) await this.messenger.sendText(conversation, message, { senderType: 'ai_bot' });
       await this.rich.send(conversation.id, reply.rich);
@@ -156,14 +158,7 @@ export class CustomerTeller {
 
   /** A timer message after the 24-hour window: its approved template, or staff are told it did not go out. The move stands either way. */
   private async viaTemplate(conversation: ConversationWithCustomer, template: TemplateMessage | null, text: string): Promise<boolean> {
-    if (template) {
-      try {
-        await this.messenger.sendTemplate(conversation, template, text, { senderType: 'ai_bot' });
-        return true;
-      } catch (error) {
-        this.logger.warn(`conv=${conversation.id} template ${template.name} failed: ${String(error)}`);
-      }
-    }
+    if (template && (await this.sentAsTemplate(conversation, template, text))) return true;
     await this.notifications
       .create({
         title: 'הודעה ללקוח לא נשלחה',
@@ -173,6 +168,16 @@ export class CustomerTeller {
       })
       .catch(() => null);
     return false;
+  }
+
+  private async sentAsTemplate(conversation: ConversationWithCustomer, template: TemplateMessage, text: string): Promise<boolean> {
+    try {
+      await this.messenger.sendTemplate(conversation, template, text, { senderType: 'ai_bot' });
+      return true;
+    } catch (error) {
+      this.logger.warn(`conv=${conversation.id} template ${template.name} failed: ${String(error)}`);
+      return false;
+    }
   }
 
   /** A24: after healing the bot asks whether to book the project's next session; yes or no reads like R4. */

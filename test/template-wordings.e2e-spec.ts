@@ -88,7 +88,7 @@ describe('Template wordings (e2e)', () => {
     it('lists every template with its variables and the original Meta holds, in the names staff write', async () => {
       const res = await t.http().get('/v1/whatsapp/template-wordings').set(bearer(owner)).expect(200);
       expect(res.body.canSubmit).toBe(true);
-      expect(res.body.templates).toHaveLength(16);
+      expect(res.body.templates).toHaveLength(17);
       const hold = res.body.templates.find((x: { key: string }) => x.key === 'hold_reminder');
       expect(hold).toMatchObject({ label: 'תזכורת לשריון', step: 3 });
       expect(hold.variables.map((v: { key: string }) => v.key)).toEqual(['name', 'day', 'time', 'hoursLeft']);

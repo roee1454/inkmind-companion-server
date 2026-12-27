@@ -6,6 +6,7 @@ Outside WhatsApp's 24-hour window only a template that Meta approved reaches the
 
 | Template | Sent when | Parameters | Status (dev WABA, checked 2026-12-16) |
 |---|---|---|---|
+| `appointment_booked` | the bot or staff booked an appointment, after the 24-hour window (BC-192) | name, day and date, time, artist | text approved by the owner 2026-12-27 (he and en); submitted once the server knows it |
 | `appointment_reminder_3d` | 3 days before a confirmed appointment | name, day and date, time, artist | submitted 2026-12-14, APPROVED (id 1878100026538696); text written for dev, not copied from production |
 | `appointment_reminder_1d` | 1 day before | name, time, artist | submitted 2026-12-14, APPROVED (id 2307708166797135); text written for dev, not copied from production |
 | `hold_reminder` | a held slot still misses the form or the deposit | name, day and date, time, hours left | submitted 2026-12-14, APPROVED (id 1198613499532443) |

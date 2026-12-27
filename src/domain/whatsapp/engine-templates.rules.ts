@@ -4,6 +4,8 @@
 // (texts in docs/runbooks/whatsapp-templates.md). Each one also has an English version under the same name (B-58).
 
 export const ENGINE_TEMPLATES = {
+  /** {{1}} name, {{2}} day and date, {{3}} time, {{4}} artist (BC-192: the bot or staff booked the appointment). */
+  booked: 'appointment_booked',
   /** {{1}} name, {{2}} day and date, {{3}} time, {{4}} artist. */
   reminder3d: 'appointment_reminder_3d',
   /** {{1}} name, {{2}} time, {{3}} artist. */

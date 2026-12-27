@@ -15,7 +15,7 @@ const ENGLISH_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'F
 
 const DAY = 24 * 3_600_000;
 
-/** The template for what a timer had to say, or null when nothing it said has one. */
+/** The template for what a timer or staff had to say, or null when nothing of it has one. */
 export function templateFor(
   effects: ReadonlySet<string>,
   appointment: { start: Date; artistName: string | null; hoursLeft: number | null } | null,
@@ -50,6 +50,7 @@ function pick(
     const v = vars(appointment.start);
     const day = `${v.weekday} ${v.date}`;
     const artist = appointment.artistName || (en ? 'the studio' : 'הסטודיו');
+    if (effects.has('send_booking_confirmed')) return { name: ENGINE_TEMPLATES.booked, params: [name, day, v.time, artist] };
     if (effects.has('send_reminder'))
       return appointment.start.getTime() - now.getTime() > 2 * DAY
         ? { name: ENGINE_TEMPLATES.reminder3d, params: [name, day, v.time, artist] }

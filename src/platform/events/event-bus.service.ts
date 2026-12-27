@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { AppointmentStatus } from '../../generated/prisma/client.js';
 
 /**
  * What one module tells the others after its change committed. Ids only. A module that must react
@@ -10,6 +11,11 @@ export interface AppEvents {
   /** A Google sign-in brought calendar access for the member (the calendar's own connect flow syncs by itself). */
   'staff.google-calendar-connected': { staffId: string };
   'appointment.changed': { appointmentId: string };
+  /** Staff booked the appointment in the app, or confirmed one that waited; `from` is null for a new one. */
+  'appointment.confirmed-by-staff': {
+    appointmentId: string;
+    from: AppointmentStatus | null;
+  };
   /** The booking engine (the bot, a timer) committed moves of these appointments; only listeners that mirror the row elsewhere (Google Calendar) need it. */
   'appointment.engine-moved': { appointmentIds: string[] };
   /** The bot may answer again (staff handed the conversation back, a pause ended): it answers what the customer left unanswered. */
