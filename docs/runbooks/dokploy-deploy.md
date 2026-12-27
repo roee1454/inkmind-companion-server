@@ -57,42 +57,41 @@ Generate secrets per environment and never copy them between environments (`open
 
 ## Backups
 
-Two different things have to survive the loss of the server, and each has its own backup in Dokploy. Both go to an S3 destination that
-is **not** on the server, in a bucket separate from the file buckets. The files themselves are already off the VPS; turn on the
-provider's versioning if deletions need to be recoverable.
+State on 2026-12-27 (Dokploy 0.31.4): Dokploy itself has **no backup jobs**, and its only S3 destination is the RustFS on the same server,
+which would be lost together with it. Backed up today: the environment variables only.
 
-| What                                                                                      | Where in Dokploy                          | Schedule |
-| ----------------------------------------------------------------------------------------- | ----------------------------------------- | -------- |
-| Environment variables of every service, domains, projects, Dokploy's own settings         | Settings, Web Server, **Backups**         | daily    |
-| The studio's data (Postgres)                                                              | the Postgres service, **Backups**         | daily    |
+| What                                                       | Backup                                                                                         |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Environment variables of every service, Dokploy's settings | Daily, encrypted, to the owner's computer (below)                                              |
+| The studio's data (Postgres)                               | **None yet.** Needs a destination outside the server, then a daily backup on the Postgres service |
+| Files (RustFS volume)                                      | **None yet.** Same destination, as a Dokploy volume backup                                     |
 
-They depend on each other: Google tokens in the studio's database are encrypted with `ENCRYPTION_KEY`, which lives only in the
-environment variables. A data backup without the variables brings back a studio whose artists all have to connect Google again.
+The variables and the data depend on each other: Google tokens in the studio's database are encrypted with `ENCRYPTION_KEY`, which lives
+only in the variables. A data backup without them brings back a studio whose artists all have to connect Google again.
 
-### Set up (once)
+### Environment variables
 
-1. Create a private bucket (for example `inkmind-server-backups` on Cloudflare R2) and an access key limited to that bucket, read and write.
-2. In Dokploy, add an S3 destination with it and turn on **Encrypt backups** (Dokploy 0.31.8 or later). Generate the key and save it in a
-   password manager **before** the first backup. Dokploy keeps the key in its own database, so the only other copy would be inside the
-   backup that it locks. The key of a destination cannot be changed later.
-3. Settings, Web Server, Backups: add a daily backup (`0 3 * * *`) to that destination, keep the latest 30.
-4. Run it once by hand and check that a file ending in `.zip.bin` appears in the bucket. A name without `.bin` means the backup is
-   **not** encrypted and holds every secret in the clear.
+`~/.config/inkmind/env-backup/backup.sh` on the owner's computer reads the saved variables and the Dokploy database over SSH, encrypts them
+in memory (GPG, AES-256) and compares the encrypted file with the server. A systemd user timer runs it daily, or at the next start if the
+computer was off. It only reads from the server.
 
-Changing a variable is not a backup: after an important change, run the backup by hand instead of waiting for the night. Never put
-values in this repository, which is public.
+- The key is `~/.config/inkmind/env-backup-key/env-backup.key`. Keep a copy in a password manager: without it no backup opens.
+- After an important change to the variables, run it by hand: `systemctl --user start inkmind-env-backup`.
+- `README.md` next to the backups has the commands to read one variable or restore everything. To bring back a single value, read it from the
+  backup, paste it into Dokploy and redeploy.
+- Never put values in this repository, which is public.
 
-### Restore
+### Moving to Dokploy's own backups
 
-- **One value was lost or overwritten:** download the latest file from the bucket and decrypt it with rclone (the command is in the
-  [Dokploy docs](https://docs.dokploy.com/docs/core/actions#encryption)). The zip holds a dump of Dokploy's database, with the variables in the
-  `env` columns. Copy the value back in the Dokploy screen and redeploy. Do not use the Restore button for this: it replaces **all** of
-  Dokploy.
-- **The server is gone:** install Dokploy on a new server, add the same S3 destination with **the same encryption key**, then Settings,
-  Web Server, Backups, **Restore**. Then update the server IP in Dokploy and the DNS records, restore the Postgres backups, and deploy.
+With an S3 bucket outside the server, Dokploy can back itself up without the computer (Settings, Web Server, Backups). Two things to know:
 
-Backups are a snapshot per schedule, not point-in-time: changes since the last one are lost on a restore. Test a restore of a single value
-every few months.
+- Dokploy encrypts variables in its database with a key derived from the Docker secret `dokploy_auth_secret`. Its web server backup adds that key
+  to the zip by default (`includeEncryptionKey`), which is what lets a new server read the variables, and also means that **an unencrypted
+  backup exposes every secret** to whoever can read the bucket.
+- So upgrade to 0.31.8 or later first and turn on **Encrypt backups** on the destination. Save that destination's key outside Dokploy: its only
+  other copy is inside the backup that it locks. A file name ending in `.zip.bin` is encrypted, `.zip` is not.
+
+A full restore on a new server has not been tested. Backups are a snapshot per schedule: changes since the last one are lost.
 
 ## First production start
 
