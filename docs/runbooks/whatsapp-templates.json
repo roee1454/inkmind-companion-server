@@ -39,6 +39,27 @@
     ]
   },
   {
+    "name": "appointment_booked",
+    "language": "he",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "היי {{1}} ✨\nהתור שלך נקבע: {{2}} בשעה {{3}} אצל {{4}}.\n📍 הדקל 30, שוהם מרקט, קומה מינוס 1.\nאם משהו צריך להשתנות, אפשר לענות כאן 🖤",
+        "example": {
+          "body_text": [
+            [
+              "דנה",
+              "חמישי 24.12",
+              "10:00",
+              "מאיה"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
     "name": "appointment_reminder_3d",
     "language": "he",
     "category": "UTILITY",
@@ -149,6 +170,27 @@
           "body_text": [
             [
               "Dana"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "appointment_booked",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nYour appointment is booked: {{2}} at {{3}} with {{4}}.\n📍 HaDekel 30, Shoham Market, floor -1.\nIf anything needs to change, just reply here 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana",
+              "Thursday 24.12",
+              "10:00",
+              "Maya"
             ]
           ]
         }

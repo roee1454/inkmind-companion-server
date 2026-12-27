@@ -17,6 +17,10 @@ describe('templateFor', () => {
   it('an offer with no slot known has no template', () => {
     expect(templateFor(new Set(['send_offer']), null, 'דנה', now, null, { start: null })).toBeNull();
   });
+  it('BC-192: a booked appointment has its day, hour and artist', () => {
+    const booked = { start: new Date(2026, 11, 20, 12, 0), artistName: 'נועה', hoursLeft: null };
+    expect(templateFor(new Set(['send_booking_confirmed']), booked, 'דנה', now)).toEqual({ name: ENGINE_TEMPLATES.booked, params: ['דנה', 'ראשון 20.12', '12:00', 'נועה'], language: 'he' });
+  });
   it('BC-078: a template with an empty parameter has none (Meta refuses it), so staff are told instead', () => {
     expect(templateFor(new Set(['send_review_request']), null, 'דנה', now, { googleReviewLink: null })).toBeNull();
     expect(templateFor(new Set(['send_review_request']), null, 'דנה', now, { googleReviewLink: 'https://g.page/r' })?.params).toEqual(['דנה', 'https://g.page/r']);

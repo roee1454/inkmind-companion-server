@@ -1,10 +1,13 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { AppointmentsService } from '../../../domain/appointments/appointments.service.js';
 import type { AppointmentMachineState } from '../../../domain/appointments/machine/machine.rules.js';
 import { BookingRequestsService } from '../../../domain/booking-requests/booking-requests.service.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
+import { triggerSent } from '../../../domain/projects/lifecycle-trigger.rules.js';
 import { type AppEvents, EventBus } from '../../../platform/events/event-bus.service.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import { BookingEngineService } from '../booking-engine.service.js';
+import { CustomerTeller } from '../reply/teller.service.js';
 import { NewTimeOffers } from '../arrival/new-time.service.js';
 import { TimerScheduler } from '../timers/scheduler.service.js';
 import { WaitlistOffers } from '../waitlist/offers.service.js';
@@ -28,10 +31,13 @@ export class StaffAppMovesListener implements OnModuleInit {
     private readonly timers: TimerScheduler,
     private readonly requests: BookingRequestsService,
     private readonly newTimes: NewTimeOffers,
+    private readonly appointments: AppointmentsService,
+    private readonly teller: CustomerTeller,
   ) {}
 
   onModuleInit(): void {
     this.bus.on('appointment.changed', ({ appointmentId }) => this.onChanged(appointmentId));
+    this.bus.on('appointment.confirmed-by-staff', (confirmed) => this.onConfirmed(confirmed));
     this.bus.on('appointment.slot-freed', (freed) => this.onFreed(freed));
     this.bus.on('appointment.artist-changed', (moved) => this.onArtistChanged(moved));
     this.bus.on('conversation.control-moved', (moved) => this.onControl(moved));
@@ -59,6 +65,18 @@ export class StaffAppMovesListener implements OnModuleInit {
       if (to === 'completed') steps.push({ entity: 'appointments', id: appointmentId, event: 'completed_in_app', from: 'confirmed', to: 'completed', effects: [] });
     });
     if (to === 'no_show') await this.newTimes.afterNoShow(appointmentId);
+  }
+
+  /**
+   * BC-192: staff booked the appointment or confirmed one that waited, and the customer hears it as after a booking of
+   * the bot. Said once for an appointment, and again only when it comes back from a cancellation the customer was told of.
+   */
+  async onConfirmed({ appointmentId, from }: AppEvents['appointment.confirmed-by-staff'], now = new Date()): Promise<void> {
+    const a = await this.prisma.appointment.findUnique({ where: { id: appointmentId } });
+    if (a?.status !== 'confirmed' || a.startTime <= now) return;
+    if (from !== 'cancelled' && triggerSent(a.lifecycleSent, 'booking_confirmed')) return;
+    await this.appointments.recordLifecycleSent(a.id, 'booking_confirmed', now);
+    await this.teller.tell([{ entity: 'appointments', id: a.id, event: 'booked_in_app', from: 'confirmed', to: 'confirmed', effects: ['send_booking_confirmed'] }], 'timer', a.customerId);
   }
 
   /** BC-130: staff handed the appointment to another artist, so a customer's open request to move it offers that artist's times. */

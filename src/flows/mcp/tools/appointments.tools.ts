@@ -41,10 +41,10 @@ export class AppointmentsTools implements McpToolSet {
       {
         name: 'create_appointment',
         description:
-          'Book an appointment by hand, as staff do in the calendar. A project is created unless `projectId` continues one. Nothing is written to the customer. For a time a customer already asked for, answer their card with approve_booking instead, so the bot carries on.',
+          'Book an appointment by hand, as staff do in the calendar. A project is created unless `projectId` continues one. A `confirmed` one ahead is told to the customer on WhatsApp, when they have a conversation. For a time a customer already asked for, answer their card with approve_booking instead, so the bot carries on.',
         // BC-174: an assistant says how long this job takes; the API's default is never its guess.
         input: { ...createAppointmentSchema.shape, durationMinutes: createAppointmentSchema.shape.durationMinutes.unwrap() },
-        effect: 'write',
+        effect: 'customer',
       },
       (dto) => this.appointments.create(dto),
     );
@@ -54,7 +54,7 @@ export class AppointmentsTools implements McpToolSet {
       {
         name: 'update_appointment',
         description:
-          'Edit an appointment, move it, or change its status. Only the fields sent change. `status: cancelled` cancels for the studio: the customer gets an apology with other times. `status: no_show` marks that they did not come (blacklist_customer then marks the customer for staff, when the studio wants that). Moving the time does not tell the customer: do that with send_message. A new `staffId` is refused with `artist_not_available` when that artist is not free then; to hand it to another artist with the project, or with a message to the customer, use move_appointment_to_artist. A session is completed only through close_session.',
+          'Edit an appointment, move it, or change its status. Only the fields sent change. `status: confirmed` tells the customer it is booked. `status: cancelled` cancels for the studio: the customer gets an apology with other times. `status: no_show` marks that they did not come (blacklist_customer then marks the customer for staff, when the studio wants that). Moving the time does not tell the customer: do that with send_message. A new `staffId` is refused with `artist_not_available` when that artist is not free then; to hand it to another artist with the project, or with a message to the customer, use move_appointment_to_artist. A session is completed only through close_session.',
         input: { appointmentId, ...updateAppointmentSchema.shape },
         effect: 'customer',
       },

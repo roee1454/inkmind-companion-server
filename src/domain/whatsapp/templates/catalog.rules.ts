@@ -75,6 +75,12 @@ export const TEMPLATE_CATALOG: Record<string, TemplateInfo> = {
     step: 3,
     variables: [NAME, DAY],
   },
+  [ENGINE_TEMPLATES.booked]: {
+    label: 'התור נקבע',
+    description: 'במקום ההודעה הקבועה, אחרי 24 שעות שקט.',
+    step: 5,
+    variables: [NAME, DAY, TIME, ARTIST],
+  },
   [ENGINE_TEMPLATES.reminder3d]: {
     label: 'תזכורת, 3 ימים לפני',
     description: 'ב-10:00, שלושה ימים לפני התור.',

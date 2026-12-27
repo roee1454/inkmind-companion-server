@@ -291,6 +291,7 @@ export class AppointmentsService {
       ),
     );
     await this.writer.announceChanged(created.id);
+    await this.writer.announceConfirmedByStaff(null, created);
     const { timezone } = await this.settings.get();
     await this.notifications.create({
       title: 'נקבע תור חדש',
@@ -351,6 +352,7 @@ export class AppointmentsService {
     } else await this.writer.announceVacated(before, after);
     await this.writer.announceArtistChanged(before, after);
     await this.writer.announceChanged(id);
+    await this.writer.announceConfirmedByStaff(before, after);
     const customerName = await this.nameOf(after.customerId);
     await this.notifications.create({
       ...(before.staffId !== after.staffId

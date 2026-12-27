@@ -281,6 +281,18 @@ export class AppointmentWriter {
     return this.bus.publish('appointment.changed', { appointmentId });
   }
 
+  /** For the caller to run after staff's own write committed: a confirmation is news for the customer (BC-192). */
+  async announceConfirmedByStaff(
+    before: Appointment | null,
+    after: Appointment,
+  ): Promise<void> {
+    if (after.status !== 'confirmed' || before?.status === 'confirmed') return;
+    await this.bus.publish('appointment.confirmed-by-staff', {
+      appointmentId: after.id,
+      from: before?.status ?? null,
+    });
+  }
+
   /** For the caller to run after its commit when the write may have moved the appointment to another time or artist. */
   async announceVacated(before: Appointment, after: Appointment): Promise<void> {
     if (vacatesSlot(before, after)) await this.announceFreed(before);
