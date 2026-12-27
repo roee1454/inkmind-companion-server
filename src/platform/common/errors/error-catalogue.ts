@@ -65,6 +65,15 @@ export const ERRORS = {
     status: 409,
     message: 'לתור הזה אין לקוח עם מספר טלפון תקין.',
   },
+  customer_has_no_conversation: {
+    status: 409,
+    message: 'ללקוח אין שיחת וואטסאפ. אפשר לשלוח הערכה אחרי שנפתחת שיחה.',
+  },
+  customer_has_open_request: {
+    status: 409,
+    message:
+      'הבוט כבר באמצע קביעת תור עם הלקוח. אם הבקשה מחכה לכם, היא במסך "החלטות".',
+  },
   customer_not_found: { status: 404, message: 'הלקוח לא נמצא.' },
   customer_or_phone_required: {
     status: 400,
@@ -164,6 +173,10 @@ export const ERRORS = {
     status: 409,
     message:
       'לפרויקט יש תור עתידי פעיל. יש לבטל אותו לפני שמסמנים את הפרויקט כאבוד.',
+  },
+  project_has_session: {
+    status: 409,
+    message: 'בפרויקט כבר יש סשן, אז אין מה לשלוח הערכה חדשה.',
   },
   project_is_lost: {
     status: 409,

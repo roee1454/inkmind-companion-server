@@ -156,13 +156,14 @@ export class ResponderService {
     const appointment = await this.turnAppointment(turn, settings);
     const review = await this.reviewFacts(turn, settings);
     const waitlist = await this.waitlistFacts(turn);
-    const template = templateFor(new Set(turn.steps.flatMap((s) => s.effects)), appointment, customerName, new Date(), review, waitlist, opts.language ?? 'he');
-    const withTemplate = template ? { template } : {};
     const d = turn.decision;
     const pureAnswer = d.do === 'reply' && d.reply === 'answer';
     // A question asked mid-booking moves nothing, so its request is the conversation's open one (BC-087).
     const resuming = (park && pureAnswer) || (d.do === 'reply' && d.reply === 'reference_saved') || (Boolean(opts.pickUp) && !turn.question);
     const request = (await this.requestFacts(turn, settings)) ?? (resuming || (d.do === 'reply' && d.reply === 'price_first') ? await this.openRequestFacts(turn, opts.conversationId ?? null, settings) : null);
+    const quoted = request?.estimate ? { ...request.estimate, artistName: request.artistName } : null;
+    const template = templateFor(new Set(turn.steps.flatMap((s) => s.effects)), appointment, customerName, new Date(), review, waitlist, opts.language ?? 'he', quoted);
+    const withTemplate = template ? { template } : {};
     const reading = turn.reading;
     const asked = reading?.question && !MAIN_QUESTION_INTENTS.has(reading.intent) && !(MOVE_INTENTS.has(reading.intent) && asksTheMoveItself(reading.question)) ? reading.question : null;
     // G6: "are you free Tuesday?" beside the main thing is a calendar question. When this turn checked the calendar its
@@ -413,7 +414,7 @@ export class ResponderService {
     const projectId = d.do === 'ask' && d.kind === 'next_session' ? d.targetId : healed ? (await this.prisma.appointment.findUnique({ where: { id: healed.id }, select: { projectId: true } }))?.projectId : null;
     if (!projectId) return null;
     const p = await this.prisma.project.findUnique({ where: { id: projectId }, include: { primaryStaff: { select: { name: true } } } });
-    return p ? { title: p.title, artistName: p.primaryStaff?.name ?? null } : null;
+    return p ? { title: p.title, artistName: p.primaryStaff?.name ?? null, firstSession: p.stage === 'consultation_done' } : null;
   }
 
   /** R50: what the abandoned request had, when the bot offers to continue it. */

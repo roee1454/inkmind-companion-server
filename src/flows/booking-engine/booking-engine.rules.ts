@@ -103,8 +103,9 @@ export function appointmentFacts(input: {
 
 /**
  * BC-174: what the customer pays before the appointment, or null for nothing. A consultation has the studio's amount;
- * a tattoo only its own, from the artist's estimate, and there is no amount to fall back to.
+ * a tattoo only its own, from the artist's estimate, and there is no amount to fall back to. BC-193: less what the
+ * customer already paid in the project.
  */
-export function depositAmountFor(kind: 'consultation' | 'session' | 'touch_up', estimate: { deposit: number } | null, consultation: number | null): number | null {
-  return (kind === 'consultation' ? consultation : estimate?.deposit) || null;
+export function depositAmountFor(kind: 'consultation' | 'session' | 'touch_up', estimate: { deposit: number; depositPaid?: number | undefined } | null, consultation: number | null): number | null {
+  return (kind === 'consultation' ? consultation : estimate && estimate.deposit - (estimate.depositPaid ?? 0)) || null;
 }

@@ -1,3 +1,5 @@
+import type { BookingEstimate } from '../../../domain/booking-requests/booking-requests.rules.js';
+import { durationWords } from './reply.rules.js';
 import { slotVars } from './text.rules.js';
 
 import { ENGINE_TEMPLATES } from '../../../domain/whatsapp/engine-templates.rules.js';
@@ -15,6 +17,12 @@ const ENGLISH_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'F
 
 const DAY = 24 * 3_600_000;
 
+/** The artist's estimate and who gave it (BC-193). */
+type ToldEstimate = Pick<BookingEstimate, 'priceMin' | 'priceMax' | 'durationMinutes'> & { artistName: string | null };
+
+/** "3 hours", "1.5 hours", "45 minutes". */
+const englishLength = (minutes: number) => (minutes < 60 ? `${minutes} minutes` : minutes === 60 ? '1 hour' : `${Math.round((minutes / 60) * 100) / 100} hours`);
+
 /** The template for what a timer or staff had to say, or null when nothing of it has one. */
 export function templateFor(
   effects: ReadonlySet<string>,
@@ -24,8 +32,9 @@ export function templateFor(
   review?: { googleReviewLink: string | null } | null,
   waitlist?: { start: Date | null } | null,
   language: 'he' | 'en' = 'he',
+  estimate?: ToldEstimate | null,
 ): TemplateMessage | null {
-  const found = pick(effects, appointment, customerName, now, review, waitlist, language);
+  const found = pick(effects, appointment, customerName, now, review, waitlist, language, estimate ?? null);
   // Meta refuses a template with an empty parameter (a review link not set, a hold with no hours left): staff are told instead (BC-078).
   if (!found || found.params.some((p) => !p.trim())) return null;
   return { ...found, language };
@@ -39,6 +48,7 @@ function pick(
   review: { googleReviewLink: string | null } | null | undefined,
   waitlist: { start: Date | null } | null | undefined,
   language: 'he' | 'en',
+  estimate: ToldEstimate | null,
 ): Omit<TemplateMessage, 'language'> | null {
   const en = language === 'en';
   const name = customerName || (en ? 'there' : 'לך');
@@ -57,6 +67,11 @@ function pick(
         : { name: ENGINE_TEMPLATES.reminder1d, params: [name, v.time, artist] };
     if (effects.has('send_hold_expired')) return { name: ENGINE_TEMPLATES.holdExpired, params: [name, day] };
     if (effects.has('send_hold_reminder')) return { name: ENGINE_TEMPLATES.holdReminder, params: [name, day, v.time, String(appointment.hoursLeft ?? '')] };
+  }
+  if (effects.has('send_estimate') && estimate && estimate.priceMin !== null && estimate.priceMax !== null) {
+    const price = estimate.priceMin === estimate.priceMax ? `${estimate.priceMin} ₪` : `${estimate.priceMin}-${estimate.priceMax} ₪`;
+    const artist = estimate.artistName || (en ? 'the artist' : 'המקעקע');
+    return { name: ENGINE_TEMPLATES.estimate, params: [name, artist, price, en ? englishLength(estimate.durationMinutes) : durationWords(estimate.durationMinutes)] };
   }
   if (effects.has('send_offer') && waitlist?.start) {
     const v = vars(waitlist.start);

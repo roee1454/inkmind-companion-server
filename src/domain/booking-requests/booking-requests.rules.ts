@@ -45,7 +45,12 @@ export type ArtistEstimate = z.infer<typeof artistEstimateSchema>;
 
 /** The terms a request books by: the artist's estimate, or those of the appointment it follows, which may have no price. */
 export const bookingEstimateSchema = terms
-  .extend({ priceMin: z.number().int().nonnegative().nullable(), priceMax: z.number().int().nonnegative().nullable() })
+  .extend({
+    priceMin: z.number().int().nonnegative().nullable(),
+    priceMax: z.number().int().nonnegative().nullable(),
+    /** BC-193: the part of `deposit` the customer paid before, at the consultation of the same project. */
+    depositPaid: z.number().int().positive().optional(),
+  })
   .refine(priceOrder, { message: 'priceMax below priceMin' });
 export type BookingEstimate = z.infer<typeof bookingEstimateSchema>;
 

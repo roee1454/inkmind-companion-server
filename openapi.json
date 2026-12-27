@@ -6728,6 +6728,93 @@
         ]
       }
     },
+    "/v1/projects/{id}/estimate": {
+      "post": {
+        "description": "For a project with no session yet, usually after its consultation. What was already paid counts in the deposit. Sent again before the customer picks a time, it replaces the estimate. 409 `whatsapp_window_closed` when 24 hours passed and the template is not approved; nothing is saved then.",
+        "operationId": "ProjectsController_sendEstimate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendEstimateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "Validation failed or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The signed-in member is not allowed to do this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The thing asked for does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicts with the current state (duplicate, last owner, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send the customer the estimate of the tattoo, and let the bot find a time",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
     "/v1/projects/{id}/finance": {
       "get": {
         "operationId": "PaymentsController_finance",
@@ -14685,6 +14772,8 @@
               "bot_card_action_invalid",
               "bot_draft_not_pending",
               "conversation_without_phone",
+              "customer_has_no_conversation",
+              "customer_has_open_request",
               "customer_not_found",
               "customer_or_phone_required",
               "deposit_amount_required",
@@ -14724,6 +14813,7 @@
               "project_already_open",
               "project_customer_mismatch",
               "project_has_active_appointments",
+              "project_has_session",
               "project_is_lost",
               "project_not_found",
               "quote_range_invalid",
@@ -16171,6 +16261,45 @@
             "maxLength": 4096
           }
         }
+      },
+      "SendEstimateDto": {
+        "type": "object",
+        "properties": {
+          "durationMinutes": {
+            "type": "integer",
+            "exclusiveMinimum": true,
+            "maximum": 9007199254740991,
+            "minimum": 0
+          },
+          "deposit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "sessions": {
+            "default": 1,
+            "type": "integer",
+            "exclusiveMinimum": true,
+            "maximum": 9007199254740991,
+            "minimum": 0
+          },
+          "priceMin": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "priceMax": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "durationMinutes",
+          "deposit",
+          "priceMin",
+          "priceMax"
+        ]
       },
       "SendMessageDto": {
         "type": "object",

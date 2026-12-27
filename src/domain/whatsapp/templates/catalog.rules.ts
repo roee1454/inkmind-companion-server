@@ -26,6 +26,8 @@ const NAME: TemplateVariable = { key: 'name', label: 'שם הלקוח/ה', examp
 const DAY: TemplateVariable = { key: 'day', label: 'יום ותאריך', example: { he: 'חמישי 24.12', en: 'Thursday 24.12' } };
 const TIME: TemplateVariable = { key: 'time', label: 'שעה', example: { he: '10:00', en: '10:00' } };
 const ARTIST: TemplateVariable = { key: 'artist', label: 'שם המקעקע/ת', example: { he: 'מאיה', en: 'Maya' } };
+const PRICE_RANGE: TemplateVariable = { key: 'price', label: 'טווח המחיר', example: { he: '800-1200 ₪', en: '800-1200 ₪' } };
+const SESSION_LENGTH: TemplateVariable = { key: 'length', label: 'משך הסשן', example: { he: '3 שעות', en: '3 hours' } };
 const HOURS_LEFT: TemplateVariable = { key: 'hoursLeft', label: 'שעות עד שהשריון פג', example: { he: '36', en: '36' } };
 const REVIEW_LINK: TemplateVariable = {
   key: 'link',
@@ -62,6 +64,12 @@ export const TEMPLATE_CATALOG: Record<string, TemplateInfo> = {
     description: 'כשתקופת ההמתנה עברה בלי מועד.',
     step: 2,
     variables: [NAME],
+  },
+  [ENGINE_TEMPLATES.estimate]: {
+    label: 'הערכת המקעקע',
+    description: 'במקום ההודעה הקבועה, אחרי 24 שעות שקט.',
+    step: 1,
+    variables: [NAME, ARTIST, PRICE_RANGE, SESSION_LENGTH],
   },
   [ENGINE_TEMPLATES.holdReminder]: {
     label: 'תזכורת לשריון',

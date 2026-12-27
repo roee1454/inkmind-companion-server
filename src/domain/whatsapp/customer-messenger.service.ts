@@ -13,6 +13,7 @@ import {
 } from '../../integrations/whatsapp/whatsapp.client.js';
 import { type MediaColumns, MessagesService } from '../conversations/messages/messages.service.js';
 import { templateParam } from './customer-text.rules.js';
+import { TEMPLATE_CATALOG } from './templates/catalog.rules.js';
 import { TemplateWordings } from './templates/wordings.service.js';
 import { WhatsAppGateway } from './whatsapp.gateway.service.js';
 
@@ -150,6 +151,13 @@ export class CustomerMessenger {
       throw this.failure(error, 'שליחת התבנית נכשלה.', 'שליחת התבנית נכשלה');
     }
     return this.store(conversation.id, wamid, send.body ?? shownAs, 'template', options);
+  }
+
+  /** Whether Meta approved the template (the original, or the studio's wording of it) in the language; a failed look counts as no. */
+  async hasApprovedTemplate(name: string, language: string): Promise<boolean> {
+    const send = await this.wordings.resolve(name, language, TEMPLATE_CATALOG[name]?.variables.map((v) => v.key) ?? []);
+    const approved = await this.gateway.client().getApprovedTemplates().catch(() => []);
+    return approved.some((t) => t.name === send.name && t.language === language);
   }
 
   async store(

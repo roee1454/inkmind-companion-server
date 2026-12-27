@@ -93,7 +93,7 @@ export interface ReplyInput {
   /** The abandoned request whose choices are offered again (R50). */
   resume?: { kind: string | null; artistName: string | null; description: string | null } | null;
   /** The open project whose next session is offered (R4). */
-  project?: { title: string | null; artistName: string | null } | null;
+  project?: { title: string | null; artistName: string | null; firstSession?: boolean } | null;
   /** B-28: the bot moved on to the next person's request this turn (null: the customer's own). */
   movedOnTo?: string | null;
   /** The appointment the question or the change of this turn is about, in one line. */
@@ -228,6 +228,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
     else if (d.kind === 'cancel_or_move') say('cancel_or_move', about);
     else if (d.kind === 'next_session')
       say('offer_next_session', [
+        ...(input.project?.firstSession ? ['פגישת הייעוץ כבר הייתה, ועכשיו מדובר בקעקוע עצמו: הסשן הראשון'] : []),
         ...(input.project?.title ? [`הפרויקט: ${input.project.title}`] : []),
         ...(input.project?.artistName ? [`המקעקע: ${input.project.artistName}`] : []),
       ]);
@@ -443,6 +444,14 @@ export function durationWords(minutes: number): string {
   return `${hours} ו־${m} דקות`;
 }
 
+/** BC-193: what was paid at the consultation is said with the deposit, so the customer sees it was counted. */
+function depositText(deposit: number, paid: number): string {
+  if (!deposit) return '';
+  if (paid >= deposit) return ` המקדמה היא ${deposit} ₪, וכבר שילמת אותה בייעוץ. היא יורדת מהמחיר הסופי.`;
+  if (paid) return ` המקדמה היא ${deposit} ₪, מתוכם כבר שילמת ${paid} ₪ בייעוץ, אז נשאר ${deposit - paid} ₪. היא יורדת מהמחיר הסופי.`;
+  return ` המקדמה היא ${deposit} ₪, והיא יורדת מהמחיר הסופי.`;
+}
+
 /**
  * The artist's estimate as said to the customer (B-72). The range is for the whole piece, the length is of one
  * session, and with several sessions only the first is booked now. BC-174: the deposit is of this job, and comes off its price.
@@ -450,7 +459,7 @@ export function durationWords(minutes: number): string {
 export function estimateText(e: NonNullable<NonNullable<ReplyInput['request']>['estimate']>, artistName: string | null): string {
   const who = artistName ? `${artistName} העריך` : 'ההערכה';
   const range = `${e.priceMin === e.priceMax ? `${e.priceMin}` : `${e.priceMin}-${e.priceMax}`} ₪`;
-  const deposit = e.deposit ? ` המקדמה היא ${e.deposit} ₪, והיא יורדת מהמחיר הסופי.` : '';
+  const deposit = depositText(e.deposit, e.depositPaid ?? 0);
   if (e.sessions > 1)
     return `${who}: ${range} לכל העבודה (טווח, לא מחיר סופי), בערך ${e.sessions} סשנים של כ־${durationWords(e.durationMinutes)} כל אחד.${deposit} עכשיו נקבע את הסשן הראשון.`;
   return `${who}: ${range} (טווח, לא מחיר סופי), וסשן של כ־${durationWords(e.durationMinutes)}.${deposit}`;

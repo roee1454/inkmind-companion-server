@@ -26,6 +26,7 @@ export const TOOL_OF_ROUTE: Record<string, string | string[]> = {
     'settle_deposit',
   ],
   'GET /v1/closures': 'list_closures',
+  'POST /v1/projects/{id}/estimate': 'send_project_estimate',
   'GET /v1/closures/holidays': 'list_holidays',
   'GET /v1/conversations': 'list_conversations',
   'GET /v1/conversations/unseen-count': 'list_conversations',

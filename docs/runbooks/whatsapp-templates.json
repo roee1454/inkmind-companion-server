@@ -39,6 +39,27 @@
     ]
   },
   {
+    "name": "tattoo_estimate",
+    "language": "he",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "היי {{1}} ✨\nההערכה של {{2}} לקעקוע שלך מוכנה: {{3}}, וסשן של כ־{{4}}. זה טווח, לא מחיר סופי.\nאפשר לענות כאן עם יום שמתאים לך, ואבדוק מה פנוי 🖤",
+        "example": {
+          "body_text": [
+            [
+              "דנה",
+              "מאיה",
+              "800-1200 ₪",
+              "3 שעות"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
     "name": "appointment_booked",
     "language": "he",
     "category": "UTILITY",
@@ -170,6 +191,27 @@
           "body_text": [
             [
               "Dana"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "tattoo_estimate",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\n{{2}}'s estimate for your tattoo is ready: {{3}}, with a session of about {{4}}. It is a range, not a final price.\nReply here with a day that suits you, and I'll check what is free 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana",
+              "Maya",
+              "800-1200 ₪",
+              "3 hours"
             ]
           ]
         }

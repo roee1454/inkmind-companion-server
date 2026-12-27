@@ -11,6 +11,7 @@ import { SlotPick } from '../turn/slot-pick.service.js';
 import { requestFacts } from '../turn/request.rules.js';
 import { CustomerBlacklist } from '../../../domain/customers/blacklist/blacklist.service.js';
 import { buildQuestionAnswerList } from '../../../domain/customers/health/health-answers.rules.js';
+import { ProjectQuote } from '../estimate/quote.service.js';
 import { NewTimeOffers } from '../arrival/new-time.service.js';
 import { CardFiles } from './card-files.service.js';
 import { type CardAction, CARD_ACTIONS, type CardKind, rejectionText } from './cards.rules.js';
@@ -34,6 +35,7 @@ export class BotCardsService {
     private readonly files: CardFiles,
     private readonly blacklist: CustomerBlacklist,
     private readonly newTimes: NewTimeOffers,
+    private readonly quote: ProjectQuote,
   ) {}
 
   async list(): Promise<BotCardsDtoShape> {
@@ -203,6 +205,7 @@ export class BotCardsService {
       return customerId;
     }
     await this.teller.tell(steps, 'staff', customerId, await this.savedDay(steps, customerId));
+    await this.quote.recordSaid(steps);
     return customerId;
   }
 
@@ -228,7 +231,7 @@ export class BotCardsService {
    * also when the bot had handed the conversation over to ask it. A decision that hands it to staff (H7) keeps it there;
    * a pause or a block is left alone.
    */
-  private async backToBot(tx: Tx, steps: EngineStep[], customerId: string, staffId: string): Promise<void> {
+  async backToBot(tx: Tx, steps: EngineStep[], customerId: string, staffId: string): Promise<void> {
     const toStaff = (s: EngineStep) =>
       (s.entity === 'conversations' && s.to === 'staff') || s.effects.includes('hand_to_staff') || (s.entity === 'health_forms' && s.effects.includes('reject_appointment'));
     if (steps.some(toStaff)) return;
@@ -253,7 +256,7 @@ export class BotCardsService {
       switch (a.action) {
         // R11: a tattoo with no artist chosen goes to whoever on staff answers the card.
         case 'estimate':
-          await go('staff_estimated', { estimate: a.estimate, ...(r.staffId ? {} : { staffId: staff.id }) });
+          await go('staff_estimated', { estimate: await this.quote.withPaid(tx, r.projectId, a.estimate), ...(r.staffId ? {} : { staffId: staff.id }) });
           break;
         case 'needs_consultation':
           await go('staff_needs_consultation', { kind: 'consultation', ...(r.staffId ? {} : { staffId: staff.id }) });
