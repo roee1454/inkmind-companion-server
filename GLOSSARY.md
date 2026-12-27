@@ -24,6 +24,21 @@ _Avoid_: System prompt, custom instructions, bot rules
 A customer's question the bot had no answer for, passed to staff while the bot keeps the conversation and goes on with the booking. Staff answer it from the app without taking the conversation; it never expires (BC-087).
 _Avoid_: Ticket, task, open query
 
+## Inbox
+
+**Archived conversation** (ארכיון):
+A conversation staff put away, for the whole studio. It is not ended: a message of the customer or of staff brings it back (BC-197).
+_Avoid_: Closed, deleted, resolved
+
+**Marked unread** (לא נקרא):
+A conversation staff left for later though every message in it was seen, for the whole studio. The unread count is about messages; this is about the conversation.
+
+**Pinned**, **muted** (מוצמדת, מושתקת):
+How one staff member keeps a conversation: at the top of their own inbox, or without a push for the customer's messages. Nobody else's inbox changes.
+
+**Reaction** (תגובה):
+An emoji on one message, one for the customer and one for the studio. It is not a message and answers nothing (BC-198).
+
 ## People
 
 **Lead**:

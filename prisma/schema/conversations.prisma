@@ -89,20 +89,40 @@ model Conversation {
   language                BotLanguage         @default(he)
   /// What the bot asked last and the numbered options it offered, so a reply such as "2" or "כן" reads against them; see `bot-question/bot-question.rules.ts`. Null when the bot asked nothing.
   botQuestion             Json?
+  /// BC-197: staff put it away. Shared by the studio; whoever writes to it next (the customer or staff, not the bot) brings it back.
+  archivedAt              DateTime?           @db.Timestamptz
+  /// BC-197: staff left it for later with nothing new in it. Shared by the studio, like `Message.seen`, and cleared by opening it.
+  markedUnread            Boolean             @default(false)
   createdAt               DateTime            @default(now()) @db.Timestamptz
   updatedAt               DateTime            @updatedAt @db.Timestamptz
 
-  customer           Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  assignedStaff      Staff?           @relation(fields: [assignedStaffId], references: [id], onDelete: SetNull)
-  activeProject      Project?         @relation("ActiveProject", fields: [activeProjectId], references: [id], onDelete: SetNull)
-  currentAppointment Appointment?     @relation("CurrentAppointment", fields: [currentAppointmentId], references: [id], onDelete: SetNull)
+  customer           Customer                 @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  assignedStaff      Staff?                   @relation(fields: [assignedStaffId], references: [id], onDelete: SetNull)
+  activeProject      Project?                 @relation("ActiveProject", fields: [activeProjectId], references: [id], onDelete: SetNull)
+  currentAppointment Appointment?             @relation("CurrentAppointment", fields: [currentAppointmentId], references: [id], onDelete: SetNull)
   messages           Message[]
   bookingRequests    BookingRequest[]
   botTurns           BotTurn[]
   parkedQuestions    ParkedQuestion[]
+  preferences        ConversationPreference[]
 
   @@index([lastMessageAt])
   @@map("conversations")
+}
+
+/// BC-197: how one staff member keeps one conversation: at the top of their inbox, or without a push for its messages.
+model ConversationPreference {
+  conversationId String
+  staffId        String
+  pinnedAt       DateTime? @db.Timestamptz
+  mutedAt        DateTime? @db.Timestamptz
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  staff        Staff        @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, staffId])
+  @@index([staffId])
+  @@map("conversation_preferences")
 }
 
 model Message {
@@ -144,6 +164,10 @@ model Message {
   audioDurationMs   Int?
   /// A voice note's bar heights (0..100) for the player, set with `playbackKey`; empty for every other message.
   audioWaveform     Int[]            @default([])
+  /// BC-198: the emoji each side reacted to this message with, as it is now. WhatsApp keeps one for the customer and one
+  /// for the business number, whoever of the staff chose it.
+  customerReaction  String?
+  studioReaction    String?
   createdAt         DateTime         @default(now()) @db.Timestamptz
 
   conversation Conversation     @relation(fields: [conversationId], references: [id], onDelete: Cascade)

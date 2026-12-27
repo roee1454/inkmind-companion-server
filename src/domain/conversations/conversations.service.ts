@@ -15,6 +15,7 @@ import {
 import { ObjectStorage } from '../../platform/storage/object-storage.js';
 import { nameOfKey } from '../../platform/storage/media-file.rules.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { MessagesService, type QuotedMessage } from './messages/messages.service.js';
 import { ParkedQuestionsService } from './parked-questions/parked-questions.service.js';
 import type {
   ConversationDto,
@@ -37,6 +38,7 @@ export class ConversationsService {
     private readonly control: ConversationControlService,
     private readonly bus: EventBus,
     private readonly parked: ParkedQuestionsService,
+    private readonly messageLog: MessagesService,
   ) {}
 
   /** Deletes the conversation with its messages (the database cascades them), inside the caller's transaction. */
@@ -235,6 +237,8 @@ export class ConversationsService {
         isStaffCalled: true,
         staffCallReason: reason,
         staffCallContext: details ? { reason, details } : Prisma.DbNull,
+        // BC-197: it needs a person now, so it is back in the inbox.
+        archivedAt: null,
         ...(activeProjectId ? { activeProjectId } : {}),
         ...(appointmentId ? { currentAppointmentId: appointmentId } : {}),
       },
@@ -290,6 +294,7 @@ export class ConversationsService {
           customer: {
             select: { name: true, phone: true, source: true, blacklistedAt: true },
           },
+          preferences: { orderBy: { staffId: 'asc' } },
         },
       }),
       this.prisma.message.groupBy({
@@ -342,6 +347,10 @@ export class ConversationsService {
       language: c.language,
       draftWaiting: drafts.has(c.id),
       openParkedQuestions: parked.get(c.id) ?? 0,
+      archivedAt: c.archivedAt?.toISOString() ?? null,
+      markedUnread: c.markedUnread,
+      pinnedBy: c.preferences.filter((p) => p.pinnedAt).map((p) => p.staffId),
+      mutedBy: c.preferences.filter((p) => p.mutedAt).map((p) => p.staffId),
     }));
   }
 
@@ -373,19 +382,21 @@ export class ConversationsService {
       };
     }
     const rows = await this.prisma.message.findMany({
-      where: { conversationId, ...older },
+      // A reaction shows on the message it points at; its rows from before BC-198 are not listed.
+      where: { conversationId, type: { not: 'reaction' }, ...older },
       orderBy: [{ timestamp: 'desc' }, { id: 'desc' }],
       take: query.limit + 1,
       include: { senderStaff: { select: { name: true } }, answered: { select: { id: true } } },
     });
     const page = rows.slice(0, query.limit).reverse();
+    const quotes = await this.messageLog.quoted(page.flatMap((m) => m.replyToWamid ?? []));
     return {
-      messages: await Promise.all(page.map((m) => this.toMessageDto(m))),
+      messages: await Promise.all(page.map((m) => this.toMessageDto(m, quotes))),
       hasMore: rows.length > query.limit,
     };
   }
 
-  /** Marks the customer's messages seen and reads the conversation's message notifications. */
+  /** Marks the customer's messages seen, takes the "unread" mark off and reads the conversation's message notifications. */
   async markSeen(conversationId: string): Promise<SeenResultDto> {
     if (
       !(await this.prisma.conversation.count({ where: { id: conversationId } }))
@@ -395,9 +406,13 @@ export class ConversationsService {
       where: { conversationId, seen: false, direction: 'inbound' },
       data: { seen: true },
     });
+    const unmarked = await this.prisma.conversation.updateMany({
+      where: { id: conversationId, markedUnread: true },
+      data: { markedUnread: false },
+    });
     const readNotifications =
       await this.notifications.markConversationMessagesRead(conversationId);
-    if (count > 0)
+    if (count + unmarked.count > 0)
       this.events.emit({ type: 'conversation.updated', conversationId });
     return { readNotifications };
   }
@@ -408,9 +423,12 @@ export class ConversationsService {
     });
   }
 
+  /** `quotes` holds the messages a page answers, read together; without it the quote is read here. */
   async toMessageDto(
     m: Message & { senderStaff?: { name: string } | null; answered?: { id: string } | null },
+    quotes?: Map<string, QuotedMessage>,
   ): Promise<MessageDto> {
+    const quoted = m.replyToWamid ? (quotes ?? (await this.messageLog.quoted([m.replyToWamid]))).get(m.replyToWamid) : undefined;
     // Only a staff message can answer a parked question (BC-087).
     const answered =
       m.answered !== undefined
@@ -456,6 +474,11 @@ export class ConversationsService {
       status: m.status,
       timestamp: m.timestamp.toISOString(),
       replyToWamid: m.replyToWamid,
+      quoted: quoted
+        ? { id: quoted.id, senderType: quoted.senderType, senderStaffName: quoted.senderStaff?.name ?? null, type: quoted.type, body: quoted.body ?? '' }
+        : null,
+      customerReaction: m.customerReaction,
+      studioReaction: m.studioReaction,
       errorDetail: m.errorDetail,
       seen: m.seen,
       mediaCategory: m.mediaCategory,

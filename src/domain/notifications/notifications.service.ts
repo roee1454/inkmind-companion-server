@@ -111,11 +111,15 @@ export class NotificationsService {
     const reader = await this.audience.reader(staffId);
     if (query.alerting && !reader.enabled)
       return { items: [], nextCursor: null };
+    const muted = query.alerting ? await this.audience.mutedBy(staffId) : [];
     const rows = await this.prisma.notification.findMany({
       where: {
         AND: [
           reachesFilter(reader),
           query.kind ? { kind: query.kind } : {},
+          muted.length
+            ? { NOT: { kind: 'whatsapp_message', link: { in: muted.map(conversationLink) } } }
+            : {},
           after
             ? {
                 OR: [

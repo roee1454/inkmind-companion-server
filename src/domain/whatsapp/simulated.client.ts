@@ -29,6 +29,8 @@ export function skipSimulatedSends(client: WhatsAppClient): WhatsAppClient {
       isSimulatedPhone(p.to) ? fakeSend() : client.sendMedia(p),
     sendLocation: (p) =>
       isSimulatedPhone(p.to) ? fakeSend() : client.sendLocation(p),
+    sendReaction: (p) =>
+      isSimulatedPhone(p.to) ? fakeSend() : client.sendReaction(p),
     sendCarousel: (p) =>
       isSimulatedPhone(p.to) ? fakeSend() : client.sendCarousel(p),
     sendInteractiveList: (p) =>

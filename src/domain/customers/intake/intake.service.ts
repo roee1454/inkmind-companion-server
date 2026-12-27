@@ -63,7 +63,7 @@ export class CustomerIntakeService {
   }
 
   /** The customer at this phone or BSUID, if there is one. */
-  async find(phone: string | null, userId: string | null): Promise<Customer | null> {
+  private async find(phone: string | null, userId: string | null): Promise<Customer | null> {
     return (
       (phone ? await this.prisma.customer.findUnique({ where: { phone } }) : null) ??
       (userId ? await this.prisma.customer.findUnique({ where: { whatsappUserId: userId } }) : null)

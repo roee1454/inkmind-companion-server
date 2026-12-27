@@ -107,7 +107,8 @@ export function parseWebhookPayload(body: unknown): WhatsAppInboundEvent[] {
           to,
           timestamp: echo.timestamp ?? String(Math.floor(Date.now() / 1000)),
           type: echo.type,
-          body: echo.text?.body ?? media?.caption ?? '',
+          body: echo.text?.body ?? media?.caption ?? echo.reaction?.emoji ?? '',
+          reactsToWamid: echo.reaction?.message_id ?? null,
         });
       }
     }

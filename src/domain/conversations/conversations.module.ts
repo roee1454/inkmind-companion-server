@@ -5,6 +5,8 @@ import { ConversationControlController } from './control/control.controller.js';
 import { ConversationControlService } from './control/control.service.js';
 import { ConversationsController } from './conversations.controller.js';
 import { ConversationsService } from './conversations.service.js';
+import { ConversationMarksController } from './marks/marks.controller.js';
+import { ConversationMarksService } from './marks/marks.service.js';
 import { MessageMediaController } from './messages/media.controller.js';
 import { MessagesService } from './messages/messages.service.js';
 import { VoiceNotesService } from './messages/voice-notes.service.js';
@@ -21,10 +23,11 @@ const SHARED = [
   BotTurnLogService,
   BotTurnScheduler,
   ParkedQuestionsService,
+  ConversationMarksService,
 ];
 
 @Module({
-  controllers: [ConversationsController, MessageMediaController, ConversationControlController],
+  controllers: [ConversationsController, MessageMediaController, ConversationControlController, ConversationMarksController],
   providers: [...SHARED, SpeechToText],
   exports: SHARED,
 })

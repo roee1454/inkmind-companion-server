@@ -43,6 +43,13 @@ export const conversationSchema = z.object({
   draftWaiting: z.boolean(),
   /** BC-087: questions the bot passed to staff that still wait for an answer (`/parked-questions`). */
   openParkedQuestions: z.number().int(),
+  /** BC-197: when staff archived it, for the whole studio; null in the inbox. A message of the customer or of staff brings it back. */
+  archivedAt: z.iso.datetime().nullable(),
+  /** BC-197: staff marked it unread, for the whole studio, though every message in it was seen (`unreadCount` stays 0). */
+  markedUnread: z.boolean(),
+  /** BC-197: the staff who keep it at the top of their inbox, and the ones who get no push for its messages (their ids). */
+  pinnedBy: z.array(z.string()),
+  mutedBy: z.array(z.string()),
 });
 
 export const messageSchema = z.object({
@@ -75,6 +82,19 @@ export const messageSchema = z.object({
   status: z.enum(MessageStatus).nullable(),
   timestamp: z.iso.datetime(),
   replyToWamid: z.string().nullable(),
+  /** BC-198: the message this one answers, as its quote shows it; null when it quotes nothing, or a message we never stored. */
+  quoted: z
+    .object({
+      id: z.string(),
+      senderType: z.enum(SenderType),
+      senderStaffName: z.string().nullable(),
+      type: z.enum(MessageType),
+      body: z.string(),
+    })
+    .nullable(),
+  /** BC-198: the emoji the customer and the studio reacted to it with; null for none. */
+  customerReaction: z.string().nullable(),
+  studioReaction: z.string().nullable(),
   errorDetail: z.string().nullable(),
   seen: z.boolean(),
   mediaCategory: z.enum(MediaCategory).nullable(),

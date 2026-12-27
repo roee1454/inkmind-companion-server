@@ -74,6 +74,7 @@ interface RawEcho {
   image?: RawMedia;
   video?: RawMedia;
   document?: RawMedia & { filename?: string };
+  reaction?: { message_id?: string; emoji?: string };
 }
 
 export interface RawMessage {
@@ -215,6 +216,8 @@ export type WhatsAppInboundEvent =
       timestamp: string;
       type: string;
       body: string;
+      /** A reaction's target; its emoji is the body, empty when it was taken back. Null for any other type. */
+      reactsToWamid: string | null;
     })
   | (OnNumber & {
       /** The customer changed their phone number or their BSUID. */

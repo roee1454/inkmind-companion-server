@@ -27,6 +27,11 @@ export class PhoneAppEchoService {
   ) {}
 
   async record(event: EchoEvent): Promise<void> {
+    // BC-198: a reaction from the phone is no message, and as from this app it leaves the conversation with the bot.
+    if (event.type === 'reaction') {
+      if (event.reactsToWamid) await this.messages.setReaction(event.reactsToWamid, 'studio', event.body || null);
+      return;
+    }
     const userId = isWhatsAppUserId(event.to) ? event.to : null;
     const phone = userId ? null : normalizePhoneNumber(event.to);
     const now = new Date();

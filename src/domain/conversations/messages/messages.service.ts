@@ -25,6 +25,9 @@ export function mediaColumns(key: string, facts: MediaFacts) {
 }
 export type MediaColumns = ReturnType<typeof mediaColumns>;
 
+/** What a reply shows of the message it answers. */
+export type QuotedMessage = Pick<Message, 'id' | 'senderType' | 'type' | 'body'> & { senderStaff: { name: string } | null };
+
 export type RecordMessageInput = Pick<
   Prisma.MessageUncheckedCreateInput,
   | 'conversationId'
@@ -165,6 +168,32 @@ export class MessagesService {
     return message.status === update.status ? null : updated;
   }
 
+  /**
+   * What a side reacted to a message with (BC-198): the last emoji counts, and null takes it back. It is no message of its
+   * own, so it moves nothing in the inbox and answers nothing. Null when we never stored the message it points at.
+   */
+  async setReaction(whatsappMessageId: string, by: 'customer' | 'studio', emoji: string | null): Promise<Message | null> {
+    const found = await this.prisma.message.findUnique({ where: { whatsappMessageId }, select: { id: true } });
+    if (!found) return null;
+    const message = await this.prisma.message.update({
+      where: { id: found.id },
+      data: by === 'customer' ? { customerReaction: emoji } : { studioReaction: emoji },
+    });
+    this.events.emit({ type: 'message.updated', conversationId: message.conversationId, messageId: message.id });
+    return message;
+  }
+
+  /** The messages these WhatsApp ids name, for the quote a reply shows above it (BC-198). */
+  async quoted(whatsappMessageIds: string[]): Promise<Map<string, QuotedMessage>> {
+    const wanted = [...new Set(whatsappMessageIds)];
+    if (!wanted.length) return new Map();
+    const rows = await this.prisma.message.findMany({
+      where: { whatsappMessageId: { in: wanted } },
+      select: { id: true, whatsappMessageId: true, senderType: true, type: true, body: true, senderStaff: { select: { name: true } } },
+    });
+    return new Map(rows.map((r) => [r.whatsappMessageId, r]));
+  }
+
   /** Files the inspiration images a customer sent under the appointment they were sent for; ones already filed stay. */
   async attachToAppointment(
     messageIds: string[],
@@ -174,6 +203,10 @@ export class MessagesService {
       where: { id: { in: messageIds }, appointmentId: null },
       data: { appointmentId },
     });
+  }
+
+  find(id: string): Promise<Message | null> {
+    return this.prisma.message.findUnique({ where: { id } });
   }
 
   /** The staff send the app gave this id, if it was stored already (BC-068). */
@@ -217,6 +250,12 @@ export class MessagesService {
           },
           data: { lastMessageAt: created.timestamp },
         });
+        // BC-197: the customer or staff wrote, so it is no longer put away. A blocked customer stays where they were put.
+        if (created.senderType !== 'ai_bot')
+          await tx.conversation.updateMany({
+            where: { id: created.conversationId, archivedAt: { not: null }, control: { not: 'blocked' } },
+            data: { archivedAt: null },
+          });
         return created;
       });
       this.events.emit({

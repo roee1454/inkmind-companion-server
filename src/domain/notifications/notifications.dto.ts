@@ -28,7 +28,7 @@ export const notificationsQuerySchema = z.object({
   cursor: z.string().optional(),
   /**
    * For a device that raises its own alerts from this list (the Android app has no push service): nothing comes back
-   * while the member's notifications are off.
+   * while the member's notifications are off, and no customer messages of a conversation they muted.
    */
   alerting: z
     .enum(['true', 'false'])

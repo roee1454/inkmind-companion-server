@@ -29,6 +29,7 @@ const OWNERS = {
   Faq: 'domain/faq',
   TimeBlock: 'domain/time-blocks',
   Conversation: 'domain/conversations',
+  ConversationPreference: 'domain/conversations',
   Message: 'domain/conversations',
   BotTurn: 'domain/conversations',
   ParkedQuestion: 'domain/conversations',

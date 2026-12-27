@@ -78,6 +78,7 @@ model Staff {
   simulationRuns        SimulationRun[]
   templateWordings      TemplateWording[]
   blacklistedCustomers  Customer[]          @relation("CustomerBlacklistedBy")
+  conversationPrefs     ConversationPreference[]
 
   @@map("staff")
 }
