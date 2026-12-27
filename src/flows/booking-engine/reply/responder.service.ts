@@ -121,7 +121,10 @@ export class ResponderService {
     const settings = await this.settings.get();
     const cards = opts.textOnly ? null : await this.cards.of(turn.question, opts.conversationId ?? null);
     const reply = await this.composeHebrew(cards ? { ...turn, question: withoutLinks(turn.question!) } : turn, customerName, opts, settings);
-    const rich: RichMessage[] = [...(turn.pin ? [{ kind: 'location' as const, location: turn.pin }] : []), ...(cards && reply.asksArtist ? [artistsMessage(cards, turn.question!)] : [])];
+    // BC-194: a customer who is told the appointment is booked gets the map with it, without asking.
+    const booked = turn.steps.some((s) => s.effects.includes('send_booking_confirmed'));
+    const pin = turn.pin ?? (booked && !opts.textOnly ? await this.facts.place() : null);
+    const rich: RichMessage[] = [...(pin ? [{ kind: 'location' as const, location: pin }] : []), ...(cards && reply.asksArtist ? [artistsMessage(cards, turn.question!)] : [])];
     if (rich.length && !opts.textOnly && !reply.needsStaff && !reply.medical) reply.rich = rich;
     if (opts.language !== 'en' || !reply.text) return reply;
     const english = await this.translate(reply.text, studioContext(settings.botContext), studioBase(new Date(), 'en'));
