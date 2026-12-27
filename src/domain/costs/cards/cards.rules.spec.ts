@@ -1,61 +1,61 @@
 import { monthClock } from '../costs.rules.js';
-import { billedCard, groqCard, type CardContext } from './cards.rules.js';
+import { botCard, groqCard, whatsappCard, type CardContext } from './cards.rules.js';
 
 const now = new Date('2026-12-17T12:00:00Z');
 const ctx: CardContext = { month: '2026-12', clock: monthClock('2026-12', now), studioCurrency: 'ILS', usdRate: 4, now };
 
 describe('cost cards (BC-074)', () => {
   it('says what is missing before there are figures', () => {
-    expect(billedCard('claude', false, null, 100, ctx)).toMatchObject({ status: 'not_configured', amount: 0, budget: 100 });
-    expect(billedCard('claude', true, null, 0, ctx)).toMatchObject({ status: 'pending', budget: null });
+    expect(whatsappCard(false, null, 100, ctx)).toMatchObject({ status: 'not_configured', amount: 0, budget: 100 });
+    expect(whatsappCard(true, null, 0, ctx)).toMatchObject({ status: 'pending', budget: null });
     expect(
-      billedCard('whatsapp', true, { currency: 'EUR', lines: [], syncedAt: now, errorCode: null }, 0, ctx),
+      whatsappCard(true, { currency: 'EUR', lines: [], syncedAt: now, errorCode: null }, 0, ctx),
     ).toMatchObject({ status: 'failed', error: { code: 'currency' } });
   });
 
-  it('shows Claude in the studio currency, by category and model, against its budget', () => {
-    const card = billedCard(
-      'claude',
-      true,
-      {
-        currency: 'USD',
-        syncedAt: now,
-        errorCode: null,
-        lines: [
-          { day: 1, category: 'output', amount: 10, volume: 0, model: 'claude-sonnet-5-5', free: false },
-          { day: 2, category: 'input', amount: 5, volume: 0, model: 'claude-haiku-5-5', free: false },
-        ],
-      },
-      50,
-      ctx,
-    );
-    expect(card.amount).toBe(60);
-    expect(card.budgetState).toBe('over');
-    expect(card.overSince).toBe('2026-12-02');
+  it('adds up the calls of the bot by who made the model, against its budget (BC-196)', () => {
+    const day = (d: string, model: string, usd: number, calls = 1) => ({ day: new Date(d), model, calls, costMicroUsd: usd * 1_000_000 });
+    const days = [
+      day('2026-11-30', 'gemini-4-hydrogen', 99),
+      day('2026-12-01', 'gemini-4-hydrogen', 10, 800),
+      day('2026-12-02', 'gemini-4-hydrogen', 4.9, 400),
+      day('2026-12-02', 'claude-haiku-5-5', 0.1, 900),
+    ];
+    const card = botCard(true, days, 50, ctx);
+    expect(card).toMatchObject({ provider: 'google', status: 'ok', estimated: true, amount: 60, budgetState: 'over', overSince: '2026-12-02' });
     expect(card.lines).toEqual([
-      { key: 'output', label: 'טוקני פלט', detail: 'Sonnet 5.5', amount: 40 },
-      { key: 'input', label: 'טוקני קלט', detail: 'Haiku 5.5', amount: 20 },
+      { key: 'google', label: 'Google Gemini', detail: 'Gemini 4 Hydrogen', amount: 60 },
+      { key: 'claude', label: 'Claude', detail: 'Claude Haiku 5.5', amount: 0 },
     ]);
-    expect(card.daily).toHaveLength(17);
+    expect(card.daily.slice(0, 3)).toEqual([
+      { day: 1, amount: 40, volume: 800 },
+      { day: 2, amount: 20, volume: 1300 },
+      { day: 3, amount: 0, volume: 0 },
+    ]);
+  });
+
+  it('says the bot is not connected without a Gemini key, unless it has already spent this month', () => {
+    expect(botCard(false, [], 0, ctx)).toMatchObject({ status: 'not_configured', amount: 0 });
+    expect(botCard(true, [], 0, ctx)).toMatchObject({ status: 'ok', amount: 0, lines: [] });
+    const spent = [{ day: new Date('2026-12-03'), model: 'claude', calls: 0, costMicroUsd: 2_000_000 }];
+    expect(botCard(false, spent, 0, ctx)).toMatchObject({ status: 'ok', amount: 8, lines: [{ key: 'claude', label: 'Claude', detail: 'Claude', amount: 8 }] });
   });
 
   it('keeps the old figures of a failed fetch and says why', () => {
-    const card = billedCard('whatsapp', true, { currency: 'ILS', lines: [], syncedAt: now, errorCode: 'unauthorized' }, 0, ctx);
+    const card = whatsappCard(true, { currency: 'ILS', lines: [], syncedAt: now, errorCode: 'unauthorized' }, 0, ctx);
     expect(card.status).toBe('failed');
     expect(card.error?.code).toBe('unauthorized');
   });
 
   it('counts WhatsApp messages by kind and the free service messages left', () => {
-    const card = billedCard(
-      'whatsapp',
-      true,
+    const card = whatsappCard(true,
       {
         currency: 'ILS',
         syncedAt: now,
         errorCode: null,
         lines: [
-          { day: 3, category: 'service', amount: 0, volume: 640, model: null, free: true },
-          { day: 4, category: 'utility', amount: 66, volume: 330, model: null, free: false },
+          { day: 3, category: 'service', amount: 0, volume: 640, free: true },
+          { day: 4, category: 'utility', amount: 66, volume: 330, free: false },
         ],
       },
       0,

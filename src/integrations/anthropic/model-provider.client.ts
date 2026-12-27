@@ -5,6 +5,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { INTERPRETER_AI_MODEL, PHRASER_AI_MODEL, TRANSLATOR_AI_MODEL } from './defaults.js';
 import type { Env } from '../../platform/config/env.schema.js';
+import { ModelMeter } from './model-meter.client.js';
 import { payerMiddleware } from './model-payer.client.js';
 import { SpendCap } from './spend-cap.client.js';
 
@@ -20,6 +21,7 @@ export class ModelProvider {
   constructor(
     private readonly config: ConfigService<Env, true>,
     private readonly cap: SpendCap,
+    private readonly meter: ModelMeter,
   ) {}
 
   /** The model that reads a customer's message for the booking engine (flows/booking-engine/interpret). */
@@ -50,8 +52,12 @@ export class ModelProvider {
   private instance(model: string): LanguageModel {
     const base = model.startsWith('gemini-') ? this.google()(model) : this.anthropic()(model);
     const cap = this.cap.middleware(model);
-    const middleware: LanguageModelMiddleware[] = [...(cap ? [cap] : []), ...(this.config.get('SIMULATION_TOKEN', { infer: true }) ? [payerMiddleware(model)] : [])];
-    return middleware.length ? wrapLanguageModel({ model: base, middleware }) : base;
+    const middleware: LanguageModelMiddleware[] = [
+      ...(cap ? [cap] : []),
+      ...(this.config.get('SIMULATION_TOKEN', { infer: true }) ? [payerMiddleware(model)] : []),
+      this.meter.middleware(model),
+    ];
+    return wrapLanguageModel({ model: base, middleware });
   }
 
   private anthropic(): ReturnType<typeof createAnthropic> {

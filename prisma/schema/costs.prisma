@@ -1,7 +1,7 @@
 // What the system costs each month (BC-074): the last figures fetched from each provider that bills.
 
+/// The providers whose bill is fetched. What the bot's language models cost is counted here instead (`ModelUsage`).
 enum CostProvider {
-  claude
   whatsapp
 }
 
@@ -28,6 +28,24 @@ model CostSnapshot {
 
   @@unique([provider, month])
   @@map("cost_snapshots")
+}
+
+/// What the bot's language models used on one UTC day (BC-196), one row per model, added to after every call. Google
+/// has no route that says what was spent, so the price is counted here, at the list price when the call was made.
+model ModelUsage {
+  /// Midnight UTC of the day.
+  day              DateTime @db.Date
+  model            String
+  calls            Int      @default(0)
+  inputTokens      Int      @default(0)
+  cacheReadTokens  Int      @default(0)
+  cacheWriteTokens Int      @default(0)
+  outputTokens     Int      @default(0)
+  /// Millionths of a dollar.
+  costMicroUsd     Int      @default(0)
+
+  @@id([day, model])
+  @@map("model_usage")
 }
 
 enum SimulationRunState {

@@ -6,7 +6,7 @@ import { ApiProblems } from '../../platform/common/http/api-problems.decorator.j
 import { CostSettingsDto, CostsMonthDto, CostsQueryDto } from './costs.dto.js';
 import { CostsService } from './costs.service.js';
 
-/** What the system costs each month: Claude, WhatsApp and Groq (BC-074). Owners and admins only. */
+/** What the system costs each month: the bot's models (Google), WhatsApp and Groq (BC-074). Owners and admins only. */
 @ApiTags('costs')
 @ApiBearerAuth()
 @ApiProblems(401, 403)
@@ -22,7 +22,7 @@ export class CostsController {
     return this.costs.month(query.month);
   }
 
-  /** Fetches the month from Anthropic and Meta now, whatever the age of the stored figures. */
+  /** Fetches the month from Meta now, whatever the age of the stored figures. */
   @Post('refresh')
   @HttpCode(200)
   @ApiProblems(400)

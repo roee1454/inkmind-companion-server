@@ -2,7 +2,6 @@ import { GROQ_FREE_LIMITS, GROQ_WHISPER_USD_PER_HOUR } from '../../../integratio
 import type { ProviderCost } from '../costs.dto.js';
 import {
   budgetPicture,
-  CLAUDE_CATEGORY_LABELS,
   dailySeries,
   failureMessage,
   formatCount,
@@ -41,7 +40,6 @@ export interface VoiceUse {
   durationMs: number;
 }
 
-const CLAUDE_ORDER = ['output', 'input', 'cache_write', 'cache_read', 'tools'];
 const WHATSAPP_ORDER = ['service', 'utility', 'marketing', 'authentication', 'other'];
 /** WhatsApp lines shown even when nothing of the kind was sent, so "none" is visible. */
 const WHATSAPP_ALWAYS = new Set(['service', 'utility', 'marketing']);
@@ -72,66 +70,65 @@ export function convertedLines(snapshot: SnapshotView, ctx: Pick<CardContext, 's
   return snapshot.lines.map((l) => ({ ...l, amount: l.amount * rate }));
 }
 
-/** The Claude or WhatsApp card from the stored figures of the month. */
-export function billedCard(
-  provider: 'claude' | 'whatsapp',
-  configured: boolean,
-  snapshot: SnapshotView | null,
-  budget: number,
-  ctx: CardContext,
-): ProviderCost {
-  if (!configured) return empty(provider, 'not_configured', budget);
-  if (!snapshot) return empty(provider, 'pending', budget);
+/** The WhatsApp card from the stored figures of the month. */
+export function whatsappCard(configured: boolean, snapshot: SnapshotView | null, budget: number, ctx: CardContext): ProviderCost {
+  if (!configured) return empty('whatsapp', 'not_configured', budget);
+  if (!snapshot) return empty('whatsapp', 'pending', budget);
   const lines = convertedLines(snapshot, ctx);
-  if (!lines)
-    return {
-      ...empty(provider, 'failed', budget),
-      error: { code: 'currency', message: failureMessage(provider, 'currency') },
-    };
-  const amount = Math.round(lines.reduce((sum, l) => sum + l.amount, 0));
-  const daily = dailySeries(
-    lines.map((l) => ({ day: l.day, amount: l.amount, volume: provider === 'whatsapp' ? l.volume : 0 })),
-    ctx.clock,
-  );
-  const picture = budgetPicture(amount, budget, daily, ctx.clock, ctx.month);
+  if (!lines) return { ...empty('whatsapp', 'failed', budget), error: { code: 'currency', message: failureMessage('currency') } };
   const errorCode = snapshot.errorCode as 'unauthorized' | 'failed' | null;
   return {
-    provider,
-    status: errorCode ? 'failed' : 'ok',
-    estimated: false,
+    ...empty('whatsapp', errorCode ? 'failed' : 'ok', budget),
+    ...spent(lines, budget, ctx),
     syncedAt: snapshot.syncedAt?.toISOString() ?? null,
-    error: errorCode ? { code: errorCode, message: failureMessage(provider, errorCode) } : null,
-    amount,
-    budget: budget > 0 ? budget : null,
-    forecast: picture.forecast,
-    budgetState: picture.state,
-    overSince: picture.overSince,
-    projectedOverOn: picture.projectedOverOn,
-    lines: provider === 'claude' ? claudeRows(lines) : whatsappRows(lines),
-    allowances: provider === 'whatsapp' ? whatsappAllowances(lines, ctx) : [],
-    daily,
+    error: errorCode ? { code: errorCode, message: failureMessage(errorCode) } : null,
+    lines: whatsappRows(lines),
+    allowances: whatsappAllowances(lines, ctx),
   };
 }
 
-function claudeRows(lines: CostLine[]): ProviderCost['lines'] {
-  return CLAUDE_ORDER.flatMap((key) => {
-    const of = lines.filter((l) => l.category === key);
-    if (of.length === 0) return [];
-    const byModel = new Map<string, number>();
-    for (const l of of) if (l.model) byModel.set(l.model, (byModel.get(l.model) ?? 0) + l.amount);
-    const models = [...byModel.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 2)
-      .map(([m]) => modelName(m));
-    return [
-      {
-        key,
-        label: CLAUDE_CATEGORY_LABELS[key],
-        detail: models.length ? models.join(' · ') : null,
-        amount: Math.round(of.reduce((s, l) => s + l.amount, 0)),
-      },
-    ];
-  });
+/** One day of one language model, as counted after each call (`model_usage`). */
+export interface ModelDay {
+  day: Date;
+  model: string;
+  calls: number;
+  costMicroUsd: number;
+}
+
+const MODEL_MAKERS = [
+  { key: 'google', label: 'Google Gemini', of: (model: string) => !model.startsWith('claude') },
+  { key: 'claude', label: 'Claude', of: (model: string) => model.startsWith('claude') },
+];
+
+/**
+ * The bot's card, computed from the calls it made: Google has no route that says what was spent. The Claude line is what
+ * the bot still reads messages with. A month with calls is shown even when the key has since been taken away.
+ */
+export function botCard(configured: boolean, days: ModelDay[], budget: number, ctx: CardContext): ProviderCost {
+  const inMonth = days
+    .filter((d) => d.day >= monthStart(ctx.month) && d.day < nextMonthStart(ctx.month))
+    .map((d) => ({ model: d.model, day: d.day.getUTCDate(), volume: d.calls, amount: (d.costMicroUsd / 1_000_000) * ctx.usdRate }));
+  const card = { ...empty('google', configured || inMonth.length ? 'ok' : 'not_configured', budget), estimated: true };
+  if (card.status === 'not_configured') return card;
+  return {
+    ...card,
+    ...spent(inMonth, budget, ctx),
+    syncedAt: ctx.now.toISOString(),
+    lines: MODEL_MAKERS.flatMap(({ key, label, of }) => {
+      const its = inMonth.filter((d) => of(d.model));
+      if (its.length === 0) return [];
+      const models = [...new Set(its.map((d) => modelName(d.model)))];
+      return [{ key, label, detail: models.join(' · '), amount: Math.round(its.reduce((s, d) => s + d.amount, 0)) }];
+    }),
+  };
+}
+
+/** What the entries add up to, day by day and against the budget. */
+function spent(entries: { day: number; amount: number; volume: number }[], budget: number, ctx: CardContext) {
+  const amount = Math.round(entries.reduce((sum, e) => sum + e.amount, 0));
+  const daily = dailySeries(entries, ctx.clock);
+  const { state, ...picture } = budgetPicture(amount, budget, daily, ctx.clock, ctx.month);
+  return { amount, daily, budgetState: state, ...picture };
 }
 
 function whatsappRows(lines: CostLine[]): ProviderCost['lines'] {

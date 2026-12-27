@@ -5,12 +5,13 @@ import { z } from 'zod';
 import type { Env } from '../../platform/config/env.schema.js';
 import { PHRASER_THINKING } from './defaults.js';
 import { ModelProvider } from './model-provider.client.js';
+import { ModelMeter } from './model-meter.client.js';
 import type { SpendCap } from './spend-cap.client.js';
 
 /** The shape of the phraser's answer (flows/booking-engine/reply). */
 const answerSchema = z.object({ messages: z.array(z.string()), parked: z.array(z.object({ question: z.string(), topic: z.enum(['health', 'other']) })).max(2).nullable() });
 const env: Partial<Env> = { ANTHROPIC_API_KEY: 'claude-key', GEMINI_API_KEY: 'gemini-key' };
-const provider = () => new ModelProvider({ get: (k: keyof Env) => env[k] } as unknown as ConfigService<Env, true>, { middleware: () => null } as unknown as SpendCap);
+const provider = () => new ModelProvider({ get: (k: keyof Env) => env[k] } as unknown as ConfigService<Env, true>, { middleware: () => null } as unknown as SpendCap, new ModelMeter());
 const idOf = (model: ReturnType<ModelProvider['phraser']>) => (typeof model === 'string' ? model : model.modelId);
 
 describe('ModelProvider (BC-182)', () => {

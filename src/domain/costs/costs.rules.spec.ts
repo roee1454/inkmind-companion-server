@@ -1,7 +1,5 @@
 import {
   budgetPicture,
-  claudeCategory,
-  claudeLines,
   dailySeries,
   isStale,
   modelName,
@@ -35,23 +33,6 @@ describe('costs rules (BC-074)', () => {
     expect(isStale({ syncedAt: at('2026-12-01T05:00:00Z'), attemptedAt: at('2026-12-01T05:00:00Z'), errorCode: null }, '2026-11', now)).toBe(true);
   });
 
-  it('sorts Anthropic costs into the card categories, merging by day and model', () => {
-    expect(claudeCategory('tokens', 'output_tokens')).toBe('output');
-    expect(claudeCategory('tokens', 'uncached_input_tokens')).toBe('input');
-    expect(claudeCategory('tokens', 'cache_read_input_tokens')).toBe('cache_read');
-    expect(claudeCategory('tokens', 'cache_creation.ephemeral_1h_input_tokens')).toBe('cache_write');
-    expect(claudeCategory('web_search', null)).toBe('tools');
-    const lines = claudeLines(
-      [
-        { day: '2026-12-01', usd: 1, costType: 'tokens', tokenType: 'output_tokens', model: 'claude-sonnet-5-5' },
-        { day: '2026-12-01', usd: 2, costType: 'tokens', tokenType: 'output_tokens', model: 'claude-sonnet-5-5' },
-        { day: '2026-11-30', usd: 5, costType: 'tokens', tokenType: 'output_tokens', model: 'claude-sonnet-5-5' },
-      ],
-      '2026-12',
-    );
-    expect(lines).toEqual([{ day: 1, category: 'output', amount: 3, volume: 0, model: 'claude-sonnet-5-5', free: false }]);
-  });
-
   it('sorts Meta pricing into the card categories and marks free messages', () => {
     expect(whatsappCategory('MARKETING_LITE')).toBe('marketing');
     expect(whatsappCategory('AUTHENTICATION_INTERNATIONAL')).toBe('authentication');
@@ -60,7 +41,7 @@ describe('costs rules (BC-074)', () => {
       [{ day: '2026-12-03', category: 'SERVICE', pricingType: 'FREE_CUSTOMER_SERVICE', volume: 12, cost: 0 }],
       '2026-12',
     );
-    expect(lines).toEqual([{ day: 3, category: 'service', amount: 0, volume: 12, model: null, free: true }]);
+    expect(lines).toEqual([{ day: 3, category: 'service', amount: 0, volume: 12, free: true }]);
   });
 
   it('converts only what it has a rate for', () => {
@@ -105,7 +86,9 @@ describe('costs rules (BC-074)', () => {
   });
 
   it('names a model the way the page shows it', () => {
-    expect(modelName('claude-sonnet-5-5')).toBe('Sonnet 5.5');
-    expect(modelName('claude-haiku-4-5-20251001')).toBe('Haiku 4.5');
+    expect(modelName('claude-sonnet-5-5')).toBe('Claude Sonnet 5.5');
+    expect(modelName('claude-haiku-4-5-20251001')).toBe('Claude Haiku 4.5');
+    expect(modelName('gemini-4-hydrogen')).toBe('Gemini 4 Hydrogen');
+    expect(modelName('claude')).toBe('Claude');
   });
 });

@@ -29,15 +29,16 @@ export const dailyPointSchema = z.object({
   day: z.number().int().min(1).max(31),
   /** In the studio currency, to the agora. */
   amount: z.number(),
-  /** Audio seconds for Groq, messages for WhatsApp, 0 for Claude. */
+  /** Audio seconds for Groq, messages for WhatsApp, model calls for the bot. */
   volume: z.number().int(),
 });
 
 export const providerCostSchema = z.object({
-  provider: z.enum(['claude', 'whatsapp', 'groq']),
+  /** `google`: what the customer bot's language models cost, most of it Google's Gemini. */
+  provider: z.enum(['google', 'whatsapp', 'groq']),
   /** `pending`: never fetched yet. `failed`: the last fetch failed; what was fetched before is still shown. */
   status: z.enum(['ok', 'not_configured', 'pending', 'failed']),
-  /** Computed by the server rather than billed by the provider (Groq). */
+  /** Computed by the server rather than read from the provider's bill (Google, Groq). */
   estimated: z.boolean(),
   syncedAt: z.iso.datetime().nullable(),
   error: z
@@ -57,7 +58,7 @@ export const providerCostSchema = z.object({
 
 export const costSettingsSchema = z.object({
   /** Monthly ceilings in the studio currency; 0 means none. */
-  claudeBudget: z.number().int().min(0).max(1_000_000),
+  botBudget: z.number().int().min(0).max(1_000_000),
   whatsappBudget: z.number().int().min(0).max(1_000_000),
   /** Studio currency per US dollar: the one used when [usdRateAuto] is off, or no public source answers. */
   usdRate: z.number().positive().max(10_000),
@@ -90,7 +91,7 @@ export const costsMonthSchema = z.object({
     /** The previous month up to the same day, while this one runs; null otherwise. */
     previousToDate: z.number().int().nullable(),
   }),
-  /** Claude, WhatsApp, Groq, in that order. */
+  /** Google, WhatsApp, Groq, in that order. */
   providers: z.array(providerCostSchema),
   /** The dollar rate behind every converted figure; null when the studio currency is the dollar. */
   exchangeRate: exchangeRateSchema.nullable(),

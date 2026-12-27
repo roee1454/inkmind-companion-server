@@ -58,6 +58,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-086 | Studio setup steps in three stages: `GET /onboarding/setup` computes 12 steps (done, skipped, stage) on the server; skip and hide routes replace the checklist routes; stage 1 cannot be skipped and the card hides only once the bot is ready | `openapi.json` (routes, schemas), onboarding flow, two error codes | approved |
 | BC-089 | An amount in a worded reply must be one the studio gave as an amount; a size, a length or what was written in the chat never becomes a price | booking engine (output guard, responder) | requested |
 | BC-090 | An AI app can be connected as staff: a token carries an access (`read` or `staff`) the member picks on the connect page, and with `staff` the MCP endpoint has a tool for what a staff member does in the app (price, consultation, approve a time, write to customers, book, projects); the connect page takes the ink look of the app | `access_tokens.access`, `oauth_codes.access` (default `read`), `POST /access-tokens`, `POST /oauth/authorize/approve`, `openapi.json`, MCP tools | approved |
+| BC-196 | The costs page counts what the bot's language models cost (Google's Gemini, and what still runs on Claude) after every call, instead of reading Anthropic's cost report | schema (`model_usage`, `settings.costBudgetBot`), `GET /costs/monthly` (provider `google` in place of `claude`), `PUT /costs/settings` (`botBudget` in place of `claudeBudget`), env `ANTHROPIC_ADMIN_KEY` removed, `openapi.json` | approved |
 | BC-195 | A new studio starts with the payment instructions of its deployment | env `STUDIO_PAYMENT_INSTRUCTIONS`, `settings.paymentInstructions` (creation only) | approved |
 | BC-194 | "The appointment is set" is followed by the location pin, without the customer asking | booking engine (reply) | approved |
 | BC-193 | After a consultation staff send the estimate from the project; the bot finds a time in the same project, with what was paid at the consultation counted in the deposit | `POST /projects/{id}/estimate`, `booking_requests.estimate.depositPaid`, booking request machine (`cancelled` by staff before an estimate), template `tattoo_estimate` | approved |
@@ -1973,4 +1974,14 @@ The owner (2026-12-27) asked that a studio being set up start with the payment t
 - It is written once, when the `settings` row is created, and the setup step "payment" then counts as done. A studio that exists keeps what it has, also when the field is empty: settings are never overwritten at startup.
 - Without the variable the field starts empty, as before.
 - Tests: `test/settings.e2e-spec.ts`.
+**Status:** approved (asked for by the owner on 2026-12-27).
+
+## BC-196: The costs page counts Google, not Claude
+The owner (2026-12-27), a day after the bot's replies moved to Gemini (BC-182): "צריך לעדכן את העלויות החודשיות שלא ימשכו אז את הAPI של קלוד, לבטל משם את מפתחות הAPI ולהשתמש בגוגל". Since that move the page missed most of what the bot costs. Replaces the Claude part of BC-074.
+- **No route to read.** Google shows what a project spent only in AI Studio and in the Cloud Billing console, and has no route for it that takes the Gemini key. So the server counts: `ModelMeter` tells of every finished call, and `model_usage` keeps, for each UTC day and model, the calls, the tokens and the cost at the list price of that moment (`pricing.rules.ts`). The card is marked `estimated`, like Groq's.
+- **Both makers.** Only the wording of replies runs on Gemini. Reading a message, catching up after staff, being late and the English translation still run on Claude Haiku, so their cost is a line of the same card. `ANTHROPIC_API_KEY` stays for them.
+- **What is not counted:** a call that was cut after its 15 seconds or failed, which the provider may still charge for.
+- **Removed:** `ANTHROPIC_ADMIN_KEY` and the client of Anthropic's cost report. What it gave for earlier days moves into `model_usage` by the migration, so past months keep their figures. Counting starts with the deploy: Gemini calls from 2026-12-26 until then are not on the page.
+- **The API:** the provider `claude` is now `google`, and the setting `claudeBudget` is `botBudget` (the saved value stays). The app and the server go out together.
+- Tests: `test/costs.e2e-spec.ts`, `domain/costs/cards/cards.rules.spec.ts`, `integrations/anthropic/model-meter.client.spec.ts`.
 **Status:** approved (asked for by the owner on 2026-12-27).

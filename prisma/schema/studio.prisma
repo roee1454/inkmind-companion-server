@@ -108,9 +108,9 @@ model Settings {
   easyReviewLink            String?              @default("https://easy.co.il/en/page/10068219")
 
   /// Monthly spending ceilings of the costs page (BC-074), in the studio currency; 0 means none.
-  costBudgetClaude   Int     @default(0)
+  costBudgetBot      Int     @default(0)
   costBudgetWhatsapp Int     @default(0)
-  /// How many units of the studio currency one US dollar is, to show Anthropic's (and a USD account's Meta) costs.
+  /// How many units of the studio currency one US dollar is, to show the language models' (and a USD account's Meta) costs.
   /// With costUsdRateAuto it is only the fallback for when no public source answers.
   costUsdRate        Decimal @default(3.6) @db.Decimal(8, 4)
   /// Take the dollar rate from the Bank of Israel (or the ECB) every day instead of costUsdRate.
