@@ -6,7 +6,7 @@ Outside WhatsApp's 24-hour window only a template that Meta approved reaches the
 
 | Template | Sent when | Parameters | Status (dev WABA, checked 2026-12-16) |
 |---|---|---|---|
-| `tattoo_estimate` | the artist's estimate, after the 24-hour window (BC-193) | name, artist, price range, session length | text approved by the owner 2026-12-27; submitted (he and en) once the server knows it. Until Meta approves it an estimate sent from a project after the 24 hours is refused before anything is saved |
+| `tattoo_estimate` | the artist's estimate, after the 24-hour window (BC-193) | name, artist, price range, session length | text approved by the owner and submitted (he and en) 2026-12-27; waiting for Meta. Until Meta approves it an estimate sent from a project after the 24 hours is refused before anything is saved |
 | `appointment_booked` | the bot or staff booked an appointment, after the 24-hour window (BC-192) | name, day and date, time, artist | text approved by the owner and submitted (he and en) 2026-12-27; waiting for Meta |
 | `appointment_reminder_3d` | 3 days before a confirmed appointment | name, day and date, time, artist | submitted 2026-12-14, APPROVED (id 1878100026538696); text written for dev, not copied from production |
 | `appointment_reminder_1d` | 1 day before | name, time, artist | submitted 2026-12-14, APPROVED (id 2307708166797135); text written for dev, not copied from production |
