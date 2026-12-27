@@ -10,6 +10,8 @@ export const ENGINE_TEMPLATES = {
   reminder3d: 'appointment_reminder_3d',
   /** {{1}} name, {{2}} time, {{3}} artist. */
   reminder1d: 'appointment_reminder_1d',
+  /** {{1}} name, {{2}} artist, {{3}} price range, {{4}} length of a session (BC-193). */
+  estimate: 'tattoo_estimate',
   /** {{1}} name, {{2}} day and date, {{3}} time, {{4}} hours left. */
   holdReminder: 'hold_reminder',
   /** {{1}} name, {{2}} day and date. */

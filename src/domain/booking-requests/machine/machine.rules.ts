@@ -104,6 +104,8 @@ const afterArtist: readonly Move[] = [
 const toConsultation: Move = { to: 'choosing_slot', actors: customer, effects: ['switch_to_consultation', 'ask_slot'] };
 const otherArtist: Move = { to: 'choosing_artist', actors: customer, effects: ['list_artists'] };
 const cancel: Move = { to: 'cancelled', actors: customer };
+/** BC-193: before the artist was asked anything, the estimate staff send from a project takes the place of the request. */
+const cancelOrReplace: Move = { to: 'cancelled', actors: ['customer', 'staff'] };
 /** States that wait for the customer: one nudge after quiet hours, then abandoned. */
 const quietIn = (s: BookingRequestMachineState) => ({
   nudge_due: [{ to: s, actors: timer, effects: ['send_nudge'] }] as readonly Move[],
@@ -140,13 +142,13 @@ export const bookingRequestMachine = defineMachine<
         { to: 'choosing_artist', guard: (f) => f.kind !== 'session' || f.bigPiece || f.detailsComplete, actors: customer, effects: ['list_artists'] },
         { to: 'collecting_details', actors: customer, effects: ['ask_missing_details'] },
       ],
-      cancelled: [cancel],
+      cancelled: [cancelOrReplace],
       ...quietIn('choosing_kind'),
     },
     choosing_artist: {
       artist_chosen: [{ to: 'choosing_artist', guard: (f) => f.artistAway, actors: customer, effects: ['ask_artist_return_ok'] }, ...afterArtist],
       artist_return_accepted: afterArtist,
-      cancelled: [cancel],
+      cancelled: [cancelOrReplace],
       ...quietIn('choosing_artist'),
     },
     collecting_details: {
@@ -160,7 +162,7 @@ export const bookingRequestMachine = defineMachine<
       // No artist was chosen yet: the consultation goes on to the artist list (a known artist is taken right after).
       consultation_accepted: [{ to: 'choosing_artist', actors: customer, effects: ['list_artists'] }],
       other_artist_requested: [otherArtist],
-      cancelled: [cancel],
+      cancelled: [cancelOrReplace],
       ...quietIn('collecting_details'),
     },
     awaiting_estimate: {

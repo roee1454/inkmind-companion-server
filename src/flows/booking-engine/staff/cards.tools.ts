@@ -12,6 +12,15 @@ import { BotCardsService } from './cards.service.js';
 const card = (kind: CardKind) => z.string().min(1).describe(`The entityId of the \`${kind}\` card (list_decision_cards).`);
 const money = z.number().int().min(0).max(1_000_000).describe('Whole shekels.');
 
+/** The terms of a tattoo, as an assistant gives them on a card or for a project (BC-193). */
+export const estimateInput = {
+  priceMin: money,
+  priceMax: money.describe('Whole shekels, not below priceMin.'),
+  durationMinutes: z.number().int().min(15).max(1440).describe('Length of one session of this piece.'),
+  deposit: money.describe('The deposit of this piece, not above priceMax and taken off its final price. 0 means no deposit; ask the artist when you do not know it.'),
+  sessions: z.number().int().min(1).max(50).default(1).describe('How many sessions the piece needs; the bot books the first.'),
+};
+
 /**
  * What staff decide on the cards of the app ("החלטות"), one tool per decision: price a tattoo or send it to a
  * consultation, approve a time or offer another, check a receipt or a health form, settle a deposit. Each runs the
@@ -66,14 +75,7 @@ export class DecisionCardTools implements McpToolSet, OnModuleInit {
         name: 'give_estimate',
         description:
           'Give the price range, length and deposit of a tattoo, as the artist does on an `estimate` card: every job has its own, there is no studio default. The customer is told them at once and the bot goes on to find a time. A request with no artist chosen becomes yours. When size, placement or style are too vague to price, use send_to_consultation instead of guessing.',
-        input: {
-          requestId: card('estimate'),
-          priceMin: money,
-          priceMax: money.describe('Whole shekels, not below priceMin.'),
-          durationMinutes: z.number().int().min(15).max(1440).describe('Length of one session of this piece.'),
-          deposit: money.describe('The deposit of this piece, not above priceMax and taken off its final price. 0 means no deposit; ask the artist when you do not know it.'),
-          sessions: z.number().int().min(1).max(50).default(1).describe('How many sessions the piece needs; the bot books the first.'),
-        },
+        input: { requestId: card('estimate'), ...estimateInput },
         effect: 'customer',
       },
       ({ requestId, ...estimate }) => decide('estimate', requestId, { action: 'estimate', estimate }),

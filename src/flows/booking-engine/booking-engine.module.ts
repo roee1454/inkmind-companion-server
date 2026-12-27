@@ -2,6 +2,10 @@ import { HealthFormListener } from './inbound/form-listener.service.js';
 import { SlotTakenListener } from './staff/slot-taken.service.js';
 import { StaffAppMovesListener } from './staff/app-moves.service.js';
 import { LateArrivals } from './arrival/late.service.js';
+import { ProjectEstimateController } from './estimate/estimate.controller.js';
+import { ProjectEstimate } from './estimate/estimate.service.js';
+import { ProjectEstimateTools } from './estimate/estimate.tools.js';
+import { ProjectQuote } from './estimate/quote.service.js';
 import { NewTimeOffers } from './arrival/new-time.service.js';
 import { WaitlistTurns } from './waitlist/turns.service.js';
 import { WaitlistOffers } from './waitlist/offers.service.js';
@@ -18,6 +22,7 @@ import { BookingRequestsModule } from '../../domain/booking-requests/booking-req
 import { CostsModule } from '../../domain/costs/costs.module.js';
 import { CustomersModule } from '../../domain/customers/customers.module.js';
 import { PaymentsModule } from '../../domain/payments/payments.module.js';
+import { ProjectsModule } from '../../domain/projects/projects.module.js';
 import { SettingsModule } from '../../domain/settings/settings.module.js';
 import { ConversationsModule } from '../../domain/conversations/conversations.module.js';
 import { NotificationsModule } from '../../domain/notifications/notifications.module.js';
@@ -62,7 +67,7 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
 
 /** The customer bot: the booking engine of docs/bot-spec (the only bot since BC-055). */
 @Module({
-  controllers: [BotCardsController, StaffSimulationController, WaitlistRemovalController],
+  controllers: [BotCardsController, StaffSimulationController, WaitlistRemovalController, ProjectEstimateController],
   imports: [
     AnthropicModule,
     AppointmentsModule,
@@ -73,12 +78,13 @@ import { BookingTimerWorker } from './timers/timer.worker.js';
     CustomersModule,
     NotificationsModule,
     PaymentsModule,
+    ProjectsModule,
     SettingsModule,
     StaffModule,
     WaitlistModule,
     WhatsAppModule,
   ],
-  providers: [HealthFormListener, SlotTakenListener, StaffAppMovesListener, NewTimeOffers, LateArrivals, BookingEngineService, InterpreterService, CatchUpService, TurnReader, DateCheckService, SlotService, TurnService, TurnReads, SlotPick, AvailabilityProbe, TurnFiles, ParticipantRequests, NextSession, BookedChange, CustomerFacts, ArtistCards, RichSender, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, WaitlistRemoval, WaitlistRemovalTools, EngineTurnRunner, EngineTurnTrigger, EngineTranscriber, EngineEscalations, StaffHoldAck, BotCardsService, CardFiles, DecisionCardTools, SlotTools, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker, StaffSimulation, StaffSimulationTools, SimulationTokenGuard],
+  providers: [HealthFormListener, SlotTakenListener, StaffAppMovesListener, NewTimeOffers, LateArrivals, BookingEngineService, InterpreterService, CatchUpService, TurnReader, DateCheckService, SlotService, TurnService, TurnReads, SlotPick, AvailabilityProbe, TurnFiles, ParticipantRequests, NextSession, BookedChange, ProjectQuote, ProjectEstimate, ProjectEstimateTools, CustomerFacts, ArtistCards, RichSender, ResponderService, CustomerTeller, WaitlistOffers, WaitlistTurns, WaitlistRemoval, WaitlistRemovalTools, EngineTurnRunner, EngineTurnTrigger, EngineTranscriber, EngineEscalations, StaffHoldAck, BotCardsService, CardFiles, DecisionCardTools, SlotTools, StaffNotifier, TimerScheduler, BookingTimerQueue, BookingTimerWorker, StaffSimulation, StaffSimulationTools, SimulationTokenGuard],
   exports: [BookingEngineService, InterpreterService, SlotService, TurnService, ResponderService, EngineTurnRunner],
 })
 export class BookingEngineModule {}

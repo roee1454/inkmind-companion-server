@@ -164,13 +164,23 @@ export class BookingRequestsService {
     });
   }
 
-  /** R4: the next session of an open project, with its artist and what the last session took; it starts at choosing the slot. */
+  /**
+   * R4: the next session of an open project, with its artist and what the last session took; it starts at choosing the
+   * slot. BC-193: also the first one after a consultation, with what was said about the tattoo before.
+   */
   startNextSession(
     tx: Tx,
-    input: { customerId: string; conversationId: string; projectId: string; staffId: string; estimate: BookingEstimate },
+    input: { customerId: string; participant?: string | null; conversationId: string; projectId: string; staffId: string; details?: BookingRequestDetails; estimate: BookingEstimate },
   ) {
-    const { estimate, ...rest } = input;
-    return tx.bookingRequest.create({ data: { ...rest, state: 'choosing_slot', kind: 'session', estimate: bookingEstimateSchema.parse(estimate) } });
+    const { estimate, details, ...rest } = input;
+    return tx.bookingRequest.create({
+      data: { ...rest, state: 'choosing_slot', kind: 'session', estimate: bookingEstimateSchema.parse(estimate), ...(details ? { details: bookingRequestDetailsSchema.parse(details) } : {}) },
+    });
+  }
+
+  /** BC-193: the artist changed the estimate while the customer still chooses a time. */
+  reprice(tx: Tx, id: string, estimate: BookingEstimate) {
+    return tx.bookingRequest.update({ where: { id }, data: { estimate: bookingEstimateSchema.parse(estimate) } });
   }
 
   /** R50: a new request with an abandoned one's choices (kind, artist, details, estimate, project); the slot is chosen again. */

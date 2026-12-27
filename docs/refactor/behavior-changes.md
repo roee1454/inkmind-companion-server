@@ -58,6 +58,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-086 | Studio setup steps in three stages: `GET /onboarding/setup` computes 12 steps (done, skipped, stage) on the server; skip and hide routes replace the checklist routes; stage 1 cannot be skipped and the card hides only once the bot is ready | `openapi.json` (routes, schemas), onboarding flow, two error codes | approved |
 | BC-090 | An AI app can be connected as staff: a token carries an access (`read` or `staff`) the member picks on the connect page, and with `staff` the MCP endpoint has a tool for what a staff member does in the app (price, consultation, approve a time, write to customers, book, projects); the connect page takes the ink look of the app | `access_tokens.access`, `oauth_codes.access` (default `read`), `POST /access-tokens`, `POST /oauth/authorize/approve`, `openapi.json`, MCP tools | approved |
 | BC-194 | "The appointment is set" is followed by the location pin, without the customer asking | booking engine (reply) | approved |
+| BC-193 | After a consultation staff send the estimate from the project; the bot finds a time in the same project, with what was paid at the consultation counted in the deposit | `POST /projects/{id}/estimate`, `booking_requests.estimate.depositPaid`, booking request machine (`cancelled` by staff before an estimate), template `tattoo_estimate` | approved |
 | BC-192 | The customer is told that an appointment is booked also when staff book or confirm it, and after WhatsApp's 24 hours by the template `appointment_booked` | `TEMPLATE_CATALOG`, event `appointment.confirmed-by-staff`, `appointments.lifecycleSent` | approved |
 | BC-191 | A Google Calendar event opens with a link to the appointment's project in the app; project links open the installed native apps | event description, `/.well-known/apple-app-site-association` | approved |
 | BC-190 | A project shows the pictures of the booking request that opened it | `ProjectDetailsDto.files.inspiration` (`domain/projects/files`) | approved |
@@ -1933,6 +1934,17 @@ The owner (2026-12-26) asked whether approved templates go out when an appointme
 - **Staff booked it**: a `confirmed` appointment ahead, new or one that waited, is told to the customer like a booking of the bot, also while staff hold the conversation. Once for an appointment, and again when it comes back from a cancellation.
 - Nothing is said about an appointment in the past, to a customer with no WhatsApp conversation, or while the bot is off, paused or blocked for the conversation. A template that does not go out is told to staff ("הודעה ללקוח לא נשלחה").
 - Tests: `test/booked-message.e2e-spec.ts`, `reply/template.rules.spec.ts`.
+**Status:** approved by the owner (2026-12-27).
+
+## BC-193: From a consultation to an estimate and a session, in one project
+The owner (2026-12-26): "עשיתי באפליקציה השלמת ייעוץ. איך אני עכשיו ממשיך איתה לקביעת תור חדש ולתת ללקוח הצעת מחיר?". There was no way: BC-056 removed the route that sent a price, and a customer who asked the bot for the tattoo started from nothing in a new project, with the consultation's deposit left on the old one. Of the options shown he chose "הערכה, והבוט קובע" (2026-12-27).
+- **`POST /projects/{id}/estimate`** takes the same terms as an estimate card. The customer gets the same fixed text, the conversation goes back to the bot, and a request opens at choosing the slot: in this project, with its artist, and with the description, the pictures, the place and the size from the consultation's request.
+- **What was paid counts.** `depositPaid` is the part of the estimate's deposit that the project's verified payments already cover. The text says it, and only the rest is asked for with the session. Money of a forfeited or unsettled deposit does not count.
+- **The project is "quoted"** once the customer was told (`ProjectsService.recordQuote`, which had no caller since BC-056), also when an estimate card of an existing project is answered.
+- **Sent again** before a time was picked, it replaces the estimate. A request the bot only began for this customer (before any estimate) is closed and its details join; one that is further along stands, with 409 `customer_has_open_request`. An estimate card already open for the project is answered.
+- **After the 24 hours** the template `tattoo_estimate` goes out, for a card's estimate too. While Meta has not approved it, sending from a project is refused before anything is saved.
+- **A customer who asks by themselves** after the consultation is asked about the tattoo of that project (R4 now covers `consultation_done`), and on "yes" the artist gets an estimate card with what is known, or the last estimate given for it is used.
+- Tests: `test/project-estimate.e2e-spec.ts`.
 **Status:** approved by the owner (2026-12-27).
 
 ## BC-194: The map comes with the booking

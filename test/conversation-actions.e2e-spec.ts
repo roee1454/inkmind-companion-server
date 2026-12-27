@@ -343,7 +343,7 @@ describe('Staff conversation actions (e2e)', () => {
         params: [{ index: 1, label: 'שם הלקוח/ה', example: 'דנה' }],
       });
       // The catalog lists every template the bot sends, once, and says which languages Meta approved.
-      expect(res.body.catalog).toHaveLength(11);
+      expect(res.body.catalog).toHaveLength(12);
       expect(res.body.catalog).toContainEqual({
         name: 'appointment_reminder_3d',
         displayName: 'תזכורת, 3 ימים לפני',
