@@ -7,10 +7,8 @@ export const costLineSchema = z.object({
   day: z.number().int().min(1).max(31),
   category: z.string(),
   amount: z.number(),
-  /** Messages for WhatsApp; 0 where the provider reports no count. */
+  /** How many messages. */
   volume: z.number().int().nonnegative(),
-  /** Claude's model id; null elsewhere. */
-  model: z.string().nullable(),
   /** A WhatsApp message Meta did not charge for (free service, free entry point). */
   free: z.boolean(),
 });
@@ -66,8 +64,8 @@ export function monthClock(month: string, now: Date): MonthClock {
 export const dateOf = (month: string, day: number): string => `${month}-${String(day).padStart(2, '0')}`;
 
 /**
- * Whether stored figures should be fetched again. Figures of a month settle two days after it ends (Anthropic and
- * Meta both report with a delay); after that one fetch is final. Before, a success is kept for an hour and a failure
+ * Whether stored figures should be fetched again. Figures of a month settle two days after it ends (Meta reports
+ * with a delay); after that one fetch is final. Before, a success is kept for an hour and a failure
  * for a quarter of an hour.
  */
 export function isStale(
@@ -86,32 +84,6 @@ export function isStale(
 
 const dayIn = (isoDay: string, month: string): number | null =>
   isoDay.startsWith(month) ? Number(isoDay.slice(8, 10)) : null;
-
-/** The categories of the Claude card, from Anthropic's `token_type` and `cost_type`. */
-export function claudeCategory(costType: string, tokenType: string | null): string {
-  if (costType !== 'tokens' || !tokenType) return 'tools';
-  if (tokenType === 'output_tokens') return 'output';
-  if (tokenType === 'cache_read_input_tokens') return 'cache_read';
-  if (tokenType.startsWith('cache_creation')) return 'cache_write';
-  return 'input';
-}
-
-export function claudeLines(
-  rows: { day: string; usd: number; costType: string; tokenType: string | null; model: string | null }[],
-  month: string,
-): CostLine[] {
-  const merged = new Map<string, CostLine>();
-  for (const r of rows) {
-    const day = dayIn(r.day, month);
-    if (day === null) continue;
-    const category = claudeCategory(r.costType, r.tokenType);
-    const key = `${day}|${category}|${r.model ?? ''}`;
-    const line = merged.get(key) ?? { day, category, amount: 0, volume: 0, model: r.model, free: false };
-    line.amount += r.usd;
-    merged.set(key, line);
-  }
-  return [...merged.values()];
-}
 
 /** The categories of the WhatsApp card, from Meta's `pricing_category`. */
 export function whatsappCategory(pricingCategory: string): string {
@@ -135,7 +107,6 @@ export function whatsappLines(
       category: whatsappCategory(p.category),
       amount: p.cost,
       volume: Math.round(p.volume),
-      model: null,
       free: p.pricingType !== 'REGULAR',
     });
   }
@@ -157,7 +128,7 @@ export interface DailyPoint {
   day: number;
   /** In the studio currency, to the agora: a bar of the chart. */
   amount: number;
-  /** Audio seconds for Groq, messages for WhatsApp, 0 for Claude. */
+  /** Audio seconds for Groq, messages for WhatsApp, model calls for the bot. */
   volume: number;
 }
 
@@ -228,22 +199,15 @@ export function usageState(used: number, limit: number): UsageState {
 
 // --- Words ----------------------------------------------------------------------------------------------------------
 
-/** `claude-sonnet-5-5` -> `Sonnet 5.5`. */
+/** `claude-haiku-5-5` -> `Claude Haiku 5.5`, `gemini-4-hydrogen` -> `Gemini 4 Hydrogen`. */
 export function modelName(id: string): string {
-  const parts = id.replace(/^claude-/, '').split('-');
-  const family = parts.find((p) => !/^\d+$/.test(p)) ?? parts[0];
-  const version = parts.filter((p) => /^\d+$/.test(p) && p.length < 4).join('.');
-  const name = family.charAt(0).toUpperCase() + family.slice(1);
-  return version ? `${name} ${version}` : name;
+  const [maker, ...parts] = id.split('-').map((p) => p.charAt(0).toUpperCase() + p.slice(1));
+  if (maker !== 'Claude') return [maker, ...parts].join(' ');
+  const isVersion = (p: string) => /^\d{1,3}$/.test(p);
+  const family = parts.filter((p) => !/^\d+$/.test(p));
+  const version = parts.filter(isVersion).join('.');
+  return [maker, ...family, ...(version ? [version] : [])].join(' ');
 }
-
-export const CLAUDE_CATEGORY_LABELS: Record<string, string> = {
-  output: 'טוקני פלט',
-  input: 'טוקני קלט',
-  cache_write: 'כתיבה ל-cache',
-  cache_read: 'קריאה מ-cache',
-  tools: 'כלים',
-};
 
 export const WHATSAPP_CATEGORY_LABELS: Record<string, string> = {
   service: 'הודעות שירות',
@@ -255,11 +219,9 @@ export const WHATSAPP_CATEGORY_LABELS: Record<string, string> = {
 
 export const formatCount = (n: number): string => Math.round(n).toLocaleString('en-US');
 
-/** The Hebrew line under a failed fetch, from the stored code. */
-export function failureMessage(provider: 'claude' | 'whatsapp', code: string): string {
-  const name = provider === 'claude' ? 'Anthropic' : 'Meta';
-  if (code === 'unauthorized')
-    return provider === 'claude' ? 'מפתח ה-Admin של Anthropic נדחה. צריך מפתח חדש.' : 'Meta דחתה את הגישה. צריך לחדש את הטוקן של WhatsApp.';
-  if (code === 'currency') return `${name} מחייבת במטבע שאין לו שער בהגדרות.`;
-  return `לא הצלחנו למשוך נתונים מ-${name}. ננסה שוב בעוד רבע שעה.`;
+/** The Hebrew line under a failed fetch of Meta's figures, from the stored code. */
+export function failureMessage(code: string): string {
+  if (code === 'unauthorized') return 'Meta דחתה את הגישה. צריך לחדש את הטוקן של WhatsApp.';
+  if (code === 'currency') return 'Meta מחייבת במטבע שאין לו שער בהגדרות.';
+  return 'לא הצלחנו למשוך נתונים מ-Meta. ננסה שוב בעוד רבע שעה.';
 }

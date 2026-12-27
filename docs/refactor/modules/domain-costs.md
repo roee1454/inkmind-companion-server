@@ -1,8 +1,8 @@
 # costs (domain, T4)
 
-> What the system costs each month: Claude, WhatsApp and Groq, against the studio's budgets (BC-074).
+> What the system costs each month: the bot's language models (Google), WhatsApp and Groq, against the studio's budgets (BC-074, BC-196).
 
-**Owns:** `CostSnapshot`, `SimulationRun`  
+**Owns:** `CostSnapshot`, `ModelUsage`, `SimulationRun`  
 **Writes through others:** the five cost settings, through `SettingsService.update`.  
 **Reads:** `Message` (voice notes Groq transcribed), the WhatsApp credentials (`WhatsAppConfig`).
 
@@ -15,12 +15,13 @@ domain/costs/
   costs.dto.ts            the page, ready to draw
   costs.service.ts        assembles a month; refreshes stale figures
   costs.rules.ts          calendar, staleness, provider reports to lines, conversion, budget and forecast
-  cards/cards.rules.ts    one card per provider (Claude, WhatsApp, Groq)
+  cards/cards.rules.ts    one card per provider (the bot's models, WhatsApp, Groq)
+  model-usage/            adds every model call to its day in model_usage (BC-196)
   simulation-runs/        the budget and the stop of live tests (BC-091): who pays for a simulated customer's model calls
-  sync/sync.service.ts    fetches Anthropic and Meta, keeps the last figures in cost_snapshots
+  sync/sync.service.ts    fetches Meta, keeps the last figures in cost_snapshots
 ```
 
-The vendor calls are `integrations/anthropic/cost-report.client.ts` and `integrations/whatsapp/pricing-analytics.client.ts`; Groq's limits and price are `integrations/audio/groq-plan.rules.ts`; the dollar rate of the day is `integrations/fx/usd-rate.client.ts` (Bank of Israel, else ECB through Frankfurter).
+The vendor call is `integrations/whatsapp/pricing-analytics.client.ts`. The bot's calls are told by `ModelMeter` (`integrations/anthropic/model-meter.client.ts`) and priced by `pricing.rules.ts` beside it: a model the bot moves to needs its price there; Groq's limits and price are `integrations/audio/groq-plan.rules.ts`; the dollar rate of the day is `integrations/fx/usd-rate.client.ts` (Bank of Israel, else ECB through Frankfurter).
 
 ## Done
 

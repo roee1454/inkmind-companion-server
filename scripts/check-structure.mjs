@@ -47,6 +47,7 @@ const OWNERS = {
   DeletionLog: 'platform/history',
   ChangeLog: 'platform/live',
   CostSnapshot: 'domain/costs',
+  ModelUsage: 'domain/costs',
   SimulationRun: 'domain/costs',
 };
 

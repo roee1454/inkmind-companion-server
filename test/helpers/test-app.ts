@@ -34,7 +34,6 @@ import { ScriptedModels } from './scripted-model.js';
 import { InMemoryObjectStorage } from './in-memory-object-storage.js';
 import { FakeCostSources } from './fake-costs.js';
 import { UsdRateClient } from '../../src/integrations/fx/usd-rate.client.js';
-import { AnthropicCostClient } from '../../src/integrations/anthropic/cost-report.client.js';
 import { WhatsAppPricingClient } from '../../src/integrations/whatsapp/pricing-analytics.client.js';
 
 /** Web Push without the network: records what would be sent and can simulate failures. */
@@ -89,7 +88,7 @@ export interface TestApp {
   mediaRetry: FakeMediaRetryQueue;
   google: FakeGoogleCalendarApi;
   models: ScriptedModels;
-  /** What Anthropic, Meta and the dollar-rate sources answer the costs page (BC-074). */
+  /** What Meta and the dollar-rate sources answer the costs page (BC-074). */
   costs: FakeCostSources;
   /** Replace `fetchHolidays` per test to control what the holiday picker sees. */
   hebcal: { fetchHolidays: HebcalClient['fetchHolidays'] };
@@ -130,8 +129,6 @@ export async function createTestApp(): Promise<TestApp> {
     .useValue(mediaRetry)
     .overrideProvider(ModelProvider)
     .useValue(models)
-    .overrideProvider(AnthropicCostClient)
-    .useValue(costs.anthropicClient)
     .overrideProvider(WhatsAppPricingClient)
     .useValue(costs.pricingClient)
     .overrideProvider(UsdRateClient)

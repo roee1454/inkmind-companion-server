@@ -11449,7 +11449,7 @@
       "CostSettingsDto": {
         "type": "object",
         "properties": {
-          "claudeBudget": {
+          "botBudget": {
             "type": "integer",
             "minimum": 0,
             "maximum": 1000000
@@ -11473,7 +11473,7 @@
           }
         },
         "required": [
-          "claudeBudget",
+          "botBudget",
           "whatsappBudget",
           "usdRate",
           "usdRateAuto",
@@ -11483,7 +11483,7 @@
       "CostSettingsDto_Output": {
         "type": "object",
         "properties": {
-          "claudeBudget": {
+          "botBudget": {
             "type": "integer",
             "minimum": 0,
             "maximum": 1000000
@@ -11507,7 +11507,7 @@
           }
         },
         "required": [
-          "claudeBudget",
+          "botBudget",
           "whatsappBudget",
           "usdRate",
           "usdRateAuto",
@@ -11591,7 +11591,7 @@
                 "provider": {
                   "type": "string",
                   "enum": [
-                    "claude",
+                    "google",
                     "whatsapp",
                     "groq"
                   ]
@@ -11842,7 +11842,7 @@
           "settings": {
             "type": "object",
             "properties": {
-              "claudeBudget": {
+              "botBudget": {
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000
@@ -11866,7 +11866,7 @@
               }
             },
             "required": [
-              "claudeBudget",
+              "botBudget",
               "whatsappBudget",
               "usdRate",
               "usdRateAuto",
