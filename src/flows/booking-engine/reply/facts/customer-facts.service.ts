@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '../../../../generated/prisma/client.js';
+import { type FaqLocation, faqLocationSchema } from '../../../../domain/faq/faq.dto.js';
 import { appointmentMachineState } from '../../../../domain/appointments/machine/machine.rules.js';
 import { bookingRequestMachine } from '../../../../domain/booking-requests/machine/machine.rules.js';
 import { botTextsSchema } from '../../../../domain/settings/settings.rules.js';
@@ -64,6 +66,12 @@ export class CustomerFacts {
       form: a.healthForms[0]?.state ?? null,
     };
     return bookedLine(booked);
+  }
+
+  /** Where the studio is on the map: the place of its address entry in the FAQ (BC-178), or null when no entry has one. */
+  async place(): Promise<FaqLocation | null> {
+    const entry = await this.prisma.faq.findFirst({ where: { location: { not: Prisma.DbNull } }, orderBy: { createdAt: 'asc' }, select: { location: true } });
+    return faqLocationSchema.nullable().parse(entry?.location ?? null);
   }
 
   /** B-77: no open request and no appointment ahead: a customer who only asked something. */
