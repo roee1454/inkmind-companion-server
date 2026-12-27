@@ -220,8 +220,10 @@ export class ResponderService {
     const booking = open?.known ?? [];
     const today = todayLabel(new Date());
     // What the studio gave may be said, its own context included (BC-120); what the customer wrote may be said back as a date, an hour or a size (BC-053).
-    const facts = [...says.flatMap((p) => p.facts), ...fixed, ...(list?.include.days.flatMap((d) => d.times) ?? []), ...(customerName ? [customerName] : []), ...history.filter((h) => h.from !== 'customer').map((h) => h.text), today, ...booking, settings.botContext];
+    const facts = [...says.flatMap((p) => p.facts), ...fixed, ...(list?.include.days.flatMap((d) => d.times) ?? []), ...(customerName ? [customerName] : []), ...history.filter((h) => h.from === 'bot').map((h) => h.text), today, ...booking, settings.botContext];
     const said = history.filter((h) => h.from === 'customer').map((h) => h.text);
+    // What staff wrote in the chat, likewise: an amount they named there is not the artist's estimate (BC-089).
+    const staffSaid = history.filter((h) => h.from === 'staff').map((h) => h.text);
     const prompt = buildPhraserInput(parts, { customerName, gender: reading?.gender ?? null, firstReply: opts.firstReply ?? false, history, booking, examples: examplesFor(says.map((p) => p.what), PHRASER_EXAMPLES) });
     const [context, base] = [studioContext(settings.botContext), studioBase(new Date(), opts.language ?? 'he')];
     // Only the machines cancel: a text that says so without them would leave the customer with an appointment they think is gone.
@@ -231,7 +233,7 @@ export class ResponderService {
       const claim = cancelled ? null : claimsCancelled(text);
       if (claim) return { ok: false, reason: 'cancelled', found: claim };
       const { wrong } = included(text);
-      return wrong ? { ok: false, reason: 'slot', found: wrong } : guardPhrasing(text, facts, said);
+      return wrong ? { ok: false, reason: 'slot', found: wrong } : guardPhrasing(text, facts, [...said, ...staffSaid]);
     };
     // The studio's own texts go out as written, one message before the model's and one after them.
     const [lead, after] = [studioMessages(parts, 'first'), studioMessages(parts, 'after')];

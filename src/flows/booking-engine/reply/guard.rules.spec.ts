@@ -29,6 +29,33 @@ describe('guardPhrasing compares values, not text (B-12, B-13)', () => {
   });
 });
 
+describe('guardPhrasing lets only the estimate and the deposit set an amount (BC-089)', () => {
+  const facts = ['הערכת המחיר שנתן המקעקע: 800-1200 ₪', 'מקדמה לתור קעקוע: 300 ₪', 'גודל: 20 ס"מ', 'משך משוער: 180 דקות'];
+  it('lets through the estimate range and the deposit, written any way', () => {
+    expect(guardPhrasing('המקעקע העריך 800 עד 1,200 ₪', facts)).toEqual({ ok: true });
+    expect(guardPhrasing('המקדמה היא 300 ש"ח', facts)).toEqual({ ok: true });
+    expect(guardPhrasing('זה יעלה 1200', facts)).toEqual({ ok: true });
+  });
+  it('blocks an amount the facts do not state as an amount, even when the number is there as a size', () => {
+    expect(guardPhrasing('הקעקוע עולה 20 ₪', facts)).toMatchObject({ ok: false, reason: 'money' });
+    expect(guardPhrasing('זה יעלה 180', facts)).toMatchObject({ ok: false, reason: 'money' });
+    expect(guardPhrasing('המחיר הוא בערך 700', facts)).toMatchObject({ ok: false });
+    expect(guardPhrasing('בין 500 ל־1200 ₪', facts)).toMatchObject({ ok: false });
+    expect(guardPhrasing('בערך 500 ₪', facts)).toMatchObject({ ok: false, reason: 'money' });
+    expect(guardPhrasing('הקעקוע מתחיל מ־900 עד 1,500 ₪', facts)).toMatchObject({ ok: false, reason: 'money' });
+  });
+  it('blocks a price the customer or staff wrote when it is not the estimate', () => {
+    expect(guardPhrasing('בסדר, 400 ₪', facts, ['אפשר ב־400 ₪?'])).toMatchObject({ ok: false, reason: 'money' });
+  });
+  it('does not take a length of time or a count after a price word for a price', () => {
+    expect(guardPhrasing('אפשר להעביר מקדמה עד 24 שעות לפני', ['העברת מקדמה: עד 24 שעות לפני'])).toEqual({ ok: true });
+    expect(guardPhrasing('יש לך לתשלום 3 ימים', ['מועד: 3 ימים'])).toEqual({ ok: true });
+  });
+  it('still lets a size or a duration through as a size or a duration', () => {
+    expect(guardPhrasing('הקעקוע בגודל 20 ס"מ וייקח 3 שעות', facts)).toEqual({ ok: true });
+  });
+});
+
 describe('hebrewOnly keeps quoted text (B-90)', () => {
   it('keeps English the customer wants tattooed when it is quoted', () => {
     expect(hebrewOnly('אז הכיתוב "Carpe Diem forever" על היד, נכון?')).toBe('אז הכיתוב "Carpe Diem forever" על היד, נכון?');

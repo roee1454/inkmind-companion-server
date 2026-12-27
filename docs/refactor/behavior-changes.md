@@ -56,6 +56,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-081 | The emailed sign-in code is switched off: its four routes are removed and the AI-app connect page signs in with Google; the code stays, with a restore guide | `POST /auth/code`, `/auth/code/verify`, `/auth/bootstrap/code`, `/auth/bootstrap`, `GET /oauth/authorize/return`, `returnTo: oauth` of `/auth/google/start`, `openapi.json` | approved |
 | BC-084 | After staff wrote to the customer, the bot reads what was settled meanwhile: a second model reading of that stretch (facts with quotes, kept only when the quotes are there), a yes answers staff and not the bot's stale question, a time staff offered and the customer accepted is taken without "just checking", a staff decision's message is worded knowing the conversation, staff get a notice of what the bot took | booking engine: `interpret/catch-up.*`, `interpret/reader.service.ts`, `prompts/catch-up.md`, `prompts/interpreter.md`, runner, turn, teller; one more model call after staff wrote | approved |
 | BC-086 | Studio setup steps in three stages: `GET /onboarding/setup` computes 12 steps (done, skipped, stage) on the server; skip and hide routes replace the checklist routes; stage 1 cannot be skipped and the card hides only once the bot is ready | `openapi.json` (routes, schemas), onboarding flow, two error codes | approved |
+| BC-089 | An amount in a worded reply must be one the studio gave as an amount; a size, a length or what was written in the chat never becomes a price | booking engine (output guard, responder) | requested |
 | BC-090 | An AI app can be connected as staff: a token carries an access (`read` or `staff`) the member picks on the connect page, and with `staff` the MCP endpoint has a tool for what a staff member does in the app (price, consultation, approve a time, write to customers, book, projects); the connect page takes the ink look of the app | `access_tokens.access`, `oauth_codes.access` (default `read`), `POST /access-tokens`, `POST /oauth/authorize/approve`, `openapi.json`, MCP tools | approved |
 | BC-194 | "The appointment is set" is followed by the location pin, without the customer asking | booking engine (reply) | approved |
 | BC-193 | After a consultation staff send the estimate from the project; the bot finds a time in the same project, with what was paid at the consultation counted in the deposit | `POST /projects/{id}/estimate`, `booking_requests.estimate.depositPaid`, booking request machine (`cancelled` by staff before an estimate), template `tattoo_estimate` | approved |
@@ -1452,6 +1453,16 @@ Requested by the owner (2026-12-20, project chat 15:50Z: "שישלח את זה �
 - **On a handoff** the bot sends it as written, in place of the phrased "someone will answer"; a complaint is still answered in a person's words first.
 - **While staff hold the conversation** after the bot handed it over, a customer message before anyone from staff wrote gets it again, at most once an hour, only in the bot's hours, never when staff took the conversation themselves or the bot is off (`StaffHoldAck`, `holdAckDue`).
 **Status:** approved; requested by the owner (2026-12-20).
+
+## BC-089: An invented price cannot go out
+Asked for by the owner (2026-12-20): block in code an amount that is not the artist's estimate or a deposit. The output guard (X7) already refused a number that was not in the facts, but any bare number there passed as a price: with "גודל: 20" in the facts, "הקעקוע עולה 20 ₪" went out.
+- **A bare number is not a price.** An amount passes only when a fact states it as an amount: the artist's estimate (both ends of the range), the deposits, and what the studio itself wrote (FAQ, its own context, the fixed texts).
+- **What was written in the chat is no source of amounts**, neither the customer's lines (as before) nor staff's. The bot's own earlier messages are, since each passed this check. Dates, hours and sizes may still be said back.
+- **More ways of naming a price are read as one:** after a price word with no currency sign ("זה יעלה 700", "המקדמה היא 300"), and the first number of a range ("500-900 ₪").
+- As before, a blocked reply is worded once more, and then the fallback goes out and staff are told.
+- **Not done: FAQ answers by a retrieval score.** Tried and dropped: a word score with a threshold turned down the right entry in 13 of 16 everyday questions on the seeded FAQ ("אפשר להביא חברה?" shares no word with "אפשר לבוא עם מלווה?"). The interpreter keeps naming the entry, and the answer goes out as the studio wrote it.
+- Tests: `reply/guard.rules.spec.ts`.
+**Status:** requested by the owner (2026-12-20).
 
 ## BC-090: An assistant connected as staff
 Requested by the owner (2026-12-22, project thread: "תן לו יכולות להיות פשוט נציג צוות באפליקציה עם כל היכולות של נציג צוות").
