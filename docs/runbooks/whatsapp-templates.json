@@ -204,7 +204,7 @@
     "components": [
       {
         "type": "BODY",
-        "text": "Hi {{1}} ✨\n{{2}}'s estimate for your tattoo is ready: {{3}}, with a session of about {{4}}. It is a range, not a final price.\nReply here with a day that suits you, and I'll check what is free 🖤",
+        "text": "Hi {{1}} ✨\nThe estimate from {{2}} for your tattoo is ready: {{3}}, with a session of about {{4}}. It is a range, not a final price.\nReply here with a day that suits you, and I'll check what is free 🖤",
         "example": {
           "body_text": [
             [
