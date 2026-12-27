@@ -57,6 +57,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-084 | After staff wrote to the customer, the bot reads what was settled meanwhile: a second model reading of that stretch (facts with quotes, kept only when the quotes are there), a yes answers staff and not the bot's stale question, a time staff offered and the customer accepted is taken without "just checking", a staff decision's message is worded knowing the conversation, staff get a notice of what the bot took | booking engine: `interpret/catch-up.*`, `interpret/reader.service.ts`, `prompts/catch-up.md`, `prompts/interpreter.md`, runner, turn, teller; one more model call after staff wrote | approved |
 | BC-086 | Studio setup steps in three stages: `GET /onboarding/setup` computes 12 steps (done, skipped, stage) on the server; skip and hide routes replace the checklist routes; stage 1 cannot be skipped and the card hides only once the bot is ready | `openapi.json` (routes, schemas), onboarding flow, two error codes | approved |
 | BC-090 | An AI app can be connected as staff: a token carries an access (`read` or `staff`) the member picks on the connect page, and with `staff` the MCP endpoint has a tool for what a staff member does in the app (price, consultation, approve a time, write to customers, book, projects); the connect page takes the ink look of the app | `access_tokens.access`, `oauth_codes.access` (default `read`), `POST /access-tokens`, `POST /oauth/authorize/approve`, `openapi.json`, MCP tools | approved |
+| BC-194 | "The appointment is set" is followed by the location pin, without the customer asking | booking engine (reply) | approved |
 | BC-192 | The customer is told that an appointment is booked also when staff book or confirm it, and after WhatsApp's 24 hours by the template `appointment_booked` | `TEMPLATE_CATALOG`, event `appointment.confirmed-by-staff`, `appointments.lifecycleSent` | approved |
 | BC-191 | A Google Calendar event opens with a link to the appointment's project in the app; project links open the installed native apps | event description, `/.well-known/apple-app-site-association` | approved |
 | BC-190 | A project shows the pictures of the booking request that opened it | `ProjectDetailsDto.files.inspiration` (`domain/projects/files`) | approved |
@@ -1933,3 +1934,11 @@ The owner (2026-12-26) asked whether approved templates go out when an appointme
 - Nothing is said about an appointment in the past, to a customer with no WhatsApp conversation, or while the bot is off, paused or blocked for the conversation. A template that does not go out is told to staff ("הודעה ללקוח לא נשלחה").
 - Tests: `test/booked-message.e2e-spec.ts`, `reply/template.rules.spec.ts`.
 **Status:** approved by the owner (2026-12-27).
+
+## BC-194: The map comes with the booking
+The owner (2026-12-27), on a conversation where the address was said with "התור נקבע" and the pin only after "אפשר מיקום?": "שאני לא אשאל אותו אם אפשר מיקום הוא צריך לשלוח את המפה מההתחלה".
+- Whenever the customer is told that an appointment is booked, by the bot or by staff, the studio's location pin follows as the last message. Before this it followed only an answer about the address (BC-178).
+- The place is the one of the FAQ's address entry (the oldest entry that has one). With none, no pin is sent.
+- After WhatsApp's 24 hours only the template goes out, and it says the address: WhatsApp takes no pin then.
+- Tests: `test/booked-message.e2e-spec.ts`.
+**Status:** approved (asked for by the owner on 2026-12-27).
