@@ -203,8 +203,7 @@ describe('Lifecycle (e2e)', () => {
       expect((await lifecycle.tick(new Date())).consultationFollowups).toBe(0);
     });
 
-    it('falls back to the approved template when the 24-hour window is closed', async () => {
-      const { job } = await queued();
+    const closeWindowOnce = () => {
       let first = true;
       const client = t.whatsapp.client();
       const original = client.sendText;
@@ -218,9 +217,28 @@ describe('Lifecycle (e2e)', () => {
           return original(...args);
         },
       } as typeof client);
+    };
+
+    it('falls back to the approved template when the 24-hour window is closed', async () => {
+      const { job } = await queued();
+      closeWindowOnce();
       await worker.process({ data: job });
       expect(t.whatsapp.sentTemplates).toMatchObject([
         { templateName: 'consultation_followup', languageCode: 'he' },
+      ]);
+      vi.restoreAllMocks();
+    });
+
+    it('writes in the language of the conversation, the template too (BC-201)', async () => {
+      const { customer } = await afterConsultation();
+      await t.prisma.conversation.update({ where: { customerId: customer.id }, data: { language: 'en' } });
+      await lifecycle.tick(new Date());
+      const job = t.lifecycleQueue.jobs[0]!;
+      expect(job.messageBody).toContain('How was the consultation');
+      closeWindowOnce();
+      await worker.process({ data: job });
+      expect(t.whatsapp.sentTemplates).toMatchObject([
+        { templateName: 'consultation_followup', languageCode: 'en' },
       ]);
       vi.restoreAllMocks();
     });

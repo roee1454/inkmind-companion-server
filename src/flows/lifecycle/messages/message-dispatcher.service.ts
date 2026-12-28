@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { Customer } from '../../../generated/prisma/client.js';
+import type { BotLanguage, Customer } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
 import {
   ERROR_PROXIMITY_TEST_RECIPIENT,
@@ -20,6 +20,7 @@ export interface DispatchParams {
   triggerName: string;
   templateName?: string;
   templateComponents?: TemplateComponent[];
+  language?: BotLanguage;
 }
 
 /** Sends one automatic message to a customer and records it in their conversation. */
@@ -94,7 +95,7 @@ export class LifecycleMessageDispatcher {
     params: DispatchParams,
     client: ReturnType<WhatsAppGateway['client']>,
   ): Promise<{ wamid: string; body: string | null } | null> {
-    const { customer, templateName, triggerName } = params;
+    const { customer, templateName, triggerName, language = 'he' } = params;
     const who = customer.name || customer.phone || '';
     if (!templateName) {
       await this.errors.log(
@@ -112,11 +113,11 @@ export class LifecycleMessageDispatcher {
       const values = (params.templateComponents ?? []).flatMap((c) =>
         c.type === 'body' ? c.parameters.flatMap((p) => (p.type === 'text' ? [p.text] : [])) : [],
       );
-      const send = await this.wordings.resolve(templateName, 'he', values);
+      const send = await this.wordings.resolve(templateName, language, values);
       const res = await client.sendTemplate({
         to: customer.phone as string,
         templateName: send.name,
-        languageCode: 'he',
+        languageCode: language,
         components:
           send.name === templateName
             ? (params.templateComponents ?? [])

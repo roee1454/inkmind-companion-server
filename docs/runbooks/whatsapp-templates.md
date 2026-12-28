@@ -6,8 +6,9 @@ Outside WhatsApp's 24-hour window only a template that Meta approved reaches the
 
 | Template | Sent when | Parameters | Status (dev WABA, checked 2026-12-16) |
 |---|---|---|---|
-| `tattoo_estimate` | the artist's estimate, after the 24-hour window (BC-193) | name, artist, price range, session length | text approved by the owner and submitted (he and en) 2026-12-27; waiting for Meta. Until Meta approves it an estimate sent from a project after the 24 hours is refused before anything is saved |
-| `appointment_booked` | the bot or staff booked an appointment, after the 24-hour window (BC-192) | name, day and date, time, artist | text approved by the owner and submitted (he and en) 2026-12-27; waiting for Meta |
+| `tattoo_estimate` | the artist's estimate, after the 24-hour window (BC-193) | name, artist, price range, session length | text approved by the owner and submitted (he and en) 2026-12-27; APPROVED 2026-12-28. On an account without it an estimate sent from a project after the 24 hours is refused before anything is saved |
+| `consultation_followup` | a few days after a consultation with nothing booked and no estimate sent, after the 24-hour window; in the language of the conversation (BC-201) | name | text approved by the owner and submitted (he and en) 2026-12-28; waiting for Meta |
+| `appointment_booked` | the bot or staff booked an appointment, after the 24-hour window (BC-192) | name, day and date, time, artist | text approved by the owner and submitted (he and en) 2026-12-27; APPROVED 2026-12-28 |
 | `appointment_moved` | staff moved an appointment to another time, after the 24-hour window (BC-199) | name, day and date, time, artist | text approved by the owner and submitted 2026-12-28, PENDING (he 1151225724346581, en 1724594675729665) |
 | `appointment_artist_changed` | staff gave an appointment to another artist, after the 24-hour window; asks whether it is OK (BC-199) | name, new artist, previous artist, day and date, time | text approved by the owner and submitted 2026-12-28, PENDING (he 1899934704340339, en 1193208586624709) |
 | `appointment_reminder_3d` | 3 days before a confirmed appointment | name, day and date, time, artist | submitted 2026-12-14, APPROVED (id 1878100026538696); text written for dev, not copied from production |

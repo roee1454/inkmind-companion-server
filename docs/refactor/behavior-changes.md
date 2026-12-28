@@ -58,6 +58,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-086 | Studio setup steps in three stages: `GET /onboarding/setup` computes 12 steps (done, skipped, stage) on the server; skip and hide routes replace the checklist routes; stage 1 cannot be skipped and the card hides only once the bot is ready | `openapi.json` (routes, schemas), onboarding flow, two error codes | approved |
 | BC-089 | An amount in a worded reply must be one the studio gave as an amount; a size, a length or what was written in the chat never becomes a price | booking engine (output guard, responder) | requested |
 | BC-090 | An AI app can be connected as staff: a token carries an access (`read` or `staff`) the member picks on the connect page, and with `staff` the MCP endpoint has a tool for what a staff member does in the app (price, consultation, approve a time, write to customers, book, projects); the connect page takes the ink look of the app | `access_tokens.access`, `oauth_codes.access` (default `read`), `POST /access-tokens`, `POST /oauth/authorize/approve`, `openapi.json`, MCP tools | approved |
+| BC-201 | The follow-up after a consultation is written in the language of the conversation, the template too | lifecycle flow (message, job, dispatcher) | approved |
 | BC-199 | Staff change an appointment's time or artist and the customer is told by itself: a regular message inside WhatsApp's 24 hours, a template after them; about another artist they are asked whether it is OK, and the bot reads the answer | `PATCH /appointments/{id}` (`notifyCustomer`), default of `notifyCustomer` in `POST /appointments/{id}/artist` and `POST /projects/{id}/artist`, `TEMPLATE_CATALOG` (`appointment_moved`, `appointment_artist_changed`), `BotQuestion.kind` (`artist_change`), `openapi.json`, MCP tools | approved |
 | BC-198 | Staff react to a message with an emoji and the bot goes on; what either side reacted with shows on the message, and a reply carries what it quotes | `PUT /conversations/messages/{messageId}/reaction`, `MessageDto` (`customerReaction`, `studioReaction`, `quoted`), schema (two columns on `messages`), webhook, WhatsApp client, MCP tool, one error code | approved |
 | BC-197 | Staff mark a conversation unread, archive it, pin it and mute it | `PATCH /conversations/{id}/marks`, `ConversationDto` (`archivedAt`, `markedUnread`, `pinnedBy`, `mutedBy`), schema (`conversation_preferences`, two columns on `conversations`), push audience, MCP tool, one error code | approved |
@@ -2019,3 +2020,10 @@ The owner (2026-12-28): "הודעה שמידעת לקוח שהזיזו לו את
 - Until Meta approves the two templates, a change after the 24 hours is not sent and staff are told.
 - Tests: `test/appointment-changes.e2e-spec.ts`, `test/artist-move.e2e-spec.ts`, `move-message.rules.spec.ts`, `turn.rules.spec.ts`.
 **Status:** approved (asked for by the owner on 2026-12-28, who approved the wording of both templates; the switch staying in the app, on by default, is ours and was told to him).
+
+## BC-201: The follow-up after a consultation in English
+The follow-up a few days after a consultation with nothing booked always went out in Hebrew, also to a customer the bot speaks English with.
+- The text and the template that stands in for it after the 24 hours follow `Conversation.language`. A customer with no conversation gets Hebrew, and so does a job that was queued before this change.
+- The template `consultation_followup` was sent to Meta in both languages with a wording the owner approved (`docs/runbooks/whatsapp-templates.md`). Until Meta approves it the follow-up does not arrive after the 24 hours, as before.
+- Tests: `test/lifecycle.e2e-spec.ts`.
+**Status:** approved (the owner chose it on a card on 2026-12-28).

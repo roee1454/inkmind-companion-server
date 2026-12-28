@@ -37,7 +37,7 @@ export class LifecycleProjectsService {
       policy ?? (await this.policy.resolved());
     const projects = await this.prisma.project.findMany({
       where: { stage: 'consultation_done' },
-      include: { customer: true, primaryStaff: true },
+      include: { customer: { include: { conversation: { select: { language: true } } } }, primaryStaff: true },
     });
     let count = 0;
     for (const project of projects) {
@@ -56,6 +56,7 @@ export class LifecycleProjectsService {
       const message = consultationFollowupMessage({
         name: project.customer.name || null,
         artistName: project.primaryStaff?.name || null,
+        language: project.customer.conversation?.language ?? 'he',
       });
       await dispatchMessage(this.queue, options, {
         customerId: project.customerId,
@@ -63,6 +64,7 @@ export class LifecycleProjectsService {
         messageBody: message.body,
         templateName: message.templateName,
         templateComponents: message.templateComponents,
+        language: message.language,
         onSuccess: {
           kind: 'project_trigger',
           projectId: project.id,
