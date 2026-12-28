@@ -1,3 +1,4 @@
+import type { BotLanguage } from '../../../generated/prisma/enums.js';
 import type { TemplateComponent } from '../../../integrations/whatsapp/whatsapp.client.js';
 import type { ProjectLifecycleTrigger } from '../../../domain/projects/lifecycle-trigger.rules.js';
 
@@ -13,6 +14,8 @@ export interface LifecycleMessageJob {
   triggerName: string;
   templateName?: string;
   templateComponents?: TemplateComponent[];
+  /** The template's language. A job queued before BC-201 has none and is Hebrew. */
+  language?: BotLanguage;
   onSuccess: LifecycleOnSuccess;
 }
 

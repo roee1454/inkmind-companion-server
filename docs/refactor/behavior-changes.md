@@ -58,6 +58,7 @@ Nothing in this file is applied until its status is `approved`. Each entry has t
 | BC-086 | Studio setup steps in three stages: `GET /onboarding/setup` computes 12 steps (done, skipped, stage) on the server; skip and hide routes replace the checklist routes; stage 1 cannot be skipped and the card hides only once the bot is ready | `openapi.json` (routes, schemas), onboarding flow, two error codes | approved |
 | BC-089 | An amount in a worded reply must be one the studio gave as an amount; a size, a length or what was written in the chat never becomes a price | booking engine (output guard, responder) | requested |
 | BC-090 | An AI app can be connected as staff: a token carries an access (`read` or `staff`) the member picks on the connect page, and with `staff` the MCP endpoint has a tool for what a staff member does in the app (price, consultation, approve a time, write to customers, book, projects); the connect page takes the ink look of the app | `access_tokens.access`, `oauth_codes.access` (default `read`), `POST /access-tokens`, `POST /oauth/authorize/approve`, `openapi.json`, MCP tools | approved |
+| BC-201 | The follow-up after a consultation is written in the language of the conversation, the template too | lifecycle flow (message, job, dispatcher) | approved |
 | BC-198 | Staff react to a message with an emoji and the bot goes on; what either side reacted with shows on the message, and a reply carries what it quotes | `PUT /conversations/messages/{messageId}/reaction`, `MessageDto` (`customerReaction`, `studioReaction`, `quoted`), schema (two columns on `messages`), webhook, WhatsApp client, MCP tool, one error code | approved |
 | BC-197 | Staff mark a conversation unread, archive it, pin it and mute it | `PATCH /conversations/{id}/marks`, `ConversationDto` (`archivedAt`, `markedUnread`, `pinnedBy`, `mutedBy`), schema (`conversation_preferences`, two columns on `conversations`), push audience, MCP tool, one error code | approved |
 | BC-196 | The costs page counts what the bot's language models cost (Google's Gemini, and what still runs on Claude) after every call, instead of reading Anthropic's cost report | schema (`model_usage`, `settings.costBudgetBot`), `GET /costs/monthly` (provider `google` in place of `claude`), `PUT /costs/settings` (`botBudget` in place of `claudeBudget`), env `ANTHROPIC_ADMIN_KEY` removed, `openapi.json` | approved |
@@ -2006,3 +2007,10 @@ Part of the same design: pulling a message to answer it with a quote, and an emo
 - **`quoted`** on a message is what it answers (who, what kind, the text), so the quote shows also when that message is on an earlier page. `replyToWamid` was there and stays.
 - Tests: `test/message-reactions.e2e-spec.ts`, `test/whatsapp-platform-cases.e2e-spec.ts`.
 **Status:** approved (the owner chose the design on 2026-12-27).
+
+## BC-201: The follow-up after a consultation in English
+The follow-up a few days after a consultation with nothing booked always went out in Hebrew, also to a customer the bot speaks English with.
+- The text and the template that stands in for it after the 24 hours follow `Conversation.language`. A customer with no conversation gets Hebrew, and so does a job that was queued before this change.
+- The template `consultation_followup` was sent to Meta in both languages with a wording the owner approved (`docs/runbooks/whatsapp-templates.md`). Until Meta approves it the follow-up does not arrive after the 24 hours, as before.
+- Tests: `test/lifecycle.e2e-spec.ts`.
+**Status:** approved (the owner chose it on a card on 2026-12-28).

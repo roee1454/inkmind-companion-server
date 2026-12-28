@@ -60,6 +60,24 @@
     ]
   },
   {
+    "name": "consultation_followup",
+    "language": "he",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "היי {{1}} ✨\nעדכון על הבקשה שלך אחרי פגישת הייעוץ: היא עדיין פתוחה, ועוד לא נקבע מועד לקעקוע.\nכשנוח לך, אפשר לענות כאן ואמשיך מאיפה שעצרנו 🖤",
+        "example": {
+          "body_text": [
+            [
+              "דנה"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
     "name": "appointment_booked",
     "language": "he",
     "category": "UTILITY",
@@ -212,6 +230,24 @@
               "Maya",
               "800-1200 ₪",
               "3 hours"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "consultation_followup",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nAn update on your request after the consultation: it is still open, and no date has been set for the tattoo yet.\nWhenever it suits you, reply here and I'll take it from there 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana"
             ]
           ]
         }
