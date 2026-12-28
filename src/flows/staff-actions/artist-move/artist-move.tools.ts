@@ -27,7 +27,7 @@ export class ArtistMoveTools implements McpToolSet, OnModuleInit {
       actor,
       {
         name: 'move_appointment_to_artist',
-        description: `Hand an appointment to another artist (list_staff), at its own time or at \`startTime\`. ${CHECK} \`moveProject\` gives the artist the project too, so the next sessions are theirs. Nothing is written to the customer unless \`notifyCustomer\` is true: then they get one short WhatsApp message with the new artist's name, and \`customerTold\` says whether it reached them.`,
+        description: `Hand an appointment to another artist (list_staff), at its own time or at \`startTime\`. ${CHECK} \`moveProject\` gives the artist the project too, so the next sessions are theirs. The customer gets one WhatsApp message with the new artist's name that asks whether it suits them, unless \`notifyCustomer\` is false; \`customerTold\` says whether it reached them.`,
         input: { appointmentId: z.string().min(1).describe('The appointment (list_appointments).'), ...moveAppointmentToArtistSchema.shape },
         effect: 'customer',
       },
@@ -38,7 +38,7 @@ export class ArtistMoveTools implements McpToolSet, OnModuleInit {
       actor,
       {
         name: 'move_project_to_artist',
-        description: `Hand a whole project to another artist (list_staff): they manage it and the bot books its next sessions with them. Its pending and confirmed appointments that are still ahead go with it, all or none, unless \`moveAppointments\` is false. ${CHECK} Nothing is written to the customer unless \`notifyCustomer\` is true.`,
+        description: `Hand a whole project to another artist (list_staff): they manage it and the bot books its next sessions with them. Its pending and confirmed appointments that are still ahead go with it, all or none, unless \`moveAppointments\` is false. ${CHECK} The customer gets one WhatsApp message about it, unless \`notifyCustomer\` is false.`,
         input: { projectId: z.string().min(1).describe('The project (list_open_projects, get_project).'), ...moveProjectToArtistSchema.shape },
         effect: 'customer',
       },

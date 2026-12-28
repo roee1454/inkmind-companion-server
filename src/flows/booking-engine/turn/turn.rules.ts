@@ -31,6 +31,8 @@ const ABOUT_EXISTING = new Set(['cancel', 'reschedule', 'cant_come', 'paid', 'si
 const ABOUT_APPOINTMENT = new Set(['cancel', 'reschedule', 'cant_come']);
 /** Questions about an appointment that exists: the person named in the answer is the one the question was about. */
 const APPOINTMENT_QUESTIONS = new Set(['confirm_cancel', 'choose_target', 'cancel_or_move']);
+/** After "is the new artist OK?", other ways to say no. */
+const NOT_THIS_ARTIST = new Set(['other_artist', 'choose_artist', 'withdraw']);
 const ANSWERS = new Set(['confirm', 'decline', 'choose_option']);
 
 const BOOKING_INTENTS = new Set(['book', 'choose_kind', 'give_details', 'propose_slot', 'ask_availability', 'choose_artist']);
@@ -147,6 +149,8 @@ export function decideTurn(input: TurnInput): TurnDecision {
   if (theirs) return theirs;
 
   if (q && (pickedOption(input) || (!input.staffSpokeLast && (saidYes(input) || saidNo(input))))) return answerTo(input, q);
+  // BC-199: "I wanted Dor" and "then never mind" are a no to the artist the appointment was given to.
+  if (q?.kind === 'artist_change' && !input.staffSpokeLast && NOT_THIS_ARTIST.has(r.intent)) return { do: 'handoff', reason: 'artist_change' };
   const gated = f?.entity === 'appointment' && f.state === 'held' && input.formPending ? f.id : null;
   if (r.intent === 'status') return statusReply(input);
   // Roee 2026-12-26: "it is expensive" is explained, then only "would you like to set an appointment?", with no days. The
@@ -298,6 +302,9 @@ function answerTo(input: TurnInput, q: BotQuestion): TurnDecision {
       if (saidYes(input)) return { do: 'resume_request', fromId: id };
       if (saidNo(input)) return { do: 'start_request', data: withArtist(dataOf(input.reading), input.reading, input.artists), slotText: input.reading.slotText };
       return { do: 'reply', reply: 'ask_again' };
+    case 'artist_change':
+      if (saidYes(input)) return { do: 'artist_change_ok', id };
+      return saidNo(input) ? { do: 'handoff', reason: 'artist_change' } : { do: 'reply', reply: 'ask_again' };
     case 'artist_return':
       if (saidYes(input)) return { do: 'request_event', id, event: 'artist_return_accepted', data: {} };
       if (saidNo(input)) return { do: 'ask', kind: 'choose_artist', targetId: id };

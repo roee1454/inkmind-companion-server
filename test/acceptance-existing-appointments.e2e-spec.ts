@@ -309,7 +309,9 @@ describe('Acceptance: an appointment that already exists (e2e)', () => {
       t.whatsapp.sentText.length = 0;
       await moveInApp(moved.id, { startTime: at(6, 13).toISOString() });
       expect(await entryOf(first.entry.id)).toMatchObject({ status: 'offered', offeredSlots: [old], offeredStaffId: owner.staff.id, offeredMinutes: 120 });
-      expect(t.whatsapp.sentText.map((m) => m.to)).toEqual([first.customer.phone]);
+      expect(t.whatsapp.sentText.filter((m) => m.to === first.customer.phone)).toHaveLength(1);
+      // BC-199: they hear the new time, and that is all.
+      expect(t.whatsapp.sentText.filter((m) => m.to !== first.customer.phone).map((m) => m.body)).toEqual([expect.stringContaining('התור שלך הוזז')]);
       expect(await statusOf(moved.id)).toBe('confirmed');
       await first.says('כן');
       expect(await first.request()).toMatchObject({ state: 'confirming_slot', proposedStart: old, staffId: owner.staff.id });

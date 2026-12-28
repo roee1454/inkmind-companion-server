@@ -52,7 +52,7 @@ Imports that break the order once files sit where this spec places them. Each on
 
 ## Behavior changes
 
-BC-001, BC-002, BC-003, BC-004, BC-005, BC-130
+BC-001, BC-002, BC-003, BC-004, BC-005, BC-130, BC-199
 
 ## Done, and what differs from the plan above
 
@@ -76,9 +76,11 @@ appointments/      module, service, controller, dto, mapper, rules, writer.servi
   availability/    availability.service, slots.rules, google-busy.service, google-busy.rules
   close-session/   close-session.service, close-session.controller
   artist-change/   artist-change.service, artist-change.rules
+  move-message/    move-message.service, move-message.rules
 ```
 
 - BC-056: `price-quote.rules` is gone with the staff quote route; `ActiveAppointmentService` keeps the reads (`forStaff`, `activeAppointments`, the deposit marks) and lost `pastCustomerInfo` and `cancel`. Appointments no longer move `Conversation.state` (no advance or reconcile calls). `attachMedia` files a receipt or a reference image only.
 - BC-104: the mapper falls back to the customer's health fields only for the customer's own appointment.
 - BC-130: `artist-change/` holds what a change of artist needs: `ArtistChangeService` (the member is active, the new artist's calendar is free at the appointment's time, the team notice) and its pure wording. The writer does the rest inside its own transaction: it queues the removal of the previous artist's Google event, clears the event id and logs the change; `announceArtistChanged` publishes `appointment.artist-changed` after the commit.
 - BC-160: `vacatesSlot` (rules) says when a staff edit left the old slot free; `AppointmentWriter.announceVacated` publishes `appointment.slot-freed` for it, and `AppointmentsService.update` runs it after its commit.
+- BC-199: `move-message/` tells the customer what a staff edit changed. `moveNews` (rules) compares the row before and after, `moveMessage` words it once for the free message and the template, and `MoveMessenger.afterEdit` sends it after the commit (`AppointmentsService.update`, and the artist move of staff-actions). It is a service here and not a listener, because the caller answers with what became of the message.

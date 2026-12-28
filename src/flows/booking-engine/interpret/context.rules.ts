@@ -51,6 +51,8 @@ export function waitingFor(question: BotQuestion | null, focus: Focus): string {
         return 'the bot offered a time that freed up from the waiting list (a yes/no question)';
       case 'resume_request':
         return 'the bot asked whether to continue the booking they started before (yes) or start over (no)';
+      case 'artist_change':
+        return 'the studio gave their appointment to another artist and asked whether that is OK with them (a yes/no question; wanting the previous or another artist is a no)';
     }
   }
   if (focus?.entity === 'booking_request') {

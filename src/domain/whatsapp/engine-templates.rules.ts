@@ -6,6 +6,10 @@
 export const ENGINE_TEMPLATES = {
   /** {{1}} name, {{2}} day and date, {{3}} time, {{4}} artist (BC-192: the bot or staff booked the appointment). */
   booked: 'appointment_booked',
+  /** {{1}} name, {{2}} day and date, {{3}} time, {{4}} artist (BC-199: staff moved the appointment to another time). */
+  moved: 'appointment_moved',
+  /** {{1}} name, {{2}} new artist, {{3}} previous artist, {{4}} day and date, {{5}} time (BC-199: asks whether it suits them). */
+  artistChanged: 'appointment_artist_changed',
   /** {{1}} name, {{2}} day and date, {{3}} time, {{4}} artist. */
   reminder3d: 'appointment_reminder_3d',
   /** {{1}} name, {{2}} time, {{3}} artist. */

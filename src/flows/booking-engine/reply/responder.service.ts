@@ -261,7 +261,7 @@ export class ResponderService {
     const calendarAnswered = (calendarAsked && !calendarChecked) || (Boolean(turn.probe) && !reading?.otherQuestion);
     const customerAsked = [reading?.question, reading?.otherQuestion].flatMap((q) => (q?.trim() ? [q.trim()] : []));
     // What the engine did itself is no question for staff, however the model marked it; a health question always is.
-    const handled = !answering && (d.do === 'appointment_event' || d.do === 'request_event' || d.do === 'check_slot' || d.do === 'proof' || d.do === 'join_waitlist' || d.do === 'waitlist_event' || d.do === 'change_details' || d.do === 'ask');
+    const handled = !answering && (d.do === 'appointment_event' || d.do === 'request_event' || d.do === 'check_slot' || d.do === 'proof' || d.do === 'join_waitlist' || d.do === 'waitlist_event' || d.do === 'change_details' || d.do === 'artist_change_ok' || d.do === 'ask');
     // BC-181: a price alone is never for staff. Once the artist has the request, "I'm asking them" is simply true.
     const priceOnly = reading?.intent === 'ask_price' && !reading.otherQuestion;
     const artistHasIt = open?.state === 'awaiting_estimate' || says.some((p) => p.what === 'sent_to_artist');
@@ -326,7 +326,7 @@ export class ResponderService {
     const id =
       turn.steps.find((s) => s.entity === 'booking_requests')?.id ??
       (turn.question?.target?.entity === 'booking_request' ? turn.question.target.id : null) ??
-      ('id' in turn.decision && turn.decision.do !== 'appointment_event' && turn.decision.do !== 'change_details' ? turn.decision.id : null);
+      ('id' in turn.decision && turn.decision.do !== 'appointment_event' && turn.decision.do !== 'change_details' && turn.decision.do !== 'artist_change_ok' ? turn.decision.id : null);
     return id ? this.requestById(id, turn, settings) : null;
   }
 

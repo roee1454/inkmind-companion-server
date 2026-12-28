@@ -21,7 +21,7 @@ export class AppointmentArtistController {
   @HttpCode(200)
   @ApiOperation({
     summary: 'Hand an appointment to another artist',
-    description: `BC-131. Its Google event leaves the previous artist's calendar and the team is notified with both names. \`moveProject\` gives the artist the project too; \`notifyCustomer\` sends the customer a short message, and \`customerTold\` in the answer says whether it reached them. ${REFUSALS}`,
+    description: `BC-131. Its Google event leaves the previous artist's calendar and the team is notified with both names. \`moveProject\` gives the artist the project too; \`notifyCustomer: false\` keeps it from the customer, who is otherwise told and asked whether it suits them; \`customerTold\` in the answer says whether it reached them. ${REFUSALS}`,
   })
   @ApiProblems(400, 403, 404, 409)
   @ZodResponse({ status: 200, type: AppointmentMovedToArtistDto })

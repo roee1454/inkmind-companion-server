@@ -143,7 +143,9 @@ export class TurnService {
     const focus = pickFocus({ openRequest: openRequest && { id: openRequest.id, state: openRequest.state }, appointments });
     const stored = readBotQuestion(conversation.botQuestion);
     // A question about a request that is no longer the open one (closed, or reset by staff) is not answered against.
-    const stale = stored?.target?.entity === 'booking_request' && stored.kind !== 'resume_request' && stored.target.id !== openRequest?.id;
+    const stale =
+      (stored?.target?.entity === 'booking_request' && stored.kind !== 'resume_request' && stored.target.id !== openRequest?.id) ||
+      (stored?.kind === 'artist_change' && !appointments.some((a) => a.id === stored.target?.id));
     let [question, wantedFree] = [stale ? null : stored, false];
     // The times on offer were free when offered; the calendar may have changed since (a taken slot freed, a block removed).
     if (question?.kind === 'choose_slot') {
@@ -388,6 +390,7 @@ export class TurnService {
         await this.engine.conversationControl(tx, steps, ctx.conversationId, 'bot_escalated', 'system', undefined, undefined, HANDOFF_REASON[d.reason], HANDOFF_DETAILS[d.reason]);
         return null;
       case 'ask':
+      case 'artist_change_ok':
       case 'reply':
       case 'external':
       case 'proof':

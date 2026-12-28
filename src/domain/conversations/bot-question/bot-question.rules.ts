@@ -19,6 +19,8 @@ export const BOT_QUESTION_KINDS = [
   'waitlist_offer',
   /** A customer back after their request was abandoned: continue from the earlier choices? (R50) */
   'resume_request',
+  /** Staff gave the appointment to another artist: does it suit the customer? (BC-199) */
+  'artist_change',
 ] as const;
 
 export const botQuestionSchema = z.object({

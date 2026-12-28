@@ -1,19 +1,13 @@
-// What a customer and the team read when an appointment or a project goes to another artist (BC-131).
+// What a customer reads when a project with no appointment of theirs ahead goes to another artist, and what the team reads (BC-131).
 // The customer's text is the bot's one voice (Roee, 2026-12-14): first person, few words, at most one emoji.
 
-export type MoveLanguage = 'he' | 'en';
+import { dayAndTime, type MoveLanguage } from '../../../domain/appointments/move-message/move-message.rules.js';
 
-const DAYS = {
-  he: ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'],
-  en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
-} as const;
-
-/** "יום שלישי, 12.1 בשעה 14:00" in studio time (the process runs in the studio timezone); the year only when it is not this one. */
+/** "יום שלישי, 12.1 בשעה 14:00" in studio time; the year only when it is not this one. */
 export function slotText(start: Date, language: MoveLanguage, now = new Date()): string {
-  const date = `${start.getDate()}.${start.getMonth() + 1}${start.getFullYear() === now.getFullYear() ? '' : `.${start.getFullYear()}`}`;
-  const time = `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`;
-  const day = DAYS[language][start.getDay()]!;
-  return language === 'he' ? `יום ${day}, ${date} בשעה ${time}` : `${day}, ${date} at ${time}`;
+  const { day, time } = dayAndTime(start, language, now);
+  const [weekday, date] = day.split(' ');
+  return language === 'he' ? `יום ${weekday}, ${date} בשעה ${time}` : `${weekday}, ${date} at ${time}`;
 }
 
 const hello = (name: string | null, language: MoveLanguage) => {
@@ -21,20 +15,6 @@ const hello = (name: string | null, language: MoveLanguage) => {
   if (language === 'he') return first ? `היי ${first}` : 'היי';
   return first ? `Hi ${first}` : 'Hi';
 };
-
-/** The appointment has another artist; `timeChanged` when it also moved to another time in the same step. */
-export function appointmentMovedText(input: { language: MoveLanguage; name: string | null; artistName: string; start: Date; timeChanged: boolean; now?: Date }): string {
-  const { language, artistName } = input;
-  const slot = slotText(input.start, language, input.now);
-  const hi = hello(input.name, language);
-  if (language === 'he')
-    return input.timeChanged
-      ? `${hi}, עדכון לגבי התור שלך: הוא עבר ל${slot}, עם ${artistName}. כל שאר הפרטים נשארים כמו שהם 🖤`
-      : `${hi}, עדכון קטן לגבי התור שלך ב${slot}: הוא יהיה עם ${artistName}. כל שאר הפרטים נשארים כמו שהם 🖤`;
-  return input.timeChanged
-    ? `${hi}, an update about your appointment: it moved to ${slot}, with ${artistName}. Everything else stays the same 🖤`
-    : `${hi}, a small update about your appointment on ${slot}: it will be with ${artistName}. Everything else stays the same 🖤`;
-}
 
 /** The whole piece has another artist; `next` is the nearest appointment that went with it. */
 export function projectMovedText(input: { language: MoveLanguage; name: string | null; artistName: string; next: Date | null; now?: Date }): string {

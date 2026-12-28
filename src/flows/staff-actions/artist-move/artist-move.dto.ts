@@ -1,23 +1,16 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { appointmentSchema } from '../../../domain/appointments/appointments.dto.js';
+import { CUSTOMER_TOLD } from '../../../domain/appointments/move-message/move-message.rules.js';
 import { projectDetailsSchema } from '../../../domain/projects/projects.dto.js';
-
-/**
- * Whether the customer heard of the move: `not_asked` when staff left the switch off; `window_closed` after
- * WhatsApp's 24 hours (only a template reaches them then, and there is none for this); `no_conversation` for a
- * customer who never wrote; `blocked` for a blocked one; `failed` when WhatsApp refused the message.
- */
-export const CUSTOMER_TOLD = ['sent', 'not_asked', 'window_closed', 'no_conversation', 'blocked', 'failed'] as const;
-export type CustomerTold = (typeof CUSTOMER_TOLD)[number];
 
 const move = {
   /** The artist who takes it. */
   staffId: z.string().min(1),
   /** Staff know the artist is not free then (outside their hours, another booking) and move it anyway; the appointment is marked as an exception. */
   allowException: z.boolean().default(false),
-  /** Send the customer a short WhatsApp message with the new artist's name. */
-  notifyCustomer: z.boolean().default(false),
+  /** The customer is told on WhatsApp who the new artist is and asked whether it suits them, unless this is false (BC-199). */
+  notifyCustomer: z.boolean().default(true),
 };
 
 export const moveAppointmentToArtistSchema = z.object({

@@ -14,6 +14,8 @@ describe('TEMPLATE_CATALOG', () => {
   it('matches the parameter counts the engine sends', () => {
     const counts: Record<string, number> = {
       appointment_booked: 4,
+      appointment_moved: 4,
+      appointment_artist_changed: 5,
       tattoo_estimate: 4,
       appointment_reminder_3d: 4,
       appointment_reminder_1d: 3,

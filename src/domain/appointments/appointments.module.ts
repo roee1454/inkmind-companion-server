@@ -8,6 +8,7 @@ import { ProjectsModule } from '../projects/projects.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
 import { StaffModule } from '../staff/staff.module.js';
 import { WaitlistModule } from '../waitlist/waitlist.module.js';
+import { WhatsAppModule } from '../whatsapp/whatsapp.module.js';
 import { ActiveAppointmentService } from './active-appointment.service.js';
 import { AppointmentAvailabilityService } from './availability/availability.service.js';
 import { AppointmentWriter } from './appointment-writer.service.js';
@@ -16,6 +17,7 @@ import { AppointmentsService } from './appointments.service.js';
 import { ArtistChangeService } from './artist-change/artist-change.service.js';
 import { CloseSessionController } from './close-session/close-session.controller.js';
 import { CloseSessionService } from './close-session/close-session.service.js';
+import { MoveMessenger } from './move-message/move-message.service.js';
 import { GoogleBusyService } from './availability/google-busy.service.js';
 import { ProjectAppointmentsController } from './project-appointments.controller.js';
 
@@ -30,6 +32,7 @@ import { ProjectAppointmentsController } from './project-appointments.controller
     SettingsModule,
     StaffModule,
     WaitlistModule,
+    WhatsAppModule,
   ],
   controllers: [
     AppointmentsController,
@@ -44,6 +47,7 @@ import { ProjectAppointmentsController } from './project-appointments.controller
     ArtistChangeService,
     CloseSessionService,
     GoogleBusyService,
+    MoveMessenger,
   ],
   exports: [
     ActiveAppointmentService,
@@ -52,6 +56,7 @@ import { ProjectAppointmentsController } from './project-appointments.controller
     AppointmentsService,
     ArtistChangeService,
     CloseSessionService,
+    MoveMessenger,
   ],
 })
 export class AppointmentsModule {}

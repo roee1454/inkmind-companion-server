@@ -36,6 +36,7 @@ import {
   AppointmentWriter,
   type AppointmentChanges,
 } from './appointment-writer.service.js';
+import { MoveMessenger } from './move-message/move-message.service.js';
 import { ArtistChangeService } from './artist-change/artist-change.service.js';
 import type {
   AppointmentDto,
@@ -62,6 +63,7 @@ export class AppointmentsService {
     private readonly waitlist: WaitlistService,
     private readonly projects: ProjectsService,
     private readonly artistChange: ArtistChangeService,
+    private readonly moveMessage: MoveMessenger,
   ) {}
 
   /**
@@ -353,6 +355,8 @@ export class AppointmentsService {
     await this.writer.announceArtistChanged(before, after);
     await this.writer.announceChanged(id);
     await this.writer.announceConfirmedByStaff(before, after);
+    if (dto.notifyCustomer !== false)
+      await this.moveMessage.afterEdit(before, after);
     const customerName = await this.nameOf(after.customerId);
     await this.notifications.create({
       ...(before.staffId !== after.staffId

@@ -1,33 +1,29 @@
-import { HttpException, Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { AppointmentWriter } from '../../../domain/appointments/appointment-writer.service.js';
 import { AppointmentsService } from '../../../domain/appointments/appointments.service.js';
 import { ArtistChangeService } from '../../../domain/appointments/artist-change/artist-change.service.js';
+import type { CustomerTold } from '../../../domain/appointments/move-message/move-message.rules.js';
+import { MoveMessenger } from '../../../domain/appointments/move-message/move-message.service.js';
 import { BookingRequestsService } from '../../../domain/booking-requests/booking-requests.service.js';
 import { NotificationsService } from '../../../domain/notifications/notifications.service.js';
 import { ProjectReadService } from '../../../domain/projects/project-read.service.js';
 import { ProjectsService } from '../../../domain/projects/projects.service.js';
-import { CustomerMessenger } from '../../../domain/whatsapp/customer-messenger.service.js';
 import type { Appointment } from '../../../generated/prisma/client.js';
 import { isAdminRole, type AuthUser } from '../../../platform/common/auth/auth-user.js';
 import { domainError } from '../../../platform/common/errors/domain-error.js';
 import { EventsService } from '../../../platform/events/events.service.js';
 import { attribution } from '../../../platform/history/attribution.js';
 import { PrismaService } from '../../../platform/prisma/prisma.service.js';
-import type { AppointmentMovedToArtistDto, CustomerTold, MoveAppointmentToArtistDto, MoveProjectToArtistDto, ProjectMovedToArtistDto } from './artist-move.dto.js';
-import { appointmentMovedText, conflictsText, type MoveLanguage, projectMovedNotice, projectMovedText } from './artist-move.rules.js';
-
-const isWindowClosed = (error: unknown) =>
-  error instanceof HttpException && (error.getResponse() as { code?: string }).code === 'whatsapp_window_closed';
+import type { AppointmentMovedToArtistDto, MoveAppointmentToArtistDto, MoveProjectToArtistDto, ProjectMovedToArtistDto } from './artist-move.dto.js';
+import { conflictsText, projectMovedNotice, projectMovedText } from './artist-move.rules.js';
 
 /**
  * BC-131: staff hand an appointment, or a whole project, to another artist. The appointment's own rules (the
  * artist's calendar, Google, the log) are the appointments module's; here the project follows, the bot's open
- * requests follow, and the customer is told when staff ask for it.
+ * requests follow, and the customer is told unless staff turned that off.
  */
 @Injectable()
 export class ArtistMoveService {
-  private readonly logger = new Logger(ArtistMoveService.name);
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly appointments: AppointmentsService,
@@ -37,7 +33,7 @@ export class ArtistMoveService {
     private readonly projectRead: ProjectReadService,
     private readonly requests: BookingRequestsService,
     private readonly notifications: NotificationsService,
-    private readonly messenger: CustomerMessenger,
+    private readonly moveMessage: MoveMessenger,
     private readonly events: EventsService,
   ) {}
 
@@ -50,7 +46,8 @@ export class ArtistMoveService {
 
     const appointment = await this.appointments.update(
       id,
-      { staffId: dto.staffId, startTime: dto.startTime, ...(dto.allowException ? { allowException: true } : {}) },
+      // The customer is told below, once the project went along, so the answer can say whether they heard.
+      { staffId: dto.staffId, startTime: dto.startTime, notifyCustomer: false, ...(dto.allowException ? { allowException: true } : {}) },
       actor,
       'moved_to_artist',
     );
@@ -61,12 +58,7 @@ export class ArtistMoveService {
       this.events.emit({ type: 'customer.updated', customerId: project.customerId });
     }
 
-    const start = new Date(appointment.startTime);
-    const customerTold = dto.notifyCustomer
-      ? await this.tell(current.customerId, (language, name) =>
-          appointmentMovedText({ language, name, artistName: appointment.staffName ?? '', start, timeChanged: start.getTime() !== current.startTime.getTime() }),
-        )
-      : 'not_asked';
+    const customerTold = dto.notifyCustomer ? await this.moveMessage.afterEdit(current, await this.prisma.appointment.findUniqueOrThrow({ where: { id } })) : 'not_asked';
     return { appointment, projectMoved, customerTold };
   }
 
@@ -121,28 +113,15 @@ export class ArtistMoveService {
       about: { customerId: project.customerId, staffIds: [project.primaryStaffId, dto.staffId] },
     });
 
-    const next = moved[0]?.after.startTime ?? null;
-    const customerTold = dto.notifyCustomer ? await this.tell(project.customerId, (language, name) => projectMovedText({ language, name, artistName: artist.name, next })) : 'not_asked';
+    const customerTold = dto.notifyCustomer ? await this.tellOfProject(project.customerId, artist.name, moved) : 'not_asked';
     return { project: await this.projectRead.details(id, actor), movedAppointmentIds: moved.map((m) => m.after.id), customerTold };
   }
 
-  /**
-   * The move already happened, so nothing here fails it: the answer says whether the customer heard, and staff
-   * write to them themselves when they did not.
-   */
-  private async tell(customerId: string, text: (language: MoveLanguage, name: string | null) => string): Promise<CustomerTold> {
-    const conversation = await this.prisma.conversation.findUnique({ where: { customerId }, include: { customer: true } });
-    if (!conversation) return 'no_conversation';
-    if (conversation.control === 'blocked') return 'blocked';
-    const expires = conversation.whatsappWindowExpiresAt;
-    if (expires && expires < new Date()) return 'window_closed';
-    try {
-      await this.messenger.sendText(conversation, text(conversation.language, conversation.customer.name || null), { senderType: 'ai_bot' });
-      return 'sent';
-    } catch (error) {
-      if (isWindowClosed(error)) return 'window_closed';
-      this.logger.warn(`conv=${conversation.id} the customer was not told of the artist move: ${String(error)}`);
-      return 'failed';
-    }
+  /** One message for the whole project: about its nearest appointment that changed hands, else about the project itself, which has no template. */
+  private async tellOfProject(customerId: string, artistName: string, moved: readonly { before: Appointment; after: Appointment }[]): Promise<CustomerTold> {
+    const nearest = moved.find((m) => m.before.staffId !== null);
+    if (nearest) return this.moveMessage.afterEdit(nearest.before, nearest.after);
+    const next = moved[0]?.after.startTime ?? null;
+    return this.moveMessage.tell(customerId, (c) => ({ text: projectMovedText({ language: c.language, name: c.customer.name || null, artistName, next }), template: null }));
   }
 }

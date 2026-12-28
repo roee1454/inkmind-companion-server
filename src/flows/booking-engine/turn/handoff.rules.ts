@@ -9,6 +9,7 @@ export const HANDOFF_REASON = {
   offensive: 'unhandled_query',
   language: 'foreign_language',
   other_person: 'customer_asked_for_human',
+  artist_change: 'artist_assignment',
 } as const;
 
 /** What staff read on a handed-over conversation: why the bot stopped (every handoff must say it). */
@@ -21,6 +22,7 @@ export const HANDOFF_DETAILS = {
   offensive: 'הלקוח כתב הודעה פוגענית או לא ראויה.',
   language: 'הלקוח כתב בשפה שהבוט לא עונה בה.',
   other_person: 'מי שכותב אומר שהוא לא הלקוח או שהוא מדבר בשם מישהו אחר.',
+  artist_change: 'הלקוח לא רוצה את המקעקע שהתור עבר אליו. צריך לסגור איתו מקעקע אחר, מועד אחר או ביטול.',
 } as const satisfies Record<keyof typeof HANDOFF_REASON, string>;
 
 /** Messages in a row the bot asks about when it did not understand; the next unclear one goes to staff (X9, BC-181). */

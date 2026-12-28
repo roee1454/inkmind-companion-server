@@ -513,7 +513,7 @@
         ]
       },
       "patch": {
-        "description": "A status change is stamped and logged; a moved appointment is logged as a reschedule. A session completes only through `POST /payments/close-session` (it needs its final price).",
+        "description": "A status change is stamped and logged; a moved appointment is logged as a reschedule. The customer is told on WhatsApp of another time or another artist unless `notifyCustomer` is false. A session completes only through `POST /payments/close-session` (it needs its final price).",
         "operationId": "AppointmentsController_update",
         "parameters": [
           {
@@ -610,7 +610,7 @@
     },
     "/v1/appointments/{id}/artist": {
       "post": {
-        "description": "BC-131. Its Google event leaves the previous artist's calendar and the team is notified with both names. `moveProject` gives the artist the project too; `notifyCustomer` sends the customer a short message, and `customerTold` in the answer says whether it reached them. 409 `artist_not_available` says why the artist is not free then (send `allowException` to move it anyway), `artist_unchanged` when it is already theirs, `staff_inactive` for a member who left. 403 for an artist moving what is not theirs.",
+        "description": "BC-131. Its Google event leaves the previous artist's calendar and the team is notified with both names. `moveProject` gives the artist the project too; `notifyCustomer: false` keeps it from the customer, who is otherwise told and asked whether it suits them; `customerTold` in the answer says whether it reached them. 409 `artist_not_available` says why the artist is not free then (send `allowException` to move it anyway), `artist_unchanged` when it is already theirs, `staff_inactive` for a member who left. 403 for an artist moving what is not theirs.",
         "operationId": "AppointmentArtistController_move",
         "parameters": [
           {
@@ -14170,7 +14170,7 @@
             "type": "boolean"
           },
           "notifyCustomer": {
-            "default": false,
+            "default": true,
             "type": "boolean"
           },
           "startTime": {
@@ -14199,7 +14199,7 @@
             "type": "boolean"
           },
           "notifyCustomer": {
-            "default": false,
+            "default": true,
             "type": "boolean"
           },
           "moveAppointments": {
@@ -18055,6 +18055,9 @@
             "type": "string",
             "maxLength": 2000,
             "nullable": true
+          },
+          "notifyCustomer": {
+            "type": "boolean"
           }
         }
       },
