@@ -32,6 +32,7 @@ export const OPEN_QUESTION: Record<BotQuestion['kind'], string> = {
   next_session: 'האם לקבוע את הסשן הבא בפרויקט',
   waitlist_offer: 'האם לקחת את המועד שהתפנה',
   resume_request: 'האם להמשיך את הבקשה הקודמת',
+  artist_change: 'האם מתאים לו המקעקע שהתור עבר אליו',
 };
 
 export const KIND_OPTIONS: BotQuestion['options'] = [

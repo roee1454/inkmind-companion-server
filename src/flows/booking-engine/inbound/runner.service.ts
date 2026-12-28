@@ -222,6 +222,11 @@ export class EngineTurnRunner {
       await this.notifications
         .create({ title: 'לקוח אומר ששילם מקדמה', message: `${conversation.customer.name || 'לקוח'} כתב ששילם, בלי צילום. כדאי לבדוק אם הכסף הגיע.`, type: 'info', link: conversationLink(conversationId) })
         .catch((e: unknown) => this.logger.warn(`payment notice failed: ${String(e)}`));
+    // BC-199: staff asked, through the bot, whether the new artist suits the customer: a yes is theirs to know. A no hands the conversation over.
+    if (turn.decision.do === 'artist_change_ok')
+      await this.notifications
+        .create({ title: 'הלקוח אישר את המקעקע החדש', message: `${conversation.customer.name || 'לקוח'} כתב שהחלפת המקעקע בתור בסדר מבחינתו.`, type: 'success', link: conversationLink(conversationId) })
+        .catch((e: unknown) => this.logger.warn(`artist change notice failed: ${String(e)}`));
     // "I passed it to the team": with nothing open to check it against, staff take the conversation.
     if (turn.decision.do === 'reply' && turn.decision.reply === 'payment_noted')
       await this.engine.run((tx, steps) => this.engine.conversationControl(tx, steps, conversationId, 'bot_escalated', 'system', undefined, undefined, 'unhandled_query', 'הלקוח כתב ששילם בלי צילום. הבוט אמר שהעביר לצוות, וצריך לבדוק אם הכסף הגיע.'));

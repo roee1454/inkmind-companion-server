@@ -26,6 +26,7 @@ const NAME: TemplateVariable = { key: 'name', label: 'שם הלקוח/ה', examp
 const DAY: TemplateVariable = { key: 'day', label: 'יום ותאריך', example: { he: 'חמישי 24.12', en: 'Thursday 24.12' } };
 const TIME: TemplateVariable = { key: 'time', label: 'שעה', example: { he: '10:00', en: '10:00' } };
 const ARTIST: TemplateVariable = { key: 'artist', label: 'שם המקעקע/ת', example: { he: 'מאיה', en: 'Maya' } };
+const PREVIOUS_ARTIST: TemplateVariable = { key: 'previousArtist', label: 'שם המקעקע/ת הקודם/ת', example: { he: 'דור', en: 'Dor' } };
 const PRICE_RANGE: TemplateVariable = { key: 'price', label: 'טווח המחיר', example: { he: '800-1200 ₪', en: '800-1200 ₪' } };
 const SESSION_LENGTH: TemplateVariable = { key: 'length', label: 'משך הסשן', example: { he: '3 שעות', en: '3 hours' } };
 const HOURS_LEFT: TemplateVariable = { key: 'hoursLeft', label: 'שעות עד שהשריון פג', example: { he: '36', en: '36' } };
@@ -88,6 +89,18 @@ export const TEMPLATE_CATALOG: Record<string, TemplateInfo> = {
     description: 'במקום ההודעה הקבועה, אחרי 24 שעות שקט.',
     step: 5,
     variables: [NAME, DAY, TIME, ARTIST],
+  },
+  [ENGINE_TEMPLATES.moved]: {
+    label: 'התור הוזז',
+    description: 'כשהצוות מזיז את התור, אחרי 24 שעות שקט.',
+    step: 5,
+    variables: [NAME, DAY, TIME, ARTIST],
+  },
+  [ENGINE_TEMPLATES.artistChanged]: {
+    label: 'המקעקע הוחלף',
+    description: 'כשהתור עובר למקעקע אחר, אחרי 24 שעות שקט. שואלת אם זה בסדר.',
+    step: 5,
+    variables: [NAME, ARTIST, PREVIOUS_ARTIST, DAY, TIME],
   },
   [ENGINE_TEMPLATES.reminder3d]: {
     label: 'תזכורת, 3 ימים לפני',

@@ -99,6 +99,92 @@
     ]
   },
   {
+    "name": "appointment_moved",
+    "language": "he",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "היי {{1}} ✨\nהתור שלך הוזז. המועד החדש: יום {{2}} בשעה {{3}} אצל {{4}}.\nאם המועד הזה לא מתאים לך, אפשר לענות כאן ואמצא לך מועד אחר 🖤",
+        "example": {
+          "body_text": [
+            [
+              "דנה",
+              "רביעי 23.12",
+              "14:00",
+              "מאיה"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "appointment_moved",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nYour appointment was moved. The new time is {{2}} at {{3}} with {{4}}.\nIf it doesn't suit you, just reply here and I'll find you another time 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana",
+              "Wednesday 23.12",
+              "14:00",
+              "Maya"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "appointment_artist_changed",
+    "language": "he",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "היי {{1}} ✨\nיש שינוי בתור שלך: הוא יהיה אצל {{2}} במקום אצל {{3}}, ביום {{4}} בשעה {{5}}.\nזה בסדר מבחינתך? אפשר לענות כאן 🖤",
+        "example": {
+          "body_text": [
+            [
+              "דנה",
+              "מאיה",
+              "עידו",
+              "רביעי 23.12",
+              "14:00"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "appointment_artist_changed",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}} ✨\nThere is a change in your appointment: it will be with {{2}} instead of {{3}}, on {{4}} at {{5}}.\nIs that OK with you? Just reply here 🖤",
+        "example": {
+          "body_text": [
+            [
+              "Dana",
+              "Maya",
+              "Ido",
+              "Wednesday 23.12",
+              "14:00"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
     "name": "appointment_reminder_3d",
     "language": "he",
     "category": "UTILITY",

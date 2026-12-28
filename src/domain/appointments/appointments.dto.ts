@@ -112,6 +112,8 @@ export const updateAppointmentSchema = z.object({
   healthDeclarationSigned: z.boolean().optional(),
   healthDeclarationDate: instant.nullish(),
   healthDeclarationFileUrl: z.string().max(2000).nullish(),
+  /** Another time or another artist is told to the customer on WhatsApp, unless this is false (BC-199). */
+  notifyCustomer: z.boolean().optional(),
 });
 
 export class AppointmentDto extends createZodDto(appointmentSchema) {}

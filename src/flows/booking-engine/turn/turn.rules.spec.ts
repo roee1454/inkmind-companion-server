@@ -442,3 +442,27 @@ describe('decideTurn: moving and cancelling an appointment that exists (BC-106, 
     expect(turn(req('choosing_slot'), read({ intent: 'cancel', participant: 'נועה' }), { openRequests, appointments: [mine] })).toMatchObject({ do: 'ask', kind: 'choose_target', purpose: 'cancel' });
   });
 });
+
+describe('the artist staff gave the appointment to (BC-199)', () => {
+  const q: BotQuestion = { kind: 'artist_change', target: { entity: 'appointment', id: 'a1' }, options: [], askedAt };
+  const appt: Focus = { entity: 'appointment', id: 'a1', state: 'confirmed' };
+  const said = (r: Partial<Interpretation>, extra: Partial<TurnInput> = {}) => turn(appt, read(r), { question: q, ...extra });
+
+  it('a yes is told to staff, a no goes to them', () => {
+    expect(answer(q, 'כן')).toEqual({ do: 'artist_change_ok', id: 'a1' });
+    expect(said({ intent: 'confirm' })).toEqual({ do: 'artist_change_ok', id: 'a1' });
+    expect(answer(q, 'לא')).toEqual({ do: 'handoff', reason: 'artist_change' });
+    expect(said({ intent: 'decline' })).toEqual({ do: 'handoff', reason: 'artist_change' });
+  });
+
+  it('asking for another artist, or giving up, is a no', () => {
+    for (const intent of ['other_artist', 'choose_artist', 'withdraw'] as const)
+      expect(said({ intent, artist: 'רואי' })).toEqual({ do: 'handoff', reason: 'artist_change' });
+  });
+
+  it('another matter is answered as such, and what is said to staff is not an answer to the bot', () => {
+    expect(said({ intent: 'faq', question: 'יש חניה?' })).toEqual({ do: 'reply', reply: 'answer' });
+    expect(said({ intent: 'confirm' }, { staffSpokeLast: true })).not.toMatchObject({ do: 'artist_change_ok' });
+    expect(said({ intent: 'other_artist' }, { staffSpokeLast: true })).not.toMatchObject({ reason: 'artist_change' });
+  });
+});

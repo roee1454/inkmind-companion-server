@@ -58,7 +58,7 @@ export class AppointmentsController {
   @ApiOperation({
     summary: 'Edit, move or change the status of an appointment',
     description:
-      'A status change is stamped and logged; a moved appointment is logged as a reschedule. A session completes only through `POST /payments/close-session` (it needs its final price).',
+      'A status change is stamped and logged; a moved appointment is logged as a reschedule. The customer is told on WhatsApp of another time or another artist unless `notifyCustomer` is false. A session completes only through `POST /payments/close-session` (it needs its final price).',
   })
   @ApiProblems(400, 403, 404, 409)
   @ZodResponse({ status: 200, type: AppointmentDto })

@@ -102,6 +102,8 @@ export type TurnDecision =
   | { do: 'appointment_event'; id: string; event: AppointmentMachineEvent; slotText?: string }
   /** BC-175: the customer changes the tattoo of an appointment that is booked. `said`: their own words, for a change with no details in it. */
   | ({ do: 'change_details'; id: string } & TattooChange)
+  /** BC-199: the artist staff gave the appointment to suits the customer. */
+  | { do: 'artist_change_ok'; id: string }
   /** `slotText`: the new time already said, kept with the question until the move goes on. */
   | { do: 'ask'; kind: BotQuestionKind; targetId: string | null; purpose?: 'cancel' | 'reschedule'; slotText?: string; change?: TattooChange }
   /** `thenBook`: the reply ends by asking whether to set an appointment; `slotText` is the day offered before it. */
@@ -109,7 +111,7 @@ export type TurnDecision =
   /** Waits for a taken slot (R35, with the appointment they hold) or for a window like it (R36, W1). */
   | { do: 'join_waitlist'; start: string; artistId?: string }
   | { do: 'waitlist_event'; id: string; event: 'accepted' | 'declined' | 'left' }
-  | { do: 'handoff'; reason: 'unclear' | 'wants_human' | 'medical' | 'complaint' | 'minor' | 'offensive' | 'language' | 'other_person' }
+  | { do: 'handoff'; reason: 'unclear' | 'wants_human' | 'medical' | 'complaint' | 'minor' | 'offensive' | 'language' | 'other_person' | 'artist_change' }
   /** A file while a deposit is open: a possible proof for staff; the bot never judges it (D1). */
   | { do: 'proof'; depositId: string; /** B-62: "I paid" with no file, for staff to check. */ claimed?: boolean }
   /** Not a customer turn: staff or a timer moved a machine, and only its effects are said. Never returned by `decideTurn`. */

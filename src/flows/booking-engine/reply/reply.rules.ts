@@ -298,6 +298,7 @@ export function planReply(input: ReplyInput): ReplyPart[] {
   }
   if (effects.has('tell_checking_with_staff')) say('checking_with_staff');
   if (d.do === 'request_event' && d.event === 'cancelled') say('request_cancelled', (input.standing ?? []).map((line) => `נשאר כמו שהוא, לא בוטל: ${line}`));
+  if (d.do === 'artist_change_ok') fixed(ARTIST_CHANGE_OK, true);
   if (d.do === 'change_details') say('change_passed_on', [...about, ...(changedParts(d.details, d.bigPiece) ? [`השינוי: ${changedParts(d.details, d.bigPiece)}`] : d.said ? [] : ['הלקוח שלח תמונה חדשה'])]);
   if (effects.has('send_cancelled')) say('appointment_cancelled', about);
   if (d.do === 'appointment_event' && effects.has('hand_to_staff')) say('cancel_needs_staff', about);
@@ -407,6 +408,9 @@ const REPLY_SAY: Record<Extract<TurnDecision, { do: 'reply' }>['reply'], SayWhat
   undo: 'undo',
   thanks: 'thanks',
 };
+
+/** BC-199: a yes to the artist staff gave the appointment to. */
+export const ARTIST_CHANGE_OK = 'מעולה, תודה על האישור. נתראה בתור 🖤';
 
 /** Sensitive texts said as written (bot voice: one man, first person; Roee, 2026-12-14). */
 export const PROOF_REJECTED = 'בדקתי את האסמכתא ששלחת ולא מצאתי את התשלום. אפשר לשלוח צילום ברור של ההעברה, עם התאריך והסכום?';

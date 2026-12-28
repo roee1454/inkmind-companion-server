@@ -147,41 +147,44 @@ describe('Moving to another artist (e2e)', () => {
   });
 
   describe('POST /appointments/:id/artist (BC-131)', () => {
-    it('moves the appointment and says nothing to the customer unless asked', async () => {
+    it('moves the appointment, and says nothing to the customer when staff turned that off', async () => {
       const a = await booked();
       await talking(a.customerId);
-      const res = await move(a.id, { staffId: maya.staff.id }).expect(200);
+      const res = await move(a.id, { staffId: maya.staff.id, notifyCustomer: false }).expect(200);
       expect(res.body).toMatchObject({ appointment: { id: a.id, staffId: maya.staff.id }, projectMoved: false, customerTold: 'not_asked' });
       expect(t.whatsapp.sentText).toEqual([]);
       expect(await t.prisma.project.findUniqueOrThrow({ where: { id: a.projectId } })).toMatchObject({ primaryStaffId: roy.staff.id });
       expect(await t.prisma.stateTransition.findFirstOrThrow({ where: { entityId: a.id } })).toMatchObject({ reason: 'artist_changed:moved_to_artist' });
     });
 
-    it('tells the customer in their language when the switch is on, as a message of the bot', async () => {
+    it('tells the customer in their language and asks whether it suits them, as a message of the bot', async () => {
       const a = await booked();
       const conversation = await talking(a.customerId);
-      const res = await move(a.id, { staffId: maya.staff.id, notifyCustomer: true }).expect(200);
+      const res = await move(a.id, { staffId: maya.staff.id }).expect(200);
       expect(res.body.customerTold).toBe('sent');
-      expect(t.whatsapp.sentText.map((m) => m.body)).toEqual([expect.stringMatching(/^היי דנה, עדכון קטן לגבי התור שלך ביום \S+, \d+\.\d+(\.\d+)? בשעה 14:00: הוא יהיה עם מאיה\. כל שאר הפרטים נשארים כמו שהם 🖤$/u)]);
+      expect(t.whatsapp.sentText.map((m) => m.body)).toEqual([expect.stringMatching(/^היי דנה ✨\nיש שינוי בתור שלך: הוא יהיה אצל מאיה במקום אצל רועי, ביום \S+ \d+\.\d+(\.\d+)? בשעה 14:00\.\nזה בסדר מבחינתך\? אפשר לענות כאן 🖤$/u)]);
       expect(await t.prisma.message.findFirstOrThrow({ where: { conversationId: conversation.id } })).toMatchObject({ direction: 'outbound', senderType: 'ai_bot' });
 
       const english = await booked({}, (await makeCustomer(t, { name: 'Dana' })).id);
       await talking(english.customerId, { language: 'en' });
-      await move(english.id, { staffId: maya.staff.id, startTime: at(6, '11:00').toISOString(), notifyCustomer: true }).expect(200);
-      expect(t.whatsapp.sentText.at(-1)!.body).toMatch(/^Hi Dana, an update about your appointment: it moved to \w+, \d+\.\d+(\.\d+)? at 11:00, with מאיה\./u);
+      await move(english.id, { staffId: maya.staff.id, startTime: at(6, '11:00').toISOString() }).expect(200);
+      expect(t.whatsapp.sentText.at(-1)!.body).toMatch(/^Hi Dana ✨\nThere is a change in your appointment: it will be with מאיה instead of רועי, on \w+ \d+\.\d+(\.\d+)? at 11:00 \(new time\)\./u);
     });
 
-    it('moves anyway and says why the customer was not told: no conversation, a closed window, a blocked customer', async () => {
+    it('moves anyway and says why the customer was not told: no conversation, a closed window with a template that does not go out, a blocked customer', async () => {
       const none = await booked();
-      expect((await move(none.id, { staffId: maya.staff.id, notifyCustomer: true }).expect(200)).body.customerTold).toBe('no_conversation');
+      expect((await move(none.id, { staffId: maya.staff.id }).expect(200)).body.customerTold).toBe('no_conversation');
 
       const closed = await booked({ startTime: at(6, '10:00') });
       await talking(closed.customerId, { whatsappWindowExpiresAt: new Date(Date.now() - 60_000) });
-      expect((await move(closed.id, { staffId: maya.staff.id, notifyCustomer: true }).expect(200)).body.customerTold).toBe('window_closed');
+      t.whatsapp.failSendWith = new Error('template not approved');
+      expect((await move(closed.id, { staffId: maya.staff.id }).expect(200)).body.customerTold).toBe('window_closed');
+      t.whatsapp.failSendWith = null;
+      expect(await notices()).toContainEqual(expect.stringMatching(/^התור של דנה השתנה, והלקוח לא קיבל על זה הודעה/u));
 
       const blocked = await booked({ startTime: at(7, '10:00') });
       await talking(blocked.customerId, { control: 'blocked' });
-      expect((await move(blocked.id, { staffId: maya.staff.id, notifyCustomer: true }).expect(200)).body.customerTold).toBe('blocked');
+      expect((await move(blocked.id, { staffId: maya.staff.id }).expect(200)).body.customerTold).toBe('blocked');
 
       expect(t.whatsapp.sentText).toEqual([]);
       for (const a of [none, closed, blocked]) expect((await reload(a.id)).staffId).toBe(maya.staff.id);
@@ -200,7 +203,7 @@ describe('Moving to another artist (e2e)', () => {
       const a = await booked();
       expect((await move(a.id, { staffId: roy.staff.id }).expect(409)).body.code).toBe('artist_unchanged');
       await booked({ staffId: maya.staff.id });
-      expect((await move(a.id, { staffId: maya.staff.id, notifyCustomer: true }).expect(409)).body.code).toBe('artist_not_available');
+      expect((await move(a.id, { staffId: maya.staff.id }).expect(409)).body.code).toBe('artist_not_available');
       const res = await move(a.id, { staffId: maya.staff.id, allowException: true }).expect(200);
       expect(res.body.appointment).toMatchObject({ staffId: maya.staff.id, isException: true });
     });
@@ -235,7 +238,7 @@ describe('Moving to another artist (e2e)', () => {
     it('moves the project with its open appointments that are still ahead, and leaves what already happened', async () => {
       const s = await sleeve();
       const res = await moveProject(s.project.id, { staffId: maya.staff.id }).expect(200);
-      expect(res.body).toMatchObject({ project: { id: s.project.id, primaryStaffId: maya.staff.id }, movedAppointmentIds: [s.second.id, s.third.id], customerTold: 'not_asked' });
+      expect(res.body).toMatchObject({ project: { id: s.project.id, primaryStaffId: maya.staff.id }, movedAppointmentIds: [s.second.id, s.third.id], customerTold: 'no_conversation' });
       for (const a of [s.second, s.third]) expect((await reload(a.id)).staffId).toBe(maya.staff.id);
       for (const a of [s.done, s.cancelled]) expect((await reload(a.id)).staffId).toBe(roy.staff.id);
       expect(await notices()).toEqual(['הפרויקט "שרוול" של דנה עבר מרועי למאיה, יחד עם 2 התורים הפתוחים שלו.']);
@@ -278,9 +281,17 @@ describe('Moving to another artist (e2e)', () => {
     it('tells the customer once, with the nearest appointment that moved', async () => {
       const s = await sleeve();
       await talking(s.customer.id);
-      const res = await moveProject(s.project.id, { staffId: maya.staff.id, notifyCustomer: true }).expect(200);
+      const res = await moveProject(s.project.id, { staffId: maya.staff.id }).expect(200);
       expect(res.body.customerTold).toBe('sent');
-      expect(t.whatsapp.sentText.map((m) => m.body)).toEqual([expect.stringMatching(/^היי דנה, עדכון קטן: מעכשיו מאיה מלווה את הקעקוע שלך, כולל התור ביום \S+, \d+\.\d+(\.\d+)? בשעה 14:00\./u)]);
+      expect(t.whatsapp.sentText.map((m) => m.body)).toEqual([expect.stringMatching(/^היי דנה ✨\nיש שינוי בתור שלך: הוא יהיה אצל מאיה במקום אצל רועי, ביום \S+ \d+\.\d+(\.\d+)? בשעה 14:00\./u)]);
+    });
+
+    it('with no appointment ahead the customer hears who has their tattoo now', async () => {
+      const customer = await makeCustomer(t, { name: 'דנה' });
+      const project = await makeProject(t, customer.id, { title: 'שרוול', primaryStaffId: roy.staff.id });
+      await talking(customer.id);
+      expect((await moveProject(project.id, { staffId: maya.staff.id }).expect(200)).body.customerTold).toBe('sent');
+      expect(t.whatsapp.sentText.map((m) => m.body)).toEqual(['היי דנה, עדכון קטן: מעכשיו מאיה מלווה את הקעקוע שלך. כל שאר הפרטים נשארים כמו שהם 🖤']);
     });
 
     it('refuses the artist it already has, a member who left, and an artist moving a project that is not theirs', async () => {
@@ -322,7 +333,7 @@ describe('Moving to another artist (e2e)', () => {
       expect(await call('update_appointment', { appointmentId: a.id, staffId: maya.staff.id })).toMatchObject({ refused: true, body: { code: 'artist_not_available' } });
       expect(await call('move_appointment_to_artist', { appointmentId: a.id, staffId: maya.staff.id })).toMatchObject({ refused: true, body: { code: 'artist_not_available' } });
       const moved = await call('move_appointment_to_artist', { appointmentId: a.id, staffId: maya.staff.id, startTime: at(6, '14:00').toISOString() });
-      expect(moved).toMatchObject({ refused: false, body: { appointment: { staffId: maya.staff.id }, customerTold: 'not_asked' } });
+      expect(moved).toMatchObject({ refused: false, body: { appointment: { staffId: maya.staff.id }, customerTold: 'no_conversation' } });
     });
 
     it('move_project_to_artist hands over the project and its appointments', async () => {
