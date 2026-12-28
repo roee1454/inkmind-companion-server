@@ -25,6 +25,8 @@ export class CustomerIntakeService {
     phone: string | null;
     userId?: string | null;
     name: string | null;
+    /** The name the studio saved the contact under (BC-202): kept as written, and before the one they gave themselves. */
+    savedName?: string | null;
     referral: RawReferral | undefined;
     body: string | undefined;
   }): Promise<Customer> {
@@ -32,7 +34,7 @@ export class CustomerIntakeService {
     const userId = input.userId ?? null;
     const address = phone ?? userId;
     if (!address) throw new Error('a WhatsApp sender has neither a phone number nor a user id');
-    const cleanName = sanitizeClientName(input.name);
+    const cleanName = input.savedName || sanitizeClientName(input.name);
     const existing = await this.find(phone, userId);
     const { source } = detectCustomerSource({
       referral: input.referral,

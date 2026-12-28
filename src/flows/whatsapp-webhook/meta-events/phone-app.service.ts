@@ -3,6 +3,7 @@ import type { WhatsAppInboundEvent } from '../../../integrations/whatsapp/whatsa
 import { isWhatsAppUserId } from '../../../integrations/whatsapp/whatsapp.client.js';
 import { ConversationsService } from '../../../domain/conversations/conversations.service.js';
 import { MessagesService } from '../../../domain/conversations/messages/messages.service.js';
+import { PastChatsService } from '../../../domain/conversations/past-chats/past-chats.service.js';
 import { CustomerIntakeService } from '../../../domain/customers/intake/intake.service.js';
 import { SettingsService } from '../../../domain/settings/settings.service.js';
 import { phoneLock } from '../../../platform/common/concurrency/keyed-lock.js';
@@ -24,6 +25,7 @@ export class PhoneAppEchoService {
     private readonly conversations: ConversationsService,
     private readonly messages: MessagesService,
     private readonly settings: SettingsService,
+    private readonly pastChats: PastChatsService,
   ) {}
 
   async record(event: EchoEvent): Promise<void> {
@@ -37,9 +39,12 @@ export class PhoneAppEchoService {
     const now = new Date();
     const botOn = (await this.settings.get()).botLevel !== 'off';
     const conversation = await phoneLock.runExclusive(phone ?? userId!, async () => {
-      const customer = await this.intake.findOrCreate({ phone, userId, name: null, referral: undefined, body: undefined });
+      const past = phone ? await this.pastChats.waiting(phone) : null;
+      const customer = await this.intake.findOrCreate({ phone, userId, name: past?.profileName ?? null, savedName: past?.name, referral: undefined, body: undefined });
       // Writing first from the phone opens no reply window: only the customer's message does.
-      return this.conversations.findOrCreateForCustomer({ customerId: customer.id, now, windowExpiresAt: now, botOn });
+      const conversation = await this.conversations.findOrCreateForCustomer({ customerId: customer.id, now, windowExpiresAt: now, botOn });
+      if (past) await this.pastChats.join(conversation.id, past.phone);
+      return conversation;
     });
     const { created } = await this.messages.record({
       conversationId: conversation.id,

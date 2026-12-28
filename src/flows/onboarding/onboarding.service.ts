@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../platform/common/auth/auth-user.js';
 import { domainError } from '../../platform/common/errors/domain-error.js';
 import { ClosuresService } from '../../domain/closures/closures.service.js';
+import { PastChatsService } from '../../domain/conversations/past-chats/past-chats.service.js';
 import { FaqService } from '../../domain/faq/faq.service.js';
 import { DevicesService } from '../../domain/notifications/devices/devices.service.js';
 import { SettingsService } from '../../domain/settings/settings.service.js';
@@ -33,6 +34,7 @@ export class OnboardingService {
     private readonly faq: FaqService,
     private readonly closures: ClosuresService,
     private readonly devices: DevicesService,
+    private readonly pastChats: PastChatsService,
   ) {}
 
   async gaps(user: AuthUser): Promise<OnboardingGapDto[]> {
@@ -78,7 +80,7 @@ export class OnboardingService {
 
   /** Calendar, portfolio and notifications are the asking member's own; the rest belong to the studio. */
   private async facts(user: AuthUser): Promise<SetupFacts> {
-    const [settings, team, calendar, faq, closures, device] = await Promise.all(
+    const [settings, team, calendar, faq, closures, device, pastChats] = await Promise.all(
       [
         this.settings.get(),
         this.staff.list(),
@@ -86,6 +88,7 @@ export class OnboardingService {
         this.faq.list(),
         this.closures.list(),
         this.devices.hasDevice(user.id),
+        this.pastChats.exist(),
       ],
     );
     const active = team.filter((m) => m.active);
@@ -102,6 +105,7 @@ export class OnboardingService {
       policies: settings.touchUpPolicy !== null,
       closures: closures.length > 0,
       portfolio: filled(me?.portfolioUrl),
+      past_chats: pastChats,
       team: active.length > 1,
       notifications: device,
       review_link: filled(settings.googleReviewLink),

@@ -160,6 +160,7 @@ export const ERRORS = {
     status: 409,
     message: 'אפשר להסתיר את הכנת הסטודיו רק אחרי שהבוט יכול לקבוע תורים.',
   },
+  past_chat_not_found: { status: 404, message: 'השיחה מהעבר לא נמצאה.' },
   phone_taken: {
     status: 409,
     message: 'מספר טלפון כבר קיים במערכת (חייב להיות ייחודי).',

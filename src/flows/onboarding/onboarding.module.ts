@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ClosuresModule } from '../../domain/closures/closures.module.js';
+import { ConversationsModule } from '../../domain/conversations/conversations.module.js';
 import { FaqModule } from '../../domain/faq/faq.module.js';
 import { SettingsModule } from '../../domain/settings/settings.module.js';
 import { StaffModule } from '../../domain/staff/staff.module.js';
@@ -14,6 +15,7 @@ import { OnboardingService } from './onboarding.service.js';
     WhatsAppModule,
     FaqModule,
     ClosuresModule,
+    ConversationsModule,
   ],
   controllers: [OnboardingController],
   providers: [OnboardingService],

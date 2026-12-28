@@ -14,6 +14,7 @@ export const SETUP_STEPS = [
   { id: 'policies', stage: 2 },
   { id: 'closures', stage: 2 },
   { id: 'portfolio', stage: 2 },
+  { id: 'past_chats', stage: 3 },
   { id: 'team', stage: 3 },
   { id: 'notifications', stage: 3 },
   { id: 'review_link', stage: 3 },

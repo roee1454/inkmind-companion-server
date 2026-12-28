@@ -17,6 +17,7 @@ import { nameOfKey } from '../../platform/storage/media-file.rules.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { MessagesService, type QuotedMessage } from './messages/messages.service.js';
 import { ParkedQuestionsService } from './parked-questions/parked-questions.service.js';
+import { PastChatsService } from './past-chats/past-chats.service.js';
 import type {
   ConversationDto,
   MessageDto,
@@ -39,6 +40,7 @@ export class ConversationsService {
     private readonly bus: EventBus,
     private readonly parked: ParkedQuestionsService,
     private readonly messageLog: MessagesService,
+    private readonly pastChats: PastChatsService,
   ) {}
 
   /** Deletes the conversation with its messages (the database cascades them), inside the caller's transaction. */
@@ -63,7 +65,10 @@ export class ConversationsService {
           lastMessageAt: input.now,
           ...(input.status ? { status: input.status, control: input.status === 'bot_active' ? 'bot' : 'staff' } : {}),
         },
+        include: { customer: { select: { phone: true } } },
       });
+      // BC-202: writing to someone from the past chats goes on from that chat.
+      await this.pastChats.join(created.id, created.customer.phone, tx);
       await recordTransition(tx, {
         entity: 'conversations',
         entityId: created.id,
@@ -295,6 +300,7 @@ export class ConversationsService {
             select: { name: true, phone: true, source: true, blacklistedAt: true },
           },
           preferences: { orderBy: { staffId: 'asc' } },
+          pastChat: { select: { id: true } },
         },
       }),
       this.prisma.message.groupBy({
@@ -351,6 +357,7 @@ export class ConversationsService {
       markedUnread: c.markedUnread,
       pinnedBy: c.preferences.filter((p) => p.pinnedAt).map((p) => p.staffId),
       mutedBy: c.preferences.filter((p) => p.mutedAt).map((p) => p.staffId),
+      pastChatId: c.pastChat?.id ?? null,
     }));
   }
 

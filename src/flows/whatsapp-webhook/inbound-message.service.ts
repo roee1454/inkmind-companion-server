@@ -10,6 +10,7 @@ import type { Customer } from '../../generated/prisma/client.js';
 import { ConversationsService } from '../../domain/conversations/conversations.service.js';
 import { type MediaColumns, MessagesService } from '../../domain/conversations/messages/messages.service.js';
 import { VoiceNotesService } from '../../domain/conversations/messages/voice-notes.service.js';
+import { PastChatsService } from '../../domain/conversations/past-chats/past-chats.service.js';
 import { CustomerBlacklist } from '../../domain/customers/blacklist/blacklist.service.js';
 import { CustomerIntakeService } from '../../domain/customers/intake/intake.service.js';
 import { NotificationsService } from '../../domain/notifications/notifications.service.js';
@@ -60,6 +61,7 @@ export class InboundMessageService {
     private readonly identity: IdentityChangeService,
     private readonly account: AccountChangeService,
     private readonly blacklist: CustomerBlacklist,
+    private readonly pastChats: PastChatsService,
   ) {}
 
   async process(event: WhatsAppInboundEvent): Promise<void> {
@@ -100,10 +102,12 @@ export class InboundMessageService {
     const { customer, conversation } = await phoneLock.runExclusive(
       address,
       async () => {
+        const past = phone ? await this.pastChats.waiting(phone) : null;
         const cust = await this.intake.findOrCreate({
           phone,
           userId: event.userId,
           name: event.senderName,
+          savedName: past?.name,
           referral: event.message.referral,
           body: event.message.body,
         });
@@ -111,8 +115,10 @@ export class InboundMessageService {
           customerId: cust.id,
           now,
           windowExpiresAt,
-          botOn,
+          // BC-202: the bot knows nothing of what was agreed before, so staff answer someone from the past chats.
+          botOn: botOn && !past,
         });
+        if (past) await this.pastChats.join(conv.id, past.phone);
         return { customer: cust, conversation: conv };
       },
     );
