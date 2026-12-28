@@ -2027,3 +2027,16 @@ The follow-up a few days after a consultation with nothing booked always went ou
 - The template `consultation_followup` was sent to Meta in both languages with a wording the owner approved (`docs/runbooks/whatsapp-templates.md`). Until Meta approves it the follow-up does not arrive after the 24 hours, as before.
 - Tests: `test/lifecycle.e2e-spec.ts`.
 **Status:** approved (the owner chose it on a card on 2026-12-28).
+
+## BC-202: Past WhatsApp chats, brought in from a file
+The owner (2026-12-28): a studio starts with nothing of what it has in WhatsApp, and WhatsApp's API does not give past chats. A step of the setup takes a file made by a tool on the computer: "המטרה לכרגע היא נטו שתהיה היסטוריית שיחות רלוונטית מחודש מסויים בעבר! השמות לאנשי הקשר ינתנו לפי השם באיש קשר בוואצאפ. ניתן לחדש שיחה באמצעות תבנית". He chose the archive as their place.
+- **Kept apart.** `past_chats` and `past_messages` hold them, not customers and conversations: a customer row for each would fill the customer list and count as new customers in the analytics, and old messages stored as new ones would be answered by the bot.
+- **The app reads the file** and sends only the chats staff chose, in parts (`POST /past-chats/import`, owner and admins). Sending the same again adds nothing twice. Text and captions only; a picture or a voice note is kept as its kind. A chat with no phone number is not brought in: nobody could be written to.
+- **`GET /past-chats`** lists the ones that did not become a conversation, with search by name and number; `GET /past-chats/{id}/messages` pages through one. An owner or an admin can delete one, or take back the whole import.
+- **Becoming a conversation.** When the person writes, or staff write to them (`POST /conversations/start-with-template`, or from the WhatsApp Business app), the past chat is joined to the conversation: the row carries `pastChatId`, and the app shows the old messages above the new ones. A customer who has a conversation already gets it at once, and that conversation goes on as it was. It is deleted with the customer.
+- **No bot on them.** The owner: "הבוט לא יהיה עליהן, הן ישבו פשוט בארכיון היסטוריה. אם הלקוח מהשיחה הזו עוד פעם ישלח הודעה, השיחה תצא מארכיון ההיסטוריה למסך השיחות הראשי וכן תישלח התראה". The conversation opens in the hands of staff, who are told of the message as of any other, and the bot sends nothing, not even the "staff have it" line of BC-088. Staff can give it to the bot like any conversation.
+- **The name** is the one the studio saved the contact under, kept as written. Someone who was not saved shows by the name they gave themselves in WhatsApp (`profileName`), when the file has it.
+- **A setup step** `past_chats` (stage 3, can be skipped), done once a chat was brought in.
+- **Resuming** takes any approved template, as opening any conversation does; there is none of its own for it.
+- Tests: `test/past-chats.e2e-spec.ts`.
+**Status:** approved (asked for by the owner on 2026-12-28, who chose the archive on a card; that the bot stays off them and that any template resumes a chat are his too; separate storage and text only were told to him before the work began, and he did not object).

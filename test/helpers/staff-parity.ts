@@ -101,6 +101,7 @@ const SIGN_IN = 'signing in and the accounts of the person';
 const DEVICE = 'belongs to the device the app runs on';
 const FILE = 'a file upload: a tool call carries no file from the client';
 const MACHINE = 'called by another system, not by staff';
+const PAST = 'chats of the phone from before the studio worked here, private ones may be among them: only people read them, in the app';
 
 /** Routes with no tool, and why. */
 export const NO_TOOL: Record<string, string> = {
@@ -169,6 +170,12 @@ export const NO_TOOL: Record<string, string> = {
   'POST /v1/conversations/{id}/voice-notes': FILE,
   'PUT /v1/staff/{id}/avatar': FILE,
   'DELETE /v1/staff/{id}/avatar': FILE,
+  'POST /v1/past-chats/import': MANAGEMENT,
+  'DELETE /v1/past-chats': MANAGEMENT,
+  'DELETE /v1/past-chats/{id}': MANAGEMENT,
+  'GET /v1/past-chats': PAST,
+  'GET /v1/past-chats/{id}': PAST,
+  'GET /v1/past-chats/{id}/messages': PAST,
   'GET /v1/health': MACHINE,
   'GET /v1/webhooks/health-declaration': MACHINE,
   'POST /v1/webhooks/health-declaration': MACHINE,

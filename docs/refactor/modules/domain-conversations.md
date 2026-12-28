@@ -76,6 +76,7 @@ conversations/        module, service, controller, dto, preview.rules
   bot-question/       bot-question.rules, bot-question.service (the only writer of `botQuestion`)
   turn-log/           turn-log.rules, turn-log.service (the only writer of `bot_turns`, BC-035)
   marks/              marks.controller, marks.service, marks.dto (unread, archive, pin, mute, BC-197)
+  past-chats/         past-chats.controller, past-chats.service, past-chats.dto (chats from before the studio worked here, BC-202)
 ```
 
 - BC-038: `PUT /v1/conversations/{id}/bot-level` (`control/control.controller.ts`); `ConversationControlService.setBotLevel` is the only writer of `botLevelOverride`.
@@ -87,3 +88,5 @@ conversations/        module, service, controller, dto, preview.rules
 - BC-197: `marks/` is what staff do to an inbox row. `ConversationMarksService` writes `markedUnread`, `archivedAt` and the member's `conversation_preferences`. What brings a conversation back from the archive sits where it happens: `MessagesService.record` (the customer or staff wrote) and `escalate` (the bot called staff). A trigger of its own logs a change of the preferences as a change of the conversation.
 
 - BC-198: a reaction is a column of the message it points at (`MessagesService.setReaction`), never a message. Rows of type `reaction` are from before it.
+
+- BC-202: `past-chats/` holds WhatsApp chats from before the studio worked here, brought in from a file. `PastChatsService` is the one writer of `past_chats` and `past_messages`. Nothing here reads them but its own routes, so the bot, the customer list and the analytics do not see them. `join` puts one above a conversation: called where a conversation is opened (`startForCustomer`, the webhook, a message from the WhatsApp Business app) and by the import itself.

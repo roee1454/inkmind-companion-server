@@ -101,6 +101,7 @@ describe('setupView', () => {
       '2:policies',
       '2:closures',
       '2:portfolio',
+      '3:past_chats',
       '3:team',
       '3:notifications',
       '3:review_link',

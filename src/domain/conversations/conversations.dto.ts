@@ -50,6 +50,8 @@ export const conversationSchema = z.object({
   /** BC-197: the staff who keep it at the top of their inbox, and the ones who get no push for its messages (their ids). */
   pinnedBy: z.array(z.string()),
   mutedBy: z.array(z.string()),
+  /** BC-202: the chat with this customer from before the studio worked here (`/past-chats/{id}/messages`), shown above the messages; null for none. */
+  pastChatId: z.string().nullable(),
 });
 
 export const messageSchema = z.object({

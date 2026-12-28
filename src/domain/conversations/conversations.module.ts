@@ -13,6 +13,8 @@ import { VoiceNotesService } from './messages/voice-notes.service.js';
 import { SpeechToText } from '../../integrations/audio/groq-whisper.service.js';
 import { BotTurnScheduler } from './turns/registry.service.js';
 import { ParkedQuestionsService } from './parked-questions/parked-questions.service.js';
+import { PastChatsController } from './past-chats/past-chats.controller.js';
+import { PastChatsService } from './past-chats/past-chats.service.js';
 
 const SHARED = [
   ConversationsService,
@@ -24,10 +26,11 @@ const SHARED = [
   BotTurnScheduler,
   ParkedQuestionsService,
   ConversationMarksService,
+  PastChatsService,
 ];
 
 @Module({
-  controllers: [ConversationsController, MessageMediaController, ConversationControlController, ConversationMarksController],
+  controllers: [ConversationsController, MessageMediaController, ConversationControlController, ConversationMarksController, PastChatsController],
   providers: [...SHARED, SpeechToText],
   exports: SHARED,
 })

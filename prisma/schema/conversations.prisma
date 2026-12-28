@@ -105,6 +105,7 @@ model Conversation {
   botTurns           BotTurn[]
   parkedQuestions    ParkedQuestion[]
   preferences        ConversationPreference[]
+  pastChat           PastChat?
 
   @@index([lastMessageAt])
   @@map("conversations")
@@ -224,4 +225,61 @@ model BotTurn {
   @@index([conversationId, createdAt])
   @@index([outcome, createdAt])
   @@map("bot_turns")
+}
+
+/// What a message of a past chat was. Only text is kept (`body`, a caption included); anything else shows as its kind.
+enum PastMessageKind {
+  text
+  image
+  video
+  audio
+  document
+  sticker
+  location
+  contact
+  other
+}
+
+/// BC-202: a WhatsApp chat from before the studio worked here, brought in from a file. It is kept apart from customers and
+/// conversations, so the bot never reads it as new messages and the customer list and the analytics do not count it.
+model PastChat {
+  id                    String          @id @default(cuid(2))
+  /// E.164, as `Customer.phone`. A chat whose number is hidden is not brought in: nobody could be written to.
+  phone                 String          @unique
+  /// The contact's name in the phone it came from.
+  name                  String?
+  /// The name the person gave themselves in WhatsApp, for a contact who was not saved.
+  profileName           String?
+  /// The conversation it became, once the person wrote or staff wrote to them; it goes when that conversation goes.
+  conversationId        String?         @unique
+  messageCount          Int             @default(0)
+  lastMessageAt         DateTime        @db.Timestamptz
+  lastMessageKind       PastMessageKind
+  lastMessageBody       String?
+  lastMessageFromStudio Boolean
+  createdAt             DateTime        @default(now()) @db.Timestamptz
+  updatedAt             DateTime        @updatedAt @db.Timestamptz
+
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  messages     PastMessage[]
+
+  @@index([lastMessageAt])
+  @@map("past_chats")
+}
+
+model PastMessage {
+  id         String          @id @default(cuid(2))
+  pastChatId String
+  /// The message's id in the file, so the same file brought in twice adds nothing.
+  sourceKey  String
+  fromStudio Boolean
+  kind       PastMessageKind
+  body       String?
+  sentAt     DateTime        @db.Timestamptz
+
+  chat PastChat @relation(fields: [pastChatId], references: [id], onDelete: Cascade)
+
+  @@unique([pastChatId, sourceKey])
+  @@index([pastChatId, sentAt])
+  @@map("past_messages")
 }

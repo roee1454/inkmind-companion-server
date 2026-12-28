@@ -30,6 +30,10 @@ _Avoid_: Ticket, task, open query
 A conversation staff put away, for the whole studio. It is not ended: a message of the customer or of staff brings it back (BC-197).
 _Avoid_: Closed, deleted, resolved
 
+**Past chat** (שיחה מלפני INKMIND):
+A WhatsApp chat from before the studio worked here, brought in from a file. It is history, not a conversation: it has no customer, and nobody answers in it. It becomes part of a conversation when the person writes or staff write to them (BC-202).
+_Avoid_: Old conversation, archived conversation
+
 **Marked unread** (לא נקרא):
 A conversation staff left for later though every message in it was seen, for the whole studio. The unread count is about messages; this is about the conversation.
 

@@ -69,7 +69,7 @@ describe('Onboarding (e2e)', () => {
 
     it('starts at stage 1 and reads each step from the settings it points at', async () => {
       const first = await setup();
-      expect(first.steps).toHaveLength(12);
+      expect(first.steps).toHaveLength(13);
       expect(first).toMatchObject({
         stage: 1,
         botReady: false,
